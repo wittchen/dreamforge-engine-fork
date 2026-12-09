@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Games;
+using DreamForge.Simulation;
 using NUnit.Framework;
 
 namespace DreamForge.Tests
@@ -183,6 +184,51 @@ namespace DreamForge.Tests
             }
             TestContext.WriteLine(string.Join(", ", kinds.Select(kv => $"{kv.Key} {kv.Value}")));
             Assert.That(problems, Is.Empty);
+        }
+
+        /// <summary>
+        /// Wall faces with texture number 0x93 (draw nothing; the cell still ends the view and blocks) as the level
+        /// geometry places them, through the profile's EmptyFaces rule: 101 faces on 9 levels, counted with a probe that
+        /// walks the same faces (issue #3). The engine shows open ground to the horizon there (a floor plane under the
+        /// level) and puts an invisible blocker on each face, which is right only while nothing can be seen behind the
+        /// face: every one has the map edge right behind its wall cell, and all lie on levels with a sky (no ceiling
+        /// plane). Red when the profile leaves the faces out (no levels instead of 9) or the face rule drifts from the
+        /// geometry's.
+        /// </summary>
+        [Test]
+        public void EmptyFacesShowGroundToTheHorizon()
+        {
+            var file = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
+            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
+            var perLevel = new SortedDictionary<int, int>();
+            var problems = new List<string>();
+            int leftOutOn22 = -1;
+            for (int i = 0; i < file.Count; i++)
+            {
+                var lv = file.ReadLevel(i, Strahd.Levels);
+                var textures = new LevelTextures(res, lv.Header, null, Strahd.Textures);
+                var objects = new CellObjects(lv);
+                var doorCells = DoorLeaves.Leaves(objects).Keys.ToList();
+                var faces = EmptyFaces.Find(objects, textures, doorCells, Strahd.Levels.EmptyFaces);
+                if (i == 22) leftOutOn22 = EmptyFaces.Find(objects, textures, doorCells, EmptyFaceFill.LeftOut).Count;
+                if (faces.Count == 0) continue;
+                perLevel[i] = faces.Count;
+                if (!LevelTextures.HasSky(lv.Header)) problems.Add($"level {i}: {faces.Count} faces on a level with a ceiling");
+                foreach (var f in faces)
+                {
+                    int bx = f.X + 2 * f.Dx, by = f.Y + 2 * f.Dy;
+                    if (bx >= 0 && by >= 0 && bx < lv.Width && by < lv.Height)
+                        problems.Add($"level {i}: face of ({f.X + f.Dx}, {f.Y + f.Dy}) seen from ({f.X}, {f.Y}) has cell ({bx}, {by}) behind it");
+                }
+            }
+            TestContext.WriteLine(string.Join(", ", perLevel.Select(kv => $"L{kv.Key}: {kv.Value}")));
+            Assert.That(perLevel, Is.EqualTo(new SortedDictionary<int, int>
+            {
+                [8] = 2, [11] = 4, [18] = 3, [22] = 82, [23] = 2, [24] = 1, [25] = 2, [26] = 2, [31] = 3,
+            }), "faces per level");
+            Assert.That(perLevel.Values.Sum(), Is.EqualTo(101));
+            Assert.That(problems, Is.Empty);
+            Assert.That(leftOutOn22, Is.Zero, "LeftOut (the other games' default) finds no faces");
         }
     }
 }

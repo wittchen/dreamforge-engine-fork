@@ -23,6 +23,8 @@ namespace DreamForge.Formats
         public ExitTargetFields ExitTarget;
         /// <summary>Floor and ceiling pictures from cell records; null = none (M, P).</summary>
         public DecalRule Decals;
+        /// <summary>What stands where a wall face draws nothing (S: texture number 0x93). Default: the face is left out (M, P).</summary>
+        public EmptyFaceFill EmptyFaces;
 
         /// <summary>16-byte records carry a wall face (and overlay, clickable area, row); 10-byte records don't.</summary>
         public bool RecordsHaveFace => RecordSize >= 16;
@@ -41,6 +43,21 @@ namespace DreamForge.Formats
         /// door record is a fixed leaf; wall cells with bit 0x100 next to a leaf show the leaf's frame.
         /// </summary>
         SplitSideways,
+    }
+
+    /// <summary>
+    /// What stands where a wall face draws nothing (LevelTextures.Nothing: S's texture number 0x93), in place of the
+    /// face. docs/formats/levels.md, "Drawing a wall type (S)".
+    /// </summary>
+    public enum EmptyFaceFill
+    {
+        /// <summary>The face is left out and nothing takes its place. M and P never have such faces.</summary>
+        LeftOut,
+        /// <summary>
+        /// S: the wall cell still ends the view and blocks the party, but its face shows open ground: floor and ceiling
+        /// (or the sky) run on to the horizon, and nothing behind the cell is seen.
+        /// </summary>
+        GroundToHorizon,
     }
 
     /// <summary>How switches, locks and trigger operations 0-2 act on cell records.</summary>

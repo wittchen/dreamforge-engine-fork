@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Builds level geometry from a parsed level's cell grid (docs/formats/levels.md: wall type 0 = open),
-// either in debug colours or textured from the wall-type table (see Formats/LevelTextures).
+// either in debug colours or textured from the wall-type table (see Formats/LevelTextures). A face that draws nothing
+// (S: texture number 0x93) is left out of the wall mesh; the level layout's EmptyFaces rule may put open ground to the
+// horizon and a blocker in its place (BuildHorizon, BuildEmptyFaceBlockers).
 using System.Collections.Generic;
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using UnityEngine;
@@ -94,11 +97,7 @@ namespace DreamForge.World
             var objects = textured ? new CellObjects(lv) : null;
 
             bool sky = heights.Sky;
-            bool plain = textured && textures.PlainFloorAndCeiling;
-            int floorKey = textured && !plain ? textures.TileEntry(lv.Header.FloorTile) : LevelTextureCache.White;
-            int ceilKey = textured && !sky && !plain ? textures.TileEntry(lv.Header.CeilingTile) : LevelTextureCache.White;
-            Color floorCol = plain ? Col(s.FloorColour) : textured ? Color.white : Col(DebugPalette.Floor);
-            Color ceilCol = plain ? Col(s.CeilingColour) : textured ? Color.white : Col(sky ? DebugPalette.SkyCeiling : DebugPalette.Ceiling);
+            FloorAndCeiling(lv, s, textures, sky, out int floorKey, out int ceilKey, out Color floorCol, out Color ceilCol);
             heights.FillColour = ceilCol;
             if (floorKey == LevelTextures.Placeholder) result.PlaceholderQuads++;
             if (ceilKey == LevelTextures.Placeholder) result.PlaceholderQuads++;
@@ -178,6 +177,23 @@ namespace DreamForge.World
         }
 
         /// <summary>
+        /// The key (LevelTextureCache) and vertex colour of the cells' floor and ceiling: tiles (M, P), S's plain header
+        /// colours, or the debug colours without textures.
+        /// </summary>
+        static void FloorAndCeiling(Level lv, LevelGeometrySettings s, LevelTextures textures, bool sky,
+                                    out int floorKey, out int ceilKey, out Color floorCol, out Color ceilCol)
+        {
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            Color Col(Color k) => linear ? k.linear : k;
+            bool textured = textures != null;
+            bool plain = textured && textures.PlainFloorAndCeiling;
+            floorKey = textured && !plain ? textures.TileEntry(lv.Header.FloorTile) : LevelTextureCache.White;
+            ceilKey = textured && !sky && !plain ? textures.TileEntry(lv.Header.CeilingTile) : LevelTextureCache.White;
+            floorCol = plain ? Col(s.FloorColour) : textured ? Color.white : Col(DebugPalette.Floor);
+            ceilCol = plain ? Col(s.CeilingColour) : textured ? Color.white : Col(sky ? DebugPalette.SkyCeiling : DebugPalette.Ceiling);
+        }
+
+        /// <summary>
         /// Heights of one level's walls. Base: the wall's rows. Band: S's upper band on cells with map bit 0x200, 0 on
         /// levels without such cells. Ceiling: base plus band. The ceiling is raised for the whole level, so a face
         /// without a band gets a strip in the ceiling colour above it (FillColour), as the original shows the ceiling
@@ -212,6 +228,7 @@ namespace DreamForge.World
         /// top, elsewhere a strip in the ceiling colour up to a raised ceiling. Returns the number of placeholder quads.
         /// <paramref name="wallType"/> (-1 = the cell's own) and <paramref name="offset"/> pick S's texture: a door frame
         /// shows the leaf cell's type + 1, a switch its type + position (DoorLeaves.Face); the band still follows the cell.
+        /// A texture that draws nothing (LevelTextures.Nothing) gets no quad; see <see cref="BuildHorizon"/>.
         /// </summary>
         static int TexturedFace(MeshData m, LevelTextures textures, Cell cell, int face, WallHeights hts, float rowHeight,
                                 Vector3 a, Vector3 b, Vector3 normal, int wallType = -1, int offset = 0)
@@ -427,6 +444,66 @@ namespace DreamForge.World
                     m.Quad(d.Entry, Vector3.up, Color.white, V(x0, lift, zS), V(x1, lift, zS), V(x1, lift, zN), V(x0, lift, zN));
             }
             return m.ToPart($"Level{lv.Index}_Decals");
+        }
+
+        /// <summary>
+        /// How far the horizon planes (<see cref="BuildHorizon"/>) lie under the floor and over the ceiling, as a fraction
+        /// of the cell size. The cells' own floor and ceiling stay in front of them in the depth buffer (no z-fighting),
+        /// and the step is far too small to see where the cells' floor ends.
+        /// </summary>
+        public const float HorizonGap = OverlayLift;
+
+        /// <summary>
+        /// Open ground to the horizon for faces that draw nothing (LevelLayout.EmptyFaces, Simulation.EmptyFaces): one
+        /// floor plane <see cref="HorizonGap"/> under the floor, reaching <paramref name="reach"/> past every edge of the
+        /// map, and on levels without a sky one ceiling plane as far over the ceiling, in the cells' floor and ceiling
+        /// colours. Through such a face the floor then runs on to the camera's far clip plane when
+        /// <paramref name="reach"/> is at least that distance, which leaves it a hair under the horizon. The cells' own
+        /// floor and ceiling cover the planes everywhere else. It is only right while nothing open lies behind such a
+        /// face (in the data the map edge always does). The planes take the cells' key, so a tiled floor or ceiling would
+        /// need a repeating texture here: LevelTextureCache clamps (S, the only game with such faces, draws plain colours).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "a 3D equivalent, not a port: in the original a face with texture 0x93 sets the frame's depth limit to 0 " +
+                     "(revenloft-re src/engine/view/raycast.c:66), so the raycaster fills floor and ceiling or sky down to the horizon " +
+                     "(src/engine/view/frame.c:79-85); a 3D view gets the same picture from planes past the map edge. In the cells' flat colours, " +
+                     "without the original's textured, row-shaded floor and its sky")]
+        public static MeshPart BuildHorizon(Level lv, LevelGeometrySettings s, LevelTextures textures, float reach)
+        {
+            float c = s.CellSize, gap = c * HorizonGap;
+            var heights = Heights(lv, s, textures);
+            FloorAndCeiling(lv, s, textures, heights.Sky, out int floorKey, out int ceilKey, out Color floorCol, out Color ceilCol);
+            float x0 = -reach, x1 = lv.Width * c + reach, zN = -reach, zS = lv.Height * c + reach;
+            float down = -gap, up = heights.Ceiling + gap;
+            var m = new MeshData();
+            m.Quad(floorKey, Vector3.up, floorCol, V(x0, down, zS), V(x1, down, zS), V(x1, down, zN), V(x0, down, zN));
+            if (!heights.Sky)
+                m.Quad(ceilKey, Vector3.down, ceilCol, V(x0, up, zS), V(x1, up, zS), V(x1, up, zN), V(x0, up, zN));
+            return m.ToPart($"Level{lv.Index}_Horizon");
+        }
+
+        /// <summary>
+        /// Blockers for faces that draw nothing: one quad per face (Simulation.EmptyFaces), where the face would stand,
+        /// from the floor to the ceiling. Meant for a collider without a renderer: the wall mesh, whose collider stops the
+        /// party at every other face, has no quad there.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "the original stops the party at the cell because it is a wall; the walker moves a " +
+                     "CharacterController against the wall mesh's collider, which has no quad where a face draws nothing")]
+        public static MeshPart BuildEmptyFaceBlockers(Level lv, LevelGeometrySettings s, LevelTextures textures, IList<EmptyFace> faces)
+        {
+            float c = s.CellSize;
+            float top = Heights(lv, s, textures).Ceiling;
+            var m = new MeshData();
+            foreach (var f in faces)
+            {
+                // As the wall face from the open cell (Build): the shared edge, from the viewer's left to right.
+                Vector3 forward = GridDir(f.Dx, f.Dy);
+                Vector3 normal = -forward;
+                Vector3 right = Vector3.Cross(Vector3.up, forward);
+                Vector3 mid = GridToWorld(f.X + 0.5f + f.Dx * 0.5f, f.Y + 0.5f + f.Dy * 0.5f, c);
+                Vector3 a = mid - right * (c / 2f), b = mid + right * (c / 2f);
+                m.Quad(LevelTextureCache.White, normal, Color.white, a, b, b + Vector3.up * top, a + Vector3.up * top);
+            }
+            return m.ToPart($"Level{lv.Index}_EmptyFaceBlockers");
         }
 
         // Tiles: top row towards y-1, left column towards x-1; the ceiling uses the same mapping.

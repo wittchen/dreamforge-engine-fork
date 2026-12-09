@@ -36,7 +36,7 @@ namespace DreamForge.Formats
     {
         /// <summary>Key for a face or tile that is not drawn from a texture (yet); drawn as a placeholder.</summary>
         public const int Placeholder = -2;
-        /// <summary>Key for a face or band that is not drawn at all (S: texture number 0x93).</summary>
+        /// <summary>Key for a face or band that is not drawn at all (S: texture number 0x93). For a wall face, LevelLayout.EmptyFaces says what stands in its place.</summary>
         public const int Nothing = -3;
         /// <summary>S: the texture number that means "draw nothing" (revenloft-re src/engine/view/raycast.c:66).</summary>
         public const int NothingNumber = 0x93;

@@ -672,6 +672,7 @@ namespace DreamForge.World
             Part("Ceiling", meshes.Ceiling, collide: false);
             Part("Walls", meshes.Walls, collide: true);
             Part("WallTops", meshes.WallTops, collide: false);   // only visible from above
+            BuildEmptyFaces(settings);
             BuildDoors(settings);
             BuildOverlays(settings);
             BuildSprites();
@@ -1098,6 +1099,41 @@ namespace DreamForge.World
             doorMeshes.Add(part.Mesh);
             Part("Decals", part, collide: false);
             DecalCount = decals.Count;
+        }
+
+        /// <summary>Faces that draw nothing in the current level, under the level layout's EmptyFaces rule (S; none in M, P).</summary>
+        public int EmptyFaceCount { get; private set; }
+
+        /// <summary>
+        /// Unity's default far clip plane, which the eye camera keeps (FirstPersonController sets only the near plane).
+        /// Used for the horizon planes when the level is built before the player exists.
+        /// </summary>
+        const float DefaultFarClip = 1000f;
+
+        /// <summary>
+        /// Faces that draw nothing under the level layout's EmptyFaces rule (Simulation.EmptyFaces), textured mode only:
+        /// open ground to the horizon (LevelGeometryBuilder.BuildHorizon, reaching the eye camera's far clip plane past
+        /// every map edge) and an invisible blocker on each face, a collider without a renderer. The meshes go with the
+        /// door meshes, which every rebuild and OnDestroy free. RebuildWalls runs this again, so a wall set at run time
+        /// follows.
+        /// </summary>
+        void BuildEmptyFaces(LevelGeometrySettings settings)
+        {
+            EmptyFaceCount = 0;
+            if (!(textured && levelTextures != null)) return;
+            var cells = new HashSet<(int x, int y)>(doorCells.Select(d => (d.x, d.y)));
+            var faces = EmptyFaces.Find(new CellObjects(parsedLevel), levelTextures, cells, parsedLevel.Layout.EmptyFaces);
+            if (faces.Count == 0) return;
+            float reach = player != null ? player.Eye.farClipPlane : DefaultFarClip;
+            var horizon = LevelGeometryBuilder.BuildHorizon(parsedLevel, settings, levelTextures, reach);
+            doorMeshes.Add(horizon.Mesh);
+            Part("Horizon", horizon, collide: false);
+            var blockers = LevelGeometryBuilder.BuildEmptyFaceBlockers(parsedLevel, settings, levelTextures, faces);
+            doorMeshes.Add(blockers.Mesh);
+            var go = new GameObject("EmptyFaceBlockers");
+            go.transform.SetParent(root.transform, false);
+            go.AddComponent<MeshCollider>().sharedMesh = blockers.Mesh;
+            EmptyFaceCount = faces.Count;
         }
 
         /// <summary>
