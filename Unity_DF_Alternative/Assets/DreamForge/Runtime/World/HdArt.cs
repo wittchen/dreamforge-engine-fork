@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DreamForge.Formats;
+using DreamForge.Simulation;
 using UnityEngine;
 
 namespace DreamForge.World

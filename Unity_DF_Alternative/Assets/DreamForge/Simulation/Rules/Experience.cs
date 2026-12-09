@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-namespace DreamForge.World
+using DreamForge.Core;
+
+namespace DreamForge.Simulation
 {
     /// <summary>
     /// Experience needed for each level, per class. NOT FROM GAME DATA: these are the published AD&amp;D 2nd edition
@@ -7,6 +9,7 @@ namespace DreamForge.World
     /// seen in the original (DOSBox, quick-start save): fighter 5 with 17,502 -> 14,498; mage 4 with 17,502 -> 2,498;
     /// cleric 6 with 35,004 -> 19,996. Class ids are the T order: fighter, paladin, ranger, cleric, mage, thief.
     /// </summary>
+    [NotOriginal(NotOriginalKind.Inferred, "published AD&D 2nd edition experience tables")]
     public static class Experience
     {
         // XP at which level n + 1 starts (index 0 = level 1); past the end each level adds the last step.

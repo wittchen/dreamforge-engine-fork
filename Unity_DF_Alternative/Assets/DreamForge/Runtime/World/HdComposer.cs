@@ -2,6 +2,7 @@
 using System;
 using DreamForge.Formats;
 using UnityEngine;
+using DreamForge.Simulation;
 
 namespace DreamForge.World
 {

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="*" />
+    <PackageReference Include="NUnit" Version="4.*" />
+    <PackageReference Include="NUnit3TestAdapter" Version="*" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />
+    <ProjectReference Include="../DreamForge.Formats/DreamForge.Formats.csproj" />
+    <ProjectReference Include="../DreamForge.Simulation/DreamForge.Simulation.csproj" />
+    <ProjectReference Include="../DreamForge.Games/DreamForge.Games.csproj" />
+  </ItemGroup>
+</Project>

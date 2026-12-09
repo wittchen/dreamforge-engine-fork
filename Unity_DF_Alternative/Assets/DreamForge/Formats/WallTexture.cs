@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Walls and floor/ceiling tiles in RES4, EH type 5 (M, P): docs/formats/images.md, "Walls and tiles";
+// Walls and floor/ceiling tiles in RES4 (EH type 5 in M and P, type 6 in S): docs/formats/images.md, "Walls and tiles";
 // entry header and compression: docs/formats/resources.md.
 using System;
 using System.IO;
@@ -44,11 +44,31 @@ namespace DreamForge.Formats
     /// <summary>How the 64 x 64 bytes of a tile are laid out. The docs leave this unconfirmed.</summary>
     public enum TileOrder { RowMajor, ColumnMajor }
 
+    /// <summary>How a game stores walls, tiles and column shapes in RES4; each game's profile sets it.</summary>
+    public sealed class TextureLayout
+    {
+        /// <summary>EH type of walls and tiles: 5 in M and P, 6 in S.</summary>
+        public int TextureType;
+        /// <summary>EH type of column shapes: 6 in M and P, 7 in S.</summary>
+        public int ShapeType;
+        /// <summary>Wall height in pixels: 192 in M and P, 128 in S.</summary>
+        public int WallHeight;
+        /// <summary>M, P: a wall starts with a u16 holding its column height (192).</summary>
+        public bool WallHeightPrefix;
+        /// <summary>Unpacked size a tile entry states: 4,098 in M and P (4,096 stored), 4,096 in S.</summary>
+        public int TileStatedSize;
+
+        public int WallStatedSize => (WallHeightPrefix ? 2 : 0) + WallTexture.WallWidth * WallHeight;
+        public bool IsTexture(ResEntry e) => e.Kind == ResEntryKind.Eh && e.Type == TextureType;
+        public bool IsWall(ResEntry e) => IsTexture(e) && e.UnpackedSize == WallStatedSize;
+        public bool IsTile(ResEntry e) => IsTexture(e) && e.UnpackedSize == TileStatedSize;
+        public bool IsShape(ResEntry e) => e.Kind == ResEntryKind.Eh && e.Type == ShapeType;
+    }
+
     public sealed class WallTexture
     {
-        public const int WallWidth = 64, WallHeight = 192;          // u16 192, then 64 columns of 192 bytes
-        public const int WallStatedSize = 2 + WallWidth * WallHeight; // 12,290
-        public const int TileSide = 64;                              // stated 4,098, stored 4,096
+        public const int WallWidth = 64;   // walls are 64 columns; their height is the game's (TextureLayout)
+        public const int TileSide = 64;    // tiles are 64 x 64 stored bytes in every game
 
         public int EntryIndex { get; }
         public WallTextureKind Kind { get; }
@@ -61,21 +81,19 @@ namespace DreamForge.Formats
             Image = image;
         }
 
-        public static bool IsTexture(ResEntry e) => e.Kind == ResEntryKind.Eh && e.Type == 5;
-
         /// <summary>
-        /// Decodes an EH type-5 entry. Walls (stated 12,290 bytes) become 64 wide x 192 tall; tiles
-        /// (stated 4,098, of which 4,096 are stored) become 64 x 64 in <paramref name="tileOrder"/>.
+        /// Decodes a wall or tile entry as <paramref name="layout"/> describes it. Walls become 64 wide x
+        /// layout.WallHeight tall; tiles become 64 x 64 in <paramref name="tileOrder"/>.
         /// Only the entry's own bytes are read. Throws InvalidDataException on anything else.
         /// </summary>
-        public static WallTexture Decode(ResFile file, ResEntry e, TileOrder tileOrder = TileOrder.RowMajor)
+        public static WallTexture Decode(ResFile file, ResEntry e, TextureLayout layout, TileOrder tileOrder = TileOrder.RowMajor)
         {
-            if (!IsTexture(e))
-                throw new InvalidDataException($"entry {e.Index} is not an EH type-5 entry");
+            if (!layout.IsTexture(e))
+                throw new InvalidDataException($"entry {e.Index} is not an EH type-{layout.TextureType} entry");
 
             WallTextureKind kind;
-            if (e.UnpackedSize == WallStatedSize) kind = WallTextureKind.Wall;
-            else if (e.UnpackedSize == ResEntry.TileStatedSize) kind = WallTextureKind.Tile;
+            if (e.UnpackedSize == layout.WallStatedSize) kind = WallTextureKind.Wall;
+            else if (e.UnpackedSize == layout.TileStatedSize) kind = WallTextureKind.Tile;
             else throw new InvalidDataException($"entry {e.Index}: unpacked size {e.UnpackedSize} is neither a wall nor a tile");
 
             byte[] src = file.ReadPayload(e);
@@ -84,20 +102,25 @@ namespace DreamForge.Formats
                 throw new InvalidDataException($"entry {e.Index}: {r.Message}");
 
             return new WallTexture(e.Index, kind,
-                kind == WallTextureKind.Wall ? Wall(e.Index, data) : Tile(data, tileOrder));
+                kind == WallTextureKind.Wall ? Wall(e.Index, data, layout) : Tile(data, tileOrder));
         }
 
-        static IndexedImage Wall(int index, byte[] data)
+        static IndexedImage Wall(int index, byte[] data, TextureLayout layout)
         {
-            int height = data[0] | data[1] << 8;
-            if (height != WallHeight)
-                throw new InvalidDataException($"entry {index}: wall column height {height}, expected {WallHeight}");
-            // Stored column by column, each top to bottom: pixel (x, y) = data[2 + x * 192 + y].
-            var px = new byte[WallWidth * WallHeight];
+            int h = layout.WallHeight, start = 0;
+            if (layout.WallHeightPrefix)
+            {
+                int stated = data[0] | data[1] << 8;
+                if (stated != h)
+                    throw new InvalidDataException($"entry {index}: wall column height {stated}, expected {h}");
+                start = 2;
+            }
+            // Stored column by column, each top to bottom: pixel (x, y) = data[start + x * h + y].
+            var px = new byte[WallWidth * h];
             for (int x = 0; x < WallWidth; x++)
-            for (int y = 0; y < WallHeight; y++)
-                px[y * WallWidth + x] = data[2 + x * WallHeight + y];
-            return new IndexedImage(WallWidth, WallHeight, px);
+            for (int y = 0; y < h; y++)
+                px[y * WallWidth + x] = data[start + x * h + y];
+            return new IndexedImage(WallWidth, h, px);
         }
 
         static IndexedImage Tile(byte[] data, TileOrder order)

@@ -53,7 +53,7 @@ Byte-order readers, fixed-point maths, the arithmetic of the original random num
 
 Turns bytes into typed data and back. No rules, no drawing.
 
-- One reader per format. Where games differ only in sizes and offsets, the game hands the reader a descriptor (as `LevelLayout` does today). A second reader exists only where the structure differs, and then it lives in that game's folder.
+- One reader per format. Where games differ only in sizes and offsets, the game hands the reader a descriptor: `LevelLayout` (level part sizes) and `TextureLayout` (RES types of walls, tiles and shapes, wall height). A second reader exists only where the structure differs, and then it lives in that game's folder.
 - Saves and levels are images that keep every byte: known fields typed, the rest kept raw. Reading and writing back gives the same file. Saves stay compatible with the original game in both directions.
 
 ### Simulation
@@ -70,7 +70,7 @@ The game itself, without Unity.
 
 One folder per game: `Games/Strahd/`, `Games/Menzo/`, `Games/Prophet/`. Each holds:
 
-- the profile: a class that puts the game together from shared systems, its own code and the settings,
+- the profile: a class that puts the game together from shared systems, its own code and the settings. Today `GameProfile` holds the data key and the format descriptors; `GameProfile.ForKey(key)` is the one place that maps a data-path.txt key to a game,
 - the order of its main loop and its frame,
 - story events and other code only this game has,
 - its part of the game state and the mapping between its save image and the state,
@@ -101,11 +101,11 @@ IEnumerable<Request> CastRayFan(...)
 Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 ```
 
-- A request is one of: `Frame(waitTicks)` (step the world, compute the view, then wait), `WaitInput(mask, ticks)`, `Ask(question)`.
+- A request is one of: `Frame(waitTicks)` (the picture is ready: show it, then wait), `WaitInput(mask, ticks, result)`, `Ask(question, answer)`. Stepping the world is not part of `Frame`: ported code calls it where the original calls `world_step_and_render`, because sequences such as `spell_play_fx` draw frames without a world step. Results come back in a small `Out<T>` holder.
 - Presentation draws when a frame is requested and resumes the simulation when the ticks have passed or the input has arrived. No thread; fully deterministic; the same pump runs in tests with scripted input and a virtual clock.
 - The order inside a frame is the game's own (Strahd: animate walls, compute view, mark cells seen, world step, collect sprites, draw HUD). It is ported as code in the game's folder.
 - The pace comes from the game's loop: Strahd's main loop waits 2 ticks of the 18.2 Hz timer per frame, other sequences 1 to 120 ticks. Comparisons with DOSBox count frames, not seconds.
-- Nested sequences need a small helper (a stack of running iterators). The first build step proves the pattern on one real sequence before more systems are ported.
+- Nested sequences run through `SequenceRunner` (`Simulation/Flow`), a stack of running iterators: an internal `Call(subSequence)` request pushes the sub-sequence, and its end resumes the caller in the same `Advance`; `Call` never reaches the host. `SpellFx.PlayFx`, the port of `spell_play_fx`, proves the pattern under tests.
 
 ## Switches: original and modern
 
@@ -145,16 +145,17 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 - **Pictures:** 2D screens compared without Unity; 3D frames against DOSBox frames.
 - **Rewrites:** a ported part keeps its tests; a rewrite must pass the same tests.
 
+Run them from the repository root with `dotnet test dotnet/DreamForge.Tests`. Tests that need game data find it through `data-path.txt` at the repository root (keys `strahd`, `menzo`, `prophet` with `.install` or `.cd`) and are ignored without it. Tests with values derived from game data write `dotnet/DreamForge.Tests/goldens.local.json` on their first run (result: inconclusive) and compare against it afterwards; the file is never committed.
+
 ## Where the present code goes
+
+Moved in the first build step: the format readers to `Formats/`; the rule classes, `PartyItems`, `Inventory`, `IndexedCanvas` and `DataPaths` (Unity passes its root folders through `UnityDataPaths`) to `Simulation/`; the level and texture sizes of each game to its profile in `Games/`. `ShapeHashLogger`, `LevelMapLogger` and the data half of `FacePixelCheck` are tests in `dotnet/DreamForge.Tests`; the camera render of `FacePixelCheck` stays a Unity diagnostic.
 
 | Today | Target |
 |---|---|
-| `Runtime/Formats/*` | `DreamForge.Formats` now, under tests; Menzo's fixed values (wall 64×192, shape canvas 192, RES types 5/6, save record 0x41C) become descriptors from `Games/Menzo` |
-| `World/ArmourClass`, `EquipRules`, `Experience`, `PartyItems` | Simulation now, under tests; `EquipRules`' mutable static setting becomes a parameter |
-| `World/IndexedCanvas` | Simulation (screens) |
-| `Runtime/Data/DataPaths.cs` | Simulation (files); Unity passes the root folders |
+| `Formats/ColumnShape` (shape canvas 192 rows), `Formats/ResFile` (stated tile size of type 5), `Formats/SaveGame` (Menzo's record 0x41C) | descriptors from the games' profiles |
 | `World/LevelPlay`, `Door`, `Player/FirstPersonController`, the play part of `World/LevelLoader` | stay untouched in Presentation as the **old walker**, so Menzoberranzan stays walkable; deleted once the simulation covers a game |
 | `World/LevelGeometryBuilder`, `LevelTextureCache`, `Billboard`, `SpriteViews`, `WallOverlays`, `HdArt`, `HdComposer`, `GameFrame`, `PortraitEffects`, `OnScreenLog`, panels, `MouseControls` | Presentation; screen rules in `CharacterScreen`, `PartyPanel` and `MouseControls` move to screen code when the ports of those screens replace them |
 | `World/HdArtExport`, `DebugPalette`, `Formats/LevelReport`, the export methods of `LevelLoader`, `Diagnostics/*` | `DreamForge.Diagnostics` |
 
-Before code moves, `ShapeHashLogger`, `FacePixelCheck` and `LevelMapLogger` become tests with locally generated expected hashes. Moved MonoBehaviours keep their `.meta` files, so scenes don't lose their scripts. The simulation itself is built new for *Strahd's Possession* from revenloft-re.
+Moved MonoBehaviours keep their `.meta` files, so scenes don't lose their scripts. The simulation itself is built new for *Strahd's Possession* from revenloft-re.

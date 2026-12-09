@@ -4,8 +4,9 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Text;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using DreamForge.World;
 using UnityEngine;
 
@@ -71,7 +72,10 @@ namespace DreamForge.Diagnostics
             new Floor { level = 0, cell = new Vector2Int(1, 1) },
         };
 
-        const int FaceWidth = 128, RowTexels = WallTexture.WallHeight, TileTexels = WallTexture.TileSide;
+        const int FaceWidth = 128, TileTexels = WallTexture.TileSide;
+        /// <summary>The checked game's texture layout; set at the start of each run.</summary>
+        static TextureLayout layout;
+        static int RowTexels => layout.WallHeight;
 
         /// <summary>
         /// Clear colour for face checks. The camera's far plane sits just behind the face, so a cut-out
@@ -106,6 +110,7 @@ namespace DreamForge.Diagnostics
             string colorsPath = resPath == null ? null : DataPaths.Resolve(game, "COLORS", localFolderOverride, out error);
             if (colorsPath == null) { Debug.LogError($"[CHECK] {error}"); return; }
             var res = ResFile.Open(resPath);
+            layout = GameProfile.ForKey(game).Textures;
             var pal = ColorsFile.Open(colorsPath).Get(0);
             string outDir = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp")), "DreamForgeShots", "facecheck");
             Directory.CreateDirectory(outDir);
@@ -215,7 +220,7 @@ namespace DreamForge.Diagnostics
             {
                 var floorCell = fl.cell;
                 int entry = loader.Textures.TileEntry(lv.Header.FloorTile);
-                byte[] tile = WallTexture.Decode(res, res.Entries[entry]).Image.ToRgba(pal);
+                byte[] tile = WallTexture.Decode(res, res.Entries[entry], layout).Image.ToRgba(pal);
                 var expected = new byte[tile.Length];
                 for (int y = 0; y < TileTexels; y++)
                     Buffer.BlockCopy(tile, y * TileTexels * 4, expected, (TileTexels - 1 - y) * TileTexels * 4, TileTexels * 4);
@@ -234,14 +239,14 @@ namespace DreamForge.Diagnostics
         }
 
         /// <summary>
-        /// One 64 x 192 half-row image (RGBA, top row first), decoded here independently of the level's
+        /// One 64-wide half-row image (RGBA, top row first), decoded here independently of the level's
         /// texture cache: a wall texture, or a column shape from its canvas's top-left (alpha 0 = cut out).
         /// </summary>
         static byte[] HalfImage(ResFile res, int entry, Palette pal, out bool masked)
         {
             var e = res.Entries[entry];
-            masked = e.Kind == ResEntryKind.Eh && e.Type == 6;
-            if (!masked) return WallTexture.Decode(res, e).Image.ToRgba(pal);
+            masked = layout.IsShape(e);
+            if (!masked) return WallTexture.Decode(res, e, layout).Image.ToRgba(pal);
             var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new InvalidDataException($"entry {entry}: {r.Message}");
             var o = new byte[64 * RowTexels * 4];

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using UnityEngine;
 using UnityEngine.InputSystem;
+using DreamForge.Simulation;
 
 namespace DreamForge.World
 {

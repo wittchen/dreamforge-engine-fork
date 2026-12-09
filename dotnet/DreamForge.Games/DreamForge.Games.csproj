@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>DreamForge.Games</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(EngineSrc)Games/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />
+    <ProjectReference Include="../DreamForge.Formats/DreamForge.Formats.csproj" />
+    <ProjectReference Include="../DreamForge.Simulation/DreamForge.Simulation.csproj" />
+  </ItemGroup>
+</Project>

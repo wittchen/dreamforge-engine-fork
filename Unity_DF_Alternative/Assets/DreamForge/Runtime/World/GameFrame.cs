@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
 using UnityEngine.InputSystem;

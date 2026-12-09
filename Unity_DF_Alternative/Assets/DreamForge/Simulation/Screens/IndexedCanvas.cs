@@ -2,7 +2,7 @@
 using System;
 using DreamForge.Formats;
 
-namespace DreamForge.World
+namespace DreamForge.Simulation
 {
     /// <summary>One picture from a sprite sheet: a single sprite, or a whole large picture stored one row per sprite.</summary>
     public readonly struct Picture

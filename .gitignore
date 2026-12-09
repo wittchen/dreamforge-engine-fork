@@ -165,6 +165,8 @@ games/
 assets/
 # Unity's own folder. Without this, "assets/" hides it where Git ignores case.
 !/Unity_DF_Alternative/Assets/
+# The engine's game profiles (code). Without this, "games/" hides them where Git ignores case.
+!/Unity_DF_Alternative/Assets/DreamForge/Games/
 decomp/
 decomp_*/
 ghidra/
@@ -191,6 +193,8 @@ WORK/
 GSR/
 SAVE[0-9][0-9]/
 __support/
+# The profile folder of Stone Prophet (code). Without this, "PROPHET/" above hides it where Git ignores case.
+!/Unity_DF_Alternative/Assets/DreamForge/Games/Prophet/
 
 # --- Personal settings and private notes ---
 data-path.txt
@@ -406,3 +410,10 @@ gog.game
 *.[Pp][Tt][Hh]
 
 
+
+# --- Plain .NET projects for tests without Unity (dotnet/) ---
+!/dotnet/**/*.csproj
+/dotnet/**/bin/
+/dotnet/**/obj/
+/dotnet/**/TestResults/
+/dotnet/**/goldens.local.json

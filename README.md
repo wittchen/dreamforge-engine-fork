@@ -14,7 +14,8 @@ A planned open-source reimplementation of the engine behind three DreamForge rol
 |---|---|
 | [docs/](docs/) | Findings and format specifications. Checked against the shipped data; nothing has been checked in the running games yet |
 | [tools/](tools/) | Python programs that read your own game files |
-| [Unity_DF_Alternative/](Unity_DF_Alternative/) | Unity project. The engine goes here |
+| [Unity_DF_Alternative/](Unity_DF_Alternative/) | Unity project. The engine lives in `Assets/DreamForge/`: Core, Formats, Simulation and Games without Unity, Presentation with it |
+| [dotnet/](dotnet/) | Plain .NET projects over the same sources, for tests without Unity: `dotnet test dotnet/DreamForge.Tests`. See [docs/architecture.md](docs/architecture.md#testing) |
 
 ## Working rules
 

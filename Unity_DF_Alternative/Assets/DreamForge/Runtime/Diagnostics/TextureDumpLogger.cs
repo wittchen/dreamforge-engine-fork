@@ -4,8 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using UnityEngine;
 
 namespace DreamForge.Diagnostics
@@ -61,6 +62,7 @@ namespace DreamForge.Diagnostics
             foreach (var w in colors.Warnings) Debug.LogWarning($"[TEX] COLORS: {w}");
             var pal = colors.Get(palette);
             var res = ResFile.Open(resPath);
+            var layout = GameProfile.ForKey(game).Textures;
 
             string outDir = OutputFolder();
             Directory.CreateDirectory(outDir);
@@ -70,12 +72,12 @@ namespace DreamForge.Diagnostics
             var pngLines = new StringBuilder();
             using (var sha = SHA256.Create())
             {
-                foreach (var e in res.Entries.Where(WallTexture.IsTexture))
+                foreach (var e in res.Entries.Where(layout.IsTexture))
                 {
                     WallTexture tex;
                     try
                     {
-                        tex = WallTexture.Decode(res, e);
+                        tex = WallTexture.Decode(res, e, layout);
                     }
                     catch (Exception ex) when (ex is InvalidDataException || ex is IOException)
                     {
@@ -103,7 +105,7 @@ namespace DreamForge.Diagnostics
             string hashFile = Path.Combine(outDir, "cs_hashes.txt");
             File.WriteAllText(hashFile, hashes.ToString());
 
-            var missing = (pngEntries ?? new int[0]).Where(i => i < 0 || i >= res.Entries.Count || !WallTexture.IsTexture(res.Entries[i])).ToArray();
+            var missing = (pngEntries ?? new int[0]).Where(i => i < 0 || i >= res.Entries.Count || !layout.IsTexture(res.Entries[i])).ToArray();
             string msg = $"[TEX] {fileName}: {walls} walls, {tiles} tiles, {failed} failed; COLORS {colors.Count} palettes, using palette {palette}\n" +
                          $"  hashes: {hashFile}\n  PNGs in {outDir}:{pngLines}";
             if (missing.Length > 0) msg += $"\n  not type-5 textures, skipped: {string.Join(", ", missing)}";

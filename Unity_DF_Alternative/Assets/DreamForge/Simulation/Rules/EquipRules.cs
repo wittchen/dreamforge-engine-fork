@@ -2,8 +2,9 @@
 using System;
 using System.Linq;
 using DreamForge.Formats;
+using DreamForge.Core;
 
-namespace DreamForge.World
+namespace DreamForge.Simulation
 {
     /// <summary>
     /// Where an item may go on a character and whether the character may use it (docs/formats/types.md,
@@ -29,9 +30,10 @@ namespace DreamForge.World
     ///   shields; thieves wear only leather, padded or elven chain armour.
     /// - NOT FROM THE GAME (a choice): the original was seen to ACCEPT a weapon the class can't use (the cleric's
     ///   long sword; the manual says such a weapon is "in hand" but not "ready"). With
-    ///   <see cref="EnforceClassRules"/> on, such equips are refused instead, as asked; off reproduces the
+    ///   <c>enforceClassRules</c> on, such equips are refused instead, as asked; off reproduces the
     ///   original. Whether the original refuses armour on a mage was not seen (no pure mage in the quick start).
     /// </summary>
+    [NotOriginal(NotOriginalKind.Observed, "where items may go, seen in the original running in DOSBox")]
     public static class EquipRules
     {
         public const int Ring1 = 12, Ring2 = 13, RightHand = 14, LeftHand = 15, Body = 16, Head = 17, Neck = 18, Shoulder = 19, Wrists = 20;
@@ -39,8 +41,6 @@ namespace DreamForge.World
         public const int ClassFighter = 0, ClassPaladin = 1, ClassRanger = 2, ClassCleric = 3, ClassMage = 4, ClassThief = 5;
         public const int RaceCentaur = 6, RaceKenku = 7;
 
-        /// <summary>Refuse equips the character's classes don't permit (off = the original's observed behaviour for hands).</summary>
-        public static bool EnforceClassRules = true;
 
         public static bool IsHand(int slot) => slot == RightHand || slot == LeftHand;
         public static bool IsRing(int slot) => slot == Ring1 || slot == Ring2;
@@ -82,13 +82,13 @@ namespace DreamForge.World
         /// Why <paramref name="c"/> may not have item <paramref name="t"/> in <paramref name="slot"/>, or null if
         /// they may. Backpack slots always accept.
         /// </summary>
-        public static string Refusal(Character c, ItemType t, int slot)
+        public static string Refusal(Character c, ItemType t, int slot, bool enforceClassRules)
         {
             if (t == null || slot < Character.BackpackSlots) return null;
             if (!Fits(t, slot)) return $"{t.Name} doesn't go there";
             string race = RaceRefusal(c, t, slot);
             if (race != null) return race;
-            if (!EnforceClassRules) return null;
+            if (!enforceClassRules) return null;
             var classes = c.ClassIds.Where(i => i >= 0).ToArray();
             if (classes.Length == 0) return null;
             // a multi-class character may use what any of their classes may use
@@ -108,6 +108,7 @@ namespace DreamForge.World
         }
 
         /// <summary>Whether one class permits the item in the slot.</summary>
+        [NotOriginal(NotOriginalKind.Inferred, "AD&D 2nd edition class restrictions; the original accepts such equips (switch enforceClassRules)")]
         public static bool ClassPermits(int cls, ItemType t, int slot)
         {
             if (IsHand(slot))

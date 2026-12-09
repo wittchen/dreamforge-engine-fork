@@ -10,9 +10,9 @@ namespace DreamForge.Formats
 {
     public enum FaceTextureKind
     {
-        /// <summary>A type-5 wall texture.</summary>
+        /// <summary>A wall texture.</summary>
         Wall,
-        /// <summary>A type-6 column shape used as a (masked) wall; expected, not an error.</summary>
+        /// <summary>A column shape used as a (masked) wall; expected, not an error.</summary>
         Shape,
         /// <summary>Cannot be resolved: outside the wall set's block, outside RES4, or another kind of entry.</summary>
         Missing,
@@ -58,6 +58,7 @@ namespace DreamForge.Formats
         readonly ResFile res;
         readonly LevelHeader header;
         readonly GameInit init;
+        readonly TextureLayout layout;
         readonly bool hasSet;
         readonly int setStart, setEnd;
         readonly HashSet<string> warnings = new HashSet<string>();
@@ -67,9 +68,10 @@ namespace DreamForge.Formats
         public int WallSetStart => setStart;
         public int WallSetEnd => setEnd;
 
-        public LevelTextures(ResFile res4, LevelHeader header, GameInit init)
+        public LevelTextures(ResFile res4, LevelHeader header, GameInit init, TextureLayout layout)
         {
             res = res4;
+            this.layout = layout;
             this.header = header;
             this.init = init;
             hasSet = init.WallSetRange(header.WallSet, out setStart, out setEnd);
@@ -79,9 +81,9 @@ namespace DreamForge.Formats
                 warnings.Add($"INIT's tile start {init.TileStart} is not a tile entry in RES4");
         }
 
-        static bool IsTile(ResEntry e) => WallTexture.IsTexture(e) && e.UnpackedSize == ResEntry.TileStatedSize;
-        static bool IsWall(ResEntry e) => WallTexture.IsTexture(e) && e.UnpackedSize == WallTexture.WallStatedSize;
-        static bool IsShape(ResEntry e) => e.Kind == ResEntryKind.Eh && e.Type == 6;
+        bool IsTile(ResEntry e) => layout.IsTile(e);
+        bool IsWall(ResEntry e) => layout.IsWall(e);
+        bool IsShape(ResEntry e) => layout.IsShape(e);
 
         /// <summary>What one half-row of a face of a wall type shows.</summary>
         public FaceTexture Resolve(int wallType, int face, int row, int half)

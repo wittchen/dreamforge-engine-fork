@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Linq;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -45,7 +46,7 @@ namespace DreamForge.Diagnostics
             }
 
             var file = LevelsFile.Open(path);
-            var lv = file.ReadLevel(levelNumber, LevelLayout.ForGame(game));
+            var lv = file.ReadLevel(levelNumber, GameProfile.ForKey(game).Levels);
 
             Debug.Log($"[LEVEL] {path}: {file.Count} levels\n{LevelReport.Format(lv)}");
 

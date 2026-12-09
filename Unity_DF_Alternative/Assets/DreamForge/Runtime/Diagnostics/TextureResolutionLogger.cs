@@ -4,8 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using UnityEngine;
 
 namespace DreamForge.Diagnostics
@@ -55,10 +56,10 @@ namespace DreamForge.Diagnostics
             for (int i = 0; i < levels.Count; i++)
             {
                 if (placeholder[i]) { skipped++; continue; }
-                var lv = levels.ReadLevel(i, LevelLayout.ForGame(game));
+                var lv = levels.ReadLevel(i, GameProfile.ForKey(game).Levels);
                 real++;
                 var h = lv.Header;
-                var tex = new LevelTextures(res, h, init);
+                var tex = new LevelTextures(res, h, init, GameProfile.ForKey(game).Textures);
                 int rows = LevelTextures.Rows(h);
                 var used = Enumerable.Range(0, lv.Width * lv.Height).Select(k => lv.At(k % lv.Width, k / lv.Width))
                                      .Where(c => !c.IsOpen).Select(c => c.WallType).Distinct().OrderBy(t => t).ToList();

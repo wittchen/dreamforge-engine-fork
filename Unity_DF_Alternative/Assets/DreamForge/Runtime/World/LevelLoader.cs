@@ -3,8 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using DreamForge.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -51,14 +52,14 @@ namespace DreamForge.World
         const float TexelAspectStep = 0.02f;
 
         /// <summary>Width / height of a wall texel now in use.</summary>
-        public float TexelAspect => builtRow > 0 ? builtCell / WallFaceTexels / (builtRow / WallTexture.WallHeight) : texelAspect;
+        public float TexelAspect => builtRow > 0 ? builtCell / WallFaceTexels / (builtRow / WallTexels) : texelAspect;
 
         /// <summary>Wall texels across one cell (two 64-texel halves).</summary>
         const int WallFaceTexels = 2 * WallTexture.WallWidth;
 
         void DeriveCellSize()
         {
-            if (!manualCellSize) cellSize = rowHeight / WallTexture.WallHeight * texelAspect * WallFaceTexels;
+            if (!manualCellSize) cellSize = rowHeight / WallTexels * texelAspect * WallFaceTexels;
         }
 
         void OnValidate() => DeriveCellSize();
@@ -367,6 +368,9 @@ namespace DreamForge.World
         public ItemTypes ItemTypes => itemTypes;
         /// <summary>Game key in data-path.txt ("menzo").</summary>
         public string Game => game;
+        /// <summary>What the loaded game sets: level sizes, texture layout (DreamForge.Games).</summary>
+        public GameProfile Profile => GameProfile.ForKey(game);
+        int WallTexels => Profile.Textures.WallHeight;
         /// <summary>The inspector's local data folder, or empty for data-path.txt.</summary>
         public string DataFolderOverride => localFolderOverride;
         public Vector2Int PlayerCell => playerCell;
@@ -463,7 +467,7 @@ namespace DreamForge.World
                 if (returning) next = kept.Level;
                 else
                 {
-                    next = levelsFile.ReadLevel(number, LevelLayout.ForGame(game));
+                    next = levelsFile.ReadLevel(number, GameProfile.ForKey(game).Levels);
                     foreach (var w in next.Warnings) Debug.LogWarning($"[WALK] level {number}: {w}");
                 }
             }
@@ -476,7 +480,7 @@ namespace DreamForge.World
 
             parsedLevel = next;
             currentLevel = number;
-            levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init) : null;
+            levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init, Profile.Textures) : null;
             var ignored = new List<string>();
             doorCells = LevelPlay.DoorCells(parsedLevel, ignored);
             foreach (var w in ignored) Debug.LogWarning($"[WALK] level {number}: {w}");
@@ -549,10 +553,10 @@ namespace DreamForge.World
                 palette = null;
                 init = null;
             }
-            textureCache = new LevelTextureCache(res4, palette, material);
+            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
             hdFolder = DataPaths.HdFolder(game, localFolderOverride);
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
-            spriteCache = res3 != null ? new LevelTextureCache(res3, palette, material, spriteCanvas: true) : null;
+            spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true) : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
         }
 
@@ -683,7 +687,7 @@ namespace DreamForge.World
 
         GameObject PlaceSprite(string name, int entry, Vector2 pos, float topY)
         {
-            float texW = cellSize / WallFaceTexels, texH = rowHeight / WallTexture.WallHeight;
+            float texW = cellSize / WallFaceTexels, texH = rowHeight / WallTexels;
             var size = spriteCache.Size(entry);
             var go = new GameObject(name);
             go.transform.SetParent(spritesParent.transform, false);
@@ -713,7 +717,7 @@ namespace DreamForge.World
         void AddViews(GameObject go, int first, int views, int facing)
         {
             if (views < 2) return;
-            float texW = cellSize / WallFaceTexels, texH = rowHeight / WallTexture.WallHeight;
+            float texW = cellSize / WallFaceTexels, texH = rowHeight / WallTexels;
             var mats = new Material[views];
             var scales = new Vector3[views];
             for (int v = 0; v < views; v++)
@@ -739,7 +743,7 @@ namespace DreamForge.World
             int entry = type == null ? -1 : init.ItemShapeBase + type.ShapeBase;
             if (!spriteCache.IsDrawn(entry)) return false;
             it.Sprite = PlaceSprite($"Item {it.Type} {type.Name}", entry, it.Position,
-                                    (ItemFloorRow + 1) * rowHeight / WallTexture.WallHeight);
+                                    (ItemFloorRow + 1) * rowHeight / WallTexels);
             return true;
         }
 
@@ -791,7 +795,7 @@ namespace DreamForge.World
                 spriteQuad.SetTriangles(new[] { 0, 2, 1, 0, 3, 2 }, 0);
                 spriteQuad.RecalculateBounds();
             }
-            float texH = rowHeight / WallTexture.WallHeight;
+            float texH = rowHeight / WallTexels;
             spritesParent = new GameObject("Sprites");
             spritesParent.transform.SetParent(root.transform, false);
             blockersParent = new GameObject("Blockers");
@@ -813,7 +817,7 @@ namespace DreamForge.World
                 int entry = type == null ? -1 : init.ObjectShapeBase + type.ShapeBase;
                 if (!spriteCache.IsDrawn(entry)) { missing.Add($"object {o.Type}"); continue; }
                 float top = type.HeightOffset == ObjectHangsFromCeiling ? meshes.WallHeight
-                          : (WallTexture.WallHeight + type.HeightOffset) * texH;
+                          : (WallTexels + type.HeightOffset) * texH;
                 o.Sprite = Place($"Object {o.Type}", entry, o.Position, top);
                 AddViews(o.Sprite, init.ObjectShapeBase + type.ShapeBase, type.Views, o.Facing);
                 if (type.HeightOffset != ObjectHangsFromCeiling)
@@ -835,7 +839,7 @@ namespace DreamForge.World
                         if (spriteCache.IsDrawn(init.NpcShapeBase + type.ShapeBase + v)) entry = init.NpcShapeBase + type.ShapeBase + v;
                     if (entry < 0) { missing.Add($"npc {n.Type}"); continue; }
                     string carried = n.Carried.Count > 0 ? $" carrying {string.Join(", ", n.Carried)}" : "";
-                    n.Sprite = Place($"NPC {n.Type} {type.Name}{carried}", entry, n.Position, WallTexture.WallHeight * texH);
+                    n.Sprite = Place($"NPC {n.Type} {type.Name}{carried}", entry, n.Position, WallTexels * texH);
                     AddViews(n.Sprite, init.NpcShapeBase + type.ShapeBase, type.Views, n.Facing);
                     AddBlocker($"NPC {n.Type}", n.Position, type.Radius / NpcRadiusUnit * cellSize);
                     npcs++;

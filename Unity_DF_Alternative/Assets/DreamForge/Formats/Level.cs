@@ -6,34 +6,15 @@ using System.IO;
 
 namespace DreamForge.Formats
 {
-    /// <summary>Per-game sizes of the level parts. Only Menzoberranzan has been tested.</summary>
+    /// <summary>Sizes of the parts of one level; each game's profile sets them (DreamForge.Games).</summary>
     public sealed class LevelLayout
     {
-        public string Game;
         public int HeaderSize;
         public int RecordSize;
         /// <summary>Header offset of the three s16 counts: NPCs, items, objects.</summary>
         public int CountsOffset;
         /// <summary>M, P: the header has tiles, wall types, sky, wall set, colours, light and music.</summary>
         public bool FullHeader;
-
-        public static readonly LevelLayout Menzoberranzan = new LevelLayout
-            { Game = "menzo", HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, FullHeader = true };
-        public static readonly LevelLayout StoneProphet = new LevelLayout
-            { Game = "prophet", HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, FullHeader = true };
-        public static readonly LevelLayout StrahdsPossession = new LevelLayout
-            { Game = "strahd", HeaderSize = 0x2A4, RecordSize = 10, CountsOffset = 0x28A, FullHeader = false };
-
-        public static LevelLayout ForGame(string game)
-        {
-            switch (game?.Trim().ToLowerInvariant())
-            {
-                case "menzo": return Menzoberranzan;
-                case "prophet": return StoneProphet;
-                case "strahd": return StrahdsPossession;
-                default: throw new ArgumentException($"unknown game '{game}'");
-            }
-        }
     }
 
     /// <summary>One wall face: four texture numbers, counted from the start of the wall set.</summary>

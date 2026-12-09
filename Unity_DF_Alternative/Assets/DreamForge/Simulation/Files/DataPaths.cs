@@ -3,14 +3,19 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using UnityEngine;
 
-namespace DreamForge.Data
+namespace DreamForge.Simulation
 {
     public static class DataPaths
     {
         public const string FileName = "data-path.txt";
         public const string EnvVar = "DREAMFORGE_DATA_PATH";
+
+        /// <summary>
+        /// Further data-path.txt locations the host knows (Unity: its persistent data folder and, in the editor,
+        /// the top of the repository). Set once at start-up by the host; empty in tests.
+        /// </summary>
+        public static string[] HostCandidates = Array.Empty<string>();
 
         /// <summary>Candidate data-path.txt locations, in lookup order.</summary>
         public static IEnumerable<string> Candidates()
@@ -18,11 +23,8 @@ namespace DreamForge.Data
             string env = Environment.GetEnvironmentVariable(EnvVar);
             if (!string.IsNullOrWhiteSpace(env))
                 yield return env;
-            yield return Path.Combine(Application.persistentDataPath, FileName);
-#if UNITY_EDITOR
-            // Top of the repository (development only): Assets/../../data-path.txt
-            yield return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", FileName));
-#endif
+            foreach (string c in HostCandidates)
+                yield return c;
         }
 
         /// <summary>

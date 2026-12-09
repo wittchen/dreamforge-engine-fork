@@ -16,6 +16,7 @@ namespace DreamForge.World
         public const int White = -1;
 
         readonly ResFile res;
+        readonly TextureLayout layout;
         readonly Palette palette;
         readonly Material baseMaterial;
         readonly Dictionary<int, Texture2D> textures = new Dictionary<int, Texture2D>();
@@ -24,12 +25,14 @@ namespace DreamForge.World
         readonly bool spriteCanvas;
 
         /// <param name="res4">RES4; may be null when only White is needed (debug colours).</param>
+        /// <param name="layout">How the game stores walls and column shapes (its profile's Textures).</param>
         /// <param name="spriteCanvas">
         /// True for sprites (RES3): a column shape keeps its own canvas (NPCs are 104 texels wide) instead of
-        /// being cut to the 64 x 192 of a masked wall.
+        /// being cut to the wall size of a masked wall.
         /// </param>
-        public LevelTextureCache(ResFile res4, Palette palette, Material baseMaterial, bool spriteCanvas = false)
+        public LevelTextureCache(ResFile res4, TextureLayout layout, Palette palette, Material baseMaterial, bool spriteCanvas = false)
         {
+            this.layout = layout;
             this.spriteCanvas = spriteCanvas;
             res = res4;
             this.palette = palette;
@@ -131,10 +134,10 @@ namespace DreamForge.World
                 t = Make(w, h, rgba, $"RES3 entry {key} (sprite)");
             }
             else if (IsMasked(key))
-                t = Make(WallTexture.WallWidth, WallTexture.WallHeight, MaskedWallRgba(key), $"RES4 entry {key} (masked)");
+                t = Make(WallTexture.WallWidth, layout.WallHeight, MaskedWallRgba(key), $"RES4 entry {key} (masked)");
             else
             {
-                var img = WallTexture.Decode(res, res.Entries[key]).Image;
+                var img = WallTexture.Decode(res, res.Entries[key], layout).Image;
                 t = Make(img.Width, img.Height, img.ToRgba(palette), $"RES4 entry {key}");
             }
             return t;
@@ -198,7 +201,7 @@ namespace DreamForge.World
             var e = res.Entries[key];
             var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
-            const int w = WallTexture.WallWidth, h = WallTexture.WallHeight;
+            int w = WallTexture.WallWidth, h = layout.WallHeight;
             var o = new byte[w * h * 4];
             if (ColumnShape.IsStub(data)) { Warnings.Add($"masked wall {key} is an empty stub"); return o; }
             var s = ColumnShape.Decode(data);

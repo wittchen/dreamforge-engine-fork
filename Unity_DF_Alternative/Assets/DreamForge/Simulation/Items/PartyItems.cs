@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using DreamForge.Formats;
 
-namespace DreamForge.World
+using DreamForge.Core;
+
+namespace DreamForge.Simulation
 {
     /// <summary>Where an item is: a character's backpack slot (0-11), or an entry of the shared inventory.</summary>
     public readonly struct ItemPlace
@@ -26,6 +28,7 @@ namespace DreamForge.World
     /// </summary>
     public static class PartyItems
     {
+        [NotOriginal(NotOriginalKind.Placeholder, "the game's own carrying rules are not known yet")]
         public static bool Move(SaveGame save, Inventory shared, ItemPlace from, ItemPlace to, out string error)
         {
             error = null;

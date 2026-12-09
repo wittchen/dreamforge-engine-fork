@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Menzoberranzan (1994). Sizes from docs/formats/levels.md and images.md.
+using DreamForge.Formats;
+
+namespace DreamForge.Games
+{
+    public static class Menzoberranzan
+    {
+        public static readonly GameProfile Profile = new GameProfile
+        {
+            Key = "menzo",
+            Levels = new LevelLayout { HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, FullHeader = true },
+            Textures = new TextureLayout { TextureType = 5, ShapeType = 6, WallHeight = 192, WallHeightPrefix = true, TileStatedSize = 4098 },
+        };
+    }
+}

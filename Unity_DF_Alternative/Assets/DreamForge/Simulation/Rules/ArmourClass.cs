@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using DreamForge.Formats;
+using DreamForge.Core;
 
-namespace DreamForge.World
+namespace DreamForge.Simulation
 {
     /// <summary>
     /// A character's armour class from the save's base AC and what they wear.
@@ -21,6 +22,7 @@ namespace DreamForge.World
     /// NOT FROM DATA: the dexterity adjustment is the published AD&D 2nd edition table. It fits every AC seen
     /// (DEX 18: -4, DEX 9: 0).
     /// </summary>
+    [NotOriginal(NotOriginalKind.Inferred, "armour class worked out from item data and checked against the original; see the doc comment")]
     public static class ArmourClass
     {
         public const int KindShield = 2, KindArmour = 4;
@@ -60,6 +62,7 @@ namespace DreamForge.World
         }
 
         /// <summary>AD&amp;D 2nd edition defensive adjustment for dexterity (published rules, not game data).</summary>
+        [NotOriginal(NotOriginalKind.Inferred, "published AD&D 2nd edition dexterity table")]
         public static int DexterityAdjustment(int dex)
         {
             if (dex <= 3) return 4;
