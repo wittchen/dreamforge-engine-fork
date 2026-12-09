@@ -27,17 +27,19 @@ Read the parts in sequence.
 | 0x005 | | `s16` | ceiling tile, −1 = sky |
 | 0x007 | | `s16` | floor tile |
 | 0x009 | | `u8` | 0 = walls are two rows high |
+| | 0x009 | `u8` | S: wall height class, the height of the upper band in texel rows (all 32 levels: 96) |
 | 0x00A | | 64 × 0x20 | wall types |
+| | 0x00A | 4 × 64 `s16` | S: four texture tables, indexed by wall type, of absolute `RES4` entry numbers (0x93 = nothing) |
 | 0x80A | 0x28A | `s16` | number of NPCs |
 | 0x80C | 0x28C | `s16` | number of **items** |
 | 0x80E | 0x28E | `s16` | number of **objects** |
-| 0x810 | | `u8` | sky, `0xFF` = indoors |
+| 0x810 | 0x290 | `u8` | sky, `0xFF` = indoors |
 | 0x811 | | `u8` | wall set |
-| 0x818, 0x819 | | `u8` ×2 | plain ceiling and floor colours |
+| 0x818, 0x819 | 0x298, 0x299 | `u8` ×2 | plain ceiling and floor colours (palette indexes) |
 | 0x81A | 0x29A | `s16` | light *(likely)* |
 | 0x81C | 0x29C | `u8` | music (S: `u16`) |
 
-S also has `s16` sky tile at 0x290 (−1 = outdoors), and at 0x292 three `s16` monster types that come back elsewhere when killed.
+S also has, at 0x292, three `s16` monster types that come back elsewhere when killed. Its sky byte is 0xFF on 21 of the 32 levels and 0 or 1 on the others.
 
 The counts are in the order NPC, item, object, but the spawn lists are in the order NPC, object, item.
 
@@ -64,6 +66,17 @@ Nothing in this section has been traced in the game. It was inferred from M's da
   - Floor tiles are square in their plane, one per cell, so they are unaffected.
 - **Floor and ceiling tiles (confirmed).** Tile number *n* is `RES4` entry *tile start* + *n*. The tile start is in `INIT` (M: 976), and every tile number used in M lands on a tile entry. A tile's top row lies towards y − 1 and its left column towards x − 1. Only the axes are confirmed, by level 1 in the game: facing y + 1, the floor boards (along the tile's rows) run left to right and the ceiling boards (along the tile's columns) run towards and away. Whether a tile is also mirrored or turned 180° is not known.
 - **Handedness.** Checked in the game on level 1: facing y + 1, x − 1 is on the left. Standing in the inn facing the door at (6, 6), the fireplace at x = 1 is on the left. Seen from above with x to the right, y therefore increases upwards, so a map printed with y going down is the level's mirror image.
+
+### Drawing a wall type (S)
+
+Ported from revenloft-re (commit 10017b3, the decompiled game); file and line refer to that repository. The engine draws it in `LevelTextures` and `LevelGeometryBuilder`.
+
+- **Tables.** A wall cell's type *t* is the map word `& 0x3f`. Faces towards x − 1 and x + 1 (faces 0 and 2) take table 2 for the wall and table 3 for the upper band; faces towards y − 1 and y + 1 (faces 1 and 3) take table 0 and table 1 (`src/engine/view/raycast.c:90, 112`). The number in the table is the `RES4` entry itself, not counted from a wall set; `INIT` is not used. In all 32 levels every used number is a 64 × 128 wall or 0x93.
+- **One texture per face.** A face is one wall texture wide, 64 texel columns per cell (`raycast.c:75, 96`), and one row high: all 128 texel rows over the wall height, row 0 at the top (`raycast.c:445-461`). Column 0 is at the viewer's left on every face (`raycast.c:76, 97-98`).
+- **0x93 draws nothing** (`raycast.c:66, 372`), but the cell still stops the view. Across the 32 levels, 36 faces of used wall types (counted once per level, type and face) have it.
+- **Upper band.** Only on cells whose map word has bit 0x200 (`raycast.c:65, 559`): a second quad directly on top of the wall, as tall as *wall height class* texel rows of the wall (header byte 0x009), showing texel rows 0 to *class* − 1 of the band texture (`raycast.c:323-333, 490-513`). The wall itself keeps its height. Class 0 means no band. 15 of the 32 levels have band cells, among them indoor levels.
+- **Floor and ceiling** are the plain palette colours at 0x299 and 0x298; with a sky there is no ceiling. The original fills the window's upper half with the ceiling colour (`src/engine/view/frame.c:88`) and shades floor and ceiling per screen row; the engine draws them flat, the shading is not ported.
+- **Engine choice, not from the original:** on a level with band cells and a ceiling, the ceiling is raised to the band's top for the whole level, and faces without a band get a strip in the ceiling colour up to it. The original draws the ceiling colour behind the walls, so this looks the same without a ceiling at two heights.
 
 ## Map cells
 

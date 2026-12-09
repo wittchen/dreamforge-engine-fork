@@ -57,6 +57,11 @@ namespace DreamForge.Formats
         public bool WallHeightPrefix;
         /// <summary>Unpacked size a tile entry states: 4,098 in M and P (4,096 stored), 4,096 in S.</summary>
         public int TileStatedSize;
+        /// <summary>
+        /// Wall textures side by side on one wall face: 2 in M and P (left and right half, the default), 1 in S
+        /// (one texture covers the face; revenloft-re src/engine/view/raycast.c:75, 96 take 64 columns per cell).
+        /// </summary>
+        public int TexturesAcrossFace = 2;
 
         public int WallStatedSize => (WallHeightPrefix ? 2 : 0) + WallTexture.WallWidth * WallHeight;
         public bool IsTexture(ResEntry e) => e.Kind == ResEntryKind.Eh && e.Type == TextureType;

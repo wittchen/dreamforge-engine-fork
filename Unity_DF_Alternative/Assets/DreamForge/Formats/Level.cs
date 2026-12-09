@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// One level from LEVELS.DAT. Written from docs/formats/levels.md only.
+// One level from LEVELS.DAT. Written from docs/formats/levels.md; Strahd's header layout is ported (see ReadTextureTables).
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DreamForge.Core;
 
 namespace DreamForge.Formats
 {
@@ -13,8 +14,16 @@ namespace DreamForge.Formats
         public int RecordSize;
         /// <summary>Header offset of the three s16 counts: NPCs, items, objects.</summary>
         public int CountsOffset;
-        /// <summary>M, P: the header has tiles, wall types, sky, wall set, colours, light and music.</summary>
-        public bool FullHeader;
+        public LevelHeaderFormat HeaderFormat;
+    }
+
+    /// <summary>How a game's level header describes walls, floor and ceiling.</summary>
+    public enum LevelHeaderFormat
+    {
+        /// <summary>M, P: tiles, 64 wall types of four faces counted from the wall set, sky, wall set, colours, light, music.</summary>
+        WallSetFaces,
+        /// <summary>S: four tables of 64 absolute RES4 texture numbers, sky, plain ceiling and floor colours, music.</summary>
+        TextureTables,
     }
 
     /// <summary>One wall face: four texture numbers, counted from the start of the wall set.</summary>
@@ -32,8 +41,10 @@ namespace DreamForge.Formats
     {
         public int Width, Height;
         public int NpcCount, ItemCount, ObjectCount;
+        /// <summary>Which of the two header layouts this was read from (the level layout's HeaderFormat).</summary>
+        public LevelHeaderFormat Format;
 
-        // M, P only (FullHeader)
+        // M, P only (WallSetFaces)
         /// <summary>Ceiling tile, -1 = sky.</summary>
         public short CeilingTile;
         public short FloorTile;
@@ -47,6 +58,15 @@ namespace DreamForge.Formats
         /// <summary>Light level (likely).</summary>
         public short Light;
         public byte Music;
+
+        // S only (TextureTables); Sky, CeilingColour, FloorColour and Music are shared with M, P.
+        /// <summary>
+        /// Four tables of 64 RES4 texture numbers, indexed by wall type: 2 the wall and 3 its second layer on the
+        /// faces towards x - 1 and x + 1, 0 and 1 the same on the faces towards y - 1 and y + 1.
+        /// </summary>
+        public short[][] TextureTables = Array.Empty<short[]>();
+        /// <summary>Wall height class (header byte 0x009).</summary>
+        public byte WallHeightClass;
     }
 
     public readonly struct Cell
@@ -62,6 +82,10 @@ namespace DreamForge.Formats
         public bool VanishingWall => (Byte1 & 0x08) != 0;
         /// <summary>P: hazard.</summary>
         public bool Hazard => (Byte1 & 0x20) != 0;
+        /// <summary>
+        /// S: the wall has an upper band on top (map word bit 0x200; revenloft-re src/engine/view/raycast.c:65, 559).
+        /// </summary>
+        public bool UpperBand => (Byte1 & 0x02) != 0;
     }
 
     public sealed class CellRecord
@@ -215,9 +239,13 @@ namespace DreamForge.Formats
                 NpcCount = S16(b, layout.CountsOffset),
                 ItemCount = S16(b, layout.CountsOffset + 2),
                 ObjectCount = S16(b, layout.CountsOffset + 4),
+                Format = layout.HeaderFormat,
             };
-            if (!layout.FullHeader)
+            if (layout.HeaderFormat == LevelHeaderFormat.TextureTables)
+            {
+                ReadTextureTables(b, h);
                 return h;
+            }
 
             h.CeilingTile = S16(b, 0x005);
             h.FloorTile = S16(b, 0x007);
@@ -244,6 +272,22 @@ namespace DreamForge.Formats
             h.Light = S16(b, 0x81A);
             h.Music = b[0x81C];
             return h;
+        }
+
+        [PortedFrom("revenloft-re", "include/world.h", "struct level_header")]
+        static void ReadTextureTables(byte[] b, LevelHeader h)
+        {
+            h.WallHeightClass = b[0x009];
+            h.TextureTables = new short[4][];
+            for (int t = 0; t < 4; t++)
+            {
+                h.TextureTables[t] = new short[64];
+                for (int i = 0; i < 64; i++) h.TextureTables[t][i] = S16(b, 0x00A + 0x80 * t + 2 * i);
+            }
+            h.Sky = b[0x290];
+            h.CeilingColour = b[0x298];
+            h.FloorColour = b[0x299];
+            h.Music = b[0x29C];
         }
 
         static CellRecord ReadRecord(byte[] q, LevelLayout layout, int column)

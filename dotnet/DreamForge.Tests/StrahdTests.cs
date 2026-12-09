@@ -105,5 +105,84 @@ namespace DreamForge.Tests
             Assert.That(problems, Is.Empty);
             if (fileName == "RES3") Assert.That(shapes, Is.Positive, "RES3 has no column shapes");
         }
+
+        /// <summary>
+        /// Every texture number a used wall type carries (four header tables, see LevelHeader.TextureTables) lands on a
+        /// wall texture or a column shape in RES4, read as the entry with that index. 0x93 means "nothing" (revenloft-re
+        /// include/records.h, struct view_column). Red when the tables are read from the wrong offset or the numbers are
+        /// not RES4 indexes.
+        /// </summary>
+        [Test]
+        public void WallTextureNumbersLandOnWallsOrShapes()
+        {
+            var file = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
+            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
+            var problems = new List<string>();
+            for (int i = 0; i < file.Count; i++)
+            {
+                var lv = file.ReadLevel(i, Strahd.Levels);
+                Assert.That(lv.Header.TextureTables, Has.Length.EqualTo(4), $"level {i}");
+                var used = lv.Cells.Select(c => c.WallType).Where(t => t != 0).Distinct();
+                foreach (int type in used)
+                for (int table = 0; table < 4; table++)
+                {
+                    int n = lv.Header.TextureTables[table][type];
+                    string kind = n == 0x93 ? "nothing"
+                        : n < 0 || n >= res.Entries.Count ? "outside"
+                        : Strahd.Textures.IsWall(res.Entries[n]) ? "wall"
+                        : Strahd.Textures.IsShape(res.Entries[n]) ? "shape"
+                        : "other";
+                    if (kind == "outside" || kind == "other") problems.Add($"level {i} type {type} table {table}: {n} is {kind}");
+                }
+            }
+            Assert.That(problems, Is.Empty);
+        }
+
+        /// <summary>
+        /// LevelTextures draws Strahd from the header's tables without INIT: one row, one texture across a face, every
+        /// face of every used wall type and every upper band of a cell with map bit 0x200 a RES4 wall (or 0x93,
+        /// nothing), floor and ceiling as plain colours, no warnings. Red when S falls back to M's wall sets, two rows
+        /// or two halves, or when a face takes the wrong table (revenloft-re src/engine/view/raycast.c:90, 112).
+        /// </summary>
+        [Test]
+        public void LevelTexturesResolveEveryUsedWallFromTheTables()
+        {
+            var file = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
+            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
+            var problems = new List<string>();
+            var kinds = new SortedDictionary<string, int>();
+            void Count(string what) { kinds.TryGetValue(what, out int n); kinds[what] = n + 1; }
+            for (int i = 0; i < file.Count; i++)
+            {
+                var lv = file.ReadLevel(i, Strahd.Levels);
+                var textures = new LevelTextures(res, lv.Header, null, Strahd.Textures);
+                Assert.That(LevelTextures.Rows(lv.Header), Is.EqualTo(1), $"level {i} rows");
+                Assert.That(textures.TexturesAcrossFace, Is.EqualTo(1), "textures across a face");
+                Assert.That(textures.PlainFloorAndCeiling, Is.True, "plain floor and ceiling");
+                var bandTypes = new HashSet<int>(lv.Cells.Where(c => !c.IsOpen && c.UpperBand).Select(c => c.WallType));
+                foreach (int type in lv.Cells.Select(c => c.WallType).Where(t => t != 0).Distinct())
+                for (int face = 0; face < 4; face++)
+                {
+                    var r = textures.Resolve(type, face, 0, 0);
+                    Count($"base {r.Kind}");
+                    int expected = lv.Header.TextureTables[face == 0 || face == 2 ? 2 : 0][type];
+                    if (r.Number != expected) problems.Add($"level {i} type {type} face {face}: number {r.Number}, table says {expected}");
+                    if (r.Kind != FaceTextureKind.Wall && r.Kind != FaceTextureKind.Nothing)
+                        problems.Add($"level {i} type {type} face {face}: {r.Kind} {r.Problem}");
+                    textures.WallEntry(type, face, 0, 0);
+                    if (textures.BandTexels == 0 || !bandTypes.Contains(type)) continue;
+                    var b = textures.ResolveBand(type, face);
+                    Count($"band {b.Kind}");
+                    if (b.Kind != FaceTextureKind.Wall && b.Kind != FaceTextureKind.Nothing)
+                        problems.Add($"level {i} type {type} face {face} band: {b.Kind} {b.Problem}");
+                    textures.BandEntry(type, face);
+                }
+                problems.AddRange(textures.Warnings.Select(w => $"level {i}: {w}"));
+                TestContext.WriteLine($"level {i}: band {textures.BandTexels} texels on {lv.Cells.Count(c => !c.IsOpen && c.UpperBand)} cells, " +
+                                      $"sky {lv.Header.Sky}, ceiling colour {lv.Header.CeilingColour}, floor colour {lv.Header.FloorColour}");
+            }
+            TestContext.WriteLine(string.Join(", ", kinds.Select(kv => $"{kv.Key} {kv.Value}")));
+            Assert.That(problems, Is.Empty);
+        }
     }
 }

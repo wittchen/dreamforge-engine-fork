@@ -54,8 +54,8 @@ namespace DreamForge.World
         /// <summary>Width / height of a wall texel now in use.</summary>
         public float TexelAspect => builtRow > 0 ? builtCell / WallFaceTexels / (builtRow / WallTexels) : texelAspect;
 
-        /// <summary>Wall texels across one cell (two 64-texel halves).</summary>
-        const int WallFaceTexels = 2 * WallTexture.WallWidth;
+        /// <summary>Wall texels across one cell: the game's textures across a face (M, P two halves, S one) x 64.</summary>
+        int WallFaceTexels => Profile.Textures.TexturesAcrossFace * WallTexture.WallWidth;
 
         void DeriveCellSize()
         {
@@ -193,18 +193,30 @@ namespace DreamForge.World
                     int nx = x + dx[k], ny = y + dy[k];
                     if (nx < 0 || ny < 0 || nx >= lv.Width || ny >= lv.Height || !lv.At(nx, ny).IsOpen) continue;
                     int face = LevelTextures.FaceTowards(dx[k], dy[k]);
+                    int across = levelTextures.TexturesAcrossFace;
                     for (int row = 0; row < rows; row++)
-                    for (int half = 0; half < 2; half++)
+                    for (int half = 0; half < across; half++)
                     {
                         var r = levelTextures.Resolve(cell.WallType, face, row, half);
-                        if (r.Kind == FaceTextureKind.Missing) continue;
-                        AddUse(uses, r.Entry, $"{prefix}wall type {cell.WallType} face {face} {(rows > 1 ? (row == 0 ? "upper row " : "lower row ") : "")}{(half == 0 ? "left" : "right")} half (texture {r.Number}{(r.Kind == FaceTextureKind.Shape ? ", masked" : "")})");
+                        if (r.Kind == FaceTextureKind.Missing || r.Kind == FaceTextureKind.Nothing) continue;
+                        string where = (rows > 1 ? (row == 0 ? " upper row" : " lower row") : "") +
+                                       (across > 1 ? (half == 0 ? " left half" : " right half") : "");
+                        AddUse(uses, r.Entry, $"{prefix}wall type {cell.WallType} face {face}{where} (texture {r.Number}{(r.Kind == FaceTextureKind.Shape ? ", masked" : "")})");
+                    }
+                    if (cell.UpperBand && levelTextures.BandTexels > 0)
+                    {
+                        var band = levelTextures.ResolveBand(cell.WallType, face);
+                        if (band.Kind == FaceTextureKind.Wall || band.Kind == FaceTextureKind.Shape)
+                            AddUse(uses, band.Entry, $"{prefix}wall type {cell.WallType} face {face} upper band (texture {band.Number})");
                     }
                 }
             }
             var h = lv.Header;
-            AddUse(uses, levelTextures.TileEntry(h.FloorTile), $"{prefix}floor (tile {h.FloorTile})");
-            if (h.CeilingTile >= 0) AddUse(uses, levelTextures.TileEntry(h.CeilingTile), $"{prefix}ceiling (tile {h.CeilingTile})");
+            if (!levelTextures.PlainFloorAndCeiling)   // S: plain colours, no tiles
+            {
+                AddUse(uses, levelTextures.TileEntry(h.FloorTile), $"{prefix}floor (tile {h.FloorTile})");
+                if (h.CeilingTile >= 0) AddUse(uses, levelTextures.TileEntry(h.CeilingTile), $"{prefix}ceiling (tile {h.CeilingTile})");
+            }
             if (overlays != null)
                 foreach (var o in overlays) AddUse(uses, o.Entry, $"{prefix}overlay: kind {o.Record.Kind} on wall ({o.Wall.x}, {o.Wall.y}) face {o.Face}");
         }
@@ -536,6 +548,17 @@ namespace DreamForge.World
                     init = GameInit.Open(initPath);
                     foreach (var w in init.Warnings) Debug.LogWarning($"[WALK] INIT: {w}");
                 }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[WALK] no textures, using debug colours: {ex.GetType().Name}: {ex.Message}");
+                res4 = null;
+                palette = null;
+                init = null;
+            }
+            // Items and NPCs are optional: a file in another game's layout (Strahd's NPCS.DAT) costs only the sprites.
+            try
+            {
                 string res3Path = DataPaths.Resolve(game, "RES3", localFolderOverride, out string e4);
                 string objectsPath = DataPaths.Resolve(game, "OBJECTS.DAT", localFolderOverride, out string e5);
                 if (res3Path != null && palette != null) res3 = ResFile.Open(res3Path);
@@ -548,10 +571,10 @@ namespace DreamForge.World
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[WALK] no textures, using debug colours: {ex.GetType().Name}: {ex.Message}");
-                res4 = null;
-                palette = null;
-                init = null;
+                Debug.LogWarning($"[WALK] no item or NPC sprites: {ex.GetType().Name}: {ex.Message}");
+                res3 = null;
+                itemTypes = null;
+                npcTypes = null;
             }
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
             hdFolder = DataPaths.HdFolder(game, localFolderOverride);
@@ -612,7 +635,11 @@ namespace DreamForge.World
             }
 
             var settings = new LevelGeometrySettings
-                { CellSize = cellSize, RowHeight = rowHeight, TintVanishingWalls = tintVanishingWalls };
+            {
+                CellSize = cellSize, RowHeight = rowHeight, TintVanishingWalls = tintVanishingWalls,
+                FloorColour = PaletteColour(parsedLevel.Header.FloorColour),
+                CeilingColour = PaletteColour(parsedLevel.Header.CeilingColour),
+            };
             meshes = LevelGeometryBuilder.Build(parsedLevel, settings, textured ? levelTextures : null, doorCells);
             builtCell = cellSize;
             builtRow = rowHeight;
@@ -640,6 +667,14 @@ namespace DreamForge.World
                     Debug.Log($"[HD] {textureCache.Overridden.Count} texture(s) from {textureCache.OverrideFolder}: {string.Join(", ", textureCache.Overridden.OrderBy(k => k))}");
                 textureCache.Warnings.Clear();
             }
+        }
+
+        /// <summary>Colour <paramref name="index"/> of the 3D palette (sRGB), or grey without a palette.</summary>
+        Color PaletteColour(byte index)
+        {
+            if (palette == null) return Color.grey;
+            int p = index * 3;
+            return new Color32(palette.Rgb[p], palette.Rgb[p + 1], palette.Rgb[p + 2], 255);
         }
 
         Mesh spriteQuad;
@@ -1220,9 +1255,19 @@ namespace DreamForge.World
                       $"wall faces {meshes.WallFaces} (of them map edge {meshes.EdgeFaces}), vanishing walls {meshes.VanishingCells}\n");
             if (IsTextured)
             {
-                string ceil = h.CeilingTile == -1 ? "sky (none drawn)" : $"tile {h.CeilingTile} -> RES4 {levelTextures.TileEntry(h.CeilingTile)}";
-                sb.Append($"  textured: wall set {h.WallSet}, palette {Palette3D}; floor tile {h.FloorTile} -> RES4 " +
-                          $"{levelTextures.TileEntry(h.FloorTile)}, ceiling {ceil} (tile axes match DOSBox; mirror/180 unknown); " +
+                bool sky = LevelTextures.HasSky(h);
+                string floorAndCeiling;
+                if (levelTextures.PlainFloorAndCeiling)
+                    floorAndCeiling = $"texture tables, palette {Palette3D}; floor colour {h.FloorColour}, ceiling " +
+                                      $"{(sky ? $"sky {h.Sky} (none drawn)" : $"colour {h.CeilingColour}")} (flat, the original's row shading not ported); " +
+                                      $"upper band {levelTextures.BandTexels} texels; ";
+                else
+                {
+                    string ceil = sky ? "sky (none drawn)" : $"tile {h.CeilingTile} -> RES4 {levelTextures.TileEntry(h.CeilingTile)}";
+                    floorAndCeiling = $"wall set {h.WallSet}, palette {Palette3D}; floor tile {h.FloorTile} -> RES4 " +
+                                      $"{levelTextures.TileEntry(h.FloorTile)}, ceiling {ceil} (tile axes match DOSBox; mirror/180 unknown); ";
+                }
+                sb.Append($"  textured: {floorAndCeiling}" +
                           $"wall textures {meshes.Walls.Keys.Count(k => k >= 0)} (masked {meshes.Walls.Keys.Count(textureCache.IsMasked)}, " +
                           $"{meshes.MaskedWallCells} masked wall cells get floor + ceiling); " +
                           $"placeholder quads {meshes.PlaceholderQuads}\n");
@@ -1230,7 +1275,7 @@ namespace DreamForge.World
                           (overlaysSkipped.Count > 0 ? ": " + string.Join("; ", overlaysSkipped.Take(4)) + (overlaysSkipped.Count > 4 ? "; ..." : "") : "") + "\n");
             }
             else
-                sb.Append($"  debug colours; ceiling: {(h.CeilingTile == -1 ? "sky (grey)" : "tile " + h.CeilingTile)}\n");
+                sb.Append($"  debug colours; ceiling: {(LevelTextures.HasSky(h) ? "sky (grey)" : "tile " + h.CeilingTile)}\n");
             sb.Append($"  spawn cell ({spawn.x}, {spawn.y}); doors {meshes.DoorCells}; items lying {play.Items.Count} " +
                       $"(carried by NPCs {play.CarriedItems}); inventory {inventory.Items.Count}\n  {SpriteStats}\n");
             sb.Append("  controls: hold the left button in the view to move or turn (zones), click portraits for the sheet and the top right button for the menu; W/S/up/down move, A/D and left/right strafe, keypad 7/9 turn (keypad like the arrow pad), Shift to run, M free mouse look (dev), E use (wall switches, locks) or pick up an item, I inventory ([ ] select, G drop), L on-screen log, - = texel aspect, 1-4 / C character sheet, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");

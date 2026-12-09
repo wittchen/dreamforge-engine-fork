@@ -81,8 +81,7 @@ namespace DreamForge.World
 
         /// <summary>True when the key is a column shape drawn as a masked (cut-out) wall.</summary>
         public bool IsMasked(int key) =>
-            key >= 0 && res != null && key < res.Entries.Count &&
-            res.Entries[key].Kind == ResEntryKind.Eh && res.Entries[key].Type == 6;
+            key >= 0 && res != null && key < res.Entries.Count && layout.IsShape(res.Entries[key]);
 
         public Material Material(int key)
         {

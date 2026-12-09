@@ -2,6 +2,7 @@
 // Builds level geometry from a parsed level's cell grid (docs/formats/levels.md: wall type 0 = open),
 // either in debug colours or textured from the wall-type table (see Formats/LevelTextures).
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Formats;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,6 +15,11 @@ namespace DreamForge.World
         /// <summary>Height of one row of wall texture. 1.5 x CellSize gives square texels (a face is 128 x 192).</summary>
         public float RowHeight;
         public bool TintVanishingWalls;
+        /// <summary>
+        /// S: the header's plain floor and ceiling palette colours (sRGB), used when LevelTextures.PlainFloorAndCeiling.
+        /// Drawn flat: the original darkens them per screen row, which is not ported.
+        /// </summary>
+        public Color FloorColour, CeilingColour;
     }
 
     /// <summary>A mesh with one submesh per texture key (see LevelTextureCache).</summary>
@@ -27,6 +33,7 @@ namespace DreamForge.World
     {
         public MeshPart Floor, Ceiling, Walls, WallTops;
         public int Rows;
+        /// <summary>Height of the ceiling: the base wall, plus S's upper band on levels that have one.</summary>
         public float WallHeight;
         public int OpenCells, WallFaces, EdgeFaces, WallCells, PlaceholderQuads;
         /// <summary>Wall cells with a masked face, which get floor and ceiling quads too.</summary>
@@ -70,11 +77,12 @@ namespace DreamForge.World
         {
             int w = lv.Width, h = lv.Height;
             float c = s.CellSize;
-            int rows = LevelTextures.Rows(lv.Header);
-            float top = rows * s.RowHeight;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             Color Col(Color k) => linear ? k.linear : k;
             bool textured = textures != null;
+            var heights = Heights(lv, s, textures);
+            int rows = heights.Rows;
+            float top = heights.Ceiling;
 
             var floor = new MeshData();
             var ceiling = new MeshData();
@@ -82,11 +90,13 @@ namespace DreamForge.World
             var tops = new MeshData();
             var result = new LevelMeshes { Rows = rows, WallHeight = top };
 
-            bool sky = lv.Header.CeilingTile == -1;
-            int floorKey = textured ? textures.TileEntry(lv.Header.FloorTile) : LevelTextureCache.White;
-            int ceilKey = textured && !sky ? textures.TileEntry(lv.Header.CeilingTile) : LevelTextureCache.White;
-            Color floorCol = textured ? Color.white : Col(DebugPalette.Floor);
-            Color ceilCol = textured ? Color.white : Col(sky ? DebugPalette.SkyCeiling : DebugPalette.Ceiling);
+            bool sky = heights.Sky;
+            bool plain = textured && textures.PlainFloorAndCeiling;
+            int floorKey = textured && !plain ? textures.TileEntry(lv.Header.FloorTile) : LevelTextureCache.White;
+            int ceilKey = textured && !sky && !plain ? textures.TileEntry(lv.Header.CeilingTile) : LevelTextureCache.White;
+            Color floorCol = plain ? Col(s.FloorColour) : textured ? Color.white : Col(DebugPalette.Floor);
+            Color ceilCol = plain ? Col(s.CeilingColour) : textured ? Color.white : Col(sky ? DebugPalette.SkyCeiling : DebugPalette.Ceiling);
+            heights.FillColour = ceilCol;
             if (floorKey == LevelTextures.Placeholder) result.PlaceholderQuads++;
             if (ceilKey == LevelTextures.Placeholder) result.PlaceholderQuads++;
 
@@ -105,8 +115,9 @@ namespace DreamForge.World
                     result.WallTypeCells.TryGetValue(cell.WallType, out int n);
                     result.WallTypeCells[cell.WallType] = n + 1;
                     if (cell.VanishingWall) result.VanishingCells++;
+                    float cellTop = heights.CellTop(cell);
                     tops.Quad(LevelTextureCache.White, Vector3.up, Col(WallColour(cell, s)),
-                              V(x0, top, zN), V(x1, top, zN), V(x1, top, zS), V(x0, top, zS));
+                              V(x0, cellTop, zN), V(x1, cellTop, zN), V(x1, cellTop, zS), V(x0, cellTop, zS));
                     // A masked (see-through) wall cell gets the level's floor and ceiling under it, so its
                     // cut-out pixels show floor rather than the empty space below the cell.
                     if (textured && textures.HasShapeFace(cell.WallType))
@@ -140,8 +151,8 @@ namespace DreamForge.World
                     if (textured && inside)
                     {
                         // The wall cell's face that looks back at us.
-                        result.PlaceholderQuads += TexturedFace(walls, textures, nb.WallType,
-                                                                LevelTextures.FaceTowards(-dx, -dy), rows, s.RowHeight, a, b, normal);
+                        result.PlaceholderQuads += TexturedFace(walls, textures, nb, LevelTextures.FaceTowards(-dx, -dy),
+                                                                heights, s.RowHeight, a, b, normal);
                         continue;
                     }
 
@@ -160,22 +171,73 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// One face of a wall type between a and b (the viewer's left and right ends at floor level), split into
-        /// halves (left, right) and rows. Returns the number of placeholder quads.
+        /// Heights of one level's walls. Base: the wall's rows. Band: S's upper band on cells with map bit 0x200, 0 on
+        /// levels without such cells. Ceiling: base plus band. The ceiling is raised for the whole level, so a face
+        /// without a band gets a strip in the ceiling colour above it (FillColour), as the original shows the ceiling
+        /// colour above such walls; with a sky there is no strip and the band stands out above its neighbours.
         /// </summary>
-        static int TexturedFace(MeshData m, LevelTextures textures, int wallType, int face, int rows, float rowHeight,
+        struct WallHeights
+        {
+            public int Rows;
+            public float Base, Band, Ceiling;
+            public bool Sky;
+            public Color FillColour;
+
+            public bool HasBand(Cell cell) => Band > 0f && cell.UpperBand;
+
+            /// <summary>Where the top of a wall cell is drawn (seen from above).</summary>
+            public float CellTop(Cell cell) => !Sky ? Ceiling : Base + (HasBand(cell) ? Band : 0f);
+        }
+
+        static WallHeights Heights(Level lv, LevelGeometrySettings s, LevelTextures textures)
+        {
+            var hts = new WallHeights { Rows = LevelTextures.Rows(lv.Header), Sky = LevelTextures.HasSky(lv.Header) };
+            hts.Base = hts.Rows * s.RowHeight;
+            if (textures != null && textures.BandTexels > 0 && lv.Cells.Any(cell => !cell.IsOpen && cell.UpperBand))
+                hts.Band = s.RowHeight * textures.BandFraction;
+            hts.Ceiling = hts.Base + hts.Band;
+            return hts;
+        }
+
+        /// <summary>
+        /// One face of a wall cell between a and b (the viewer's left and right ends at floor level), split into
+        /// the textures across it (M, P: left and right half; S: one) and rows; on S's band cells the upper band on
+        /// top, elsewhere a strip in the ceiling colour up to a raised ceiling. Returns the number of placeholder quads.
+        /// </summary>
+        static int TexturedFace(MeshData m, LevelTextures textures, Cell cell, int face, WallHeights hts, float rowHeight,
                                 Vector3 a, Vector3 b, Vector3 normal)
         {
             int placeholders = 0;
-            for (int row = 0; row < rows; row++)
-            for (int half = 0; half < 2; half++)
+            int across = textures.TexturesAcrossFace;
+            for (int row = 0; row < hts.Rows; row++)
+            for (int half = 0; half < across; half++)
             {
-                int key = textures.WallEntry(wallType, face, row, half);
+                int key = textures.WallEntry(cell.WallType, face, row, half);
+                if (key == LevelTextures.Nothing) continue;
                 if (key == LevelTextures.Placeholder) placeholders++;
-                Vector3 l = Vector3.Lerp(a, b, half / 2f), r = Vector3.Lerp(a, b, (half + 1) / 2f);
+                Vector3 l = Vector3.Lerp(a, b, half / (float)across), r = Vector3.Lerp(a, b, (half + 1) / (float)across);
                 Vector3 lo = Vector3.up * (row * rowHeight), hi = Vector3.up * ((row + 1) * rowHeight);
                 m.Quad(key, normal, Color.white, l + lo, r + lo, r + hi, l + hi);
             }
+
+            float top = hts.Base;
+            if (hts.HasBand(cell))
+            {
+                // revenloft-re src/engine/view/raycast.c:490-513: texel rows 0 .. band - 1 (the top of the texture,
+                // v from 1 - fraction to 1) directly on top of the wall.
+                int key = textures.BandEntry(cell.WallType, face);
+                if (key == LevelTextures.Placeholder) placeholders++;
+                if (key != LevelTextures.Nothing)
+                {
+                    Vector3 lo = Vector3.up * hts.Base, hi = Vector3.up * (hts.Base + hts.Band);
+                    m.Quad(key, normal, Color.white, a + lo, b + lo, b + hi, a + hi,
+                           new Rect(0f, 1f - textures.BandFraction, 1f, textures.BandFraction));
+                    top += hts.Band;
+                }
+            }
+            if (!hts.Sky && top < hts.Ceiling)
+                m.Quad(LevelTextureCache.White, normal, hts.FillColour, a + Vector3.up * top, b + Vector3.up * top,
+                       b + Vector3.up * hts.Ceiling, a + Vector3.up * hts.Ceiling);
             return placeholders;
         }
 
@@ -210,9 +272,11 @@ namespace DreamForge.World
                                          ICollection<Vector2Int> doorCells)
         {
             float c = s.CellSize;
-            int rows = LevelTextures.Rows(lv.Header);
-            float top = rows * s.RowHeight;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            var heights = Heights(lv, s, textures);
+            heights.FillColour = textures != null && textures.PlainFloorAndCeiling
+                ? (linear ? s.CeilingColour.linear : s.CeilingColour) : Color.white;
+            float top = heights.Ceiling;
             var cell = lv.At(x, y);
             var m = new MeshData();
             foreach (var (dx, dy) in Sides)
@@ -227,7 +291,7 @@ namespace DreamForge.World
                 Vector3 mid = GridToWorld(x + 0.5f + dx * 0.5f, y + 0.5f + dy * 0.5f, c);
                 Vector3 a = mid - right * (c / 2f), b = mid + right * (c / 2f);
                 if (textures != null)
-                    TexturedFace(m, textures, cell.WallType, LevelTextures.FaceTowards(dx, dy), rows, s.RowHeight, a, b, normal);
+                    TexturedFace(m, textures, cell, LevelTextures.FaceTowards(dx, dy), heights, s.RowHeight, a, b, normal);
                 else
                 {
                     Color k = DebugPalette.WallType(cell.WallType);
@@ -238,8 +302,9 @@ namespace DreamForge.World
             }
             float x0 = x * c, x1 = (x + 1) * c, zN = y * c, zS = (y + 1) * c;
             Color t = DebugPalette.WallType(cell.WallType);
+            float cellTop = heights.CellTop(cell);
             m.Quad(LevelTextureCache.White, Vector3.up, linear ? t.linear : t,
-                   V(x0, top, zN), V(x1, top, zN), V(x1, top, zS), V(x0, top, zS));
+                   V(x0, cellTop, zN), V(x1, cellTop, zN), V(x1, cellTop, zS), V(x0, cellTop, zS));
             return m.ToPart($"Level{lv.Index}_Door_{x}_{y}");
         }
 
@@ -272,16 +337,25 @@ namespace DreamForge.World
             readonly SortedDictionary<int, List<int>> tris = new SortedDictionary<int, List<int>>();
 
             static readonly Vector2[] Corners = { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            static readonly Rect FullTexture = new Rect(0f, 0f, 1f, 1f);
 
             /// <summary>
             /// Adds a quad with corners bottom-left, bottom-right, top-right, top-left of its texture
             /// (UV (0,0), (1,0), (1,1), (0,1)), whose front side faces <paramref name="normal"/>.
             /// </summary>
-            public void Quad(int key, Vector3 normal, Color k, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+            public void Quad(int key, Vector3 normal, Color k, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3) =>
+                Quad(key, normal, k, p0, p1, p2, p3, FullTexture);
+
+            /// <summary>As above, showing only the part <paramref name="uvRect"/> of the texture (UV, (0, 0) at bottom left).</summary>
+            public void Quad(int key, Vector3 normal, Color k, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Rect uvRect)
             {
                 int i = v.Count;
                 v.Add(p0); v.Add(p1); v.Add(p2); v.Add(p3);
-                for (int j = 0; j < 4; j++) { n.Add(normal); col.Add(k); uv.Add(Corners[j]); }
+                for (int j = 0; j < 4; j++)
+                {
+                    n.Add(normal); col.Add(k);
+                    uv.Add(new Vector2(uvRect.x + Corners[j].x * uvRect.width, uvRect.y + Corners[j].y * uvRect.height));
+                }
                 if (!tris.TryGetValue(key, out var t)) tris[key] = t = new List<int>();
                 // Unity treats Cross(b - a, c - a) as the front side; pick the winding that faces the normal.
                 if (Vector3.Dot(Vector3.Cross(p1 - p0, p2 - p0), normal) >= 0)
