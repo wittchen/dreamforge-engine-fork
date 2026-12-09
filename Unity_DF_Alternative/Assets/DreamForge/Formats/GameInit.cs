@@ -1,14 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// INIT (M): docs/formats/types.md. Only the fields the level renderer needs are read here.
+// INIT: docs/formats/types.md. Only the fields the level renderer needs are read here. Where they sit differs between
+// the games; the game hands the reader a GameInitLayout (default: M).
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DreamForge.Core;
 
 namespace DreamForge.Formats
 {
     /// <summary>
-    /// The RES4 layout fields of INIT: where the floor/ceiling tiles start, and the table of wall-set starts.
-    /// Read from the user's own INIT at run time. Offsets checked in M only.
+    /// Where INIT keeps the sprite bases, the object (fixture) type table and the RES4 wall-set and tile starts. The
+    /// defaults are M's; a field at -1 is not in the file.
+    /// </summary>
+    public sealed class GameInitLayout
+    {
+        /// <summary>u16: RES3 bases of NPC, object and item shapes.</summary>
+        public int NpcShapeBaseAt = GameInit.NpcShapeBaseOffset, ObjectShapeBaseAt = GameInit.ObjectShapeBaseOffset,
+                   ItemShapeBaseAt = GameInit.ItemShapeBaseOffset;
+        /// <summary>u16 count, then records of <see cref="ObjectTypeRecordSize"/> bytes.</summary>
+        public int ObjectTypeCountAt = GameInit.ObjectTypeCountOffset, ObjectTypeRecordSize = GameInit.ObjectTypeRecordSize;
+        /// <summary>Fields inside an object type record (shape base +0, views +4 and frames +5 in every game).</summary>
+        public int ObjectBlockRadiusAt = -1, ObjectLightAt = -1, ObjectStackHeightAt = 7, ObjectHeightOffsetAt = 8;
+        /// <summary>INIT holds the tile start and the wall-set table (M, P). S keeps its textures in the level headers.</summary>
+        public bool HasWallSets = true;
+    }
+
+    /// <summary>
+    /// The RES4 layout fields of INIT (where the floor/ceiling tiles start, and the table of wall-set starts), the
+    /// sprite bases and the object types. Read from the user's own INIT at run time.
     /// </summary>
     public sealed class GameInit
     {
@@ -29,44 +48,56 @@ namespace DreamForge.Formats
         public int ItemShapeBase { get; private set; }
         public int NpcShapeBase { get; private set; }
         public int ObjectShapeBase { get; private set; }
-        /// <summary>Object types (they have no names): shape base, views, frames, stacking height, height offset.</summary>
+        /// <summary>Object types (they have no names): shape base, views, frames, and the game's other fields.</summary>
         public ObjectType[] ObjectTypes { get; private set; } = Array.Empty<ObjectType>();
-        /// <summary>15 values: the starts of wall sets 0-13, then the end of the last set.</summary>
-        public int[] WallSetTable { get; private set; }
-        public int WallSetCount => WallSetTable.Length - 1;
+        /// <summary>15 values: the starts of wall sets 0-13, then the end of the last set. Empty where INIT has none (S).</summary>
+        public int[] WallSetTable { get; private set; } = Array.Empty<int>();
+        public int WallSetCount => Math.Max(0, WallSetTable.Length - 1);
         public List<string> Warnings { get; } = new List<string>();
 
-        public static GameInit Open(string path) => Parse(File.ReadAllBytes(path));
+        /// <param name="layout">The game's INIT layout; null = M.</param>
+        public static GameInit Open(string path, GameInitLayout layout = null) => Parse(File.ReadAllBytes(path), layout);
 
-        public static GameInit Parse(byte[] d)
+        /// <param name="layout">The game's INIT layout; null = M.</param>
+        [PortedFrom("revenloft-re", "src/res/gamedata.c", "res_load_game_data, res_load_fixture_types")]
+        public static GameInit Parse(byte[] d, GameInitLayout layout = null)
         {
-            int need = WallSetTableOffset + 2 * WallSetTableLength;
+            var l = layout ?? new GameInitLayout();
+            int need = l.HasWallSets ? WallSetTableOffset + 2 * WallSetTableLength
+                                     : Math.Max(Math.Max(l.NpcShapeBaseAt, l.ObjectShapeBaseAt), l.ItemShapeBaseAt) + 2;
             if (d.Length < need)
-                throw new InvalidDataException($"INIT is {d.Length} bytes; the wall-set table needs {need}");
-            var g = new GameInit { TileStart = U16(d, TileStartOffset), ItemShapeBase = U16(d, ItemShapeBaseOffset), WallSetTable = new int[WallSetTableLength] };
-            for (int i = 0; i < WallSetTableLength; i++)
-                g.WallSetTable[i] = U16(d, WallSetTableOffset + 2 * i);
-            g.NpcShapeBase = U16(d, NpcShapeBaseOffset);
-            g.ObjectShapeBase = U16(d, ObjectShapeBaseOffset);
-            if (d.Length >= ObjectTypeCountOffset + 2)
+                throw new InvalidDataException($"INIT is {d.Length} bytes; {(l.HasWallSets ? "the wall-set table" : "the sprite bases")} need {need}");
+            var g = new GameInit
             {
-                int n = U16(d, ObjectTypeCountOffset), at = ObjectTypeCountOffset + 2;
-                if (at + n * ObjectTypeRecordSize > d.Length)
+                ItemShapeBase = U16(d, l.ItemShapeBaseAt), NpcShapeBase = U16(d, l.NpcShapeBaseAt), ObjectShapeBase = U16(d, l.ObjectShapeBaseAt),
+            };
+            if (d.Length >= l.ObjectTypeCountAt + 2)
+            {
+                int n = U16(d, l.ObjectTypeCountAt), at = l.ObjectTypeCountAt + 2;
+                if (at + n * l.ObjectTypeRecordSize > d.Length)
                     g.Warnings.Add($"{n} object types don't fit in INIT ({d.Length} bytes)");
                 else
                 {
                     g.ObjectTypes = new ObjectType[n];
                     for (int i = 0; i < n; i++)
                     {
-                        int o = at + i * ObjectTypeRecordSize;
+                        int o = at + i * l.ObjectTypeRecordSize;
                         g.ObjectTypes[i] = new ObjectType
                         {
                             Index = i, ShapeBase = U16(d, o), Views = d[o + 4], Frames = d[o + 5],
-                            StackHeight = d[o + 7], HeightOffset = (short)U16(d, o + 8),
+                            StackHeight = l.ObjectStackHeightAt < 0 ? 0 : d[o + l.ObjectStackHeightAt],
+                            HeightOffset = l.ObjectHeightOffsetAt < 0 ? 0 : (short)U16(d, o + l.ObjectHeightOffsetAt),
+                            BlockRadius = l.ObjectBlockRadiusAt < 0 ? -1 : U16(d, o + l.ObjectBlockRadiusAt),
+                            Light = l.ObjectLightAt < 0 ? 0 : d[o + l.ObjectLightAt],
                         };
                     }
                 }
             }
+            if (!l.HasWallSets) return g;
+            g.TileStart = U16(d, TileStartOffset);
+            g.WallSetTable = new int[WallSetTableLength];
+            for (int i = 0; i < WallSetTableLength; i++)
+                g.WallSetTable[i] = U16(d, WallSetTableOffset + 2 * i);
             for (int i = 1; i < WallSetTableLength; i++)
                 if (g.WallSetTable[i] < g.WallSetTable[i - 1])
                     g.Warnings.Add($"wall-set table is not ascending at {i}: {g.WallSetTable[i - 1]} then {g.WallSetTable[i]}");
@@ -92,7 +123,14 @@ namespace DreamForge.Formats
     public sealed class ObjectType
     {
         public int Index, ShapeBase, Views, Frames, StackHeight;
-        /// <summary>s16 at +8, documented as likely.</summary>
+        /// <summary>s16 at +8, documented as likely (M, P; 0 where the layout has none).</summary>
         public int HeightOffset;
+        /// <summary>
+        /// Half the side of the square it blocks, in 1/65536 of a cell (S: u16 at +2; 1 or less blocks nothing).
+        /// -1 where the layout has no such field (M, P).
+        /// </summary>
+        public int BlockRadius;
+        /// <summary>Light it gives the view (S: u8 at +6; 0 where the layout has none).</summary>
+        public int Light;
     }
 }

@@ -23,6 +23,7 @@ namespace DreamForge.World
         readonly Dictionary<int, Material> materials = new Dictionary<int, Material>();
         readonly HashSet<int> stubs = new HashSet<int>();
         readonly bool spriteCanvas;
+        readonly int spriteCanvasHeight;
 
         /// <param name="res4">RES4; may be null when only White is needed (debug colours).</param>
         /// <param name="layout">How the game stores walls and column shapes (its profile's Textures).</param>
@@ -30,10 +31,13 @@ namespace DreamForge.World
         /// True for sprites (RES3): a column shape keeps its own canvas (NPCs are 104 texels wide) instead of
         /// being cut to the wall size of a masked wall.
         /// </param>
-        public LevelTextureCache(ResFile res4, TextureLayout layout, Palette palette, Material baseMaterial, bool spriteCanvas = false)
+        /// <param name="spriteCanvasHeight">Rows of a sprite's canvas (the profile's SpriteLayout.CanvasHeight).</param>
+        public LevelTextureCache(ResFile res4, TextureLayout layout, Palette palette, Material baseMaterial, bool spriteCanvas = false,
+                                 int spriteCanvasHeight = ColumnShape.CanvasHeight)
         {
             this.layout = layout;
             this.spriteCanvas = spriteCanvas;
+            this.spriteCanvasHeight = spriteCanvasHeight;
             res = res4;
             this.palette = palette;
             this.baseMaterial = baseMaterial;
@@ -178,14 +182,14 @@ namespace DreamForge.World
 
         readonly System.Collections.Generic.Dictionary<int, int> drawnWidths = new System.Collections.Generic.Dictionary<int, int>();
 
-        /// <summary>A column shape on its own canvas (at least 192 rows), top row first.</summary>
+        /// <summary>A column shape on its own canvas (at least the sprite canvas height), top row first.</summary>
         byte[] SpriteRgba(int key, out int w, out int h)
         {
             var e = res.Entries[key];
             var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
             if (ColumnShape.IsStub(data)) { stubs.Add(key); w = h = 1; return new byte[4]; }
-            var s = ColumnShape.Decode(data);
+            var s = ColumnShape.Decode(data, spriteCanvasHeight);
             w = s.Width;
             h = s.Height;
             return s.ToRgba(palette);

@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Formats;
+using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -89,6 +90,8 @@ namespace DreamForge.World
             var walls = new MeshData();
             var tops = new MeshData();
             var result = new LevelMeshes { Rows = rows, WallHeight = top };
+            // Which texture a wall face takes: S's door frames and switch positions (DoorLeaves.Face); M, P: its own.
+            var objects = textured ? new CellObjects(lv) : null;
 
             bool sky = heights.Sky;
             bool plain = textured && textures.PlainFloorAndCeiling;
@@ -150,9 +153,13 @@ namespace DreamForge.World
 
                     if (textured && inside)
                     {
-                        // The wall cell's face that looks back at us.
-                        result.PlaceholderQuads += TexturedFace(walls, textures, nb, LevelTextures.FaceTowards(-dx, -dy),
-                                                                heights, s.RowHeight, a, b, normal);
+                        // The wall cell's face that looks back at us. A mirrored face (S's door frames on faces 2 and 3)
+                        // runs its texture from the viewer's right.
+                        int nbFace = LevelTextures.FaceTowards(-dx, -dy);
+                        var src = DoorLeaves.Face(objects, nx, ny, nbFace);
+                        result.PlaceholderQuads += TexturedFace(walls, textures, nb, nbFace, heights, s.RowHeight,
+                                                                src.Mirrored ? b : a, src.Mirrored ? a : b, normal,
+                                                                src.WallType, src.Offset);
                         continue;
                     }
 
@@ -203,16 +210,19 @@ namespace DreamForge.World
         /// One face of a wall cell between a and b (the viewer's left and right ends at floor level), split into
         /// the textures across it (M, P: left and right half; S: one) and rows; on S's band cells the upper band on
         /// top, elsewhere a strip in the ceiling colour up to a raised ceiling. Returns the number of placeholder quads.
+        /// <paramref name="wallType"/> (-1 = the cell's own) and <paramref name="offset"/> pick S's texture: a door frame
+        /// shows the leaf cell's type + 1, a switch its type + position (DoorLeaves.Face); the band still follows the cell.
         /// </summary>
         static int TexturedFace(MeshData m, LevelTextures textures, Cell cell, int face, WallHeights hts, float rowHeight,
-                                Vector3 a, Vector3 b, Vector3 normal)
+                                Vector3 a, Vector3 b, Vector3 normal, int wallType = -1, int offset = 0)
         {
             int placeholders = 0;
             int across = textures.TexturesAcrossFace;
+            int type = wallType < 0 ? cell.WallType : wallType;
             for (int row = 0; row < hts.Rows; row++)
             for (int half = 0; half < across; half++)
             {
-                int key = textures.WallEntry(cell.WallType, face, row, half);
+                int key = textures.WallEntry(type, face, row, half, offset);
                 if (key == LevelTextures.Nothing) continue;
                 if (key == LevelTextures.Placeholder) placeholders++;
                 Vector3 l = Vector3.Lerp(a, b, half / (float)across), r = Vector3.Lerp(a, b, (half + 1) / (float)across);
@@ -225,7 +235,7 @@ namespace DreamForge.World
             {
                 // revenloft-re src/engine/view/raycast.c:490-513: texel rows 0 .. band - 1 (the top of the texture,
                 // v from 1 - fraction to 1) directly on top of the wall.
-                int key = textures.BandEntry(cell.WallType, face);
+                int key = textures.BandEntry(type, face, offset);
                 if (key == LevelTextures.Placeholder) placeholders++;
                 if (key != LevelTextures.Nothing)
                 {
@@ -306,6 +316,117 @@ namespace DreamForge.World
             m.Quad(LevelTextureCache.White, Vector3.up, linear ? t.linear : t,
                    V(x0, cellTop, zN), V(x1, cellTop, zN), V(x1, cellTop, zS), V(x0, cellTop, zS));
             return m.ToPart($"Level{lv.Index}_Door_{x}_{y}");
+        }
+
+        /// <summary>Which part of a split-sideways leaf <see cref="BuildLeaf"/> builds.</summary>
+        public enum LeafPart { Whole, LowHalf, HighHalf }
+
+        /// <summary>
+        /// The ends of the leaf of cell (x, y) standing across <paramref name="axis"/>, at floor level in world
+        /// coordinates: <paramref name="a"/> is the left end and <paramref name="b"/> the right end seen from the leaf's
+        /// front (DoorLeaves.FrontFace), <paramref name="normal"/> points to the front. Texture column 0 is at a.
+        /// </summary>
+        public static void LeafEnds(int x, int y, float cellSize, LeafAxis axis, out Vector3 a, out Vector3 b, out Vector3 normal)
+        {
+            var (dx, dy) = DoorLeaves.Towards(DoorLeaves.FrontFace(axis));
+            Vector3 forward = GridDir(-dx, -dy);                              // the front viewer looks at the leaf
+            normal = -forward;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            Vector3 mid = GridToWorld(x + 0.5f, y + 0.5f, cellSize);
+            a = mid - right * (cellSize / 2f);
+            b = mid + right * (cellSize / 2f);
+        }
+
+        /// <summary>
+        /// A split-sideways leaf of cell (x, y) (LevelLayout.Doors), closed: a two-sided quad in the middle of the cell,
+        /// across the passage (on cells open on both axes, one across each), showing the leaf texture (table 0 of the
+        /// cell's wall type, its band from table 1 on band cells). The texture runs with the map axis, so it reads like a
+        /// wall from the front and mirrored from the back (raycast.c, hit_door). <paramref name="part"/> picks the whole
+        /// leaf (fixed leaves) or one half with its half of the picture (doors; Door slides the halves apart).
+        /// </summary>
+        public static MeshPart BuildLeaf(Level lv, LevelGeometrySettings s, LevelTextures textures, int x, int y, LeafPart part)
+        {
+            float c = s.CellSize;
+            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
+            var hts = Heights(lv, s, textures);
+            hts.FillColour = textures != null && textures.PlainFloorAndCeiling
+                ? (linear ? s.CeilingColour.linear : s.CeilingColour) : Color.white;
+            var cell = lv.At(x, y);
+            var axis = DoorLeaves.Axis(lv, x, y);
+            var m = new MeshData();
+            // A door's halves slide along one axis (no door in S is open on both); a fixed leaf open on both axes gets a
+            // leaf across each, as a ray from either side meets one.
+            var axes = axis == LeafAxis.Both && part == LeafPart.Whole ? new[] { LeafAxis.PassageX, LeafAxis.PassageY }
+                     : new[] { axis == LeafAxis.PassageY ? LeafAxis.PassageY : LeafAxis.PassageX };
+            float u0 = part == LeafPart.HighHalf ? 0.5f : 0f, u1 = part == LeafPart.LowHalf ? 0.5f : 1f;
+            foreach (var ax in axes)
+            {
+                LeafEnds(x, y, c, ax, out var a, out var b, out var normal);
+                Vector3 l = Vector3.Lerp(a, b, u0), r = Vector3.Lerp(a, b, u1);
+                foreach (var n in new[] { normal, -normal })   // same corners and UVs on both sides
+                {
+                    if (textures != null) LeafFace(m, textures, cell, hts, s.RowHeight, l, r, n, u0, u1);
+                    else
+                    {
+                        Color k = DebugPalette.WallType(cell.WallType);
+                        k.a = 1;
+                        m.Quad(LevelTextureCache.White, n, linear ? k.linear : k, l, r, r + Vector3.up * hts.Ceiling, l + Vector3.up * hts.Ceiling);
+                    }
+                }
+            }
+            return m.ToPart($"Level{lv.Index}_Leaf_{x}_{y}_{part}");
+        }
+
+        /// <summary>
+        /// One side of a leaf between l and r (texture columns u0 .. u1): the leaf texture over the wall's rows, the band
+        /// on band cells, and the ceiling-colour strip above as on walls (<see cref="TexturedFace"/>).
+        /// </summary>
+        static void LeafFace(MeshData m, LevelTextures textures, Cell cell, WallHeights hts, float rowHeight,
+                             Vector3 l, Vector3 r, Vector3 normal, float u0, float u1)
+        {
+            int face = LevelTextures.LeafFace;
+            for (int row = 0; row < hts.Rows; row++)
+            {
+                int key = textures.WallEntry(cell.WallType, face, row, 0);
+                if (key == LevelTextures.Nothing) continue;
+                Vector3 lo = Vector3.up * (row * rowHeight), hi = Vector3.up * ((row + 1) * rowHeight);
+                m.Quad(key, normal, Color.white, l + lo, r + lo, r + hi, l + hi, new Rect(u0, 0f, u1 - u0, 1f));
+            }
+            float top = hts.Base;
+            if (hts.HasBand(cell))
+            {
+                int key = textures.BandEntry(cell.WallType, face);
+                if (key != LevelTextures.Nothing)
+                {
+                    Vector3 lo = Vector3.up * hts.Base, hi = Vector3.up * (hts.Base + hts.Band);
+                    m.Quad(key, normal, Color.white, l + lo, r + lo, r + hi, l + hi,
+                           new Rect(u0, 1f - textures.BandFraction, u1 - u0, textures.BandFraction));
+                    top += hts.Band;
+                }
+            }
+            if (!hts.Sky && top < hts.Ceiling)
+                m.Quad(LevelTextureCache.White, normal, hts.FillColour, l + Vector3.up * top, r + Vector3.up * top,
+                       r + Vector3.up * hts.Ceiling, l + Vector3.up * hts.Ceiling);
+        }
+
+        /// <summary>
+        /// Floor and ceiling pictures (Simulation.Decals): one textured quad over the whole cell, just above the floor
+        /// or just below the ceiling, in the tiles' orientation. The original draws them without transparency.
+        /// </summary>
+        public static MeshPart BuildDecals(Level lv, LevelGeometrySettings s, LevelTextures textures, IList<Decal> decals)
+        {
+            float c = s.CellSize, lift = c * OverlayLift;
+            float top = Heights(lv, s, textures).Ceiling;
+            var m = new MeshData();
+            foreach (var d in decals)
+            {
+                float x0 = d.X * c, x1 = (d.X + 1) * c, zN = d.Y * c, zS = (d.Y + 1) * c;
+                if (d.Ceiling)
+                    m.Quad(d.Entry, Vector3.down, Color.white, V(x0, top - lift, zS), V(x1, top - lift, zS), V(x1, top - lift, zN), V(x0, top - lift, zN));
+                else
+                    m.Quad(d.Entry, Vector3.up, Color.white, V(x0, lift, zS), V(x1, lift, zS), V(x1, lift, zN), V(x0, lift, zN));
+            }
+            return m.ToPart($"Level{lv.Index}_Decals");
         }
 
         // Tiles: top row towards y-1, left column towards x-1; the ceiling uses the same mapping.

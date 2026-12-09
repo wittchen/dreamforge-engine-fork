@@ -78,6 +78,23 @@ Ported from revenloft-re (commit 10017b3, the decompiled game); file and line re
 - **Floor and ceiling** are the plain palette colours at 0x299 and 0x298; with a sky there is no ceiling. The original fills the window's upper half with the ceiling colour (`src/engine/view/frame.c:88`) and shades floor and ceiling per screen row; the engine draws them flat, the shading is not ported.
 - **Engine choice, not from the original:** on a level with band cells and a ceiling, the ceiling is raised to the band's top for the whole level, and faces without a band get a strip in the ceiling colour up to it. The original draws the ceiling colour behind the walls, so this looks the same without a ceiling at two heights.
 
+### Doors, leaves, switches, locks and decals (S)
+
+Ported from revenloft-re like the section above. The engine keeps the rules in `Simulation/World` (`CellObjects`, `DoorLeaves`, `LevelDoors`, `Decals`) and draws them in `LevelGeometryBuilder` and `Door`; the Strahd profile selects them through `LevelLayout.Doors`, `ObjectRules`, `ExitTarget` and `Decals`. Counts are over the 32 levels; `dotnet/DreamForge.Tests/StrahdDoorTests.cs` checks them.
+
+- **Leaf cells.** Map bit 0x80 puts a leaf in the middle of the cell. With a door record (kind 1) on the cell it is a door (313). Without one it is a fixed leaf that always stands closed (`level_door_open_state` gives 0x8000): 149 carry a teleporter record and send the party away when it walks in, 2 are passable (0x1000) without a record and can be walked through, 281 block. A door record on a cell without the bit (11, levels 12–14) is never drawn or walked as a door (`src/engine/view/raycast.c`, `src/game/party/move.c:414-460`).
+- **Which way a leaf stands.** The ray caster tests the leaf at the half step of the loop that enters the cell, so a leaf stands across the passage: 151 doors have the passage along x, 161 along y, 1 is open on one side only, none on both axes.
+- **Leaf texture.** Table 0 of the leaf cell's wall type, with table 1 as the band on band cells, on both sides and whichever way the leaf stands (`raycast.c`, `hit_door`). The texture columns run with the map axis, so from one side the picture reads like a wall (looking towards x + 1 for a passage along x, towards y − 1 for one along y) and from the other it is mirrored.
+- **Door frames.** A wall cell with map bit 0x100 shows, on its face towards a leaf cell, the leaf cell's wall type + 1 from the face's own table, with its columns running with the map axis (mirrored on faces 2 and 3). All 1841 such faces are wall textures; 4 more faces lie between two leaf cells and are never met by a ray.
+- **Phases.** Record byte 6 is the door's phase, **8 closed, 0 open** (revenloft-re's constant names in `src/game/world/interact.c:35-36` say the opposite). At phase *p* each half of the leaf covers *p*/16 of the cell from its edge and carries its piece of the picture: the left half shows texture columns 0.5 − *p*/16 … 0.5, the right one 0.5 … 0.5 + *p*/16 (`door_meets`, `hit_door`). So the leaf splits in the middle and both halves slide sideways into the walls. A door can be walked through only at phase 0.
+- **Motion.** `door_try_toggle` needs flag 4 (enabled), not flag 0x40, no motion (byte 7 = 0) and nobody in the doorway (the party within 0x8FA0 of the cell's middle). Mode (flag bits 0–1) 1 closes an open door and opens any other from phase 8; mode 2 always closes; mode 0 never moves. `door_anim_step` adds byte 7 to the phase once per frame of the main loop (2 ticks of 18.2 Hz, about 110 ms) until 0 or 8; when no door moves any more, every door that is not fully closed is set fully open. A full motion takes 8 steps, about 0.88 s.
+- **Who opens a door.** A click on a door cell starts `door_try_toggle` (99 doors are enabled for that). Trigger operations 0–2 force the enabled flag for the call: open acts only on a closed door, close only on an open one, toggle always. 224 of the other 225 door records are the target of such an operation, in lists run by switches, locks and floor markers. Monsters opening doors are not ported.
+- **Switches.** A wall with map bit 0x1000 adds the position (flag bits 0–1) of its record to its faces' texture numbers (`level_cell_object_facing`), so a switch shows texture + 0 or + 1. A click on an enabled switch flips its position and runs its list (`interact_click_switch`). The original hits only a rectangle per switch texture; that table is in the program, so the engine takes the whole face.
+- **Locks** (kind 4): a click with the key item (byte 6, an `OBJECTS.DAT` index) runs the lock's list and clears its enabled flag, so it opens once (`interact_click_lock`). The original wants the key, or a container holding it, in hand; the engine takes it from the inventory. Thieves' tools are not ported.
+- **Toggle on other records** (`script_trigger_op`): operation 2 flips the position bit of a switch (its picture changes) and the enabled flag of a spinner (kind 6); open and close set and clear the enabled flag. Open on a cell without a record opens a secret-door fixture there (not ported yet).
+- **Teleporters** (kind 8): target level in byte 6, column in byte 7, row in byte 8, turn in byte 9 × 45° (`party_teleport`). All but one of the 311 targets are cells the party can stand in; level 7's teleporter at (40, 41) lands in the wall (92, 9) of level 10, next to the open cell (93, 9), and the original doesn't check either.
+- **Decals.** A record with flag 0x10 lays a picture over its whole cell, on the floor, or on the ceiling with flag 0x20; records of kind 3 need flag 0x08 as well (`src/engine/view/decal.c`). The picture is `RES4` entry `INIT` entry 7 (600) + byte 9, a 64 × 64 texture drawn without transparency. 361 are drawn: kind 0 on the floor 357, on the ceiling 1, kind 5 and kind 7 on the floor 1 and 2; 2 records of kind 3 lack the flag. The engine lays one quad just above the floor or below the ceiling, in the floor tiles' orientation.
+
 ## Map cells
 
 Two bytes per cell, row by row: cell (x, y) starts at byte 2 × (y × width + x).
@@ -86,9 +103,13 @@ Two bytes per cell, row by row: cell (x, y) starts at byte 2 × (y × width + x)
 |---|---|---|
 | 0 | 0x3F | wall type, 0 = open |
 | 0 | 0x40 | seen this frame (run time) |
-| 0 | 0x80 | has a blocking record |
-| 1 | 0x08 | M: wall that vanishes while you stand in it |
+| 0 | 0x80 | has a blocking record. S: a door leaf (door or fixed leaf) |
+| 1 | 0x01 | S: door frame, a wall beside a leaf |
+| 1 | 0x02 | S: upper band |
+| 1 | 0x08 | M: wall that vanishes while you stand in it. S: illusion (rays pass while the party sees illusions; the party walks through) |
+| 1 | 0x10 | S: passable wall (doors, teleporters); its faces add the record's position to their texture |
 | 1 | 0x20 | P: hazard |
+| 1 | 0xC0 | S: shade class |
 
 ## Cell records (M, P)
 
@@ -108,7 +129,25 @@ Two bytes per cell, row by row: cell (x, y) starts at byte 2 × (y × width + x)
 | 0x0E | `u8` | wall face 0–3 |
 | 0x0F | `u8` | 0–1 upper row, 2–3 lower row |
 
-S has the first eight bytes the same and two more arguments.
+S has the first eight bytes the same and two more arguments (next section).
+
+## Cell records (S)
+
+10 bytes (revenloft-re `include/world.h:41-55`). Per map column an `s16` count, then the records. When loading, the original puts kind 1 into door lists by the record's column byte and everything else into the column's wall-object list; a wall-object list ends at a record of kind 0 without flag 0x10. A cell's record is found in the wall-object list first, then in the door list (`level_find_cell_object`). No cell has two records.
+
+| Offset | Type | Field |
+|---|---|---|
+| 0x00 | `u8` | kind |
+| 0x01 | `u8` | flags: bits 0–1 switch position or door mode, 4 enabled, 8 decal of kind 3 drawn, 0x10 decal, 0x20 decal on the ceiling, 0x40 door barred |
+| 0x02 | `s8` | trigger list, −1 = none |
+| 0x03 | `s8` | floor marker (kind 3): list on leaving |
+| 0x04, 0x05 | `u8` ×2 | y, x |
+| 0x06 | `u8` | door: phase (8 closed, 0 open). Lock: key item. Teleporter: target level. Spinner: 0 = turn 180° |
+| 0x07 | `u8` | door: step while moving (1 closing, 0xFF opening). Teleporter: target x |
+| 0x08 | `u8` | teleporter: target y |
+| 0x09 | `u8` | decal or picture number. Teleporter: turn × 45° |
+
+Kinds: 0 decal, 1 door, 2 switch, 3 floor marker, 4 lock, 6 spinner, 8 teleporter, 10 picture; 5 and 7 occur only as decals. Over the 32 levels: 1659 records, kinds 0: 358, 1: 324, 2: 175, 3: 381, 4: 43, 5: 1, 6: 55, 7: 2, 8: 311, 10: 9.
 
 | Kind | M | P |
 |---|---|---|

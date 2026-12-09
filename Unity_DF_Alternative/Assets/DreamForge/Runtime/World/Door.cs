@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using DreamForge.Formats;
+using DreamForge.Simulation;
 using UnityEngine;
 
 namespace DreamForge.World
 {
     /// <summary>
-    /// The moving part of a door cell: its faces and a box collider filling the cell. Opening slides it up
-    /// out of the way; it blocks until fully open and again as soon as it starts to close.
+    /// The moving part of a door cell and a box collider filling the cell.
+    /// Slide-up doors (M): the cell's faces; opening slides them up out of the way; the door blocks until fully open
+    /// and again as soon as it starts to close.
+    /// Split-sideways doors (S, <see cref="InitSplit"/>): a leaf in the middle of the cell in two halves that slide
+    /// sideways into the walls; the phase lives in the door record and steps in the level's <see cref="LevelDoors"/>,
+    /// 8 steps of about 110 ms; the door blocks unless fully open (phase 0).
     /// </summary>
     public sealed class Door : MonoBehaviour
     {
@@ -23,50 +29,98 @@ namespace DreamForge.World
 
         public Vector2Int Cell { get; private set; }
         /// <summary>Where the door is heading: true = open.</summary>
-        public bool WantsOpen { get; private set; }
+        public bool WantsOpen => record != null ? record.Arg7 == 0xFF || (record.Arg7 == 0 && record.Arg6 == DoorLeaves.Open) : wantsOpen;
         /// <summary>0 = closed, 1 = fully open.</summary>
-        public float Openness { get; private set; }
+        public float Openness => record != null ? (DoorLeaves.Closed - record.Arg6) / (float)DoorLeaves.Closed : openness;
         public bool IsFullyOpen => Openness >= 1f;
-        /// <summary>Set by the level: true while the player stands in the door's cell (a door won't close on them).</summary>
+        /// <summary>Set by the level: true while the party stands in the door's way (a door won't move or close on them).</summary>
         public System.Func<bool> Occupied;
 
+        bool wantsOpen;
+        float openness;
         float height;
         BoxCollider box;
+
+        // Split-sideways: the door record (phase in byte 6), the level's door motion, the two halves and the direction
+        // from the low half to the high one.
+        CellRecord record;
+        LevelDoors motion;
+        Transform lowHalf, highHalf;
+        Vector3 lowToHigh;
+        float cellSize;
+        int shownPhase = -1;
 
         public void Init(Vector2Int cell, float cellSize, float wallHeight)
         {
             Cell = cell;
             height = wallHeight;
+            this.cellSize = cellSize;
             box = gameObject.AddComponent<BoxCollider>();
             box.center = LevelGeometryBuilder.GridToWorld(cell.x + 0.5f, cell.y + 0.5f, cellSize, wallHeight / 2f);
             box.size = new Vector3(cellSize, wallHeight, cellSize);
             Apply();
         }
 
-        public void SetOpen(bool open) => WantsOpen = open;
+        /// <summary>
+        /// Makes this a split-sideways door after <see cref="Init"/>: <paramref name="low"/> and <paramref name="high"/>
+        /// are the two halves of the leaf (built closed), <paramref name="lowToHigh"/> the world direction from the low
+        /// half to the high one. Each half slides out by 1/2 - phase/16 of the cell.
+        /// </summary>
+        public void InitSplit(CellRecord doorRecord, LevelDoors doors, Transform low, Transform high, Vector3 lowToHigh)
+        {
+            record = doorRecord;
+            motion = doors;
+            lowHalf = low;
+            highHalf = high;
+            this.lowToHigh = lowToHigh.normalized;
+            shownPhase = -1;
+            Apply();
+        }
 
-        /// <summary>Jumps to the end of the current movement (for tests and level setup).</summary>
+        /// <summary>Slide-up doors: where to head. Split-sideways doors move only through LevelDoors; this does nothing there.</summary>
+        public void SetOpen(bool open)
+        {
+            if (record == null) wantsOpen = open;
+        }
+
+        /// <summary>Jumps to the end of the current movement (for tests and level setup). Slide-up doors only.</summary>
         public void Finish()
         {
-            if (!WantsOpen && Occupied != null && Occupied()) return;
-            Openness = WantsOpen ? 1f : 0f;
+            if (record != null) return;
+            if (!wantsOpen && Occupied != null && Occupied()) return;
+            openness = wantsOpen ? 1f : 0f;
             Apply();
         }
 
         void Update()
         {
-            float target = WantsOpen ? 1f : 0f;
-            if (Mathf.Approximately(Openness, target)) return;
-            if (!WantsOpen && Occupied != null && Occupied()) return;   // wait until the cell is clear
-            Openness = Mathf.MoveTowards(Openness, target, Time.deltaTime / SlideSeconds);
+            if (record != null)
+            {
+                motion.AdvanceTo(Time.timeAsDouble);
+                if (record.Arg6 != shownPhase) Apply();
+                return;
+            }
+            float target = wantsOpen ? 1f : 0f;
+            if (Mathf.Approximately(openness, target)) return;
+            if (!wantsOpen && Occupied != null && Occupied()) return;   // wait until the cell is clear
+            openness = Mathf.MoveTowards(openness, target, Time.deltaTime / SlideSeconds);
             Apply();
         }
 
         void Apply()
         {
-            transform.localPosition = Vector3.up * (Openness * height);
+            if (record != null)
+            {
+                shownPhase = record.Arg6;
+                float shift = (0.5f - DoorLeaves.HalfWidth(record.Arg6)) * cellSize;
+                if (lowHalf != null) lowHalf.localPosition = -lowToHigh * shift;
+                if (highHalf != null) highHalf.localPosition = lowToHigh * shift;
+                box.enabled = record.Arg6 != DoorLeaves.Open;
+                return;
+            }
+            transform.localPosition = Vector3.up * (openness * height);
             // Block unless fully open; a closing door blocks at once.
-            box.enabled = !(WantsOpen && IsFullyOpen);
+            box.enabled = !(wantsOpen && IsFullyOpen);
             // The box moves with the door; keep it in the cell.
             box.center = new Vector3(box.center.x, height / 2f - transform.localPosition.y, box.center.z);
         }

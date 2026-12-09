@@ -13,6 +13,12 @@ namespace DreamForge.Games
         public LevelLayout Levels;
         /// <summary>How RES4 stores walls, tiles and column shapes.</summary>
         public TextureLayout Textures;
+        /// <summary>Where the fields of an NPCS.DAT record sit; null = M and P.</summary>
+        public NpcTypeLayout NpcTypes;
+        /// <summary>Where INIT keeps sprite bases, object types and wall sets; null = M.</summary>
+        public GameInitLayout Init;
+        /// <summary>How sprites are drawn (canvas, scale, placement, views, animation); null = the engine's drawing of M.</summary>
+        public SpriteLayout Sprites;
 
         public static GameProfile ForKey(string key)
         {

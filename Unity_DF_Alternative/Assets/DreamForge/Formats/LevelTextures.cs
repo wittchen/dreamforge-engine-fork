@@ -132,10 +132,23 @@ namespace DreamForge.Formats
         bool IsWall(ResEntry e) => layout.IsWall(e);
         bool IsShape(ResEntry e) => layout.IsShape(e);
 
+        /// <summary>
+        /// S: door leaves take the tables of the faces towards y -/+ 1 (0 for the leaf, 1 for its band) whichever way
+        /// they stand (revenloft-re src/engine/view/raycast.c, hit_door).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_door")]
+        public const int LeafFace = 1;
+
         /// <summary>What one half-row of a face of a wall type shows.</summary>
-        public FaceTexture Resolve(int wallType, int face, int row, int half)
+        public FaceTexture Resolve(int wallType, int face, int row, int half) => Resolve(wallType, face, row, half, 0);
+
+        /// <summary>
+        /// As above; S adds <paramref name="offset"/> to the table's number: 1 on a door frame, a switch's position on a
+        /// passable wall (revenloft-re src/engine/view/raycast.c, column_fill). M, P ignore it.
+        /// </summary>
+        public FaceTexture Resolve(int wallType, int face, int row, int half, int offset)
         {
-            if (tables) return ResolveAbsolute(header.TextureTables[BaseTable(face)][wallType]);
+            if (tables) return ResolveAbsolute(header.TextureTables[BaseTable(face)][wallType] + offset);
             int number = Number(header.WallTypes[wallType].Faces[face], row, half);
             var r = new FaceTexture { Number = number, Entry = -1, Kind = FaceTextureKind.Missing };
             if (!hasSet) { r.Problem = $"wall set {header.WallSet} unknown"; return r; }
@@ -177,18 +190,19 @@ namespace DreamForge.Formats
         }
 
         /// <summary>S: what the upper band of a face of a wall type shows (for cells with Cell.UpperBand).</summary>
-        public FaceTexture ResolveBand(int wallType, int face) =>
-            tables ? ResolveAbsolute(header.TextureTables[BandTable(face)][wallType])
+        public FaceTexture ResolveBand(int wallType, int face, int offset = 0) =>
+            tables ? ResolveAbsolute(header.TextureTables[BandTable(face)][wallType] + offset)
                    : new FaceTexture { Number = NothingNumber, Entry = -1, Kind = FaceTextureKind.Nothing };
 
         /// <summary>
         /// RES4 entry of the upper band of a face (texel rows 0 .. BandTexels - 1 of it go on top of the wall), Nothing
         /// when there is none (M, P, band height 0, number 0x93), Placeholder (with a warning) when it can't be resolved.
+        /// S adds <paramref name="offset"/> as <see cref="Resolve(int, int, int, int, int)"/> does.
         /// </summary>
-        public int BandEntry(int wallType, int face)
+        public int BandEntry(int wallType, int face, int offset = 0)
         {
             if (BandTexels == 0) return Nothing;
-            return Entry(ResolveBand(wallType, face), wallType, face);
+            return Entry(ResolveBand(wallType, face, offset), wallType, face);
         }
 
         int Entry(FaceTexture r, int wallType, int face)
@@ -223,7 +237,11 @@ namespace DreamForge.Formats
         /// masked wall. Placeholder (with a warning) only when it cannot be resolved; Nothing (S, 0x93) when the
         /// original draws nothing.
         /// </summary>
-        public int WallEntry(int wallType, int face, int row, int half) => Entry(Resolve(wallType, face, row, half), wallType, face);
+        public int WallEntry(int wallType, int face, int row, int half) => WallEntry(wallType, face, row, half, 0);
+
+        /// <summary>As above with S's number offset (door frame, switch position); see <see cref="Resolve(int, int, int, int, int)"/>.</summary>
+        public int WallEntry(int wallType, int face, int row, int half, int offset) =>
+            Entry(Resolve(wallType, face, row, half, offset), wallType, face);
 
         /// <summary>RES4 entry for floor/ceiling tile <paramref name="n"/> (INIT tile start + n), or Placeholder. -1 (sky) is the caller's job.</summary>
         public int TileEntry(int n)

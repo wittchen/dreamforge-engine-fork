@@ -8,11 +8,12 @@ namespace DreamForge.Formats
     /// <summary>
     /// A decoded column shape on its canvas: palette indices plus a mask (undrawn pixels are transparent),
     /// top row first. The canvas is the stated canvas width (or wider, if columns are stored beyond it) by
-    /// 192 rows (or taller, if runs go below row 192).
+    /// the game's canvas height (or taller, if runs go below it): 192 rows in M and P, 128 in S.
     /// </summary>
     public sealed class ColumnShape
     {
-        public const int CanvasHeight = 192;   // M, P: the same row space as the walls
+        /// <summary>Default canvas height. M, P: the same row space as the walls; S passes 128 (SpriteLayout.CanvasHeight).</summary>
+        public const int CanvasHeight = 192;
 
         public int CanvasWidth { get; private set; }
         public int FirstColumn { get; private set; }
@@ -31,7 +32,8 @@ namespace DreamForge.Formats
         public static bool IsStub(byte[] data) => data.Length <= 16;
 
         /// <summary>Decodes a shape's unpacked data. Throws InvalidDataException if a run points outside it.</summary>
-        public static ColumnShape Decode(byte[] d)
+        /// <param name="canvasHeight">Rows of the canvas at least (the game's; default M and P).</param>
+        public static ColumnShape Decode(byte[] d, int canvasHeight = CanvasHeight)
         {
             if (d.Length < 10) throw new InvalidDataException($"shape is {d.Length} bytes; the header is 10");
             var s = new ColumnShape
@@ -43,12 +45,12 @@ namespace DreamForge.Formats
             if (columns < 0 || 0x0A + 2 * columns > d.Length)
                 throw new InvalidDataException($"column table for columns {s.FirstColumn}-{s.LastColumn} does not fit in {d.Length} bytes");
 
-            // First pass: find the extent, so the canvas can grow if runs go past 192 rows.
+            // First pass: find the extent, so the canvas can grow if runs go past the canvas height.
             int maxRow = -1;
             ForEachRun(d, columns, (col, start, end, src) => { if (end > start) maxRow = Math.Max(maxRow, end - 1); });
 
             s.Width = Math.Max(s.CanvasWidth, s.LastColumn + 1);
-            s.Height = Math.Max(CanvasHeight, maxRow + 1);
+            s.Height = Math.Max(canvasHeight, maxRow + 1);
             s.Indices = new byte[s.Width * s.Height];
             s.Opaque = new bool[s.Width * s.Height];
             int drawn = 0;

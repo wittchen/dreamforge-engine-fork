@@ -545,7 +545,7 @@ namespace DreamForge.World
                     var colors = ColorsFile.Open(colorsPath);
                     foreach (var w in colors.Warnings) Debug.LogWarning($"[WALK] COLORS: {w}");
                     palette = colors.Get(Palette3D);
-                    init = GameInit.Open(initPath);
+                    init = GameInit.Open(initPath, Profile.Init);
                     foreach (var w in init.Warnings) Debug.LogWarning($"[WALK] INIT: {w}");
                 }
             }
@@ -556,7 +556,7 @@ namespace DreamForge.World
                 palette = null;
                 init = null;
             }
-            // Items and NPCs are optional: a file in another game's layout (Strahd's NPCS.DAT) costs only the sprites.
+            // Items and NPCs are optional: a file that doesn't fit the profile's layout costs only the sprites.
             try
             {
                 string res3Path = DataPaths.Resolve(game, "RES3", localFolderOverride, out string e4);
@@ -566,7 +566,7 @@ namespace DreamForge.World
                 if (objectsPath != null) itemTypes = ItemTypes.Open(objectsPath);
                 else Debug.LogWarning($"[WALK] no item names: {e5}");
                 string npcsPath = DataPaths.Resolve(game, "NPCS.DAT", localFolderOverride, out string e6);
-                if (npcsPath != null) npcTypes = NpcTypes.Open(npcsPath);
+                if (npcsPath != null) npcTypes = NpcTypes.Open(npcsPath, Profile.NpcTypes);
                 else Debug.LogWarning($"[WALK] no NPC sprites: {e6}");
             }
             catch (Exception ex)
@@ -579,7 +579,8 @@ namespace DreamForge.World
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
             hdFolder = DataPaths.HdFolder(game, localFolderOverride);
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
-            spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true) : null;
+            spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
+                                                               spriteCanvasHeight: Sprites.CanvasHeight) : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
         }
 
@@ -609,6 +610,25 @@ namespace DreamForge.World
                 SetTopDown(!topDown.enabled);
             if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled)
                 UseFacing();
+            StepSpriteAnimation();
+        }
+
+        /// <summary>
+        /// Runs the original's world steps for the sprites that animate: one per main-loop frame of the original
+        /// (SpriteFrames.WorldStepSeconds, about 110 ms), at most <see cref="MaxWorldStepsPerFrame"/> per Unity frame.
+        /// </summary>
+        void StepSpriteAnimation()
+        {
+            if (animatedSprites.Count == 0) return;
+            worldStepClock += Time.deltaTime;
+            int steps = 0;
+            while (worldStepClock >= SpriteFrames.WorldStepSeconds && steps < MaxWorldStepsPerFrame)
+            {
+                worldStepClock -= (float)SpriteFrames.WorldStepSeconds;
+                steps++;
+                foreach (var sv in animatedSprites) if (sv != null) sv.WorldStep();
+            }
+            if (steps == MaxWorldStepsPerFrame) worldStepClock = 0f;
         }
 
         void OnDestroy()
@@ -770,11 +790,78 @@ namespace DreamForge.World
         /// <summary>INFERRED from data (see <see cref="SpriteViews"/>): one step of a spawn's facing, clockwise from y+1.</summary>
         const float SpawnFacingDegrees = 45f;
 
+        static readonly SpriteLayout DefaultSprites = new SpriteLayout();
+        /// <summary>How the game draws sprites (its profile's SpriteLayout; the defaults draw M as before).</summary>
+        SpriteLayout Sprites => Profile.Sprites ?? DefaultSprites;
+        bool OriginalSprites => Sprites.Views == SpriteViewRule.Original;
+
+        /// <summary>Cards whose picture <see cref="SpriteViews.WorldStep"/> moves on (NPC idle animation, object frames).</summary>
+        readonly List<SpriteViews> animatedSprites = new List<SpriteViews>();
+        float worldStepClock;
+        /// <summary>NOT FROM DATA: world steps caught up in one Unity frame at most, so a hitch doesn't run the animation on.</summary>
+        const int MaxWorldStepsPerFrame = 4;
+
+        /// <summary>
+        /// A card with the original's rules (<see cref="SpriteLayout"/>, Views = Original): for each animation frame and
+        /// picture the RES3 entry <paramref name="picture"/>(frame, picture), one sprite pixel = PixelTexels wall texels,
+        /// the canvas' bottom FootTexels above the floor (raised by <paramref name="liftPixels"/> sprite pixels), centred
+        /// on <paramref name="pos"/>. The view is measured from <paramref name="viewFrom"/> against
+        /// <paramref name="facing"/>. Null when frame 0 has no drawn picture.
+        /// </summary>
+        SpriteViews PlaceOriginal(string name, Func<int, int, int> picture, int frames, int views, int facing, bool twoLayer,
+                                  Vector2 pos, Vector2 viewFrom, int liftPixels)
+        {
+            var sl = Sprites;
+            float texW = cellSize / WallFaceTexels, texH = rowHeight / WallTexels;
+            int per = SpriteFrames.PicturesPerFrame(views);
+            var mats = new Material[frames][];
+            var scales = new Vector3[frames][];
+            Material first = null;
+            Vector3 firstScale = Vector3.one;
+            for (int f = 0; f < frames; f++)
+            {
+                mats[f] = new Material[per];
+                scales[f] = new Vector3[per];
+                for (int p = 0; p < per; p++)
+                {
+                    int entry = picture(f, p);
+                    if (!spriteCache.IsDrawn(entry)) continue;
+                    var size = spriteCache.Size(entry);
+                    mats[f][p] = spriteCache.Material(entry);
+                    scales[f][p] = new Vector3(size.x * sl.PixelTexels * texW, size.y * sl.PixelTexels * texH, 1f);
+                    if (f == 0 && first == null) { first = mats[f][p]; firstScale = scales[f][p]; }
+                }
+            }
+            if (first == null) return null;
+            var go = new GameObject(name);
+            go.transform.SetParent(spritesParent.transform, false);
+            float top = (sl.FootTexels + (sl.CanvasHeight + liftPixels) * sl.PixelTexels) * texH;
+            var at = LevelGeometryBuilder.GridToWorld(pos.x, pos.y, cellSize);
+            var from = LevelGeometryBuilder.GridToWorld(viewFrom.x, viewFrom.y, cellSize);
+            go.transform.localPosition = new Vector3(at.x, top, at.z);
+            go.transform.localScale = firstScale;
+            go.AddComponent<MeshFilter>().sharedMesh = spriteQuad;
+            go.AddComponent<MeshRenderer>().sharedMaterial = first;
+            var sv = go.AddComponent<SpriteViews>();
+            sv.InitOriginal(mats, scales, facing, views, twoLayer, go.transform.localPosition, new Vector3(from.x, top, from.z),
+                            sl.TowardsCamera * cellSize, sl.EmptyViewShowsNothing);
+            return sv;
+        }
+
         /// <summary>Gives an item lying in the level its sprite. False if its type has no drawable shape.</summary>
         bool ItemSprite(WorldItem it)
         {
             if (spriteCache == null || init == null || itemTypes == null || spritesParent == null) return false;
             var type = itemTypes[it.Type];
+            if (OriginalSprites)
+            {
+                // Items always face y+1 (load.c sets their facing to 0); the view depends only on where the viewer is.
+                var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
+                                                             1, type.Views, 0, false, it.Position, it.Position, 0);
+                if (sv == null) return false;
+                it.Sprite = sv.gameObject;
+                return true;
+            }
             int entry = type == null ? -1 : init.ItemShapeBase + type.ShapeBase;
             if (!spriteCache.IsDrawn(entry)) return false;
             it.Sprite = PlaceSprite($"Item {it.Type} {type.Name}", entry, it.Position,
@@ -809,15 +896,95 @@ namespace DreamForge.World
         public int SpritesMissing { get; private set; }
 
         /// <summary>
+        /// <see cref="BuildSprites"/> with the original's rules (SpriteLayout, Views = Original): every NPC, object and item
+        /// at its spawn with the view per number of views, standing on the layout's foot height. NPCs that neither walk
+        /// nor flutter play their idle animation and objects step through their frames (when the layout animates); walkers
+        /// and the bats, rats and crows stand still on frame 0. Objects 2-31 take their group's view, two-layer objects
+        /// get their upper layer. Items lie as the type the layout replaces them with. Visual only, plus blockers.
+        /// </summary>
+        void BuildSpritesOriginal(List<string> missing)
+        {
+            var sl = Sprites;
+            int items = 0, objects = 0, npcs = 0, noBody = 0, notDrawn = 0;
+            if (itemTypes != null)
+                foreach (var it in play.Items)
+                {
+                    if (it.Taken) continue;
+                    it.Type = SpriteFrames.FloorItemType(it.Type, sl);   // as the level loads it (load.c); idempotent
+                    if (!ItemSprite(it)) { missing.Add($"item {it.Type}"); continue; }
+                    items++;
+                }
+
+            var objectTypes = play.Objects.Select(o => o.Type).ToArray();
+            SpriteFrames.ObjectGroups(objectTypes, out int[] positionFrom, out int[] facingFrom);
+            int lift = SpriteFrames.LayerLift(sl.CanvasHeight, SpriteFrames.UpperLayerCut);
+            for (int i = 0; i < play.Objects.Count; i++)
+            {
+                var o = play.Objects[i];
+                var type = o.Type >= 0 && o.Type < init.ObjectTypes.Length ? init.ObjectTypes[o.Type] : null;
+                if (type == null) { missing.Add($"object {o.Type}"); continue; }
+                int frames = sl.Animate ? Math.Max(1, type.Frames) : 1;
+                bool twoLayer = sl.IsTwoLayer(o.Type);
+                int facing = play.Objects[facingFrom[i]].Facing;
+                var viewFrom = play.Objects[positionFrom[i]].Position;
+                var sv = PlaceOriginal($"Object {o.Type}", (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p),
+                                       frames, type.Views, facing, twoLayer, o.Position, viewFrom, 0);
+                if (sv == null) { missing.Add($"object {o.Type}"); continue; }
+                o.Sprite = sv.gameObject;
+                if (sl.Animate && frames > 1) { sv.AnimateObject(o.Type, type, sl); animatedSprites.Add(sv); }
+                if (twoLayer)
+                {
+                    var upper = PlaceOriginal($"Object {o.Type} upper layer",
+                                              (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p, upperLayer: true),
+                                              frames, type.Views, facing, twoLayer, o.Position, viewFrom, lift);
+                    if (upper != null && sl.Animate && frames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
+                }
+                // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
+                // 1 or less blocks nothing. A layout without that field keeps the drawn width.
+                if (type.BlockRadius > 1) AddBlocker($"Object {o.Type}", o.Position, type.BlockRadius / NpcRadiusUnit * cellSize);
+                else if (type.BlockRadius < 0) AddBlocker($"Object {o.Type}", o.Position, ObjectRadius(init.ObjectShapeBase + type.ShapeBase, type.Views));
+                objects++;
+            }
+
+            if (npcTypes != null)
+                foreach (var n in play.Npcs)
+                {
+                    var type = npcTypes[n.Type];
+                    if (type == null) { missing.Add($"npc {n.Type}"); continue; }
+                    if (Array.IndexOf(sl.NpcTypesNotDrawn, n.Type) >= 0) { notDrawn++; continue; }
+                    if (type.Views == 0 || type.Radius == 0) { noBody++; continue; }   // as for M: script characters
+                    bool animated = sl.Animate && SpriteFrames.Classify(type) == IdleKind.Animated;
+                    int frames = !animated ? 1 : type.Sequence != null ? Math.Min(type.Frames, type.Sequence.Length) : type.Frames;
+                    string carried = n.Carried.Count > 0 ? $" carrying {string.Join(", ", n.Carried)}" : "";
+                    var sv = PlaceOriginal($"NPC {n.Type} {type.Name}{carried}", (f, p) => SpriteFrames.NpcPicture(type, init.NpcShapeBase, f, p),
+                                           frames, type.Views, n.Facing, false, n.Position, n.Position, 0);
+                    if (sv == null) { missing.Add($"npc {n.Type}"); continue; }
+                    n.Sprite = sv.gameObject;
+                    if (frames > 1) { sv.AnimateNpc(type); animatedSprites.Add(sv); }
+                    // Radius 1 (bats, rats, crows) blocks nothing here, like an object's block size of 1 or less.
+                    if (type.Radius > 1) AddBlocker($"NPC {n.Type}", n.Position, type.Radius / NpcRadiusUnit * cellSize);
+                    npcs++;
+                }
+            SpritesMissing = missing.Count;
+            SpriteStats = $"sprites: {items} items, {objects} objects, {npcs} NPCs ({noBody} with no body, {notDrawn} not drawn); " +
+                          $"animated {animatedSprites.Count}; missing shapes {missing.Count}; blockers {blockersParent.transform.childCount}";
+            if (missing.Count > 0)
+                Debug.LogWarning($"[WALK] level {currentLevel}: no drawable shape for {string.Join(", ", missing.Distinct())}");
+        }
+
+        /// <summary>
         /// Items, objects and NPCs, as sprites that turn to face the camera: shape view 0 (frame 0) from RES3,
         /// one texel per wall texel, the canvas centred on the spawn position. Vertical placement: items stand
         /// on <see cref="ItemFloorRow"/>, objects follow their type's height offset
         /// (<see cref="ObjectHangsFromCeiling"/>), NPCs stand on row 191 (documented). Visual only.
+        /// With the original's rules (the profile's SpriteLayout) see <see cref="BuildSpritesOriginal"/>.
         /// </summary>
         void BuildSprites()
         {
             SpriteStats = "";
             SpritesMissing = 0;
+            animatedSprites.Clear();
+            worldStepClock = 0f;
             if (spriteCache == null || init == null) return;
             if (spriteQuad == null)
             {
@@ -839,6 +1006,11 @@ namespace DreamForge.World
             GameObject Place(string name, int entry, Vector2 pos, float topY) => PlaceSprite(name, entry, pos, topY);
 
             int items = 0, objects = 0, npcs = 0, noBody = 0;
+            if (OriginalSprites)
+            {
+                BuildSpritesOriginal(missing);
+                return;
+            }
             if (itemTypes != null)
                 foreach (var it in play.Items)
                 {
@@ -897,11 +1069,98 @@ namespace DreamForge.World
             var part = LevelGeometryBuilder.BuildOverlays(parsedLevel, settings, overlays);
             overlayMesh = part.Mesh;
             Part("Overlays", part, collide: false);
+            BuildDecals(settings);
         }
 
-        /// <summary>One moving piece per door cell. A rebuild keeps each door's open/closed state.</summary>
+        /// <summary>RES4 entry the decal pictures count from (INIT entry of the level layout's decal rule); read once.</summary>
+        int decalTextureBase = int.MinValue;
+        /// <summary>Floor and ceiling pictures drawn in the current level (S; none in M, P).</summary>
+        public int DecalCount { get; private set; }
+
+        /// <summary>
+        /// Floor and ceiling pictures of the level layout's decal rule (Simulation.Decals), textured mode only. The mesh
+        /// goes with the door meshes, which every rebuild and OnDestroy free.
+        /// </summary>
+        void BuildDecals(LevelGeometrySettings settings)
+        {
+            DecalCount = 0;
+            var rule = parsedLevel.Layout.Decals;
+            if (rule == null) return;
+            if (decalTextureBase == int.MinValue)
+            {
+                string initPath = DataPaths.Resolve(game, "INIT", localFolderOverride, out string error);
+                decalTextureBase = initPath != null ? Decals.TextureBase(System.IO.File.ReadAllBytes(initPath), rule.TextureBaseInitEntry) : -1;
+                if (decalTextureBase < 0) Debug.LogWarning($"[WALK] no decal pictures: INIT entry {rule.TextureBaseInitEntry} not readable {error}");
+            }
+            if (decalTextureBase < 0) return;
+            var decals = Decals.Find(play.CellRecords, rule, decalTextureBase);
+            var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals);
+            doorMeshes.Add(part.Mesh);
+            Part("Decals", part, collide: false);
+            DecalCount = decals.Count;
+        }
+
+        /// <summary>
+        /// One moving piece per door cell. A rebuild keeps each door's open/closed state.
+        /// Split-sideways doors (S): every leaf cell gets its leaf; a door gets two halves that its Door slides apart,
+        /// a fixed leaf one static piece that blocks unless passable (a teleporter leaf blocks, so walking into it
+        /// takes the exit). The phase lives in the door record, so it survives rebuilds and level changes by itself.
+        /// </summary>
         void BuildDoors(LevelGeometrySettings settings)
         {
+            if (parsedLevel.Layout.Doors == DoorStyle.SplitSideways)
+            {
+                play.ClearDoors();
+                var tex = textured ? levelTextures : null;
+                // revenloft-re src/game/party/move.c, move_point_near_party: within 0x8FA0 of the cell's middle on both axes.
+                const float near = 0x8FA0 / 65536f;
+                bool PartyNear(Vector2Int cell)
+                {
+                    if (player == null) return false;
+                    var p = player.transform.position / cellSize;
+                    return Mathf.Abs(p.x - (cell.x + 0.5f)) <= near && Mathf.Abs(p.z - (cell.y + 0.5f)) <= near;
+                }
+                GameObject Piece(string name, MeshPart part, Transform parent)
+                {
+                    doorMeshes.Add(part.Mesh);
+                    var g = new GameObject(name);
+                    g.transform.SetParent(parent, false);
+                    g.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
+                    g.AddComponent<MeshRenderer>().sharedMaterials = part.Keys.Select(textureCache.Material).ToArray();
+                    return g;
+                }
+                foreach (var c in doorCells)
+                {
+                    var kind = DoorLeaves.KindAt(play.CellRecords, c.x, c.y);
+                    if (kind == LeafKind.Door)
+                    {
+                        var go = new GameObject($"Door ({c.x}, {c.y})");
+                        go.transform.SetParent(root.transform, false);
+                        var low = Piece("Low half", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.LowHalf), go.transform);
+                        var high = Piece("High half", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.HighHalf), go.transform);
+                        var axis = DoorLeaves.Axis(parsedLevel, c.x, c.y);
+                        LevelGeometryBuilder.LeafEnds(c.x, c.y, cellSize, axis == LeafAxis.PassageY ? LeafAxis.PassageY : LeafAxis.PassageX,
+                                                      out var a, out var b, out _);
+                        var door = go.AddComponent<Door>();
+                        door.Init(c, cellSize, meshes.WallHeight);
+                        var cc = c;
+                        door.Occupied = () => PartyNear(cc);
+                        door.InitSplit(play.CellRecords.DoorAt(c.x, c.y), play.DoorMotion, low.transform, high.transform, b - a);
+                        play.AddDoor(door);
+                    }
+                    else
+                    {
+                        var go = Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
+                        if (kind != LeafKind.FixedPassable)
+                        {
+                            var box = go.AddComponent<BoxCollider>();
+                            box.center = LevelGeometryBuilder.GridToWorld(c.x + 0.5f, c.y + 0.5f, cellSize, meshes.WallHeight / 2f);
+                            box.size = new Vector3(cellSize, meshes.WallHeight, cellSize);
+                        }
+                    }
+                }
+                return;
+            }
             var was = new Dictionary<Vector2Int, bool>(play.SavedDoorStates);
             foreach (var kv in play.Doors) if (kv.Value != null) was[kv.Key] = kv.Value.WantsOpen;
             play.ClearDoors();
@@ -934,7 +1193,8 @@ namespace DreamForge.World
         bool wallsChanged;
 
         /// <summary>
-        /// A trigger list changed wall types ("set wall"): rebuild the level's geometry from the changed cells.
+        /// A trigger list changed wall types ("set wall"), or a switch flipped and its faces show another texture (S):
+        /// rebuild the level's geometry from the changed cells.
         /// The whole level is rebuilt (doors keep their state, taken items stay taken); a cell that became open
         /// loses its door. Public so tests can apply it straight away.
         /// </summary>
@@ -943,7 +1203,8 @@ namespace DreamForge.World
             wallsChanged = false;
             doorCells = LevelPlay.DoorCells(parsedLevel);
             Build();
-            if (!parsedLevel.At(playerCell.x, playerCell.y).IsOpen)
+            // Split-sideways doors: the party may stand in an open door's leaf cell.
+            if (parsedLevel.Layout.Doors == DoorStyle.SplitSideways ? play.Blocks(playerCell) : !parsedLevel.At(playerCell.x, playerCell.y).IsOpen)
                 Debug.LogWarning($"[WALK] level {currentLevel}: a wall was set on the player's cell ({playerCell.x}, {playerCell.y})");
         }
 

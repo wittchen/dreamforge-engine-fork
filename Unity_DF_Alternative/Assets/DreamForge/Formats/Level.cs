@@ -15,6 +15,72 @@ namespace DreamForge.Formats
         /// <summary>Header offset of the three s16 counts: NPCs, items, objects.</summary>
         public int CountsOffset;
         public LevelHeaderFormat HeaderFormat;
+        /// <summary>How doors are found, drawn and moved. Default: the walker's sliding door of M.</summary>
+        public DoorStyle Doors;
+        /// <summary>How switches, locks and trigger operations act on cell records. Default: the walker's rules inferred from M.</summary>
+        public CellObjectRules ObjectRules;
+        /// <summary>Where an exit record keeps its target row and turn. Default: M's overlay word.</summary>
+        public ExitTargetFields ExitTarget;
+        /// <summary>Floor and ceiling pictures from cell records; null = none (M, P).</summary>
+        public DecalRule Decals;
+
+        /// <summary>16-byte records carry a wall face (and overlay, clickable area, row); 10-byte records don't.</summary>
+        public bool RecordsHaveFace => RecordSize >= 16;
+    }
+
+    /// <summary>How a game's doors look and move.</summary>
+    public enum DoorStyle
+    {
+        /// <summary>
+        /// The walker's door (M): a kind-1 record on a wall cell; the whole cell slides up when a trigger list opens it.
+        /// </summary>
+        SlideUp,
+        /// <summary>
+        /// S: a door is map bit 0x80 with a kind-1 record; its leaf stands in the middle of the cell, splits in the middle
+        /// and both halves slide sideways into the wall in 8 steps, walkable only when fully open. Map bit 0x80 without a
+        /// door record is a fixed leaf; wall cells with bit 0x100 next to a leaf show the leaf's frame.
+        /// </summary>
+        SplitSideways,
+    }
+
+    /// <summary>How switches, locks and trigger operations 0-2 act on cell records.</summary>
+    public enum CellObjectRules
+    {
+        /// <summary>
+        /// The walker's rules inferred from M's data: open, close and toggle set the enabled flag of a non-door record;
+        /// a switch runs its list; a lock runs its list on every use with its key.
+        /// </summary>
+        Inferred,
+        /// <summary>
+        /// Ported from the original (S): toggle flips a switch's position (its picture is wall texture + position) or a
+        /// spinner's enabled flag; a switch flips its position when used; a lock opens once and is then disabled.
+        /// </summary>
+        Ported,
+    }
+
+    /// <summary>Which record fields hold an exit's target row and turn (target level and column are bytes 6 and 7).</summary>
+    public enum ExitTargetFields
+    {
+        /// <summary>M: the low byte of the overlay word (byte 8) is the row, its high byte the turn.</summary>
+        Overlay,
+        /// <summary>S: byte 8 (ExtraArg0) is the row, byte 9 (ExtraArg1) the turn.</summary>
+        ExtraArgs,
+    }
+
+    /// <summary>
+    /// Which cell records put a picture over their whole cell's floor or ceiling, and where the pictures are in RES4.
+    /// </summary>
+    public sealed class DecalRule
+    {
+        /// <summary>Flag bit that marks a decal.</summary>
+        public int DecalFlag = 0x10;
+        /// <summary>Flag bit that puts it on the ceiling instead of the floor.</summary>
+        public int CeilingFlag = 0x20;
+        /// <summary>Records of this kind are drawn only with <see cref="KindFlag"/> set as well; -1 = none.</summary>
+        public int KindNeedingFlag = -1;
+        public int KindFlag;
+        /// <summary>The picture number (byte 9) counts from the RES4 entry held in this INIT entry (s16 number n at byte 2n).</summary>
+        public int TextureBaseInitEntry;
     }
 
     /// <summary>How a game's level header describes walls, floor and ceiling.</summary>
@@ -86,6 +152,19 @@ namespace DreamForge.Formats
         /// S: the wall has an upper band on top (map word bit 0x200; revenloft-re src/engine/view/raycast.c:65, 559).
         /// </summary>
         public bool UpperBand => (Byte1 & 0x02) != 0;
+        /// <summary>
+        /// S: map word bit 0x80, a door leaf in the middle of the cell (a door with a kind-1 record, else a fixed leaf).
+        /// The same bit as <see cref="HasBlockingRecord"/> (revenloft-re include/world.h:31).
+        /// </summary>
+        public bool DoorLeaf => HasBlockingRecord;
+        /// <summary>S: map word bit 0x100, a wall beside a door leaf; its face towards the leaf shows the leaf's frame.</summary>
+        public bool DoorFrame => (Byte1 & 0x01) != 0;
+        /// <summary>S: map word bit 0x800, an illusion: rays pass while the party sees illusions, and the party walks through.</summary>
+        public bool Illusion => (Byte1 & 0x08) != 0;
+        /// <summary>S: map word bit 0x1000, a wall the party may enter (doors, teleporters) whose faces take the record's position.</summary>
+        public bool Passable => (Byte1 & 0x10) != 0;
+        /// <summary>S: map word bits 0xC000, the cell's shade class (0-3).</summary>
+        public int ShadeClass => Byte1 >> 6;
     }
 
     public sealed class CellRecord
@@ -105,6 +184,10 @@ namespace DreamForge.Formats
         public bool Enabled => (Flags & 0x04) != 0;
         public bool Drawn => (Flags & 0x10) != 0;
         public bool Locked => (Flags & 0x40) != 0;
+        /// <summary>S: flag bits 0-1, a switch's position (its faces show wall texture + position) or a door's mode.</summary>
+        public int Position => Flags & 0x03;
+        /// <summary>S: flag bit 0x20, a decal on the ceiling rather than the floor.</summary>
+        public bool Ceiling => (Flags & 0x20) != 0;
     }
 
     public struct Spawn
