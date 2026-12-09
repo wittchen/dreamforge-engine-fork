@@ -6,7 +6,7 @@ A planned open-source reimplementation of the engine behind three DreamForge rol
 - *Ravenloft: Strahd's Possession* (1994)
 - *Ravenloft: Stone Prophet* (1995)
 
-**You need your own copy of a game.** This repository has no game files, artwork, sound, text, level data or original program code, and it never will. The engine reads the files from your own installation when it runs: see [docs/data-setup.md](docs/data-setup.md).
+**You need your own copy of a game.** This repository has no game files, artwork, sound, text or level data, and it never will. Code ported from the original programs is marked as such (see [Working rules](#working-rules)). The engine reads the files from your own installation when it runs: see [docs/data-setup.md](docs/data-setup.md).
 
 ## Status
 
@@ -16,16 +16,17 @@ A planned open-source reimplementation of the engine behind three DreamForge rol
 | [tools/](tools/) | Python programs that read your own game files |
 | [Unity_DF_Alternative/](Unity_DF_Alternative/) | Unity project. The engine goes here |
 
-## Clean-room notice
+## Working rules
 
-- The documentation describes file formats and observable behaviour in original words. It comes from static analysis of the released programs and data.
-- The tools and the engine are original code. No disassembly or decompiler output is copied or translated into this repository.
-- Implement from the documents in `docs/`, not from the original programs. **If you have decompiler output of these games, don't paste, port or paraphrase it into a contribution.**
-- This is a set of working rules. It isn't a claim of a formal two-team clean-room process: the person who analysed the formats also wrote the tools.
+- Analyse the originals with any tool: decompiler, debugger, memory scanner, and for *Strahd's Possession* the source reconstruction [revenloft-re](https://github.com/eDOSmancer/revenloft-re). See [docs/tools.md](docs/tools.md).
+- File formats stay documented in [docs/formats/](docs/formats/), as before.
+- Behaviour is ported directly from the original program or from revenloft-re, when describing it first would only cost time.
+- Every ported function says where it comes from (address in `CODE.1` or `CODE.2`, or file and function in revenloft-re) and what it does, in its doc comment.
+- The original behaviour is the default. Where a modern variant will replace part of it, a switch in the settings chooses. See [docs/architecture.md](docs/architecture.md).
 
 ## What never goes in
 
-Game files, anything extracted or converted from them (pictures, sound, text, levels, scripts), decompiler output and analysis databases, saved games, and story spoilers. [.gitignore](.gitignore) blocks the usual cases, but `git add -f` gets past it, so look at what you stage.
+Game files, anything extracted or converted from them (pictures, sound, text, levels, scripts), raw decompiler output and analysis databases (Ghidra projects), saved games, and story spoilers. [.gitignore](.gitignore) blocks the usual cases, but `git add -f` gets past it, so look at what you stage.
 
 On Windows and macOS those rules ignore case. Don't name source folders `Game`, `Story`, `Saves` or `Decomp`: they would be left out without a warning.
 

@@ -1,0 +1,160 @@
+# Architecture
+
+> Draft 2, 9 December 2026, after two reviews. The engine today is shaped around *Menzoberranzan*. This page is the target. The system interfaces are provisional until a second game runs on the simulation.
+
+## Goals
+
+1. All three games run on one engine: *Strahd's Possession* first, then *Menzoberranzan* and *Stone Prophet*.
+2. By default the engine behaves like the original, so every step can be checked against the original game in DOSBox.
+3. Modernisation (resolution, HD art, comfort, better algorithms) comes later, one part at a time, behind switches. The switches exist from the start; nothing modern is built yet.
+4. Each part can be changed or replaced without touching the others.
+
+## Principles
+
+- **Dependencies point down only.** A lower layer never calls a higher one.
+- **Game logic doesn't know Unity.** It is plain C# and runs in tests without the editor. Unity only shows pictures, plays sound and reads input.
+- **Nothing Unity computes reaches a rule.** Presentation sends raw input only. What the party sees and what is under the mouse comes from the port of the original's view computation, at the original's resolution.
+- **Game differences live in `DreamForge.Games` only.** A test fails if a type outside it is named after a game or code outside it branches on the game.
+- **Ported code keeps its shape.** Where the original draws a frame or waits in the middle of a rule, the port does the same (see "Control flow").
+- **Random numbers, ticks and clocks are game state.**
+- **Ported code says where it comes from**, in a form a tool can list (see "Provenance").
+
+## Layers
+
+```
+  Presentation   (Unity: 3D view, scaling, HD art, input, audio, Steam presence)
+       |
+  Games          (one folder per game: profile, main loop order, story code, state part, screen layouts)
+       |
+  Simulation     (game state, systems, view computation, 2D screen code, file access interface)
+       |
+  Formats        (files to typed data and back: RES, levels, saves, pictures, text)
+       |
+  Core           (byte readers, fixed point, RNG arithmetic, provenance attributes)
+```
+
+| Layer | Assembly | Unity? | May use |
+|---|---|---|---|
+| Core | `DreamForge.Core` | no | nothing |
+| Formats | `DreamForge.Formats` | no | Core |
+| Simulation | `DreamForge.Simulation` | no | Core, Formats |
+| Games | `DreamForge.Games` | no | Core, Formats, Simulation |
+| Presentation | `DreamForge.Presentation` | yes | all of the above |
+| Diagnostics | `DreamForge.Diagnostics` | yes | all; developer tools, not in player builds |
+| Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games |
+
+The four lower assemblies set `noEngineReferences: true`. Plain SDK-style `.csproj` files over the same source folders, plus one test project, let the tests run with `dotnet test` without Unity. One architecture test checks the rules that assembly references can't: no game names or game branches outside `Games`, Simulation uses Formats' typed data only.
+
+### Core
+
+Byte-order readers, fixed-point maths, the arithmetic of the original random number generator (its state lives in the game state), small value types (`CellPos`, `Facing`) instead of Unity's, and the provenance attributes. No state, no file access.
+
+### Formats
+
+Turns bytes into typed data and back. No rules, no drawing.
+
+- One reader per format. Where games differ only in sizes and offsets, the game hands the reader a descriptor (as `LevelLayout` does today). A second reader exists only where the structure differs, and then it lives in that game's folder.
+- Saves and levels are images that keep every byte: known fields typed, the rest kept raw. Reading and writing back gives the same file. Saves stay compatible with the original game in both directions.
+
+### Simulation
+
+The game itself, without Unity.
+
+- **State:** one `GameState` with a shared part and a part owned by the game. It holds the party, position, levels in play, flags, script registers, the RNG state, the raw tick counter, the boot tick and the game clock with its running stack.
+- **Systems:** World (cells, doors, triggers, exits, level change), Party, Items, Rules (armour class, experience, dice), Scripts (dialogue and quest interpreter), Combat, Spells, Monsters, Clock, Rest, Saving, Character creation. Each has an interface for putting a game together.
+- **View:** the port of the original's view computation without pixels: ray cast, cells crossed, column records, sprite projection and the sorted draw list. Rules read it, as in the original. Its output is also the scene description Presentation draws.
+- **Screens:** the 2D screens (head-up display, inventory, character sheet, spell panel, automap, dialogue, menus) are shared screen code. It draws into an `IndexedCanvas` at the original resolution and records each drawing call; the layout data (rectangles, RES entries, cursors) comes from the game.
+- **Files:** a small interface for the game's files: open a game file by name regardless of case; read, write, list and copy in the save and work folders. One implementation with `System.IO`, one in memory for tests. Level changes, saving and loading happen inside the simulation through it.
+
+### Games
+
+One folder per game: `Games/Strahd/`, `Games/Menzo/`, `Games/Prophet/`. Each holds:
+
+- the profile: a class that puts the game together from shared systems, its own code and the settings,
+- the order of its main loop and its frame,
+- story events and other code only this game has,
+- its part of the game state and the mapping between its save image and the state,
+- format descriptors and any reader of its own,
+- its screen layouts as data in original pixel coordinates.
+
+No game identifier leaves this assembly; lower layers get the game's parts, not its name.
+
+### Presentation
+
+Unity. It turns keys and mouse into raw input (mouse in the original's screen coordinates), pumps the simulation (see "Control flow"), draws the scene description in 3D, uploads the 2D canvas or replays its drawing calls with HD art, scales the picture, and plays the sound events. It never writes and never reads game rules. Resolution, widescreen, HD and Steam presence live here.
+
+## Control flow
+
+The original's rules don't return once per frame: a spell, an item use or a story scene draws frames and waits for ticks or input in the middle of its code. The simulation is therefore a resumable process:
+
+```csharp
+// Ported code: yields where the original drew a frame or waited.
+IEnumerable<Request> CastRayFan(...)
+{
+    for (int i = 0; i < 4; i++) {
+        ...
+        yield return Request.Frame(waitTicks: 3);
+    }
+}
+
+// Host side: Presentation calls this every Unity frame.
+Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
+```
+
+- A request is one of: `Frame(waitTicks)` (step the world, compute the view, then wait), `WaitInput(mask, ticks)`, `Ask(question)`.
+- Presentation draws when a frame is requested and resumes the simulation when the ticks have passed or the input has arrived. No thread; fully deterministic; the same pump runs in tests with scripted input and a virtual clock.
+- The order inside a frame is the game's own (Strahd: animate walls, compute view, mark cells seen, world step, collect sprites, draw HUD). It is ported as code in the game's folder.
+- The pace comes from the game's loop: Strahd's main loop waits 2 ticks of the 18.2 Hz timer per frame, other sequences 1 to 120 ticks. Comparisons with DOSBox count frames, not seconds.
+- Nested sequences need a small helper (a stack of running iterators). The first build step proves the pattern on one real sequence before more systems are ported.
+
+## Switches: original and modern
+
+- A switch is a typed setting: one enum per switch, default `Original`, for example `PathfinderKind { Original }`. A modern value is added together with its code.
+- A switch sits where a modern variant will replace something: a small interface inside a system (`IPathfinder` inside Monsters), cut when the port reaches that spot. Not one switch per whole system.
+- The profile wires implementations with a plain `switch` on the settings.
+- Presentation has its own switches, for example frames drawn in between (default: the original's frame rate).
+
+## Provenance
+
+```csharp
+[PortedFrom(Source.StrahdCode2, "FUN_0002c328")]
+[PortedFrom(Source.RevenloftRe, "src/game/dice.c", "dice_roll")]
+[NotOriginal(Kind.Inferred, "door speed is 0 in every door record")]   // observed, inferred or placeholder
+```
+
+- Each `Source` names one exact program file or revenloft-re commit, pinned by checksum.
+- The doc comment says in one or two sentences what the function does.
+- A test lists every attributed member and compares the list with `docs/ported.md`; it fails when the file is stale. A system's original variant is complete when no `NotOriginal` is left in it.
+
+## Settings and data
+
+| File | Content | In the repository? |
+|---|---|---|
+| `data-path.txt` | where each game's files are | no |
+| `settings.json` | simulation switches; presentation settings (resolution, HD, Steam presence) in their own section | no; defaults are in code |
+| HD folders | upscaled art, per game | no |
+
+`settings.json` is read with Newtonsoft.Json (Unity package `com.unity.nuget.newtonsoft-json`, NuGet in the test project), added when the first setting is needed.
+
+## Testing
+
+- **Formats and Simulation:** tests without Unity. Expected values come from the original: revenloft-re's tests, values read in DOSBox, the shipped data. Hashes of game data are generated locally and never committed.
+- **Saves:** per game, every sample save read and written back is byte-identical.
+- **Control flow:** scripted input and a virtual clock; a sequence yields the same frames and waits as the original.
+- **One smoke test per game:** load the first level, take steps, no exception.
+- **Pictures:** 2D screens compared without Unity; 3D frames against DOSBox frames.
+- **Rewrites:** a ported part keeps its tests; a rewrite must pass the same tests.
+
+## Where the present code goes
+
+| Today | Target |
+|---|---|
+| `Runtime/Formats/*` | `DreamForge.Formats` now, under tests; Menzo's fixed values (wall 64×192, shape canvas 192, RES types 5/6, save record 0x41C) become descriptors from `Games/Menzo` |
+| `World/ArmourClass`, `EquipRules`, `Experience`, `PartyItems` | Simulation now, under tests; `EquipRules`' mutable static setting becomes a parameter |
+| `World/IndexedCanvas` | Simulation (screens) |
+| `Runtime/Data/DataPaths.cs` | Simulation (files); Unity passes the root folders |
+| `World/LevelPlay`, `Door`, `Player/FirstPersonController`, the play part of `World/LevelLoader` | stay untouched in Presentation as the **old walker**, so Menzoberranzan stays walkable; deleted once the simulation covers a game |
+| `World/LevelGeometryBuilder`, `LevelTextureCache`, `Billboard`, `SpriteViews`, `WallOverlays`, `HdArt`, `HdComposer`, `GameFrame`, `PortraitEffects`, `OnScreenLog`, panels, `MouseControls` | Presentation; screen rules in `CharacterScreen`, `PartyPanel` and `MouseControls` move to screen code when the ports of those screens replace them |
+| `World/HdArtExport`, `DebugPalette`, `Formats/LevelReport`, the export methods of `LevelLoader`, `Diagnostics/*` | `DreamForge.Diagnostics` |
+
+Before code moves, `ShapeHashLogger`, `FacePixelCheck` and `LevelMapLogger` become tests with locally generated expected hashes. Moved MonoBehaviours keep their `.meta` files, so scenes don't lose their scripts. The simulation itself is built new for *Strahd's Possession* from revenloft-re.
