@@ -53,7 +53,7 @@ Byte-order readers, fixed-point maths, the arithmetic of the original random num
 
 Turns bytes into typed data and back. No rules, no drawing.
 
-- One reader per format. Where games differ only in sizes and offsets, the game hands the reader a descriptor: `LevelLayout` (level part sizes) and `TextureLayout` (RES types of walls, tiles and shapes, wall height). A second reader exists only where the structure differs, and then it lives in that game's folder.
+- One reader per format. Where games differ only in sizes and offsets, the game hands the reader a descriptor: `LevelLayout` (level part sizes), `TextureLayout` (RES types of walls, tiles and shapes, wall height), `SaveLayout` (where `SAVE.DAT` keeps the party, position and built-in characters, and the record's fields) and `CharacterTextLayout` (where `T` keeps the names of character fields, and the portrait entries). A second reader exists only where the structure differs, and then it lives in that game's folder.
 - Saves and levels are images that keep every byte: known fields typed, the rest kept raw. Reading and writing back gives the same file. Saves stay compatible with the original game in both directions.
 
 ### Simulation
@@ -63,14 +63,14 @@ The game itself, without Unity.
 - **State:** one `GameState` with a shared part and a part owned by the game. It holds the party, position, levels in play, flags, script registers, the RNG state, the raw tick counter, the boot tick and the game clock with its running stack.
 - **Systems:** World (cells, doors, triggers, exits, level change), Party, Items, Rules (armour class, experience, dice), Scripts (dialogue and quest interpreter), Combat, Spells, Monsters, Clock, Rest, Saving, Character creation. Each has an interface for putting a game together.
 - **View:** the port of the original's view computation without pixels: ray cast, cells crossed, column records, sprite projection and the sorted draw list. Rules read it, as in the original. Its output is also the scene description Presentation draws.
-- **Screens:** the 2D screens (head-up display, inventory, character sheet, spell panel, automap, dialogue, menus) are shared screen code. It draws into an `IndexedCanvas` at the original resolution and records each drawing call; the layout data (rectangles, RES entries, cursors) comes from the game.
+- **Screens:** the 2D screens (head-up display, inventory, character sheet, spell panel, automap, dialogue, menus) are shared screen code. It draws into an `IndexedCanvas` at the original resolution and records each drawing call; the layout data (rectangles, RES entries, cursors) comes from the game. The first is `PlayScreen`, the frame around the 3D view with the party strip; its descriptor `PlayScreenLayout` holds the frame's pictures, the palette set per level, the portrait boxes, the party strip and the cursor entry (`CursorEntry`).
 - **Files:** a small interface for the game's files: open a game file by name regardless of case; read, write, list and copy in the save and work folders. One implementation with `System.IO`, one in memory for tests. Level changes, saving and loading happen inside the simulation through it.
 
 ### Games
 
 One folder per game: `Games/Strahd/`, `Games/Menzo/`, `Games/Prophet/`. Each holds:
 
-- the profile: a class that puts the game together from shared systems, its own code and the settings. Today `GameProfile` holds the data key and the format descriptors; `GameProfile.ForKey(key)` is the one place that maps a data-path.txt key to a game,
+- the profile: a class that puts the game together from shared systems, its own code and the settings. Today `GameProfile` holds the data key, the format descriptors, the play screen descriptor `PlayScreenLayout` and the switch `HasCharacterScreenArt` (false: the engine's plain character sheet and no portrait effects instead of the character screen and effect pictures known from M); `GameProfile.ForKey(key)` is the one place that maps a data-path.txt key to a game,
 - the order of its main loop and its frame,
 - story events and other code only this game has,
 - its part of the game state and the mapping between its save image and the state,
@@ -153,7 +153,7 @@ Moved in the first build step: the format readers to `Formats/`; the rule classe
 
 | Today | Target |
 |---|---|
-| `Formats/ColumnShape` (shape canvas 192 rows), `Formats/ResFile` (stated tile size of type 5), `Formats/SaveGame` (Menzo's record 0x41C) | descriptors from the games' profiles |
+| `Formats/ColumnShape` (shape canvas 192 rows), `Formats/ResFile` (stated tile size of type 5) | descriptors from the games' profiles |
 | `World/LevelPlay`, `Door`, `Player/FirstPersonController`, the play part of `World/LevelLoader` | stay untouched in Presentation as the **old walker**, so Menzoberranzan stays walkable; deleted once the simulation covers a game |
 | `World/LevelGeometryBuilder`, `LevelTextureCache`, `Billboard`, `SpriteViews`, `WallOverlays`, `HdArt`, `HdComposer`, `GameFrame`, `PortraitEffects`, `OnScreenLog`, panels, `MouseControls` | Presentation; screen rules in `CharacterScreen`, `PartyPanel` and `MouseControls` move to screen code when the ports of those screens replace them |
 | `World/HdArtExport`, `DebugPalette`, `Formats/LevelReport`, the export methods of `LevelLoader`, `Diagnostics/*` | `DreamForge.Diagnostics` |

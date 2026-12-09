@@ -33,6 +33,17 @@ namespace DreamForge.Tests
             return path;
         }
 
+        /// <summary>Full path of SAVE.DAT in save folder <paramref name="folder"/> of the game folder (any case); the
+        /// test is ignored when it is not there.</summary>
+        public static string RequireSave(string game, string folder = "SAVE01")
+        {
+            string dir = Path.GetDirectoryName(Require(game, "INIT"));
+            string sub = Directory.GetDirectories(dir).FirstOrDefault(d => string.Equals(Path.GetFileName(d), folder, StringComparison.OrdinalIgnoreCase));
+            string path = sub != null ? DataPaths.FindFile(new[] { sub }, "SAVE.DAT") : null;
+            if (path == null) Assert.Ignore($"{folder}/SAVE.DAT of '{game}' not found in its game folder.");
+            return path;
+        }
+
         /// <summary>
         /// Compares <paramref name="actual"/> with the stored section. Without a stored section it is written and the
         /// test is inconclusive; afterwards every missing, extra or different item fails the test by name.

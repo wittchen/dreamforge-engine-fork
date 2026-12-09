@@ -27,23 +27,26 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 
 ## *Strahd's Possession*
 
-9,288 bytes if no effects are active.
+9,288 bytes if no missiles are in flight; each one adds 0x16. From revenloft-re (`include/save_fmt.h`, `src/res/save_fmt.c` `save_fmt_read`), checked against the shipped quick-start save `SAVE01` (`dotnet/DreamForge.Tests/StrahdSaveTests.cs`).
 
-| Part | Size |
-|---|---|
-| Name | 50 |
-| Plot flags | 32 |
-| Level, x, y (16.16), angle | 4 × 4 |
-| State | 2 + 2 + 4 + 2 |
-| Ticks, clock | 4 + 4 |
-| Held item, a bit | 2 + 1 |
-| Party | 4 × 0x248 |
-| Effects: `u32 n`, then `n` records | 4 + n × 0x16 |
-| State, game time | 8 + 4 |
-| 62 containers, each `capacity` × `s16` items and 1 byte of slot bits | varies |
-| State | 4 + 4 + 15 |
-| Built-in characters | 10 × 0x248 |
-| State | 16 |
+| Offset | Part | Size |
+|---|---|---|
+| 0x00 | Name | 50 |
+| 0x32 | Plot flags | 32 |
+| 0x52 | Level, x, y (16.16), angle | 4 × 4 |
+| 0x62 | State | 2 + 2 + 4 + 2 |
+| 0x6C | Ticks, clock | 4 + 4 |
+| 0x74 | Held item, a bit | 2 + 1 |
+| 0x77 | Party | 4 × 0x248 |
+| 0x997 | Missiles in flight: `s32 n`, then `n` records | 4 + n × 0x16 |
+| | State, game time | 8 + 4 |
+| | 62 containers, each `capacity` × `s16` items and 1 byte of slot bits | varies |
+| | State | 4 + 4 + 15 |
+| end − 16 − 10 × 0x248 | Built-in characters | 10 × 0x248 |
+| end − 16 | State | 16 |
+
+- **Position:** `s32` level at 0x52, then x (the column) at 0x56 before y (the row) at 0x5A, both 16.16 grid units, and the angle in degrees at 0x5E. The quick start holds level 22, (4.5, 4.5) and 270. That the angle counts like M's (0 = towards y + 1, clockwise) is *likely*, not checked.
+- **Built-in characters** are found from the end of the file, as in M: the container capacities are only in the program. In the quick start they start at 9288 − 16 − 10 × 0x248 = 0xD68 (GLORIANNA … FHALKEN).
 
 ## Character record
 
@@ -71,6 +74,10 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 | 0x6A | 8 rows | mage spells, then 8 rows of cleric spells: 18 bytes a row, or 10 in S |
 
 THAC0 is a `u8` at 0x18A (M, P) or 0x10A (S). After it come timers and lasting effects: 58 in M and P, 26 in S.
+
+In S the record also holds (revenloft-re `include/records.h`, `src/res/record_fmt.c`): temporary hit points `s32` at 0x113, the caster kind `u8` at 0x131 (bits: 1 priest, 2 mage, 4 paladin) and extra hit points `s32` at 0x1EA. The party strip's health bar counts hit points plus both (see [images.md](images.md#the-play-screen-s)).
+
+**Reading a character (S).** Portraits are `RES1` 336 + 23 × sex + face, 46 later for a possessed member (status 0x100); `INIT` entry 2 holds 336. In `T` the race list starts at 15 as in M but has 6 races (0 human, 4 dwarf, 5 elf); the other lists start three entries earlier: class 21 + *c*, sex 27 + *s*, alignment 29 + *a*, the sheet labels STR–CHA at 47–52 and A.C., H.P., TOTAL XP at 54, 57, 58. The quick start's EHLIANNA reads as a female elf fighter/mage.
 
 ### Reading a character (M) *(checked against data)*
 

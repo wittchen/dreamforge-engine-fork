@@ -13,8 +13,9 @@ namespace DreamForge.World
     /// The party from a save: portraits, names and hit points along the bottom, and a character sheet (C toggles
     /// it, 1-4 pick the character). Read-only: nothing here changes a character.
     ///
-    /// Data: SAVE.DAT (docs/formats/saves.md), names and labels from T, portraits from RES1 (palette 0),
-    /// item names from OBJECTS.DAT. NOT FROM DATA: the layout; the game's own panel art isn't drawn yet.
+    /// Data: SAVE.DAT (docs/formats/saves.md), names and labels from T, portraits from RES1 (in the palette of
+    /// the level's palette set; 0 in M), item names from OBJECTS.DAT; where they are comes from the profile's
+    /// SaveLayout and CharacterTextLayout. NOT FROM DATA: the layout; the game's own panel art isn't drawn yet.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class PartyPanel : MonoBehaviour
@@ -24,14 +25,16 @@ namespace DreamForge.World
         [SerializeField] bool sheetVisible;
         [SerializeField] bool panelVisible = true;
 
-        /// <summary>COLORS palette for portraits in M (docs/formats/images.md).</summary>
-        const int PortraitPalette = 0;
+        static readonly CharacterTextLayout DefaultText = new CharacterTextLayout();
 
         LevelLoader loader;
         SaveGame save;
         TextFile text;
         ResFile res1;
+        ColorsFile colors;
         Palette palette;
+        /// <summary>The palette set the portraits and icons are in (docs/formats/images.md; always 0 in M).</summary>
+        int pictureSet;
         readonly Texture2D[] portraits = new Texture2D[SaveGame.PartySize];
         int selected = -1;
         GUIStyle label, small, shadow;
@@ -44,6 +47,8 @@ namespace DreamForge.World
         public int Selected => selected;
         public bool SheetVisible { get => sheetVisible; set => sheetVisible = value; }
         public Texture2D Portrait(int slot) => slot >= 0 && slot < portraits.Length ? portraits[slot] : null;
+        /// <summary>Where T keeps the names of character fields, and which RES1 entry is a portrait (the profile's, or M's).</summary>
+        public CharacterTextLayout TextLayout => loader.Profile.Text ?? DefaultText;
 
         CharacterScreen screen;
 
@@ -51,8 +56,9 @@ namespace DreamForge.World
         {
             loader = GetComponent<LevelLoader>();
             // The game's own character screen draws instead of the sheet below when its art loads (V switches).
+            // Only for games whose profile has that art; the others keep the sheet below.
             screen = GetComponent<CharacterScreen>();
-            if (screen == null) screen = gameObject.AddComponent<CharacterScreen>();
+            if (screen == null && loader.Profile.HasCharacterScreenArt) screen = gameObject.AddComponent<CharacterScreen>();
         }
 
         /// <summary>Whether the game's character screen is drawn instead of the engine's sheet.</summary>
@@ -75,19 +81,17 @@ namespace DreamForge.World
                 string colorsPath = DataPaths.Resolve(game, "COLORS", over, out string e3);
                 text = tPath != null ? TextFile.Open(tPath) : null;
                 res1 = resPath != null ? ResFile.Open(resPath) : null;
-                palette = colorsPath != null ? ColorsFile.Open(colorsPath).Get(PortraitPalette) : null;
+                colors = colorsPath != null ? ColorsFile.Open(colorsPath) : null;
+                pictureSet = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel);
+                palette = colors?.Get(pictureSet);
                 if (text == null || res1 == null || palette == null)
                     Debug.LogWarning($"[PARTY] no names or portraits: {e1 ?? e2 ?? e3}");
 
                 savePath ??= FindSave(game, over);
                 if (savePath == null) { LoadError = $"no SAVE.DAT found (save folder '{saveFolder}')"; Debug.LogWarning($"[PARTY] {LoadError}"); return false; }
-                save = SaveGame.Open(savePath);
+                save = SaveGame.Open(savePath, loader.Profile.Saves);
                 SavePath = savePath;
-                for (int i = 0; i < portraits.Length; i++)
-                {
-                    if (portraits[i] != null && !HdArt.IsOverride(portraits[i])) Destroy(portraits[i]);
-                    portraits[i] = save.Party[i].IsEmpty ? null : MakePortrait(save.Party[i]);
-                }
+                MakePortraits();
                 if (selected < 0 || selected >= SaveGame.PartySize || save.Party[selected].IsEmpty)
                     selected = Array.FindIndex(save.Party, c => !c.IsEmpty);
                 Debug.Log($"[PARTY] {Path.GetFileName(Path.GetDirectoryName(savePath))}/SAVE.DAT '{save.Title}': " +
@@ -146,7 +150,29 @@ namespace DreamForge.World
             return null;
         }
 
-        Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c), $"portrait {c.Portrait} of {c.Name}");
+        void MakePortraits()
+        {
+            for (int i = 0; i < portraits.Length; i++)
+            {
+                if (portraits[i] != null && !HdArt.IsOverride(portraits[i])) Destroy(portraits[i]);
+                portraits[i] = save.Party[i].IsEmpty ? null : MakePortrait(save.Party[i]);
+            }
+        }
+
+        Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c, TextLayout), $"portrait {c.Portrait} of {c.Name}");
+
+        /// <summary>A level with another palette set redraws the portraits and item icons in its palette.</summary>
+        void FollowPaletteSet()
+        {
+            if (save == null || colors == null) return;
+            int set = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel);
+            if (set == pictureSet) return;
+            pictureSet = set;
+            palette = colors.Get(set);
+            MakePortraits();
+            foreach (var t in icons.Values) if (t != null && !HdArt.IsOverride(t)) Destroy(t);
+            icons.Clear();
+        }
 
         readonly System.Collections.Generic.Dictionary<int, Texture2D> icons = new System.Collections.Generic.Dictionary<int, Texture2D>();
 
@@ -196,16 +222,16 @@ namespace DreamForge.World
 
         // ---- names ----
 
-        public string RaceName(Character c) => Title(CharacterText.Name(text, CharacterText.Race, CharacterText.RaceCount, c.Race));
-        public string SexName(Character c) => Title(CharacterText.Name(text, CharacterText.Sex, CharacterText.SexCount, c.Sex));
-        public string AlignmentName(Character c) => Title(CharacterText.Name(text, CharacterText.Alignment, CharacterText.AlignmentCount, c.Alignment));
+        public string RaceName(Character c) => Title(CharacterText.Name(text, TextLayout.Race, TextLayout.RaceCount, c.Race));
+        public string SexName(Character c) => Title(CharacterText.Name(text, TextLayout.Sex, TextLayout.SexCount, c.Sex));
+        public string AlignmentName(Character c) => Title(CharacterText.Name(text, TextLayout.Alignment, TextLayout.AlignmentCount, c.Alignment));
 
         /// <summary>"Fighter 5 / Mage 4": each class the character has, with its level.</summary>
         public string ClassLine(Character c) => string.Join(" / ", Enumerable.Range(0, Character.Classes)
             .Where(i => c.ClassIds[i] >= 0)
-            .Select(i => $"{Title(CharacterText.Name(text, CharacterText.Class, CharacterText.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
+            .Select(i => $"{Title(CharacterText.Name(text, TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
 
-        public string AbilityLabel(int i) => text?[CharacterText.AbilityLabels + i] ?? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[i];
+        public string AbilityLabel(int i) => text?[TextLayout.AbilityLabels + i] ?? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[i];
 
         /// <summary>18/39 for exceptional strength, otherwise the score.</summary>
         public static string AbilityValue(Character c, int i, bool current) =>
@@ -223,6 +249,7 @@ namespace DreamForge.World
 
         void Update()
         {
+            FollowPaletteSet();
             var kb = Keyboard.current;
             if (kb == null || save == null) return;
             if (kb.cKey.wasPressedThisFrame) sheetVisible = !sheetVisible;
@@ -390,7 +417,7 @@ namespace DreamForge.World
             Draw(new Rect(x0, Screen.height - 20, Screen.width, 20), "1-4 character   C sheet   P party", Color.gray, small);
         }
 
-        string HpLabel => text?[60] ?? "H.P.";
+        string HpLabel => text?[TextLayout.HitPointsLabel] ?? "H.P.";
 
         void DrawSheet(Character c)
         {
@@ -407,9 +434,9 @@ namespace DreamForge.World
             Row($"{SexName(c)} {RaceName(c)}, {AlignmentName(c)}", pale, small, sh);
             Row(ClassLine(c), pale, small, sh);
             Row($"{HpLabel} {c.HitPoints}/{c.MaxHitPoints}    THAC0 {c.Thac0}", pale, small, sh);
-            Row($"{text?[57] ?? "A.C."} {ArmourClass.Compute(c, loader.ItemTypes)}", pale, small, sh);
+            Row($"{text?[TextLayout.ArmourClassLabel] ?? "A.C."} {ArmourClass.Compute(c, loader.ItemTypes)}", pale, small, sh);
             string xp = string.Join(" / ", Enumerable.Range(0, Character.Classes).Where(i => c.ClassIds[i] >= 0).Select(i => c.Experience[i].ToString("N0")));
-            Row($"{text?[61] ?? "TOTAL XP"} {xp}", pale, small, sh);
+            Row($"{text?[TextLayout.TotalXpLabel] ?? "TOTAL XP"} {xp}", pale, small, sh);
             ty += 6;
             // abilities in two columns of three: STR DEX CON, then INT WIS CHA
             float colA = Mathf.Min(tw / 2, 170);

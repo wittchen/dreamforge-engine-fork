@@ -16,7 +16,9 @@ namespace DreamForge.World
     /// INFERRED from data (docs/formats/images.md, "Cursors and the play screen's controls"):
     /// - RES0 entry 58 holds the cursors (16 x 32, palette 0): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
     ///   4 forward, 5 turn right, 6 turn around left, 7 turn around right, 8 strafe left, 9 back, 10 strafe right,
-    ///   11 hand.
+    ///   11 hand. Other games name their entry in the profile's PlayScreenLayout.CursorEntry (S: RES0 62, 11
+    ///   cursors, revenloft-re src/engine/gfx/cursor.c). A cursor the entry doesn't have shows as the pointer; what
+    ///   S's cursors 1-10 mean is not mapped yet.
     /// - The play screen's arrow pad (RES2 95) is a 3 x 3 grid: turn left / forward / turn right, turn around
     ///   left / forward / turn around right, strafe left / back / strafe right (its top middle button shows a
     ///   double arrow). The view zones follow the same grid; the middle does nothing (observed).
@@ -42,6 +44,7 @@ namespace DreamForge.World
             Zone.StrafeLeft, Zone.Back, Zone.StrafeRight,
         };
 
+        /// <summary>M's cursors (RES0), the default layout's entry.</summary>
         public const int CursorEntry = 58;   // RES0
         public const int PointerCursor = 0, TalkCursor = 1, AttackCursor = 2, HandCursor = 11;
 
@@ -106,8 +109,9 @@ namespace DreamForge.World
         void Start()
         {
             var fx = GetComponent<PortraitEffects>();
-            cursors = fx?.Frames(CursorEntry);
-            if (fx != null) cursorSize = fx.OriginalSize(CursorEntry);
+            int entry = loader.Profile.Screen?.CursorEntry ?? CursorEntry;
+            cursors = fx?.Frames(entry);
+            if (fx != null) cursorSize = fx.OriginalSize(entry);
         }
 
         // ---- geometry (GUI coordinates: pixels, origin top left) ----
@@ -144,7 +148,7 @@ namespace DreamForge.World
             for (int i = 0; i < SaveGame.PartySize; i++)
             {
                 if (party.Save.Party[i].IsEmpty) continue;
-                if (frame != null && frame.Showing) { if (GameFrame.ToGui(GameFrame.PortraitBoxes[i]).Contains(p)) return i; }
+                if (frame != null && frame.Showing) { if (GameFrame.ToGui(frame.PortraitBoxes[i]).Contains(p)) return i; }
                 else if (party.PanelShowing && party.PanelSlotRect(i).Contains(p)) return i;
             }
             return -1;
@@ -387,7 +391,7 @@ namespace DreamForge.World
         void DrawCursor()
         {
             bool locked = Cursor.lockState == CursorLockMode.Locked;
-            bool ours = cursors != null && cursors.Length > HandCursor && !locked;
+            bool ours = cursors != null && cursors.Length > PointerCursor && !locked;
             Cursor.visible = !ours && !locked;
             if (!ours || Event.current.type != EventType.Repaint) return;
             var mouse = Mouse.current;
@@ -395,6 +399,7 @@ namespace DreamForge.World
             Vector2 p = mouse.position.ReadValue();
             p.y = Screen.height - p.y;
             int k = CursorFor(p);
+            if (k >= cursors.Length) k = PointerCursor;   // an entry with fewer cursors
             var t = cursors[k];
             // one cursor pixel = one play screen pixel; the pointer clicks at its top left, arrows at their centre
             var s = GameFrame.ScreenRect();

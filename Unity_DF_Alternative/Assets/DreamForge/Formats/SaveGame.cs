@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Menzoberranzan SAVE.DAT party and built-in characters, from docs/formats/saves.md ("SAVE.DAT", "Character
-// record", "Reading a character (M)"). Cross-check: tools/save_dump.py.
+// SAVE.DAT party and built-in characters, from docs/formats/saves.md ("SAVE.DAT", "Character record", "Reading a
+// character (M)"). Where the parts are comes from the game's SaveLayout; without one, M's. Cross-check: tools/save_dump.py.
 using System;
 using System.IO;
 using System.Text;
+using DreamForge.Core;
 
 namespace DreamForge.Formats
 {
@@ -17,6 +18,10 @@ namespace DreamForge.Formats
         public int Offset;
         public string Name;
         public int Status, Portrait, Sex, Race, Alignment, BaseArmourClass, HitPoints, MaxHitPoints, Thac0;
+        /// <summary>Which spells the character casts (bits: 1 priest, 2 mage, 4 paladin); 0 when the layout has no field.</summary>
+        public int Caster;
+        /// <summary>Temporary and extra hit points, counted with <see cref="HitPoints"/> for the health bar; 0 when not in the layout.</summary>
+        public int TempHitPoints, AbsorbExtra;
         public int[] ClassIds = new int[Classes];
         public int[] Levels = new int[Classes];
         public uint[] Experience = new uint[Classes];
@@ -38,9 +43,11 @@ namespace DreamForge.Formats
             "ring", "ring", "right hand", "left hand", "body", "head", "neck", "quiver", "wrists",
         };
 
-        public static Character Parse(byte[] b, int o)
+        [PortedFrom("revenloft-re", "src/res/record_fmt.c", "fmt_member_decode")]
+        public static Character Parse(byte[] b, int o, SaveLayout layout = null)
         {
-            if (o < 0 || o + RecordSize > b.Length) throw new InvalidDataException($"character at 0x{o:X} runs past the file");
+            layout ??= DefaultLayout;
+            if (o < 0 || o + layout.RecordSize > b.Length) throw new InvalidDataException($"character at 0x{o:X} runs past the file");
             int len = 0;
             while (len < 16 && b[o + len] != 0) len++;
             var c = new Character
@@ -57,7 +64,10 @@ namespace DreamForge.Formats
                 MaxHitPoints = S16(b, o + 0x1E),
                 BaseExceptionalStrength = b[o + 0x3E],
                 ExceptionalStrength = b[o + 0x3F],
-                Thac0 = b[o + 0x18A],
+                Thac0 = b[o + layout.Thac0At],
+                Caster = layout.CasterAt >= 0 ? b[o + layout.CasterAt] : 0,
+                TempHitPoints = layout.TempHpAt >= 0 ? BitConverter.ToInt32(b, o + layout.TempHpAt) : 0,
+                AbsorbExtra = layout.AbsorbAt >= 0 ? BitConverter.ToInt32(b, o + layout.AbsorbAt) : 0,
             };
             for (int i = 0; i < Classes; i++)
             {
@@ -76,6 +86,8 @@ namespace DreamForge.Formats
 
         static int U16(byte[] b, int o) => b[o] | b[o + 1] << 8;
         static int S16(byte[] b, int o) => (short)(b[o] | b[o + 1] << 8);
+
+        internal static readonly SaveLayout DefaultLayout = new SaveLayout();
     }
 
     public sealed class SaveGame
@@ -87,37 +99,46 @@ namespace DreamForge.Formats
         public string Title { get; private set; }
         public Character[] Party { get; } = new Character[PartySize];
         /// <summary>Found from the end of the file: the containers before them have capacities from the program.</summary>
-        public Character[] BuiltIn { get; } = new Character[BuiltIns];
+        public Character[] BuiltIn { get; private set; }
         public int Length { get; private set; }
 
-        /// <summary>State block +0x38: s32 level (docs/formats/saves.md).</summary>
+        /// <summary>s32 level (docs/formats/saves.md; in M at state block +0x38).</summary>
         public int Level { get; private set; }
-        /// <summary>State block +0x40 and +0x3C: s32 x and y in 16.16 fixed point, grid units (cell + fraction).</summary>
+        /// <summary>s32 x and y in 16.16 fixed point, grid units (cell + fraction); in M at state block +0x40 and +0x3C.</summary>
         public double X { get; private set; }
         public double Y { get; private set; }
-        /// <summary>State block +0x44: s32 angle. Degrees, 0 = y+1, clockwise (INFERRED, see LevelLoader).</summary>
+        /// <summary>s32 angle (in M at state block +0x44). Degrees, 0 = y+1, clockwise (INFERRED, see LevelLoader).</summary>
         public int Angle { get; private set; }
+        /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
 
-        public static SaveGame Open(string path) => Parse(File.ReadAllBytes(path));
+        public static SaveGame Open(string path, SaveLayout layout = null) => Parse(File.ReadAllBytes(path), layout);
 
-        public static SaveGame Parse(byte[] b)
+        /// <summary>
+        /// Reads the name, position, party and built-in characters. The parts in between (effects or missiles,
+        /// containers) are skipped: the built-in characters are found from the end of the file.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/res/save_fmt.c", "save_fmt_read, block_code")]
+        public static SaveGame Parse(byte[] b, SaveLayout layout = null)
         {
-            int builtInStart = b.Length - Tail - BuiltIns * Character.RecordSize;
-            if (builtInStart < PartyOffset + PartySize * Character.RecordSize)
+            layout ??= Character.DefaultLayout;
+            int size = layout.RecordSize;
+            int builtInStart = b.Length - layout.Tail - layout.BuiltIns * size;
+            if (builtInStart < layout.PartyOffset + PartySize * size)
                 throw new InvalidDataException($"SAVE.DAT: {b.Length} bytes is too short");
             int len = 0;
             while (len < TitleSize && b[len] != 0) len++;
             var s = new SaveGame
             {
                 Title = Encoding.GetEncoding(28591).GetString(b, 0, len), Length = b.Length,
-                Level = BitConverter.ToInt32(b, PositionOffset),
-                Y = BitConverter.ToInt32(b, PositionOffset + 4) / 65536.0,
-                X = BitConverter.ToInt32(b, PositionOffset + 8) / 65536.0,
-                Angle = BitConverter.ToInt32(b, PositionOffset + 12),
+                Level = BitConverter.ToInt32(b, layout.LevelAt),
+                Y = BitConverter.ToInt32(b, layout.YAt) / 65536.0,
+                X = BitConverter.ToInt32(b, layout.XAt) / 65536.0,
+                Angle = BitConverter.ToInt32(b, layout.AngleAt),
+                BuiltIn = new Character[layout.BuiltIns],
             };
-            for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, PartyOffset + i * Character.RecordSize);
-            for (int i = 0; i < BuiltIns; i++) s.BuiltIn[i] = Character.Parse(b, builtInStart + i * Character.RecordSize);
+            for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, layout.PartyOffset + i * size, layout);
+            for (int i = 0; i < layout.BuiltIns; i++) s.BuiltIn[i] = Character.Parse(b, builtInStart + i * size, layout);
             return s;
         }
     }
@@ -134,8 +155,17 @@ namespace DreamForge.Formats
         /// <summary>RES1 entry of the first portrait. Women's portraits start 48 entries later (likely).</summary>
         public const int PortraitEntry = 720, WomenPortraitOffset = 48;
 
-        public static int PortraitResEntry(Character c) =>
-            c.Portrait < 0 ? -1 : PortraitEntry + c.Portrait + (c.Sex == 1 ? WomenPortraitOffset : 0);
+        static readonly CharacterTextLayout DefaultLayout = new CharacterTextLayout();
+
+        /// <summary>The RES1 entry of a character's portrait: first portrait + the sex's offset + face, and the
+        /// layout's offset when its status bit is set. -1 without a face.</summary>
+        public static int PortraitResEntry(Character c, CharacterTextLayout layout = null)
+        {
+            layout ??= DefaultLayout;
+            if (c.Portrait < 0) return -1;
+            return layout.PortraitEntry + c.Portrait + (c.Sex == 1 ? layout.PortraitPerSex : 0)
+                 + ((c.Status & layout.PossessedBit) != 0 ? layout.PossessedOffset : 0);
+        }
 
         public static string Name(TextFile t, int listStart, int count, int value) =>
             value >= 0 && value < count && t?[listStart + value] != null ? t[listStart + value] : $"#{value}";

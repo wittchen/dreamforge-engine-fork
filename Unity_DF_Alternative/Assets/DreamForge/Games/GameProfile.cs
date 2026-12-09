@@ -2,6 +2,7 @@
 // What one game sets; the layers below take these values as parameters (docs/architecture.md, "Layers").
 using System;
 using DreamForge.Formats;
+using DreamForge.Simulation;
 
 namespace DreamForge.Games
 {
@@ -19,6 +20,17 @@ namespace DreamForge.Games
         public GameInitLayout Init;
         /// <summary>How sprites are drawn (canvas, scale, placement, views, animation); null = the engine's drawing of M.</summary>
         public SpriteLayout Sprites;
+        /// <summary>Where SAVE.DAT keeps its parts and a character record its fields; null = M.</summary>
+        public SaveLayout Saves;
+        /// <summary>Where T keeps the names of character fields, and which RES1 entry is a portrait; null = M.</summary>
+        public CharacterTextLayout Text;
+        /// <summary>The play screen: frame pictures, palette sets, portrait boxes, party strip, cursors; null = M.</summary>
+        public PlayScreenLayout Screen;
+        /// <summary>
+        /// True: the character screen and the portrait effects are drawn from M's RES2 and RES0 pictures. False: the
+        /// engine's plain sheet and no portrait effects (the game's own pictures for them are not mapped yet).
+        /// </summary>
+        public bool HasCharacterScreenArt = true;
 
         public static GameProfile ForKey(string key)
         {
