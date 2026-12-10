@@ -65,6 +65,10 @@ namespace DreamForge.Simulation
             public bool Mirror;
             public short Colour;
             public byte? Recolour;
+            /// <summary>Palette steps subtracted from each pixel (<see cref="DrawShaded"/>), 0 = none.</summary>
+            public int Shade;
+            /// <summary>Clip rectangle of a <see cref="DrawShaded"/> (empty = the whole canvas).</summary>
+            public ScreenBox Clip;
         }
 
         /// <summary>The calls since the last <see cref="Fill"/> (which starts a new list).</summary>
@@ -104,6 +108,31 @@ namespace DreamForge.Simulation
                     byte k = p.Pixels[p.Start + py * p.Width + px];
                     if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
                     Px[sy * Width + sx] = recolour ?? k;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Draws <paramref name="p"/> as the original's shaded blit does: <paramref name="shade"/> subtracted from each
+        /// pixel's palette index (as a byte), its transparent colour skipped, only inside <paramref name="clip"/>.
+        /// </summary>
+        public void DrawShaded(Picture p, int x, int y, int shade, ScreenBox clip)
+        {
+            if (p.IsEmpty) return;
+            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Rows = int.MaxValue, Shade = shade, Clip = clip });
+            int top = Math.Max(0, clip.Y), bottom = Math.Min(Height, clip.Y + clip.H);
+            int left = Math.Max(0, clip.X), right = Math.Min(Width, clip.X + clip.W);
+            for (int py = 0; py < p.Height; py++)
+            {
+                int sy = y + py;
+                if (sy < top || sy >= bottom) continue;
+                for (int px = 0; px < p.Width; px++)
+                {
+                    int sx = x + px;
+                    if (sx < left || sx >= right) continue;
+                    byte k = p.Pixels[p.Start + py * p.Width + px];
+                    if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
+                    Px[sy * Width + sx] = (byte)(k - shade);
                 }
             }
         }

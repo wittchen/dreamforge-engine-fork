@@ -31,5 +31,15 @@ namespace DreamForge.Simulation
         public int[] HourDarkness = Array.Empty<int>();
         /// <summary>The light level and the scripted boost a level without a sky sets when it is entered, by level number.</summary>
         public int[] AmbientByLevel = Array.Empty<int>(), BoostByLevel = Array.Empty<int>();
+        /// <summary>The ceiling byte (header 0x298) of a level with a sky that shows a flat sky colour instead of the sky set; -1 = none.</summary>
+        public int SkyColourCeiling = -1;
+        /// <summary>g_sky_fill_by_light: the sky colour per light level 0..10.</summary>
+        public int[] SkyFillByLight = Array.Empty<int>();
+        /// <summary>g_hour_sun_angle and g_hour_sun_row: compass angle and screen row (signed) of the sun or moon per hour 0..23.</summary>
+        public int[] HourSunAngle = Array.Empty<int>(), HourSunRow = Array.Empty<int>();
+        /// <summary>The sky object picture of the sun (SKY_PIC_SUN); the night pictures are 0 to 7.</summary>
+        public int SunPicture = -1;
+        /// <summary>The resource file of the cloud tiles, sun, moon and mountains (S: "RES8"); null = no sky pictures.</summary>
+        public string SkyPictures;
     }
 }

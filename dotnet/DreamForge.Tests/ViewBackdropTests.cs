@@ -155,9 +155,9 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
-        /// Smoke test: the picture of level 0 (ceiling and floor) fills all 256 x 256 pixels, level 22 (a sky) the bottom
-        /// half. The pictures of both, and of the quick start (level 22, the save's spot, facing and hour), are kept as
-        /// local goldens so that a later change shows.
+        /// Smoke test: the picture of level 0 (ceiling and floor), of level 22 (clouds and mountains) and of level 8 (sky
+        /// colour) fills all 256 x 256 pixels. The pictures, and the quick start's (level 22, the save's spot, facing and
+        /// hour), are kept as local goldens so that a later change shows.
         /// </summary>
         [Test]
         public void StrahdBackdropDraws()
@@ -167,6 +167,9 @@ namespace DreamForge.Tests
             var tables = ViewTables.Open(GameData.Require(Strahd.Key, "SINTAB"));
             int textureBase = Decals.TextureBase(File.ReadAllBytes(GameData.Require(Strahd.Key, "INIT")), Strahd.View.TextureBaseInitEntry);
             var save = SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
+            var skySets = GameInit.Open(GameData.Require(Strahd.Key, "INIT"), Strahd.Init).SkySets;
+            var res8 = ResFile.Open(GameData.Require(Strahd.Key, Strahd.View.SkyPictures));
+            Picture Res8(int e) => e < res8.Entries.Count ? Picture.Of(SpriteSheet.Decode(res8.ReadEntry(res8.Entries[e]))) : default;
             IndexedImage Tile(int n) => WallTexture.Decode(res, res.Entries[textureBase + n], Strahd.Textures).Image;
             IndexedCanvas Draw(int level, int x, int y, int facing, int time)
             {
@@ -177,19 +180,22 @@ namespace DreamForge.Tests
                     Tables = tables, Header = h, Shade = RowShade.Build(tables, Strahd.View.LightLevelScale, light, dark),
                     Floor = Tile(h.FloorTexture), Ceiling = h.Sky == ViewLayout.NoSky ? Tile(h.CeilingTexture) : null,
                     PartyX = x, PartyY = y, Facing = facing,
+                    Layout = Strahd.View, Sky = h.Sky < skySets.Length ? skySets[h.Sky] : null, SkyPicture = Res8, Hour = RowShade.HourOf(time),
                 });
             }
             var indoor = Draw(0, 0x48000, 0x38000, 0, 14 << 16);
             Assert.That(indoor.Px.Count(p => p == IndexedCanvas.Clear), Is.EqualTo(0), "level 0: every pixel drawn");
             var sky = Draw(22, 0x48000, 0x48000, 270, 14 << 16);
-            Assert.That(sky.Px.Skip(128 * 256).Count(p => p == IndexedCanvas.Clear), Is.EqualTo(0), "level 22: the floor fills the bottom half");
+            Assert.That(sky.Px.Count(p => p == IndexedCanvas.Clear), Is.EqualTo(0), "level 22: clouds, mountains and floor");
+            var colour = Draw(8, 0x48000, 0x48000, 0, 14 << 16);
+            Assert.That(colour.Px.Count(p => p == IndexedCanvas.Clear), Is.EqualTo(0), "level 8: sky colour and floor");
             Assert.That(save.Level, Is.EqualTo(22), "the quick-start save");
             var quick = Draw(save.Level, (int)Math.Round(save.X * 65536), (int)Math.Round(save.Y * 65536), save.Angle, save.TimeOfDay);
 
             string Hash(IndexedCanvas c) => GameData.Hash(c.Px.Select(p => (byte)p).ToArray());
             GameData.MatchGoldens("strahd.view-backdrop", new Dictionary<string, string>
             {
-                ["level0"] = Hash(indoor), ["level22"] = Hash(sky), ["quick-start"] = Hash(quick),
+                ["level0"] = Hash(indoor), ["level22.sky"] = Hash(sky), ["level8.sky-colour"] = Hash(colour), ["quick-start.sky"] = Hash(quick),
                 ["quick-start.hour"] = RowShade.HourOf(save.TimeOfDay).ToString(),
             });
         }

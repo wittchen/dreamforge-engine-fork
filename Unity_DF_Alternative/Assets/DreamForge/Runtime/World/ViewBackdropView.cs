@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The picture behind the 3D view (S, #9): the floor and ceiling as the original draws them before the walls
+    /// The picture behind the 3D view (S, #9): the floor and the ceiling or sky as the original draws them before the walls
     /// (ViewBackdrop, in the original's 256 x 256 pixels and row shading), on a quad that fills the eye camera's view
     /// behind everything else. The eye then doesn't see the level's floor and ceiling meshes (layer
     /// <see cref="MapOnlyLayer"/>: only the view from above shows them); the view from above doesn't see the quad
@@ -57,14 +57,20 @@ namespace DreamForge.World
 
         /// <summary>
         /// The level's tables and textures: floor and ceiling tiles from RES4 (texture base + header numbers), the
-        /// ceiling only without a sky. Forces a redraw.
+        /// ceiling only without a sky; the sky set and its pictures and the hour (fixed from the save) on a level with a
+        /// sky. Forces a redraw.
         /// </summary>
-        public void SetLevel(ViewTables tables, LevelHeader header, IndexedImage floor, IndexedImage ceiling, Palette palette)
+        public void SetLevel(ViewTables tables, LevelHeader header, IndexedImage floor, IndexedImage ceiling, Palette palette,
+                             ViewLayout layout, SkySet sky, System.Func<int, Picture> skyPicture, int hour)
         {
             scene.Tables = tables;
             scene.Header = header;
             scene.Floor = floor;
             scene.Ceiling = ceiling;
+            scene.Layout = layout;
+            scene.Sky = sky;
+            scene.SkyPicture = skyPicture;
+            scene.Hour = hour;
             this.palette = palette;
             drawn.level = -1;
         }

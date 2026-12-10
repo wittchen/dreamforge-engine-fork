@@ -167,6 +167,6 @@ Level 1 (the inn, wall set 0) uses 15 entries:
   - walls, floor and ceiling, and wall overlays (`RES4`)
   - sprites (`RES3`)
   - all 2D art the interface draws (`RES0`, `RES1`, `RES2`), except fonts unless switched on
-- **Not overridable yet:** `RES7` and `RES8` are exported but not drawn by the engine yet. The engine's own sheet (V) and its text labels use Unity's font, not game art.
+- **Not overridable yet:** `RES7` is exported but not drawn by the engine yet. `RES8` (S's sky: cloud tiles, sun, moon, mountains) is drawn into the picture behind the 3D view in the original's pixels; its draw calls are recorded with their entries (`IndexedCanvas.Ops`, with shade and clip), ready for an HD composer, but no override is applied yet. S's floor and ceiling are drawn the same way, so an override of their `RES4` tiles shows only from above; HD for them needs a shader on the same row tables (formats/sintab.md). The engine's own sheet (V) and its text labels use Unity's font, not game art.
 - **Checked:** with a blue-tinted 4× `RES2\6.png` (the AC shield), the character screen differed from the original only inside the two shields: 6,192 pixels at 4×, none elsewhere. The digits on the shield stayed the original font. With a recoloured `RES0\58_0.png`, cursor 0 came from the file and the other cursors stayed original.
 - **The face check will fail for overridden faces.** It compares rendered walls with the decoded originals (`[CHECK]` at the start of Play).

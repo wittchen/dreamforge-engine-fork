@@ -112,6 +112,15 @@ namespace DreamForge.Games
             HourDarkness = new[] { 10, 10, 10, 10, 10, 10, 10, 9, 8, 7, 5, 4, 2, 1, 0, 1, 2, 4, 5, 7, 8, 9, 10, 10 },
             AmbientByLevel = new[] { 10, 10, 10, 10, 10, 10, 10, 10, 0, 10, 10, 0, 10, 10, 10, 10, 0, 0, 0, 10, 10, 10, 0, 0, 0, 0, 0, 10, 10, 10, 10, 0, 10 },
             BoostByLevel = new[] { 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 3, 3, 3, 3, 0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3 },
+            // revenloft-re src/engine/view/frame.c (ceiling byte 0x2C), src/app/code2/main_data.c (g_sky_fill_by_light), sky_data.c
+            // (g_hour_sun_angle, g_hour_sun_row), include/codes.h (SKY_PIC_SUN).
+            SkyColourCeiling = 0x2C,
+            SkyFillByLight = new[] { 0x2B, 0x2B, 0x2A, 0x29, 0x28, 0x27, 0x26, 0x25, 0x24, 0x24, 0x24 },
+            HourSunAngle = new[] { 0x2D, 0x2D, 0x2D, 0xE1, 0xE1, 0xE1, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0, 0xB4, 0xB4, 0xB4, 0xB4, 0xB4, 0xB4, 0xB4, 0x2D, 0x2D },
+            HourSunRow = new[] { 0x19, -0x16, -0x46, -0x16, 0x19, 0x49, 0x78, 0x78, 0x5D, 0x42, 0x27, 0xC, -0xF, -0x2A, -0x46, -0x2A,
+                                 -0xF, 0xC, 0x27, 0x42, 0x5D, 0x78, 0x78, 0x49 },
+            SunPicture = 0x18,
+            SkyPictures = "RES8",
         };
 
         public static readonly GameProfile Profile = new GameProfile
@@ -127,7 +136,7 @@ namespace DreamForge.Games
             // INIT entries 3-5 and the fixture table after the 18 entries (revenloft-re src/res/gamedata.c).
             Init = new GameInitLayout { NpcShapeBaseAt = 0x06, ObjectShapeBaseAt = 0x08, ItemShapeBaseAt = 0x0A, ObjectTypeCountAt = 0x24,
                                         ObjectTypeRecordSize = 7, ObjectBlockRadiusAt = 2, ObjectLightAt = 6, ObjectStackHeightAt = -1,
-                                        ObjectHeightOffsetAt = -1, HasWallSets = false },
+                                        ObjectHeightOffsetAt = -1, HasWallSets = false, HasSkySets = true },
             // revenloft-re src/engine/view/sprscale.c, vmath.c, sprites.c; checked in dotnet/DreamForge.Tests/StrahdSpriteTests.cs.
             // Strahd (NPC type 8) is drawn in two layers by his own code and is absent at the start of the game.
             Sprites = new SpriteLayout { CanvasHeight = 128, PixelTexels = 7f / 8f, FootTexels = 2, TowardsCamera = 1f / 8f,

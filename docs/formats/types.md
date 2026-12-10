@@ -169,6 +169,12 @@ An item lying on the floor is drawn with shape *item base* + *shape base* (view 
 
 In S the sprite bases are INIT entries 3–5 (`u16` at 0x06, 0x08, 0x0A; see "Shape numbers"), and INIT has no tile start or wall-set table: the levels carry their textures in their headers.
 
+## Sky sets (in `INIT`, S)
+
+After the object types come the missile types (`u16` count, 7-byte records) and then the sky sets (revenloft-re `src/res/gamedata.c` `res_load_sky_sets`): a `u16` set count, then per set a `u16` tile base (the `RES8` entry of its first cloud tile), a `u16` object count and that many 8-byte objects: `s16` picture, compass angle (the game's degrees), width in pixels and screen row of its top. A picture from 8 on counts from the tile base; 0–7 are the night pictures. The list is ended by picture 0; object 0 is the sun or moon, which the hour moves. A level's sky byte (header 0x290) picks its set. The engine reads them with `GameInit.SkySets` (`GameInitLayout.HasSkySets`) and draws them with `Simulation.ViewSky` ([sintab.md](sintab.md#sky)).
+
+S has two sets, tile bases 8 and 45, with 37 and 26 objects before the closing picture 0 (the sun first); levels 22 and 11 draw them. In `RES8` a cloud tile is 8 × 128 pixels (seven variants, then seven darker ones at +8 and +16), the sun 32 × 41, the night pictures 48 × 67, the mountains up to 128 wide.
+
 ### Drawing sprites in S
 
 From revenloft-re (`src/engine/view/sprites.c`, `sprscale.c`, `vmath.c`, `src/game/level/load.c`); the numbers are checked in `dotnet/DreamForge.Tests/StrahdSpriteTests.cs`. The engine takes them from the game's `SpriteLayout`.

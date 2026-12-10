@@ -9,8 +9,8 @@ namespace DreamForge.Simulation
 {
     /// <summary>
     /// Draws what the original draws into its 256 x 256 3D window before the walls: the textured ceiling on levels
-    /// without a sky and the textured floor, each row darkened by the row's shade. The walls, doors, sprites and decals
-    /// are drawn over it in 3D. Pixels left out (the top half of a level with a sky) stay <see cref="IndexedCanvas.Clear"/>.
+    /// without a sky, or the sky (<see cref="ViewSky"/>), and the textured floor, each row darkened by the row's shade.
+    /// The walls, doors, sprites and decals are drawn over it in 3D. Pixels left out stay <see cref="IndexedCanvas.Clear"/>.
     /// </summary>
     public static class ViewBackdrop
     {
@@ -42,6 +42,13 @@ namespace DreamForge.Simulation
             public int PartyX, PartyY;
             /// <summary>The game's facing angle in degrees (0 = towards row + 1, counterclockwise).</summary>
             public int Facing;
+            /// <summary>The game's view settings (sky colour, sun tables); null = no sky drawn.</summary>
+            public ViewLayout Layout;
+            /// <summary>The level's sky set (INIT) and its pictures (RES8 entries); null = no sky drawn.</summary>
+            public SkySet Sky;
+            public Func<int, Picture> SkyPicture;
+            /// <summary>The hour 0..23 (sun or moon) and the night picture 0..7 (the first night's is 0).</summary>
+            public int Hour, NightPicture;
         }
 
         /// <summary>
@@ -123,18 +130,25 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The picture behind the 3D view for <paramref name="s"/>: the ceiling on a level without a sky, then the floor,
+        /// The picture behind the 3D view for <paramref name="s"/>: the ceiling on a level without a sky, else the sky colour
+    /// or the sky set, then the floor,
         /// with the original's options for floor, ceiling and sky on. The original skips the rows a far wall covers
         /// (g_plane_row_count); here every row is drawn, the 3D walls cover them.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the top half of a level with a sky stays empty until the sky is drawn")]
         public static IndexedCanvas Draw(Scene s)
         {
             var c = new IndexedCanvas(Size, Size);
             var table = BuildPlaneTable(s.Tables, s.Facing);
-            if (s.Header.Sky == ViewLayout.NoSky && s.Ceiling != null)
-                DrawPlane(c, table, s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
+            if (s.Header.Sky == ViewLayout.NoSky)
+            {
+                if (s.Ceiling != null) DrawPlane(c, table, s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
+            }
+            else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
+                ViewSky.Fill(c, s.Layout, s.Shade.Level);
+            else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
+                ViewSky.Draw(c, s.Sky, ViewSky.ObjectsAt(s.Sky, s.Layout, s.Hour, s.NightPicture), s.SkyPicture, s.Shade.Level,
+                             s.Facing, s.Layout.SunPicture);
             if (s.Floor != null)
                 DrawPlane(c, table, s.Floor, s.Shade, ceiling: false, s.PartyX, s.PartyY);
             return c;

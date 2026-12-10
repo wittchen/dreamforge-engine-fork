@@ -352,6 +352,8 @@ namespace DreamForge.World
         bool backdropOn;
         IndexedImage backdropFloor, backdropCeiling;
         bool backdropChanged;
+        [NonSerialized] ResFile res8;
+        readonly Dictionary<int, Picture> skyPictures = new Dictionary<int, Picture>();
         [NonSerialized] ResFile res3;
         [NonSerialized] ItemTypes itemTypes;
         [NonSerialized] NpcTypes npcTypes;
@@ -703,7 +705,28 @@ namespace DreamForge.World
                 backdropTextureBase = initPath != null ? Decals.TextureBase(System.IO.File.ReadAllBytes(initPath), view.TextureBaseInitEntry) : -1;
                 if (backdropTextureBase < 0) Debug.LogWarning($"[WALK] no picture behind the view: INIT entry {view.TextureBaseInitEntry} not readable {error}");
             }
-            return backdropTextureBase >= 0;
+            if (backdropTextureBase < 0) return false;
+            if (res8 == null && view.SkyPictures != null)
+            {
+                string path = DataPaths.Resolve(game, view.SkyPictures, localFolderOverride, out string error);
+                if (path != null) res8 = ResFile.Open(path);
+                else Debug.LogWarning($"[WALK] no sky pictures: {error}");
+            }
+            return true;
+        }
+
+        /// <summary>A sky picture (cloud tile, sun, moon, mountain) from the sky pictures' file, or empty.</summary>
+        Picture SkyPicture(int entry)
+        {
+            if (skyPictures.TryGetValue(entry, out var p)) return p;
+            p = default;
+            if (res8 != null && entry >= 0 && entry < res8.Entries.Count)
+            {
+                try { p = Picture.Of(SpriteSheet.Decode(res8.ReadEntry(res8.Entries[entry])), 0, Profile.View.SkyPictures, entry); }
+                catch (Exception ex) { Debug.LogWarning($"[WALK] sky picture {entry}: {ex.Message}"); }
+            }
+            skyPictures[entry] = p;
+            return p;
         }
 
         /// <summary>RES4 entry texture base + <paramref name="number"/> as a palette picture, or null when it isn't a tile.</summary>
@@ -743,9 +766,14 @@ namespace DreamForge.World
             }
             var h = parsedLevel.Header;
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
+            var party = GetComponent<PartyPanel>();
+            int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
+            if (time < 0) time = RowShade.TimeWithoutSave;
             if (backdropChanged)
             {
-                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette);
+                var sets = init != null ? init.SkySets : Array.Empty<SkySet>();
+                var sky = h.Sky < sets.Length && res8 != null ? sets[h.Sky] : null;
+                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette, Profile.View, sky, SkyPicture, RowShade.HourOf(time));
                 backdropChanged = false;
             }
             eye.cullingMask &= ~(1 << mapOnly);
@@ -753,10 +781,7 @@ namespace DreamForge.World
             backdrop.SetVisible(true);
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
-            var party = GetComponent<PartyPanel>();
-            int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
-            var (light, dark) = RowShade.LightOf(Profile.View, h, currentLevel, time >= 0 ? time : RowShade.TimeWithoutSave,
-                                                 keptBoost: 0, partyLight: 0);
+            var (light, dark) = RowShade.LightOf(Profile.View, h, currentLevel, time, keptBoost: 0, partyLight: 0);
             backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye);
         }
 
@@ -1280,7 +1305,8 @@ namespace DreamForge.World
             float reach = player != null ? player.Eye.farClipPlane : DefaultFarClip;
             var horizon = LevelGeometryBuilder.BuildHorizon(parsedLevel, settings, levelTextures, reach);
             doorMeshes.Add(horizon.Mesh);
-            Part("Horizon", horizon, collide: false);
+            var horizonPart = Part("Horizon", horizon, collide: false);
+            if (backdropOn) horizonPart.layer = ViewBackdropView.MapOnlyLayer;   // the picture behind draws floor and sky to the horizon
             var blockers = LevelGeometryBuilder.BuildEmptyFaceBlockers(parsedLevel, settings, levelTextures, faces);
             doorMeshes.Add(blockers.Mesh);
             var go = new GameObject("EmptyFaceBlockers");
@@ -1720,7 +1746,8 @@ namespace DreamForge.World
                 if (levelTextures.PlainFloorAndCeiling && backdropOn)
                     floorAndCeiling = $"texture tables, palette {Palette3D}; floor and ceiling in the picture behind the view " +
                                       $"(RES4 {backdropTextureBase} + floor {h.FloorTexture}, " +
-                                      $"{(sky ? $"sky {h.Sky} (none drawn yet)" : $"ceiling {h.CeilingTexture}")}, row shading as the original); " +
+                                      $"{(!sky ? $"ceiling {h.CeilingTexture}" : h.CeilingColour == Profile.View.SkyColourCeiling ? "sky colour" : $"sky set {h.Sky} from {Profile.View.SkyPictures}")}, " +
+                                      "row shading as the original); " +
                                       $"upper band {levelTextures.BandTexels} texels; ";
                 else if (levelTextures.PlainFloorAndCeiling)
                     floorAndCeiling = $"texture tables, palette {Palette3D}; floor colour {h.FloorColour}, ceiling " +

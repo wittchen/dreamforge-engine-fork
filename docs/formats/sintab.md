@@ -53,3 +53,16 @@ The original draws floor and ceiling before the walls, row by row into its 256 �
 - **Light level.** A level without a sky (sky byte 0xFF) sets its own light level and boost when entered (`src/game/level/load.c` `level_enter`; in S 10 and 3 on 21 levels); a level with a sky takes the darkness of the hour (`g_hour_darkness`, sky.c), the hour being the high word of the save's time of day (formats/saves.md). The engine takes the hour from the save once (without a save 14:00, the quick start's) and leaves the boost and the party's light at 0 on levels with a sky.
 
 `dotnet/DreamForge.Tests/ViewBackdropTests.cs` checks the shading and the rows on worked examples and draws S's levels.
+
+## Sky
+
+On a level with a sky (sky byte not 0xFF) the original draws the window's upper half before the floor (revenloft-re `src/engine/view/frame.c` `view_render_scene`, `sky.c` `view_draw_sky`, `sky_hourly_update`). The engine ports it as `Simulation.ViewSky`, into the same picture as floor and ceiling.
+
+- **Sky colour.** A level whose ceiling byte (header 0x298) is 0x2C fills the upper half with the sky colour of its light level, `g_sky_fill_by_light` (0x2B bright … 0x24 dark). 9 of S's 11 levels with a sky do this.
+- **Clouds.** Otherwise the level's sky set (formats/types.md, "Sky sets") is drawn: 32 cloud tiles of 8 × 128 pixels side by side, each a random one of 7 variants from the set's tile base, the game's random generator (the Watcom C `rand`, `Core.OriginalRandom`) seeded with the facing, so the band changes only when the party turns. At light 9 the tiles come from base + 8, at 10 from base + 16, shaded by 8; below that from the base, shaded by the light level.
+- **Objects.** Then the set's objects up to the first with picture 0: an object of width w at compass angle a stands at screen column 0xA0 − ((a − facing) · 128 + 18) / 36 − w / 2 (C division, towards zero), tried again with a ± 360 when it is off the window, its top at its row, clipped to the upper half. Shaded by the light level (at most 8); object 0 by half that if it is the sun, not at all if it is the moon.
+- **Sun and moon.** Each hour object 0 becomes the sun (picture 0x18) while the hour's darkness is below 10, else the next of 8 night pictures (the first night's is 0), at the hour's angle and row (`g_hour_sun_angle`, `g_hour_sun_row`). At 14:00 the sun's row is −70, above the window.
+- The screen has the window at column 0x20, row 4; the engine's picture is the window's 256 × 256 pixels.
+- **Not ported:** after the clouds the original reseeds the game's random generator from the tick count; the engine's sky keeps its own generator until the game's is ported.
+
+`dotnet/DreamForge.Tests/ViewSkyTests.cs` checks the generator, the placement and the shading on made-up pictures and reads S's sets. The quick-start picture's sky matches the DOSBox screenshot on 90 % of the top 60 rows (the rows below are mostly behind trees in the screenshot).
