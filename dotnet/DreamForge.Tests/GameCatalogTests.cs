@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Smoke test of the game list's profiles (GameProfile.All), and Strahd's title picture from the user's files.
+using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Games;
 using NUnit.Framework;
@@ -31,6 +32,12 @@ namespace DreamForge.Tests
             Assert.That(rgba.Length, Is.EqualTo(320 * 400 * 4));
             Assert.That(Enumerable.Range(0, w * h).Select(i => rgba[i * 4] | rgba[i * 4 + 1] << 8 | rgba[i * 4 + 2] << 16).Distinct().Count(),
                         Is.GreaterThan(16), "a picture, not a filled area");
+            // Size and colours let another full-screen picture or another palette through; the golden doesn't.
+            var p = StrahdsPossession.Profile.TitlePicture;
+            GameData.MatchGoldens("strahd title picture", new Dictionary<string, string>
+            {
+                [$"RES{p.Group} {p.Entry} palette {p.Palette}"] = GameData.Hash(rgba),
+            });
         }
     }
 }
