@@ -30,6 +30,18 @@ namespace DreamForge.Simulation
             Count = System.BitConverter.ToInt16(b, o + 0x12),
             StateBits = System.BitConverter.ToUInt16(b, o + 0x14),
         };
+
+        /// <summary>A figure's flag word: the int at +8 (struct monster, MONSTER_FLAG_WORD).</summary>
+        public int Flags { get => Direction; set => Direction = value; }
+
+        /// <summary>A figure is not in the level now (bit 1 of byte +0x0b, MONSTER_ABSENT).</summary>
+        public bool Absent => (Direction & 0x02000000) != 0;
+
+        /// <summary>A figure's hit points: the short at +0x12.</summary>
+        public int Hp { get => Count; set => Count = value; }
+
+        /// <summary>The picture frame, bits 6-8 of the state word at +0x14.</summary>
+        public int Frame => (StateBits >> 6) & 7;
     }
 
     public sealed class LevelState
@@ -41,9 +53,12 @@ namespace DreamForge.Simulation
         public CellObjects Objects { get; }
         /// <summary>The doors and their motion.</summary>
         public LevelDoors Doors { get; }
-        /// <summary>Fixtures and floor items as life records; level_enter (package 4.4) fills them.</summary>
+        /// <summary>Figures (monsters), fixtures and floor items as life records; level_enter fills them.</summary>
+        public readonly List<PlacedObject> Monsters = new List<PlacedObject>();
         public readonly List<PlacedObject> Fixtures = new List<PlacedObject>();
         public readonly List<PlacedObject> FloorItems = new List<PlacedObject>();
+        /// <summary>The fixture of each of the ten fixture groups ((type - 2) / 3), -1 none (g_view_group_fixture).</summary>
+        public readonly int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
         public LevelState(int number, Level data)
         {
@@ -53,8 +68,7 @@ namespace DreamForge.Simulation
             Doors = new LevelDoors(Objects);
         }
 
-        /// <summary>Whether cell (<paramref name="x"/>, <paramref name="y"/>) is in sight this frame (the ray caster's mark).</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the original's sight marks come with the port of its ray caster: no cell is in sight yet")]
-        public bool InSight(int x, int y) => false;
+        /// <summary>Whether cell (<paramref name="x"/>, <paramref name="y"/>) is in sight this frame: map bit 0x40, the ray caster's mark.</summary>
+        public bool InSight(int x, int y) => x >= 0 && y >= 0 && x < Data.Width && y < Data.Height && Data.At(x, y).InView;
     }
 }

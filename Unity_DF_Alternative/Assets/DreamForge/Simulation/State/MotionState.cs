@@ -30,9 +30,11 @@ namespace DreamForge.Simulation
         public int Forward, Turn, Strafe;
         /// <summary>The drag value of the captured mouse with the right button held (g_mouse_turn_accum).</summary>
         public int MouseTurnAccum;
+        /// <summary>The turn not yet applied: the party turns by whole twentieths of it (g_turn_accum).</summary>
+        public int TurnAccum;
         /// <summary>
         /// The cell the party stood on last (g_party_last_row / _col), the map word saved under it and the position
-        /// before the last move; the party's motion (package 4.3) fills them.
+        /// before the last move (g_party_cell_saved, g_party_prev_row / _col); the party's motion fills them.
         /// </summary>
         public int LastRow = -1, LastCol = -1, SavedCellWord, PreviousX, PreviousY;
     }

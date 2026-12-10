@@ -204,5 +204,44 @@ namespace DreamForge.Simulation
             obj.Flags = (byte)((obj.Flags & ~0x04) | (saved & 0x04));
             return moved ? CellOpResult.DoorMoves : CellOpResult.DoorStays;
         }
+
+        /// <summary>The result of <see cref="Apply(GameState, TriggerAction)"/> when the operation is done (TRIG_DONE).</summary>
+        public const int OperationDone = -1;
+
+        /// <summary>
+        /// The state part of trigger operation <paramref name="op"/> on the cell it names (column X, row Y) of the current
+        /// level, whose records these are: 0 to 2 open, close or toggle the cell's record as
+        /// <see cref="Apply(int, int, int, LevelDoors, bool)"/>, the doorway tested at the cell's middle; 4 sets the
+        /// cell's wall type to the argument; 8, 9 and 10 set, clear and toggle the quest flag of the argument. Returns
+        /// <see cref="OperationDone"/>, or the opcode when the rest is the caller's (3, 5, 6, 7, 11, 12, undefined ones).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/trigops.c", "script_trigger_op")]
+        [NotOriginal(NotOriginalKind.Placeholder, "operation 0 on a cell without a record opens a secret door fixture (script_open_door_fixture), and the state parts of " +
+                                                  "operations 11 (Irmgarde breaks the wall) and 12 (the pending story event) come with their ports; 11 and 12 go back to the caller")]
+        public int Apply(GameState g, TriggerAction op)
+        {
+            switch (op.Operation)
+            {
+                case 0:
+                case 1:
+                case 2:
+                    Apply(op.Operation, op.X, op.Y, g.Here.Doors, PartyMotion.DoorwayClear(g, op.X, op.Y));
+                    return OperationDone;
+                case 4:
+                    lv.SetWallType(op.X, op.Y, op.Argument);
+                    return OperationDone;
+                case 8:
+                    g.SetQuestFlag(op.Argument);
+                    return OperationDone;
+                case 9:
+                    g.ClearQuestFlag(op.Argument);
+                    return OperationDone;
+                case 10:
+                    g.ToggleQuestFlag(op.Argument);
+                    return OperationDone;
+                default:
+                    return op.Operation;
+            }
+        }
     }
 }

@@ -162,6 +162,8 @@ namespace DreamForge.Formats
         public short CeilingTexture, FloorTexture;
         /// <summary>s16 at 0x29A: the view distance (fog_range; limits the ray cast only).</summary>
         public short FogRange;
+        /// <summary>S: three s16 at 0x292, the monster types that come back after death (respawn_types).</summary>
+        public short[] RespawnTypes = new short[3];
     }
 
     public readonly struct Cell
@@ -194,6 +196,12 @@ namespace DreamForge.Formats
         public bool Passable => (Byte1 & 0x10) != 0;
         /// <summary>S: map word bits 0xC000, the cell's shade class (0-3).</summary>
         public int ShadeClass => Byte1 >> 6;
+        /// <summary>S: map word bit 0x40, in the current view (the ray caster sets it; revenloft-re include/world.h:31).</summary>
+        public bool InView => (Byte0 & 0x40) != 0;
+        /// <summary>S: map word bit 0x400, seen once (the automap; the ray caster sets it).</summary>
+        public bool Seen => (Byte1 & 0x04) != 0;
+        /// <summary>The map word as the original keeps it: byte 0 the low half, byte 1 the high half.</summary>
+        public int Word => Byte0 | Byte1 << 8;
     }
 
     public sealed class CellRecord
@@ -263,6 +271,12 @@ namespace DreamForge.Formats
                 throw new ArgumentOutOfRangeException($"({x}, {y}) outside {Width}x{Height}");
             return Cells[y * Width + x];
         }
+
+        /// <summary>The map word of cell index <paramref name="cell"/> (row * width + column), as the original indexes the map.</summary>
+        public int WordAt(int cell) => Cells[cell].Word;
+
+        /// <summary>Sets the map word of cell index <paramref name="cell"/> (its low 16 bits).</summary>
+        public void SetWordAt(int cell, int word) => Cells[cell] = new Cell((byte)word, (byte)(word >> 8));
 
         /// <summary>Changes a cell's wall type (byte 0, bits 0x3F) at run time, keeping its other bits.</summary>
         public void SetWallType(int x, int y, int wallType)
@@ -393,6 +407,7 @@ namespace DreamForge.Formats
             h.CeilingTexture = S16(b, 0x005);
             h.FloorTexture = S16(b, 0x007);
             h.FogRange = S16(b, 0x29A);
+            for (int i = 0; i < 3; i++) h.RespawnTypes[i] = S16(b, 0x292 + 2 * i);
             h.TextureTables = new short[4][];
             for (int t = 0; t < 4; t++)
             {

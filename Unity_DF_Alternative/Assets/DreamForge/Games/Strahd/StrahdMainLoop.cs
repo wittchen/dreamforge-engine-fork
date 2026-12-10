@@ -42,6 +42,7 @@ namespace DreamForge.Games
         /// frame mark; then the end-of-frame work. Ends only when quitting is requested.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_main_loop")]
+        [NotOriginal(NotOriginalKind.Addition, "without a current level (no level source) the party's motion is skipped; the original always has a level")]
         [OriginalBugKept("B761", "Thomas, 10.12.2026: first as the original, check later; going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does",
                          "src/app/code2/main.c:283")]
         public static IEnumerable<Request> Loop(GameState g)
@@ -115,7 +116,7 @@ namespace DreamForge.Games
                 ExpireEffects(g);
                 ExpireSpellPanels(g);
                 Mouse.TakeTurn(g);
-                MotionUpdate(g);
+                if (g.Here != null) yield return Request.Call(PartyMotion.MotionUpdate(g));   // without a level the party stands
                 g.Here?.Doors.Step();
                 WorldStepAndRender(g);
                 // gfx_page_show and the page flip: the presentation shows the frame the runner hands it
@@ -239,9 +240,6 @@ namespace DreamForge.Games
 
         [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
         static void ExpireSpellPanels(GameState g) { }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "party_motion_update: the party does not move yet; the frame's forward, turn and strafe values stay in Motion")]
-        static void MotionUpdate(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "world_step_and_render: figures and missiles do not step yet; the scene frame is captured where the original draws")]
         static void WorldStepAndRender(GameState g) => g.Scene.Capture(g);

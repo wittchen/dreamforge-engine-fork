@@ -72,6 +72,29 @@ namespace DreamForge.Simulation
         /// <summary>Reads a level's records from the game's files by number (null: no such level).</summary>
         public Func<int, Level> LevelSource;
 
+        // The world the rules read (gw->monster_types, gw->fixture_types, the view tables).
+        /// <summary>The figure types by type number; the game fills them from its type file.</summary>
+        public MonsterType[] MonsterTypes = Array.Empty<MonsterType>();
+        /// <summary>The block radius of each fixture type (u16 at +2 of its record); 1 or less does not block.</summary>
+        public int[] FixtureRadius = Array.Empty<int>();
+        /// <summary>The view tables (SINTAB): the sine table of the motion, the ray caster's tables.</summary>
+        public ViewTables View;
+        /// <summary>The palette set of each level (the level environment's palette_set).</summary>
+        public int[] PaletteSetByLevel = Array.Empty<int>();
+
+        /// <summary>The party was sent elsewhere during the current move (g_party_teleported).</summary>
+        public bool PartyTeleported;
+        /// <summary>The Distancing option, 0 to 0x80 (g_opt_distancing), and the fog limit it gives (g_view_fog_limit).</summary>
+        public int Distancing = 0x80, FogLimit;
+        /// <summary>The palette set shown (g_palette_set).</summary>
+        public int PaletteSet;
+
+        /// <summary>The type of figure <paramref name="i"/> of the current level (<see cref="MonsterType.None"/> for an unknown type).</summary>
+        public MonsterType TypeOf(int i) => TypeNumbered(Here.Monsters[i].Type);
+
+        /// <summary>Figure type <paramref name="type"/>, or <see cref="MonsterType.None"/> when the table does not hold it.</summary>
+        public MonsterType TypeNumbered(int type) => type >= 0 && type < MonsterTypes.Length && MonsterTypes[type] != null ? MonsterTypes[type] : MonsterType.None;
+
         /// <summary>Whether <paramref name="i"/> names one of the 256 quest flags.</summary>
         public static bool IsQuestFlag(int i) => i >= 0 && i < QuestFlagCount;
 
@@ -168,19 +191,8 @@ namespace DreamForge.Simulation
         const int ClassPaladin = 1, ClassCleric = 3, ClassMage = 4;
         const int CasterPriest = 1, CasterMage = 2, CasterPaladin = 4;
 
-        /// <summary>Makes level <paramref name="level"/> the current one.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "level_enter: only makes the level current, its records read through LevelSource once and kept; " +
-                                                  "placing figures, presence, arrival and the sky come with the port of level_enter")]
-        public void EnterLevel(int level)
-        {
-            Level = level;
-            if (!Levels.TryGetValue(level, out var here))
-            {
-                var data = LevelSource?.Invoke(level);
-                if (data != null) Levels[level] = here = new LevelState(level, data);
-            }
-            Here = here;
-        }
+        /// <summary>Makes level <paramref name="level"/> the current one (<see cref="LevelEntry.Enter"/>).</summary>
+        public void EnterLevel(int level) => LevelEntry.Enter(this, level);
 
         // The runner's hooks: the raw clock and input go into the state as the original's interrupt handlers put them.
         void IRunnerHooks.Tick() => Simulation.Ticks.Tick(this);

@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The movement rules against revenloft-re tests/expected/code2/move2.txt (cases cs.*, pm.*, pmd.*, mot.*). The door
+// state comes from the door record here (phase << 12, 0x8000 without one), where the original test stubs it per cell:
+// its door cases are built with door records.
+using System.Linq;
+using DreamForge.Formats;
+using DreamForge.Simulation;
+using NUnit.Framework;
+using static DreamForge.Tests.World.TestWorld;
+
+namespace DreamForge.Tests.World
+{
+    public class PartyMotionTests
+    {
+        const int Row = 5, Col = 6;
+
+        // The five probes around C = (row 5, col 6) of the original test: centre, the box over cols 6-7, over rows 4-5,
+        // over rows and cols 5-6, far away.
+        static readonly int[] ProbeRow = { Fx(5, 0x8000), Fx(5, 0x8000), Fx(4, 0xB000), Fx(5, 0xC000), Fx(1, 0x8000) };
+        static readonly int[] ProbeCol = { Fx(6, 0x8000), Fx(7, 0x3000), Fx(6, 0x8000), Fx(5, 0xC000), Fx(1, 0x8000) };
+
+        static GameState Case(string name)
+        {
+            GameState g;
+            switch (name)
+            {
+                case "empty": return New();
+                case "wall": return New(lv => SetWord(lv, Row, Col, 5));
+                case "pass_nomk": return New(lv => SetWord(lv, Row, Col, 0x1005));
+                case "pass_k8": return New(lv => { SetWord(lv, Row, Col, 0x1005); Record(lv, Row, Col, 8, arg6: 4, arg7: 2, extra0: 3, extra1: 1); });
+                case "pass_k1": return New(lv => { SetWord(lv, Row, Col, 0x1005); Record(lv, Row, Col, 1); });
+                case "pass_k3": return New(lv => { SetWord(lv, Row, Col, 0x1005); Record(lv, Row, Col, 3, 4); });
+                case "mark": return New(lv => SetWord(lv, Row, Col, 0x805));
+                case "mark_lo0": return New(lv => { SetWord(lv, Row, Col, 0x1800); Record(lv, Row, Col, 3); });
+                case "door_nomk": return New(lv => SetWord(lv, Row, Col, 0x80));
+                case "door_k8": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 8, 4); });
+                case "door_open": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 0x04 | 0x80 | 0x38, arg6: 8); });
+                case "door_a7": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 4, arg6: 8, arg7: 1); });
+                case "door_off": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 0xB8, arg6: 8); });
+                case "door_lock": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 0x44, arg6: 8); });
+                case "door_4000": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 4, arg6: 4); });
+                case "door_wall": return New(lv => { SetWord(lv, Row, Col, 0x85); Record(lv, Row, Col, 1, 4, arg6: 8); });
+                case "door_pass8": return New(lv => { SetWord(lv, Row, Col, 0x1085); Record(lv, Row, Col, 8, 4, arg6: 4, arg7: 2, extra0: 3); });
+                case "mon": g = New(); g.Here.Monsters[0] = Figure(Fx(5, 0x8000), Fx(6, 0x8000), 0); return g;
+                case "mon_dead": g = New(); g.Here.Monsters[0] = Figure(Fx(5, 0x8000), Fx(6, 0x8000), 0, absent: true); return g;
+                case "fix2": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 2, 0)); return g;
+                case "fix1": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 1, 0)); return g;
+                case "fix54": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 0x54, 1)); g.Level = 0x17; return g;
+                case "fix54_st0": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 0x54, 0)); g.Level = 0x17; return g;
+                case "near": g = New(); g.PartyX = Fx(6, 0x8000); g.PartyY = Fx(5, 0x8000); return g;
+                case "tp": g = New(lv => SetWord(lv, Row, Col, 5)); g.PartyTeleported = true; return g;
+                case "tp_mon": g = Case("mon"); SetWord(g.Here.Data, Row, Col, 5); g.PartyTeleported = true; return g;
+                case "swap": return New(lv => SetWord(lv, Col, Row, 5));
+                default: throw new System.ArgumentException(name);
+            }
+        }
+
+        [TestCase("empty", -1, "1 1 1 1 1")]
+        [TestCase("wall", -1, "0 0 0 0 1")]
+        [TestCase("wall", -2, "0 0 0 0 1")]
+        [TestCase("wall", 400, "0 0 0 0 1")]
+        [TestCase("pass_nomk", -2, "1 1 1 1 1")]
+        [TestCase("pass_k8", -2, "0 0 0 0 1")]
+        [TestCase("pass_k8", 0, "1 1 1 1 1")]
+        [TestCase("pass_k8", 400, "0 0 0 0 1")]
+        [TestCase("pass_k1", -1, "1 1 1 1 1")]
+        [TestCase("pass_k1", -2, "0 0 0 0 1")]
+        [TestCase("pass_k3", -1, "0 0 0 0 1")]
+        [TestCase("mark", -1, "1 1 1 1 1")]
+        [TestCase("mark", 0, "0 0 0 0 1")]
+        [TestCase("mark", -2, "0 0 0 0 1")]
+        [TestCase("mark_lo0", -2, "1 1 1 1 1")]
+        [TestCase("door_nomk", 0, "1 1 1 1 1")]
+        [TestCase("door_k8", -1, "1 1 1 1 1")]       // B110 kept: a teleporter record never lets the door block
+        [TestCase("door_open", -1, "0 0 0 0 1")]
+        [TestCase("door_open", -2, "1 1 1 1 1")]
+        [TestCase("door_open", 0, "0 0 0 0 1")]
+        [TestCase("door_open", 1, "1 1 1 1 1")]      // B110 kept: the figure that opens the door passes in the same call
+        [TestCase("door_open", 2, "0 0 0 0 1")]
+        [TestCase("door_open", 3, "1 1 1 1 1")]
+        [TestCase("door_open", 400, "0 0 0 0 1")]
+        [TestCase("door_a7", 1, "0 0 0 0 1")]
+        [TestCase("door_a7", -2, "1 1 1 1 1")]
+        [TestCase("door_off", 1, "0 0 0 0 1")]
+        [TestCase("door_lock", 1, "0 0 0 0 1")]
+        [TestCase("door_4000", -2, "0 0 0 0 1")]
+        [TestCase("door_4000", 1, "0 0 0 0 1")]
+        [TestCase("door_4000", 2, "1 1 1 1 1")]
+        [TestCase("door_wall", 1, "0 0 0 0 1")]
+        [TestCase("door_pass8", 0, "1 1 1 1 1")]
+        [TestCase("door_pass8", -2, "0 0 0 0 1")]
+        [TestCase("door_pass8", 400, "0 0 0 0 1")]
+        [TestCase("mon", -1, "0 1 1 1 1")]
+        [TestCase("mon", -2, "1 1 1 1 1")]
+        [TestCase("mon", 0, "1 1 1 1 1")]
+        [TestCase("mon", 400, "0 1 1 1 1")]
+        [TestCase("mon_dead", -1, "1 1 1 1 1")]
+        [TestCase("fix2", -1, "0 1 1 1 1")]
+        [TestCase("fix2", 0, "0 1 1 1 1")]
+        [TestCase("fix2", 2, "1 1 1 1 1")]
+        [TestCase("fix2", 400, "1 1 1 1 1")]
+        [TestCase("fix1", -1, "1 1 1 1 1")]
+        [TestCase("fix54", 0, "0 1 1 1 1")]
+        [TestCase("fix54_st0", -1, "1 1 1 1 1")]
+        [TestCase("near", -1, "1 1 1 1 1")]
+        [TestCase("near", 0, "0 1 1 1 1")]
+        [TestCase("tp", -1, "1 1 1 1 1")]
+        [TestCase("tp", 0, "1 1 1 1 1")]
+        [TestCase("tp_mon", -1, "0 1 1 1 1")]
+        [TestCase("swap", -1, "1 1 1 0 1")]
+        public void CanStandAtMatchesTheOriginal(string name, int who, string expected)
+        {
+            var results = Enumerable.Range(0, 5).Select(p => CanStandAt(Case(name), ProbeRow[p], ProbeCol[p], who));
+            Assert.That(string.Join(" ", results), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void AFigureThatOpensDoorsStartsTheDoor()
+        {
+            var g = Case("door_open");
+            g.Here.Objects.DoorAt(Col, Row).Flags = 0x04 | 0x01;
+            Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], 1), Is.EqualTo(1));
+            var door = g.Here.Objects.DoorAt(Col, Row);
+            Assert.That((door.Arg7, g.Here.Doors.Moving, door.Flags), Is.EqualTo(((byte)0xFF, 1, (byte)0x05)), "the door starts opening, its flags kept");
+        }
+
+        [Test]
+        public void ATeleporterOnAPassableWallSendsTheParty()
+        {
+            var g = Case("pass_k8");
+            Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], PartyMotion.MoverParty), Is.EqualTo(1));
+            Assert.That((g.PartyY, g.PartyX, g.Facing, g.Level, g.PartyTeleported), Is.EqualTo((Fx(3, 0x8000), Fx(2, 0x8000), 55, 4, true)));
+        }
+
+        [Test]
+        public void TheFixtureOnLevel17TakesThePartyToLevel13()
+        {
+            var g = Case("fix54");
+            Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], PartyMotion.MoverParty), Is.EqualTo(-1));
+            Assert.That((g.PartyY, g.PartyX, g.Facing, g.Level), Is.EqualTo((Fx(0xA, 0x8000), Fx(3, 0x8000), 180, 0x13)));
+        }
+
+        [Test]
+        public void TheProbeIgnoresAMapEdge()
+        {
+            var g = New(lv => { for (int i = 0; i < W * H; i++) lv.SetWordAt(i, 5); });
+            Assert.That(CanStandAt(g, Fx(-3, 0), Fx(4, 0), PartyMotion.MoverProbe), Is.EqualTo(1), "fully outside");
+            Assert.That(CanStandAt(g, Fx(0, 0x2000), Fx(4, 0x8000), PartyMotion.MoverProbe), Is.EqualTo(0), "half inside");
+        }
+
+        // party_move: the party in the middle of (row 5, col 5), its last cell that one.
+        static GameState At55(System.Action<Level> setup = null, int size = W)
+        {
+            var g = New(setup, size, size);
+            g.PartyX = Fx(5, 0x8000);
+            g.PartyY = Fx(5, 0x8000);
+            g.Motion.LastCol = 5;
+            g.Motion.LastRow = 5;
+            return g;
+        }
+
+        static string Move(GameState g, int dRow, int dCol)
+        {
+            Run(PartyMotion.Move(g, dRow, dCol));
+            return $"{g.PartyY:x8},{g.PartyX:x8} face={g.Facing} lvl={g.Level:x} last={g.Motion.LastRow},{g.Motion.LastCol} saved={g.Motion.SavedCellWord:x} tp={g.PartyTeleported}";
+        }
+
+        [TestCase("free", 0x10000, 0, "00068000,00058000 face=10 lvl=3 last=6,5 saved=2a tp=False")]
+        [TestCase("slide_row", 0x10000, 0x10000, "00068000,00058000 face=10 lvl=3 last=6,5 saved=2a tp=False")]
+        [TestCase("slide_col", 0x10000, 0x10000, "00058000,00068000 face=10 lvl=3 last=5,6 saved=2a tp=False")]
+        [TestCase("stuck", 0x10000, 0x10000, "00058000,00058000 face=10 lvl=3 last=5,5 saved=2a tp=False")]
+        [TestCase("tele_full", 0x10000, 0x10000, "00038000,00028000 face=55 lvl=3 last=3,2 saved=2a tp=False")]
+        [TestCase("tele_row", 0x10000, 0x10000, "00038000,00028000 face=55 lvl=3 last=3,2 saved=2a tp=False")]
+        [TestCase("monster", 0x10000, 0, "00058000,00058000 face=10 lvl=3 last=5,5 saved=2a tp=False")]
+        [TestCase("enter_k8", 0, 0x10000, "00038000,00028000 face=55 lvl=4 last=5,6 saved=2a tp=False")]
+        [TestCase("enter_k8same", 0, 0x10000, "00078000,00088000 face=10 lvl=3 last=5,6 saved=2a tp=False")]
+        [TestCase("fix54", 0x10000, 0, "000a8000,00038000 face=180 lvl=13 last=10,3 saved=2a tp=False")]
+        public void TheMoveMatchesTheOriginal(string name, int dRow, int dCol, string expected)
+        {
+            GameState g;
+            switch (name)
+            {
+                case "free": g = At55(); break;
+                case "slide_row": g = At55(lv => SetWord(lv, 6, 6, 5)); break;
+                case "slide_col": g = At55(lv => { SetWord(lv, 6, 6, 5); SetWord(lv, 6, 5, 5); }); break;
+                case "stuck": g = At55(lv => { SetWord(lv, 6, 6, 5); SetWord(lv, 6, 5, 5); SetWord(lv, 5, 6, 5); }); break;
+                case "tele_full": g = At55(lv => { SetWord(lv, 6, 6, 0x1005); Record(lv, 6, 6, 8, arg6: 3, arg7: 2, extra0: 3, extra1: 1); }); break;
+                case "tele_row": g = At55(lv => { SetWord(lv, 6, 6, 5); SetWord(lv, 6, 5, 0x1005); Record(lv, 6, 5, 8, arg6: 3, arg7: 2, extra0: 3, extra1: 1); }); break;
+                case "monster": g = At55(); g.Here.Monsters[0] = Figure(Fx(6, 0x8000), Fx(5, 0x8000), 0); break;
+                case "enter_k8": g = At55(lv => Record(lv, 5, 6, 8, arg6: 4, arg7: 2, extra0: 3, extra1: 1)); break;
+                case "enter_k8same": g = At55(lv => Record(lv, 5, 6, 8, arg6: 3, arg7: 8, extra0: 7)); break;
+                case "fix54": g = At55(); g.Here.Fixtures.Add(Fixture(Fx(6, 0x8000), Fx(5, 0x8000), 0x54, 1)); g.Level = 0x17; break;
+                default: throw new System.ArgumentException(name);
+            }
+            Assert.That(Move(g, dRow, dCol), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void AMarkedCellIsClearedOnEnteringAndGetsItsWallBackOnLeaving()
+        {
+            var g = At55(lv => SetWord(lv, 5, 6, 0x812));
+            g.Motion.SavedCellWord = 0x2B;
+            Move(g, 0, 0x10000);
+            Assert.That((Word(g, 5, 6), g.Motion.SavedCellWord), Is.EqualTo((0x800, 0x12)), "entered");
+            Move(g, 0, -0x10000);
+            Assert.That((Word(g, 5, 6), g.Motion.SavedCellWord), Is.EqualTo((0x812, 0x12)), "left");
+        }
+
+        [Test]
+        public void WithoutAPreviousCellNothingIsRestored()   // B106 fixed: the original restored the cell before the map
+        {
+            var g = At55(lv => SetWord(lv, 5, 5, 0x815));
+            g.Motion.LastRow = -1;
+            g.Motion.LastCol = 5 * W + 5 + W;
+            Move(g, 0, 0x10000);
+            Assert.That((Word(g, 5, 5), g.Motion.LastRow, g.Motion.LastCol), Is.EqualTo((0x815, 5, 6)));
+        }
+
+        [TestCase(5, 5, 4, 10, "", Description = "leave_k3on: the leaving script (byte 3)")]
+        [TestCase(5, 5, 0xFB, 10, "-", Description = "leave_k3off: a disabled marker runs nothing")]
+        [TestCase(5, 6, 4, 9, "", Description = "enter_k3on: the entering script (byte 2)")]
+        [TestCase(5, 6, 0, 9, "-", Description = "enter_k3off")]
+        public void AnEnabledTriggerMarkerRunsItsScript(int row, int col, int flags, int script, string none)
+        {
+            var g = At55(lv =>
+            {
+                Record(lv, row, col, 3, (byte)flags, trigger: 9, trigger2: 10);
+                for (int s = 9; s <= 10; s++)
+                    lv.TriggerLists[s].Actions = new[] { new TriggerAction { Operation = 8, Argument = (byte)(0x40 + s) } };
+            });
+            Move(g, 0, 0x10000);
+            string ran = string.Concat(Enumerable.Range(9, 2).Where(s => g.TestQuestFlag(0x40 + s) != 0));
+            Assert.That(ran, Is.EqualTo(none == "-" ? "" : script.ToString()));
+        }
+
+        [Test]
+        public void ALeavingScriptRunsForTheLastCellWherePartyWas()
+        {
+            var g = At55(lv =>
+            {
+                Record(lv, 2, 3, 3, 4, trigger: 9, trigger2: 10);
+                lv.TriggerLists[10].Actions = new[] { new TriggerAction { Operation = 8, Argument = 0x4A } };
+            });
+            g.Motion.LastCol = 3;
+            g.Motion.LastRow = 2;
+            Move(g, 0x1000, 0);
+            Assert.That((g.TestQuestFlag(0x4A), g.Motion.LastRow, g.Motion.LastCol), Is.EqualTo((1, 5, 5)));
+        }
+
+        [TestCase(false, 0, 0x8000, 32767, 0)]
+        [TestCase(false, 45, 0x8000, 23130, -23130)]
+        [TestCase(false, 90, 0x8000, 0, -32767)]
+        [TestCase(false, 270, 0x8000, 0, 32767)]
+        [TestCase(false, 359, 0x8000, 32762, 581)]
+        [TestCase(false, -90, 0x8000, 0, 32767)]
+        [TestCase(false, 400, 0x8000, 25057, -21031)]
+        [TestCase(false, 30, 0xC000, 38965, -22527)]          // capped to 0xAFFF
+        [TestCase(true, 45, 0x8000, 0x10000, -0x10000)]
+        [TestCase(true, 135, 0x8000, -0x10000, -0x10000)]
+        [TestCase(true, 359, 0x8000, 0x10000, 0x10000)]
+        [TestCase(true, 400, 0x8000, 0x10000, 0)]
+        public void TheStepVectorMatchesTheOriginal(bool steps, int ang, int dist, int row, int col)
+        {
+            var g = New();
+            g.StepMovement = steps;
+            PartyMotion.StepVector(g, dist, ang, out int colStep, out int rowStep);
+            Assert.That((rowStep, colStep), Is.EqualTo((row, col)));
+        }
+
+        static string Motion(int turn, int acc, bool step, int facing, int strafe, int fwd, int calls = 1)
+        {
+            var g = At55(size: 320);      // the fastest moves go 150 cells
+            g.PartyX = Fx(6, 0x8000);
+            g.Motion.LastCol = 6;
+            g.Motion.Turn = turn;
+            g.Motion.TurnAccum = acc;
+            g.StepMovement = step;
+            g.Facing = facing;
+            g.Motion.Strafe = strafe;
+            g.Motion.Forward = fwd;
+            int px = g.PartyX, py = g.PartyY;
+            for (int k = 0; k < calls; k++) Run(PartyMotion.MotionUpdate(g));
+            return $"face={g.Facing} acc={g.Motion.TurnAccum} fwd={g.Motion.Forward} d=({g.PartyY - py},{g.PartyX - px})";
+        }
+
+        [TestCase(19, 0, false, 10, 0, 0, 1, "face=10 acc=19 fwd=0 d=(0,0)")]
+        [TestCase(41, 0, false, 10, 0, 0, 1, "face=8 acc=1 fwd=0 d=(0,0)")]
+        [TestCase(-41, 0, false, 350, 0, 0, 1, "face=352 acc=-1 fwd=0 d=(0,0)")]
+        [TestCase(300, 0, false, 10, 0, 0, 1, "face=355 acc=0 fwd=0 d=(0,0)")]
+        [TestCase(-7, -15, false, 10, 0, 0, 3, "face=11 acc=-16 fwd=0 d=(0,0)")]
+        [TestCase(25, 0, true, 45, 0, 0, 1, "face=315 acc=5 fwd=0 d=(0,0)")]
+        [TestCase(5, 18, true, 180, 0, 0, 1, "face=90 acc=3 fwd=0 d=(0,0)")]
+        [TestCase(0, 0, false, 0, 0, 1, 1, "face=0 acc=0 fwd=1 d=(-99,0)")]
+        [TestCase(0, 0, false, 200, 0, 128, 1, "face=200 acc=0 fwd=128 d=(12019,-4392)")]
+        [TestCase(0, 0, false, 270, 0, -128, 1, "face=270 acc=0 fwd=-128 d=(0,19199)")]
+        [TestCase(0, 0, false, 0, 0, -32767, 1, "face=0 acc=0 fwd=-32767 d=(4914975,0)")]
+        [TestCase(0, 0, false, 300, 128, -64, 1, "face=300 acc=0 fwd=128 d=(-11070,6400)")]      // B107 kept
+        [TestCase(0, 0, false, 30, -128, 64, 1, "face=30 acc=0 fwd=128 d=(-6400,-11070)")]      // B107 kept
+        [TestCase(0, 0, true, 90, 1, 0, 1, "face=90 acc=0 fwd=1 d=(65536,0)")]
+        [TestCase(-40, 0, true, 0, -128, 0, 1, "face=90 acc=0 fwd=128 d=(-65536,0)")]
+        [TestCase(100, 0, false, 10, 0, -128, 1, "face=5 acc=0 fwd=-128 d=(19125,-1695)")]
+        public void TheMotionMatchesTheOriginal(int turn, int acc, bool step, int facing, int strafe, int fwd, int calls, string expected)
+        {
+            Assert.That(Motion(turn, acc, step, facing, strafe, fwd, calls), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void TheFacingWrapsFullyAndTheWholeSpeedCounts()   // B108 fixed
+        {
+            Assert.That(Motion(7300, 0, false, 0, 0, 0), Does.StartWith("face=355 "), "the original left -5");
+            Assert.That(Motion(-7300, 0, false, 359, 0, 0), Does.StartWith("face=4 "), "the original left 364");
+            Assert.That(Motion(0, 0, false, 0, 0, -0x10000), Does.EndWith("d=(9830250,0)"), "the original did not move");
+            Assert.That(Motion(0, 0, false, 0, 0, -0x8000), Does.EndWith("d=(4915125,0)"), "the original walked back");
+        }
+    }
+}

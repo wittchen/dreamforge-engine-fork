@@ -9,17 +9,22 @@ namespace DreamForge.Simulation
     public interface IStoryHooks
     {
         /// <summary>
-        /// The party walks into a special wall object of slot <paramref name="slot"/> (story_mirror_touch, revenloft-re
-        /// src/game/party/move.c:265): <paramref name="result"/> gets non-zero when the move is taken over.
+        /// The party walks into a solid wall of wall type <paramref name="slot"/> (story_mirror_touch, revenloft-re
+        /// src/game/party/move.c:265): <paramref name="result"/> gets 1 when the game moved the party elsewhere (the move
+        /// counts as free), else 0 (the wall blocks). B109: a wall that only pushes the party back answers 0.
         /// </summary>
         IEnumerable<Request> TouchWall(int slot, Out<int> result);
 
         /// <summary>
-        /// The game's own rule for a fixture in the way at (<paramref name="row"/>, <paramref name="col"/>) for
-        /// <paramref name="who"/> (the special cases of move_fixture_blocks, src/game/party/move.c:164):
-        /// <paramref name="blocked"/> gets non-zero when it blocks.
+        /// The party's box touches fixture <paramref name="fixture"/> of the current level (the special cases of
+        /// move_fixture_blocks, src/game/party/move.c:164): <paramref name="result"/> gets -1 when the general rule holds
+        /// (a solid fixture blocks), 0 when the party passes it, 1 when it blocks, 2 when the game moved the party
+        /// elsewhere. It starts at -1.
         /// </summary>
-        IEnumerable<Request> FixtureBlocks(int row, int col, int who, Out<int> blocked);
+        IEnumerable<Request> FixtureTouched(int fixture, Out<int> result);
+
+        /// <summary>The quest flags entering level <paramref name="level"/> sets, also when it is the current one (level_entry_flags, src/game/level/load.c:311).</summary>
+        void LevelEntryFlags(int level);
 
         /// <summary>The game's end sequence starts (story_finale_enter, src/game/party/move.c:112).</summary>
         IEnumerable<Request> EnterFinale();

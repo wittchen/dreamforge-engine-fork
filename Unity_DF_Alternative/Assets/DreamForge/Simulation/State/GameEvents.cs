@@ -22,6 +22,11 @@ namespace DreamForge.Simulation
         OpenMenu,
         /// <summary>A click went to screen part <see cref="GameEvent.Value"/> (the original's click cases 1 to 18), member <see cref="GameEvent.Member"/>.</summary>
         Click,
+        /// <summary>
+        /// A trigger script reached operation <see cref="GameEvent.Value"/> whose part is not ported yet (missile, sound,
+        /// music, text page, story); <see cref="GameEvent.Member"/> is its argument. For the log.
+        /// </summary>
+        TriggerOperation,
     }
 
     public readonly struct GameEvent
