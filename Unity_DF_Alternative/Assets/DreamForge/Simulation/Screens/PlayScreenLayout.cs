@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The play screen around the 3D view: which pictures make the frame, where the portraits and the party strip go,
-// which palette each level uses, and the cursors. A descriptor from the game's profile (docs/architecture.md,
+// which palette each level uses, the cursors, the compass and the controls. A descriptor from the game's profile (docs/architecture.md,
 // "Screens"); the defaults are the engine's play screen of M before any game set one.
 namespace DreamForge.Simulation
 {
@@ -9,6 +9,8 @@ namespace DreamForge.Simulation
     {
         public readonly int X, Y, W, H;
         public ScreenBox(int x, int y, int w, int h) { X = x; Y = y; W = w; H = h; }
+        /// <summary>Whether pixel (x, y) is inside: X to X + W - 1, Y to Y + H - 1.</summary>
+        public bool Contains(int x, int y) => x >= X && x < X + W && y >= Y && y < Y + H;
     }
 
     public sealed class PlayScreenLayout
@@ -42,6 +44,21 @@ namespace DreamForge.Simulation
         public PartyStripLayout Strip = null;
         /// <summary>RES0 entry of the mouse cursors.</summary>
         public int CursorEntry = 58;
+        /// <summary>The compass over the frame (<see cref="PlayScreen.Compass"/>); null = none.</summary>
+        public CompassLayout Compass = null;
+        /// <summary>The play screen's click areas and movement zones; null = the engine's controls of M (menu
+        /// button, 3 x 3 arrow pad and view zones).</summary>
+        public PlayScreenControls Controls = null;
+    }
+
+    /// <summary>The compass: a band picture that scrolls under a window of the frame with the party's facing.</summary>
+    public sealed class CompassLayout
+    {
+        /// <summary>RES0 entry of the band: one picture (stored one row per sprite) that repeats after
+        /// <see cref="PlayScreen.CompassPeriod"/> columns.</summary>
+        public int Entry;
+        /// <summary>The window on the screen the band shows in.</summary>
+        public ScreenBox Window = new ScreenBox(140, 276, 40, 14);
     }
 
     /// <summary>The party strip under the 3D view, drawn from the game's pictures (all positions relative to a member's column).</summary>

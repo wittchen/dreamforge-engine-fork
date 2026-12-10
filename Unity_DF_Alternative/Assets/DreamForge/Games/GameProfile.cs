@@ -31,6 +31,12 @@ namespace DreamForge.Games
         /// engine's plain sheet and no portrait effects (the game's own pictures for them are not mapped yet).
         /// </summary>
         public bool HasCharacterScreenArt = true;
+        /// <summary>
+        /// Which way the game counts its facing angle (saves, exits, compass, step mode; <see cref="Facing"/>).
+        /// True: clockwise seen from above, the engine's yaw (M; inferred from its two saves, which both hold 180).
+        /// False: counterclockwise, yaw = 360 - angle (S).
+        /// </summary>
+        public bool AnglesClockwise = true;
 
         public static GameProfile ForKey(string key)
         {

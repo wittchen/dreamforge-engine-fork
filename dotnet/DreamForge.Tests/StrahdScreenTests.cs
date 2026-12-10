@@ -48,8 +48,8 @@ namespace DreamForge.Tests
             int hud = b[0] | b[1] << 8, portraits = b[4] | b[5] << 8;
             Assert.That((hud, portraits), Is.EqualTo((15, 336)), "INIT entries 0 and 2");
             var l = Strahd.Screen;
-            Assert.That(new[] { l.Entry, l.SecondHalfEntry, l.ViewPiecesEntry, l.Strip.EmptyEntry, l.Strip.CasterEntry, l.Strip.BackgroundEntry, l.Strip.BareHandEntry, l.CursorEntry },
-                        Is.EqualTo(new[] { hud + 1, hud + 2, hud + 3, hud + 0x10, hud + 0x1F, hud + 0x24, hud + 0x2D, hud + 0x2F }), "RES0 entries from the HUD base");
+            Assert.That(new[] { l.Entry, l.SecondHalfEntry, l.ViewPiecesEntry, l.Strip.EmptyEntry, l.Strip.CasterEntry, l.Strip.BackgroundEntry, l.Strip.BareHandEntry, l.CursorEntry, l.Compass.Entry },
+                        Is.EqualTo(new[] { hud + 1, hud + 2, hud + 3, hud + 0x10, hud + 0x1F, hud + 0x24, hud + 0x2D, hud + 0x2F, hud + 0x2C }), "RES0 entries from the HUD base");
             Assert.That(Strahd.Text.PortraitEntry, Is.EqualTo(portraits), "first portrait");
         }
 
@@ -95,6 +95,67 @@ namespace DreamForge.Tests
             Assert.That(PlayScreen.PaletteSet(Strahd.Screen, 22), Is.EqualTo(4), "level 22 (start)");
             Assert.That(PlayScreen.PaletteSet(Strahd.Screen, 29), Is.EqualTo(0), "level 29");
             Assert.That(PlayScreen.PaletteSet(Menzoberranzan.Profile.Screen, 22), Is.EqualTo(0), "M (no layout)");
+        }
+
+        // ---- compass (revenloft-re src/engine/gfx/misc.c view_draw_compass, compass_shade) ----
+
+        static SpriteSheet CompassBand()
+        {
+            var res0 = ResFile.Open(GameData.Require(Strahd.Key, "RES0"));
+            return SpriteSheet.Decode(res0.ReadEntry(res0.Entries[Strahd.Screen.Compass.Entry]));
+        }
+
+        /// <summary>The band column at the window's centre per facing angle: 192 positions, folded into 20-211.</summary>
+        [Test]
+        public void CompassOffsets()
+        {
+            int[] angles = { 0, 1, 90, 180, 225, 226, 270, 339, 340, 359 };
+            Assert.That(angles.Select(PlayScreen.CompassOffset), Is.EqualTo(new[] { 140, 139, 92, 44, 20, 211, 188, 151, 151, 141 }));
+            Assert.That(Enumerable.Range(0, 360).Select(PlayScreen.CompassOffset).Distinct().Count(), Is.EqualTo(192), "positions over 0-359");
+        }
+
+        /// <summary>
+        /// The 40 x 14 window at angles 270 (S in the middle: the quick start in DOSBox), 339 (E left, SE right: the
+        /// DOSBox screenshot after a left turn) and 0. The hashes come from an independent drawing after revenloft-re
+        /// that matches both DOSBox screenshots (mean error 4.5 and 4.6 per colour channel); the corners are the
+        /// shading's fixed colours. Over the composed frame of set 4 no pixel of the see-through colour is left.
+        /// </summary>
+        [Test]
+        public void CompassWindow()
+        {
+            var band = CompassBand();
+            var l = Strahd.Screen.Compass;
+            var hashes = new Dictionary<int, string> { [270] = "bc20962ed1da39b2", [339] = "10944aa5b3859907", [0] = "fe17d474eda7b30b" };
+            foreach (var (angle, hash) in hashes)
+            {
+                var c = PlayScreen.Compass(l, band, angle);
+                Assert.That((c.Width, c.Height), Is.EqualTo((40, 14)), "window size");
+                Assert.That(c.Px.Count(v => v == IndexedCanvas.Clear), Is.Zero, $"angle {angle}: every pixel drawn");
+                Assert.That(new[] { c.Px[0], c.Px[39], c.Px[1], c.Px[40], c.Px[38] }, Is.EqualTo(new short[] { 0x0D, 0x0D, 0x50, 0x50, 0x50 }),
+                            $"angle {angle}: corners (0, 0), (39, 0), (1, 0), (0, 1), (38, 0)");
+                Assert.That(GameData.Hash(c.Px.Select(v => (byte)v).ToArray()), Is.EqualTo(hash), $"angle {angle}");
+            }
+            var frame = Compose(4, Array.Empty<Character>());
+            var compass = PlayScreen.Compass(l, band, 270);
+            Assert.That(Count(frame, l.Window.X, l.Window.Y, l.Window.W, l.Window.H, 254), Is.EqualTo(548), "see-through pixels in the window before");
+            for (int y = 0; y < compass.Height; y++)
+                for (int x = 0; x < compass.Width; x++)
+                    frame.Px[(l.Window.Y + y) * W + l.Window.X + x] = compass.Px[y * compass.Width + x];
+            Assert.That(Count(frame, l.Window.X, l.Window.Y, l.Window.W, l.Window.H, 254), Is.Zero, "see-through pixels left in the window");
+        }
+
+        /// <summary>
+        /// Smoke test, the quick start from save to compass: the save's angle 270 is yaw 90 by S's rule, which reads
+        /// back as angle 270 and draws S in the middle of the window.
+        /// </summary>
+        [Test]
+        public void QuickStartFacesSouthOnTheCompass()
+        {
+            var save = SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
+            float yaw = Facing.ToYaw(save.Angle, Strahd.AnglesClockwise);
+            Assert.That((save.Angle, yaw), Is.EqualTo((270, 90f)), "(save angle, yaw)");
+            var c = PlayScreen.Compass(Strahd.Screen.Compass, CompassBand(), Facing.FromYaw(yaw, Strahd.AnglesClockwise));
+            Assert.That(GameData.Hash(c.Px.Select(v => (byte)v).ToArray()), Is.EqualTo("bc20962ed1da39b2"), "compass window");
         }
 
         /// <summary>The cursors: RES0 62 holds 11 pictures of 16 x 32 with transparent colour 187 (entry 58 is a stone picture in S).</summary>

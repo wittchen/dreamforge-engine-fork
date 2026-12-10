@@ -165,7 +165,7 @@ MonoBehaviour:
   verticalFov: 60
   originalProjection: 1
   viewAngle: 82
-  startAtSavedPosition: 0
+  startAtSavedPosition: 1
   spritesBlock: 1
   spawnCell: {x: -1, y: -1}
 --- !u!4 &1671125378

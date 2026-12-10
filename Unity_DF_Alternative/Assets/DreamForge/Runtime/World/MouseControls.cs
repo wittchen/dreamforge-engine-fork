@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DreamForge.Formats;
+using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -13,12 +14,21 @@ namespace DreamForge.World
     /// button to move or turn that way), and clickable screen parts: portraits open the character sheet, the
     /// menu button opens the game menu, and the play screen's arrow pad works like the zones.
     ///
+    /// A profile with <see cref="PlayScreenLayout.Controls"/> (S) brings its own click areas and zones, ported from
+    /// revenloft-re (Games/Strahd/StrahdsPossession.cs): the 3D view's zones in thirds (top corners move forward and
+    /// turn, the middle sides turn), the movement panel's seven buttons, the compass window switching the original's
+    /// step mode (snapping to 0, 90, 180 or 270 and to the cell's centre, "Stepping Mode On/Off" in the on-screen
+    /// log), hands, caster icons and spell bars as areas that only report "not built yet", and the menu opening when
+    /// the pointer reaches the screen's top row instead of a button. Over something in reach to use, the cursor is
+    /// the layout's use cursor (S: 1); while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
+    /// Everything below describes the engine's controls of M, used when the layout has none.
+    ///
     /// INFERRED from data (docs/formats/images.md, "Cursors and the play screen's controls"):
     /// - RES0 entry 58 holds the cursors (16 x 32, palette 0): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
     ///   4 forward, 5 turn right, 6 turn around left, 7 turn around right, 8 strafe left, 9 back, 10 strafe right,
     ///   11 hand. Other games name their entry in the profile's PlayScreenLayout.CursorEntry (S: RES0 62, 11
-    ///   cursors, revenloft-re src/engine/gfx/cursor.c). A cursor the entry doesn't have shows as the pointer; what
-    ///   S's cursors 1-10 mean is not mapped yet.
+    ///   cursors, revenloft-re src/engine/gfx/cursor.c: 0 pointer, 1 use or talk, 2 attack, 3-10 the view zones).
+    ///   A cursor the entry doesn't have shows as the pointer.
     /// - The play screen's arrow pad (RES2 95) is a 3 x 3 grid: turn left / forward / turn right, turn around
     ///   left / forward / turn around right, strafe left / back / strafe right (its top middle button shows a
     ///   double arrow). The view zones follow the same grid; the middle does nothing (observed).
@@ -26,7 +36,8 @@ namespace DreamForge.World
     /// - Over an item lying in reach, or a wall switch, lock or examine spot, the cursor is the hand (11); a
     ///   click picks the item up or uses the wall (E still does the same for what is in front).
     /// OBSERVED in the original (DOSBox, black-box; docs/formats/images.md "Observed in the original"): movement
-    /// is smooth and continuous while a key is held, not stepped, so step mode is an option that is off.
+    /// is smooth and continuous while a key is held, not stepped, so step mode is an option that is off (in M an
+    /// inspector option of the engine; in S the original's own, on the compass).
     /// NOT FROM DATA: where the zone boundaries are, the speeds, the hand's reach, and each cursor's click
     /// point. They are live settings to dial in against the game. The attack cursor waits on combat.
     /// </summary>
@@ -34,7 +45,7 @@ namespace DreamForge.World
     [RequireComponent(typeof(LevelLoader))]
     public sealed class MouseControls : MonoBehaviour
     {
-        public enum Zone { None, TurnLeft, Forward, TurnRight, TurnAroundLeft, Use, TurnAroundRight, StrafeLeft, Back, StrafeRight }
+        public enum Zone { None, TurnLeft, Forward, TurnRight, TurnAroundLeft, Use, TurnAroundRight, StrafeLeft, Back, StrafeRight, ForwardTurnLeft, ForwardTurnRight }
 
         /// <summary>The 3 x 3 grid, row by row from the top (as on the play screen's arrow pad).</summary>
         static readonly Zone[] Grid =
@@ -62,7 +73,8 @@ namespace DreamForge.World
         [SerializeField, Range(10f, 360f)] float turnSpeed = 53f;   // OBSERVED in the original: about 53 degrees a second
         [Header("Movement style")]
         [Tooltip("Off (default): smooth, continuous movement while the button is held, as observed in the original. " +
-                 "On: each click moves one cell or turns 90 degrees (a grid-crawler option, NOT what the original does).")]
+                 "On: each click moves one cell or turns 90 degrees. In M a grid-crawler option, NOT what the original does; " +
+                 "in S the original's step mode, which a click on the compass switches.")]
         [SerializeField] bool stepMovement;
         [Tooltip("Step mode: seconds per step.")]
         [SerializeField, Range(0.05f, 1f)] float stepSeconds = 0.3f;
@@ -81,6 +93,11 @@ namespace DreamForge.World
         Texture2D[] cursors;
         Vector2Int cursorSize;
         Zone held = Zone.None;
+        PlayScreenControls controls;
+        OnScreenLog screenLog;
+        MoveZone[] heldZones;   // with controls: the table the held zone follows the pointer in
+        int heldViewZone = -1;   // with controls: the held view zone's index (cursor 3 + index), -1 = none
+        bool atMenuEdge;
         bool menuOpen;
         string menuMessage;
         List<string> saves;
@@ -106,8 +123,12 @@ namespace DreamForge.World
             frame = GetComponent<GameFrame>();
         }
 
+        /// <summary>The profile's play screen controls, or null for the engine's controls of M.</summary>
+        public PlayScreenControls Controls => controls ??= loader.Profile.Screen?.Controls;
+
         void Start()
         {
+            screenLog = GetComponent<OnScreenLog>();
             var fx = GetComponent<PortraitEffects>();
             int entry = loader.Profile.Screen?.CursorEntry ?? CursorEntry;
             cursors = fx?.Frames(entry);
@@ -158,12 +179,46 @@ namespace DreamForge.World
 
         bool Busy => menuOpen || (party != null && party.SheetVisible && party.Selected >= 0);
 
+        /// <summary>
+        /// The play screen pixel (320 x 400) under GUI point <paramref name="p"/>. Without the frame the 3D view fills
+        /// the window, so a point in it maps onto the viewport's pixels.
+        /// </summary>
+        public Vector2Int ScreenPoint(Vector2 p)
+        {
+            if (frame != null && frame.Showing) return GameFrame.FromGui(p);
+            var v = ViewRect();
+            var vp = GameFrame.Viewport;
+            return new Vector2Int(vp.x + Mathf.FloorToInt((p.x - v.x) / v.width * vp.width), vp.y + Mathf.FloorToInt((p.y - v.y) / v.height * vp.height));
+        }
+
+        /// <summary>
+        /// Whether the pointer at <paramref name="p"/> asks for the menu: the layout's controls have a menu row, the
+        /// frame shows, and the pointer is at or above that row within the screen's width, but inside the window (in
+        /// the original the mouse stops at row 0; here the black bar above the screen counts too, the space outside
+        /// the window does not).
+        /// </summary>
+        public bool WantsMenu(Vector2 p)
+        {
+            var c = Controls;
+            if (c == null || c.MenuEdgeRow < 0 || frame == null || !frame.Showing || p.y < 0) return false;
+            var s = GameFrame.FromGui(p);
+            return s.y <= c.MenuEdgeRow && s.x >= 0 && s.x < GameFrame.Width;
+        }
+
+        void Log(string text)
+        {
+            if (screenLog == null) screenLog = GetComponent<OnScreenLog>();
+            if (screenLog != null) screenLog.Add(text);
+        }
+
         // ---- input ----
 
         /// <summary>What a left click at <paramref name="p"/> does (also used to drive it from code). Returns what happened.</summary>
         public string Press(Vector2 p)
         {
             if (menuOpen) return "menu open";
+            var c = Controls;
+            if (c != null) return PressOn(c, p);
             if (MenuRect().Contains(p)) { OpenMenu(); return "menu"; }
             if (Busy) return "busy";
             int slot = PortraitAt(p);
@@ -181,7 +236,103 @@ namespace DreamForge.World
             return z.ToString();
         }
 
-        public void Release() => held = Zone.None;
+        /// <summary>
+        /// A click with the layout's controls: the first click area under the point decides. In the 3D view the hand
+        /// target goes first (as items and wall objects do in the original), then the view's zones.
+        /// </summary>
+        string PressOn(PlayScreenControls c, Vector2 p)
+        {
+            // without the frame the engine's menu button stands in for the top row
+            if ((frame == null || !frame.Showing) && MenuRect().Contains(p)) { OpenMenu(); return "menu"; }
+            if (Busy) return "busy";
+            var s = ScreenPoint(p);
+            var area = c.AreaAt(s.x, s.y);
+            switch (area.Action)
+            {
+                case ScreenAction.View:
+                    if (HandAt(p)) return loader.HandClick(RayAt(p)) ? "hand: done" : "hand: nothing";
+                    return Hold(c.ViewZones, s, true);
+                case ScreenAction.MovePanel:
+                    return Hold(c.PanelZones, s, false);
+                case ScreenAction.Portrait:
+                    if (party == null || party.Save == null || area.Member < 0 || area.Member >= party.Save.Party.Length || party.Save.Party[area.Member].IsEmpty)
+                        return "portrait: empty";
+                    party.OpenSheet(area.Member);
+                    return $"sheet {area.Member}";
+                case ScreenAction.StepToggle:
+                    return ToggleStepMode();
+                case ScreenAction.Hand:
+                case ScreenAction.Caster:
+                case ScreenAction.SpellBar:
+                    string what = area.Action == ScreenAction.Hand ? $"hand {area.Index} of member {area.Member}"
+                                : area.Action == ScreenAction.Caster ? $"spell panel of member {area.Member}" : $"spell bar {area.Index}";
+                    Log($"{what}: not built yet");
+                    return $"{what}: not built yet";
+                default:
+                    return "nothing";
+            }
+        }
+
+        /// <summary>Starts moving by the zone of <paramref name="zones"/> under <paramref name="s"/> (a step in step mode).</summary>
+        string Hold(MoveZone[] zones, Vector2Int s, bool view)
+        {
+            int i = PlayScreenControls.ZoneAt(zones, s.x, s.y);
+            if (i < 0) return view ? "view: nothing" : "panel: nothing";
+            var z = ToZone(zones[i].Move);
+            if (stepMovement) { StartStep(z); return "step " + z; }
+            held = z;
+            heldZones = zones;
+            heldViewZone = view ? i : -1;
+            return z.ToString();
+        }
+
+        static Zone ToZone(Move m)
+        {
+            switch (m)
+            {
+                case Move.Forward: return Zone.Forward;
+                case Move.Back: return Zone.Back;
+                case Move.TurnLeft: return Zone.TurnLeft;
+                case Move.TurnRight: return Zone.TurnRight;
+                case Move.StrafeLeft: return Zone.StrafeLeft;
+                case Move.StrafeRight: return Zone.StrafeRight;
+                case Move.ForwardTurnLeft: return Zone.ForwardTurnLeft;
+                case Move.ForwardTurnRight: return Zone.ForwardTurnRight;
+                default: return Zone.None;
+            }
+        }
+
+        /// <summary>
+        /// The compass click (revenloft-re interact_toggle_step_mode): step mode on or off. Switching it on snaps the
+        /// facing to 0, 90, 180 or 270 of the game's angle and puts the party on its cell's centre. The original also
+        /// snaps the monsters to the grid; the engine's monsters don't move yet.
+        /// </summary>
+        public string ToggleStepMode()
+        {
+            stepMovement = !stepMovement;
+            stepping = false;
+            held = Zone.None;
+            heldViewZone = -1;
+            var player = loader.Player;
+            if (stepMovement && player != null)
+            {
+                bool clockwise = loader.Profile.AnglesClockwise;
+                var t = player.transform;
+                int angle = Facing.SnapToQuarter(Facing.FromYaw(t.eulerAngles.y, clockwise));
+                var cell = loader.WorldToCell(t.position);
+                var centre = new Vector3((cell.x + 0.5f) * loader.CellSize, t.position.y, (cell.y + 0.5f) * loader.CellSize);
+                player.Teleport(centre, Facing.ToYaw(angle, clockwise));
+            }
+            string text = stepMovement ? "Stepping Mode On" : "Stepping Mode Off";
+            Log(text);
+            return text;
+        }
+
+        public void Release()
+        {
+            held = Zone.None;
+            heldViewZone = -1;
+        }
 
         void Update()
         {
@@ -195,12 +346,27 @@ namespace DreamForge.World
             if (kb != null && kb.escapeKey.wasPressedThisFrame && menuOpen) CloseMenu();
 
             var mouse = Mouse.current;
-            if (freeMouseLook || mouse == null) { held = Zone.None; return; }
+            if (freeMouseLook || mouse == null) { Release(); return; }
             Vector2 p = mouse.position.ReadValue();
             p.y = Screen.height - p.y;   // to GUI coordinates
+            // the layout's menu row: reaching it opens the menu, once until the pointer leaves it
+            bool atEdge = WantsMenu(p);
+            if (atEdge && !atMenuEdge && !Busy && !stepping) OpenMenu();
+            atMenuEdge = atEdge;
             if (stepping) { AdvanceStep(); return; }
             if (mouse.leftButton.wasPressedThisFrame) Press(p);
-            if (!mouse.leftButton.isPressed) held = Zone.None;
+            if (!mouse.leftButton.isPressed) Release();
+            else if (held != Zone.None && Controls != null)
+            {
+                // follow the pointer within the same table (view or movement panel) while the button is held
+                var s = ScreenPoint(p);
+                int i = PlayScreenControls.ZoneAt(heldZones, s.x, s.y);   // -1 for a null table
+                if (i >= 0)
+                {
+                    held = ToZone(heldZones[i].Move);
+                    if (heldViewZone >= 0) heldViewZone = i;
+                }
+            }
             else if (held != Zone.None)
             {
                 // follow the cursor between the continuous zones while the button is held
@@ -230,7 +396,9 @@ namespace DreamForge.World
             Vector3 fwd = Quaternion.Euler(0, yaw, 0) * Vector3.forward, right = Quaternion.Euler(0, yaw, 0) * Vector3.right;
             switch (z)
             {
-                case Zone.Forward: stepTarget = centre + fwd * loader.CellSize; break;
+                case Zone.Forward:
+                case Zone.ForwardTurnLeft:   // step mode: forward only
+                case Zone.ForwardTurnRight: stepTarget = centre + fwd * loader.CellSize; break;
                 case Zone.Back: stepTarget = centre - fwd * loader.CellSize; break;
                 case Zone.StrafeLeft: stepTarget = centre - right * loader.CellSize; break;
                 case Zone.StrafeRight: stepTarget = centre + right * loader.CellSize; break;
@@ -258,7 +426,8 @@ namespace DreamForge.World
 
         static bool IsContinuous(Zone z) => z == Zone.Forward || z == Zone.Back || z == Zone.TurnLeft || z == Zone.TurnRight ||
                                             z == Zone.StrafeLeft || z == Zone.StrafeRight ||
-                                            z == Zone.TurnAroundLeft || z == Zone.TurnAroundRight;
+                                            z == Zone.TurnAroundLeft || z == Zone.TurnAroundRight ||
+                                            z == Zone.ForwardTurnLeft || z == Zone.ForwardTurnRight;
 
         /// <summary>Feeds one frame of movement for zone <paramref name="z"/> to the player.</summary>
         public void Drive(Zone z)
@@ -273,6 +442,9 @@ namespace DreamForge.World
                 case Zone.StrafeRight: player.ExternalMove = new Vector2(1, 0); break;
                 case Zone.TurnLeft: player.ExternalTurn = -1; break;
                 case Zone.TurnRight: player.ExternalTurn = 1; break;
+                // S's top view corners: forward and turning at once (revenloft-re axis 4)
+                case Zone.ForwardTurnLeft: player.ExternalMove = new Vector2(0, 1); player.ExternalTurn = -1; break;
+                case Zone.ForwardTurnRight: player.ExternalMove = new Vector2(0, 1); player.ExternalTurn = 1; break;
                 // OBSERVED in the original: holding a turn-around zone turns continuously (N to W in about 1.3 s)
                 case Zone.TurnAroundLeft: player.TurnBy(-turnAroundSpeed * Time.deltaTime); break;
                 case Zone.TurnAroundRight: player.TurnBy(turnAroundSpeed * Time.deltaTime); break;
@@ -302,7 +474,7 @@ namespace DreamForge.World
         {
             if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
             var s = party.Save;
-            bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), LevelLoader.SaveAngleToYaw(s.Angle));
+            bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), loader.SaveAngleToYaw(s.Angle));
             menuMessage = ok ? $"loaded '{s.Title}'" : $"loaded the party, but level {s.Level} failed";
             Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
             if (ok) CloseMenu();
@@ -359,6 +531,23 @@ namespace DreamForge.World
             var v = ViewRect();
             var old = GUI.color;
             GUI.color = new Color(1, 1, 1, 0.35f);
+            var c = Controls;
+            if (c != null)
+            {
+                // the layout's zones, as outlines (only on the frame: their pixels are screen pixels)
+                if (frame != null && frame.Showing)
+                    foreach (var zones in new[] { c.ViewZones, c.PanelZones })
+                        foreach (var z in zones)
+                        {
+                            var r = GameFrame.ToGui(new RectInt(z.Box.X, z.Box.Y, z.Box.W, z.Box.H));
+                            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 1), Texture2D.whiteTexture);
+                            GUI.DrawTexture(new Rect(r.x, r.yMax - 1, r.width, 1), Texture2D.whiteTexture);
+                            GUI.DrawTexture(new Rect(r.x, r.y, 1, r.height), Texture2D.whiteTexture);
+                            GUI.DrawTexture(new Rect(r.xMax - 1, r.y, 1, r.height), Texture2D.whiteTexture);
+                        }
+                GUI.color = old;
+                return;
+            }
             foreach (float fx in new[] { leftColumnEnd, rightColumnStart })
                 GUI.DrawTexture(new Rect(v.x + fx * v.width, v.y, 1, v.height), Texture2D.whiteTexture);
             foreach (float fy in new[] { topRowEnd, bottomRowStart })
@@ -370,6 +559,14 @@ namespace DreamForge.World
         public int CursorFor(Vector2 p)
         {
             if (Busy || freeMouseLook) return PointerCursor;
+            var c = Controls;
+            if (c != null)
+            {
+                // revenloft-re cursor_show: a held view zone i shows 3 + i (the movement panel keeps the pointer);
+                // something in the view to use or talk to shows the use cursor
+                if (held != Zone.None) return heldViewZone >= 0 ? 3 + heldViewZone : PointerCursor;
+                return HandAt(p) ? c.UseCursor : PointerCursor;
+            }
             if (MenuRect().Contains(p) || PortraitAt(p) >= 0) return HandCursor;
             // OBSERVED in the original: over the view the cursor stays the pointer until the button is held;
             // then it shows the arrow of the zone being driven.
@@ -406,7 +603,8 @@ namespace DreamForge.World
             // sized from the original picture, so an HD cursor keeps the same size on screen
             int cw = cursorSize.x > 0 ? cursorSize.x : t.width, ch = cursorSize.y > 0 ? cursorSize.y : t.height;
             float w = cw * s.width / GameFrame.Width, h = ch * s.height / GameFrame.Height;
-            var at = k == PointerCursor || k == HandCursor ? p : p - new Vector2(w / 2, h / 2);
+            bool atTopLeft = k == PointerCursor || k == HandCursor || (Controls != null && k == Controls.UseCursor);
+            var at = atTopLeft ? p : p - new Vector2(w / 2, h / 2);
             GUI.DrawTexture(new Rect(at.x, at.y, w, h), t);
         }
 

@@ -45,7 +45,7 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 | end − 16 − 10 × 0x248 | Built-in characters | 10 × 0x248 |
 | end − 16 | State | 16 |
 
-- **Position:** `s32` level at 0x52, then x (the column) at 0x56 before y (the row) at 0x5A, both 16.16 grid units, and the angle in degrees at 0x5E. The quick start holds level 22, (4.5, 4.5) and 270. That the angle counts like M's (0 = towards y + 1, clockwise) is *likely*, not checked.
+- **Position:** `s32` level at 0x52, then x (the column) at 0x56 before y (the row) at 0x5A, both 16.16 grid units, and the angle in degrees at 0x5E. The quick start holds level 22, (4.5, 4.5) and 270. The angle counts counterclockwise seen from above: 0 is towards y + 1, 90 towards x − 1, 180 towards y − 1, 270 towards x + 1, and turning left raises it (revenloft-re `src/game/party/move.c` `move_step_vector`, `party_motion_update`). The engine's yaw is 360 − angle. Checked in DOSBox: the quick start faces south, and its compass shows S at angle 270.
 - **Built-in characters** are found from the end of the file, as in M: the container capacities are only in the program. In the quick start they start at 9288 − 16 − 10 × 0x248 = 0xD68 (GLORIANNA … FHALKEN).
 
 ## Character record

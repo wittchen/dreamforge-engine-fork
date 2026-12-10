@@ -313,14 +313,6 @@ namespace DreamForge.World
         [Tooltip("Cell to start in; (-1, -1) = the open cell nearest the middle with the most open neighbours.")]
         [SerializeField] Vector2Int spawnCell = new Vector2Int(-1, -1);
 
-        /// <summary>
-        /// INFERRED from data, NOT verified: which way an exit's turn (0x08 high byte, steps of 45 degrees) goes.
-        /// Taken as relative to the heading you walk in with (turn 0 keeps it: every turn-0 link, such as the
-        /// inn door and the 18/21 edges, then has you facing on into the new level). +1 = clockwise seen from
-        /// above. Turns 4 (180 degrees) don't depend on it; turns 2, 6 and 7 (six exits in M) do.
-        /// </summary>
-        const int ExitTurnSign = 1;
-
         // Parsed at run time from the user's game data; never serialized.
         [NonSerialized] LevelsFile levelsFile;
         [NonSerialized] ResFile res4;
@@ -428,11 +420,13 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// INFERRED from data, NOT verified in the game: the save's angle (state block +0x44) is in degrees with
-        /// the same convention as spawn facing and the player's yaw (0 = towards y+1, clockwise seen from above).
-        /// Both sample saves hold 180 in the inn at (6.5, 4.5) and (6.09, 4.5), which faces the bar.
+        /// The yaw for a save's facing angle, by the profile's rule (<see cref="GameProfile.AnglesClockwise"/>,
+        /// <see cref="Facing.ToYaw"/>). S counts counterclockwise (yaw = 360 - angle): its quick start, angle 270,
+        /// faces south as in DOSBox. M: INFERRED from data, NOT verified in the game: the save's angle (state block
+        /// +0x44) counts clockwise like spawn facing and the player's yaw (0 = towards y+1). Both sample saves hold
+        /// 180 in the inn at (6.5, 4.5) and (6.09, 4.5), which faces the bar; 180 gives 180 either way.
         /// </summary>
-        public static float SaveAngleToYaw(int angle) => Mathf.Repeat(angle, 360f);
+        public float SaveAngleToYaw(int angle) => Facing.ToYaw(angle, Profile.AnglesClockwise);
 
         /// <summary>
         /// Loads <paramref name="number"/> with the player at grid position <paramref name="pos"/> (cell + fraction,
@@ -1385,6 +1379,14 @@ namespace DreamForge.World
             if (c != playerCell) play.Bump(c);
         }
 
+        /// <summary>
+        /// Takes an exit to its level and cell. The exit's turn (0x08 high byte, steps of 45 degrees) is added to
+        /// the heading you walk in with, the way the game adds it to its angle (<see cref="Facing.TurnYaw"/>): in S
+        /// counterclockwise like its angle (revenloft-re party_teleport). M: INFERRED from data, NOT verified:
+        /// clockwise (turn 0 keeps the heading: every turn-0 link, such as the inn door and the 18/21 edges, then has
+        /// you facing on into the new level). Turns 0 and 4 don't depend on the direction; turns 2, 6 and 7 (six
+        /// exits in M) do.
+        /// </summary>
         void TakeExit(ExitTarget t)
         {
             if (t.Level == LevelPlay.WorldMapLevel)
@@ -1398,7 +1400,7 @@ namespace DreamForge.World
                 Debug.LogWarning($"[PLAY] exit to level {t.Level}: LEVELS.DAT has {levelsFile.Count} levels; staying here");
                 return;
             }
-            float yaw = player.transform.eulerAngles.y + ExitTurnSign * t.Turn * 45f;
+            float yaw = Facing.TurnYaw(player.transform.eulerAngles.y, t.Turn, Profile.AnglesClockwise);
             LoadLevel(t.Level, t.Cell, yaw);
         }
 

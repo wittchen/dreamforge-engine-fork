@@ -27,7 +27,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
 21. Party: the party is loaded from a save (the first `SAVEnn` folder, or the one set in the inspector). A panel shows portraits, names, classes and hit points, P toggles it, and 1–4 or C open a read-only character sheet: race, sex, alignment, classes and levels, XP, HP, base AC, THAC0, abilities, equipment and backpack. The C# reader matches `tools/save_dump.py` line for line on both saves, and Drizzt reads as his published statistics.
 22. Start where the save is: the party's save gives the level, position and facing. A Start At Saved Position switch (on by default) falls back to Level Number. Checked: the engine starts at the save's exact 16.16 position (6.5, 4.5) and (6.088, 4.5), yaw 180.
 23. Armour class on the character sheet: base AC plus each worn item's AC byte, the magic plus of armour and shields, and the published dexterity adjustment, with the breakdown shown. An independent Python calculation gives the same result for all 10 characters in the quick-start save (Dulcineao 1, Aldicow 7, Drizzt −3).
-24. The game's play screen (`RES2` 95) around the 3D view, which is drawn in the screen's 256 × 256 viewport, with the party portraits in its four boxes. H toggles it. The character screen is item 30. In S the screen is composed from two `RES0` halves per palette set (the level picks the set and its palette), the twelve view pieces and the original's party strip (portrait frame, portrait, health bar, caster icon, hand buttons); the save is read with S's layout and the cursors come from `RES0` 62. S shows the engine's plain character sheet and no portrait effects. See images.md, "The play screen (S)".
+24. The game's play screen (`RES2` 95) around the 3D view, which is drawn in the screen's 256 × 256 viewport, with the party portraits in its four boxes. H toggles it. The character screen is item 30. In S the screen is composed from two `RES0` halves per palette set (the level picks the set and its palette), the twelve view pieces and the original's party strip (portrait frame, portrait, health bar, caster icon, hand buttons); the save is read with S's layout and the cursors come from `RES0` 62; the compass and the screen's controls are item 32. S shows the engine's plain character sheet and no portrait effects. See images.md, "The play screen (S)".
 25. Moving items: on the character sheet, click an item, then an empty slot on any member's sheet (1–4 switch members), or Put to send it to the shared inventory. A shared item clicked goes into a backpack slot. While the sheet is open the mouse is free and walking stops. Checked by driving the same click handlers: each move lands in the right slot, taken, empty and full slots are refused, and the total item count never changes. Weight and carrying rules aren't known yet, so none apply.
 26. Portrait effects: the 48 × 80 effect sets in `RES0` play over a portrait, on the game screen, the party panel and the sheet. The transparent pixels of every frame match `res_sprites.py`. Nothing starts them yet; that waits on spells and status. O cycles through them on the selected character for testing.
 29. 16-view objects use 8 pictures *(inferred from data, not observed in game)*: view v draws picture v mod 8.
@@ -35,20 +35,26 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
 31. HD overrides for all 2D art: portraits, item icons and worn pictures, mannequins, the character and play screens, cursors and portrait effects (`RES0`, `RES1`, `RES2`), one PNG per picture, partial sets allowed. Fonts stay original unless switched on. Another export writes every 2D picture with manifests; see hd-textures.md.
     - Before this, the bar read 16 pictures from its first shape, so its views 8–15 were the chair's pictures.
     - Checked by rendering from 16 points around the bar: all 16 views appear, and every one uses the bar's own pictures (`RES3` 1966–1973).
-27. Mouse and keyboard like the original:
+27. Mouse and keyboard like the original (M; S has its own click areas and zones, item 32):
     - **Mouse:** the game's own cursor is always visible, with no mouse lock. The 3D view is split into a 3 × 3 grid of zones laid out like the arrow pad, each showing its arrow cursor. Holding the left button moves or turns continuously and follows the cursor between zones; turn-around zones turn 180° per click; the middle zone uses, like E.
     - **Clicks:** the arrow pad works too. Portraits open the character sheet. The top-right button opens a menu: Load works; Save, Options and Quit are stubs.
     - **Keys:** W/S and up/down move, A/D strafe, the left/right arrows turn, and the keypad works like the arrow pad.
     - **Live settings:** zone boundaries and speeds. M toggles free mouse look, a developer option that is off by default.
     - **Checked** with queued mouse and key events: holding forward walked out through the inn door; sliding into turn left turned at 90° a second; releasing stopped; the menu opened and Load returned to the save's spot; a portrait click opened that member's sheet.
     - The attack cursor waits for combat.
-28. Matched to the original, observed in DOSBox (see images.md, "Observed in the original"):
-    - **Movement** is smooth; a step option exists and is off.
+28. Matched to M's original, observed in DOSBox (see images.md, "Observed in the original"):
+    - **Movement** is smooth; a step option exists and is off. In S step mode is the original's own, switched on the compass (item 32).
     - **View zones** have boundaries at 5/16 and 11/16. The cursor stays the pointer until the button is held, then shows the zone's arrow.
     - **Turn-around zones** turn continuously while held.
     - **Turning** is 53° a second.
     - **Hand cursor:** over an item in reach (pixel-accurate) or a usable wall, the cursor is the hand. A click picks up the item or uses the wall.
     - **Checked with queued mouse events:** the level 21 key was picked up by clicking its pixels (60 px above them shows the pointer); the level 21 switch opened its door; a held turn-around turned 160°.
+32. S's play screen controls, ported from revenloft-re (see images.md, "The play screen (S)"):
+    - **Facing:** S counts its angle counterclockwise, so yaw = 360 − angle (`GameProfile.AnglesClockwise`, `Simulation.Facing`). The quick start (angle 270) now faces south as in DOSBox; exits that turn the party turn the same way as in the original. The Strahd scene starts where the save is.
+    - **Compass:** `RES0` 59 scrolls under the window at (140, 276) with the facing, 192 positions to a full turn, with the original's edge shading; an HD file for the band is used when there is one (hd-textures.md).
+    - **Click areas** as in the original's table: the movement panel's seven buttons, the view's zones in thirds (the top corners move forward and turn), the compass switching step mode ("Stepping Mode On/Off" in the on-screen log), portraits. Hands, caster icons and spell bars take the click and say "not built yet". The menu opens when the pointer reaches the top row of the screen. Over something to use the cursor is picture 1; a held view zone shows its arrow.
+    - **Checked** without Unity: offsets and windows of the compass against an independent drawing that matches two DOSBox screenshots, click areas and zones at their edges (`dotnet/DreamForge.Tests`).
+    - **Not yet:** speed by the distance from the view's edge, the double arrow's faster start, the message line, what hands and spells do.
 
 ## Next
 

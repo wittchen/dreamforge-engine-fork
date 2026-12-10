@@ -46,6 +46,75 @@ namespace DreamForge.Simulation
             return canvas;
         }
 
+        // ---- compass ----
+
+        /// <summary>Band columns per full turn (1.875 degrees each); the band repeats after this many.</summary>
+        public const int CompassPeriod = 192;
+        /// <summary>The band column at the window's centre for angle 0 (0x8C), and the screen column the band is
+        /// drawn from, minus the offset (0xA0).</summary>
+        public const int CompassAtZero = 0x8C, CompassBandAt = 0xA0;
+        /// <summary>Offsets are folded into FoldLow + 1 .. FoldHigh, so the band covers the window.</summary>
+        const int CompassFoldLow = 0x13, CompassFoldHigh = 0xD3;
+        /// <summary>The edge shading per window column (src/engine/gfx/x86/misc.asm s_compass_edge_shade), and the
+        /// colours set at the corners of the columns with 8 and 6.</summary>
+        static readonly byte[] CompassEdgeShade =
+        {
+            8, 6, 5, 4, 3, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 5, 6, 8,
+        };
+        const byte CompassOuterCorner = 0x0D, CompassInnerCorner = 0x50;
+
+        /// <summary>How much window column <paramref name="column"/> is shaded: the palette index minus this (0: not shaded).</summary>
+        public static int CompassShade(int column) => column >= 0 && column < CompassEdgeShade.Length ? CompassEdgeShade[column] : 0;
+
+        /// <summary>
+        /// The band column shown at the window's centre for facing <paramref name="angle"/> (the game's whole
+        /// degrees): 0x8C - (192 x angle + 180) / 360, folded into 20-211. 192 different values over 0-359.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/misc.c", "view_draw_compass")]
+        public static int CompassOffset(int angle)
+        {
+            int f = (angle % 360 + 360) % 360;
+            int q = 8 * (f / 15) + (16 * (f % 15) + 15) / 30;
+            int off = CompassAtZero - q;
+            if (off <= CompassFoldLow) off += CompassPeriod;
+            if (off > CompassFoldHigh) off -= CompassPeriod;
+            return off;
+        }
+
+        /// <summary>
+        /// The compass window for facing <paramref name="angle"/>: the band (<paramref name="band"/>, one picture) drawn
+        /// twice, <see cref="CompassPeriod"/> apart, so its column <see cref="CompassOffset"/> is at the window's
+        /// centre, then the edges shaded: per column the palette index minus the table's value, and fixed colours at
+        /// the corners of the outer two columns on each side. The band covers every pixel, so the result doesn't depend
+        /// on the frame under it; it is drawn over the frame as a picture of its own.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/misc.c", "view_draw_compass")]
+        [PortedFrom("revenloft-re", "src/engine/gfx/misc.c", "compass_shade")]
+        public static IndexedCanvas Compass(CompassLayout c, SpriteSheet band, int angle)
+        {
+            var w = c.Window;
+            var canvas = new IndexedCanvas(w.W, w.H);
+            var picture = Picture.Of(band, 0, "RES0", c.Entry);
+            int x = CompassBandAt - CompassOffset(angle) - w.X;
+            canvas.Draw(picture, x, 0);
+            canvas.Draw(picture, x + CompassPeriod, 0);
+            int last = w.H - 1;
+            for (int col = 0; col < w.W && col < CompassEdgeShade.Length; col++)
+            {
+                int v = CompassEdgeShade[col];
+                if (v == 0) continue;
+                for (int row = 0; row <= last; row++)
+                {
+                    int i = row * w.W + col;
+                    if (v == 8 && (row == 0 || row == last)) canvas.Px[i] = CompassOuterCorner;
+                    else if ((v == 8 && (row == 1 || row == last - 1)) || (v == 6 && (row == 0 || row == last))) canvas.Px[i] = CompassInnerCorner;
+                    else if (canvas.Px[i] >= 0) canvas.Px[i] = (byte)(canvas.Px[i] - v);
+                }
+            }
+            return canvas;
+        }
+
         static Picture Whole(Func<int, int, SpriteSheet> sheet, int group, int entry) =>
             Picture.Of(sheet(group, entry), 0, "RES" + group, entry);
 

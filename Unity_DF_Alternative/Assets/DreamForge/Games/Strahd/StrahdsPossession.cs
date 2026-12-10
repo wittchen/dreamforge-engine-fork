@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ravenloft: Strahd's Possession (1994). Sizes from docs/formats/levels.md and images.md.
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 
@@ -7,6 +8,56 @@ namespace DreamForge.Games
 {
     public static class StrahdsPossession
     {
+        static ClickArea Hand(int x, int member, int hand) => new ClickArea(new ScreenBox(x, 276, 16, 32), ScreenAction.Hand, member, hand);
+        static ClickArea Caster(int x, int member) => new ClickArea(new ScreenBox(x, 276, 15, 32), ScreenAction.Caster, member);
+        static ClickArea Portrait(int x, int member) => new ClickArea(new ScreenBox(x, 312, 48, 80), ScreenAction.Portrait, member);
+        static MoveZone Zone(int x0, int y0, int x1, int y1, Move m) => new MoveZone(new ScreenBox(x0, y0, x1 - x0 + 1, y1 - y0 + 1), m);
+
+        /// <summary>
+        /// The play screen's controls, from revenloft-re (which writes them as row, column; here x = column, y = row,
+        /// edges included): the click areas g_click_boxes in their order (src/game/world/interact_data.c, used by
+        /// interact_click in src/game/world/interact.c); the movement panel's zones g_move_panel_zones and the view's
+        /// zones g_view_click_zones (src/engine/input/mouse_data.c, used by mouse_click_move in src/game/ui/movepanel.c;
+        /// the axes in src/app/code2/main.c); the menu opens when the pointer reaches row 0 (src/engine/input/mouse.c,
+        /// src/game/ui/menu.c game_menu); over something to use or talk to the cursor is picture 1 (src/engine/gfx/cursor.c).
+        /// Checked in dotnet/DreamForge.Tests/StrahdControlsTests.cs. Defined before StrahdScreen, which uses it.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "the movement panel's top double arrow moves forward without the original's faster start (the engine has fixed speeds)")]
+        static readonly PlayScreenControls StrahdControls = new PlayScreenControls
+        {
+            Areas = new[]
+            {
+                new ClickArea(new ScreenBox(32, 4, 256, 256), ScreenAction.View),
+                Hand(4, 0, 0), Caster(21, 0), Hand(37, 0, 1), Portrait(4, 0),
+                Hand(57, 1, 0), Caster(74, 1), Hand(90, 1, 1), Portrait(57, 1),
+                Hand(215, 2, 0), Caster(232, 2), Hand(248, 2, 1), Portrait(215, 2),
+                Hand(268, 3, 0), Caster(285, 3), Hand(301, 3, 1), Portrait(268, 3),
+                new ClickArea(new ScreenBox(52, 312, 5, 80), ScreenAction.SpellBar, -1, 0),
+                new ClickArea(new ScreenBox(263, 312, 5, 80), ScreenAction.SpellBar, -1, 1),
+                new ClickArea(new ScreenBox(140, 275, 40, 15), ScreenAction.StepToggle),   // the compass window
+                new ClickArea(new ScreenBox(126, 292, 70, 100), ScreenAction.MovePanel),
+            },
+            PanelZones = new[]
+            {
+                Zone(149, 292, 171, 324, Move.Forward),   // double arrow: forward, starting faster in the original
+                Zone(126, 309, 148, 341, Move.TurnLeft),
+                Zone(172, 309, 194, 341, Move.TurnRight),
+                Zone(149, 325, 171, 357, Move.Forward),
+                Zone(126, 342, 148, 373, Move.StrafeLeft),
+                Zone(172, 342, 194, 373, Move.StrafeRight),
+                Zone(149, 358, 171, 389, Move.Back),
+            },
+            // thirds of the view; the left column starts at 17 because a held pointer may slide over the frame
+            ViewZones = new[]
+            {
+                Zone(17, 4, 116, 88, Move.ForwardTurnLeft), Zone(117, 4, 202, 88, Move.Forward), Zone(203, 4, 287, 88, Move.ForwardTurnRight),
+                Zone(17, 88, 116, 174, Move.TurnLeft), Zone(203, 88, 287, 174, Move.TurnRight),
+                Zone(17, 175, 116, 259, Move.StrafeLeft), Zone(117, 175, 202, 259, Move.Back), Zone(203, 175, 287, 259, Move.StrafeRight),
+            },
+            MenuEdgeRow = 0,
+            UseCursor = 1,
+        };
+
         /// <summary>
         /// The play screen. RES0 entries are INIT entry 0 (the HUD base, 15) plus the original's offsets:
         /// revenloft-re src/app/code2/main.c (view_redraw_screen: halves base + 1 and + 2 per set x 3),
@@ -38,6 +89,10 @@ namespace DreamForge.Games
                 BareHandMask = new[] { 0x88000, 0x80100 },
             },
             CursorEntry = 62,
+            // HUD base + 0x2C: a 232 x 14 band, 192 columns = 360 degrees (src/engine/gfx/misc.c view_draw_compass,
+            // window 276-289 x 140-179 after the clip's rounding to groups of four columns).
+            Compass = new CompassLayout { Entry = 59 },
+            Controls = StrahdControls,
         };
 
         public static readonly GameProfile Profile = new GameProfile
@@ -74,6 +129,10 @@ namespace DreamForge.Games
             Screen = StrahdScreen,
             // The character screen's RES2 pictures and the RES0 portrait effects are M's; S's are not mapped.
             HasCharacterScreenArt = false,
+            // The facing angle counts counterclockwise: angle 0 steps to row + 1, 90 to column - 1, and turning left
+            // raises it (revenloft-re src/game/party/move.c move_step_vector, party_motion_update). Checked in DOSBox:
+            // the quick start (angle 270) faces south, and the compass shows S (dotnet/DreamForge.Tests/FacingTests.cs).
+            AnglesClockwise = false,
         };
 
     }
