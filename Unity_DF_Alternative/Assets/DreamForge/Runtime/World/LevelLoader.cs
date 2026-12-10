@@ -1739,8 +1739,13 @@ namespace DreamForge.World
             var eye = player.Eye.transform;
             string wall = null;
             float behind = -eye.localPosition.z;   // the reach counts from the party, not from an eye behind it
-            if (Physics.Raycast(eye.position, eye.forward, out var hit, cellSize * 1.25f + behind) && Mathf.Abs(hit.normal.y) <= 0.5f)
+            // The eye behind the party sees the player's own capsule first: skip it, as HandTarget does.
+            var hits = Physics.RaycastAll(eye.position, eye.forward, cellSize * 1.25f + behind)
+                              .Where(h => h.collider.GetComponentInParent<FirstPersonController>() == null)
+                              .OrderBy(h => h.distance).Take(1).ToArray();
+            if (hits.Length == 1 && Mathf.Abs(hits[0].normal.y) <= 0.5f)
             {
+                var hit = hits[0];
                 var c = WorldToCell(hit.point - hit.normal * 0.05f);
                 int face = LevelTextures.FaceTowards(Mathf.RoundToInt(hit.normal.x), Mathf.RoundToInt(hit.normal.z));
                 if (play.Use(c, face)) return true;
