@@ -113,6 +113,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpriteFrames.StepIdle` | Placeholder | walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn |
 | `DreamForge.Simulation.SpriteFrames.ViewAngle` | Inferred | the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls) |
 | `DreamForge.Simulation.ViewBackdrop.Draw` | Placeholder | every row of floor and ceiling is drawn; the original stops at the frame's depth limit (g_plane_row_count), and the 3D walls cover those rows here |
+| `DreamForge.Simulation.ViewBackdrop.DrawBeyond` | Addition | the rows beyond the window that mouse look shows; the original never draws them |
+| `DreamForge.Simulation.ViewBackdrop.TableRow` | Addition | the rows beyond the window that mouse look shows; the original's tables end at the window's edge |
 | `DreamForge.Simulation.ViewShift` | Addition | mouse look tilts by shifting the picture; the original's view never tilts |
 | `DreamForge.Simulation.ViewSky.Draw` | Placeholder | the original then reseeds the game's random generator from the tick count; the sky keeps its own generator until the game's is ported |
 | `DreamForge.Simulation.WallShade` | Placeholder | sprites and decals are not shaded yet; the original shades decals by the row shade (floor.c quad_span) and sprites by distance |

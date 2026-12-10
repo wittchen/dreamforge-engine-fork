@@ -168,6 +168,84 @@ namespace DreamForge.Tests
             Assert.That(reused.Px, Is.EqualTo(ViewBackdrop.Draw(outdoor).Px), "no ceiling left over above the horizon");
         }
 
+        // ---- mouse look: the rows beyond the window ----
+
+        /// <summary>A floor table as S's follow it: K / (133 - i), with K of S's floor_hm (fitted, 38 971).</summary>
+        static short[] DepthLawTable() =>
+            Enumerable.Range(0, ViewTables.PlaneRows).Select(i => (short)Math.Round(38971.0 / (133 - i))).ToArray();
+
+        /// <summary>
+        /// The rows beyond the edge go on with the table's own law: the first continues the edge row with the table's own
+        /// step (no jump at the seam), they come nearer row by row down to the largest tilt, and the window's rows stay
+        /// the table's. A table that doesn't grow towards the horizon keeps its edge row.
+        /// </summary>
+        [Test]
+        public void RowsBeyondTheEdgeContinueTheTable()
+        {
+            var t = DepthLawTable();
+            Assert.That(Enumerable.Range(0, ViewTables.PlaneRows).Select(i => ViewBackdrop.TableRow(t, i)), Is.EqualTo(t), "the window's rows");
+            AssertContinues(t, "made-up");
+            Assert.That(ViewBackdrop.TableRow(t, -ViewShift.MaxRows), Is.EqualTo((short)Math.Round(38971.0 / (133 + 127))), "the law at the largest tilt");
+            Assert.That(ViewBackdrop.TableRow(Enumerable.Repeat((short)0x100, ViewTables.PlaneRows).ToArray(), -5), Is.EqualTo((short)0x100),
+                        "a constant table");
+        }
+
+        static void AssertContinues(short[] t, string what)
+        {
+            int seam = t[0] - ViewBackdrop.TableRow(t, -1), first = t[1] - t[0];
+            Assert.That(seam, Is.InRange(first - 1, first + 1), $"{what}: the step at the seam is the table's own ({first})");
+            for (int i = -1; i > -ViewShift.MaxRows; i--)
+                Assert.That(ViewBackdrop.TableRow(t, i - 1), Is.InRange((short)1, ViewBackdrop.TableRow(t, i)), $"{what}: row {i - 1} is nearer");
+        }
+
+        /// <summary>
+        /// At the largest tilt every pixel of the rows beyond the window is drawn: the floor below and the ceiling above,
+        /// each the texel minus the shade of its edge row (at light 10, darkness 3: floor 5, ceiling 5); the sky colour; a
+        /// sky set's top row repeated, without the sun that crosses the window's top edge.
+        /// </summary>
+        [Test]
+        public void TheRowsBeyondTheWindowAreDrawnAtTheLargestTilt()
+        {
+            var tab = Tables();
+            var plain = new IndexedImage(64, 64, Enumerable.Repeat((byte)100, 64 * 64).ToArray());
+            var shade = RowShade.Build(tab, Scale, lightLevel: 10, dark: 3);
+            var indoor = new ViewBackdrop.Scene
+            {
+                Tables = tab, Header = new LevelHeader { Sky = ViewLayout.NoSky }, Floor = plain, Ceiling = plain, Shade = shade,
+            };
+            var strip = new IndexedCanvas(ViewBackdrop.Size, ViewShift.MaxRows);
+            ViewBackdrop.DrawBeyond(indoor, strip, below: true);
+            Assert.That(strip.Px.All(p => p == 100 - shade.FloorRow(0)), Is.True, "floor below, the edge row's shade");
+            ViewBackdrop.DrawBeyond(indoor, strip, below: false);
+            Assert.That(strip.Px.All(p => p == 100 - shade.CeilingRow(0)), Is.True, "ceiling above, the edge row's shade");
+
+            var view = StrahdsPossession.Profile.View;
+            var colour = new ViewBackdrop.Scene
+            {
+                Tables = tab, Header = new LevelHeader { Sky = 0, CeilingColour = (byte)view.SkyColourCeiling }, Floor = plain, Shade = shade,
+                Layout = view,
+            };
+            ViewBackdrop.DrawBeyond(colour, strip, below: false);
+            Assert.That(strip.Px.All(p => p == view.SkyFillByLight[10]), Is.True, "the sky colour above");
+
+            const int Base = 100;
+            var set = new SkySet { TileBase = Base, Objects = new[] { new SkyObject(0x18, 0, 16, 0), new SkyObject(0, 0, 0, 0) } };
+            Picture Res(int e) => e >= Base && e < Base + 0x18 ? ViewSkyTests.Plain(8, 128, (byte)e) : e == Base + 0x18 ? ViewSkyTests.Plain(16, 40, 50) : default;
+            var clouds = new ViewBackdrop.Scene
+            {
+                Tables = tab, Header = new LevelHeader { Sky = 0 }, Floor = plain, Shade = RowShade.Build(tab, Scale, 3, 0), Layout = view,
+                Sky = set, SkyPicture = Res, Hour = 12,
+            };
+            var window = ViewBackdrop.Draw(clouds);
+            ViewBackdrop.DrawBeyond(clouds, strip, below: false);
+            Assert.That(strip.Px.Count(p => p == IndexedCanvas.Clear), Is.EqualTo(0), "the clouds above");
+            for (int x = 0; x < ViewBackdrop.Size; x += 8)
+                Assert.That(strip.Px[(strip.Height - 1) * strip.Width + x], Is.EqualTo(strip.Px[x]).And.GreaterThanOrEqualTo(Base - 3),
+                            $"column {x}: the cloud tile's top row, repeated");
+            Assert.That(window.Px.Take(ViewBackdrop.Size).Contains((short)(50 - 1)), Is.True, "the sun at 12:00 (row -15) crosses the window's top row");
+            Assert.That(strip.Px.Contains((short)(50 - 1)), Is.False, "but not beyond the window");
+        }
+
         // ---- Strahd's data ----
 
         static readonly GameProfile Strahd = StrahdsPossession.Profile;
@@ -199,6 +277,15 @@ namespace DreamForge.Tests
                 var ceiling = WallTexture.Decode(res, res.Entries[textureBase + l.Header.CeilingTexture], Strahd.Textures);
                 Assert.That((ceiling.Kind, ceiling.Image.Width, ceiling.Image.Height), Is.EqualTo((WallTextureKind.Tile, 64, 64)), $"level {l.Index} ceiling");
             }
+        }
+
+        /// <summary>S's own floor tables go on beyond the edge with their own step and come nearer down to the largest tilt.</summary>
+        [Test]
+        public void StrahdRowsContinueAtTheEdge()
+        {
+            var tables = ViewTables.Open(GameData.Require(Strahd.Key, "SINTAB"));
+            AssertContinues(tables.FloorHm, "floor_hm");
+            AssertContinues(tables.FloorDl, "floor_dl");
         }
 
         /// <summary>

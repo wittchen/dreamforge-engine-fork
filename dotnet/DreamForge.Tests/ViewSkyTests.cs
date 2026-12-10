@@ -67,7 +67,7 @@ namespace DreamForge.Tests
         }
 
         /// <summary>A picture <paramref name="w"/> x <paramref name="h"/> of one colour, as an EH type-1 entry with h one-row sprites.</summary>
-        static Picture Plain(int w, int h, byte colour, byte transparent = 0xFF)
+        internal static Picture Plain(int w, int h, byte colour, byte transparent = 0xFF)
         {
             var e = new byte[5 + 8 + w * h];
             e[0] = (byte)'E'; e[1] = (byte)'H'; e[2] = 1; e[3] = 8;

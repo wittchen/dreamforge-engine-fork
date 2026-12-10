@@ -59,23 +59,29 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_build_plane_table")]
         public static PlaneRow[] BuildPlaneTable(ViewTables t, int facing)
         {
+            var (c1, c2, c3, c4) = PlaneSines(t, facing);
+            var rows = new PlaneRow[ViewTables.PlaneRows];
+            for (int i = 0; i < rows.Length; i++) rows[i] = RowOf(c1, c2, c3, c4, t.FloorHm[i], t.FloorDl[i]);
+            return rows;
+        }
+
+        /// <summary>The sines of <see cref="BuildPlaneTable"/>: facing turned 32 degrees to the left (start) and across the facing (step).</summary>
+        static (int c1, int c2, int c3, int c4) PlaneSines(ViewTables t, int facing)
+        {
             int a = 0x168 - facing;
             int b = a - 0x20;
             if (b < 0) b += 0x168;
             int c1 = PlaneSin(b - 0x10E, t), c2 = PlaneSin(b, t);
             a += 0x5A;
             if (a >= 0x168) a -= 0x168;
-            int c3 = PlaneSin(a - 0x10E, t), c4 = PlaneSin(a, t);
-            var rows = new PlaneRow[ViewTables.PlaneRows];
-            for (int i = 0; i < rows.Length; i++)
-            {
-                rows[i].U = (byte)Mul13(c1, t.FloorHm[i]);
-                rows[i].V = (byte)Mul13(c2, t.FloorHm[i]);
-                rows[i].DU = Mul13(c3, t.FloorDl[i]);
-                rows[i].DV = Mul13(c4, t.FloorDl[i]);
-            }
-            return rows;
+            return (c1, c2, PlaneSin(a - 0x10E, t), PlaneSin(a, t));
         }
+
+        /// <summary>One entry of <see cref="BuildPlaneTable"/> from the sines and the row's floor_hm and floor_dl.</summary>
+        static PlaneRow RowOf(int c1, int c2, int c3, int c4, short hm, short dl) => new PlaneRow
+        {
+            U = (byte)Mul13(c1, hm), V = (byte)Mul13(c2, hm), DU = Mul13(c3, dl), DV = Mul13(c4, dl),
+        };
 
         /// <summary>
         /// Sine of <paramref name="a"/> degrees from the low word of SINTAB's quarter wave, (entry + 1) >> 2 (so 0x4000
@@ -111,21 +117,82 @@ namespace DreamForge.Simulation
                                      int partyX, int partyY, int rowCount = ViewTables.PlaneRows)
         {
             int subRow = (partyY & 0xFFFF) >> 8, subCol = (partyX & 0xFFFF) >> 8;
-            var t = texture.Pixels;
             for (int i = 0; i < rowCount && i < ViewTables.PlaneRows; i++)
+                DrawRow(c, ceiling ? i : Size - 1 - i, table[i], texture.Pixels, subRow, subCol,
+                        ceiling ? shade.CeilingRow(i) : shade.FloorRow(i), full: i < FullDetailRows);
+        }
+
+        /// <summary>Row <paramref name="y"/> of <paramref name="c"/> from plane row <paramref name="e"/> (<see cref="DrawPlane"/>).</summary>
+        static void DrawRow(IndexedCanvas c, int y, PlaneRow e, byte[] t, int subRow, int subCol, int shade, bool full)
+        {
+            uint u = (uint)(byte)(e.U + subRow) << 8, v = (uint)(byte)(e.V + subCol) << 8;
+            int row = y * c.Width;
+            for (int x = 0; x < Size; x++)
             {
-                var e = table[i];
-                uint u = (uint)(byte)(e.U + subRow) << 8, v = (uint)(byte)(e.V + subCol) << 8;
-                int s = ceiling ? shade.CeilingRow(i) : shade.FloorRow(i);
-                int y = ceiling ? i : Size - 1 - i;
-                bool full = i < FullDetailRows;
-                int row = y * c.Width;
-                for (int x = 0; x < Size; x++)
-                {
-                    int k = (full ? x : x & ~1) + 4;
-                    uint uu = (uint)(u + k * e.DU) & 0xFFFF, vv = (uint)(v + k * e.DV) & 0xFFFF;
-                    c.Px[row + x] = (byte)(t[(uu >> 10) << 6 | (vv >> 10)] - s);
-                }
+                int k = (full ? x : x & ~1) + 4;
+                uint uu = (uint)(u + k * e.DU) & 0xFFFF, vv = (uint)(v + k * e.DV) & 0xFFFF;
+                c.Px[row + x] = (byte)(t[(uu >> 10) << 6 | (vv >> 10)] - shade);
+            }
+        }
+
+        /// <summary>
+        /// Row <paramref name="i"/> of floor table <paramref name="table"/> (floor_hm or floor_dl), also for the rows
+        /// beyond the window's edge (i below 0) that mouse look shows. S's tables follow table[i] = K / (h - i) to within
+        /// their rounding: the depth of a pinhole camera whose horizon is h rows from the edge (133, the walls' 128 plus
+        /// 5). This finds h from the table's two ends and goes on with the edge row times h / (h - i), so the first row
+        /// beyond the edge continues the last one drawn and the rows come nearer, row by row. A table that doesn't grow
+        /// towards the horizon keeps its edge row.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the rows beyond the window that mouse look shows; the original's tables end at the window's edge")]
+        public static short TableRow(short[] table, int i)
+        {
+            if (i >= 0) return table[i];
+            int edge = table[0], last = table[ViewTables.PlaneRows - 1];
+            if (last <= edge) return (short)edge;
+            double horizon = (ViewTables.PlaneRows - 1) * (double)last / (last - edge);
+            return (short)Math.Round(edge * horizon / (horizon - i));
+        }
+
+        /// <summary>
+        /// Mouse look's rows beyond the window (<see cref="ViewShift"/>) for <paramref name="s"/>, into
+        /// <paramref name="strip"/> (cleared first; 256 wide, at most 128 rows): the floor below the window's bottom edge
+        /// (<paramref name="below"/>; strip row r is window row 256 + r), else the ceiling or the sky above its top edge
+        /// (strip row r is window row r - strip height). Floor and ceiling go on with the plane rows of
+        /// <see cref="TableRow"/>, each pixel its own texel and with the shade of the row at the edge (the nearest
+        /// rows are the brightest the original draws). The sky colour fills the strip; a sky set's top row, without the
+        /// sun, moon and mountains, repeats up the strip.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the rows beyond the window that mouse look shows; the original never draws them")]
+        public static void DrawBeyond(Scene s, IndexedCanvas strip, bool below)
+        {
+            strip.Fill(IndexedCanvas.Clear);
+            if (below)
+            {
+                if (s.Floor != null) DrawPlaneBeyond(strip, s, s.Floor, ceiling: false);
+            }
+            else if (s.Header.Sky == ViewLayout.NoSky)
+            {
+                if (s.Ceiling != null) DrawPlaneBeyond(strip, s, s.Ceiling, ceiling: true);
+            }
+            else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
+                ViewSky.Fill(strip, s.Layout, s.Shade.Level);
+            else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
+            {
+                ViewSky.Draw(strip, s.Sky, Array.Empty<SkyObject>(), s.SkyPicture, s.Shade.Level, s.Facing, s.Layout.SunPicture);
+                for (int r = 1; r < strip.Height; r++) Array.Copy(strip.Px, 0, strip.Px, r * strip.Width, strip.Width);
+            }
+        }
+
+        static void DrawPlaneBeyond(IndexedCanvas strip, Scene s, IndexedImage texture, bool ceiling)
+        {
+            var (c1, c2, c3, c4) = PlaneSines(s.Tables, s.Facing);
+            int subRow = (s.PartyY & 0xFFFF) >> 8, subCol = (s.PartyX & 0xFFFF) >> 8;
+            int shade = ceiling ? s.Shade.CeilingRow(0) : s.Shade.FloorRow(0);
+            for (int r = 0; r < strip.Height; r++)
+            {
+                int i = ceiling ? r - strip.Height : -1 - r;
+                var e = RowOf(c1, c2, c3, c4, TableRow(s.Tables.FloorHm, i), TableRow(s.Tables.FloorDl, i));
+                DrawRow(strip, r, e, texture.Pixels, subRow, subCol, shade, full: true);
             }
         }
 

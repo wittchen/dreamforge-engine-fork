@@ -11,7 +11,9 @@ namespace DreamForge.World
     /// behind everything else. The eye then doesn't see the level's floor and ceiling meshes (layer
     /// <see cref="MapOnlyLayer"/>: only the view from above shows them); the view from above doesn't see the quad
     /// (<see cref="EyeOnlyLayer"/>). The picture is drawn again only when the party's spot within its cell, its
-    /// facing, the light or the level change.
+    /// facing, the light, the level or the side mouse look tilts to change. The texture is taller than the window by
+    /// <see cref="ViewShift.MaxRows"/> rows above and below: the rows a tilt shows beyond the window
+    /// (ViewBackdrop.DrawBeyond), drawn only on the side the view tilts to and otherwise transparent.
     /// </summary>
     public sealed class ViewBackdropView
     {
@@ -23,16 +25,19 @@ namespace DreamForge.World
         readonly GameObject quad;
         readonly Material material;
         readonly Texture2D texture;
-        readonly Color32[] pixels = new Color32[ViewBackdrop.Size * ViewBackdrop.Size];
+        /// <summary>Rows of the texture: the window and the rows beyond it on either side.</summary>
+        const int Rows = ViewBackdrop.Size + 2 * ViewShift.MaxRows;
+        readonly Color32[] pixels = new Color32[ViewBackdrop.Size * Rows];
         readonly ViewBackdrop.Scene scene = new ViewBackdrop.Scene();
         readonly IndexedCanvas canvas = new IndexedCanvas(ViewBackdrop.Size, ViewBackdrop.Size);   // drawn into again, no garbage per frame
+        readonly IndexedCanvas beyond = new IndexedCanvas(ViewBackdrop.Size, ViewShift.MaxRows);
         (int light, int dark) shaded = (-1, -1);
         Palette palette;
-        (int level, int subX, int subY, int facing, int light, int dark) drawn = (-1, 0, 0, 0, 0, 0);
+        (int level, int subX, int subY, int facing, int light, int dark, int tilt) drawn = (-1, 0, 0, 0, 0, 0, 0);
 
         public ViewBackdropView(Camera eye, Material baseMaterial)
         {
-            texture = new Texture2D(ViewBackdrop.Size, ViewBackdrop.Size, TextureFormat.RGBA32, mipChain: false, linear: false)
+            texture = new Texture2D(ViewBackdrop.Size, Rows, TextureFormat.RGBA32, mipChain: false, linear: false)
             {
                 name = "View backdrop", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
@@ -81,39 +86,62 @@ namespace DreamForge.World
         /// <summary>
         /// Draws the picture for the party at (<paramref name="x"/>, <paramref name="y"/>) in cells, facing
         /// <paramref name="facing"/> (the original's degrees), at <paramref name="light"/> and <paramref name="dark"/>,
-        /// when any of them changed; places the quad to fill the view at <paramref name="projection"/>.
+        /// with the rows beyond the window on the side mouse look tilts to (<paramref name="tilt"/>: 1 looking down,
+        /// -1 up, 0 level), when any of them changed; places the quad to fill the view at <paramref name="projection"/>.
         /// </summary>
         public void Refresh(int level, double x, double y, int facing, int light, int dark, int[] lightLevelScale,
-                            ViewProjection projection, Camera eye)
+                            ViewProjection projection, Camera eye, int tilt)
         {
             int px = (int)System.Math.Round(x * 65536), py = (int)System.Math.Round(y * 65536);
-            var now = (level, (px & 0xFFFF) >> 8, (py & 0xFFFF) >> 8, facing, light, dark);
+            var now = (level, (px & 0xFFFF) >> 8, (py & 0xFFFF) >> 8, facing, light, dark, tilt);
             if (now != drawn)
             {
+                int tiltDrawn = drawn.tilt;
                 drawn = now;
                 if (shaded != (light, dark)) { scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark); shaded = (light, dark); }
                 scene.PartyX = px;
                 scene.PartyY = py;
                 scene.Facing = facing;
                 ViewBackdrop.Draw(scene, canvas);
-                int n = ViewBackdrop.Size;
-                for (int row = 0; row < n; row++)
-                for (int col = 0; col < n; col++)
+                Copy(canvas, ViewShift.MaxRows);
+                if (tiltDrawn != 0 && tiltDrawn != tilt)
                 {
-                    short k = canvas.Px[row * n + col];
-                    int p = k * 3;
-                    // Texture rows run bottom up, the canvas top down.
-                    pixels[(n - 1 - row) * n + col] = k < 0 ? new Color32(0, 0, 0, 0)
-                        : new Color32(palette.Rgb[p], palette.Rgb[p + 1], palette.Rgb[p + 2], 255);
+                    beyond.Fill(IndexedCanvas.Clear);
+                    Copy(beyond, BeyondTop(tiltDrawn));
+                }
+                if (tilt != 0)
+                {
+                    ViewBackdrop.DrawBeyond(scene, beyond, below: tilt > 0);
+                    Copy(beyond, BeyondTop(tilt));
                 }
                 texture.SetPixels32(pixels);
                 texture.Apply(false);
             }
-            // Half the view at distance d is d / focal length across and down; close to the far plane, drawn first.
+            // Half the view at distance d is d / focal length across and down; close to the far plane, drawn first. The
+            // texture's rows beyond the window reach past the view.
             float d = eye.farClipPlane * 0.9f;
             quad.transform.localPosition = new Vector3(0, 0, d);
             quad.transform.localRotation = Quaternion.identity;
-            quad.transform.localScale = new Vector3(2f * d / (float)projection.FocalX, 2f * d / (float)projection.FocalY, 1f);
+            quad.transform.localScale = new Vector3(2f * d / (float)projection.FocalX,
+                                                    2f * d / (float)projection.FocalY * Rows / ViewBackdrop.Size, 1f);
+        }
+
+        /// <summary>The texture row (counted from the top) where the rows beyond the window on the side of <paramref name="tilt"/> begin.</summary>
+        static int BeyondTop(int tilt) => tilt > 0 ? ViewShift.MaxRows + ViewBackdrop.Size : 0;
+
+        /// <summary>Copies <paramref name="c"/> into the texture's pixels from row <paramref name="top"/> (counted from the top) down.</summary>
+        void Copy(IndexedCanvas c, int top)
+        {
+            int n = c.Width;
+            for (int row = 0; row < c.Height; row++)
+            for (int col = 0; col < n; col++)
+            {
+                short k = c.Px[row * n + col];
+                int p = k * 3;
+                // Texture rows run bottom up, the canvas top down.
+                pixels[(Rows - 1 - top - row) * n + col] = k < 0 ? new Color32(0, 0, 0, 0)
+                    : new Color32(palette.Rgb[p], palette.Rgb[p + 1], palette.Rgb[p + 2], 255);
+            }
         }
 
         public void SetVisible(bool on) { if (quad.activeSelf != on) quad.SetActive(on); }

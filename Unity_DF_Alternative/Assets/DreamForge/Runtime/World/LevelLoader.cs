@@ -326,8 +326,8 @@ namespace DreamForge.World
         /// Mouse look's tilt (FirstPersonController.Pitch) as a shift of the picture: the camera stays level, and the
         /// whole picture moves by ViewShift.Rows rows of the 256-row window (m12 smaller: the picture moves up, the view
         /// looks down). The floor and ceiling picture behind the view (ViewBackdropView) hangs on the eye and goes through
-        /// the same matrix, so it moves with the walls without code of its own. The rows it leaves at the top or bottom,
-        /// which the original never draws, show the eye's background colour; whether to fill them is open.
+        /// the same matrix, so it moves with the walls; the rows the original never draws, which the shift brings into
+        /// the view at the bottom or the top, it draws beyond the window (ViewBackdrop.DrawBeyond, from UpdateBackdrop).
         /// </summary>
         void ShiftPicture(Camera cam)
         {
@@ -840,7 +840,8 @@ namespace DreamForge.World
                 wallShade.On = true;
                 wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize);
             }
-            backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye);
+            backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye,
+                             System.Math.Sign(player.Pitch));
         }
 
         /// <summary>
