@@ -89,6 +89,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpriteFrames.StepIdle` | Placeholder | walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn |
 | `DreamForge.Simulation.SpriteFrames.ViewAngle` | Inferred | the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls) |
 | `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
+| `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.StrahdsPossession.StrahdControls` | Placeholder | the movement panel's top double arrow moves forward without the original's faster start (the engine has fixed speeds) |

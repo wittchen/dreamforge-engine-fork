@@ -159,7 +159,7 @@ namespace DreamForge.Launcher
             string help = noDataPath != null ? noDataPath + "\nPut data-path.txt there. Help: docs/data-setup.md"
                                              : $"where {DataPaths.FileName} lives.  Help: docs/data-setup.md";
             GUI.Label(new Rect(Left + 340, 1200, ListWidth - 340, 110), help, Colour(small, noDataPath != null ? WarningColour : Dim));
-            GUI.Label(new Rect(Left, 1320, ListWidth, 40), $"{GameProfile.GameOption} {GameProfile.All[0].Key} on the command line skips this list", Colour(small, Dim));
+            GUI.Label(new Rect(Left, 1320, ListWidth, 40), $"{GameProfile.GameOption} {GameProfile.Default.Key} on the command line skips this list", Colour(small, Dim));
 
             GUI.matrix = before;
         }

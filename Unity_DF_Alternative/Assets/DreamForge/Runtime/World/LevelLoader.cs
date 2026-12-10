@@ -27,7 +27,7 @@ namespace DreamForge.World
 
         [Header("Data")]
         [Tooltip("Game key in data-path.txt, one of GameProfile.All. The game chosen in the game list (or with \"-game <key>\" in a player build) replaces it.")]
-        [SerializeField] string game = GameProfile.All[0].Key;
+        [SerializeField] string game = GameProfile.Default.Key;
         [Tooltip("Level number in LEVELS.DAT.")]
         [SerializeField, Min(0), FormerlySerializedAs("level")] int levelNumber = 1;
         [Tooltip("Optional local folder that replaces data-path.txt. Leave empty in anything you commit.")]

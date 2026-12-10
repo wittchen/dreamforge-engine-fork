@@ -62,6 +62,13 @@ namespace DreamForge.Games
         public static IReadOnlyList<GameProfile> All =>
             all ??= new[] { StrahdsPossession.Profile, Menzoberranzan.Profile, StoneProphet.Profile };
 
+        /// <summary>
+        /// The game a new scene component starts with and the example on the game list's help line: Strahd, because it is
+        /// the only game whose levels play so far and the only one with a known title picture.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine program with a game list; the original starts each game with its own program")]
+        public static GameProfile Default => StrahdsPossession.Profile;
+
         /// <summary>The command-line option that picks the game in a player build: <c>-game strahd</c>.</summary>
         public const string GameOption = "-game";
 
