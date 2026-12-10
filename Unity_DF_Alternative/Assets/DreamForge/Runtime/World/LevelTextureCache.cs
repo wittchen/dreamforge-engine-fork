@@ -169,6 +169,7 @@ namespace DreamForge.World
         /// <summary>
         /// The entry drawn darker by 0 to WallShade.MostSteps steps: each palette index less the step, as the original
         /// subtracts the shade from the index (its palettes are ordered in ramps). Transparent texels stay transparent.
+        /// The entry is decoded once; only the palette changes per step.
         /// </summary>
         Texture2DArray ShadeSteps(int key)
         {
@@ -179,13 +180,16 @@ namespace DreamForge.World
                 name = $"RES4 entry {key} (shade steps)", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp,
                 anisoLevel = 0, hideFlags = HideFlags.DontSave,
             };
-            for (int step = 0; step <= DreamForge.Simulation.WallShade.MostSteps; step++)
+            Func<Palette, byte[]> rgbaOf;
+            if (IsMasked(key))
             {
-                var colours = Darker(step);
-                byte[] rgba = IsMasked(key) ? MaskedWallRgba(key, colours, warn: false)
-                                            : WallTexture.Decode(res, res.Entries[key], layout).Image.ToRgba(colours);
-                a.SetPixelData(BottomUp(rgba, size.x, size.y), 0, step);
+                var shape = MaskedWallShape(key, warn: false);
+                rgbaOf = colours => MaskedWallRgba(shape, colours);
             }
+            else
+                rgbaOf = WallTexture.Decode(res, res.Entries[key], layout).Image.ToRgba;
+            for (int step = 0; step <= DreamForge.Simulation.WallShade.MostSteps; step++)
+                a.SetPixelData(BottomUp(rgbaOf(Darker(step)), size.x, size.y), 0, step);
             a.Apply(false, makeNoLongerReadable: true);
             shadeSteps[key] = a;
             return a;
@@ -256,19 +260,28 @@ namespace DreamForge.World
         /// A column shape as a 64 x 192 wall image with alpha: the shape's canvas from its top-left corner,
         /// which shares the walls' 192-row space. Pixels outside the canvas are transparent.
         /// </summary>
-        byte[] MaskedWallRgba(int key) => MaskedWallRgba(key, palette, warn: true);
+        byte[] MaskedWallRgba(int key) => MaskedWallRgba(MaskedWallShape(key, warn: true), palette);
 
-        byte[] MaskedWallRgba(int key, Palette colours, bool warn)
+        /// <summary>The column shape of the masked wall <paramref name="key"/>, or null for an empty stub.</summary>
+        ColumnShape MaskedWallShape(int key, bool warn)
         {
             var e = res.Entries[key];
             var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
-            int w = WallTexture.WallWidth, h = layout.WallHeight;
-            var o = new byte[w * h * 4];
-            if (ColumnShape.IsStub(data)) { if (warn) Warnings.Add($"masked wall {key} is an empty stub"); return o; }
+            if (ColumnShape.IsStub(data)) { if (warn) Warnings.Add($"masked wall {key} is an empty stub"); return null; }
             var s = ColumnShape.Decode(data);
+            int w = WallTexture.WallWidth, h = layout.WallHeight;
             if (warn && (s.Width != w || s.Height != h))
                 Warnings.Add($"masked wall {key}: canvas {s.Width}x{s.Height}, drawn as {w}x{h} from the top-left");
+            return s;
+        }
+
+        /// <summary>A masked wall's shape on the wall canvas from the top-left (all transparent for a stub, null).</summary>
+        byte[] MaskedWallRgba(ColumnShape s, Palette colours)
+        {
+            int w = WallTexture.WallWidth, h = layout.WallHeight;
+            var o = new byte[w * h * 4];
+            if (s == null) return o;
             byte[] src = s.ToRgba(colours);
             for (int y = 0; y < Math.Min(h, s.Height); y++)
                 Buffer.BlockCopy(src, y * s.Width * 4, o, y * w * 4, Math.Min(w, s.Width) * 4);

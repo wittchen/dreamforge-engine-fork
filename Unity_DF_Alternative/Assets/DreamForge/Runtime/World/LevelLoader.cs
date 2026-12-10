@@ -764,17 +764,8 @@ namespace DreamForge.World
             return true;
         }
 
-        /// <summary>
-        /// How the eye shades the wall texture <paramref name="key"/> (LevelTextureCache.WallShading): with the picture
-        /// behind the view on and the game's ViewLayout.ShadeWalls, the RES4 entries below the floor and ceiling
-        /// textures by distance (0) or always with the nearest shade (1, WallShade.Unshaded); otherwise not (-1).
-        /// </summary>
-        int WallShadeMode(int key)
-        {
-            var v = Profile.View;
-            if (!v.ShadeWalls || !backdropOn || backdropTextureBase < 0 || key >= backdropTextureBase) return -1;
-            return WallShade.Unshaded(v, key) ? 1 : 0;
-        }
+        /// <summary>How the eye shades the wall texture <paramref name="key"/> (LevelTextureCache.WallShading): WallShade.Mode.</summary>
+        int WallShadeMode(int key) => WallShade.Mode(Profile.View, backdropOn, backdropTextureBase, key);
 
         /// <summary>A sky picture (cloud tile, sun, moon, mountain) from the sky pictures' file, or empty.</summary>
         Picture SkyPicture(int entry)
@@ -829,8 +820,7 @@ namespace DreamForge.World
             var h = parsedLevel.Header;
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
             var party = GetComponent<PartyPanel>();
-            int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
-            if (time < 0) time = Profile.View.TimeWithoutSave;
+            int time = RowShade.TimeOfDay(Profile.View, party != null ? party.Save : null);
             if (backdropChanged)
             {
                 var sets = init != null ? init.SkySets : Array.Empty<SkySet>();

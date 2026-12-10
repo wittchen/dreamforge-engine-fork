@@ -115,6 +115,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.ViewBackdrop.Draw` | Placeholder | every row of floor and ceiling is drawn; the original stops at the frame's depth limit (g_plane_row_count), and the 3D walls cover those rows here |
 | `DreamForge.Simulation.ViewShift` | Addition | mouse look tilts by shifting the picture; the original's view never tilts |
 | `DreamForge.Simulation.ViewSky.Draw` | Placeholder | the original then reseeds the game's random generator from the tick count; the sky keeps its own generator until the game's is ported |
+| `DreamForge.Simulation.WallShade` | Placeholder | sprites and decals are not shaded yet; the original shades decals by the row shade (floor.c quad_span) and sprites by distance |
+| `DreamForge.Simulation.WallShade.Pair` | Placeholder | odd columns swap the pair; the original swaps by the first column of a run of up to seven columns drawn with that column's size |
 | `DreamForge.Simulation.WallShade.Top` | Inferred | the original sizes up to the shade table's end are drawn by scalers compiled into SINTAB; they are taken to alternate from the column's top row as scale_direct does |
 | `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |

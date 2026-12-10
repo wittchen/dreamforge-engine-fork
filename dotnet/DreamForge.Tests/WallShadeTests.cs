@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using DreamForge.Games;
 using DreamForge.Simulation;
 using NUnit.Framework;
 
@@ -40,6 +41,20 @@ namespace DreamForge.Tests
             s.Walls[13] = 0x0001;
             Assert.That(WallShade.Pair(s, 12, 1, false, false), Is.EqualTo(0x0100), "0x300 - 0x101 = 0x1FF: the low byte is below 0, the borrow stays");
             Assert.That(WallShade.Pair(s, 13, 2, false, false), Is.EqualTo(0), "0x001 - 0x202 = 0xFDFF: both bytes below 0");
+        }
+
+        [Test]
+        public void OnlyAGameThatShadesWallsShadesThemAndAGameWithoutAViewIsLeftAlone()
+        {
+            var strahd = StrahdsPossession.Profile.View;
+            const int textureBase = 0x300;
+            Assert.That(WallShade.Mode(strahd, true, textureBase, 0x10), Is.EqualTo(0), "a wall: by its size");
+            Assert.That(WallShade.Mode(strahd, true, textureBase, 0x242), Is.EqualTo(1), "0x242: the nearest shade");
+            Assert.That(WallShade.Mode(strahd, true, textureBase, textureBase), Is.EqualTo(-1), "floor and ceiling textures: not shaded");
+            Assert.That(WallShade.Mode(strahd, false, textureBase, 0x10), Is.EqualTo(-1), "no picture behind the view");
+            Assert.That(WallShade.Mode(strahd, true, -1, 0x10), Is.EqualTo(-1), "no texture base");
+            foreach (var game in new[] { Menzoberranzan.Profile, StoneProphet.Profile })
+                Assert.That(WallShade.Mode(game.View, true, textureBase, 0x10), Is.EqualTo(-1), $"{game.Key}: no view layout, no shade");
         }
 
         [Test]

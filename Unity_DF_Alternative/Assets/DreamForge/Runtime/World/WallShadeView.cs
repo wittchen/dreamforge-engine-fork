@@ -9,14 +9,15 @@ namespace DreamForge.World
     /// <summary>
     /// The original's distance shading of walls (S): the shade pairs of WallShade.Table as a texture the wall shader reads
     /// (shader keyword _WALLSHADE_ON, LevelTextureCache.WallShading), and per camera the values it needs: only the eye
-    /// shades (the view from above shows the walls as they are), the eye's view direction, the 3D window in its target's
-    /// pixels (the original's 256 x 256 pixel grid for the dithering) and the projection's wall scale.
+    /// shades (the view from above shows the walls as they are), the eye's view direction, its focal lengths (the
+    /// original's 256 x 256 pixel grid for the dithering, from view space, so mouse look's shift of the picture moves the
+    /// grid with the walls) and the projection's wall scale.
     /// </summary>
     public sealed class WallShadeView
     {
         static readonly int TableId = Shader.PropertyToID("_DFWallShadeTable");
         static readonly int ParamsId = Shader.PropertyToID("_DFWallShadeParams");
-        static readonly int WindowId = Shader.PropertyToID("_DFWallShadeWindow");
+        static readonly int FocalId = Shader.PropertyToID("_DFWallShadeFocal");
         static readonly int ForwardId = Shader.PropertyToID("_DFWallShadeForward");
 
         readonly Camera eye;
@@ -58,9 +59,8 @@ namespace DreamForge.World
             bool shade = On && cam == eye && eye != null;
             Shader.SetGlobalVector(ParamsId, new Vector4(shade ? 1f : 0f, tables.WallScale, ViewTables.OneCell * cellsPerUnit, tables.ShadeMax + 3));
             if (!shade) return;
-            var r = cam.pixelRect;
-            float targetHeight = cam.targetTexture != null ? cam.targetTexture.height : Screen.height;
-            Shader.SetGlobalVector(WindowId, new Vector4(r.x, targetHeight - r.yMax, r.width, r.height));
+            var m = cam.projectionMatrix;   // LevelLoader.ShiftPicture changes only m12; the focal lengths stay the original's
+            Shader.SetGlobalVector(FocalId, new Vector4(m.m00, m.m11, 0f, 0f));
             Vector3 f = cam.transform.forward;
             f.y = 0;
             f = f.sqrMagnitude > 1e-8f ? f.normalized : Vector3.forward;

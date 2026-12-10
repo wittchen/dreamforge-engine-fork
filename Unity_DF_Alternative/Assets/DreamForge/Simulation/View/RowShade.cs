@@ -116,6 +116,13 @@ namespace DreamForge.Simulation
         public static (int light, int dark) LightWithoutBoosts(ViewLayout v, LevelHeader header, int level, int timeOfDay) =>
             LightOf(v, header, level, timeOfDay, keptBoost: 0, partyLight: 0);
 
+        /// <summary>
+        /// The time of day (16.16 hours) the view takes: the save's when it has one (also a negative one, hour 0xFFFF),
+        /// else <see cref="ViewLayout.TimeWithoutSave"/>.
+        /// </summary>
+        public static int TimeOfDay(ViewLayout v, SaveGame save) =>
+            save != null && save.HasTimeOfDay ? save.TimeOfDay : v.TimeWithoutSave;
+
         /// <summary>The hour of a 16.16 time of day: its high word, 0xFFFF counted as 23, modulo 24 (sky_hourly_update).</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
         public static int HourOf(int timeOfDay)

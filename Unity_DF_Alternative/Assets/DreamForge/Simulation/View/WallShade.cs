@@ -12,6 +12,7 @@ namespace DreamForge.Simulation
     /// shade table (<see cref="RowShade.Walls"/>); the steps alternate from row to row, and odd columns swap them. A step
     /// is subtracted from the palette index.
     /// </summary>
+    [NotOriginal(NotOriginalKind.Placeholder, "sprites and decals are not shaded yet; the original shades decals by the row shade (floor.c quad_span) and sprites by distance")]
     public static class WallShade
     {
         /// <summary>The nearest depth a wall column is sized for (16.16 cells): nearer hits count as this.</summary>
@@ -43,6 +44,7 @@ namespace DreamForge.Simulation
         /// The pair is capped at 0x808 as one 16-bit number.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "draw_run")]
+        [NotOriginal(NotOriginalKind.Placeholder, "odd columns swap the pair; the original swaps by the first column of a run of up to seven columns drawn with that column's size")]
         public static int Pair(RowShade s, int size, int shadeClass, bool oddColumn, bool unshadedTexture)
         {
             if (s == null) throw new ArgumentNullException(nameof(s));
@@ -66,6 +68,19 @@ namespace DreamForge.Simulation
         /// <summary>True when <paramref name="texture"/> (RES4 entry) is drawn with entry 0 of the table whatever its size.</summary>
         public static bool Unshaded(ViewLayout v, int texture) =>
             v != null && texture >= v.UnshadedWallFirst && texture <= v.UnshadedWallLast;
+
+        /// <summary>
+        /// How the eye shades the wall texture <paramref name="texture"/> (RES4 entry): by its drawn size (0) or always
+        /// with the nearest shade (1, <see cref="Unshaded"/>) when the game shades walls (<see cref="ViewLayout.ShadeWalls"/>),
+        /// the picture behind the view is shown and the texture lies below <paramref name="textureBase"/> (the floor and
+        /// ceiling textures, which the picture behind draws); otherwise not at all (-1). A game without a view layout
+        /// (null) keeps the engine's view of M, unshaded.
+        /// </summary>
+        public static int Mode(ViewLayout v, bool pictureBehind, int textureBase, int texture)
+        {
+            if (v == null || !v.ShadeWalls || !pictureBehind || textureBase < 0 || texture >= textureBase) return -1;
+            return Unshaded(v, texture) ? 1 : 0;
+        }
 
         /// <summary>
         /// The first window row of a wall column of <paramref name="size"/> rows, 0 when it is cut at the top: the row

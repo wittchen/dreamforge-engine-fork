@@ -4,8 +4,9 @@
 // With _ALPHATEST_ON (masked walls: column shapes used as faces) pixels with alpha < 0.5 are cut out.
 // _ColorMask 0 draws depth only (LevelTextureCache.DepthOnly); _ZWrite 0 for the picture behind the level (ViewBackdropView).
 // With _WALLSHADE_ON (S's walls) the eye camera draws the original's distance shade: the wall's drawn size at its depth
-// picks a pair of shade steps (WallShadeView, Simulation.WallShade), dithered on the original's 256 x 256 pixel grid, and
-// the step picks a slice of _ShadeTex (the texture darkened by that many palette indices, LevelTextureCache).
+// picks a pair of shade steps (WallShadeView, Simulation.WallShade), dithered on the original's 256 x 256 pixel grid of its
+// unshifted picture (taken from view space), and the step picks a slice of _ShadeTex (the texture darkened by that many
+// palette indices, LevelTextureCache).
 Shader "DreamForge/LevelUnlit"
 {
     Properties
@@ -79,15 +80,17 @@ Shader "DreamForge/LevelUnlit"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma shader_feature_local _ALPHATEST_ON
-            #pragma shader_feature_local _WALLSHADE_ON
+            // multi_compile: the materials switch these on at run time (LevelTextureCache, ViewBackdropView), so no material in
+            // the build asks for the variants; shader_feature would leave them out of a player build.
+            #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _WALLSHADE_ON
 
             #if defined(_WALLSHADE_ON)
             TEXTURE2D_ARRAY(_ShadeTex);
             SAMPLER(sampler_ShadeTex);
             TEXTURE2D(_DFWallShadeTable);   // per size, then larger sizes, then unshaded textures: even lo, hi, odd lo, hi
             float4 _DFWallShadeParams;      // on (eye camera), wall scale (view_param_a), 16.16 cells per unit, table entries
-            float4 _DFWallShadeWindow;      // the eye's viewport in its target's pixels: left, top, width, height
+            float4 _DFWallShadeFocal;       // the eye's focal lengths (projection m00, m11) before mouse look shifts the picture
             float4 _DFWallShadeForward;     // the eye's view direction on the ground (xz)
 
             // Simulation.WallShade.Size, Pair (through the table) and Top: the step of this pixel.
@@ -99,7 +102,10 @@ Shader "DreamForge/LevelUnlit"
                 int size = (height & 0xFFF8) >> 1;
                 int entries = (int)_DFWallShadeParams.w;
                 int entry = _ShadeFixed > 0.5 ? entries - 1 : min(size, entries - 2);
-                float2 p = (input.positionCS.xy - _DFWallShadeWindow.xy) * 256.0 / _DFWallShadeWindow.zw;
+                // Column and row of the original's unshifted picture, from the eye's view space: mouse look's shift, the
+                // render target's orientation and the viewport don't move the grid against the walls.
+                float3 v = TransformWorldToView(input.positionWS);
+                float2 p = float2(128.0 + 128.0 * _DFWallShadeFocal.x * v.x / -v.z, 128.0 - 128.0 * _DFWallShadeFocal.y * v.y / -v.z);
                 int column = (int)floor(p.x), row = (int)floor(p.y);
                 float4 pairs = LOAD_TEXTURE2D(_DFWallShadeTable, int2(entry, 0)) * 255.0;
                 float2 pair = (column & 1) != 0 ? pairs.zw : pairs.xy;
@@ -141,7 +147,7 @@ Shader "DreamForge/LevelUnlit"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
-            #pragma shader_feature_local _ALPHATEST_ON
+            #pragma multi_compile_local _ _ALPHATEST_ON
             half Frag(Varyings input) : SV_Target { Sample(input); return 0; }
             ENDHLSL
         }
