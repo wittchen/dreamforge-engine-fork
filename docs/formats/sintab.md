@@ -50,6 +50,31 @@ The original draws floor and ceiling before the walls, row by row into its 256 �
 - a = ((`shade_max` + 2 − i) · (L + 1) + (`shade_max` + 1) / 2) / (`shade_max` + 1), then a · 5 / `g_light_level_scale[L]` (rounded; 9, 9, 8, 7, 7, 6, 6, 6, 5, 5, 5 in S), at most 9.
 - Extra darkness: beyond size `tile_count` − d · (`tile_count` / (9 − d)) the step falls linearly by up to 8 towards `shade_max`, not below 0.
 - Walls take a pair of steps per size for dithering; floor and ceiling take one per row, at most 8: sizes 0x46–0xC5 fill row bytes 0x80–0xFF, sizes 0x32–0xB1 bytes 0x7F down to 0. The floor reads bytes 1 to 128 from its edge to the horizon, the ceiling bytes 255 down to 128.
-- **Light level.** A level without a sky (sky byte 0xFF) sets its own light level and boost when entered (`src/game/level/load.c` `level_enter`; in S 10 and 3 on 21 levels); a level with a sky takes the darkness of the hour (`g_hour_darkness`, sky.c), the hour being the high word of the save's time of day (formats/saves.md). The engine takes the hour from the save once (without a save 14:00, the quick start's) and leaves the boost and the party's light at 0 on levels with a sky.
+- **Light level.** A level without a sky (sky byte 0xFF) sets its own light level and boost when entered (`src/game/level/load.c` `level_enter`; in S 10 and 3 on 21 levels); a level with a sky takes the darkness of the hour (`g_hour_darkness`, sky.c), the hour being the high word of the save's time of day (formats/saves.md). The engine takes the hour from the save once (without a save the profile's `ViewLayout.TimeWithoutSave`, in S 14:00, the quick start's) and leaves the boost and the party's light at 0 on levels with a sky.
 
 `dotnet/DreamForge.Tests/ViewBackdropTests.cs` checks the shading and the rows on worked examples and draws S's levels.
+
+### Walls
+
+`draw_run` (revenloft-re `src/engine/view/raycast.c`) shades each wall column by its drawn size; the engine ports it as `Simulation.WallShade` and draws it in the wall shader (`WallShadeView`, `LevelUnlit.shader` with `_WALLSHADE_ON`).
+
+- **Size.** A wall at depth D (16.16 cells along the view, at least 0x1680) is `view_param_a / (D >> 8)` tall (16 bits); the size is that rounded down to whole 8ths and halved, the rows drawn (348 at one cell).
+- **Pair.** Sizes up to `shade_max` take their pair from the table, larger ones the last pair. The cell's shade class (map word bits 14–15) is subtracted from both bytes as one 16-bit number (a byte below 0 becomes 0; a borrow from the low byte stays in the high byte); S's 27,602 wall cells all have class 0. Odd columns swap the bytes; the pair is then capped at 0x808 as one number (0x709 keeps its 9). The textures `RES4` 0x242–0x24D take entry 0 of the table, unswapped.
+- **Rows.** The low byte shades the column's first row, the high byte the next, alternating; the first row is (256 − size) / 2 + size / 8, or 0 when the column is cut at the top (`scale_direct`).
+- **Engine.** `LevelTextureCache` keeps every wall texture also darkened by 0 to 9 palette indices (a texture array); the shader takes the depth of the pixel along the eye's view, the column and row on the original's 256 × 256 grid of the eye's viewport, and picks the step from the table `WallShade.Table`. Only the eye shades; HD overrides are not shaded.
+- **Not like the original:** the original swaps the bytes by the first column of a run of equal columns (4 pixels a byte column) and draws the smaller sizes with scalers compiled into `SINTAB`, which are taken to alternate the rows the same way; the engine swaps by each column. Sprites and decals are not shaded yet (decals take the row shade, `floor.c` `quad_span`).
+
+`dotnet/DreamForge.Tests/WallShadeTests.cs` checks size, pair, cap, borrow and first row on worked examples.
+
+## Sky
+
+On a level with a sky (sky byte not 0xFF) the original draws the window's upper half before the floor (revenloft-re `src/engine/view/frame.c` `view_render_scene`, `sky.c` `view_draw_sky`, `sky_hourly_update`). The engine ports it as `Simulation.ViewSky`, into the same picture as floor and ceiling.
+
+- **Sky colour.** A level whose ceiling byte (header 0x298) is 0x2C fills the upper half with the sky colour of its light level, `g_sky_fill_by_light` (0x2B bright … 0x24 dark). 9 of S's 11 levels with a sky do this.
+- **Clouds.** Otherwise the level's sky set (formats/types.md, "Sky sets") is drawn: 32 cloud tiles of 8 × 128 pixels side by side, each a random one of 7 variants from the set's tile base, the game's random generator (the Watcom C `rand`, `Core.OriginalRandom`) seeded with the facing, so the band changes only when the party turns. At light 9 the tiles come from base + 8, at 10 from base + 16, shaded by 8; below that from the base, shaded by the light level.
+- **Objects.** Then the set's objects up to the first with picture 0: an object of width w at compass angle a stands at screen column 0xA0 − ((a − facing) · 128 + 18) / 36 − w / 2 (C division, towards zero), tried again with a ± 360 when it is off the window, its top at its row, clipped to the upper half. Shaded by the light level (at most 8); object 0 by half that if it is the sun, not at all if it is the moon.
+- **Sun and moon.** Each hour object 0 becomes the sun (picture 0x18) while the hour's darkness is below 10, else the next of 8 night pictures (the first night's is 0), at the hour's angle and row (`g_hour_sun_angle`, `g_hour_sun_row`). At 14:00 the sun's row is −70, above the window.
+- The screen has the window at column 0x20, row 4; the engine's picture is the window's 256 × 256 pixels.
+- **Not ported:** after the clouds the original reseeds the game's random generator from the tick count; the engine's sky keeps its own generator until the game's is ported.
+
+`dotnet/DreamForge.Tests/ViewSkyTests.cs` checks the generator, the placement and the shading on made-up pictures and reads S's sets. The quick-start picture's sky matches the DOSBox screenshot on 90 % of the top 60 rows (the rows below are mostly behind trees in the screenshot).

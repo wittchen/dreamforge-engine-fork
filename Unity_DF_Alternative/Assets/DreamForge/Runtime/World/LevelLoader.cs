@@ -22,7 +22,10 @@ namespace DreamForge.World
     /// </summary>
     public sealed class LevelLoader : MonoBehaviour
     {
-        /// <summary>COLORS palette for 3D art in M (docs/formats/images.md).</summary>
+        /// <summary>
+        /// COLORS palette for 3D art in M (docs/formats/images.md), and in a game without a palette set per level. A game
+        /// whose play screen has one (S) uses the level's set for the 3D view too, as the original's one VGA palette does.
+        /// </summary>
         const int Palette3D = 0;
 
         [Header("Data")]
@@ -281,7 +284,8 @@ namespace DreamForge.World
         [Tooltip("Vertical field of view in degrees, used only when Original Projection is off. NOT FROM DATA.")]
         [SerializeField, Range(30f, 100f)] float verticalFov = 60f;
         [Tooltip("On: the original's projection over the 3D view whatever its shape on screen: from SINTAB where the " +
-                 "profile says so (S), else View Angle across and down (M, OBSERVED). Off: an ordinary camera with Vertical Fov.")]
+                 "profile says so (S), else View Angle across and down (M, OBSERVED). Off: an ordinary camera with Vertical Fov, " +
+                 "and floor and ceiling as flat 3D faces instead of the picture behind the view.")]
         [SerializeField] bool originalProjection = true;
         [Tooltip("View angle across and down the 3D view, in degrees (Original Projection), for a game whose profile has " +
                  "no view from SINTAB (M). OBSERVED: about 82. S takes its angles from SINTAB.")]
@@ -362,6 +366,9 @@ namespace DreamForge.World
         [NonSerialized] LevelsFile levelsFile;
         [NonSerialized] ResFile res4;
         [NonSerialized] Palette palette;
+        [NonSerialized] ColorsFile colors;
+        /// <summary>The COLORS palette the textures are converted with now (<see cref="UsePaletteSet"/>).</summary>
+        int paletteSet = Palette3D;
         [NonSerialized] GameInit init;
         [NonSerialized] ViewTables viewTables;
         [NonSerialized] int backdropTextureBase = int.MinValue;
@@ -370,6 +377,9 @@ namespace DreamForge.World
         bool backdropOn;
         IndexedImage backdropFloor, backdropCeiling;
         bool backdropChanged;
+        [NonSerialized] ResFile res8;
+        WallShadeView wallShade;
+        readonly Dictionary<int, Picture> skyPictures = new Dictionary<int, Picture>();
         [NonSerialized] ResFile res3;
         [NonSerialized] ItemTypes itemTypes;
         [NonSerialized] NpcTypes npcTypes;
@@ -402,7 +412,7 @@ namespace DreamForge.World
         FirstPersonController player;
         Camera topDown;
         float builtCell, builtRow;
-        bool builtTint, builtTextured;
+        bool builtTint, builtTextured, builtProjection;
 
         /// <summary>For diagnostics (FacePixelCheck): the level and how it was built.</summary>
         public Level ParsedLevel => parsedLevel;
@@ -539,6 +549,7 @@ namespace DreamForge.World
 
             parsedLevel = next;
             currentLevel = number;
+            UsePaletteSet(PlayScreen.PaletteSet(Profile.Screen, number));
             levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init, Profile.Textures) : null;
             var ignored = new List<string>();
             doorCells = LevelPlay.DoorCells(parsedLevel, ignored);
@@ -589,9 +600,10 @@ namespace DreamForge.World
                 else
                 {
                     res4 = ResFile.Open(resPath);
-                    var colors = ColorsFile.Open(colorsPath);
+                    colors = ColorsFile.Open(colorsPath);
                     foreach (var w in colors.Warnings) Debug.LogWarning($"[WALK] COLORS: {w}");
-                    palette = colors.Get(Palette3D);
+                    paletteSet = Palette3D;
+                    palette = colors.Get(paletteSet);
                     init = GameInit.Open(initPath, Profile.Init);
                     foreach (var w in init.Warnings) Debug.LogWarning($"[WALK] INIT: {w}");
                 }
@@ -601,6 +613,7 @@ namespace DreamForge.World
                 Debug.LogWarning($"[WALK] no textures, using debug colours: {ex.GetType().Name}: {ex.Message}");
                 res4 = null;
                 palette = null;
+                colors = null;
                 init = null;
             }
             LoadViewTables();
@@ -624,12 +637,33 @@ namespace DreamForge.World
                 itemTypes = null;
                 npcTypes = null;
             }
-            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
             hdFolder = DataPaths.HdFolder(game, localFolderOverride);
+            CreateTextureCaches();
+        }
+
+        /// <summary>The wall and sprite texture caches for the present palette (RES4 and RES3, with their HD folders).</summary>
+        void CreateTextureCaches()
+        {
+            textureCache?.Dispose();
+            spriteCache?.Dispose();
+            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode };
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
+        }
+
+        /// <summary>
+        /// Converts the 3D art with COLORS palette <paramref name="set"/> from now on (the level's palette set, revenloft-re
+        /// src/game/level/levelenv.c): new texture caches when it changes; the next Build uses them.
+        /// </summary>
+        void UsePaletteSet(int set)
+        {
+            if (colors == null || set == paletteSet) return;
+            if (set < 0 || set >= colors.Count) { Debug.LogWarning($"[WALK] palette set {set} not in COLORS ({colors.Count}); keeping {paletteSet}"); return; }
+            paletteSet = set;
+            palette = colors.Get(set);
+            CreateTextureCaches();
         }
 
         /// <summary>SINTAB, where the profile takes the view from it (S). Without it the view falls back to View Angle.</summary>
@@ -666,7 +700,7 @@ namespace DreamForge.World
                 ConfigurePlayer();
             ApplyProjection();
             if (!Mathf.Approximately(cellSize, builtCell) || !Mathf.Approximately(rowHeight, builtRow) ||
-                tintVanishingWalls != builtTint || textured != builtTextured)
+                tintVanishingWalls != builtTint || textured != builtTextured || originalProjection != builtProjection)
                 Rebuild();
             if (wallsChanged) RebuildWalls();
 
@@ -682,6 +716,22 @@ namespace DreamForge.World
         {
             if (parsedLevel == null || root == null) return;
             UpdateBackdrop();
+            MoveDecalsTowardsCamera();
+        }
+
+        /// <summary>
+        /// The decals as the original projects them (DecalRule.TowardsCamera, revenloft-re src/engine/view/vmath.c
+        /// view_project_point: every depth less 1/8 cell): the whole part moves towards the camera along its level view,
+        /// as the sprites do (SpriteViews).
+        /// </summary>
+        void MoveDecalsTowardsCamera()
+        {
+            float towards = parsedLevel.Layout.Decals != null ? parsedLevel.Layout.Decals.TowardsCamera : 0f;
+            if (decalPart == null || player == null || towards == 0f) return;
+            Vector3 f = player.Eye.transform.forward;
+            f.y = 0;
+            if (f.sqrMagnitude < 1e-8f) return;
+            decalPart.transform.position = root.transform.position - f.normalized * (towards * cellSize);
         }
 
         /// <summary>
@@ -704,7 +754,40 @@ namespace DreamForge.World
                 backdropTextureBase = initPath != null ? Decals.TextureBase(System.IO.File.ReadAllBytes(initPath), view.TextureBaseInitEntry) : -1;
                 if (backdropTextureBase < 0) Debug.LogWarning($"[WALK] no picture behind the view: INIT entry {view.TextureBaseInitEntry} not readable {error}");
             }
-            return backdropTextureBase >= 0;
+            if (backdropTextureBase < 0) return false;
+            if (res8 == null && view.SkyPictures != null)
+            {
+                string path = DataPaths.Resolve(game, view.SkyPictures, localFolderOverride, out string error);
+                if (path != null) res8 = ResFile.Open(path);
+                else Debug.LogWarning($"[WALK] no sky pictures: {error}");
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// How the eye shades the wall texture <paramref name="key"/> (LevelTextureCache.WallShading): with the picture
+        /// behind the view on and the game's ViewLayout.ShadeWalls, the RES4 entries below the floor and ceiling
+        /// textures by distance (0) or always with the nearest shade (1, WallShade.Unshaded); otherwise not (-1).
+        /// </summary>
+        int WallShadeMode(int key)
+        {
+            var v = Profile.View;
+            if (!v.ShadeWalls || !backdropOn || backdropTextureBase < 0 || key >= backdropTextureBase) return -1;
+            return WallShade.Unshaded(v, key) ? 1 : 0;
+        }
+
+        /// <summary>A sky picture (cloud tile, sun, moon, mountain) from the sky pictures' file, or empty.</summary>
+        Picture SkyPicture(int entry)
+        {
+            if (skyPictures.TryGetValue(entry, out var p)) return p;
+            p = default;
+            if (res8 != null && entry >= 0 && entry < res8.Entries.Count)
+            {
+                try { p = Picture.Of(SpriteSheet.Decode(res8.ReadEntry(res8.Entries[entry])), 0, Profile.View.SkyPictures, entry); }
+                catch (Exception ex) { Debug.LogWarning($"[WALK] sky picture {entry}: {ex.Message}"); }
+            }
+            skyPictures[entry] = p;
+            return p;
         }
 
         /// <summary>RES4 entry texture base + <paramref name="number"/> as a palette picture, or null when it isn't a tile.</summary>
@@ -739,14 +822,20 @@ namespace DreamForge.World
             if (!backdropOn || !OriginalView.HasValue)
             {
                 backdrop?.SetVisible(false);
+                if (wallShade != null) wallShade.On = false;
                 if (mapOnly >= 0) eye.cullingMask |= 1 << mapOnly;
                 return;
             }
             var h = parsedLevel.Header;
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
+            var party = GetComponent<PartyPanel>();
+            int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
+            if (time < 0) time = Profile.View.TimeWithoutSave;
             if (backdropChanged)
             {
-                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette);
+                var sets = init != null ? init.SkySets : Array.Empty<SkySet>();
+                var sky = h.Sky < sets.Length && res8 != null ? sets[h.Sky] : null;
+                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette, Profile.View, sky, SkyPicture, RowShade.HourOf(time));
                 backdropChanged = false;
             }
             eye.cullingMask &= ~(1 << mapOnly);
@@ -754,10 +843,13 @@ namespace DreamForge.World
             backdrop.SetVisible(true);
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
-            var party = GetComponent<PartyPanel>();
-            int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
-            var (light, dark) = RowShade.LightOf(Profile.View, h, currentLevel, time >= 0 ? time : RowShade.TimeWithoutSave,
-                                                 keptBoost: 0, partyLight: 0);
+            var (light, dark) = RowShade.LightWithoutBoosts(Profile.View, h, currentLevel, time);
+            if (Profile.View.ShadeWalls)
+            {
+                if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); }
+                wallShade.On = true;
+                wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize);
+            }
             backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye);
         }
 
@@ -788,6 +880,7 @@ namespace DreamForge.World
             spriteCache?.Dispose();
             if (spriteQuad != null) Destroy(spriteQuad);
             backdrop?.Destroy();
+            wallShade?.Destroy();
         }
 
         // ---- geometry ----
@@ -809,7 +902,8 @@ namespace DreamForge.World
                 FloorColour = PaletteColour(parsedLevel.Header.FloorColour),
                 CeilingColour = PaletteColour(parsedLevel.Header.CeilingColour),
             };
-            backdropOn = BackdropAvailable() && BackdropTiles(parsedLevel.Header);
+            // The picture behind fits only the original projection; without it floor and ceiling are 3D faces.
+            backdropOn = originalProjection && BackdropAvailable() && BackdropTiles(parsedLevel.Header);
             backdropChanged = true;
             settings.CeilingBehind = backdropOn && !LevelTextures.HasSky(parsedLevel.Header);
             meshes = LevelGeometryBuilder.Build(parsedLevel, settings, textured ? levelTextures : null, doorCells);
@@ -817,6 +911,7 @@ namespace DreamForge.World
             builtRow = rowHeight;
             builtTint = tintVanishingWalls;
             builtTextured = textured;
+            builtProjection = originalProjection;
 
             root = new GameObject($"Level {currentLevel} (generated)");
             root.transform.SetParent(transform, false);
@@ -1231,6 +1326,7 @@ namespace DreamForge.World
         int decalTextureBase = int.MinValue;
         /// <summary>Floor and ceiling pictures drawn in the current level (S; none in M, P).</summary>
         public int DecalCount { get; private set; }
+        GameObject decalPart;
 
         /// <summary>
         /// Floor and ceiling pictures of the level layout's decal rule (Simulation.Decals), textured mode only. The mesh
@@ -1251,7 +1347,7 @@ namespace DreamForge.World
             var decals = Decals.Find(play.CellRecords, rule, decalTextureBase);
             var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals);
             doorMeshes.Add(part.Mesh);
-            Part("Decals", part, collide: false);
+            decalPart = Part("Decals", part, collide: false);
             DecalCount = decals.Count;
         }
 
@@ -1281,7 +1377,8 @@ namespace DreamForge.World
             float reach = player != null ? player.Eye.farClipPlane : DefaultFarClip;
             var horizon = LevelGeometryBuilder.BuildHorizon(parsedLevel, settings, levelTextures, reach);
             doorMeshes.Add(horizon.Mesh);
-            Part("Horizon", horizon, collide: false);
+            var horizonPart = Part("Horizon", horizon, collide: false);
+            if (backdropOn) horizonPart.layer = ViewBackdropView.MapOnlyLayer;   // the picture behind draws floor and sky to the horizon
             var blockers = LevelGeometryBuilder.BuildEmptyFaceBlockers(parsedLevel, settings, levelTextures, faces);
             doorMeshes.Add(blockers.Mesh);
             var go = new GameObject("EmptyFaceBlockers");
@@ -1643,8 +1740,13 @@ namespace DreamForge.World
             var eye = player.Eye.transform;
             string wall = null;
             float behind = -eye.localPosition.z;   // the reach counts from the party, not from an eye behind it
-            if (Physics.Raycast(eye.position, eye.forward, out var hit, cellSize * 1.25f + behind) && Mathf.Abs(hit.normal.y) <= 0.5f)
+            // The eye behind the party sees the player's own capsule first: skip it, as HandTarget does.
+            var hits = Physics.RaycastAll(eye.position, eye.forward, cellSize * 1.25f + behind)
+                              .Where(h => h.collider.GetComponentInParent<FirstPersonController>() == null)
+                              .OrderBy(h => h.distance).Take(1).ToArray();
+            if (hits.Length == 1 && Mathf.Abs(hits[0].normal.y) <= 0.5f)
             {
+                var hit = hits[0];
                 var c = WorldToCell(hit.point - hit.normal * 0.05f);
                 int face = LevelTextures.FaceTowards(Mathf.RoundToInt(hit.normal.x), Mathf.RoundToInt(hit.normal.z));
                 if (play.Use(c, face)) return true;
@@ -1719,18 +1821,19 @@ namespace DreamForge.World
                 bool sky = LevelTextures.HasSky(h);
                 string floorAndCeiling;
                 if (levelTextures.PlainFloorAndCeiling && backdropOn)
-                    floorAndCeiling = $"texture tables, palette {Palette3D}; floor and ceiling in the picture behind the view " +
+                    floorAndCeiling = $"texture tables, palette {paletteSet}; floor and ceiling in the picture behind the view " +
                                       $"(RES4 {backdropTextureBase} + floor {h.FloorTexture}, " +
-                                      $"{(sky ? $"sky {h.Sky} (none drawn yet)" : $"ceiling {h.CeilingTexture}")}, row shading as the original); " +
+                                      $"{(!sky ? $"ceiling {h.CeilingTexture}" : h.CeilingColour == Profile.View.SkyColourCeiling ? "sky colour" : $"sky set {h.Sky} from {Profile.View.SkyPictures}")}, " +
+                                      "row shading as the original); " +
                                       $"upper band {levelTextures.BandTexels} texels; ";
                 else if (levelTextures.PlainFloorAndCeiling)
-                    floorAndCeiling = $"texture tables, palette {Palette3D}; floor colour {h.FloorColour}, ceiling " +
+                    floorAndCeiling = $"texture tables, palette {paletteSet}; floor colour {h.FloorColour}, ceiling " +
                                       $"{(sky ? $"sky {h.Sky} (none drawn)" : $"colour {h.CeilingColour}")} (flat: no picture behind the view); " +
                                       $"upper band {levelTextures.BandTexels} texels; ";
                 else
                 {
                     string ceil = sky ? "sky (none drawn)" : $"tile {h.CeilingTile} -> RES4 {levelTextures.TileEntry(h.CeilingTile)}";
-                    floorAndCeiling = $"wall set {h.WallSet}, palette {Palette3D}; floor tile {h.FloorTile} -> RES4 " +
+                    floorAndCeiling = $"wall set {h.WallSet}, palette {paletteSet}; floor tile {h.FloorTile} -> RES4 " +
                                       $"{levelTextures.TileEntry(h.FloorTile)}, ceiling {ceil} (tile axes match DOSBox; mirror/180 unknown); ";
                 }
                 sb.Append($"  textured: {floorAndCeiling}" +

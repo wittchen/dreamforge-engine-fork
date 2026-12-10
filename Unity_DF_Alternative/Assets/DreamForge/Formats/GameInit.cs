@@ -23,6 +23,11 @@ namespace DreamForge.Formats
         public int ObjectBlockRadiusAt = -1, ObjectLightAt = -1, ObjectStackHeightAt = 7, ObjectHeightOffsetAt = 8;
         /// <summary>INIT holds the tile start and the wall-set table (M, P). S keeps its textures in the level headers.</summary>
         public bool HasWallSets = true;
+        /// <summary>
+        /// S: after the object (fixture) types come the missile types (u16 count, 7-byte records) and the sky sets
+        /// (<see cref="GameInit.SkySets"/>).
+        /// </summary>
+        public bool HasSkySets;
     }
 
     /// <summary>
@@ -50,6 +55,8 @@ namespace DreamForge.Formats
         public int ObjectShapeBase { get; private set; }
         /// <summary>Object types (they have no names): shape base, views, frames, and the game's other fields.</summary>
         public ObjectType[] ObjectTypes { get; private set; } = Array.Empty<ObjectType>();
+        /// <summary>The sky sets (S), indexed by the level header's sky byte; empty where the layout has none.</summary>
+        public SkySet[] SkySets { get; private set; } = Array.Empty<SkySet>();
         /// <summary>15 values: the starts of wall sets 0-13, then the end of the last set. Empty where INIT has none (S).</summary>
         public int[] WallSetTable { get; private set; } = Array.Empty<int>();
         public int WallSetCount => Math.Max(0, WallSetTable.Length - 1);
@@ -93,6 +100,7 @@ namespace DreamForge.Formats
                     }
                 }
             }
+            if (l.HasSkySets) g.SkySets = ReadSkySets(d, l, g.Warnings);
             if (!l.HasWallSets) return g;
             g.TileStart = U16(d, TileStartOffset);
             g.WallSetTable = new int[WallSetTableLength];
@@ -116,7 +124,57 @@ namespace DreamForge.Formats
             return true;
         }
 
+        /// <summary>
+        /// Past the object types: the missile types (u16 count, 7-byte records), then a u16 set count and per set a u16
+        /// tile base (RES8), a u16 object count and that many 8-byte objects (s16 picture, angle, width, row).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/res/gamedata.c", "res_load_missile_types, res_load_sky_sets")]
+        static SkySet[] ReadSkySets(byte[] d, GameInitLayout l, List<string> warnings)
+        {
+            int at = l.ObjectTypeCountAt;
+            if (at + 2 > d.Length) return Array.Empty<SkySet>();
+            at += 2 + U16(d, at) * l.ObjectTypeRecordSize;
+            if (at + 2 > d.Length) { warnings.Add("INIT ends before the missile types"); return Array.Empty<SkySet>(); }
+            at += 2 + U16(d, at) * MissileTypeRecordSize;
+            if (at + 2 > d.Length) { warnings.Add("INIT ends before the sky sets"); return Array.Empty<SkySet>(); }
+            int sets = (short)U16(d, at);
+            at += 2;
+            var result = new List<SkySet>();
+            for (int k = 0; k < sets; k++)
+            {
+                if (at + 4 > d.Length) { warnings.Add($"INIT ends in sky set {k} of {sets}"); break; }
+                var set = new SkySet { TileBase = (short)U16(d, at), Objects = new SkyObject[U16(d, at + 2)] };
+                at += 4;
+                if (at + set.Objects.Length * 8 > d.Length) { warnings.Add($"sky set {k}: {set.Objects.Length} objects don't fit in INIT"); break; }
+                for (int i = 0; i < set.Objects.Length; i++, at += 8)
+                    set.Objects[i] = new SkyObject((short)U16(d, at), (short)U16(d, at + 2), (short)U16(d, at + 4), (short)U16(d, at + 6));
+                result.Add(set);
+            }
+            return result.ToArray();
+        }
+
+        /// <summary>Bytes of a missile type record (S).</summary>
+        public const int MissileTypeRecordSize = 7;
+
         static int U16(byte[] d, int o) => d[o] | d[o + 1] << 8;
+    }
+
+    /// <summary>A sky set from INIT (S; docs/formats/types.md, "Sky sets"): the RES8 entry of its first cloud tile and its sky objects.</summary>
+    public sealed class SkySet
+    {
+        public int TileBase;
+        public SkyObject[] Objects = Array.Empty<SkyObject>();
+    }
+
+    /// <summary>
+    /// A sky object: a RES8 picture (numbers from 8 on count from the set's tile base), the compass angle it stands at
+    /// (the original's degrees), its width in pixels and the window row of its top. Object 0 is the sun or moon, set
+    /// by the hour.
+    /// </summary>
+    public readonly struct SkyObject
+    {
+        public readonly short Picture, Angle, Width, Row;
+        public SkyObject(short picture, short angle, short width, short row) { Picture = picture; Angle = angle; Width = width; Row = row; }
     }
 
     /// <summary>An object type from INIT (docs/formats/types.md, "Object types").</summary>

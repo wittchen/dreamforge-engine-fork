@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The picture behind the 3D view (S, #9): the floor and ceiling as the original draws them before the walls
+    /// The picture behind the 3D view (S, #9): the floor and the ceiling or sky as the original draws them before the walls
     /// (ViewBackdrop, in the original's 256 x 256 pixels and row shading), on a quad that fills the eye camera's view
     /// behind everything else. The eye then doesn't see the level's floor and ceiling meshes (layer
     /// <see cref="MapOnlyLayer"/>: only the view from above shows them); the view from above doesn't see the quad
@@ -25,6 +25,8 @@ namespace DreamForge.World
         readonly Texture2D texture;
         readonly Color32[] pixels = new Color32[ViewBackdrop.Size * ViewBackdrop.Size];
         readonly ViewBackdrop.Scene scene = new ViewBackdrop.Scene();
+        readonly IndexedCanvas canvas = new IndexedCanvas(ViewBackdrop.Size, ViewBackdrop.Size);   // drawn into again, no garbage per frame
+        (int light, int dark) shaded = (-1, -1);
         Palette palette;
         (int level, int subX, int subY, int facing, int light, int dark) drawn = (-1, 0, 0, 0, 0, 0);
 
@@ -57,16 +59,23 @@ namespace DreamForge.World
 
         /// <summary>
         /// The level's tables and textures: floor and ceiling tiles from RES4 (texture base + header numbers), the
-        /// ceiling only without a sky. Forces a redraw.
+        /// ceiling only without a sky; the sky set and its pictures and the hour (fixed from the save) on a level with a
+        /// sky. Forces a redraw.
         /// </summary>
-        public void SetLevel(ViewTables tables, LevelHeader header, IndexedImage floor, IndexedImage ceiling, Palette palette)
+        public void SetLevel(ViewTables tables, LevelHeader header, IndexedImage floor, IndexedImage ceiling, Palette palette,
+                             ViewLayout layout, SkySet sky, System.Func<int, Picture> skyPicture, int hour)
         {
             scene.Tables = tables;
             scene.Header = header;
             scene.Floor = floor;
             scene.Ceiling = ceiling;
+            scene.Layout = layout;
+            scene.Sky = sky;
+            scene.SkyPicture = skyPicture;
+            scene.Hour = hour;
             this.palette = palette;
             drawn.level = -1;
+            shaded = (-1, -1);
         }
 
         /// <summary>
@@ -82,11 +91,11 @@ namespace DreamForge.World
             if (now != drawn)
             {
                 drawn = now;
-                scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark);
+                if (shaded != (light, dark)) { scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark); shaded = (light, dark); }
                 scene.PartyX = px;
                 scene.PartyY = py;
                 scene.Facing = facing;
-                var canvas = ViewBackdrop.Draw(scene);
+                ViewBackdrop.Draw(scene, canvas);
                 int n = ViewBackdrop.Size;
                 for (int row = 0; row < n; row++)
                 for (int col = 0; col < n; col++)

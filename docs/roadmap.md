@@ -69,7 +69,9 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **As the original draws them:** textured from the level header's tiles, per screen row in 256 × 256 pixels with the original's row shading, behind the 3D walls; on all 32 levels. The 3D floor and ceiling remain for the view from above (Tab) and for walking.
     - **Light:** levels without a sky their own light level, levels with a sky the darkness of the hour, the hour taken from the save once (without a save 14:00).
     - **Checked** without Unity: shading and rows on worked examples, S's floors and ceilings are tiles, and the quick-start picture matches the DOSBox screenshot on 97.7 % of the free floor at the same pixels (`dotnet/DreamForge.Tests/ViewBackdropTests.cs`).
-    - **Open:** the sky (upper half of the 11 levels with one), the party's light and the scripted boost on levels with a sky.
+    - **Sky:** on the 11 levels with one, the sky colour of the light level (9 levels) or the sky set's clouds, sun or moon and mountains (levels 11 and 22), placed by compass angle as in the original; the sky of the quick start matches the DOSBox screenshot (`ViewSkyTests`, formats/sintab.md, "Sky").
+    - **Walls:** darkened by their drawn size as the original does, dithered on its pixel grid (`WallShade`, formats/sintab.md, "Walls").
+    - **Open:** the party's light and the scripted boost on levels with a sky; the hour stays as the save has it; the shade of sprites and decals.
 36. Game list (issue #2; see data-setup.md, sections 3 and 5):
     - **List:** a player build opens with a tile per game: the title picture from the game's own files, the title, Ready, a warning or why it can't start, and Play. `-game <key>` skips the list. Without `data-path.txt` the list says where it looked; **Open folder** opens the folder for it. A settings row sits under the tiles.
     - **Check:** each game's line in `data-path.txt`, `LEVELS.DAT`, `COLORS` and `RES4`, and the level count (a different count is a warning).
@@ -89,7 +91,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
 
 - **Kind 0 records ("decals").** 173 in M, all face 0, position 0, flags 0x10, with the high byte of 0x08 on a wall texture. Not wall pictures; meaning unknown.
 - **Overlay half.** Which half of the face an even overlay position is on is not settled (`WallOverlays.EvenPositionHalf`); check level 1's pictures in the game.
-- **Sky.** Levels with ceiling tile −1 (M) or a sky set (S) show the background colour and no ceiling; sky art is not drawn yet.
+- **Sky (M).** Levels with ceiling tile −1 show the background colour and no ceiling; sky art is not drawn yet (S's is, roadmap item 35).
 - **Show text, sound and plot flags (operations 5, 7–10) are unused in M's levels.** No trigger list in M uses them, and examine spots carry a picture number, not text. Their arguments (y, x, argument, argument 2) can't be pinned down from M's data, so they stay logged. They need *Stone Prophet* or *Strahd* data, or a DOSBox check. Operation 12 (raise an event, 11 uses, argument 2–42) is handled by the program.
 - **Other trigger operations.** Effects, sound, music, text, plot flags, cutscenes, events and NPC spawns are logged but not run.
 - **World map.** Exits to level 99 (the world map) are logged and ignored.

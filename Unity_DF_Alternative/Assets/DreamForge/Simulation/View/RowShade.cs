@@ -110,9 +110,11 @@ namespace DreamForge.Simulation
             return (ambient, partyLight + boost);
         }
 
-        /// <summary>The time of day (16.16 hours) when no save tells it: 14:00, the hour of Strahd's quick-start save.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "without a save the hour is unknown; 14:00 as in the quick-start save")]
-        public const int TimeWithoutSave = 14 << 16;
+        /// <summary><see cref="LightOf"/> with no light boost kept from the save and no light of the party's own.</summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "the saved light boost and the party's light are taken as 0 until the save's " +
+                                                  "light and the effects are ported")]
+        public static (int light, int dark) LightWithoutBoosts(ViewLayout v, LevelHeader header, int level, int timeOfDay) =>
+            LightOf(v, header, level, timeOfDay, keptBoost: 0, partyLight: 0);
 
         /// <summary>The hour of a 16.16 time of day: its high word, 0xFFFF counted as 23, modulo 24 (sky_hourly_update).</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
