@@ -21,7 +21,10 @@ namespace DreamForge.World
     /// </summary>
     public sealed class LevelLoader : MonoBehaviour
     {
-        /// <summary>COLORS palette for 3D art in M (docs/formats/images.md).</summary>
+        /// <summary>
+        /// COLORS palette for 3D art in M (docs/formats/images.md), and in a game without a palette set per level. A game
+        /// whose play screen has one (S) uses the level's set for the 3D view too, as the original's one VGA palette does.
+        /// </summary>
         const int Palette3D = 0;
 
         [Header("Data")]
@@ -344,6 +347,9 @@ namespace DreamForge.World
         [NonSerialized] LevelsFile levelsFile;
         [NonSerialized] ResFile res4;
         [NonSerialized] Palette palette;
+        [NonSerialized] ColorsFile colors;
+        /// <summary>The COLORS palette the textures are converted with now (<see cref="UsePaletteSet"/>).</summary>
+        int paletteSet = Palette3D;
         [NonSerialized] GameInit init;
         [NonSerialized] ViewTables viewTables;
         [NonSerialized] int backdropTextureBase = int.MinValue;
@@ -540,6 +546,7 @@ namespace DreamForge.World
 
             parsedLevel = next;
             currentLevel = number;
+            UsePaletteSet(PlayScreen.PaletteSet(Profile.Screen, number));
             levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init, Profile.Textures) : null;
             var ignored = new List<string>();
             doorCells = LevelPlay.DoorCells(parsedLevel, ignored);
@@ -590,9 +597,10 @@ namespace DreamForge.World
                 else
                 {
                     res4 = ResFile.Open(resPath);
-                    var colors = ColorsFile.Open(colorsPath);
+                    colors = ColorsFile.Open(colorsPath);
                     foreach (var w in colors.Warnings) Debug.LogWarning($"[WALK] COLORS: {w}");
-                    palette = colors.Get(Palette3D);
+                    paletteSet = Palette3D;
+                    palette = colors.Get(paletteSet);
                     init = GameInit.Open(initPath, Profile.Init);
                     foreach (var w in init.Warnings) Debug.LogWarning($"[WALK] INIT: {w}");
                 }
@@ -602,6 +610,7 @@ namespace DreamForge.World
                 Debug.LogWarning($"[WALK] no textures, using debug colours: {ex.GetType().Name}: {ex.Message}");
                 res4 = null;
                 palette = null;
+                colors = null;
                 init = null;
             }
             LoadViewTables();
@@ -625,12 +634,33 @@ namespace DreamForge.World
                 itemTypes = null;
                 npcTypes = null;
             }
-            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
             hdFolder = DataPaths.HdFolder(game, localFolderOverride);
+            CreateTextureCaches();
+        }
+
+        /// <summary>The wall and sprite texture caches for the present palette (RES4 and RES3, with their HD folders).</summary>
+        void CreateTextureCaches()
+        {
+            textureCache?.Dispose();
+            spriteCache?.Dispose();
+            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
+        }
+
+        /// <summary>
+        /// Converts the 3D art with COLORS palette <paramref name="set"/> from now on (the level's palette set, revenloft-re
+        /// src/game/level/levelenv.c): new texture caches when it changes; the next Build uses them.
+        /// </summary>
+        void UsePaletteSet(int set)
+        {
+            if (colors == null || set == paletteSet) return;
+            if (set < 0 || set >= colors.Count) { Debug.LogWarning($"[WALK] palette set {set} not in COLORS ({colors.Count}); keeping {paletteSet}"); return; }
+            paletteSet = set;
+            palette = colors.Get(set);
+            CreateTextureCaches();
         }
 
         /// <summary>SINTAB, where the profile takes the view from it (S). Without it the view falls back to View Angle.</summary>
@@ -1744,19 +1774,19 @@ namespace DreamForge.World
                 bool sky = LevelTextures.HasSky(h);
                 string floorAndCeiling;
                 if (levelTextures.PlainFloorAndCeiling && backdropOn)
-                    floorAndCeiling = $"texture tables, palette {Palette3D}; floor and ceiling in the picture behind the view " +
+                    floorAndCeiling = $"texture tables, palette {paletteSet}; floor and ceiling in the picture behind the view " +
                                       $"(RES4 {backdropTextureBase} + floor {h.FloorTexture}, " +
                                       $"{(!sky ? $"ceiling {h.CeilingTexture}" : h.CeilingColour == Profile.View.SkyColourCeiling ? "sky colour" : $"sky set {h.Sky} from {Profile.View.SkyPictures}")}, " +
                                       "row shading as the original); " +
                                       $"upper band {levelTextures.BandTexels} texels; ";
                 else if (levelTextures.PlainFloorAndCeiling)
-                    floorAndCeiling = $"texture tables, palette {Palette3D}; floor colour {h.FloorColour}, ceiling " +
+                    floorAndCeiling = $"texture tables, palette {paletteSet}; floor colour {h.FloorColour}, ceiling " +
                                       $"{(sky ? $"sky {h.Sky} (none drawn)" : $"colour {h.CeilingColour}")} (flat: no picture behind the view); " +
                                       $"upper band {levelTextures.BandTexels} texels; ";
                 else
                 {
                     string ceil = sky ? "sky (none drawn)" : $"tile {h.CeilingTile} -> RES4 {levelTextures.TileEntry(h.CeilingTile)}";
-                    floorAndCeiling = $"wall set {h.WallSet}, palette {Palette3D}; floor tile {h.FloorTile} -> RES4 " +
+                    floorAndCeiling = $"wall set {h.WallSet}, palette {paletteSet}; floor tile {h.FloorTile} -> RES4 " +
                                       $"{levelTextures.TileEntry(h.FloorTile)}, ceiling {ceil} (tile axes match DOSBox; mirror/180 unknown); ";
                 }
                 sb.Append($"  textured: {floorAndCeiling}" +
