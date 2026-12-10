@@ -109,6 +109,8 @@ namespace DreamForge.Formats
         public double Y { get; private set; }
         /// <summary>s32 angle (in M at state block +0x44). Degrees, 0 = y+1, clockwise (INFERRED, see LevelLoader).</summary>
         public int Angle { get; private set; }
+        /// <summary>s32 time of day in 16.16 hours (<see cref="SaveLayout.TimeOfDayAt"/>); -1 where the layout has none.</summary>
+        public int TimeOfDay { get; private set; } = -1;
         /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
 
@@ -135,6 +137,7 @@ namespace DreamForge.Formats
                 Y = BitConverter.ToInt32(b, layout.YAt) / 65536.0,
                 X = BitConverter.ToInt32(b, layout.XAt) / 65536.0,
                 Angle = BitConverter.ToInt32(b, layout.AngleAt),
+                TimeOfDay = layout.TimeOfDayAt < 0 ? -1 : BitConverter.ToInt32(b, layout.TimeOfDayAt),
                 BuiltIn = new Character[layout.BuiltIns],
             };
             for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, layout.PartyOffset + i * size, layout);

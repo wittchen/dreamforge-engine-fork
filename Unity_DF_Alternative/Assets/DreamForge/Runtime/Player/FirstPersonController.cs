@@ -50,8 +50,11 @@ namespace DreamForge.Player
         CharacterController cc;
         float pitch, verticalSpeed;
 
-        /// <summary>Sizes the capsule and puts the eye camera at <paramref name="eyeHeight"/> above the feet.</summary>
-        public void Configure(float height, float radius, float eyeHeight)
+        /// <summary>
+        /// Sizes the capsule and puts the eye camera at <paramref name="eye"/> relative to the feet (up, and back for an
+        /// eye behind the party; it turns with the party).
+        /// </summary>
+        public void Configure(float height, float radius, Vector3 eye)
         {
             cc = GetComponent<CharacterController>();
             cc.height = height;
@@ -69,7 +72,7 @@ namespace DreamForge.Player
                 Eye.nearClipPlane = 0.05f;
                 go.AddComponent<AudioListener>();
             }
-            Eye.transform.localPosition = new Vector3(0, eyeHeight, 0);
+            Eye.transform.localPosition = eye;
         }
 
         /// <summary>Moves the feet to <paramref name="feet"/> without the controller resisting the jump.</summary>

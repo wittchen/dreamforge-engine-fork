@@ -14,6 +14,8 @@ namespace DreamForge.World
     public sealed class LevelTextureCache : IDisposable
     {
         public const int White = -1;
+        /// <summary>A key whose material writes depth but no colour: what lies behind it is hidden, the picture behind the level shows.</summary>
+        public const int DepthOnly = -2;
 
         readonly ResFile res;
         readonly TextureLayout layout;
@@ -91,7 +93,8 @@ namespace DreamForge.World
         {
             if (materials.TryGetValue(key, out var m)) return m;
             m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
-            m.mainTexture = key == White ? Texture2D.whiteTexture : Texture(key);
+            m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
+            if (key == DepthOnly) m.SetFloat("_ColorMask", 0f);
             if (IsMasked(key))
             {
                 m.EnableKeyword("_ALPHATEST_ON");

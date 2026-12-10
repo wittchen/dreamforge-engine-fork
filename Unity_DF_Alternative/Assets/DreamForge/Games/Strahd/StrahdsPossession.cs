@@ -95,6 +95,25 @@ namespace DreamForge.Games
             Controls = StrahdControls,
         };
 
+        /// <summary>
+        /// The 3D view: projection, eye height and eye distance from SINTAB (revenloft-re src/res/sintab.c,
+        /// src/engine/view/raycast.c, vmath.c); floor and ceiling per screen row as the original draws them
+        /// (src/engine/view/frame.c, floor.c) with the shading of src/engine/view/sky.c. The tables are the program's:
+        /// g_light_level_scale and g_hour_darkness (src/engine/view/sky_data.c), the light and boost each level
+        /// without a sky sets (g_level_env, src/game/level/levelenv.c); textures count from INIT entry 7
+        /// (*g_view_scene.res_base_textures). docs/formats/sintab.md. Defined before Profile, which uses it.
+        /// </summary>
+        static readonly ViewLayout StrahdView = new ViewLayout
+        {
+            ProjectionFromSintab = true,
+            OriginalBackdrop = true,
+            TextureBaseInitEntry = 7,
+            LightLevelScale = new[] { 9, 9, 8, 7, 7, 6, 6, 6, 5, 5, 5 },
+            HourDarkness = new[] { 10, 10, 10, 10, 10, 10, 10, 9, 8, 7, 5, 4, 2, 1, 0, 1, 2, 4, 5, 7, 8, 9, 10, 10 },
+            AmbientByLevel = new[] { 10, 10, 10, 10, 10, 10, 10, 10, 0, 10, 10, 0, 10, 10, 10, 10, 0, 0, 0, 10, 10, 10, 0, 0, 0, 0, 0, 10, 10, 10, 10, 0, 10 },
+            BoostByLevel = new[] { 3, 3, 3, 3, 3, 3, 3, 3, 0, 3, 3, 0, 3, 3, 3, 3, 0, 0, 0, 3, 3, 3, 0, 0, 0, 0, 0, 3, 3, 3, 3, 0, 3 },
+        };
+
         public static readonly GameProfile Profile = new GameProfile
         {
             Key = "strahd",
@@ -119,7 +138,7 @@ namespace DreamForge.Games
             // (struct party_member), src/res/record_fmt.c. x is the column and is stored before y. Checked in
             // dotnet/DreamForge.Tests/StrahdSaveTests.cs on the quick-start save.
             Saves = new SaveLayout { RecordSize = 0x248, PartyOffset = 0x77, BuiltIns = 10, Tail = 0x10,
-                                     LevelAt = 0x52, XAt = 0x56, YAt = 0x5A, AngleAt = 0x5E,
+                                     LevelAt = 0x52, XAt = 0x56, YAt = 0x5A, AngleAt = 0x5E, TimeOfDayAt = 0x70,
                                      Thac0At = 0x10A, CasterAt = 0x131, TempHpAt = 0x113, AbsorbAt = 0x1EA },
             // T lists counted in the file (human ... elf, fighter ... thief); portraits: INIT entry 2 (336), 23 per sex
             // and 46 on for a possessed member (status 0x100), revenloft-re src/game/ui/hud.c (hud_draw_party_panels).
@@ -137,6 +156,7 @@ namespace DreamForge.Games
             // Series" (1904560). Steam shows the app the engine started with: 1904570 as Strahd's Possession, 1904560 as the
             // collection (checked in the editor on 10.12.2026, docs/data-setup.md, "Steam presence").
             SteamAppId = 1904570,
+            View = StrahdView,
         };
 
     }

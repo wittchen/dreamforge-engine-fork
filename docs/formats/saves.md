@@ -35,7 +35,7 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 | 0x32 | Plot flags | 32 |
 | 0x52 | Level, x, y (16.16), angle | 4 × 4 |
 | 0x62 | State | 2 + 2 + 4 + 2 |
-| 0x6C | Ticks, clock | 4 + 4 |
+| 0x6C | Ticks; time of day (16.16 hours, the hour is the high word) | 4 + 4 |
 | 0x74 | Held item, a bit | 2 + 1 |
 | 0x77 | Party | 4 × 0x248 |
 | 0x997 | Missiles in flight: `s32 n`, then `n` records | 4 + n × 0x16 |

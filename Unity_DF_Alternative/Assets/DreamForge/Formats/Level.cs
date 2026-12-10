@@ -150,6 +150,13 @@ namespace DreamForge.Formats
         public short[][] TextureTables = Array.Empty<short[]>();
         /// <summary>Wall height class (header byte 0x009).</summary>
         public byte WallHeightClass;
+        /// <summary>
+        /// s16 at 0x005 and 0x007: the ceiling's and the floor's RES4 texture, counted from the texture base (INIT entry 7);
+        /// revenloft-re calls them scenery_right and scenery_left. The ceiling's is read only on levels without a sky.
+        /// </summary>
+        public short CeilingTexture, FloorTexture;
+        /// <summary>s16 at 0x29A: the view distance (fog_range; limits the ray cast only).</summary>
+        public short FogRange;
     }
 
     public readonly struct Cell
@@ -378,6 +385,9 @@ namespace DreamForge.Formats
         static void ReadTextureTables(byte[] b, LevelHeader h)
         {
             h.WallHeightClass = b[0x009];
+            h.CeilingTexture = S16(b, 0x005);
+            h.FloorTexture = S16(b, 0x007);
+            h.FogRange = S16(b, 0x29A);
             h.TextureTables = new short[4][];
             for (int t = 0; t < 4; t++)
             {

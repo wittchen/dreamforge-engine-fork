@@ -1,0 +1,55 @@
+# SINTAB (S)
+
+`SINTAB` holds the tables of S's 3D view: sines, the floor and ceiling row tables, the view metrics, the wall shade table and the pre-scaled wall columns. Source: revenloft-re `src/res/sintab.c` (`sintab_load`), commit 10017b3. The engine reads it with `Formats.ViewTables`, up to the shade table; it draws walls in 3D and skips the columns, and draws floor and ceiling with the row tables as the original does (below).
+
+M's `SINTAB` (8 472 bytes) has another format: read with this layout, its shade table doesn't fit. M's projection is therefore not known from data (see images.md, "Projection").
+
+## Layout
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x0000 | 450 × s32 | sine per degree, 360 + 90 entries (cosine of a = entry a + 90); sign in bit 31, magnitude in the low 16 bits (0xFFFF ≈ 1) |
+| 0x0708 | 0xE10 | block B (column masks; not read) |
+| 0x1518 | 128 × s16 | `floor_dl`: per screen row, the step across per pixel (in 1/32768 cell) |
+| 0x1618 | 128 × s16 | `floor_hm`: per screen row, the distance of the row's left pixel (in 1/128 cell) |
+| 0x1718 | 8 × s32 | `param1` (columns of the 3D window, 256), `param2`, `param3` (middle column for sprites and decals, 127), `param4`, `param5`, `view_scale` (eye behind the party, 16.16 cells, 22 272), `param7` (horizontal focal length in columns, 175), `view_param_a` (wall scale, 179 200) |
+| 0x1738 | 256 × s32 | ray angle of each column in tenths of a degree (±35.9° at the edges) |
+| 0x1B38 | 3 × s32 | `tile_count` (127), `shade_max` (508), `param12` |
+| 0x1B44 | (`shade_max` + 1) × u16 | wall shade by drawn size |
+| then | s32 + tiles | pool size, then `tile_count` columns, each with a u16 size; 512 bytes after the last tile are not read by the game |
+
+Values in brackets are S's (GOG release).
+
+## Projection
+
+The original draws into a 256 × 256 window; the horizon is row 128.
+
+- **Across:** a point at depth D and L across sits at column `param3 + param7 · L / D` (`vmath.c` `view_project_point`). With 175 over 128 columns: 2 · atan(128/175) = **72.4°**.
+- **Down:** a wall at depth D (16.16 cells) is `view_param_a / (D >> 8)` tall, of which half is drawn: 350 rows at one cell (`raycast.c` `draw_run`, `scale_direct`). In the engine's world (cell 2.5 m, wall 3 m, texel shape 5/3) that is 2 · atan(128 / (350 / 1.2)) = **47.4°**.
+- **Eye height:** a wall of s rows runs from row 128 − 3/8 s to 128 + 5/8 s, so the eye is at **5/8 of a wall** (`scale_direct`).
+- **Eye distance:** the rays start `view_scale` / 65 536 = **0.34 cells behind the party** (`raycast.c` `view_cast`). Standing with its back to a wall, the original looks through that wall; so does the engine (its faces are drawn one-sided).
+- On the 4:3 screen a pixel of 320 × 400 is 5/3 as wide as high, so the projection is undistorted: 175 · 2.5 = 291.7 · 1.5 = 437.5 screen units per cell across and down.
+
+`Simulation.ViewProjection` turns these into camera values for any cell size and wall height. The profile switches it on with `ViewLayout.ProjectionFromSintab`. The engine's switch `EyePlacement.InParty` (a modern addition, off by default; inspector field *Eye Placement* of `LevelLoader`) puts the eye on the party instead.
+
+## Floor and ceiling rows
+
+The original draws floor and ceiling before the walls, row by row into its 256 × 256 window, and the walls over them (revenloft-re `src/engine/view/floor.c` `view_build_plane_table`, `view_draw_textured_plane`; `frame.c` `view_render_scene`). The engine does the same in `Simulation.ViewBackdrop`; Presentation shows the picture behind the 3D walls (`ViewBackdropView`).
+
+- **Rows.** For row i counted from the window's edge (0) to the horizon (127), the row's left pixel lies `floor_hm[i]` / 128 cells from the party towards facing − 32°, and each pixel steps `floor_dl[i]` / 32 768 cells to the right. In numbers: with a = 360 − facing and b = a − 32, the row starts at u = sin(b − 270) · `floor_hm[i]` >> 13 and v = sin(b) · `floor_hm[i]` >> 13 (low byte each) and steps by sin(a + 90 − 270) · `floor_dl[i]` >> 13 and sin(a + 90) · `floor_dl[i]` >> 13 (16 bits each), with the sines' low words as signed 16-bit quarter waves.
+- **Texels.** Pixel x reads texel row u >> 10 and column v >> 10 of a 64 × 64 tile, at u = ((start u + the party's y fraction) << 8) + (x + 4) · step u, 16 bits (v likewise with the party's x fraction; the fraction is its bits 8–15). From row 0x50 to the horizon two pixels share one texel, the even pixel's.
+- **Where.** Floor row i is window row 255 − i, ceiling row i window row i. The ceiling is drawn only on levels without a sky; a level with a sky draws the sky into the upper half (next step, see roadmap.md).
+- **Textures.** The level header's `s16` at 0x007 (floor) and 0x005 (ceiling) count from the texture base, the `RES4` entry number in `INIT` entry 7 (formats/levels.md). On all 32 levels they are 64 × 64 tiles.
+- **Shade.** A pixel is the texel minus its row's shade step (below), as a byte.
+- **Not ported:** the original stops at the depth limit of the frame (`g_plane_row_count`, set behind the farthest wall); the engine draws all 128 rows, which differs only where the walls don't cover them.
+
+## Shading
+
+`shade_build_table` (revenloft-re `src/engine/view/sky.c`) builds, for light level L (0 bright to 10 dark) and extra darkness d (party light plus the level's boost, at most 8), a shade step for every drawn size i from 0 to `shade_max`; a step darkens a pixel by subtracting it from the palette index. The engine ports it as `Simulation.RowShade`.
+
+- a = ((`shade_max` + 2 − i) · (L + 1) + (`shade_max` + 1) / 2) / (`shade_max` + 1), then a · 5 / `g_light_level_scale[L]` (rounded; 9, 9, 8, 7, 7, 6, 6, 6, 5, 5, 5 in S), at most 9.
+- Extra darkness: beyond size `tile_count` − d · (`tile_count` / (9 − d)) the step falls linearly by up to 8 towards `shade_max`, not below 0.
+- Walls take a pair of steps per size for dithering; floor and ceiling take one per row, at most 8: sizes 0x46–0xC5 fill row bytes 0x80–0xFF, sizes 0x32–0xB1 bytes 0x7F down to 0. The floor reads bytes 1 to 128 from its edge to the horizon, the ceiling bytes 255 down to 128.
+- **Light level.** A level without a sky (sky byte 0xFF) sets its own light level and boost when entered (`src/game/level/load.c` `level_enter`; in S 10 and 3 on 21 levels); a level with a sky takes the darkness of the hour (`g_hour_darkness`, sky.c), the hour being the high word of the save's time of day (formats/saves.md). The engine takes the hour from the save once (without a save 14:00, the quick start's) and leaves the boost and the party's light at 0 on levels with a sky.
+
+`dotnet/DreamForge.Tests/ViewBackdropTests.cs` checks the shading and the rows on worked examples and draws S's levels.

@@ -60,13 +60,23 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Builds:** Linux 64-bit and macOS players from the menu or the command line; `-game` picks the game. A launch option in Steam on Linux starts the engine instead of the original in DOSBox.
     - **Checked** without Unity: the switch, the app id and the start without Steam (`dotnet/DreamForge.Tests`).
     - **Not yet:** tried with a running Steam (which id Steam shows: DLC or collection), a Linux build (the Unity module is not installed), app ids for M and P.
+34. S's view projection (issue #10; see formats/sintab.md):
+    - **Projection from `SINTAB`:** 72.4° across and 47.4° down instead of the 82° observed in M, so near things have the original's size. The eye sits at 5/8 of a wall and 0.34 cells behind the party, as in the original; it swings around the party when turning.
+    - **Switch:** *Eye Placement* in the `LevelLoader` inspector: Original (default) or In Party, a modern addition with the eye on the party.
+    - **Checked** without Unity: the reader's offsets and the camera values on a made-up file, and S's own file gives 72.4°, 47.4° and 0.34 (`dotnet/DreamForge.Tests/ViewProjectionTests.cs`).
+    - **M unchanged:** 82° and eye 0.6 (its `SINTAB` has another format).
+35. S's floor and ceiling (issue #9; see formats/sintab.md, "Floor and ceiling rows" and "Shading"):
+    - **As the original draws them:** textured from the level header's tiles, per screen row in 256 × 256 pixels with the original's row shading, behind the 3D walls; on all 32 levels. The 3D floor and ceiling remain for the view from above (Tab) and for walking.
+    - **Light:** levels without a sky their own light level, levels with a sky the darkness of the hour, the hour taken from the save once (without a save 14:00).
+    - **Checked** without Unity: shading and rows on worked examples, S's floors and ceilings are tiles, and the quick-start picture matches the DOSBox screenshot on 97.7 % of the free floor at the same pixels (`dotnet/DreamForge.Tests/ViewBackdropTests.cs`).
+    - **Open:** the sky (upper half of the 11 levels with one), the party's light and the scripted boost on levels with a sky.
 
 ## Next
 
 
 - **Kind 0 records ("decals").** 173 in M, all face 0, position 0, flags 0x10, with the high byte of 0x08 on a wall texture. Not wall pictures; meaning unknown.
 - **Overlay half.** Which half of the face an even overlay position is on is not settled (`WallOverlays.EvenPositionHalf`); check level 1's pictures in the game.
-- **Sky.** Levels with ceiling tile −1 show the background colour and no ceiling; sky art is not drawn yet.
+- **Sky.** Levels with ceiling tile −1 (M) or a sky set (S) show the background colour and no ceiling; sky art is not drawn yet.
 - **Show text, sound and plot flags (operations 5, 7–10) are unused in M's levels.** No trigger list in M uses them, and examine spots carry a picture number, not text. Their arguments (y, x, argument, argument 2) can't be pinned down from M's data, so they stay logged. They need *Stone Prophet* or *Strahd* data, or a DOSBox check. Operation 12 (raise an event, 11 uses, argument 2–42) is handled by the program.
 - **Other trigger operations.** Effects, sound, music, text, plot flags, cutscenes, events and NPC spawns are logged but not run.
 - **World map.** Exits to level 99 (the world map) are logged and ignored.

@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The picture behind the 3D view: floor and ceiling per screen row as the original draws them before its walls
+// (docs/formats/sintab.md, "Floor and ceiling rows").
+using System;
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>
+    /// Draws what the original draws into its 256 x 256 3D window before the walls: the textured ceiling on levels
+    /// without a sky and the textured floor, each row darkened by the row's shade. The walls, doors, sprites and decals
+    /// are drawn over it in 3D. Pixels left out (the top half of a level with a sky) stay <see cref="IndexedCanvas.Clear"/>.
+    /// </summary>
+    public static class ViewBackdrop
+    {
+        /// <summary>Side of the 3D window in pixels.</summary>
+        public const int Size = 256;
+        /// <summary>Rows drawn pixel by pixel from the window's edge; the rows after them, up to the horizon, in pairs of pixels.</summary>
+        public const int FullDetailRows = 0x50;
+
+        /// <summary>One row of the plane table: where its left pixel lies (u row, v column of the texture) and the step per pixel.</summary>
+        public struct PlaneRow
+        {
+            /// <summary>The start's fraction of a cell in 1/256 (bytes 5 and 4 of the original's six-byte entry).</summary>
+            public byte U, V;
+            /// <summary>The step per pixel in 1/65536 of a cell (words at 2 and 0).</summary>
+            public ushort DU, DV;
+        }
+
+        /// <summary>
+        /// Everything one picture depends on. The party's position is in 16.16 cells (x the column, y the row); only
+        /// its fraction matters, the textures repeat every cell.
+        /// </summary>
+        public sealed class Scene
+        {
+            public ViewTables Tables;
+            public LevelHeader Header;
+            /// <summary>The floor's and (levels without a sky) the ceiling's 64 x 64 texture, row-major; null = not drawn.</summary>
+            public IndexedImage Floor, Ceiling;
+            public RowShade Shade;
+            public int PartyX, PartyY;
+            /// <summary>The game's facing angle in degrees (0 = towards row + 1, counterclockwise).</summary>
+            public int Facing;
+        }
+
+        /// <summary>
+        /// The plane table for <paramref name="facing"/>: per row from the window's edge to the horizon, the start of the
+        /// row's left pixel (floor_hm along the facing turned 32 degrees to the left) and its step to the right
+        /// (floor_dl across the facing), from the quarter-wave sine of SINTAB.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_build_plane_table")]
+        public static PlaneRow[] BuildPlaneTable(ViewTables t, int facing)
+        {
+            int a = 0x168 - facing;
+            int b = a - 0x20;
+            if (b < 0) b += 0x168;
+            int c1 = PlaneSin(b - 0x10E, t), c2 = PlaneSin(b, t);
+            a += 0x5A;
+            if (a >= 0x168) a -= 0x168;
+            int c3 = PlaneSin(a - 0x10E, t), c4 = PlaneSin(a, t);
+            var rows = new PlaneRow[ViewTables.PlaneRows];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                rows[i].U = (byte)Mul13(c1, t.FloorHm[i]);
+                rows[i].V = (byte)Mul13(c2, t.FloorHm[i]);
+                rows[i].DU = Mul13(c3, t.FloorDl[i]);
+                rows[i].DV = Mul13(c4, t.FloorDl[i]);
+            }
+            return rows;
+        }
+
+        /// <summary>
+        /// Sine of <paramref name="a"/> degrees from the low word of SINTAB's quarter wave, (entry + 1) >> 2 (so 0x4000
+        /// is about 1), negated in the second half turn.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "plane_sin")]
+        static int PlaneSin(int a, ViewTables t)
+        {
+            while (a < 0) a += 0x168;
+            if (a >= 0x168) a -= 0x168;
+            int i = a, q = 0;
+            if (a >= 0x10E) { q = 3; i = 0x168 - a; }
+            else if (a >= 0xB4) { q = 2; i = a - 0xB4; }
+            else if (a >= 0x5A) { q = 1; i = 0xB4 - a; }
+            uint r = ((uint)(t.Sine[i] & 0xFFFF) + 1) >> 2;
+            if ((q & 2) != 0) r = 0u - r;
+            return (int)r;
+        }
+
+        /// <summary>The low 16 bits of (c * t) >> 13, c and t signed 16-bit.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "plane_mul13")]
+        static ushort Mul13(int c, short t) => (ushort)((uint)((short)c * t) >> 13);
+
+        /// <summary>
+        /// Draws the floor (from the window's bottom row up) or the ceiling (from the top row down) over
+        /// <paramref name="rowCount"/> rows. Pixel x of row i reads texel t[u >> 10][v >> 10] at u = start + (x + 4)
+        /// steps (16 bits), the start being the row's byte plus the party's fraction (top 8 bits) times 256; after the
+        /// first 0x50 rows two pixels share a texel (x rounded down to even). The texel minus the row's shade, as a byte,
+        /// is the palette index (the planar runs of view_draw_textured_plane, one plane of four pixel columns per run).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_draw_textured_plane, plane_row, plane_run")]
+        public static void DrawPlane(IndexedCanvas c, PlaneRow[] table, IndexedImage texture, RowShade shade, bool ceiling,
+                                     int partyX, int partyY, int rowCount = ViewTables.PlaneRows)
+        {
+            int subRow = (partyY & 0xFFFF) >> 8, subCol = (partyX & 0xFFFF) >> 8;
+            var t = texture.Pixels;
+            for (int i = 0; i < rowCount && i < ViewTables.PlaneRows; i++)
+            {
+                var e = table[i];
+                uint u = (uint)(byte)(e.U + subRow) << 8, v = (uint)(byte)(e.V + subCol) << 8;
+                int s = ceiling ? shade.CeilingRow(i) : shade.FloorRow(i);
+                int y = ceiling ? i : Size - 1 - i;
+                bool full = i < FullDetailRows;
+                int row = y * c.Width;
+                for (int x = 0; x < Size; x++)
+                {
+                    int k = (full ? x : x & ~1) + 4;
+                    uint uu = (uint)(u + k * e.DU) & 0xFFFF, vv = (uint)(v + k * e.DV) & 0xFFFF;
+                    c.Px[row + x] = (byte)(t[(uu >> 10) << 6 | (vv >> 10)] - s);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The picture behind the 3D view for <paramref name="s"/>: the ceiling on a level without a sky, then the floor,
+        /// with the original's options for floor, ceiling and sky on. The original skips the rows a far wall covers
+        /// (g_plane_row_count); here every row is drawn, the 3D walls cover them.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the top half of a level with a sky stays empty until the sky is drawn")]
+        public static IndexedCanvas Draw(Scene s)
+        {
+            var c = new IndexedCanvas(Size, Size);
+            var table = BuildPlaneTable(s.Tables, s.Facing);
+            if (s.Header.Sky == ViewLayout.NoSky && s.Ceiling != null)
+                DrawPlane(c, table, s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
+            if (s.Floor != null)
+                DrawPlane(c, table, s.Floor, s.Shade, ceiling: false, s.PartyX, s.PartyY);
+            return c;
+        }
+    }
+}

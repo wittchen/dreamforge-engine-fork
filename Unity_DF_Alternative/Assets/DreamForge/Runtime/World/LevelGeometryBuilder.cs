@@ -20,10 +20,16 @@ namespace DreamForge.World
         public float RowHeight;
         public bool TintVanishingWalls;
         /// <summary>
-        /// S: the header's plain floor and ceiling palette colours (sRGB), used when LevelTextures.PlainFloorAndCeiling.
-        /// Drawn flat: the original darkens them per screen row, which is not ported.
+        /// S: the header's plain floor and ceiling palette colours (sRGB), used when LevelTextures.PlainFloorAndCeiling
+        /// and the floor and ceiling are not drawn behind the level (<see cref="CeilingBehind"/>); drawn flat then.
         /// </summary>
         public Color FloorColour, CeilingColour;
+        /// <summary>
+        /// The eye sees the floor and ceiling in the picture behind the level (ViewBackdrop, S), as the original draws
+        /// them before the walls. The strip above a wall without a band then writes only depth, so that the picture
+        /// shows there as in the original and no wall further back shows through.
+        /// </summary>
+        public bool CeilingBehind;
     }
 
     /// <summary>A mesh with one submesh per texture key (see LevelTextureCache).</summary>
@@ -205,6 +211,8 @@ namespace DreamForge.World
             public float Base, Band, Ceiling;
             public bool Sky;
             public Color FillColour;
+            /// <summary>Texture key of the strip: White (FillColour), or DepthOnly when the ceiling is drawn behind.</summary>
+            public int FillKey;
 
             public bool HasBand(Cell cell) => Band > 0f && cell.UpperBand;
 
@@ -215,6 +223,7 @@ namespace DreamForge.World
         static WallHeights Heights(Level lv, LevelGeometrySettings s, LevelTextures textures)
         {
             var hts = new WallHeights { Rows = LevelTextures.Rows(lv.Header), Sky = LevelTextures.HasSky(lv.Header) };
+            hts.FillKey = s.CeilingBehind ? LevelTextureCache.DepthOnly : LevelTextureCache.White;
             hts.Base = hts.Rows * s.RowHeight;
             if (textures != null && textures.BandTexels > 0 && lv.Cells.Any(cell => !cell.IsOpen && cell.UpperBand))
                 hts.Band = s.RowHeight * textures.BandFraction;
@@ -263,7 +272,7 @@ namespace DreamForge.World
                 }
             }
             if (!hts.Sky && top < hts.Ceiling)
-                m.Quad(LevelTextureCache.White, normal, hts.FillColour, a + Vector3.up * top, b + Vector3.up * top,
+                m.Quad(hts.FillKey, normal, hts.FillColour, a + Vector3.up * top, b + Vector3.up * top,
                        b + Vector3.up * hts.Ceiling, a + Vector3.up * hts.Ceiling);
             return placeholders;
         }
@@ -422,7 +431,7 @@ namespace DreamForge.World
                 }
             }
             if (!hts.Sky && top < hts.Ceiling)
-                m.Quad(LevelTextureCache.White, normal, hts.FillColour, l + Vector3.up * top, r + Vector3.up * top,
+                m.Quad(hts.FillKey, normal, hts.FillColour, l + Vector3.up * top, r + Vector3.up * top,
                        r + Vector3.up * hts.Ceiling, l + Vector3.up * hts.Ceiling);
         }
 
