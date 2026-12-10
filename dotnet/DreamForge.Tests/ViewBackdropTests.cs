@@ -121,6 +121,53 @@ namespace DreamForge.Tests
             Assert.That(c.Px[128 * 256 + 5], Is.EqualTo(IndexedCanvas.Clear), "the ceiling stops at the horizon");
         }
 
+        /// <summary>
+        /// The two halves of the block are not mirror images: floor row i takes byte 1 + i, ceiling row i byte 255 - i
+        /// (g_plane_direction -1 and +1 from the block's middle, floor.c). At light 10, darkness 3 they differ in some row;
+        /// there each plane must show its own byte.
+        /// </summary>
+        [Test]
+        public void FloorAndCeilingTakeTheirOwnHalfOfTheBlock()
+        {
+            var tab = Tables();
+            var s = RowShade.Build(tab, Scale, lightLevel: 10, dark: 3);
+            int i = Enumerable.Range(0, 127).First(r => s.Block[1 + r] != s.Block[255 - r]);
+            Assert.That((s.FloorRow(i), s.CeilingRow(i)), Is.EqualTo((s.Block[1 + i], s.Block[255 - i])), $"row {i}");
+
+            var tex = Texture();
+            var table = ViewBackdrop.BuildPlaneTable(tab, facing: 0);
+            var c = new IndexedCanvas(256, 256);
+            ViewBackdrop.DrawPlane(c, table, tex, s, ceiling: false, partyX: 3 << 16, partyY: 5 << 16);
+            ViewBackdrop.DrawPlane(c, table, tex, s, ceiling: true, partyX: 3 << 16, partyY: 5 << 16);
+            var plain = new IndexedCanvas(256, 256);
+            var none = RowShade.Build(tab, Scale, 0, 0);   // 1 everywhere: the texel minus 1
+            ViewBackdrop.DrawPlane(plain, table, tex, none, ceiling: false, partyX: 3 << 16, partyY: 5 << 16);
+            ViewBackdrop.DrawPlane(plain, table, tex, none, ceiling: true, partyX: 3 << 16, partyY: 5 << 16);
+            int Shade(int row) => (byte)(plain.Px[row * 256] + 1 - c.Px[row * 256]);
+            Assert.That(Shade(255 - i), Is.EqualTo(s.Block[1 + i]), "floor row i");
+            Assert.That(Shade(i), Is.EqualTo(s.Block[255 - i]), "ceiling row i");
+        }
+
+        /// <summary>Drawing into a canvas already used (the view keeps one) gives the same picture as a new canvas.</summary>
+        [Test]
+        public void DrawingAgainIntoTheSameCanvasLeavesNothingBehind()
+        {
+            var tab = Tables();
+            var tex = Texture();
+            var indoor = new ViewBackdrop.Scene
+            {
+                Tables = tab, Header = new LevelHeader { Sky = ViewLayout.NoSky }, Floor = tex, Ceiling = tex,
+                Shade = RowShade.Build(tab, Scale, 0, 0), PartyX = 3 << 16, PartyY = 5 << 16,
+            };
+            var outdoor = new ViewBackdrop.Scene
+            {
+                Tables = tab, Header = new LevelHeader { Sky = 0 }, Floor = tex, Shade = indoor.Shade, PartyX = 3 << 16, PartyY = 5 << 16,
+            };
+            var reused = ViewBackdrop.Draw(indoor);
+            ViewBackdrop.Draw(outdoor, reused);
+            Assert.That(reused.Px, Is.EqualTo(ViewBackdrop.Draw(outdoor).Px), "no ceiling left over above the horizon");
+        }
+
         // ---- Strahd's data ----
 
         static readonly GameProfile Strahd = StrahdsPossession.Profile;

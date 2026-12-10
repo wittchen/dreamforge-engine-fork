@@ -25,6 +25,8 @@ namespace DreamForge.World
         readonly Texture2D texture;
         readonly Color32[] pixels = new Color32[ViewBackdrop.Size * ViewBackdrop.Size];
         readonly ViewBackdrop.Scene scene = new ViewBackdrop.Scene();
+        readonly IndexedCanvas canvas = new IndexedCanvas(ViewBackdrop.Size, ViewBackdrop.Size);   // drawn into again, no garbage per frame
+        (int light, int dark) shaded = (-1, -1);
         Palette palette;
         (int level, int subX, int subY, int facing, int light, int dark) drawn = (-1, 0, 0, 0, 0, 0);
 
@@ -73,6 +75,7 @@ namespace DreamForge.World
             scene.Hour = hour;
             this.palette = palette;
             drawn.level = -1;
+            shaded = (-1, -1);
         }
 
         /// <summary>
@@ -88,11 +91,11 @@ namespace DreamForge.World
             if (now != drawn)
             {
                 drawn = now;
-                scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark);
+                if (shaded != (light, dark)) { scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark); shaded = (light, dark); }
                 scene.PartyX = px;
                 scene.PartyY = py;
                 scene.Facing = facing;
-                var canvas = ViewBackdrop.Draw(scene);
+                ViewBackdrop.Draw(scene, canvas);
                 int n = ViewBackdrop.Size;
                 for (int row = 0; row < n; row++)
                 for (int col = 0; col < n; col++)

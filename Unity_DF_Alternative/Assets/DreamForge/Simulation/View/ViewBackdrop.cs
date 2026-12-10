@@ -138,9 +138,12 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
         [NotOriginal(NotOriginalKind.Placeholder, "every row of floor and ceiling is drawn; the original stops at the frame's " +
                                                   "depth limit (g_plane_row_count), and the 3D walls cover those rows here")]
-        public static IndexedCanvas Draw(Scene s)
+        public static IndexedCanvas Draw(Scene s) => Draw(s, new IndexedCanvas(Size, Size));
+
+        /// <summary>As <see cref="Draw(Scene)"/>, into <paramref name="c"/> (cleared first) instead of a new canvas.</summary>
+        public static IndexedCanvas Draw(Scene s, IndexedCanvas c)
         {
-            var c = new IndexedCanvas(Size, Size);
+            c.Fill(IndexedCanvas.Clear);
             var table = BuildPlaneTable(s.Tables, s.Facing);
             if (s.Header.Sky == ViewLayout.NoSky)
             {
