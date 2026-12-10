@@ -98,6 +98,11 @@ namespace DreamForge.Formats
         public int KindFlag;
         /// <summary>The picture number (byte 9) counts from the RES4 entry held in this INIT entry (s16 number n at byte 2n).</summary>
         public int TextureBaseInitEntry;
+        /// <summary>
+        /// Cells the pictures are moved towards the camera, along the camera's view: the original projects their corners
+        /// as if they lay this much nearer, as it does sprites (SpriteLayout.TowardsCamera). 0 = where they lie.
+        /// </summary>
+        public float TowardsCamera;
     }
 
     /// <summary>How a game's level header describes walls, floor and ceiling.</summary>

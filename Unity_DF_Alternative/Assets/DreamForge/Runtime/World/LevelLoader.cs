@@ -713,6 +713,22 @@ namespace DreamForge.World
         {
             if (parsedLevel == null || root == null) return;
             UpdateBackdrop();
+            MoveDecalsTowardsCamera();
+        }
+
+        /// <summary>
+        /// The decals as the original projects them (DecalRule.TowardsCamera, revenloft-re src/engine/view/vmath.c
+        /// view_project_point: every depth less 1/8 cell): the whole part moves towards the camera along its level view,
+        /// as the sprites do (SpriteViews).
+        /// </summary>
+        void MoveDecalsTowardsCamera()
+        {
+            float towards = parsedLevel.Layout.Decals != null ? parsedLevel.Layout.Decals.TowardsCamera : 0f;
+            if (decalPart == null || player == null || towards == 0f) return;
+            Vector3 f = player.Eye.transform.forward;
+            f.y = 0;
+            if (f.sqrMagnitude < 1e-8f) return;
+            decalPart.transform.position = root.transform.position - f.normalized * (towards * cellSize);
         }
 
         /// <summary>
@@ -1285,6 +1301,7 @@ namespace DreamForge.World
         int decalTextureBase = int.MinValue;
         /// <summary>Floor and ceiling pictures drawn in the current level (S; none in M, P).</summary>
         public int DecalCount { get; private set; }
+        GameObject decalPart;
 
         /// <summary>
         /// Floor and ceiling pictures of the level layout's decal rule (Simulation.Decals), textured mode only. The mesh
@@ -1305,7 +1322,7 @@ namespace DreamForge.World
             var decals = Decals.Find(play.CellRecords, rule, decalTextureBase);
             var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals);
             doorMeshes.Add(part.Mesh);
-            Part("Decals", part, collide: false);
+            decalPart = Part("Decals", part, collide: false);
             DecalCount = decals.Count;
         }
 

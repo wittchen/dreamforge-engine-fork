@@ -126,7 +126,7 @@ namespace DreamForge.Games
         public static readonly GameProfile Profile = new GameProfile
         {
             Key = "strahd",
-            Levels = new LevelLayout { HeaderSize = 0x2A4, RecordSize = 10, CountsOffset = 0x28A, HeaderFormat = LevelHeaderFormat.TextureTables, Doors = DoorStyle.SplitSideways, ObjectRules = CellObjectRules.Ported, ExitTarget = ExitTargetFields.ExtraArgs, Decals = new DecalRule { KindNeedingFlag = 3, KindFlag = 0x08, TextureBaseInitEntry = 7 },
+            Levels = new LevelLayout { HeaderSize = 0x2A4, RecordSize = 10, CountsOffset = 0x28A, HeaderFormat = LevelHeaderFormat.TextureTables, Doors = DoorStyle.SplitSideways, ObjectRules = CellObjectRules.Ported, ExitTarget = ExitTargetFields.ExtraArgs, Decals = new DecalRule { KindNeedingFlag = 3, KindFlag = 0x08, TextureBaseInitEntry = 7, TowardsCamera = 1f / 8f },
                                   EmptyFaces = EmptyFaceFill.GroundToHorizon },
             Textures = new TextureLayout { TextureType = 6, ShapeType = 7, WallHeight = 128, WallHeightPrefix = false, TileStatedSize = 4096,
                                           TexturesAcrossFace = 1 },
