@@ -41,5 +41,9 @@ namespace DreamForge.Simulation
         public int SunPicture = -1;
         /// <summary>The resource file of the cloud tiles, sun, moon and mountains (S: "RES8"); null = no sky pictures.</summary>
         public string SkyPictures;
+        /// <summary>True: walls are darkened by their drawn size as the original does (<see cref="WallShade"/>).</summary>
+        public bool ShadeWalls;
+        /// <summary>RES4 entries of wall textures the original draws with the nearest shade whatever their size; -1 = none.</summary>
+        public int UnshadedWallFirst = -1, UnshadedWallLast = -1;
     }
 }

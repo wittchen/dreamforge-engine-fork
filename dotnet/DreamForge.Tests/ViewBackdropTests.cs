@@ -16,7 +16,7 @@ namespace DreamForge.Tests
     public class ViewBackdropTests
     {
         /// <summary>A SINTAB with the given sizes, a sine per degree (0xFFFF = 1) and constant floor tables.</summary>
-        static ViewTables Tables(int tileCount = 127, int shadeMax = 508, short hm = 0x100, short dl = 0x200)
+        internal static ViewTables Tables(int tileCount = 127, int shadeMax = 508, short hm = 0x100, short dl = 0x200)
         {
             var d = new byte[ViewTables.ShadeTableAt + (shadeMax + 1) * 2];
             void S32(int at, int v) { d[at] = (byte)v; d[at + 1] = (byte)(v >> 8); d[at + 2] = (byte)(v >> 16); d[at + 3] = (byte)(v >> 24); }

@@ -121,6 +121,8 @@ namespace DreamForge.Games
                                  -0xF, 0xC, 0x27, 0x42, 0x5D, 0x78, 0x78, 0x49 },
             SunPicture = 0x18,
             SkyPictures = "RES8",
+            // Walls darkened by their drawn size; RES4 0x242-0x24D take the nearest shade (raycast.c draw_run).
+            ShadeWalls = true, UnshadedWallFirst = 0x242, UnshadedWallLast = 0x24D,
         };
 
         public static readonly GameProfile Profile = new GameProfile

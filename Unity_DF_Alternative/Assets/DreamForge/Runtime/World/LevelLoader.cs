@@ -359,6 +359,7 @@ namespace DreamForge.World
         IndexedImage backdropFloor, backdropCeiling;
         bool backdropChanged;
         [NonSerialized] ResFile res8;
+        WallShadeView wallShade;
         readonly Dictionary<int, Picture> skyPictures = new Dictionary<int, Picture>();
         [NonSerialized] ResFile res3;
         [NonSerialized] ItemTypes itemTypes;
@@ -643,7 +644,7 @@ namespace DreamForge.World
         {
             textureCache?.Dispose();
             spriteCache?.Dispose();
-            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material);
+            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode };
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) : null;
@@ -761,6 +762,18 @@ namespace DreamForge.World
             return true;
         }
 
+        /// <summary>
+        /// How the eye shades the wall texture <paramref name="key"/> (LevelTextureCache.WallShading): with the picture
+        /// behind the view on and the game's ViewLayout.ShadeWalls, the RES4 entries below the floor and ceiling
+        /// textures by distance (0) or always with the nearest shade (1, WallShade.Unshaded); otherwise not (-1).
+        /// </summary>
+        int WallShadeMode(int key)
+        {
+            var v = Profile.View;
+            if (!v.ShadeWalls || !backdropOn || backdropTextureBase < 0 || key >= backdropTextureBase) return -1;
+            return WallShade.Unshaded(v, key) ? 1 : 0;
+        }
+
         /// <summary>A sky picture (cloud tile, sun, moon, mountain) from the sky pictures' file, or empty.</summary>
         Picture SkyPicture(int entry)
         {
@@ -807,6 +820,7 @@ namespace DreamForge.World
             if (!backdropOn || !OriginalView.HasValue)
             {
                 backdrop?.SetVisible(false);
+                if (wallShade != null) wallShade.On = false;
                 if (mapOnly >= 0) eye.cullingMask |= 1 << mapOnly;
                 return;
             }
@@ -828,6 +842,12 @@ namespace DreamForge.World
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
             var (light, dark) = RowShade.LightOf(Profile.View, h, currentLevel, time, keptBoost: 0, partyLight: 0);
+            if (Profile.View.ShadeWalls)
+            {
+                if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); }
+                wallShade.On = true;
+                wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize);
+            }
             backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye);
         }
 
@@ -858,6 +878,7 @@ namespace DreamForge.World
             spriteCache?.Dispose();
             if (spriteQuad != null) Destroy(spriteQuad);
             backdrop?.Destroy();
+            wallShade?.Destroy();
         }
 
         // ---- geometry ----

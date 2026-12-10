@@ -70,7 +70,8 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Light:** levels without a sky their own light level, levels with a sky the darkness of the hour, the hour taken from the save once (without a save 14:00).
     - **Checked** without Unity: shading and rows on worked examples, S's floors and ceilings are tiles, and the quick-start picture matches the DOSBox screenshot on 97.7 % of the free floor at the same pixels (`dotnet/DreamForge.Tests/ViewBackdropTests.cs`).
     - **Sky:** on the 11 levels with one, the sky colour of the light level (9 levels) or the sky set's clouds, sun or moon and mountains (levels 11 and 22), placed by compass angle as in the original; the sky of the quick start matches the DOSBox screenshot (`ViewSkyTests`, formats/sintab.md, "Sky").
-    - **Open:** the party's light and the scripted boost on levels with a sky; the hour stays as the save has it.
+    - **Walls:** darkened by their drawn size as the original does, dithered on its pixel grid (`WallShade`, formats/sintab.md, "Walls").
+    - **Open:** the party's light and the scripted boost on levels with a sky; the hour stays as the save has it; the shade of sprites and decals.
 
 ## Next
 
