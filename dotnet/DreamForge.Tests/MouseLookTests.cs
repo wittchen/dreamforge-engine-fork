@@ -24,6 +24,14 @@ namespace DreamForge.Tests
             Assert.That(ViewShift.Rows(towardsRow192, focal), Is.EqualTo(64).Within(1e-9));
             Assert.That(ViewShift.Rows(-towardsRow192, focal), Is.EqualTo(-64).Within(1e-9), "looking up shifts the other way");
 
+            // The crosshair and the click take the centre of the shifted projection: with m11 = focal and m12 less the
+            // offset, the ray through NDC (0, 0) points the tilt down (Unity: NDC y = m11 * y / -z - m12).
+            foreach (double pitch in new[] { -20.0, -5.0, 5.0, towardsRow192 })
+            {
+                double offset = ViewShift.MatrixOffset(ViewShift.Rows(pitch, focal));
+                Assert.That(Math.Atan(offset / focal) * 180 / Math.PI, Is.EqualTo(pitch).Within(1e-9), $"the centre looks {pitch} degrees down");
+            }
+
             double max = ViewShift.MaxPitchDegrees(focal);
             Assert.That(max, Is.LessThan(verticalDegrees / 2), "never further than the original's half view");
             Assert.That(ViewShift.Rows(max, focal), Is.EqualTo(ViewShift.MaxRows).Within(1e-9));

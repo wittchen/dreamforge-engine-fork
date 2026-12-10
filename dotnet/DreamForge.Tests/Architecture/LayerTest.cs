@@ -25,7 +25,7 @@ namespace DreamForge.Tests.Architecture
             Assert.That(engine, Is.Empty, $"{layer} references Unity");
         }
 
-        static readonly Regex GameName = new Regex(@"Strahd|Menzo|Prophet|Ravenloft|\bAll\s*\[\s*\d", RegexOptions.IgnoreCase);
+        static readonly Regex GameName = new Regex(@"Strahd|Menzo|Prophet|Ravenloft|\bAll\s*\[\s*\d|\bAll\s*\.\s*(First|Last|ElementAt|Single)", RegexOptions.IgnoreCase);
 
         [TestCase("DreamForge.Core")]
         [TestCase("DreamForge.Formats")]
@@ -58,6 +58,8 @@ namespace DreamForge.Tests.Architecture
             Assert.That(GameName.IsMatch(WithoutComments("int a; // strahd\nstring b = \"x//y\"; /* menzo */")), Is.False, "comments are left out");
             Assert.That(GameName.IsMatch(WithoutComments("if (game == \"prophet\") return; // x")), Is.True, "a game key in code is found");
             Assert.That(GameName.IsMatch("string g = GameProfile.All [0].Key;"), Is.True, "a game picked by its place in the list is found");
+            foreach (string pick in new[] { "GameProfile.All.First()", "GameProfile.All. FirstOrDefault()", "GameProfile.All.ElementAt(0)", "GameProfile.All.Last()", "GameProfile.All.Single()" })
+                Assert.That(GameName.IsMatch(pick), Is.True, $"{pick}: also a place in the list");
             Assert.That(GameName.IsMatch("foreach (var p in GameProfile.All) n = GameProfile.All.Count;"), Is.False, "going through the list is no game name");
             string runtime = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge", "Runtime");
             var named = Directory.EnumerateFiles(runtime, "*.cs", SearchOption.AllDirectories)

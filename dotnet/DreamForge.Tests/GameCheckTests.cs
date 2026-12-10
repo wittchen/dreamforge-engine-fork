@@ -40,6 +40,16 @@ namespace DreamForge.Tests
             Assert.That(result.Message, Does.Contain($"'{Key}.install'"));
         }
 
+        /// <summary>An unreadable data-path.txt is not reported as a missing one.</summary>
+        [Test]
+        public void AnUnreadableDataPathIsNotCalledMissing()
+        {
+            Assert.That(GameCheck.Check(null, Key, 32, Count32).Message, Does.StartWith("no "));
+            var result = GameCheck.Check(null, Key, 32, Count32, "UnauthorizedAccessException: denied");
+            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Missing));
+            Assert.That(result.Message, Is.EqualTo($"{DataPaths.FileName} can't be read"));
+        }
+
         [Test]
         public void AMissingFileIsNamed()
         {

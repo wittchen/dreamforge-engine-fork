@@ -37,7 +37,8 @@ namespace DreamForge.Settings
     /// <summary>
     /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12 } }</c>. A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
-    /// behaviour. Saving keeps everything else in the file (sections and values of later versions).
+    /// behaviour. Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
+    /// be read is never written over (<see cref="Problem"/>).
     /// </summary>
     public sealed class EngineSettings
     {
@@ -50,6 +51,12 @@ namespace DreamForge.Settings
 
         /// <summary>The file as read, so that saving keeps what this engine doesn't know.</summary>
         JObject file = new JObject();
+
+        /// <summary>
+        /// Why the file couldn't be read (broken JSON, no object, no access), or null. Then the defaults hold and
+        /// <see cref="Save"/> refuses: writing would lose what the player wrote into it.
+        /// </summary>
+        public string Problem { get; private set; }
 
         /// <summary>Reads <paramref name="path"/>; every value that can't be used is reported to <paramref name="log"/> and left at its default.</summary>
         public static EngineSettings Load(string path, Action<string> log)
@@ -64,10 +71,10 @@ namespace DreamForge.Settings
             {
                 settings.file = JObject.Parse(File.ReadAllText(path));
             }
-            catch (Exception e) when (e is JsonException || e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e)   // anything: the list and the game start with the defaults rather than not at all
             {
                 log?.Invoke($"{path} can't be read, defaults: {e.GetType().Name}: {e.Message}");
-                return new EngineSettings();
+                return new EngineSettings { Problem = $"{FileName} can't be read ({e.Message}); fix or remove it and start again" };
             }
             if (!(settings.file[PresentationKey] is JObject section)) return settings;
 
@@ -104,9 +111,13 @@ namespace DreamForge.Settings
             return false;
         }
 
-        /// <summary>Writes the settings to <paramref name="path"/>, with everything else the file held when it was read.</summary>
+        /// <summary>
+        /// Writes the settings to <paramref name="path"/>, with everything else the file held when it was read. Throws,
+        /// without writing, when the file couldn't be read (<see cref="Problem"/>).
+        /// </summary>
         public void Save(string path)
         {
+            if (Problem != null) throw new InvalidOperationException(Problem + "; it is not written over");
             if (!(file[PresentationKey] is JObject section))
             {
                 section = new JObject();

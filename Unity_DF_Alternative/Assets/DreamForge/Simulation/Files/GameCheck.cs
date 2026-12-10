@@ -41,14 +41,16 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Checks the game with data-path.txt key <paramref name="key"/> in the loaded data-path.txt (<paramref name="map"/>,
-        /// null when there is none): its folders, <see cref="RequiredFiles"/> found in them ignoring case, and the number of
-        /// levels in LEVELS.DAT, counted by <paramref name="countLevels"/> (the game: LevelsFile.Open(path).Count), against
+        /// null when there is none or, with <paramref name="mapError"/>, when it couldn't be read): its folders,
+        /// <see cref="RequiredFiles"/> found in them ignoring case, and the number of levels in LEVELS.DAT, counted by
+        /// <paramref name="countLevels"/> (the game: LevelsFile.Open(path).Count), against
         /// <paramref name="expectedLevels"/> (0: not checked). A different count is a warning; the game stays startable,
         /// because other releases may differ. Never throws.
         /// </summary>
-        public static GameCheckResult Check(Dictionary<string, string> map, string key, int expectedLevels, Func<string, int> countLevels)
+        public static GameCheckResult Check(Dictionary<string, string> map, string key, int expectedLevels, Func<string, int> countLevels,
+                                            string mapError = null)
         {
-            if (map == null) return Missing($"no {DataPaths.FileName} found");
+            if (map == null) return Missing(mapError != null ? $"{DataPaths.FileName} can't be read" : $"no {DataPaths.FileName} found");
             var folders = DataPaths.GameFolders(map, key);
             if (folders.Count == 0) return Missing($"{DataPaths.FileName} has no '{key}.install' or '{key}.cd' line");
 

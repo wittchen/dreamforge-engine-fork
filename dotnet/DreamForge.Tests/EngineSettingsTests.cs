@@ -43,6 +43,19 @@ namespace DreamForge.Tests
             Assert.That(log, Has.Count.EqualTo(1), "one log line says why the defaults hold");
         }
 
+        /// <summary>A file the player broke (a comma for the decimal point) is never written over: saving refuses and says why.</summary>
+        [Test]
+        public void ABrokenFileIsNotWrittenOver()
+        {
+            const string text = "{ \"presentation\": { \"lookSensitivity\": 0,2 }, \"simulation\": { } }";
+            string path = FileWith(text);
+            var s = EngineSettings.Load(path, null);
+            Assert.That(s.Problem, Does.Contain(EngineSettings.FileName), "the list shows why");
+            s.Presentation.MouseLook = MouseLook.Look;
+            Assert.Throws<InvalidOperationException>(() => s.Save(path));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(text), "the file stays as the player wrote it");
+        }
+
         /// <summary>A value the engine doesn't know (a typo, a number, a later version's value) falls back to the original, without an exception.</summary>
         [TestCase("\"Sideways\"")]
         [TestCase("\"1\"")]

@@ -40,11 +40,13 @@ namespace DreamForge.Launcher
         string argumentError;
         /// <summary>Set when no data-path.txt was found: where the engine looked.</summary>
         string noDataPath;
+        /// <summary>Set when a data-path.txt was found but couldn't be read: why.</summary>
+        string dataPathError;
         /// <summary>The folder "Open folder" opens: the one of the data-path.txt in use, else persistentDataPath.</summary>
         string dataPathFolder;
         /// <summary>settings.json; the settings row changes it and writes it at once.</summary>
         EngineSettings engineSettings;
-        /// <summary>Set when settings.json couldn't be written: shown in the settings row.</summary>
+        /// <summary>Set when settings.json couldn't be read or written: shown in the settings row.</summary>
         string settingsError;
         GUIStyle heading, subheading, title, status, button, buttonOff, small;
 
@@ -63,6 +65,7 @@ namespace DreamForge.Launcher
             AddCamera();
             CheckGames();
             engineSettings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[Launcher] " + line));
+            settingsError = engineSettings.Problem;
         }
 
         /// <summary>The list draws with IMGUI only; a camera clears the window (and keeps the editor's "No cameras rendering" away).</summary>
@@ -89,8 +92,8 @@ namespace DreamForge.Launcher
             }
             catch (Exception e)
             {
-                noDataPath = $"{DataPaths.FileName} can't be read: {e.GetType().Name}: {e.Message}";
-                Debug.LogError($"[Launcher] {noDataPath}");
+                dataPathError = $"{DataPaths.FileName} can't be read: {e.GetType().Name}: {e.Message}";
+                Debug.LogError($"[Launcher] {dataPathError}");
             }
             dataPathFolder = used != null ? Path.GetDirectoryName(Path.GetFullPath(used)) : Application.persistentDataPath;
             foreach (var profile in GameProfile.All)
@@ -98,7 +101,7 @@ namespace DreamForge.Launcher
                 var game = new Game
                 {
                     Profile = profile,
-                    Check = GameCheck.Check(map, profile.Key, profile.LevelCount, path => LevelsFile.Open(path).Count),
+                    Check = GameCheck.Check(map, profile.Key, profile.LevelCount, path => LevelsFile.Open(path).Count, dataPathError),
                 };
                 if (game.Check.CanStart)
                 {
@@ -127,9 +130,9 @@ namespace DreamForge.Launcher
                 name = $"RES{p.Group} entry {p.Entry} (title picture)", filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
+            made.Add(texture);   // before loading: OnDestroy frees it also when loading throws
             texture.LoadRawTextureData(flipped);
             texture.Apply(false, true);
-            made.Add(texture);
             return texture;
         }
 
@@ -163,9 +166,11 @@ namespace DreamForge.Launcher
             DrawSettings(new Rect(settings.x + 40, settings.y + 60, settings.width - 80, 76));
 
             if (GUI.Button(new Rect(Left, 1200, 300, 80), "Open folder", buttonOff)) OpenDataPathFolder();
-            string help = noDataPath != null ? noDataPath + "\nPut data-path.txt there. Help: docs/data-setup.md"
-                                             : $"where {DataPaths.FileName} lives.  Help: docs/data-setup.md";
-            GUI.Label(new Rect(Left + 340, 1200, ListWidth - 340, 110), help, Colour(small, noDataPath != null ? WarningColour : Dim));
+            string help = dataPathError != null ? dataPathError + "\nHelp: docs/data-setup.md"
+                        : noDataPath != null ? noDataPath + "\nPut data-path.txt there. Help: docs/data-setup.md"
+                        : $"where {DataPaths.FileName} lives.  Help: docs/data-setup.md";
+            bool warn = dataPathError != null || noDataPath != null;
+            GUI.Label(new Rect(Left + 340, 1200, ListWidth - 340, 110), help, Colour(small, warn ? WarningColour : Dim));
             GUI.Label(new Rect(Left, 1320, ListWidth, 40), $"{GameProfile.GameOption} {GameProfile.Default.Key} on the command line skips this list", Colour(small, Dim));
 
             GUI.matrix = before;
@@ -213,7 +218,8 @@ namespace DreamForge.Launcher
         void ToggleMouseLook()
         {
             var p = engineSettings.Presentation;
-            p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look;
+            var before = p.MouseLook;
+            p.MouseLook = before == MouseLook.Look ? MouseLook.Original : MouseLook.Look;
             try
             {
                 engineSettings.Save(UnityDataPaths.SettingsFile);
@@ -222,6 +228,7 @@ namespace DreamForge.Launcher
             }
             catch (Exception e)
             {
+                p.MouseLook = before;   // the button shows what the game will start with: the file's value
                 settingsError = $"can't write {EngineSettings.FileName}: {e.Message}";
                 Debug.LogWarning("[Launcher] " + settingsError);
             }
