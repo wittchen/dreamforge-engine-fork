@@ -91,11 +91,32 @@ namespace DreamForge.Simulation
         /// <summary>The palette set shown (g_palette_set).</summary>
         public int PaletteSet;
 
+        /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds); the game fills them.</summary>
+        public ClickTables Clicks = new ClickTables();
+        /// <summary>The first sound of the world's sounds (INIT entry 11, gd->snd_base_world).</summary>
+        public int WorldSoundBase;
+        /// <summary>The items the party picked up, until the original's item rules are ported (one list for all members).</summary>
+        public readonly Inventory SharedItems = new Inventory();
+        /// <summary>Count the changes the presentation redraws: walls (switch positions, wall types), and figures, fixtures and floor items.</summary>
+        public int WallsChanged, FiguresChanged;
+
         /// <summary>The type of figure <paramref name="i"/> of the current level (<see cref="MonsterType.None"/> for an unknown type).</summary>
         public MonsterType TypeOf(int i) => TypeNumbered(Here.Monsters[i].Type);
 
         /// <summary>Figure type <paramref name="type"/>, or <see cref="MonsterType.None"/> when the table does not hold it.</summary>
         public MonsterType TypeNumbered(int type) => type >= 0 && type < MonsterTypes.Length && MonsterTypes[type] != null ? MonsterTypes[type] : MonsterType.None;
+
+        /// <summary>How long a posted message stays, in ticks.</summary>
+        public const int MessageTicks = 0x5a;
+
+        /// <summary>Shows <paramref name="text"/> in the message line from the next frame for <see cref="MessageTicks"/> ticks.</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_msg_post")]
+        public void PostMessage(string text)
+        {
+            MessageExpires = Clock.Ticks + MessageTicks;
+            MessageText = text;
+            MessagePending = 1;
+        }
 
         /// <summary>Whether <paramref name="i"/> names one of the 256 quest flags.</summary>
         public static bool IsQuestFlag(int i) => i >= 0 && i < QuestFlagCount;

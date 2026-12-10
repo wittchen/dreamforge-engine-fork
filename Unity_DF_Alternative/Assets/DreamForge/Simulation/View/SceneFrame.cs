@@ -12,7 +12,8 @@ namespace DreamForge.Simulation
         public int Level, PartyX, PartyY, Facing;
         /// <summary>The hour (time of day's integer part), ambient light, light boost and the palette set of the level.</summary>
         public int Hour, Ambient, LightBoost, PaletteSet;
-        /// <summary>Raised when walls (types, switch positions, animated textures), doors or figures changed.</summary>
+        /// <summary>Raised when walls (types, switch positions, animated textures), doors or figures changed. The doors' phases are
+        /// read at every capture, so DoorsVersion stays 0.</summary>
         public int WallsVersion, DoorsVersion, FiguresVersion;
         /// <summary>The picture over the view (g_view_overlay_mode, the mirror flight) and the pointer's picture; -1 for none.</summary>
         public int ViewOverlay = -1, Pointer = -1;
@@ -27,6 +28,9 @@ namespace DreamForge.Simulation
             Hour = g.Clock.TimeOfDay >> 16;
             Ambient = g.Ambient;
             LightBoost = g.LightBoost;
+            PaletteSet = g.PaletteSet;
+            WallsVersion = g.WallsChanged;
+            FiguresVersion = g.FiguresChanged;
             Version++;
         }
     }

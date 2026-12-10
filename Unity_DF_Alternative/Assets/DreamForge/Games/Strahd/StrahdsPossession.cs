@@ -129,6 +129,55 @@ namespace DreamForge.Games
             TimeWithoutSave = 14 << 16,
         };
 
+        /// <summary>
+        /// The click rules' tables: g_switch_tables (revenloft-re src/game/world/swtables.c: switch areas as texture, column
+        /// u0..u1, row v0..v1; door and switch sounds per wall type; the lock textures sharing one keyhole), the keyholes
+        /// and constants of interact_click_lock and the messages of interact_toggle_step_mode (src/game/world/interact.c,
+        /// interact_data.c). Defined before Profile, which uses it.
+        /// </summary>
+        static readonly ClickTables StrahdClicks = new ClickTables
+        {
+            SwitchHits = new[]
+            {
+                new TextureArea(0x64, 28, 26, 39, 37), new TextureArea(0xd1, 16, 45, 26, 69), new TextureArea(0xd7, 0, 84, 8, 104),
+                new TextureArea(0x142, 28, 26, 39, 37), new TextureArea(0x149, 28, 26, 39, 37), new TextureArea(0x14d, 28, 27, 37, 38),
+                new TextureArea(0x153, 28, 26, 39, 37), new TextureArea(0x155, 4, 40, 16, 60), new TextureArea(0x157, 28, 20, 38, 81),
+                new TextureArea(0x169, 28, 75, 38, 95), new TextureArea(0x16b, 28, 26, 39, 37), new TextureArea(0x17e, 5, 64, 15, 88),
+                new TextureArea(0x180, 28, 26, 39, 37), new TextureArea(0x189, 28, 26, 39, 58), new TextureArea(0x18e, 0, 78, 10, 103),
+                new TextureArea(0x1bd, 29, 29, 39, 69), new TextureArea(0x240, 16, 70, 28, 85),
+            },
+            SwitchSounds = new[]
+            {
+                (0x64, 3), (0xd7, 3), (0x142, 3), (0x149, 3), (0x14d, 3), (0x153, 3), (0x155, 3), (0x16b, 3), (0x180, 3), (0x18e, 3),
+                (0xd1, 4), (0x169, 4), (0x240, 4), (0x157, 5), (0x17e, 5), (0x189, 5), (0x1bd, 5),
+            },
+            SwitchSoundDefault = 3,
+            DoorSounds = new[]
+            {
+                (0x195, 14), (0x20, 15), (0x9c, 15), (0x119, 16), (0x130, 16), (0x2e, 17), (0x3c, 17), (0xb5, 17), (0xb7, 17),
+                (0xeb, 17), (0xf0, 17), (0x1cc, 17), (0x122, 17), (0x193, 17), (0x1c2, 17), (0x1c4, 17), (0x1c6, 17), (0x1c8, 17),
+                (0x1ca, 17), (0x134, 18), (0x167, 18), (0x1a2, 18), (0x24, 19), (0x83, 19), (0x87, 19), (0xcf, 19), (0x109, 19),
+                (0x10b, 19), (0x13f, 19), (0x191, 19), (0xb9, 21), (0xbb, 21), (0xd5, 21), (0xfd, 21),
+            },
+            DoorSoundDefault = 0xe,
+            UnlockSound = 6,
+            Keyholes = new[]
+            {
+                new TextureArea(0x15b, 0x15, 0x12, 0x29, 0x33), new TextureArea(0x182, 0x17, 0x26, 0x29, 0x42),
+                new TextureArea(0x18b, 0x19, 0x1c, 0x29, 0x35),
+            },
+            SharedKeyholeTextures = new[]
+            {
+                0x14b, 0x14c, 0x152, 0x160, 0x161, 0x162, 0x163, 0x176, 0x177, 0x17a, 0x17b, 0x17c, 0x17d, 0x18c, 0x1a1, 0x1d6,
+                0x1d7, 0x1d8, 0x1d9, 0x1da, 0x1db, 0x1dc, 0x1dd,
+            },
+            SharedKeyhole = new TextureArea(0, 0x1d, 0x1d, 0x28, 0x35),
+            ThievesTools = 0x32,
+            WrongKeyEvent = 0x3e,
+            SteppingOn = "Stepping Mode On",
+            SteppingOff = "Stepping Mode Off",
+        };
+
         public static readonly GameProfile Profile = new GameProfile
         {
             Key = "strahd",
@@ -184,6 +233,7 @@ namespace DreamForge.Games
             // palette 12 (revenloft-re src/game/ui/frontend.c: RES_TITLE_BACKGROUND, front_draw_title_screen, and the
             // pal_load of palette 0xc before each drawing of the title).
             TitlePicture = new ScreenPicture { Group = 0, Entry = 97, Palette = 12 },
+            Clicks = StrahdClicks,
         };
 
     }

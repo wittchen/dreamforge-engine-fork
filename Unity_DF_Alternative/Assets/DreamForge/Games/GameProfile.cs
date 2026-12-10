@@ -56,6 +56,8 @@ namespace DreamForge.Games
         public int LevelCount;
         /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>
         public ScreenPicture TitlePicture;
+        /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds, messages); null = no game state yet.</summary>
+        public ClickTables Clicks;
 
         static GameProfile[] all;
 

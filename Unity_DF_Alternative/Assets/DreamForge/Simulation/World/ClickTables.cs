@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The tables a click in the view reads (revenloft-re src/game/world/swtables.c, interact_data.c, interact.c): where a
+// switch texture can be hit, which sound a switch or a door makes on which wall type, where a lock's keyhole is, and the
+// texts and item numbers the click rules name. They are the game's program data, so the game's profile fills them.
+using System;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>A rectangle on a wall texture: texture rows Row0..Row1 and columns Col0..Col1, edges included.</summary>
+    public readonly struct TextureArea
+    {
+        public readonly int Texture, Col0, Row0, Col1, Row1;
+
+        public TextureArea(int texture, int col0, int row0, int col1, int row1)
+        {
+            Texture = texture; Col0 = col0; Row0 = row0; Col1 = col1; Row1 = row1;
+        }
+
+        public bool Contains(int row, int col) => row >= Row0 && row <= Row1 && col >= Col0 && col <= Col1;
+    }
+
+    public sealed class ClickTables
+    {
+        /// <summary>Per switch texture the area a click must hit; the texture may be the entry's or the next one (the two positions) (swt->hit).</summary>
+        public TextureArea[] SwitchHits = Array.Empty<TextureArea>();
+        /// <summary>The switch sound per wall type of the switch's cell, and the sound of any other (swt->sound, SWITCH_SOUND_DEFAULT).</summary>
+        public (int WallType, int Sound)[] SwitchSounds = Array.Empty<(int, int)>();
+        public int SwitchSoundDefault;
+        /// <summary>The door sound per wall type of the door's cell, and the sound of any other (swt->door_sound, DOOR_SOUND_DEFAULT).</summary>
+        public (int WallType, int Sound)[] DoorSounds = Array.Empty<(int, int)>();
+        public int DoorSoundDefault;
+        /// <summary>The sound of a lock that opens (snd_base_world + this).</summary>
+        public int UnlockSound;
+        /// <summary>Lock textures with a keyhole of their own (the program's tests in interact_click_lock).</summary>
+        public TextureArea[] Keyholes = Array.Empty<TextureArea>();
+        /// <summary>The other lock textures (swt->lock_wall_types), which share one keyhole (<see cref="SharedKeyhole"/>, its Texture unused).</summary>
+        public int[] SharedKeyholeTextures = Array.Empty<int>();
+        public TextureArea SharedKeyhole;
+        /// <summary>The thieves' tools (ITEM_THIEVES_TOOLS), which pick a lock instead of opening it as a key.</summary>
+        public int ThievesTools = -1;
+        /// <summary>The story event of a held item that is not the lock's key.</summary>
+        public int WrongKeyEvent;
+        /// <summary>The messages of step mode on and off (g_msg_stepping_on, g_msg_stepping_off).</summary>
+        public string SteppingOn = "", SteppingOff = "";
+
+        public int SwitchSound(int wallType) => Find(SwitchSounds, wallType, SwitchSoundDefault);
+
+        public int DoorSound(int wallType) => Find(DoorSounds, wallType, DoorSoundDefault);
+
+        /// <summary>Whether (row, col) of lock texture <paramref name="texture"/> is in its keyhole; false for a texture that is no lock.</summary>
+        public bool InKeyhole(int texture, int row, int col)
+        {
+            foreach (var k in Keyholes)
+                if (k.Texture == texture) return k.Contains(row, col);
+            return Array.IndexOf(SharedKeyholeTextures, texture) >= 0 && SharedKeyhole.Contains(row, col);
+        }
+
+        static int Find((int WallType, int Sound)[] table, int wallType, int fallback)
+        {
+            foreach (var e in table)
+                if (e.WallType == wallType) return e.Sound;
+            return fallback;
+        }
+    }
+}

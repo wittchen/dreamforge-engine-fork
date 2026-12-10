@@ -167,7 +167,7 @@ namespace DreamForge.Simulation
                                     {
                                         byte saved = marker.Flags;
                                         marker.Flags |= 0x04;
-                                        here.Doors.TryToggle(marker, DoorwayClear(g, i, j));
+                                        if (here.Doors.TryToggle(marker, DoorwayClear(g, i, j))) WorldClicks.DoorSound(g, marker);
                                         marker.Flags = (byte)((marker.Flags & ~0x04) | (saved & 0x04));
                                     }
                                     else blocked = true;

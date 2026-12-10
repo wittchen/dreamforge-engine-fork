@@ -8,7 +8,7 @@ namespace DreamForge.Simulation
 {
     public enum GameEventKind
     {
-        /// <summary>Play sound effect <see cref="GameEvent.Value"/>.</summary>
+        /// <summary>Play sound effect <see cref="GameEvent.Value"/> at volume <see cref="GameEvent.Member"/> (0 to 255).</summary>
         Sound,
         /// <summary>Play music group <see cref="GameEvent.Value"/>.</summary>
         Music,
@@ -27,6 +27,10 @@ namespace DreamForge.Simulation
         /// music, text page, story); <see cref="GameEvent.Member"/> is its argument. For the log.
         /// </summary>
         TriggerOperation,
+        /// <summary>The party took a floor item of type <see cref="GameEvent.Value"/> into its items.</summary>
+        ItemTaken,
+        /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>
+        ItemDropped,
     }
 
     public readonly struct GameEvent

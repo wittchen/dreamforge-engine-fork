@@ -24,6 +24,7 @@ namespace DreamForge.Simulation
             {
                 if (f.Type != SecretDoorFixture || f.Col >> 16 != col || f.Row >> 16 != row) continue;
                 f.StateBits = (f.StateBits & ~(7 << 6)) | 1 << 6;
+                g.FiguresChanged++;
                 return;
             }
         }

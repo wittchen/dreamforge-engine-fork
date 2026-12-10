@@ -231,10 +231,13 @@ namespace DreamForge.Simulation
                         TriggerScripts.OpenDoorFixture(g, op.X, op.Y);
                         return OperationDone;
                     }
-                    Apply(op.Operation, op.X, op.Y, g.Here.Doors, PartyMotion.DoorwayClear(g, op.X, op.Y));
+                    var result = Apply(op.Operation, op.X, op.Y, g.Here.Doors, PartyMotion.DoorwayClear(g, op.X, op.Y));
+                    if (result == CellOpResult.DoorMoves) WorldClicks.DoorSound(g, Find(op.X, op.Y));
+                    else if (result == CellOpResult.PositionChanged) g.WallsChanged++;
                     return OperationDone;
                 case 4:
                     lv.SetWallType(op.X, op.Y, op.Argument);
+                    g.WallsChanged++;
                     return OperationDone;
                 case 8:
                     g.SetQuestFlag(op.Argument);

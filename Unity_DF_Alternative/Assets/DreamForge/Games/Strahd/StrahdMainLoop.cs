@@ -127,7 +127,8 @@ namespace DreamForge.Games
                 if (QuitRequested(g)) yield break;
                 if (g.PendingStoryEvent != 0) yield return Request.Call(DispatchStoryEvent(g));
                 if (g.MenuRequest != 0) GameMenu(g);
-                ClickDispatch(g);
+                if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
+                else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 MessageDraw(g);
                 MessageExpire(g);
                 AdvanceTime(g);
@@ -279,9 +280,6 @@ namespace DreamForge.Games
             g.Events.Post(GameEventKind.OpenMenu);
             g.MenuRequest = 0;
         }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "ui_click_dispatch: not ported; the clicks are dropped so the ring stays free")]
-        static void ClickDispatch(GameState g) => g.Input.ClickTail = g.Input.ClickHead;
 
         [NotOriginal(NotOriginalKind.Placeholder, "hud_msg_draw: not ported")]
         static void MessageDraw(GameState g) { }
