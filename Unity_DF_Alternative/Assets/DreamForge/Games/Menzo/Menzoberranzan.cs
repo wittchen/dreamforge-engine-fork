@@ -13,6 +13,10 @@ namespace DreamForge.Games
             Textures = new TextureLayout { TextureType = 5, ShapeType = 6, WallHeight = 192, WallHeightPrefix = true, TileStatedSize = 4098 },
             // Steam: the DLC "Menzoberranzan" (1904550) of "Forgotten Realms: The Archives - Collection Three" (1904530).
             SteamAppId = 1904550,
+            Title = "Menzoberranzan",
+            LevelCount = 56,
+            // No title picture yet: RES0 11 is the 320 x 400 title screen (docs/formats/images.md), but the COLORS palette
+            // it is shown with is not known, so the game list shows a grey tile.
         };
     }
 }

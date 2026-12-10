@@ -137,6 +137,12 @@ namespace DreamForge.Games
             // Series" (1904560). Steam shows the app the engine started with: 1904570 as Strahd's Possession, 1904560 as the
             // collection (checked in the editor on 10.12.2026, docs/data-setup.md, "Steam presence").
             SteamAppId = 1904570,
+            Title = "Ravenloft: Strahd's Possession",
+            LevelCount = 32,
+            // The title screen's background, 320 x 400: HUD base (INIT entry 0, 15) + 0x52 = RES0 97, shown with COLORS
+            // palette 12 (revenloft-re src/game/ui/frontend.c: RES_TITLE_BACKGROUND, front_draw_title_screen, and the
+            // pal_load of palette 0xc before each drawing of the title).
+            TitlePicture = new ScreenPicture { Group = 0, Entry = 97, Palette = 12 },
         };
 
     }

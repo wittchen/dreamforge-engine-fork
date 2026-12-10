@@ -53,7 +53,7 @@ The file is personal and listed in `.gitignore`. Don't commit it.
 - **Load at run time only.** No game data in `Assets/`, `Resources/`, `StreamingAssets/`, addressables or builds, and no importer that creates assets from it.
 - **Caches** of decoded data go in `Application.temporaryCachePath`, never in the project folder.
 - **Treat the files as untrusted.** Check counts, offsets and sizes before using them.
-- **Check before starting:** the files in the table exist, and `LEVELS.DAT` starts with the expected count (*Menzoberranzan* 56, *Strahd* 32, *Stone Prophet* 43). If not, say which game and file is the problem, and carry on with the other games. Other releases may differ, so a wrong count is a warning.
+- **Check before starting:** the files every game needs to start a level exist (`LEVELS.DAT`, `COLORS`, `RES4`), and `LEVELS.DAT` holds the expected count (*Menzoberranzan* 56, *Strahd* 32, *Stone Prophet* 43). If not, say which game and file is the problem, and carry on with the other games. Other releases may differ, so a wrong count is a warning. The game list does this check for each game (`Simulation.GameCheck`): a game that fails it is grey with the reason, a wrong count shows as a warning and the game can still be played.
 - **Never log file contents**, only names, sizes and offsets.
 
 ## 4. Steam presence
@@ -105,7 +105,7 @@ A player build is the engine as a program of its own, without the Unity editor. 
 
 - Linux needs the Unity module *Linux Build Support (Mono)* (Unity Hub > Installs > Add modules); without it the build stops with that message and exit code 1.
 - Output: `Unity_DF_Alternative/Builds/Linux64/DreamForge.x86_64` or `Unity_DF_Alternative/Builds/macOS/DreamForge.app` (ignored by git); `-buildOutput <path>` puts it elsewhere. On Linux copy the whole folder: the program needs `DreamForge_Data/` and `UnityPlayer.so` next to it.
-- The build holds the *Strahd* scene (`LevelWalkStrahd.unity`). `-game strahd`, `-game menzo` or `-game prophet` on the player's command line picks the game; without it the scene's game plays. The scene's other settings (start level, start where the save is) stay as they are.
+- The build holds the game list (`Launcher.unity`) and the *Strahd* scene (`LevelWalkStrahd.unity`). It opens with the game list; Play on a tile starts that game. `-game strahd`, `-game menzo` or `-game prophet` on the player's command line skips the list and starts the game; a bad value shows the list with the error on top. Every game plays in the *Strahd* scene with that scene's other settings (start level, start where the save is). One start of the program plays one game; to choose another, start the program again.
 - The player looks for `data-path.txt` as in section 2: `DREAMFORGE_DATA_PATH`, or `persistentDataPath`, which is `~/.config/unity3d/DefaultCompany/Unity_DF_Alternative/` on Linux and `~/Library/Application Support/DefaultCompany/Unity_DF_Alternative/` on macOS. The log (`Player.log`) is in the same folder on Linux and in `~/Library/Logs/DefaultCompany/Unity_DF_Alternative/` on macOS.
 - To start a macOS build with environment variables, run the program inside the app: `DREAMFORGE_STEAM_APPID=1904560 Unity_DF_Alternative/Builds/macOS/DreamForge.app/Contents/MacOS/DreamForge`.
 
