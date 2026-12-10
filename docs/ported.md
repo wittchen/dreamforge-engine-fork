@@ -106,12 +106,14 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.PartyItems.Move` | Placeholder | the game's own carrying rules are not known yet |
 | `DreamForge.Simulation.PlayScreen.DrawMember` | Placeholder | party strip without game state: no status tint, effect or condition frames, damage and cooldown pictures, or selected hand |
 | `DreamForge.Simulation.PlayScreenControls.ZoneAt` | Placeholder | a zone gives a direction only: the party moves at fixed speeds, not limited by the distance from the view's edge |
-| `DreamForge.Simulation.RowShade.TimeWithoutSave` | Placeholder | without a save the hour is unknown; 14:00 as in the quick-start save |
+| `DreamForge.Simulation.RowShade.LightWithoutBoosts` | Placeholder | the saved light boost and the party's light are taken as 0 until the save's light and the effects are ported |
 | `DreamForge.Simulation.SequenceRunner.Advance` | Placeholder | input that no pending request takes is dropped; the original keyboard keeps a pending key |
 | `DreamForge.Simulation.SpriteFrames.StepIdle` | Placeholder | walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn |
 | `DreamForge.Simulation.SpriteFrames.ViewAngle` | Inferred | the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls) |
+| `DreamForge.Simulation.ViewBackdrop.Draw` | Placeholder | every row of floor and ceiling is drawn; the original stops at the frame's depth limit (g_plane_row_count), and the 3D walls cover those rows here |
 | `DreamForge.Simulation.ViewSky.Draw` | Placeholder | the original then reseeds the game's random generator from the tick count; the sky keeps its own generator until the game's is ported |
 | `DreamForge.Simulation.WallShade.Top` | Inferred | the original sizes up to the shade table's end are drawn by scalers compiled into SINTAB; they are taken to alternate from the column's top row as scale_direct does |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.StrahdsPossession.StrahdControls` | Placeholder | the movement panel's top double arrow moves forward without the original's faster start (the engine has fixed speeds) |
+| `DreamForge.Games.StrahdsPossession.StrahdView` | Placeholder | without a save the hour is unknown; the view takes 14:00, the hour of the quick-start save |

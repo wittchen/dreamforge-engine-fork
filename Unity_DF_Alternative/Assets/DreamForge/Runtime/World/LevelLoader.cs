@@ -829,7 +829,7 @@ namespace DreamForge.World
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
             var party = GetComponent<PartyPanel>();
             int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
-            if (time < 0) time = RowShade.TimeWithoutSave;
+            if (time < 0) time = Profile.View.TimeWithoutSave;
             if (backdropChanged)
             {
                 var sets = init != null ? init.SkySets : Array.Empty<SkySet>();
@@ -842,7 +842,7 @@ namespace DreamForge.World
             backdrop.SetVisible(true);
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
-            var (light, dark) = RowShade.LightOf(Profile.View, h, currentLevel, time, keptBoost: 0, partyLight: 0);
+            var (light, dark) = RowShade.LightWithoutBoosts(Profile.View, h, currentLevel, time);
             if (Profile.View.ShadeWalls)
             {
                 if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); }

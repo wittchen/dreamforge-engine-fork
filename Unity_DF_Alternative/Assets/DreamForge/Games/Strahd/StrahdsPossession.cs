@@ -103,6 +103,8 @@ namespace DreamForge.Games
         /// without a sky sets (g_level_env, src/game/level/levelenv.c); textures count from INIT entry 7
         /// (*g_view_scene.res_base_textures). docs/formats/sintab.md. Defined before Profile, which uses it.
         /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "without a save the hour is unknown; the view takes 14:00, the hour of the " +
+                                                  "quick-start save")]
         static readonly ViewLayout StrahdView = new ViewLayout
         {
             ProjectionFromSintab = true,
@@ -123,6 +125,7 @@ namespace DreamForge.Games
             SkyPictures = "RES8",
             // Walls darkened by their drawn size; RES4 0x242-0x24D take the nearest shade (raycast.c draw_run).
             ShadeWalls = true, UnshadedWallFirst = 0x242, UnshadedWallLast = 0x24D,
+            TimeWithoutSave = 14 << 16,
         };
 
         public static readonly GameProfile Profile = new GameProfile

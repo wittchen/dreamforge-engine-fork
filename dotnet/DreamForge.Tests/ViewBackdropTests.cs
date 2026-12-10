@@ -174,7 +174,7 @@ namespace DreamForge.Tests
             IndexedCanvas Draw(int level, int x, int y, int facing, int time)
             {
                 var h = levels[level].Header;
-                var (light, dark) = RowShade.LightOf(Strahd.View, h, level, time, keptBoost: 0, partyLight: 0);
+                var (light, dark) = RowShade.LightWithoutBoosts(Strahd.View, h, level, time);
                 return ViewBackdrop.Draw(new ViewBackdrop.Scene
                 {
                     Tables = tables, Header = h, Shade = RowShade.Build(tables, Strahd.View.LightLevelScale, light, dark),

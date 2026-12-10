@@ -136,6 +136,8 @@ namespace DreamForge.Simulation
         /// (g_plane_row_count); here every row is drawn, the 3D walls cover them.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
+        [NotOriginal(NotOriginalKind.Placeholder, "every row of floor and ceiling is drawn; the original stops at the frame's " +
+                                                  "depth limit (g_plane_row_count), and the 3D walls cover those rows here")]
         public static IndexedCanvas Draw(Scene s)
         {
             var c = new IndexedCanvas(Size, Size);
