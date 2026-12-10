@@ -10,6 +10,9 @@ using DreamForge.Launcher;
 using DreamForge.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
 using UnityEngine.Serialization;
 
 namespace DreamForge.World
@@ -426,11 +429,24 @@ namespace DreamForge.World
         public bool IsTextured => builtTextured && levelTextures != null;
         /// <summary>Doors, triggers and exits of the current level.</summary>
         public LevelPlay Play => play;
+
+        /// <summary>The host of a game whose world runs on the simulation (GameProfile.World, S); null for the walker (M, P).</summary>
+        public SimulationHost Host => host;
+        SimulationHost host;
+        /// <summary>The world runs on the simulation: the level, the party and what lies about come from its state.</summary>
+        bool Simulated => host != null && host.State != null;
+        // With the simulation: the figures, fixtures and floor items of the state's level, as sprites (FillFromState).
+        readonly List<WorldItem> simItems = new List<WorldItem>();
+        readonly List<WorldObject> simObjects = new List<WorldObject>();
+        readonly List<WorldNpc> simNpcs = new List<WorldNpc>();
+        IReadOnlyList<WorldItem> Items => Simulated ? simItems : play.Items;
+        IReadOnlyList<WorldObject> Objects => Simulated ? simObjects : play.Objects;
+        IReadOnlyList<WorldNpc> Npcs => Simulated ? simNpcs : play.Npcs;
         public FirstPersonController Player => player;
         /// <summary>The level now loaded (exits change it; the serialized start level stays as it is).</summary>
         public int CurrentLevel => currentLevel;
         /// <summary>Items carried, kept across levels.</summary>
-        public Inventory Inventory => inventory;
+        public Inventory Inventory => Simulated ? host.State.SharedItems : inventory;
         public ItemTypes ItemTypes => itemTypes;
         /// <summary>Game key in data-path.txt (GameProfile.Key).</summary>
         public string Game => game;
@@ -476,10 +492,149 @@ namespace DreamForge.World
             LoadTextures();
             var party = GetComponent<PartyPanel>();
             var save = party.Load() ? party.Save : null;
+            if (Profile.World != null)
+            {
+                host = GetComponent<SimulationHost>() ?? gameObject.AddComponent<SimulationHost>();
+                if (!StartSimulation(save, startAtSavedPosition)) Fail("The game could not start on the simulation; see the console.");
+                return;
+            }
             if (startAtSavedPosition && save != null && LoadLevelAt(save.Level, new Vector2((float)save.X, (float)save.Y), SaveAngleToYaw(save.Angle)))
                 Debug.Log($"[WALK] started where the save is: level {save.Level} at ({save.X:0.###}, {save.Y:0.###}), angle {save.Angle}");
             else
                 LoadLevel(levelNumber, spawnCell.x >= 0 ? spawnCell : (Vector2Int?)null, 0f);
+        }
+
+        /// <summary>
+        /// Starts a game whose world runs on the simulation (S) anew: from <paramref name="save"/> when
+        /// <paramref name="atSave"/>, else the developer's start in <see cref="levelNumber"/> at <see cref="spawnCell"/>
+        /// (or the level's start cell) with the save's party. The host then shows the state's level. False when the
+        /// game's files can't be read.
+        /// </summary>
+        public bool StartSimulation(SaveGame save, bool atSave)
+        {
+            int level = -1;
+            var cell = Vector2Int.zero;
+            if (!atSave || save == null)
+            {
+                level = levelNumber;
+                try
+                {
+                    var lv = levelsFile.ReadLevel(level, Profile.Levels);
+                    cell = spawnCell.x >= 0 ? spawnCell : PickSpawn(lv);
+                    bool inMap = cell.x >= 0 && cell.y >= 0 && cell.x < lv.Width && cell.y < lv.Height;
+                    if (!inMap || !lv.At(cell.x, cell.y).IsOpen) cell = NearestOpen(lv, cell);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[SIM] level {level} not readable: {ex.GetType().Name}: {ex.Message}");
+                    return false;
+                }
+            }
+            byte[] Read(string name)
+            {
+                string path = DataPaths.Resolve(game, name, localFolderOverride, out string error);
+                if (path == null) throw new System.IO.FileNotFoundException(error);
+                return System.IO.File.ReadAllBytes(path);
+            }
+            shownLevelState = null;
+            return host.Begin(Profile, levelsFile, Read, save, level, cell);
+        }
+
+        LevelState shownLevelState;
+
+        /// <summary>
+        /// With the simulation: builds the state's level <paramref name="here"/> (geometry, doors, decals, sprites) in
+        /// palette set <paramref name="paletteSet"/>, and makes the player the simulation's camera.
+        /// </summary>
+        public void ShowSimulationLevel(LevelState here, int paletteSet)
+        {
+            bool returning = shownLevelState != null && visitedStates.Contains(here.Number);
+            shownLevelState = here;
+            visitedStates.Add(here.Number);
+            parsedLevel = here.Data;
+            currentLevel = here.Number;
+            UsePaletteSet(paletteSet);
+            levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init, Profile.Textures) : null;
+            doorCells = SimulationDoorCells();
+            pendingExit = null;
+            Build();
+            var cell = new Vector2Int(host.State.PartyX >> 16, host.State.PartyY >> 16);
+            if (player == null) CreatePlayer(cell, 0f);
+            player.Driven = true;
+            playerCell = cell;
+            screenLog.Add($"{(returning ? "returned to" : "entered")} level {currentLevel} at ({cell.x}, {cell.y})");
+            LogSummary(cell);
+        }
+
+        readonly HashSet<int> visitedStates = new HashSet<int>();
+
+        /// <summary>With the simulation: the door leaf cells (map bit 0x80) of the state's level.</summary>
+        HashSet<Vector2Int> SimulationDoorCells()
+        {
+            var set = new HashSet<Vector2Int>();
+            foreach (var kv in DoorLeaves.Leaves(host.State.Here.Objects)) set.Add(new Vector2Int(kv.Key.x, kv.Key.y));
+            return set;
+        }
+
+        /// <summary>With the simulation: puts the camera on the party's spot (16.16 cells) facing <paramref name="yaw"/>.</summary>
+        public void PlaceParty(int x, int y, float yaw)
+        {
+            if (player == null) return;
+            player.Place(LevelGeometryBuilder.GridToWorld(x / 65536f, y / 65536f, cellSize), yaw);
+            playerCell = WorldToCell(player.transform.position);
+        }
+
+        /// <summary>With the simulation: the figures, fixtures and floor items of the state's level, rebuilt as sprites.</summary>
+        public void RebuildSprites()
+        {
+            if (root == null) return;
+            foreach (var go in new[] { spritesParent, blockersParent })
+                if (go != null) { go.SetActive(false); Destroy(go); }
+            BuildSprites();
+        }
+
+        /// <summary>
+        /// The state's figures (not those absent), fixtures and floor items as the sprite lists: positions from 16.16,
+        /// facing from bits 3-5 of the state word; each floor item keeps its number in the state's list.
+        /// </summary>
+        void FillFromState()
+        {
+            var here = host.State.Here;
+            Vector2 At(PlacedObject o) => new Vector2(o.Col / 65536f, o.Row / 65536f);
+            simItems.Clear();
+            simObjects.Clear();
+            simNpcs.Clear();
+            for (int i = 0; i < here.FloorItems.Count; i++)
+                simItems.Add(new WorldItem { Type = here.FloorItems[i].Type, Position = At(here.FloorItems[i]), Index = i });
+            foreach (var o in here.Fixtures) simObjects.Add(new WorldObject { Type = o.Type, Position = At(o), Facing = (o.StateBits >> 3) & 7 });
+            foreach (var m in here.Monsters)
+                if (!m.Absent) simNpcs.Add(new WorldNpc { Type = m.Type, Position = At(m), Facing = (m.StateBits >> 3) & 7 });
+        }
+
+        /// <summary>
+        /// With the simulation: the floor item whose sprite <paramref name="ray"/> meets first, before any wall, as its
+        /// number in the state's list; -1 for none. Unity's hit stands in for the original's picture hit test.
+        /// </summary>
+        public int FloorItemAt(Ray ray)
+        {
+            if (!Simulated || player == null) return -1;
+            float wallDist = float.MaxValue;
+            foreach (var h in Physics.RaycastAll(ray, 1000f).OrderBy(h => h.distance))
+            {
+                if (blockersParent != null && h.collider.transform.IsChildOf(blockersParent.transform)) continue;
+                if (h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                wallDist = h.distance;
+                break;
+            }
+            float best = float.MaxValue;
+            int index = -1;
+            foreach (var it in simItems)
+            {
+                if (it.Sprite == null || !SpriteHit(it.Sprite.transform, ray, out float d) || d > wallDist || d >= best) continue;
+                best = d;
+                index = it.Index;
+            }
+            return index;
         }
 
         /// <summary>
@@ -708,7 +863,10 @@ namespace DreamForge.World
             if (kb != null && kb.tabKey.wasPressedThisFrame)
                 SetTopDown(!topDown.enabled);
             if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled)
-                UseFacing();
+            {
+                if (Simulated) host.Use();
+                else UseFacing();
+            }
             StepSpriteAnimation();
         }
 
@@ -819,8 +977,7 @@ namespace DreamForge.World
             }
             var h = parsedLevel.Header;
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
-            var party = GetComponent<PartyPanel>();
-            int time = RowShade.TimeOfDay(Profile.View, party != null ? party.Save : null);
+            int time = Simulated ? host.State.Clock.TimeOfDay : 0;
             if (backdropChanged)
             {
                 var sets = init != null ? init.SkySets : Array.Empty<SkySet>();
@@ -1116,6 +1273,12 @@ namespace DreamForge.World
         /// </summary>
         public bool DropItem(int index)
         {
+            if (Simulated)
+            {
+                if (index < 0 || index >= Inventory.Items.Count) return false;
+                host.Drop(index);
+                return true;
+            }
             if (play == null || player == null) return false;
             var p = player.transform.position / cellSize;
             var f = player.transform.forward;
@@ -1148,7 +1311,7 @@ namespace DreamForge.World
             var sl = Sprites;
             int items = 0, objects = 0, npcs = 0, noBody = 0, notDrawn = 0;
             if (itemTypes != null)
-                foreach (var it in play.Items)
+                foreach (var it in Items)
                 {
                     if (it.Taken) continue;
                     it.Type = SpriteFrames.FloorItemType(it.Type, sl);   // as the level loads it (load.c); idempotent
@@ -1156,18 +1319,18 @@ namespace DreamForge.World
                     items++;
                 }
 
-            var objectTypes = play.Objects.Select(o => o.Type).ToArray();
+            var objectTypes = Objects.Select(o => o.Type).ToArray();
             SpriteFrames.ObjectGroups(objectTypes, out int[] positionFrom, out int[] facingFrom);
             int lift = SpriteFrames.LayerLift(sl.CanvasHeight, SpriteFrames.UpperLayerCut);
-            for (int i = 0; i < play.Objects.Count; i++)
+            for (int i = 0; i < Objects.Count; i++)
             {
-                var o = play.Objects[i];
+                var o = Objects[i];
                 var type = o.Type >= 0 && o.Type < init.ObjectTypes.Length ? init.ObjectTypes[o.Type] : null;
                 if (type == null) { missing.Add($"object {o.Type}"); continue; }
                 int frames = sl.Animate ? Math.Max(1, type.Frames) : 1;
                 bool twoLayer = sl.IsTwoLayer(o.Type);
-                int facing = play.Objects[facingFrom[i]].Facing;
-                var viewFrom = play.Objects[positionFrom[i]].Position;
+                int facing = Objects[facingFrom[i]].Facing;
+                var viewFrom = Objects[positionFrom[i]].Position;
                 var sv = PlaceOriginal($"Object {o.Type}", (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p),
                                        frames, type.Views, facing, twoLayer, o.Position, viewFrom, 0);
                 if (sv == null) { missing.Add($"object {o.Type}"); continue; }
@@ -1188,7 +1351,7 @@ namespace DreamForge.World
             }
 
             if (npcTypes != null)
-                foreach (var n in play.Npcs)
+                foreach (var n in Npcs)
                 {
                     var type = npcTypes[n.Type];
                     if (type == null) { missing.Add($"npc {n.Type}"); continue; }
@@ -1244,6 +1407,7 @@ namespace DreamForge.World
             blockersParent = new GameObject("Blockers");
             blockersParent.transform.SetParent(root.transform, false);
             var missing = new List<string>();
+            if (Simulated) FillFromState();
             GameObject Place(string name, int entry, Vector2 pos, float topY) => PlaceSprite(name, entry, pos, topY);
 
             int items = 0, objects = 0, npcs = 0, noBody = 0;
@@ -1253,13 +1417,13 @@ namespace DreamForge.World
                 return;
             }
             if (itemTypes != null)
-                foreach (var it in play.Items)
+                foreach (var it in Items)
                 {
                     if (it.Taken) continue;
                     if (!ItemSprite(it)) { missing.Add($"item {it.Type}"); continue; }
                     items++;
                 }
-            foreach (var o in play.Objects)
+            foreach (var o in Objects)
             {
                 var type = o.Type >= 0 && o.Type < init.ObjectTypes.Length ? init.ObjectTypes[o.Type] : null;
                 int entry = type == null ? -1 : init.ObjectShapeBase + type.ShapeBase;
@@ -1273,7 +1437,7 @@ namespace DreamForge.World
                 objects++;
             }
             if (npcTypes != null)
-                foreach (var n in play.Npcs)
+                foreach (var n in Npcs)
                 {
                     var type = npcTypes[n.Type];
                     if (type == null) { missing.Add($"npc {n.Type}"); continue; }
@@ -1335,7 +1499,7 @@ namespace DreamForge.World
                 if (decalTextureBase < 0) Debug.LogWarning($"[WALK] no decal pictures: INIT entry {rule.TextureBaseInitEntry} not readable {error}");
             }
             if (decalTextureBase < 0) return;
-            var decals = Decals.Find(play.CellRecords, rule, decalTextureBase);
+            var decals = Decals.Find(Simulated ? host.State.Here.Objects : new CellObjects(parsedLevel), rule, decalTextureBase);
             var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals);
             doorMeshes.Add(part.Mesh);
             decalPart = Part("Decals", part, collide: false);
@@ -1386,18 +1550,10 @@ namespace DreamForge.World
         /// </summary>
         void BuildDoors(LevelGeometrySettings settings)
         {
-            if (parsedLevel.Layout.Doors == DoorStyle.SplitSideways)
+            if (parsedLevel.Layout.Doors == DoorStyle.SplitSideways && Simulated)
             {
-                play.ClearDoors();
+                var objectsHere = host.State.Here.Objects;
                 var tex = textured ? levelTextures : null;
-                // revenloft-re src/game/party/move.c, move_point_near_party: within 0x8FA0 of the cell's middle on both axes.
-                const float near = 0x8FA0 / 65536f;
-                bool PartyNear(Vector2Int cell)
-                {
-                    if (player == null) return false;
-                    var p = player.transform.position / cellSize;
-                    return Mathf.Abs(p.x - (cell.x + 0.5f)) <= near && Mathf.Abs(p.z - (cell.y + 0.5f)) <= near;
-                }
                 GameObject Piece(string name, MeshPart part, Transform parent)
                 {
                     doorMeshes.Add(part.Mesh);
@@ -1409,7 +1565,7 @@ namespace DreamForge.World
                 }
                 foreach (var c in doorCells)
                 {
-                    var kind = DoorLeaves.KindAt(play.CellRecords, c.x, c.y);
+                    var kind = DoorLeaves.KindAt(objectsHere, c.x, c.y);
                     if (kind == LeafKind.Door)
                     {
                         var go = new GameObject($"Door ({c.x}, {c.y})");
@@ -1421,10 +1577,7 @@ namespace DreamForge.World
                                                       out var a, out var b, out _);
                         var door = go.AddComponent<Door>();
                         door.Init(c, cellSize, meshes.WallHeight);
-                        var cc = c;
-                        door.Occupied = () => PartyNear(cc);
-                        door.InitSplit(play.CellRecords.DoorAt(c.x, c.y), play.DoorMotion, low.transform, high.transform, b - a);
-                        play.AddDoor(door);
+                        door.InitSplit(objectsHere.DoorAt(c.x, c.y), low.transform, high.transform, b - a);
                     }
                     else
                     {
@@ -1480,10 +1633,9 @@ namespace DreamForge.World
         public void RebuildWalls()
         {
             wallsChanged = false;
-            doorCells = LevelPlay.DoorCells(parsedLevel);
+            doorCells = Simulated ? SimulationDoorCells() : LevelPlay.DoorCells(parsedLevel);
             Build();
-            // Split-sideways doors: the party may stand in an open door's leaf cell.
-            if (parsedLevel.Layout.Doors == DoorStyle.SplitSideways ? play.Blocks(playerCell) : !parsedLevel.At(playerCell.x, playerCell.y).IsOpen)
+            if (!Simulated && !parsedLevel.At(playerCell.x, playerCell.y).IsOpen)
                 Debug.LogWarning($"[WALK] level {currentLevel}: a wall was set on the player's cell ({playerCell.x}, {playerCell.y})");
         }
 
@@ -1603,6 +1755,7 @@ namespace DreamForge.World
 
         void OnPlayerMoved()
         {
+            if (play == null) return;
             var c = WorldToCell(player.transform.position);
             if (c != playerCell)
             {
@@ -1621,7 +1774,7 @@ namespace DreamForge.World
 
         void OnPlayerHit(ControllerColliderHit h)
         {
-            if (Mathf.Abs(h.normal.y) > 0.5f) return;   // floor or ceiling
+            if (play == null || Mathf.Abs(h.normal.y) > 0.5f) return;   // floor or ceiling
             if (blockersParent != null && h.collider.transform.parent == blockersParent.transform) return;   // object or NPC
             var c = WorldToCell(h.point - h.normal * 0.05f);
             if (c != playerCell) play.Bump(c);
@@ -1726,6 +1879,7 @@ namespace DreamForge.World
         /// <summary>Uses the wall face the player looks at, if it is within reach (E).</summary>
         public bool UseFacing()
         {
+            if (play == null) return false;
             // A wall in reach first (switches, locks, examine spots), then an item in front of the player.
             var eye = player.Eye.transform;
             string wall = null;
@@ -1835,8 +1989,8 @@ namespace DreamForge.World
             }
             else
                 sb.Append($"  debug colours; ceiling: {(LevelTextures.HasSky(h) ? "sky (grey)" : "tile " + h.CeilingTile)}\n");
-            sb.Append($"  spawn cell ({spawn.x}, {spawn.y}); doors {meshes.DoorCells}; items lying {play.Items.Count} " +
-                      $"(carried by NPCs {play.CarriedItems}); inventory {inventory.Items.Count}\n  {SpriteStats}\n");
+            sb.Append($"  spawn cell ({spawn.x}, {spawn.y}); doors {meshes.DoorCells}; items lying {Items.Count} " +
+                      $"(carried by NPCs {(Simulated ? 0 : play.CarriedItems)}); inventory {Inventory.Items.Count}\n  {SpriteStats}\n");
             sb.Append("  controls: hold the left button in the view to move or turn (zones), click portraits for the sheet and the top right button for the menu; W/S/up/down move, A/D and left/right strafe, keypad 7/9 turn (keypad like the arrow pad), Shift to run, M free mouse look (dev), E use (wall switches, locks) or pick up an item, I inventory ([ ] select, G drop), L on-screen log, - = texel aspect, 1-4 / C character sheet, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
             foreach (var kv in meshes.WallTypeCells)

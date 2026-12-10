@@ -182,14 +182,7 @@ namespace DreamForge.Simulation
     /// </summary>
     public sealed class LevelDoors
     {
-        /// <summary>
-        /// Seconds per door step: the main loop draws a frame every 2 ticks of the 18.2 Hz timer (revenloft-re
-        /// src/engine/core/sys.c:114) and steps the doors once per frame.
-        /// </summary>
-        public const double StepSeconds = 2 / 18.2;
-
         readonly List<CellRecord> doors;
-        double clock = double.NaN;
 
         /// <summary>Doors moving now (g_doors_moving).</summary>
         public int Moving { get; private set; }
@@ -251,24 +244,5 @@ namespace DreamForge.Simulation
                     if (d.Arg6 != DoorLeaves.Closed) d.Arg6 = DoorLeaves.Open;
         }
 
-        /// <summary>
-        /// Runs <see cref="Step"/> once per <see cref="StepSeconds"/> up to <paramref name="now"/> (seconds on any
-        /// clock). Calling it again with the same time does nothing, so every door's frame update may call it.
-        /// Returns the number of steps taken.
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "door steps paced by a clock at the original's full frame rate; the simulation's main loop will call door_anim_step once per frame")]
-        public int AdvanceTo(double now)
-        {
-            if (double.IsNaN(clock) || Moving == 0) { clock = now; return 0; }
-            int n = 0;
-            while (now - clock >= StepSeconds && Moving > 0)
-            {
-                clock += StepSeconds;
-                Step();
-                n++;
-            }
-            if (Moving == 0) clock = now;
-            return n;
-        }
     }
 }

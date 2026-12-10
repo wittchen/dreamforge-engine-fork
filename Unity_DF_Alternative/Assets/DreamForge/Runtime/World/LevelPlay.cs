@@ -50,6 +50,8 @@ namespace DreamForge.World
         /// <summary>Position in grid units (cell + u16 fraction / 65536).</summary>
         public Vector2 Position;
         public bool Taken;
+        /// <summary>With the simulation: the item's number in the state's floor item list; -1 for the walker's items.</summary>
+        public int Index = -1;
         /// <summary>Set by the loader: the item's sprite, hidden when taken.</summary>
         public GameObject Sprite;
     }
@@ -82,17 +84,6 @@ namespace DreamForge.World
         readonly Level lv;
         readonly Dictionary<Vector2Int, List<CellRecord>> records = new Dictionary<Vector2Int, List<CellRecord>>();
         readonly Dictionary<Vector2Int, Door> doors = new Dictionary<Vector2Int, Door>();
-        /// <summary>The level's records as the original looks them up (ported rules and split-sideways doors).</summary>
-        readonly CellObjects cellObjects;
-        /// <summary>Motion of the level's split-sideways doors; the Door components step it.</summary>
-        readonly LevelDoors doorMotion;
-
-        bool PortedRules => lv.Layout != null && lv.Layout.ObjectRules == CellObjectRules.Ported;
-        bool SplitDoors => lv.Layout != null && lv.Layout.Doors == DoorStyle.SplitSideways;
-        /// <summary>The level's records as the original looks them up.</summary>
-        public CellObjects CellRecords => cellObjects;
-        /// <summary>Phases of the split-sideways doors (S); every split door's frame update advances it.</summary>
-        public LevelDoors DoorMotion => doorMotion;
 
         /// <summary>Raised when the player walks into an exit; the loader changes level.</summary>
         public event Action<ExitTarget> ExitTaken;
@@ -153,28 +144,16 @@ namespace DreamForge.World
                 if (!records.TryGetValue(c, out var list)) records[c] = list = new List<CellRecord>();
                 list.Add(r);
             }
-            cellObjects = new CellObjects(lv);
-            doorMotion = new LevelDoors(cellObjects);
         }
 
         /// <summary>
         /// Wall cells with a door record. INFERRED from data, not in docs: a door is a record of kind 1 on a
         /// wall cell (257 of 261 in M; the other four, all in level 0, sit on open cells and are ignored).
-        /// Split-sideways doors (S): every leaf cell (map bit 0x80), doors as well as fixed and teleporter leaves; a door
-        /// record on a cell without the bit is no door (DoorLeaves.KindAt).
+        /// A game whose world runs on the simulation (S) takes its door leaves from the state (LevelLoader).
         /// </summary>
         public static HashSet<Vector2Int> DoorCells(Level lv, List<string> ignored = null)
         {
             var set = new HashSet<Vector2Int>();
-            if (lv.Layout != null && lv.Layout.Doors == DoorStyle.SplitSideways)
-            {
-                var objects = new CellObjects(lv);
-                foreach (var kv in DoorLeaves.Leaves(objects)) set.Add(new Vector2Int(kv.Key.x, kv.Key.y));
-                foreach (var r in lv.Records)
-                    if (r.Kind == RecordKind.Door && !set.Contains(new Vector2Int(r.X, r.Y)))
-                        ignored?.Add($"door record at ({r.X}, {r.Y}) is not on a leaf cell (map bit 0x80); ignored");
-                return set;
-            }
             foreach (var r in lv.Records)
             {
                 if (r.Kind != RecordKind.Door) continue;
@@ -194,8 +173,6 @@ namespace DreamForge.World
         public bool Blocks(Vector2Int c)
         {
             if (c.x < 0 || c.y < 0 || c.x >= lv.Width || c.y >= lv.Height) return true;
-            // Split-sideways leaves: a door blocks until fully open, a fixed leaf unless it is passable.
-            if (SplitDoors && lv.At(c.x, c.y).DoorLeaf) return !cellObjects.PartyCanStand(c.x, c.y);
             if (doors.TryGetValue(c, out var d)) return !(d.WantsOpen && d.IsFullyOpen);
             return !lv.At(c.x, c.y).IsOpen;
         }
@@ -247,7 +224,6 @@ namespace DreamForge.World
         /// <paramref name="c"/> (an enabled switch with a list, an enabled lock, an examine spot). No side effects.</summary>
         public bool CanUse(Vector2Int c, int face)
         {
-            if (PortedRules) return CanUsePorted(c);
             foreach (var r in At(c))
             {
                 if (!OnFace(r, face)) continue;
@@ -260,7 +236,6 @@ namespace DreamForge.World
 
         public bool Use(Vector2Int c, int face)
         {
-            if (PortedRules) return UsePorted(c);
             foreach (var r in At(c))
             {
                 if (!OnFace(r, face)) continue;
@@ -293,69 +268,6 @@ namespace DreamForge.World
 
         /// <summary>Records without a face (10-byte records) count on every face of their cell.</summary>
         bool OnFace(CellRecord r, int face) => (lv.Layout != null && !lv.Layout.RecordsHaveFace) || r.Face == face;
-
-        /// <summary>
-        /// The ported click rules (interact_click) on cell <paramref name="c"/>, any face: a door that a click can start
-        /// moving, an enabled switch, an enabled lock, a picture.
-        /// </summary>
-        bool CanUsePorted(Vector2Int c)
-        {
-            var r = cellObjects.Find(c.x, c.y);
-            if (r == null) return false;
-            switch (r.Kind)
-            {
-                case CellObjects.KindDoor: return doors.ContainsKey(c) && LevelDoors.ClickMoves(r) && r.Arg7 == 0;
-                case CellObjects.KindSwitch: return r.Enabled;
-                case CellObjects.KindLock: return r.Enabled;
-                case CellObjects.KindPicture: return true;
-                default: return false;
-            }
-        }
-
-        /// <summary>
-        /// A click on cell <paramref name="c"/> with the ported rules (revenloft-re src/game/world/interact.c,
-        /// interact_click): a door starts to open or close (door_try_toggle); a switch flips its position, which
-        /// changes the texture of its faces, and runs its list (interact_click_switch); a lock opens with its key from
-        /// the inventory, runs its list and stays open (interact_click_lock); a picture names its number. The whole face
-        /// is clickable: the original's hit rectangles per texture are in the program, not in the data.
-        /// </summary>
-        bool UsePorted(Vector2Int c)
-        {
-            var r = cellObjects.Find(c.x, c.y);
-            if (r == null) return false;
-            switch (r.Kind)
-            {
-                case CellObjects.KindDoor:
-                    if (!doors.ContainsKey(c)) return false;
-                    if (!doorMotion.TryToggle(r, DoorwayClear(c))) { Say($"door ({c.x}, {c.y}) doesn't move"); return false; }
-                    Say($"door ({c.x}, {c.y}) {(r.Arg7 == 1 ? "closes" : "opens")}");
-                    return true;
-                case CellObjects.KindSwitch:
-                    if (!r.Enabled) return false;
-                    r.Flags ^= 0x01;
-                    Say($"wall switch ({c.x}, {c.y}) set to position {r.Position}");
-                    WallChanged?.Invoke(c);
-                    if (r.Trigger >= 0) RunList(r.Trigger, $"wall switch ({c.x}, {c.y}) used");
-                    return true;
-                case CellObjects.KindLock:
-                    if (!r.Enabled) return false;
-                    // NOT FROM DATA: the original wants the key (or a container holding it) in hand; the walker has no
-                    // hand, so any key in the inventory opens. Thieves' tools (item 0x32) are not ported.
-                    if (!inventory.Has(r.Arg6)) { Say($"locked: needs the {ItemName(r.Arg6)} (item {r.Arg6})"); return true; }
-                    Say($"unlocked ({c.x}, {c.y}) with the {ItemName(r.Arg6)}");
-                    r.Flags = (byte)(r.Flags & ~0x04);
-                    if (r.Trigger >= 0) RunList(r.Trigger, $"lock ({c.x}, {c.y})");
-                    return true;
-                case CellObjects.KindPicture:
-                    Say($"examine ({c.x}, {c.y}): picture {r.ExtraArg1} (not shown yet)");
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
-        /// <summary>Nothing stands in door cell <paramref name="c"/>'s way (its Door component knows where the party is).</summary>
-        bool DoorwayClear(Vector2Int c) => !(doors.TryGetValue(c, out var d) && d != null && d.Occupied != null && d.Occupied());
 
         // ---- items ----
 
@@ -423,7 +335,6 @@ namespace DreamForge.World
             foreach (var a in list.Actions)
             {
                 var c = new Vector2Int(a.X, a.Y);
-                if (PortedRules && a.Operation <= TriggerOp.Toggle) { ApplyPorted(a.Operation, c); continue; }
                 switch (a.Operation)
                 {
                     case TriggerOp.Open: SetCell(c, true, false); break;
@@ -460,38 +371,6 @@ namespace DreamForge.World
                 any = true;
             }
             if (!any) Say($"  nothing at ({c.x}, {c.y}) to {(toggle ? "toggle" : open ? "open" : "close")}");
-        }
-
-        /// <summary>
-        /// Open, close or toggle with the ported rules (CellObjects.Apply, revenloft-re script_trigger_op): doors move
-        /// through the level's door motion; a switch whose position changes gets its faces rebuilt (WallChanged).
-        /// </summary>
-        void ApplyPorted(byte op, Vector2Int c)
-        {
-            string what = op == TriggerOp.Open ? "open" : op == TriggerOp.Close ? "close" : "toggle";
-            var result = cellObjects.Apply(op, c.x, c.y, doorMotion, DoorwayClear(c));
-            switch (result)
-            {
-                case CellOpResult.NoRecord:
-                    Say(op == TriggerOp.Open
-                        ? $"  open ({c.x}, {c.y}): no record; a secret door fixture there is not implemented"
-                        : $"  nothing at ({c.x}, {c.y}) to {what}");
-                    break;
-                case CellOpResult.DoorMoves:
-                    var r = cellObjects.DoorAt(c.x, c.y);
-                    Say($"  door ({c.x}, {c.y}) {(r != null && r.Arg7 == 1 ? "closes" : "opens")}");
-                    break;
-                case CellOpResult.DoorStays:
-                    Say($"  door ({c.x}, {c.y}) doesn't move ({what})");
-                    break;
-                case CellOpResult.PositionChanged:
-                    Say($"  record at ({c.x}, {c.y}) set to position {cellObjects.Find(c.x, c.y).Position}");
-                    WallChanged?.Invoke(c);
-                    break;
-                default:
-                    Say($"  record at ({c.x}, {c.y}) {(result == CellOpResult.Enabled ? "enabled" : "disabled")}");
-                    break;
-            }
         }
 
         /// <summary>

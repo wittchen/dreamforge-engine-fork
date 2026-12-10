@@ -29,8 +29,6 @@ namespace DreamForge.Simulation
         public int[] LightLevelScale = Array.Empty<int>();
         /// <summary>g_hour_darkness: the light level of each hour 0..23 on levels with a sky.</summary>
         public int[] HourDarkness = Array.Empty<int>();
-        /// <summary>The time of day (16.16 hours) the view takes when no save tells it.</summary>
-        public int TimeWithoutSave;
         /// <summary>The light level and the scripted boost a level without a sky sets when it is entered, by level number.</summary>
         public int[] AmbientByLevel = Array.Empty<int>(), BoostByLevel = Array.Empty<int>();
         /// <summary>The ceiling byte (header 0x298) of a level with a sky that shows a flat sky colour instead of the sky set; -1 = none.</summary>

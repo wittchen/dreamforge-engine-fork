@@ -29,6 +29,22 @@ namespace DreamForge.Simulation
         /// <summary>A 16.16 position's fraction at the middle of its cell (CELL_CENTRE).</summary>
         const int CellCentre = 0x8000;
 
+        /// <summary>
+        /// The engine's use key: the nearest floor item in front of the party is taken (<see cref="FloorItems.PickUp"/>);
+        /// else the left button goes down and up in the middle of the view, and the pointer goes back where it was.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the engine's use key E: the walker's reach rule first, then a click in the middle of the view; the original uses with the mouse only")]
+        public static void Use(GameState g)
+        {
+            if (FloorItems.PickUp(g) || g.Controls == null) return;
+            var s = g.Input;
+            var view = g.Controls.Areas[CaseView].Box;
+            int buttons = s.Buttons, row = s.DriverRow, col = s.DriverCol;
+            Mouse.OnPointer(g, Mouse.ButtonLeft, view.X + view.W / 2, view.Y + view.H / 2);
+            Mouse.OnPointer(g, 0, view.X + view.W / 2, view.Y + view.H / 2);
+            Mouse.OnPointer(g, buttons, col, row);
+        }
+
         /// <summary>Whether a click waits in the ring (ui_click_dispatch has something to do besides sys_poll_quit).</summary>
         public static bool Pending(GameState g) => g.Input.ClickTail != g.Input.ClickHead;
 

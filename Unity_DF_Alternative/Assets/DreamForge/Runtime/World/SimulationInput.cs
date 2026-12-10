@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using DreamForge.Simulation;
+using UnityEngine;
+using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
+
+namespace DreamForge.World
+{
+    /// <summary>
+    /// Unity's input as the simulation's raw events (docs/architecture.md, "Control flow"): the keys of
+    /// <see cref="SimulationKeys.Table"/> going down and up (never repeats, so a held key stays held across frames), the
+    /// pointer in the play screen's pixels with its buttons, Unity's hit on a floor item under a click in the view, mouse
+    /// look's turn, and the engine's use and drop keys. The host collects nothing while the input is locked (menu,
+    /// character sheet, view from above); a key let go meanwhile goes up at the next collection.
+    /// </summary>
+    public sealed class SimulationInput
+    {
+        readonly Key[] keys;
+        readonly int[] scans;
+        readonly HashSet<int> down = new HashSet<int>();
+        readonly HashSet<int> swallowed = new HashSet<int>();
+        readonly HashSet<int> now = new HashSet<int>();
+        readonly LookTurn turn = new LookTurn();
+        readonly List<InputEvent> events = new List<InputEvent>();
+        Vector2Int pointer = new Vector2Int(-1, -1);
+        int buttons = -1;
+
+        public SimulationInput()
+        {
+            keys = new Key[SimulationKeys.Table.Length];
+            scans = new int[keys.Length];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keys[i] = (Key)Enum.Parse(typeof(Key), SimulationKeys.Table[i].Key);
+                scans[i] = SimulationKeys.Table[i].Scan;
+            }
+        }
+
+        /// <summary>Keys held now (one that closed the menu, say) are never sent, neither down nor up; let go, they count again.</summary>
+        public void Swallow(Keyboard kb)
+        {
+            if (kb == null) return;
+            for (int i = 0; i < keys.Length; i++)
+                if (kb[keys[i]].isPressed && !down.Contains(scans[i])) swallowed.Add(scans[i]);
+        }
+
+        /// <summary>The next collection sends the pointer again, wherever it is (after the use key moved the driver's pointer).</summary>
+        public void ResendPointer() => pointer = new Vector2Int(-1, -1);
+
+        /// <summary>
+        /// This frame's events: keys up, then keys down; Unity's floor item hit (<paramref name="floorItem"/>, -1 for none)
+        /// just before the pointer that presses the button; the pointer at <paramref name="at"/> (play screen pixels) with
+        /// <paramref name="newButtons"/> when either changed; the turn of <paramref name="lookYaw"/> degrees; the use key;
+        /// the drops of <paramref name="drops"/>.
+        /// </summary>
+        public List<InputEvent> Collect(Keyboard kb, Vector2Int at, int newButtons, int floorItem, float lookYaw, bool clockwise,
+                                        bool use, List<int> drops)
+        {
+            events.Clear();
+            now.Clear();
+            if (kb != null)
+                for (int i = 0; i < keys.Length; i++)
+                    if (kb[keys[i]].isPressed) now.Add(scans[i]);
+            swallowed.RemoveWhere(sc => !now.Contains(sc));
+            for (int i = 0; i < scans.Length; i++)
+                if (down.Contains(scans[i]) && !now.Contains(scans[i])) { events.Add(InputEvent.KeyUp(scans[i])); down.Remove(scans[i]); }
+            for (int i = 0; i < scans.Length; i++)
+                if (now.Contains(scans[i]) && !swallowed.Contains(scans[i]) && down.Add(scans[i])) events.Add(InputEvent.KeyDown(scans[i]));
+
+            if (at != pointer || newButtons != buttons)
+            {
+                if (floorItem >= 0 && (newButtons & ~Math.Max(buttons, 0)) != 0) events.Add(InputEvent.SightHit(WorldClicks.SightFloorItem, floorItem));
+                events.Add(InputEvent.Pointer(newButtons, at.x, at.y));
+                pointer = at;
+                buttons = newButtons;
+            }
+            int hundredths = turn.Add(lookYaw, clockwise);
+            if (hundredths != 0) events.Add(InputEvent.Turn(hundredths));
+            if (use)
+            {
+                events.Add(InputEvent.Use());
+                ResendPointer();
+            }
+            foreach (int i in drops) events.Add(InputEvent.Drop(i));
+            drops.Clear();
+            return events;
+        }
+    }
+}

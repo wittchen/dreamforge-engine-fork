@@ -250,6 +250,12 @@ namespace DreamForge.Simulation
                 case InputKind.Turn:
                     Input.TurnHundredths += e.Code;
                     break;
+                case InputKind.Use:
+                    WorldClicks.Use(this);
+                    break;
+                case InputKind.Drop:
+                    FloorItems.DropShared(this, e.X);
+                    break;
                 // Key, Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
             }
         }

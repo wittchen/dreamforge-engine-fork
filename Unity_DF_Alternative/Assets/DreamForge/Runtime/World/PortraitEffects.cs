@@ -5,6 +5,9 @@ using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
 using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
 {

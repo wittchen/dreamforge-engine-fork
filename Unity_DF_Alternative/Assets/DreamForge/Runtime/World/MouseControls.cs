@@ -9,6 +9,9 @@ using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
 {
@@ -376,6 +379,7 @@ namespace DreamForge.World
             // the locked pointer stands for the centre of the 3D view
             Vector2 p = pointer.Locked ? ViewRect().center : mouse.position.ReadValue();
             if (!pointer.Locked) p.y = Screen.height - p.y;   // to GUI coordinates
+            if (loader.Host != null) { SimulationPointer(loader.Host, player, mouse, p, clickReaches); return; }
             // The original's right click in the view selects the next hand (revenloft-re interact.c interact_click); the
             // hands aren't built yet, so a right click does nothing, with the free pointer and in mouse look alike.
             // Later, when the simulation takes clicks in the original's pixels: a point of the 3D view at screen row y
@@ -406,6 +410,43 @@ namespace DreamForge.World
                 if (IsContinuous(z)) held = z;
             }
             Drive(held);
+        }
+
+        // ---- with the simulation ----
+
+        bool simPressHeld;   // a press that reached the game is held
+        int simViewZone = -1;   // the view zone under a held press, for the cursor
+
+        /// <summary>
+        /// With the simulation (S): the pointer goes to the game in the play screen's pixels (320 x 400, held at its
+        /// edges as the original's mouse is), with the buttons of a press that reached the game. In the 3D view the
+        /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
+        /// there sends Unity's hit on a floor item first. The game's own rules then walk, use, open the menu (top row)
+        /// and switch step mode. Without the frame the engine's menu button stands in for the top row.
+        /// </summary>
+        void SimulationPointer(SimulationHost host, FirstPersonController player, Mouse mouse, Vector2 p, bool clickReaches)
+        {
+            if (host.State != null) player.MouseTurns = !host.State.StepMovement;
+            held = Zone.None;
+            bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
+            if (pressed && (frame == null || !frame.Showing) && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
+            if (pressed) simPressHeld = clickReaches && !Busy;
+            int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
+            if (buttons == 0) simPressHeld = false;
+            var s = ScreenPoint(p);
+            s = new Vector2Int(Mathf.Clamp(s.x, 0, GameFrame.Width - 1), Mathf.Clamp(s.y, 0, GameFrame.Height - 1));
+            var c = Controls;
+            var area = c != null ? c.AreaAt(s.x, s.y) : default;
+            bool inView = area.Action == ScreenAction.View;
+            if (inView && player.Eye != null)
+            {
+                int rows = Mathf.RoundToInt((float)ViewShift.Rows(player.Pitch, player.Eye.projectionMatrix.m11));
+                s.y = Mathf.Clamp(s.y + rows, area.Box.Y, area.Box.Y + area.Box.H - 1);
+            }
+            host.Pointer = s;
+            host.Buttons = buttons;
+            if (pressed && buttons != 0 && inView) host.FloorItemHit = loader.FloorItemAt(RayAt(p));
+            simViewZone = buttons != 0 && inView ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
 
         // ---- step mode (option, off by default) ----
@@ -505,6 +546,15 @@ namespace DreamForge.World
         {
             if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
             var s = party.Save;
+            if (loader.Host != null)
+            {
+                // the game's state is filled anew from the save
+                bool started = loader.StartSimulation(s, atSave: true);
+                menuMessage = started ? $"loaded '{s.Title}'" : "loaded the party, but the game could not start";
+                Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
+                if (started) CloseMenu();
+                return started;
+            }
             bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), loader.SaveAngleToYaw(s.Angle));
             menuMessage = ok ? $"loaded '{s.Title}'" : $"loaded the party, but level {s.Level} failed";
             Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
@@ -590,6 +640,7 @@ namespace DreamForge.World
         public int CursorFor(Vector2 p)
         {
             if (Busy) return PointerCursor;
+            if (loader.Host != null) return simViewZone >= 0 ? 3 + simViewZone : PointerCursor;
             var c = Controls;
             if (c != null)
             {

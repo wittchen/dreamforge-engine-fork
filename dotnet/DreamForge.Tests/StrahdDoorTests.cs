@@ -135,12 +135,10 @@ namespace DreamForge.Tests
             Assert.That(still.Arg6, Is.EqualTo(DoorLeaves.Closed), "reset rule keeps closed doors");
 
             Assert.That(doors.TryToggle(door, true), Is.True, "closes");
-            Assert.That(doors.AdvanceTo(0.0), Is.Zero, "the clock starts");
-            Assert.That(doors.AdvanceTo(LevelDoors.StepSeconds * 3.5), Is.EqualTo(3));
+            for (int i = 0; i < 3; i++) doors.Step();
             Assert.That(door.Arg6, Is.EqualTo(3));
-            Assert.That(doors.AdvanceTo(LevelDoors.StepSeconds * 3.5), Is.Zero, "same time again");
-            doors.AdvanceTo(100.0);
-            Assert.That(door.Arg6, Is.EqualTo(DoorLeaves.Closed));
+            for (int i = 0; i < 6; i++) doors.Step();
+            Assert.That(door.Arg6, Is.EqualTo(DoorLeaves.Closed), "stops at 8");
             Assert.That(doors.Moving, Is.Zero);
         }
 
@@ -235,7 +233,7 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// Smoke test across the stack: every enabled floor marker whose entry list toggles or opens a closed door makes
-        /// that door walkable after 8 steps, and the party could not stand in it before.
+        /// that door fully open (phase 0) after 8 steps.
         /// </summary>
         [Test]
         public void FloorMarkersOpenTheirDoors()
@@ -252,10 +250,9 @@ namespace DreamForge.Tests
                         var door = objects.DoorAt(a.X, a.Y);
                         if (door == null || !lv.At(a.X, a.Y).DoorLeaf || door.Arg6 != DoorLeaves.Closed || doors.Moving > 0) continue;
                         tried++;
-                        bool blockedBefore = !objects.PartyCanStand(a.X, a.Y);
                         var result = objects.Apply(a.Operation, a.X, a.Y, doors, doorwayClear: true);
                         for (int i = 0; i < 8; i++) doors.Step();
-                        if (blockedBefore && result == CellOpResult.DoorMoves && door.Arg6 == DoorLeaves.Open && objects.PartyCanStand(a.X, a.Y))
+                        if (result == CellOpResult.DoorMoves && door.Arg6 == DoorLeaves.Open)
                             opened++;
                     }
                 }
@@ -266,7 +263,7 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// Issue #6: the 311 teleporter targets (row and turn from bytes 8 and 9 in S) lie in a level of the file, on a
-        /// cell the party can stand in, all but one: level 7's teleporter at (40, 41) sends the party to the wall (92, 9)
+        /// cell that is no solid wall (open, an illusion, passable or a door leaf), all but one: level 7's teleporter at (40, 41) sends the party to the wall (92, 9)
         /// of level 10, next to the open cell (93, 9). party_teleport doesn't check the target, so the original puts the
         /// party there as well.
         /// </summary>
@@ -274,7 +271,12 @@ namespace DreamForge.Tests
         public void TeleportersLandOnWalkableCells()
         {
             var levels = Levels();
-            var objects = levels.Select(lv => new CellObjects(lv)).ToList();
+            bool NoSolidWall(Level lv, int x, int y)
+            {
+                if (x < 0 || y < 0 || x >= lv.Width || y >= lv.Height) return false;
+                var c = lv.At(x, y);
+                return c.IsOpen || c.Illusion || c.Passable || c.DoorLeaf;
+            }
             int teleporters = 0;
             var bad = new List<string>();
             foreach (var lv in levels)
@@ -282,12 +284,12 @@ namespace DreamForge.Tests
                 {
                     teleporters++;
                     var t = ExitDestination.Of(r, Strahd.Levels.ExitTarget);
-                    if (t.Level < 0 || t.Level >= levels.Count || !objects[t.Level].PartyCanStand(t.X, t.Y))
+                    if (t.Level < 0 || t.Level >= levels.Count || !NoSolidWall(levels[t.Level], t.X, t.Y))
                         bad.Add($"level {lv.Index} ({r.X}, {r.Y}) -> level {t.Level} ({t.X}, {t.Y}) turn {t.Turn}");
                 }
             Assert.That(teleporters, Is.EqualTo(311), "teleporter records");
-            Assert.That(bad, Is.EqualTo(new[] { "level 7 (40, 41) -> level 10 (92, 9) turn 6" }), "targets the party can't stand in");
-            Assert.That(objects[10].PartyCanStand(93, 9), Is.True, "the open cell next to the one target in a wall");
+            Assert.That(bad, Is.EqualTo(new[] { "level 7 (40, 41) -> level 10 (92, 9) turn 6" }), "targets in a solid wall");
+            Assert.That(levels[10].At(93, 9).IsOpen, Is.True, "the open cell next to the one target in a wall");
         }
 
         /// <summary>

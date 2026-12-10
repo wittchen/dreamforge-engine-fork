@@ -58,6 +58,8 @@ namespace DreamForge.Games
         public ScreenPicture TitlePicture;
         /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds, messages); null = no game state yet.</summary>
         public ClickTables Clicks;
+        /// <summary>The world runs on the simulation: its main loop and the game's own rules (<see cref="GameWorld"/>); null = the walker (M, P).</summary>
+        public WorldRules World;
 
         static GameProfile[] all;
 

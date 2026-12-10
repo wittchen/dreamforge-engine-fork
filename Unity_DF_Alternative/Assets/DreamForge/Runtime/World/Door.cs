@@ -10,8 +10,8 @@ namespace DreamForge.World
     /// Slide-up doors (M): the cell's faces; opening slides them up out of the way; the door blocks until fully open
     /// and again as soon as it starts to close.
     /// Split-sideways doors (S, <see cref="InitSplit"/>): a leaf in the middle of the cell in two halves that slide
-    /// sideways into the walls; the phase lives in the door record and steps in the level's <see cref="LevelDoors"/>,
-    /// 8 steps of about 110 ms; the door blocks unless fully open (phase 0).
+    /// sideways into the walls; the phase lives in the door record of the simulation's level, which steps it; the leaf
+    /// follows the record and blocks unless fully open (phase 0).
     /// </summary>
     public sealed class Door : MonoBehaviour
     {
@@ -41,10 +41,9 @@ namespace DreamForge.World
         float height;
         BoxCollider box;
 
-        // Split-sideways: the door record (phase in byte 6), the level's door motion, the two halves and the direction
-        // from the low half to the high one.
+        // Split-sideways: the door record (phase in byte 6), the two halves and the direction from the low half to the
+        // high one.
         CellRecord record;
-        LevelDoors motion;
         Transform lowHalf, highHalf;
         Vector3 lowToHigh;
         float cellSize;
@@ -66,10 +65,9 @@ namespace DreamForge.World
         /// are the two halves of the leaf (built closed), <paramref name="lowToHigh"/> the world direction from the low
         /// half to the high one. Each half slides out by 1/2 - phase/16 of the cell.
         /// </summary>
-        public void InitSplit(CellRecord doorRecord, LevelDoors doors, Transform low, Transform high, Vector3 lowToHigh)
+        public void InitSplit(CellRecord doorRecord, Transform low, Transform high, Vector3 lowToHigh)
         {
             record = doorRecord;
-            motion = doors;
             lowHalf = low;
             highHalf = high;
             this.lowToHigh = lowToHigh.normalized;
@@ -77,7 +75,7 @@ namespace DreamForge.World
             Apply();
         }
 
-        /// <summary>Slide-up doors: where to head. Split-sideways doors move only through LevelDoors; this does nothing there.</summary>
+        /// <summary>Slide-up doors: where to head. Split-sideways doors move only in the simulation; this does nothing there.</summary>
         public void SetOpen(bool open)
         {
             if (record == null) wantsOpen = open;
@@ -96,7 +94,6 @@ namespace DreamForge.World
         {
             if (record != null)
             {
-                motion.AdvanceTo(Time.timeAsDouble);
                 if (record.Arg6 != shownPhase) Apply();
                 return;
             }

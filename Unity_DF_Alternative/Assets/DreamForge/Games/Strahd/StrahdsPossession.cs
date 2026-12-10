@@ -23,7 +23,6 @@ namespace DreamForge.Games
         /// src/game/ui/menu.c game_menu); over something to use or talk to the cursor is picture 1 (src/engine/gfx/cursor.c).
         /// Checked in dotnet/DreamForge.Tests/StrahdControlsTests.cs. Defined before StrahdScreen, which uses it.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the movement panel's top double arrow moves forward without the original's faster start (the engine has fixed speeds)")]
         static readonly PlayScreenControls StrahdControls = new PlayScreenControls
         {
             Areas = new[]
@@ -104,8 +103,6 @@ namespace DreamForge.Games
         /// without a sky sets (g_level_env, src/game/level/levelenv.c); textures count from INIT entry 7
         /// (*g_view_scene.res_base_textures). docs/formats/sintab.md. Defined before Profile, which uses it.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "without a save the hour is unknown; the view takes 14:00, the hour of the " +
-                                                  "quick-start save")]
         static readonly ViewLayout StrahdView = new ViewLayout
         {
             ProjectionFromSintab = true,
@@ -126,7 +123,6 @@ namespace DreamForge.Games
             SkyPictures = "RES8",
             // Walls darkened by their drawn size; RES4 0x242-0x24D take the nearest shade (raycast.c draw_run).
             ShadeWalls = true, UnshadedWallFirst = 0x242, UnshadedWallLast = 0x24D,
-            TimeWithoutSave = 14 << 16,
         };
 
         /// <summary>
@@ -187,7 +183,8 @@ namespace DreamForge.Games
                                           TexturesAcrossFace = 1 },
             // NPCS.DAT: 0x45-byte records (revenloft-re include/records.h, struct monster_type).
             NpcTypes = new NpcTypeLayout { RecordSize = 0x45, ShapeBaseAt = 0x14, HeightAt = -1, RadiusAt = 0x16, ViewsAt = 0x18,
-                                           FramesAt = 0x19, WaitAt = 0x25, SequenceAt = 0x29, FlagsAt = 0x35 },
+                                           FramesAt = 0x19, WaitAt = 0x25, SequenceAt = 0x29, FlagsAt = 0x35,
+                                           HitDiceAt = 0x1D, MoveBitsAt = 0x39 },
             // INIT entries 3-5 and the fixture table after the 18 entries (revenloft-re src/res/gamedata.c).
             Init = new GameInitLayout { NpcShapeBaseAt = 0x06, ObjectShapeBaseAt = 0x08, ItemShapeBaseAt = 0x0A, ObjectTypeCountAt = 0x24,
                                         ObjectTypeRecordSize = 7, ObjectBlockRadiusAt = 2, ObjectLightAt = 6, ObjectStackHeightAt = -1,
@@ -234,6 +231,10 @@ namespace DreamForge.Games
             // pal_load of palette 0xc before each drawing of the title).
             TitlePicture = new ScreenPicture { Group = 0, Entry = 97, Palette = 12 },
             Clicks = StrahdClicks,
+            // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
+            // rules; the world's sounds count from INIT entry 11 (revenloft-re src/res/gamedata.c, gd->snd_base_world).
+            World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
+                                     WorldSoundEntry = 11 },
         };
 
     }

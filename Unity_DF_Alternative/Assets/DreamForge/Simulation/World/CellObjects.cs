@@ -145,24 +145,6 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Whether the party can stand at the middle of cell (x, y): the cell part of move_can_stand_at for the party.
-        /// A leaf cell blocks unless its door is open (phase 0), it has no record, or its record is a teleporter; a wall
-        /// blocks unless it is an illusion (0x800) or passable (0x1000) with no record, a door or a teleporter (which
-        /// sends the party on). Monsters, fixtures and the party's box reaching into the neighbours are not checked.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/party/move.c", "move_can_stand_at")]
-        public bool PartyCanStand(int x, int y)
-        {
-            if (x < 0 || y < 0 || x >= lv.Width || y >= lv.Height) return false;
-            var cell = lv.At(x, y);
-            var marker = Find(x, y);
-            if (cell.DoorLeaf && DoorState(x, y) != 0 && marker != null && marker.Kind != KindTeleporter) return false;
-            if (cell.IsOpen || cell.Illusion) return true;
-            if (!cell.Passable) return false;
-            return marker == null || marker.Kind == KindTeleporter || marker.Kind == KindDoor;
-        }
-
-        /// <summary>
         /// Trigger operation 0 (open), 1 (close) or 2 (toggle) on cell (x, y). A door is opened only when closed
         /// (phase not 0), closed only when open, and moved through <paramref name="doors"/> with its enabled flag
         /// forced on for the call. Any other record: open and close set and clear its enabled flag; toggle flips the

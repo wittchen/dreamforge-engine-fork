@@ -23,6 +23,10 @@ namespace DreamForge.Formats
         public int SequenceAt = -1;
         /// <summary>u32: the flag word a new monster of this type starts with.</summary>
         public int FlagsAt = -1;
+        /// <summary>u8: hit dice, the d8 a new monster rolls for its hit points.</summary>
+        public int HitDiceAt = -1;
+        /// <summary>u8: bit 6 the type opens closed doors in its way, bit 7 it passes doors and fixtures (a ghost).</summary>
+        public int MoveBitsAt = -1;
 
         public const int SequenceLength = 8;
     }
@@ -38,6 +42,8 @@ namespace DreamForge.Formats
         public int Wait;
         /// <summary>The flag word a new monster starts with (0 where the layout has none).</summary>
         public int Flags;
+        /// <summary>Hit dice (<see cref="NpcTypeLayout.HitDiceAt"/>); the bits of <see cref="NpcTypeLayout.MoveBitsAt"/>.</summary>
+        public int HitDice, MoveBits;
         /// <summary>Idle frame sequence (8 bytes) when the type has one: frame f shows picture row Sequence[f]; else null.</summary>
         public byte[] Sequence;
 
@@ -98,6 +104,8 @@ namespace DreamForge.Formats
                     Frames = U8(b, o, l.FramesAt),
                     Wait = (short)U16(b, o, l.WaitAt),
                     Flags = l.FlagsAt < 0 ? 0 : BitConverter.ToInt32(b, o + l.FlagsAt),
+                    HitDice = U8(b, o, l.HitDiceAt),
+                    MoveBits = U8(b, o, l.MoveBitsAt),
                 };
                 if (l.SequenceAt >= 0 && type.HasSequence)
                 {

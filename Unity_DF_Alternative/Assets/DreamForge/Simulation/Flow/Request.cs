@@ -138,6 +138,10 @@ namespace DreamForge.Simulation
         SightHit,
         /// <summary>Turn the party by <see cref="InputEvent.Code"/> hundredths of a degree, the facing growing (mouse look).</summary>
         Turn,
+        /// <summary>The engine's use key (E): the nearest floor item in front of the party is taken, else a left click in the middle of the view.</summary>
+        Use,
+        /// <summary>The engine's drop key (G): item <see cref="InputEvent.X"/> of the shared inventory is put down in front of the party.</summary>
+        Drop,
     }
 
     /// <summary>Raw input the host passes to <see cref="SequenceRunner.Advance"/>.</summary>
@@ -175,6 +179,10 @@ namespace DreamForge.Simulation
         public static InputEvent SightHit(int kind, int index) => new InputEvent(InputKind.SightHit, kind, index, 0);
         [NotOriginal(NotOriginalKind.Addition, "mouse look turns the view at once; the rules take the facing over in the next frame")]
         public static InputEvent Turn(int hundredths) => new InputEvent(InputKind.Turn, hundredths);
+        [NotOriginal(NotOriginalKind.Addition, "the engine's use key E; the original uses with the mouse only")]
+        public static InputEvent Use() => new InputEvent(InputKind.Use, 0);
+        [NotOriginal(NotOriginalKind.Addition, "the engine's drop key G in the inventory list; the original drops the item on the cursor")]
+        public static InputEvent Drop(int index) => new InputEvent(InputKind.Drop, 0, index, 0);
 
         public override string ToString() => X == 0 && Y == 0 ? $"{Kind}({Code})" : $"{Kind}({Code}, {X}, {Y})";
     }

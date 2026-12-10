@@ -2,6 +2,9 @@
 using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.Player
 {
@@ -49,6 +52,34 @@ namespace DreamForge.Player
         public float MoveSpeed { get => moveSpeed; set => moveSpeed = value; }
         public float TurnSpeed { get => turnSpeed; set => turnSpeed = value; }
 
+        /// <summary>
+        /// The game's simulation moves the party (World.SimulationHost): no keys, no walking, no gravity and no collision
+        /// here; the host places the party and reads mouse look through <see cref="TakeLookTurn"/>.
+        /// </summary>
+        public bool Driven
+        {
+            get => driven;
+            set { driven = value; if (cc != null) cc.enabled = !value; }
+        }
+
+        /// <summary>
+        /// Driven: this frame's mouse look. Tilts the view as walking does and returns the turn in degrees (clockwise
+        /// seen from above), 0 while the mouse doesn't turn (step mode), the pointer is free or input is off.
+        /// </summary>
+        public float TakeLookTurn()
+        {
+            var mouse = Mouse.current;
+            if (!MouseLook) pitch = 0;
+            if (!InputEnabled || !PointerLocked || mouse == null) return 0;
+            Vector2 d = mouse.delta.ReadValue() * lookSensitivity;
+            float focalY = Eye != null ? Eye.projectionMatrix.m11 : 1f;
+            pitch = (float)ViewShift.ClampPitch(pitch - d.y, focalY);
+            return MouseTurns ? d.x : 0;
+        }
+
+        /// <summary>Driven: puts the feet at <paramref name="feet"/> facing <paramref name="yawDegrees"/>.</summary>
+        public void Place(Vector3 feet, float yawDegrees) => transform.SetPositionAndRotation(feet, Quaternion.Euler(0, yawDegrees, 0));
+
         /// <summary>Turns on the spot by <paramref name="degrees"/> (clockwise seen from above).</summary>
         public void TurnBy(float degrees) => transform.Rotate(0, degrees, 0, Space.World);
 
@@ -69,6 +100,7 @@ namespace DreamForge.Player
 
         CharacterController cc;
         float pitch, verticalSpeed;
+        bool driven;
 
         /// <summary>
         /// Sizes the capsule and puts the eye camera at <paramref name="eye"/> relative to the feet (up, and back for an
@@ -82,6 +114,7 @@ namespace DreamForge.Player
             cc.center = new Vector3(0, height / 2f, 0);   // transform sits at the feet
             cc.stepOffset = Mathf.Min(0.3f, height * 0.25f);
             cc.skinWidth = Mathf.Max(0.01f, radius * 0.1f);
+            cc.enabled = !driven;
 
             if (Eye == null)
             {
@@ -100,7 +133,7 @@ namespace DreamForge.Player
         {
             cc.enabled = false;
             transform.SetPositionAndRotation(feet, Quaternion.Euler(0, yawDegrees, 0));
-            cc.enabled = true;
+            cc.enabled = !driven;
             verticalSpeed = 0;
         }
 
@@ -119,6 +152,7 @@ namespace DreamForge.Player
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
+            if (driven) return;   // the host reads mouse look (TakeLookTurn) and places the party
             if (!MouseLook) pitch = 0;
             if (InputEnabled && PointerLocked && mouse != null)
             {

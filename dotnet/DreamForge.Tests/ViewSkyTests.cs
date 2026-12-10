@@ -17,7 +17,7 @@ namespace DreamForge.Tests
     {
         static readonly ViewLayout View = StrahdsPossession.Profile.View;
 
-        /// <summary>A saved hour 0xFFFF is a time the save has (23:00, sky_hourly_update), not "no save" (14:00).</summary>
+        /// <summary>A saved hour 0xFFFF is a time the save has, 23:00 (sky_hourly_update).</summary>
         [Test]
         public void ANegativeSavedTimeIsTheSavesHour()
         {
@@ -25,10 +25,8 @@ namespace DreamForge.Tests
             var b = new byte[layout.PartyOffset + (SaveGame.PartySize + layout.BuiltIns) * layout.RecordSize + layout.Tail];
             BitConverter.GetBytes(unchecked((int)0xFFFF8000)).CopyTo(b, layout.TimeOfDayAt);
             var save = SaveGame.Parse(b, layout);
-            Assert.That(RowShade.HourOf(RowShade.TimeOfDay(View, save)), Is.EqualTo(23), "hour 0xFFFF from the save");
-            Assert.That(RowShade.TimeOfDay(View, null), Is.EqualTo(View.TimeWithoutSave), "no save");
-            var withoutTime = new SaveLayout { RecordSize = layout.RecordSize, PartyOffset = layout.PartyOffset, BuiltIns = layout.BuiltIns, Tail = layout.Tail };
-            Assert.That(RowShade.TimeOfDay(View, SaveGame.Parse(b, withoutTime)), Is.EqualTo(View.TimeWithoutSave), "a layout without the time of day");
+            Assert.That(save.HasTimeOfDay, Is.True);
+            Assert.That(RowShade.HourOf(save.TimeOfDay), Is.EqualTo(23), "hour 0xFFFF from the save");
         }
 
         /// <summary>The C library's rand from seed 1 gives 16838, 5758, 10113 (Watcom as every ANSI example generator).</summary>
