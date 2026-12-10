@@ -41,7 +41,7 @@
 | Games | `DreamForge.Games` | no | Core, Formats, Simulation |
 | Presentation | `DreamForge.Presentation` | yes | all of the above |
 | Steam | `DreamForge.Steam` | yes | Core, Games, Presentation, Steamworks.NET; nothing uses it (see "Presentation") |
-| Diagnostics | `DreamForge.Diagnostics` | editor only | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |
+| Diagnostics | `DreamForge.Diagnostics` | compiled in the editor only (`defineConstraints: UNITY_EDITOR`; `includePlatforms: Editor` would make it an editor assembly whose components scenes can't hold) | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |
 | Build | `DreamForge.Build` | editor only | Unity's editor; player builds ([data-setup.md](data-setup.md#5-player-builds)) |
 | Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free half of Steam (`SteamLaunch.cs`) |
 
