@@ -490,14 +490,14 @@ namespace DreamForge.World
             menuMessage = null;
             saves = null;
             held = Zone.None;
-            if (loader.Player != null) loader.Player.InputEnabled = false;
+            if (loader.Player != null) loader.Player.MenuOpen = true;
         }
 
         public void CloseMenu()
         {
             menuOpen = false;
             saves = null;
-            if (loader.Player != null && !(party != null && party.SheetVisible)) loader.Player.InputEnabled = true;
+            if (loader.Player != null) loader.Player.MenuOpen = false;
         }
 
         /// <summary>Loads the save at <paramref name="path"/>: the party, then its level, position and facing.</summary>

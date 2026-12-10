@@ -53,13 +53,15 @@ namespace DreamForge.Player
         public void TurnBy(float degrees) => transform.Rotate(0, degrees, 0, Space.World);
 
         public Camera Eye { get; private set; }
+        /// <summary>Set by the menu (MouseControls) while it is open.</summary>
+        public bool MenuOpen { get; set; }
+        /// <summary>Set by the character sheet (PartyPanel) while it is open.</summary>
+        public bool SheetOpen { get; set; }
         /// <summary>
-        /// When false, input is ignored (for example while the menu or the character sheet is open). Also false while
-        /// the eye is off, that is while the view from above (Tab) shows, whatever was set: closing the menu or the
-        /// sheet there sets it true, and the keys would move the party under the map.
+        /// Whether input moves, turns and tilts the party: not while the menu or the character sheet is open, nor while
+        /// the eye is off (the view from above, Tab). Each holds its own flag, so closing one leaves the others' hold.
         /// </summary>
-        public bool InputEnabled { get => inputEnabled && (Eye == null || Eye.enabled); set => inputEnabled = value; }
-        bool inputEnabled = true;
+        public bool InputEnabled => !MenuOpen && !SheetOpen && (Eye == null || Eye.enabled);
         /// <summary>The controller touched a collider during a move (walls, doors, floor).</summary>
         public event System.Action<ControllerColliderHit> Hit;
         /// <summary>After every move, keyboard-driven or from <see cref="Move"/>.</summary>

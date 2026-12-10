@@ -271,14 +271,14 @@ namespace DreamForge.World
             if (open && !freedMouse)
             {
                 freedMouse = true;
-                p.InputEnabled = false;
+                p.SheetOpen = true;
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
             else if (!open && freedMouse)
             {
                 freedMouse = false;
-                p.InputEnabled = true;
+                p.SheetOpen = false;
                 held = null;
             }
         }
