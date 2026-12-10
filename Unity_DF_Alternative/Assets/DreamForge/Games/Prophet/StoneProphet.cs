@@ -13,6 +13,9 @@ namespace DreamForge.Games
             Textures = new TextureLayout { TextureType = 5, ShapeType = 6, WallHeight = 192, WallHeightPrefix = true, TileStatedSize = 4098 },
             // Steam: the DLC "Ravenloft: Stone Prophet" (1904571) of "Dungeons & Dragons: Ravenloft Series" (1904560).
             SteamAppId = 1904571,
+            Title = "Ravenloft: Stone Prophet",
+            LevelCount = 43,
+            // No title picture yet: the title screen's entry and palette are not known, so the game list shows a grey tile.
         };
     }
 }

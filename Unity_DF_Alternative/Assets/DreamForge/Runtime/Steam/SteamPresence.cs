@@ -8,6 +8,7 @@ using DreamForge.Core;
 using DreamForge.World;
 using Steamworks;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace DreamForge.Steam
 {
@@ -22,28 +23,46 @@ namespace DreamForge.Steam
 
         // Statics survive Play in the editor when "Enter Play Mode" skips the domain reload.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => running = null;
+        static void ResetStatics()
+        {
+            running = null;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
 
         /// <summary>
-        /// After the first scene's Awake, so the LevelLoader has its game (the scene's, or "-game" in a player).
+        /// When the game starts: after the first scene's Awake if that scene has a LevelLoader (Play in a game scene, or
+        /// "-game" in a player); otherwise (the game list) after the first scene that has one, the game chosen there.
+        /// Either way after the LevelLoader's Awake, so it has its game. Once per process: Steam reads the app id once.
         /// Scenes without a LevelLoader get no Steam presence and no log line.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Begin()
         {
-            if (running != null) return;
+            if (running != null || TryBegin()) return;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (TryBegin()) SceneManager.sceneLoaded -= OnSceneLoaded;
+        }
+
+        /// <summary>Decides and starts the presence for the scene's LevelLoader; false when no scene has one yet.</summary>
+        static bool TryBegin()
+        {
             var loader = FindAnyObjectByType<LevelLoader>();
-            if (loader == null) return;
+            if (loader == null) return false;
             uint? appId;
             try { appId = loader.Profile.SteamAppId; }
             catch (ArgumentException) { appId = null; }   // unknown game key; the loader reports it
 
             var plan = SteamLaunch.Decide(Environment.GetEnvironmentVariable, appId, Application.isEditor);
-            if (!SteamLaunch.Start(plan, Native, line => Debug.Log("[Steam] " + line))) return;
+            if (!SteamLaunch.Start(plan, Native, line => Debug.Log("[Steam] " + line))) return true;
 
             var go = new GameObject("Steam presence");
             DontDestroyOnLoad(go);
             running = go.AddComponent<SteamPresence>();
+            return true;
         }
 
         // Steamworks.NET's calls. SteamAPI.RestartAppIfNecessary is never called: it would start the original.

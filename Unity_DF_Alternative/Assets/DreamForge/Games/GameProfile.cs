@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What one game sets; the layers below take these values as parameters (docs/architecture.md, "Layers").
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -46,6 +47,22 @@ namespace DreamForge.Games
         public uint? SteamAppId;
         /// <summary>How the 3D view is projected and drawn; null = the engine's view of M (<see cref="ViewLayout"/>).</summary>
         public ViewLayout View;
+        /// <summary>The game's name in the game list.</summary>
+        public string Title;
+        /// <summary>
+        /// The number of levels in LEVELS.DAT of the known release (docs/data-setup.md, section 3). Another count is a
+        /// warning in the game list, not a reason to stop; 0 = not checked.
+        /// </summary>
+        public int LevelCount;
+        /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>
+        public ScreenPicture TitlePicture;
+
+        static GameProfile[] all;
+
+        /// <summary>Every game the engine knows, in the order of the game list. <see cref="ForKey"/> looks here.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine program with a game list; the original starts each game with its own program")]
+        public static IReadOnlyList<GameProfile> All =>
+            all ??= new[] { StrahdsPossession.Profile, Menzoberranzan.Profile, StoneProphet.Profile };
 
         /// <summary>The command-line option that picks the game in a player build: <c>-game strahd</c>.</summary>
         public const string GameOption = "-game";
@@ -85,13 +102,10 @@ namespace DreamForge.Games
 
         public static GameProfile ForKey(string key)
         {
-            switch (key?.Trim().ToLowerInvariant())
-            {
-                case "strahd": return StrahdsPossession.Profile;
-                case "menzo": return Menzoberranzan.Profile;
-                case "prophet": return StoneProphet.Profile;
-                default: throw new ArgumentException($"unknown game '{key}'");
-            }
+            string wanted = key?.Trim().ToLowerInvariant();
+            foreach (var profile in All)
+                if (profile.Key == wanted) return profile;
+            throw new ArgumentException($"unknown game '{key}'");
         }
     }
 }

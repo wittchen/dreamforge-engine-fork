@@ -15,8 +15,11 @@ namespace DreamForge.Build
 {
     public static class PlayerBuild
     {
-        /// <summary>The scenes in a player build; the first one starts. "-game" on the player's command line picks the game.</summary>
-        static readonly string[] Scenes = { "Assets/DreamForge/Scenes/LevelWalkStrahd.unity" };
+        /// <summary>
+        /// The scenes in a player build, in the order of ProjectSettings/EditorBuildSettings.asset: the game list starts,
+        /// the game scene follows it (Launcher.GameStart.GameSceneIndex). "-game" on the player's command line skips the list.
+        /// </summary>
+        static readonly string[] Scenes = { "Assets/DreamForge/Scenes/Launcher.unity", "Assets/DreamForge/Scenes/LevelWalkStrahd.unity" };
 
         /// <summary>Command-line option for the output path (relative paths start at the Unity project folder).</summary>
         const string OutputOption = "-buildOutput";

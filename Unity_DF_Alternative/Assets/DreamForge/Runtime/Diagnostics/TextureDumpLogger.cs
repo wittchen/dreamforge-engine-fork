@@ -18,8 +18,8 @@ namespace DreamForge.Diagnostics
     /// </summary>
     public sealed class TextureDumpLogger : MonoBehaviour
     {
-        [Tooltip("Game key in data-path.txt. Only menzo has been tested.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt; the scene sets it.")]
+        [SerializeField] string game = "";
         [SerializeField] string fileName = "RES4";
         [Tooltip("COLORS palette number. M: 0 for 3D art (docs/formats/images.md).")]
         [SerializeField, Min(0)] int palette = 0;

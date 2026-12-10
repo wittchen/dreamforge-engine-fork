@@ -93,6 +93,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.EquipRules.ClassPermits` | Inferred | AD&D 2nd edition class restrictions; the original accepts such equips (switch enforceClassRules) |
 | `DreamForge.Simulation.Experience` | Inferred | published AD&D 2nd edition experience tables |
 | `DreamForge.Simulation.EyePlacement.InParty` | Addition | a modern choice: the eye in the party instead of behind it |
+| `DreamForge.Simulation.GameCheck` | Addition | the check before the game list; the original starts each game with its own program |
 | `DreamForge.Simulation.LevelDoors.AdvanceTo` | Placeholder | door steps paced by a clock at the original's full frame rate; the simulation's main loop will call door_anim_step once per frame |
 | `DreamForge.Simulation.PartyItems.Move` | Placeholder | the game's own carrying rules are not known yet |
 | `DreamForge.Simulation.PlayScreen.DrawMember` | Placeholder | party strip without game state: no status tint, effect or condition frames, damage and cooldown pictures, or selected hand |
@@ -102,6 +103,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpriteFrames.StepIdle` | Placeholder | walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn |
 | `DreamForge.Simulation.SpriteFrames.ViewAngle` | Inferred | the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls) |
 | `DreamForge.Simulation.ViewBackdrop.Draw` | Placeholder | the top half of a level with a sky stays empty until the sky is drawn |
+| `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.StrahdsPossession.StrahdControls` | Placeholder | the movement panel's top double arrow moves forward without the original's faster start (the engine has fixed speeds) |

@@ -15,8 +15,8 @@ namespace DreamForge.Diagnostics
     /// </summary>
     public sealed class ResDirectoryLogger : MonoBehaviour
     {
-        [Tooltip("Game key in data-path.txt: menzo, strahd or prophet.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt; the scene sets it.")]
+        [SerializeField] string game = "";
 
         [Tooltip("RES file name, matched ignoring case.")]
         [SerializeField] string fileName = "RES3";

@@ -39,6 +39,32 @@ namespace DreamForge.Tests.Architecture
             Assert.That(named, Is.Empty, "game names belong in DreamForge.Games");
         }
 
+        /// <summary>C# comments, and string and character literals so a "//" inside one is not taken for a comment.</summary>
+        static readonly Regex CommentOrLiteral = new Regex(@"@""(?:[^""]|"""")*""|""(?:\\.|[^""\\\n])*""|'(?:\\.|[^'\\\n])+'|//[^\n]*|/\*.*?\*/", RegexOptions.Singleline);
+
+        /// <summary>The code of a C# source without its comments; string literals stay, they are code.</summary>
+        static string WithoutComments(string source) =>
+            CommentOrLiteral.Replace(source, m => m.Value.StartsWith("//", StringComparison.Ordinal) || m.Value.StartsWith("/*", StringComparison.Ordinal) ? "" : m.Value);
+
+        /// <summary>
+        /// Presentation (Runtime/) names no game in its code, so it has no branch by game either: such a branch has to name
+        /// the game, as a key ("strahd") or a profile (StrahdsPossession). Comments may name games; the scenes hold their
+        /// game key as data. Presentation doesn't compile without Unity, so this reads the sources.
+        /// </summary>
+        [Test]
+        public void NoGameNamesInPresentationCode()
+        {
+            Assert.That(GameName.IsMatch(WithoutComments("int a; // strahd\nstring b = \"x//y\"; /* menzo */")), Is.False, "comments are left out");
+            Assert.That(GameName.IsMatch(WithoutComments("if (game == \"prophet\") return; // x")), Is.True, "a game key in code is found");
+            string runtime = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge", "Runtime");
+            var named = Directory.EnumerateFiles(runtime, "*.cs", SearchOption.AllDirectories)
+                .SelectMany(f => WithoutComments(File.ReadAllText(f)).Split('\n').Select((line, i) => (f, i, line)))
+                .Where(x => GameName.IsMatch(x.line))
+                .Select(x => $"{Path.GetRelativePath(runtime, x.f)}: {x.line.Trim()}")
+                .ToArray();
+            Assert.That(named, Is.Empty, "game names belong in DreamForge.Games");
+        }
+
         static readonly Regex SteamworksUse = new Regex(@"\bSteamworks\b(?!\.NET)|\bSteamAPI\b|com\.rlabrecque\.steamworks\.net|""DreamForge\.Steam""");
 
         /// <summary>
