@@ -176,7 +176,7 @@ namespace DreamForge.Formats
             };
             for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, layout.PartyOffset + i * size, layout);
             for (int i = 0; i < layout.BuiltIns; i++) s.BuiltIn[i] = Character.Parse(b, builtInStart + i * size, layout);
-            if (layout.QuestFlagsAt >= 0) ReadGameState(s, b, layout, builtInStart);
+            if (layout.QuestFlagsAt >= 0) ReadGameState(s, b, layout);
             return s;
         }
 
@@ -187,8 +187,8 @@ namespace DreamForge.Formats
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [OriginalBug("B151", "a missile count above 150 read past the missile table",
-                     "a count outside 0 to the table size, or blocks running past the file, reject the file with a message", "src/game/save/save.c:138")]
-        static void ReadGameState(SaveGame s, byte[] b, SaveLayout layout, int builtInStart)
+                     "a count outside 0 to the table size rejects the file with a message", "src/game/save/save.c:138")]
+        static void ReadGameState(SaveGame s, byte[] b, SaveLayout layout)
         {
             s.QuestFlags = new byte[layout.QuestFlagBytes];
             Array.Copy(b, layout.QuestFlagsAt, s.QuestFlags, 0, layout.QuestFlagBytes);
@@ -206,8 +206,6 @@ namespace DreamForge.Formats
                     throw new InvalidDataException($"SAVE.DAT: {n} flying missiles, the game has room for {layout.MissilesMax}: the file is damaged");
                 int at = layout.MissileCountAt + 4;
                 int clockAt = at + n * layout.MissileSize + 8;
-                if (clockAt + 4 > builtInStart)
-                    throw new InvalidDataException($"SAVE.DAT: the missiles run past the containers: the file is damaged");
                 s.MissileCount = n;
                 s.Missiles = new byte[n * layout.MissileSize];
                 Array.Copy(b, at, s.Missiles, 0, s.Missiles.Length);

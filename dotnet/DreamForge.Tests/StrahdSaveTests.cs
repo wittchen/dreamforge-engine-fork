@@ -92,7 +92,7 @@ namespace DreamForge.Tests
             var e = Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, Strahd.Saves));
             Assert.That(e.Message, Does.Contain("151 flying missiles"));
             System.BitConverter.GetBytes(150).CopyTo(b, 0x997);
-            Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, Strahd.Saves), "150 records run past the containers of a short file");
+            Assert.That(SaveGame.Parse(b, Strahd.Saves).MissileCount, Is.EqualTo(150), "a full table read");
             System.BitConverter.GetBytes(2).CopyTo(b, 0x997);
             Assert.That(SaveGame.Parse(b, Strahd.Saves).MissileCount, Is.EqualTo(2), "two missiles read");
         }

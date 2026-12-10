@@ -209,7 +209,7 @@ Known bugs of the original (revenloft-re `docs/refactor/original-bugs.md`) that 
 
 | Bug | Code | Original | Now | Where |
 |---|---|---|---|---|
-| B151 | `DreamForge.Formats.SaveGame.ReadGameState` | a missile count above 150 read past the missile table | a count outside 0 to the table size, or blocks running past the file, reject the file with a message | `src/game/save/save.c:138` |
+| B151 | `DreamForge.Formats.SaveGame.ReadGameState` | a missile count above 150 read past the missile table | a count outside 0 to the table size rejects the file with a message | `src/game/save/save.c:138` |
 | B1105 | `DreamForge.Simulation.GameState.ClearQuestFlag` | a flag of 256 or more wrote behind the quest flags | a flag outside 0 to 255 is ignored | `src/game/story/events.c:37` |
 | B1105 | `DreamForge.Simulation.GameState.SetQuestFlag` | a flag of 256 or more wrote behind the quest flags | a flag outside 0 to 255 is ignored | `src/game/story/events.c:33` |
 | B1105 | `DreamForge.Simulation.GameState.TestQuestFlag` | a flag of 256 or more read behind the quest flags | a flag outside 0 to 255 counts as not set | `src/game/story/events.c:44` |
