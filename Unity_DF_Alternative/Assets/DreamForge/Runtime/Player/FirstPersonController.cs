@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,8 +10,10 @@ namespace DreamForge.Player
     /// left/right arrows strafe, keypad 7/9 turn (arrows strafing and keypad 9 turning are OBSERVED in the
     /// original), Shift to run; the keypad mirrors the play screen's arrow pad (7 turn left, 8 forward,
     /// 9 turn right, 4/6 turn around, 1/3 strafe, 2 back). Other code (the mouse zones) can
-    /// drive it through <see cref="ExternalMove"/> and <see cref="ExternalTurn"/>. Mouse look (click to lock the
-    /// cursor, Esc to release) is a developer option, off by default. Gravity, no jumping.
+    /// drive it through <see cref="ExternalMove"/> and <see cref="ExternalTurn"/>. Mouse look, a player's option
+    /// (settings.json, M for the running game; MouseControls decides when the pointer is locked): while the pointer is
+    /// locked the mouse turns the party and tilts the view, which shifts the picture instead of tilting the camera
+    /// (<see cref="Pitch"/>, Simulation.ViewShift). Gravity, no jumping.
     /// NOT FROM DATA: the keys; the original's key bindings aren't known.
     /// Uses the Input System directly; the project has the old Input Manager turned off.
     /// </summary>
@@ -19,14 +22,24 @@ namespace DreamForge.Player
     {
         [SerializeField] float moveSpeed = 4f;
         [SerializeField] float runMultiplier = 2f;
-        [Tooltip("Degrees per pixel of mouse movement.")]
+        [Tooltip("Mouse look: degrees per pixel of mouse movement (settings.json, presentation.lookSensitivity, sets it when a game starts).")]
         [SerializeField] float lookSensitivity = 0.12f;
         [SerializeField] float gravity = -20f;
         [Tooltip("Degrees per second when turning with the keys or the mouse zones.")]
         [SerializeField] float turnSpeed = 90f;
 
-        /// <summary>Developer option: lock the cursor on click and look with the mouse (off: the cursor stays visible).</summary>
+        /// <summary>Mouse look is on for this game. Off, the view doesn't tilt.</summary>
         public bool MouseLook { get; set; }
+        /// <summary>Set by MouseControls each frame: the pointer is locked, and the mouse turns and tilts.</summary>
+        public bool PointerLocked { get; set; }
+        /// <summary>False in step mode: the mouse only tilts; turning stays with the keys, the panel and the zones.</summary>
+        public bool MouseTurns { get; set; } = true;
+        public float LookSensitivity { get => lookSensitivity; set => lookSensitivity = value; }
+        /// <summary>
+        /// Mouse look's tilt in degrees, positive looking down; 0 without mouse look. The camera stays level:
+        /// LevelLoader shifts the picture by it (Simulation.ViewShift), within the original's view.
+        /// </summary>
+        public float Pitch => pitch;
         /// <summary>Set by other code each frame: x strafe right, y forward (-1..1). Cleared after use.</summary>
         public Vector2 ExternalMove { get; set; }
         /// <summary>Set by other code each frame: turn right (+) or left (-), -1..1. Cleared after use.</summary>
@@ -89,28 +102,23 @@ namespace DreamForge.Player
             var kb = Keyboard.current;
             var mouse = Mouse.current;
 
-            if (InputEnabled && MouseLook && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            if (PointerLocked)
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            else if (Cursor.lockState == CursorLockMode.Locked)
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
-
-            if (!MouseLook && Cursor.lockState == CursorLockMode.Locked)
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-            if (InputEnabled && MouseLook && Cursor.lockState == CursorLockMode.Locked && mouse != null)
+            if (!MouseLook) pitch = 0;
+            if (InputEnabled && PointerLocked && mouse != null)
             {
                 Vector2 d = mouse.delta.ReadValue() * lookSensitivity;
-                transform.Rotate(0, d.x, 0, Space.World);
-                pitch = Mathf.Clamp(pitch - d.y, -85f, 85f);
-                if (Eye != null) Eye.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+                if (MouseTurns) transform.Rotate(0, d.x, 0, Space.World);
+                float focalY = Eye != null ? Eye.projectionMatrix.m11 : 1f;   // the shift leaves m11 alone
+                pitch = (float)ViewShift.ClampPitch(pitch - d.y, focalY);
             }
 
             Vector2 input = Vector2.zero;

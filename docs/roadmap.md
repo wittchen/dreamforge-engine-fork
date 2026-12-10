@@ -39,7 +39,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Mouse:** the game's own cursor is always visible, with no mouse lock. The 3D view is split into a 3 × 3 grid of zones laid out like the arrow pad, each showing its arrow cursor. Holding the left button moves or turns continuously and follows the cursor between zones; turn-around zones turn 180° per click; the middle zone uses, like E.
     - **Clicks:** the arrow pad works too. Portraits open the character sheet. The top-right button opens a menu: Load works; Save, Options and Quit are stubs.
     - **Keys:** W/S and up/down move, A/D strafe, the left/right arrows turn, and the keypad works like the arrow pad.
-    - **Live settings:** zone boundaries and speeds. M toggles free mouse look, a developer option that is off by default.
+    - **Live settings:** zone boundaries and speeds. Mouse look is a player's option now (item 37).
     - **Checked** with queued mouse and key events: holding forward walked out through the inn door; sliding into turn left turned at 90° a second; releasing stopped; the menu opened and Load returned to the save's spot; a portrait click opened that member's sheet.
     - The attack cursor waits for combat.
 28. Matched to M's original, observed in DOSBox (see images.md, "Observed in the original"):
@@ -78,7 +78,9 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Not yet:** title pictures of M (`RES0` 11, palette unknown) and P (entry unknown); a way back from a game to the list (one start of the program plays one game).
 37. Mouse look, a player's option (see architecture.md, "Settings and data"):
     - **Setting:** the engine's first `settings.json`, in `persistentDataPath` next to `data-path.txt`. The game list's settings row switches *Mouse look* (default off, the original's controls) and writes the file at once; `lookSensitivity` (0.12° per mouse pixel) is a value in the file, without a control.
-    - **Checked** without Unity: a missing, broken or unknown setting means the original's behaviour, and saving keeps the rest of the file (`dotnet/DreamForge.Tests/EngineSettingsTests.cs`).
+    - **Looking:** with mouse look on, the pointer is locked: moving the mouse sideways turns the party, up and down tilts the view. The tilt shifts the picture up or down instead of tilting the camera, so walls stay upright, and it stops where the original's view ends (S: about ±23.5°, M: about ±40.8°; `Simulation.ViewShift`). In step mode the mouse only tilts. M switches mouse look for the running game; the setting stays.
+    - **Free pointer:** holding the left Alt (Option) key, the menu, the character sheet and the view from above free the pointer while they last; Esc frees it until the next click, which only locks it again (`Simulation.MouseLookPointer`).
+    - **Checked** without Unity: a missing, broken or unknown setting means the original's behaviour, and saving keeps the rest of the file (`dotnet/DreamForge.Tests/EngineSettingsTests.cs`); the tilt brings the original's row 128 + shift to the centre and stays in the original's window, and when the pointer is locked (`MouseLookTests.cs`).
 
 ## Next
 

@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DreamForge.Data;
 using DreamForge.Formats;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -22,6 +24,12 @@ namespace DreamForge.World
     /// the pointer reaches the screen's top row instead of a button. Over something in reach to use, the cursor is
     /// the layout's use cursor (S: 1); while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
     /// Everything below describes the engine's controls of M, used when the layout has none.
+    ///
+    /// Mouse look, a player's option for every game (settings.json, presentation.mouseLook, switched in the game list;
+    /// M switches it for the running game): the pointer is locked and the mouse turns the party and tilts the view
+    /// (FirstPersonController). In step mode the mouse only tilts. The pointer is free, with everything above, while
+    /// the left Alt (Option) key is held, while the menu, the character sheet or the view from above is open, and after
+    /// Esc until the next click (Simulation.MouseLookPointer).
     ///
     /// INFERRED from data (docs/formats/images.md, "Cursors and the play screen's controls"):
     /// - RES0 entry 58 holds the cursors (16 x 32, palette 0): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
@@ -79,8 +87,6 @@ namespace DreamForge.World
         [Tooltip("Step mode: seconds per step.")]
         [SerializeField, Range(0.05f, 1f)] float stepSeconds = 0.3f;
         [Header("Developer")]
-        [Tooltip("Free mouse look (FPS style): click locks the cursor, Esc releases. M toggles it.")]
-        [SerializeField] bool freeMouseLook;
         [SerializeField] bool showZoneOutlines;
 
         /// <summary>Play screen regions (320 x 400 pixels), measured from RES2 95.</summary>
@@ -97,6 +103,9 @@ namespace DreamForge.World
         OnScreenLog screenLog;
         MoveZone[] heldZones;   // with controls: the table the held zone follows the pointer in
         int heldViewZone = -1;   // with controls: the held view zone's index (cursor 3 + index), -1 = none
+        bool mouseLook;   // for this game: settings.json when the scene starts, then M
+        float lookSensitivity = (float)PresentationSettings.DefaultLookSensitivity;
+        readonly MouseLookPointer pointer = new MouseLookPointer();
         bool atMenuEdge;
         bool menuOpen;
         string menuMessage;
@@ -105,7 +114,10 @@ namespace DreamForge.World
         public bool MenuOpen => menuOpen;
         public string MenuMessage => menuMessage;
         public Zone Held => held;
-        public bool FreeMouseLook { get => freeMouseLook; set => freeMouseLook = value; }
+        /// <summary>Mouse look for the running game (M switches it); settings.json sets it when the scene starts.</summary>
+        public bool MouseLookOn { get => mouseLook; set => mouseLook = value; }
+        /// <summary>The pointer is locked to the centre of the 3D view this frame.</summary>
+        public bool PointerLocked => pointer.Locked;
         public bool StepMovement { get => stepMovement; set => stepMovement = value; }
         public bool Stepping => stepping;
 
@@ -133,6 +145,9 @@ namespace DreamForge.World
             int entry = loader.Profile.Screen?.CursorEntry ?? CursorEntry;
             cursors = fx?.Frames(entry);
             if (fx != null) cursorSize = fx.OriginalSize(entry);
+            var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[MOUSE] " + line));
+            mouseLook = settings.Presentation.MouseLook == MouseLook.Look;
+            lookSensitivity = (float)settings.Presentation.LookSensitivity;
         }
 
         // ---- geometry (GUI coordinates: pixels, origin top left) ----
@@ -338,15 +353,21 @@ namespace DreamForge.World
         {
             var player = loader.Player;
             if (player == null) return;
-            player.MouseLook = freeMouseLook;
             player.TurnSpeed = turnSpeed;
             player.ExternalMoveScale = moveSpeed;
             var kb = Keyboard.current;
-            if (kb != null && kb.mKey.wasPressedThisFrame) freeMouseLook = !freeMouseLook;
+            if (kb != null && kb.mKey.wasPressedThisFrame) mouseLook = !mouseLook;   // this game only; settings.json stays
             if (kb != null && kb.escapeKey.wasPressedThisFrame && menuOpen) CloseMenu();
 
             var mouse = Mouse.current;
-            if (freeMouseLook || mouse == null) { Release(); return; }
+            bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
+            pointer.Update(mouseLook && mouse != null, Busy || !player.InputEnabled, kb != null && kb.leftAltKey.isPressed,
+                           kb != null && kb.escapeKey.wasPressedThisFrame, clicked);
+            player.MouseLook = mouseLook;
+            player.PointerLocked = pointer.Locked;
+            player.MouseTurns = !stepMovement;
+            player.LookSensitivity = lookSensitivity;
+            if (pointer.Locked || mouse == null) { Release(); return; }
             Vector2 p = mouse.position.ReadValue();
             p.y = Screen.height - p.y;   // to GUI coordinates
             // the layout's menu row: reaching it opens the menu, once until the pointer leaves it
@@ -558,7 +579,7 @@ namespace DreamForge.World
         /// <summary>The cursor picture for the zone under the mouse (the pointer elsewhere).</summary>
         public int CursorFor(Vector2 p)
         {
-            if (Busy || freeMouseLook) return PointerCursor;
+            if (Busy) return PointerCursor;
             var c = Controls;
             if (c != null)
             {

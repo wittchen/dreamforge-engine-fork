@@ -304,16 +304,31 @@ namespace DreamForge.World
         {
             var cam = player?.Eye;
             if (cam == null) return;
-            if (!originalProjection) { cam.ResetProjectionMatrix(); cam.fieldOfView = verticalFov; return; }
+            if (!originalProjection) { cam.ResetProjectionMatrix(); cam.fieldOfView = verticalFov; ShiftPicture(cam); return; }
             var view = OriginalView;
             if (view.HasValue)
             {
                 // Perspective sets m11 = cot(fov / 2) and m00 = m11 / aspect: the two focal lengths of the original.
                 float fy = (float)view.Value.FocalY, fx = (float)view.Value.FocalX;
                 cam.projectionMatrix = Matrix4x4.Perspective(2f * Mathf.Atan(1f / fy) * Mathf.Rad2Deg, fy / fx, cam.nearClipPlane, cam.farClipPlane);
+                ShiftPicture(cam);
                 return;
             }
             cam.projectionMatrix = Matrix4x4.Perspective(viewAngle, 1f, cam.nearClipPlane, cam.farClipPlane);
+            ShiftPicture(cam);
+        }
+
+        /// <summary>
+        /// Mouse look's tilt (FirstPersonController.Pitch) as a shift of the picture: the camera stays level, and the
+        /// whole picture, the floor and ceiling picture behind the view included, moves by ViewShift.Rows rows of the
+        /// 256-row window (m12 smaller: the picture moves up, the view looks down).
+        /// </summary>
+        void ShiftPicture(Camera cam)
+        {
+            if (player.Pitch == 0) return;
+            var m = cam.projectionMatrix;
+            m.m12 -= (float)ViewShift.MatrixOffset(ViewShift.Rows(player.Pitch, m.m11));
+            cam.projectionMatrix = m;
         }
 
         /// <summary>
