@@ -137,6 +137,9 @@ namespace DreamForge.Games
             // Series" (1904560). Steam shows the app the engine started with: 1904570 as Strahd's Possession, 1904560 as the
             // collection (checked in the editor on 10.12.2026, docs/data-setup.md, "Steam presence").
             SteamAppId = 1904570,
+            // The 3D view: projection, eye height and eye distance from SINTAB (revenloft-re src/res/sintab.c,
+            // src/engine/view/raycast.c, vmath.c); docs/formats/sintab.md.
+            View = new ViewLayout { ProjectionFromSintab = true },
         };
 
     }

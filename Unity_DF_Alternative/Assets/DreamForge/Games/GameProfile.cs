@@ -44,6 +44,8 @@ namespace DreamForge.Games
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "app id from the Steam store; the original knows no Steam")]
         public uint? SteamAppId;
+        /// <summary>How the 3D view is projected and drawn; null = the engine's view of M (<see cref="ViewLayout"/>).</summary>
+        public ViewLayout View;
 
         /// <summary>The command-line option that picks the game in a player build: <c>-game strahd</c>.</summary>
         public const string GameOption = "-game";

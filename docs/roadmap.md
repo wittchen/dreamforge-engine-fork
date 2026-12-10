@@ -60,6 +60,11 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Builds:** Linux 64-bit and macOS players from the menu or the command line; `-game` picks the game. A launch option in Steam on Linux starts the engine instead of the original in DOSBox.
     - **Checked** without Unity: the switch, the app id and the start without Steam (`dotnet/DreamForge.Tests`).
     - **Not yet:** tried with a running Steam (which id Steam shows: DLC or collection), a Linux build (the Unity module is not installed), app ids for M and P.
+34. S's view projection (issue #10; see formats/sintab.md):
+    - **Projection from `SINTAB`:** 72.4° across and 47.4° down instead of the 82° observed in M, so near things have the original's size. The eye sits at 5/8 of a wall and 0.34 cells behind the party, as in the original; it swings around the party when turning.
+    - **Switch:** *Eye Placement* in the `LevelLoader` inspector: Original (default) or In Party, a modern addition with the eye on the party.
+    - **Checked** without Unity: the reader's offsets and the camera values on a made-up file, and S's own file gives 72.4°, 47.4° and 0.34 (`dotnet/DreamForge.Tests/ViewProjectionTests.cs`).
+    - **M unchanged:** 82° and eye 0.6 (its `SINTAB` has another format).
 
 ## Next
 

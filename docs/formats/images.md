@@ -147,6 +147,7 @@ Found by looking at the pictures with palette 0, and measured from their own bla
     - Both fit one angle of about 82° across and down the 256 × 256 viewport, which the 4:3 display stretches 5/3 wide.
     - With that projection, the painting's height on screen puts the eye at 0.6 of a row (with an eye height of 0.5 it sits 3–5 pixels high).
     - The engine now uses the original projection (82°) and eye 0.6. Sprite scale is unchanged.
+    - This holds for M only. S's projection is read from its `SINTAB` (72.4° across, 47.4° down, eye at 5/8 of a wall and 0.34 cells behind the party; [sintab.md](sintab.md)); M's `SINTAB` has another format.
   - **Keys:** the left/right arrows strafe (the compass stays put while the view slides), keypad 9 turns right and the up arrow walks.
   - **Movement speed (rough):** strafing about 2.3 cells in 1.5 s, roughly 1.5 cells (5 m) a second. Measured by matching the view against our renders from known spots. Not applied yet (ours walks at 4 m/s).
   - **Outside the inn at night (level 0), a drow fighter attacks at once.** The party could not move toward the buckets of water two cells south of the door. The view was dark red there (meaning unknown), and a green splat with the damage number showed on the portrait that was hit.

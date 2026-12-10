@@ -274,16 +274,20 @@ namespace DreamForge.World
         [SerializeField] bool tintVanishingWalls = true;
 
         [Header("Camera (live)")]
-        [Tooltip("Eye height as a fraction of one row. NOT FROM DATA: 0.5 puts the horizon halfway up a wall, " +
-                 "as in a raycaster that draws walls evenly above and below it. Was 0.6.")]
+        [Tooltip("Eye height as a fraction of one row, for a game whose profile has no view from SINTAB (M). " +
+                 "NOT FROM DATA: observed 0.6. S takes 5/8 from the original's view code.")]
         [SerializeField, Range(0.1f, 0.9f)] float eyeHeight = DefaultEyeHeight;
         [Tooltip("Vertical field of view in degrees, used only when Original Projection is off. NOT FROM DATA.")]
         [SerializeField, Range(30f, 100f)] float verticalFov = 60f;
-        [Tooltip("On: the original's projection, the same view angle across and down the 3D view whatever its " +
-                 "shape on screen (OBSERVED, see ViewAngle). Off: an ordinary camera with Vertical Fov.")]
+        [Tooltip("On: the original's projection over the 3D view whatever its shape on screen: from SINTAB where the " +
+                 "profile says so (S), else View Angle across and down (M, OBSERVED). Off: an ordinary camera with Vertical Fov.")]
         [SerializeField] bool originalProjection = true;
-        [Tooltip("View angle across and down the 3D view, in degrees (Original Projection). OBSERVED: about 82.")]
+        [Tooltip("View angle across and down the 3D view, in degrees (Original Projection), for a game whose profile has " +
+                 "no view from SINTAB (M). OBSERVED: about 82. S takes its angles from SINTAB.")]
         [SerializeField, Range(40f, 120f)] float viewAngle = ObservedViewAngle;
+        [Tooltip("Where the eye sits in a game with a view from SINTAB (S). Original: behind the party, as in the " +
+                 "original. In Party: on the party's position (modern; near things look larger).")]
+        [SerializeField] EyePlacement eyePlacement = EyePlacement.Original;
 
         /// <summary>
         /// OBSERVED in the original (DOSBox screenshot of the quick-start view compared with ours at the same spot,
@@ -300,7 +304,30 @@ namespace DreamForge.World
             var cam = player?.Eye;
             if (cam == null) return;
             if (!originalProjection) { cam.ResetProjectionMatrix(); cam.fieldOfView = verticalFov; return; }
+            var view = OriginalView;
+            if (view.HasValue)
+            {
+                // Perspective sets m11 = cot(fov / 2) and m00 = m11 / aspect: the two focal lengths of the original.
+                float fy = (float)view.Value.FocalY, fx = (float)view.Value.FocalX;
+                cam.projectionMatrix = Matrix4x4.Perspective(2f * Mathf.Atan(1f / fy) * Mathf.Rad2Deg, fy / fx, cam.nearClipPlane, cam.farClipPlane);
+                return;
+            }
             cam.projectionMatrix = Matrix4x4.Perspective(viewAngle, 1f, cam.nearClipPlane, cam.farClipPlane);
+        }
+
+        /// <summary>
+        /// The game's own projection from SINTAB for the world's present cell and row size, or null: the profile has no
+        /// view from SINTAB (M), or the file couldn't be read; then View Angle and Eye Height hold.
+        /// </summary>
+        public ViewProjection? OriginalView =>
+            viewTables != null ? ViewProjection.FromTables(viewTables, cellSize, rowHeight, eyePlacement) : (ViewProjection?)null;
+
+        /// <summary>Where the eye camera sits relative to the party's feet: up by the eye height, back by the eye distance.</summary>
+        Vector3 EyeLocalPosition()
+        {
+            var view = OriginalView;
+            if (!view.HasValue) return new Vector3(0, rowHeight * eyeHeight, 0);
+            return new Vector3(0, rowHeight * (float)view.Value.EyeHeight, -cellSize * (float)view.Value.EyeBehind);
         }
 
         public const float DefaultEyeHeight = 0.6f;   // OBSERVED: the painting in the quick-start view lines up at 0.6 (with the original projection)
@@ -318,6 +345,7 @@ namespace DreamForge.World
         [NonSerialized] ResFile res4;
         [NonSerialized] Palette palette;
         [NonSerialized] GameInit init;
+        [NonSerialized] ViewTables viewTables;
         [NonSerialized] ResFile res3;
         [NonSerialized] ItemTypes itemTypes;
         [NonSerialized] NpcTypes npcTypes;
@@ -568,6 +596,7 @@ namespace DreamForge.World
                 palette = null;
                 init = null;
             }
+            LoadViewTables();
             // Items and NPCs are optional: a file that doesn't fit the profile's layout costs only the sprites.
             try
             {
@@ -596,6 +625,23 @@ namespace DreamForge.World
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
         }
 
+        /// <summary>SINTAB, where the profile takes the view from it (S). Without it the view falls back to View Angle.</summary>
+        void LoadViewTables()
+        {
+            viewTables = null;
+            if (Profile.View == null || !Profile.View.ProjectionFromSintab) return;
+            try
+            {
+                string path = DataPaths.Resolve(game, "SINTAB", localFolderOverride, out string error);
+                if (path == null) Debug.LogWarning($"[WALK] no SINTAB, the view uses View Angle {viewAngle}: {error}");
+                else viewTables = ViewTables.Open(path);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[WALK] SINTAB not read, the view uses View Angle {viewAngle}: {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
         void Update()
         {
             if (parsedLevel == null || root == null) return;
@@ -608,7 +654,7 @@ namespace DreamForge.World
                               $"(dartboard width/height {texelAspect * 33f / 53f:0.00})");
             }
             DeriveCellSize();
-            if (player != null && (!Mathf.Approximately(player.Eye.transform.localPosition.y, rowHeight * eyeHeight) ||
+            if (player != null && ((player.Eye.transform.localPosition - EyeLocalPosition()).sqrMagnitude > 1e-8f ||
                                    !Mathf.Approximately(player.Eye.fieldOfView, verticalFov)))
                 ConfigurePlayer();
             ApplyProjection();
@@ -1320,10 +1366,10 @@ namespace DreamForge.World
 
         void ConfigurePlayer()
         {
-            // Sized from one row so two-row levels don't make a giant player. The eye height is a guess.
+            // Sized from one row so two-row levels don't make a giant player.
             float height = rowHeight * 0.8f;
             float radius = rowHeight / 6f;   // 0.5 m at the default row height, whatever the cell width
-            player.Configure(height, radius, rowHeight * eyeHeight);
+            player.Configure(height, radius, EyeLocalPosition());
             player.Eye.fieldOfView = verticalFov;
             ApplyProjection();
         }
@@ -1422,7 +1468,6 @@ namespace DreamForge.World
             LoadLevel(t.Level, t.Cell, yaw);
         }
 
-        /// <summary>Uses the wall face the player looks at, if it is within reach (E).</summary>
         /// <summary>How far the hand cursor reaches, in cells from the player (horizontal). NOT FROM DATA.</summary>
         public const float HandReach = 1.5f;
 
@@ -1494,12 +1539,14 @@ namespace DreamForge.World
             return play.Use(cell, face);
         }
 
+        /// <summary>Uses the wall face the player looks at, if it is within reach (E).</summary>
         public bool UseFacing()
         {
             // A wall in reach first (switches, locks, examine spots), then an item in front of the player.
             var eye = player.Eye.transform;
             string wall = null;
-            if (Physics.Raycast(eye.position, eye.forward, out var hit, cellSize * 1.25f) && Mathf.Abs(hit.normal.y) <= 0.5f)
+            float behind = -eye.localPosition.z;   // the reach counts from the party, not from an eye behind it
+            if (Physics.Raycast(eye.position, eye.forward, out var hit, cellSize * 1.25f + behind) && Mathf.Abs(hit.normal.y) <= 0.5f)
             {
                 var c = WorldToCell(hit.point - hit.normal * 0.05f);
                 int face = LevelTextures.FaceTowards(Mathf.RoundToInt(hit.normal.x), Mathf.RoundToInt(hit.normal.z));
