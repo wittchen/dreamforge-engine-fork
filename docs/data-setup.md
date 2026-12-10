@@ -80,7 +80,7 @@ Steam shows the app the engine started with: with 1904570 you play *Strahd's Pos
 
 What happens:
 
-- Steam not running, the game not in your Steam library, or no native Steam library for your system: one log line starting with `[Steam] no Steam presence`, and the engine carries on as usual. Each start of a level scene writes exactly one such `[Steam]` line.
+- Steam not running, the game not in your Steam library, or no native Steam library for your system: one log line starting with `[Steam] no Steam presence`, and the engine carries on as usual. Each start of a game writes exactly one such `[Steam]` line: when the game's scene has loaded (after Play in the game list, with `-game`, or on Play directly in a game scene in the editor), not while the game list is open.
 - The order is: `DREAMFORGE_STEAM=0`, then `DREAMFORGE_STEAM_APPID`, then the app id Steam gives a player it started itself (section 6), then the game's profile.
 - The module never asks Steam to restart the game (`SteamAPI.RestartAppIfNecessary`): that would start the original instead.
 - Steam reads the app id once per process. In the editor a different id takes effect only after restarting the editor, and Steam may show you as playing until the editor closes.
@@ -122,12 +122,13 @@ Before you start:
 In Steam: **Library**, right-click the collection, **Properties > General > Launch Options**, and enter (with your own path):
 
 ```
-/home/you/Games/DreamForge/DreamForge.x86_64 -game strahd %command%
+/home/you/Games/DreamForge/DreamForge.x86_64 %command%
 ```
 
+- Steam's Play button then opens the game list; choose the game there. To start one game directly, add `-game strahd` (or `-game prophet`) before `%command%`; the list is skipped, and the other game of the collection can't be chosen from Steam.
 - Steam puts its usual start command (Proton running DOSBox) where `%command%` stands. Written after the engine, that command only becomes arguments, which the engine ignores; only `-game` counts.
 - Steam started the engine, so it already gives the engine the collection's app id, and the Steam module keeps it: Steam shows *Dungeons & Dragons: Ravenloft Series* as playing. To show *Strahd's Possession* instead, put `DREAMFORGE_STEAM_APPID=1904570` at the front of the line (see section 4). `DREAMFORGE_STEAM=0` at the front turns the Steam module off; Steam then still sees the engine as the game it started.
-- Launch options belong to the collection, not to one of its games: both of its launch choices (*Strahd's Possession* and *Stone Prophet*) start the engine with the game set by `-game`.
+- Launch options belong to the collection, not to one of its games: both of its launch choices (*Strahd's Possession* and *Stone Prophet*) start the engine the same way. Without `-game` both open the game list, so both games stay reachable from Steam.
 - Not checked yet: whether Steam counts the play time for a program started this way, and whether the engine runs inside Steam's Linux runtime container when Steam wraps the command in it. Look at `Player.log` (section 5) if the engine doesn't appear.
 - Steam Cloud keeps syncing the original's saves before and after a run. The engine never writes to the game's folders (section 3), so it doesn't touch them.
 
