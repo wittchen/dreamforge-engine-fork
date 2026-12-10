@@ -2,8 +2,10 @@
 // Strahd's Possession: the quick-start SAVE01/SAVE.DAT read with the game's SaveLayout, and the portraits and T names
 // of its party with the game's CharacterTextLayout. Expected values come from the block list of revenloft-re
 // (include/save_fmt.h, src/res/save_fmt.c, include/records.h; commit 10017b3), counted against the shipped save.
+using System.IO;
 using DreamForge.Formats;
 using DreamForge.Games;
+using DreamForge.Simulation;
 using NUnit.Framework;
 
 namespace DreamForge.Tests
@@ -41,6 +43,58 @@ namespace DreamForge.Tests
             Assert.That((s.Party[2].IsEmpty, s.Party[3].IsEmpty), Is.EqualTo((true, true)), "slots 2 and 3 empty");
             Assert.That(s.BuiltIn.Length, Is.EqualTo(10), "built-in characters");
             Assert.That((s.BuiltIn[0].Name, s.BuiltIn[9].Name), Is.EqualTo(("GLORIANNA", "FHALKEN")), "first and last built-in character");
+        }
+
+        /// <summary>
+        /// The game state blocks of the quick start (revenloft-re include/save_fmt.h): no quest flag set (so the welcome
+        /// remark of story event 9999 shows), no effect counters, nothing held, no missiles; the raw ticks, the game clock
+        /// behind them, and 14:00 as the time of day the view used before.
+        /// </summary>
+        [Test]
+        public void QuickStartSaveHasTheGameState()
+        {
+            var s = QuickStart();
+            Assert.That(s.HasGameState, Is.True, "game state read");
+            Assert.That(s.QuestFlags, Is.EqualTo(new byte[0x20]), "quest flags");
+            Assert.That((s.DetectUndead, s.DetectEnemies, s.SeeIllusions, s.DetectMagic), Is.EqualTo((0, 0, 0, 0)), "effect counters");
+            Assert.That((s.Ticks, s.GameClock, s.TimeOfDay), Is.EqualTo((1899u, 1735, 0xE0000)), "(ticks, game clock, time of day)");
+            Assert.That((s.HeldItem, s.HeldFlag, s.MissileCount), Is.EqualTo((-1, 0, 0)), "(held item, its flag, missiles)");
+            Assert.That((s.Ambient, s.LightBoost), Is.EqualTo((0, 0)), "(ambient, boost)");
+        }
+
+        /// <summary>
+        /// save_read takes the quick start over: position 4.5 / 4.5 as 16.16, facing 270, level 22 entered, story event
+        /// 9999 pending, the clock and ticks, and the caster bits recomputed from the classes (fighter/mage: mage,
+        /// fighter/cleric: priest, as saved). Step movement puts the party in the middle of its cell and snaps the facing.
+        /// </summary>
+        [Test]
+        public void QuickStartFillsTheGameState()
+        {
+            var g = new GameState();
+            g.ReadSave(QuickStart());
+            Assert.That((g.Level, g.PartyX, g.PartyY, g.Facing), Is.EqualTo((22, 0x48000, 0x48000, 270)), "(level, x, y, facing)");
+            Assert.That((g.PendingStoryEvent, g.Clock.Ticks, g.Clock.GameClock, g.Clock.TimeOfDay >> 16), Is.EqualTo((9999, 1899u, 1735, 14)), "(story event, ticks, clock, hour)");
+            Assert.That((g.Party[0].Caster, g.Party[1].Caster, g.Party[2].IsEmpty), Is.EqualTo((2, 1, true)), "caster bits, empty slot");
+            Assert.That(g.ViewSpin, Is.EqualTo(0), "no level read, no spin");
+
+            var step = new GameState { StepMovement = true };
+            var s = QuickStart();
+            step.ReadSave(s);
+            Assert.That((step.PartyX, step.PartyY, step.Facing), Is.EqualTo((0x48000, 0x48000, 270)), "step movement: cell middle, facing 270 stays");
+        }
+
+        /// <summary>B151: a missile count past the table rejects the file instead of reading past it.</summary>
+        [Test]
+        public void ADamagedMissileCountRejectsTheSave()
+        {
+            var b = new byte[9288];
+            System.BitConverter.GetBytes(151).CopyTo(b, 0x997);
+            var e = Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, Strahd.Saves));
+            Assert.That(e.Message, Does.Contain("151 flying missiles"));
+            System.BitConverter.GetBytes(150).CopyTo(b, 0x997);
+            Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, Strahd.Saves), "150 records run past the containers of a short file");
+            System.BitConverter.GetBytes(2).CopyTo(b, 0x997);
+            Assert.That(SaveGame.Parse(b, Strahd.Saves).MissileCount, Is.EqualTo(2), "two missiles read");
         }
 
         /// <summary>

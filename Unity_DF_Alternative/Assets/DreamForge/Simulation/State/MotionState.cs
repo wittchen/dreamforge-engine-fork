@@ -1,0 +1,39 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The movement part of the game state: the velocity of each movement axis, its limits, the intent the keys and the
+// mouse set, and the values the main loop hands to the party's motion. revenloft-re src/app/code2/main.c:207-352,
+// src/app/code2/main_data.c:82-84, src/game/party/movement.c, src/game/party/move.c.
+namespace DreamForge.Simulation
+{
+    public sealed class MotionState
+    {
+        /// <summary>
+        /// Movement axes: 0 forward / back, 1 turn, 2 strafe, 3 a second forward axis (the faster start of the movement
+        /// panel), 4 and 5 the diagonals (forward or back while turning).
+        /// </summary>
+        public const int Axes = 6;
+
+        /// <summary>The original's acceleration and deceleration per axis and frame (g_move_accel, g_move_decel).</summary>
+        public static readonly short[] OriginalAccel = { 10, 0xf, 10, 0x14, 10, 10 };
+        public static readonly short[] OriginalDecel = { 0x19, 0x50, 0x14, 0x14, 0x19, 0x19 };
+        /// <summary>The speed limits the main loop sets before it starts and move_reset_limits restores.</summary>
+        public static readonly short[] DefaultLimits = { 0xa0, 0x50, 0xa0, 0xa0, 0x50, 0x50 };
+
+        /// <summary>Velocity per axis (g_move_vel).</summary>
+        public readonly short[] Velocity = new short[Axes];
+        /// <summary>Acceleration, deceleration and speed limit per axis (g_move_accel, g_move_decel, g_move_limit..5).</summary>
+        public readonly short[] Accel = (short[])OriginalAccel.Clone();
+        public readonly short[] Decel = (short[])OriginalDecel.Clone();
+        public readonly short[] Limit = (short[])DefaultLimits.Clone();
+        /// <summary>The axis the player pushes this frame (-1: none) and its sense, -1 or 1 (gd->move_intent_a / _b).</summary>
+        public int IntentA = -1, IntentB;
+        /// <summary>What the party's motion gets this frame (g_move_forward, g_move_turn, g_move_strafe).</summary>
+        public int Forward, Turn, Strafe;
+        /// <summary>The drag value of the captured mouse with the right button held (g_mouse_turn_accum).</summary>
+        public int MouseTurnAccum;
+        /// <summary>
+        /// The cell the party stood on last (g_party_last_row / _col), the map word saved under it and the position
+        /// before the last move; the party's motion (package 4.3) fills them.
+        /// </summary>
+        public int LastRow = -1, LastCol = -1, SavedCellWord, PreviousX, PreviousY;
+    }
+}

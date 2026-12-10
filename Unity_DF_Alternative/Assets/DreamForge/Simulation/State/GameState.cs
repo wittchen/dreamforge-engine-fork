@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The one game state a game runs on (docs/architecture.md, "Simulation"): the original's state blocks as public fields
+// in groups, which the ported code reads and writes as the original did its globals (revenloft-re include/c2state.h,
+// include/save_fmt.h). Filled from a save by ReadSave.
+using System;
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    public sealed class GameState
+    {
+        public const int QuestFlagCount = 256, PartySize = 4;
+        /// <summary>The story event every load schedules (save_read).</summary>
+        public const int LoadStoryEvent = 9999;
+
+        /// <summary>256 quest flags, flag i in bit i % 32 of word i / 32 (g->quest_flags).</summary>
+        public readonly uint[] QuestFlags = new uint[QuestFlagCount / 32];
+        /// <summary>The current level, -1 before one is entered (g_level).</summary>
+        public int Level = -1;
+        /// <summary>The party's position in 16.16 cells: x the column, y the row (gw->party_x, gw->party_y).</summary>
+        public int PartyX, PartyY;
+        /// <summary>The party's facing in degrees (gvr->party_facing).</summary>
+        public int Facing;
+        /// <summary>Step movement: whole cells and quarter turns (g_opt_step_movement).</summary>
+        public bool StepMovement;
+        public readonly Character[] Party = new Character[PartySize];
+        /// <summary>Spell effect counters (g_detect_undead_count, g_detect_enemies_count, g_see_illusions_count, g_detect_magic_count).</summary>
+        public int DetectUndead, DetectEnemies, SeeIllusions, DetectMagic;
+        /// <summary>The item held by the cursor (-1: none) and its identified flag.</summary>
+        public int HeldItem = -1, HeldFlag;
+        /// <summary>Flying missiles (gw->missiles, gvr->missile_count).</summary>
+        public readonly List<PlacedObject> Missiles = new List<PlacedObject>();
+        public int MissileCount;
+        /// <summary>The member shown in each spell panel (pnl->spellpanel_member).</summary>
+        public readonly int[] SpellPanelMember = new int[2];
+        /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
+        public int Ambient, LightBoost;
+
+        /// <summary>The story event to run at the end of the frame, 0 for none (g_pending_story_event).</summary>
+        public int PendingStoryEvent;
+        /// <summary>The view turns by itself each frame: the party stands on an active spinner (g_view_spin).</summary>
+        public int ViewSpin;
+        /// <summary>Requests the main loop answers: the pause screen, the game menu (g_pause_requested, g_menu_request).</summary>
+        public int PauseRequested, MenuRequest;
+        /// <summary>The screen on show: 0 the 3D view, 1 the inventory, 4 the automap or a spell screen (g_ui_screen).</summary>
+        public int UiScreen;
+        /// <summary>The world steps (g_world_active); the timed scripts' phase and mark (g_timed_script_phase, _mark).</summary>
+        public int WorldActive = 1, TimedScriptPhase, TimedScriptMark;
+        /// <summary>The message line: its text, the tick it expires, and whether it waits to be drawn (gh->msg_text, g_msg_expire_tick, pnl->msg_pending).</summary>
+        public string MessageText = "";
+        public uint MessageExpires;
+        public int MessagePending;
+
+        public readonly MotionState Motion = new MotionState();
+        public readonly ClockState Clock = new ClockState();
+        public readonly InputState Input = new InputState();
+        /// <summary>The one random generator everything draws from (docs/architecture.md; revenloft-re src/core/rng.c).</summary>
+        public readonly OriginalRandom Random = new OriginalRandom();
+        /// <summary>The visited levels by number, and the current one.</summary>
+        public readonly Dictionary<int, LevelState> Levels = new Dictionary<int, LevelState>();
+        public LevelState Here;
+        public readonly GameEvents Events = new GameEvents();
+        public readonly SceneFrame Scene = new SceneFrame();
+
+        /// <summary>The game's controls: the movement zones of the panel and the view (from the profile).</summary>
+        public PlayScreenControls Controls;
+        /// <summary>The game's own story rules, and the screens the rules show.</summary>
+        public IStoryHooks Story;
+        public IScreenFlows Screens;
+        /// <summary>Reads a level's records from the game's files by number (null: no such level).</summary>
+        public Func<int, Level> LevelSource;
+
+        /// <summary>Whether <paramref name="i"/> names one of the 256 quest flags.</summary>
+        public static bool IsQuestFlag(int i) => i >= 0 && i < QuestFlagCount;
+
+        [PortedFrom("revenloft-re", "src/game/story/events.c", "quest_flag_set")]
+        [OriginalBug("B1105", "a flag of 256 or more wrote behind the quest flags", "a flag outside 0 to 255 is ignored", "src/game/story/events.c:33")]
+        public void SetQuestFlag(int i)
+        {
+            if (!IsQuestFlag(i)) return;
+            QuestFlags[i / 32] |= 1u << (i % 32);
+        }
+
+        [PortedFrom("revenloft-re", "src/game/story/events.c", "quest_flag_clear")]
+        [OriginalBug("B1105", "a flag of 256 or more wrote behind the quest flags", "a flag outside 0 to 255 is ignored", "src/game/story/events.c:37")]
+        public void ClearQuestFlag(int i)
+        {
+            if (!IsQuestFlag(i)) return;
+            QuestFlags[i / 32] &= ~(1u << (i % 32));
+        }
+
+        [PortedFrom("revenloft-re", "src/game/story/events.c", "quest_flag_toggle")]
+        [OriginalBug("B1105", "a flag of 256 or more wrote behind the quest flags", "a flag outside 0 to 255 is ignored", "src/game/story/events.c:40")]
+        public void ToggleQuestFlag(int i)
+        {
+            if (!IsQuestFlag(i)) return;
+            QuestFlags[i / 32] ^= 1u << (i % 32);
+        }
+
+        /// <summary>1 when quest flag <paramref name="i"/> is set, else 0.</summary>
+        [PortedFrom("revenloft-re", "src/game/story/events.c", "quest_flag_test")]
+        [OriginalBug("B1105", "a flag of 256 or more read behind the quest flags", "a flag outside 0 to 255 counts as not set", "src/game/story/events.c:44")]
+        public int TestQuestFlag(int i) => IsQuestFlag(i) ? (int)((QuestFlags[i / 32] >> (i % 32)) & 1) : 0;
+
+        /// <summary>Sets the facing; in step movement it snaps to the nearest of the four compass directions.</summary>
+        [PortedFrom("revenloft-re", "src/game/party/movement.c", "view_set_facing")]
+        public void SetFacing(int degrees)
+        {
+            Facing = StepMovement ? ((degrees / 45 + 1) % 8) / 2 * 90 : degrees;
+        }
+
+        /// <summary>
+        /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
+        /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
+        /// the caster bits recomputed), the missiles, the spell panel members, the game clock, ambient light and boost;
+        /// then enters the level, schedules story event 9999 and sets the spin of the view.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations)")]
+        public void ReadSave(SaveGame save)
+        {
+            if (!save.HasGameState) throw new ArgumentException("the game's save layout does not name the game state blocks", nameof(save));
+            for (int i = 0; i < QuestFlags.Length; i++) QuestFlags[i] = BitConverter.ToUInt32(save.QuestFlags, i * 4);
+            PartyX = checked((int)Math.Round(save.X * 65536.0));
+            PartyY = checked((int)Math.Round(save.Y * 65536.0));
+            SetFacing(save.Angle);
+            if (StepMovement)
+            {
+                PartyX = (PartyX & ~0xFFFF) | 0x8000;
+                PartyY = (PartyY & ~0xFFFF) | 0x8000;
+            }
+            DetectUndead = save.DetectUndead;
+            DetectEnemies = save.DetectEnemies;
+            SeeIllusions = save.SeeIllusions;
+            DetectMagic = save.DetectMagic;
+            Clock.Ticks = save.Ticks;
+            Clock.TimeOfDay = save.TimeOfDay;
+            HeldItem = save.HeldItem;
+            HeldFlag = save.HeldFlag;
+            for (int m = 0; m < PartySize; m++)
+            {
+                var c = save.Party[m];
+                Party[m] = c;
+                if ((c.Status & Character.StatusEmpty) != 0) continue;
+                if (c.ClassIds[0] == ClassPaladin) c.Caster |= CasterPaladin;
+                if (Array.IndexOf(c.ClassIds, ClassMage) >= 0) c.Caster |= CasterMage;
+                if (Array.IndexOf(c.ClassIds, ClassCleric) >= 0) c.Caster |= CasterPriest;
+            }
+            Missiles.Clear();
+            for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
+            SpellPanelMember[0] = save.SpellPanelMember[0];
+            SpellPanelMember[1] = save.SpellPanelMember[1];
+            Clock.GameClock = save.GameClock;
+            Ambient = save.Ambient;
+            LightBoost = save.LightBoost;
+            Level = -1;
+            EnterLevel(save.Level);
+            PendingStoryEvent = LoadStoryEvent;
+            MissileCount = save.MissileCount;
+            UpdateFixtureFlag();
+        }
+
+        // Class and caster codes (revenloft-re include/codes.h CLASS_*, CASTER_*).
+        const int ClassPaladin = 1, ClassCleric = 3, ClassMage = 4;
+        const int CasterPriest = 1, CasterMage = 2, CasterPaladin = 4;
+
+        /// <summary>Makes level <paramref name="level"/> the current one.</summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "level_enter: only makes the level current, its records read through LevelSource once and kept; " +
+                                                  "placing figures, presence, arrival and the sky come with the port of level_enter")]
+        public void EnterLevel(int level)
+        {
+            Level = level;
+            if (!Levels.TryGetValue(level, out var here))
+            {
+                var data = LevelSource?.Invoke(level);
+                if (data != null) Levels[level] = here = new LevelState(level, data);
+            }
+            Here = here;
+        }
+
+        /// <summary>
+        /// The view spins by itself when the party stands on a cell object of kind 6 (a spinner) that is enabled (flag
+        /// bit 2) and has a non-zero byte 6; else not.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_update_fixture_flag")]
+        public void UpdateFixtureFlag()
+        {
+            var r = Here?.Objects.Find(PartyX >> 16, PartyY >> 16);
+            ViewSpin = r != null && r.Kind == CellObjects.KindSpinner && r.Enabled && r.Arg6 != 0 ? 1 : 0;
+        }
+    }
+}

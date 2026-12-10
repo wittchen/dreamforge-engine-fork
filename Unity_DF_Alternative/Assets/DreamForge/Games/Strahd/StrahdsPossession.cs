@@ -153,7 +153,13 @@ namespace DreamForge.Games
             // dotnet/DreamForge.Tests/StrahdSaveTests.cs on the quick-start save.
             Saves = new SaveLayout { RecordSize = 0x248, PartyOffset = 0x77, BuiltIns = 10, Tail = 0x10,
                                      LevelAt = 0x52, XAt = 0x56, YAt = 0x5A, AngleAt = 0x5E, TimeOfDayAt = 0x70,
-                                     Thac0At = 0x10A, CasterAt = 0x131, TempHpAt = 0x113, AbsorbAt = 0x1EA },
+                                     Thac0At = 0x10A, CasterAt = 0x131, TempHpAt = 0x113, AbsorbAt = 0x1EA,
+                                     // The game state blocks (revenloft-re include/save_fmt.h, struct save_image, packed);
+                                     // ambient light and boost sit before the item charges (0xF bytes), the ten templates
+                                     // and the open containers (0x10 bytes) at the end of the file.
+                                     QuestFlagsAt = 0x32, DetectUndeadAt = 0x62, DetectEnemiesAt = 0x64, SeeIllusionsAt = 0x66,
+                                     DetectMagicAt = 0x6A, TicksAt = 0x6C, HeldItemAt = 0x74, HeldFlagAt = 0x76,
+                                     MissileCountAt = 0x997, AmbientFromEnd = 0x10 + 10 * 0x248 + 0xF + 8 },
             // T lists counted in the file (human ... elf, fighter ... thief); portraits: INIT entry 2 (336), 23 per sex
             // and 46 on for a possessed member (status 0x100), revenloft-re src/game/ui/hud.c (hud_draw_party_panels).
             Text = new CharacterTextLayout { PortraitEntry = 336, PortraitPerSex = 23, PossessedBit = 0x100, PossessedOffset = 46,

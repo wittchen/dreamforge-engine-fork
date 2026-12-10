@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The input part of the game state: the keyboard (held keys, current key, shift bits, Space latch, the handler's
+// request queue), the mouse (pointer, buttons, motion counters, held movement zones, the deferred right click) and the
+// click ring. revenloft-re src/engine/input/keyread.c, hwevent.c, queue.c, mouse.c, clickq.c, src/engine/core/clock.c.
+namespace DreamForge.Simulation
+{
+    /// <summary>A click in the ring: screen row, column (the original's x, y) and the button bits or 8 for a double click.</summary>
+    public struct ClickEvent
+    {
+        public int X, Y, Flags;
+        public ClickEvent(int x, int y, int flags) { X = x; Y = y; Flags = flags; }
+    }
+
+    public sealed class InputState
+    {
+        /// <summary>Room in the list of held keys (g_kbd_held_keys).</summary>
+        public const int HeldMax = 12;
+        /// <summary>Entries of the click ring (CLICK_RING_SIZE); it holds one less.</summary>
+        public const int ClickRingSize = 20;
+
+        // keyboard
+        /// <summary>The held cursor-pad keys, oldest first (scan codes), and how many.</summary>
+        public readonly byte[] Held = new byte[HeldMax];
+        public int HeldCount;
+        /// <summary>The current key: a key that is down or the last one pressed and not yet taken, 0 for none (g_kbd_key).</summary>
+        public int Key;
+        /// <summary>The last cursor-pad key (g_kbd_last_move_key).</summary>
+        public int LastMoveKey;
+        /// <summary>Shift bits: 1 left shift, 2 right shift, 4 alt, 8 ctrl (g_kbd_shift).</summary>
+        public int Shift;
+        /// <summary>The Space latch, read and cleared by pf_key_take_space (g_kbd_space_flag).</summary>
+        public int SpaceFlag;
+        /// <summary>The handler's pending requests (queue.c q_flags) and movement intent (q_move: 0 none, else 1 + kind * 2 + (sense > 0)).</summary>
+        public int QueueFlags, QueueMove;
+        /// <summary>System flags: 1 quit requested (g_sys_flags).</summary>
+        public int SystemFlags;
+
+        // mouse
+        /// <summary>1: the pointer is shown and clicks; 0: the mouse is captured for looking (g_mouse_pointer_mode).</summary>
+        public int PointerMode = 1;
+        /// <summary>A request to switch the pointer mode at the end of the frame (g_mouse_toggle_request).</summary>
+        public int MouseToggleRequest;
+        /// <summary>The buttons the mouse driver reports now (pf_mouse_read_status).</summary>
+        public int Buttons;
+        /// <summary>The position and buttons of the last mouse event (g_mouse_cb_row, _col, _buttons).</summary>
+        public int CallbackRow, CallbackCol, CallbackButtons;
+        /// <summary>The pointer's position (screen row 0..399, column 0..319) and buttons as the game reads them (pnt->mouse.x, .y, .buttons).</summary>
+        public int PointerRow, PointerCol, PointerButtons;
+        /// <summary>The pointer is drawn (pnt->mouse.on): the mouse event updates the pointer only then.</summary>
+        public bool PointerShown = true;
+        /// <summary>The motion counters of the captured mouse since they were last read (eng_mouse_get_motion): rows, columns.</summary>
+        public int MotionRow, MotionCol;
+        /// <summary>A held click on the movement panel; a held click on the view's border (1, or 3 + the zone) (g_move_panel_active, g_view_zone_active).</summary>
+        public int MovePanelActive, ViewZoneActive;
+        /// <summary>A right click near the bottom waiting for a second one (g_click_defer_*).</summary>
+        public bool ClickDeferPending;
+        public uint ClickDeferDeadline;
+        public int ClickDeferRow, ClickDeferCol;
+        /// <summary>Ticks within which a second right click makes a double click (g_opt_double_click_speed).</summary>
+        public int DoubleClickSpeed = 9;
+
+        // clicks
+        /// <summary>The click ring (g_click_queue): clicks go in at <see cref="ClickHead"/> and are taken at <see cref="ClickTail"/>.</summary>
+        public readonly ClickEvent[] ClickRing = new ClickEvent[ClickRingSize];
+        public int ClickHead, ClickTail;
+    }
+}

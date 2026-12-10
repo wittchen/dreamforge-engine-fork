@@ -60,4 +60,47 @@ namespace DreamForge.Core
             Reason = reason;
         }
     }
+
+    /// <summary>
+    /// A known bug of the original that the port fixes rather than rebuilds. <see cref="Id"/> is the entry in
+    /// revenloft-re's docs/refactor/original-bugs.md (for example "B180"), <see cref="Original"/> what the original did,
+    /// <see cref="Now"/> what holds in the port, <see cref="Where"/> file and line in revenloft-re. In a long method a
+    /// comment "// B180: ..." also marks the line.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Method | AttributeTargets.Constructor | AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
+    public sealed class OriginalBugAttribute : Attribute
+    {
+        public string Id { get; }
+        public string Original { get; }
+        public string Now { get; }
+        public string Where { get; }
+
+        public OriginalBugAttribute(string id, string original, string now, string where)
+        {
+            Id = id;
+            Original = original;
+            Now = now;
+            Where = where;
+        }
+    }
+
+    /// <summary>
+    /// A known bug of the original that the port keeps on purpose, for now. <see cref="Decision"/> says who decided
+    /// and when (for example "Thomas, 10.12.2026: zunächst original, später prüfen"), <see cref="Where"/> is file and
+    /// line in revenloft-re.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Method | AttributeTargets.Constructor | AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
+    public sealed class OriginalBugKeptAttribute : Attribute
+    {
+        public string Id { get; }
+        public string Decision { get; }
+        public string Where { get; }
+
+        public OriginalBugKeptAttribute(string id, string decision, string where)
+        {
+            Id = id;
+            Decision = decision;
+            Where = where;
+        }
+    }
 }

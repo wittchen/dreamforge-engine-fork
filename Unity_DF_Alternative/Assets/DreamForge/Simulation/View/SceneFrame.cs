@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What the presentation draws, held where the original draws its scene (view_render_scene in world_step_and_render):
+// level, position, facing, light, and a version per kind of change so the presentation rebuilds walls, doors or figures
+// only when the original would have drawn the change (docs/architecture.md, "Simulation and Presentation"). The
+// presentation reads the level's records from the game state at those times and never writes.
+namespace DreamForge.Simulation
+{
+    public sealed class SceneFrame
+    {
+        /// <summary>Counts the captures; the presentation takes a frame when it changes.</summary>
+        public int Version;
+        public int Level, PartyX, PartyY, Facing;
+        /// <summary>The hour (time of day's integer part), ambient light, light boost and the palette set of the level.</summary>
+        public int Hour, Ambient, LightBoost, PaletteSet;
+        /// <summary>Raised when walls (types, switch positions, animated textures), doors or figures changed.</summary>
+        public int WallsVersion, DoorsVersion, FiguresVersion;
+        /// <summary>The picture over the view (g_view_overlay_mode, the mirror flight) and the pointer's picture; -1 for none.</summary>
+        public int ViewOverlay = -1, Pointer = -1;
+
+        /// <summary>Holds the state's view as the original draws it now.</summary>
+        public void Capture(GameState g)
+        {
+            Level = g.Level;
+            PartyX = g.PartyX;
+            PartyY = g.PartyY;
+            Facing = g.Facing;
+            Hour = g.Clock.TimeOfDay >> 16;
+            Ambient = g.Ambient;
+            LightBoost = g.LightBoost;
+            Version++;
+        }
+    }
+}

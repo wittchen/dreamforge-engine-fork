@@ -2,6 +2,7 @@
 // What a running sequence asks of its host, and the raw input the host sends back (docs/architecture.md, "Control flow").
 using System;
 using System.Collections.Generic;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -106,6 +107,8 @@ namespace DreamForge.Simulation
         None = 0,
         Key = 1,
         Mouse = 2,
+        /// <summary>Return at once with 0x1f0 (the original's flag 4; no caller passes it).</summary>
+        ReturnAtOnce = 4,
     }
 
     /// <summary>The kind of an <see cref="InputEvent"/>.</summary>
@@ -117,6 +120,24 @@ namespace DreamForge.Simulation
         Mouse,
         /// <summary>The answer to an Ask; <see cref="InputEvent.Code"/> is its code.</summary>
         Answer,
+        /// <summary>A key went down; <see cref="InputEvent.Code"/> is its scan code (the original's keyboard byte below 0x80).</summary>
+        KeyDown,
+        /// <summary>A key went up; <see cref="InputEvent.Code"/> is its scan code.</summary>
+        KeyUp,
+        /// <summary>
+        /// The pointer moved or a button changed: <see cref="InputEvent.Code"/> the buttons (1 left, 2 right),
+        /// <see cref="InputEvent.X"/> the screen column 0..319, <see cref="InputEvent.Y"/> the screen row 0..399.
+        /// </summary>
+        Pointer,
+        /// <summary>The captured mouse moved: <see cref="InputEvent.X"/> columns, <see cref="InputEvent.Y"/> rows.</summary>
+        Motion,
+        /// <summary>
+        /// What the presentation's hit test found under a click in the view: <see cref="InputEvent.Code"/> the kind (1 figure,
+        /// 2 fixture, 3 floor item), <see cref="InputEvent.X"/> its index in the level's records.
+        /// </summary>
+        SightHit,
+        /// <summary>Turn the party by <see cref="InputEvent.Code"/> hundredths of a degree, the facing growing (mouse look).</summary>
+        Turn,
     }
 
     /// <summary>Raw input the host passes to <see cref="SequenceRunner.Advance"/>.</summary>
@@ -124,17 +145,37 @@ namespace DreamForge.Simulation
     {
         public InputKind Kind { get; }
         public int Code { get; }
+        /// <summary>A second and third value, by kind (see <see cref="InputKind"/>); 0 for the others.</summary>
+        public int X { get; }
+        public int Y { get; }
 
         public InputEvent(InputKind kind, int code)
         {
             Kind = kind;
             Code = code;
+            X = 0;
+            Y = 0;
+        }
+
+        public InputEvent(InputKind kind, int code, int x, int y)
+        {
+            Kind = kind;
+            Code = code;
+            X = x;
+            Y = y;
         }
 
         public static InputEvent Key(int code) => new InputEvent(InputKind.Key, code);
         public static InputEvent Mouse(int buttons) => new InputEvent(InputKind.Mouse, buttons);
         public static InputEvent Answer(int code) => new InputEvent(InputKind.Answer, code);
+        public static InputEvent KeyDown(int scan) => new InputEvent(InputKind.KeyDown, scan);
+        public static InputEvent KeyUp(int scan) => new InputEvent(InputKind.KeyUp, scan);
+        public static InputEvent Pointer(int buttons, int column, int row) => new InputEvent(InputKind.Pointer, buttons, column, row);
+        public static InputEvent Motion(int columns, int rows) => new InputEvent(InputKind.Motion, 0, columns, rows);
+        public static InputEvent SightHit(int kind, int index) => new InputEvent(InputKind.SightHit, kind, index, 0);
+        [NotOriginal(NotOriginalKind.Addition, "mouse look turns the view at once; the rules take the facing over in the next frame")]
+        public static InputEvent Turn(int hundredths) => new InputEvent(InputKind.Turn, hundredths);
 
-        public override string ToString() => $"{Kind}({Code})";
+        public override string ToString() => X == 0 && Y == 0 ? $"{Kind}({Code})" : $"{Kind}({Code}, {X}, {Y})";
     }
 }

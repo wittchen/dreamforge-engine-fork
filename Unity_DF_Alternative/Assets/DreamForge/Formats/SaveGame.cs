@@ -30,6 +30,8 @@ namespace DreamForge.Formats
         public int BaseExceptionalStrength, ExceptionalStrength;
         /// <summary>OBJECTS.DAT item types, -1 = empty, in <see cref="SlotNames"/> order.</summary>
         public int[] Items = new int[ItemSlots];
+        /// <summary>The whole record as stored (<see cref="SaveLayout.RecordSize"/> bytes), for the fields not read above.</summary>
+        public byte[] Record;
 
         /// <summary>Status 0x8000: an empty slot (in M and P also a dead character).</summary>
         public bool IsEmpty => (Status & StatusEmpty) != 0;
@@ -75,6 +77,8 @@ namespace DreamForge.Formats
                 c.Levels[i] = S16(b, o + 0x20 + 2 * i);
                 c.Experience[i] = BitConverter.ToUInt32(b, o + 0x26 + 4 * i);
             }
+            c.Record = new byte[layout.RecordSize];
+            Array.Copy(b, o, c.Record, 0, layout.RecordSize);
             for (int i = 0; i < Abilities; i++)
             {
                 c.BaseAbility[i] = b[o + 0x32 + 2 * i];
@@ -116,6 +120,30 @@ namespace DreamForge.Formats
         public int TimeOfDay { get; private set; }
         /// <summary>True when the game's layout has the time of day (<see cref="SaveLayout.TimeOfDayAt"/>).</summary>
         public bool HasTimeOfDay { get; private set; }
+        /// <summary>True when the layout names the game state blocks (<see cref="SaveLayout.QuestFlagsAt"/> and the ones after it) and they were read.</summary>
+        public bool HasGameState { get; private set; }
+        /// <summary>256 quest flags, bit i in byte i / 8 (low bit first); null without <see cref="HasGameState"/>.</summary>
+        public byte[] QuestFlags { get; private set; }
+        /// <summary>Spell effect counters.</summary>
+        public int DetectUndead { get; private set; }
+        public int DetectEnemies { get; private set; }
+        public int SeeIllusions { get; private set; }
+        public int DetectMagic { get; private set; }
+        /// <summary>The raw timer tick count when the game was saved.</summary>
+        public uint Ticks { get; private set; }
+        /// <summary>The item held by the cursor (-1: none) and its identified flag.</summary>
+        public int HeldItem { get; private set; }
+        public int HeldFlag { get; private set; }
+        /// <summary>Flying missiles: their count and their records as stored, <see cref="SaveLayout.MissileSize"/> bytes each.</summary>
+        public int MissileCount { get; private set; }
+        public byte[] Missiles { get; private set; }
+        /// <summary>The member shown in each of the two spell panels.</summary>
+        public int[] SpellPanelMember { get; } = new int[2];
+        /// <summary>The game clock (ticks it has run).</summary>
+        public int GameClock { get; private set; }
+        /// <summary>Ambient light and light boost; read only when <see cref="SaveLayout.AmbientFromEnd"/> is set.</summary>
+        public int Ambient { get; private set; }
+        public int LightBoost { get; private set; }
         /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
 
@@ -148,7 +176,52 @@ namespace DreamForge.Formats
             };
             for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, layout.PartyOffset + i * size, layout);
             for (int i = 0; i < layout.BuiltIns; i++) s.BuiltIn[i] = Character.Parse(b, builtInStart + i * size, layout);
+            if (layout.QuestFlagsAt >= 0) ReadGameState(s, b, layout, builtInStart);
             return s;
+        }
+
+        /// <summary>
+        /// The game state blocks of <see cref="SaveLayout"/> that save_read copies into the game: quest flags, effect
+        /// counters, raw ticks, the held item, the missiles, the spell panel members, the game clock, ambient light and
+        /// boost. The level, position, facing, time of day and party are read by <see cref="Parse"/> as before.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
+        [OriginalBug("B151", "a missile count above 150 read past the missile table",
+                     "a count outside 0 to the table size, or blocks running past the file, reject the file with a message", "src/game/save/save.c:138")]
+        static void ReadGameState(SaveGame s, byte[] b, SaveLayout layout, int builtInStart)
+        {
+            s.QuestFlags = new byte[layout.QuestFlagBytes];
+            Array.Copy(b, layout.QuestFlagsAt, s.QuestFlags, 0, layout.QuestFlagBytes);
+            s.DetectUndead = BitConverter.ToInt16(b, layout.DetectUndeadAt);
+            s.DetectEnemies = BitConverter.ToInt16(b, layout.DetectEnemiesAt);
+            s.SeeIllusions = BitConverter.ToInt32(b, layout.SeeIllusionsAt);
+            s.DetectMagic = BitConverter.ToInt16(b, layout.DetectMagicAt);
+            s.Ticks = BitConverter.ToUInt32(b, layout.TicksAt);
+            s.HeldItem = BitConverter.ToInt16(b, layout.HeldItemAt);
+            s.HeldFlag = b[layout.HeldFlagAt];
+            if (layout.MissileCountAt >= 0)
+            {
+                int n = BitConverter.ToInt32(b, layout.MissileCountAt);
+                if (n < 0 || n > layout.MissilesMax)
+                    throw new InvalidDataException($"SAVE.DAT: {n} flying missiles, the game has room for {layout.MissilesMax}: the file is damaged");
+                int at = layout.MissileCountAt + 4;
+                int clockAt = at + n * layout.MissileSize + 8;
+                if (clockAt + 4 > builtInStart)
+                    throw new InvalidDataException($"SAVE.DAT: the missiles run past the containers: the file is damaged");
+                s.MissileCount = n;
+                s.Missiles = new byte[n * layout.MissileSize];
+                Array.Copy(b, at, s.Missiles, 0, s.Missiles.Length);
+                s.SpellPanelMember[0] = BitConverter.ToInt32(b, clockAt - 8);
+                s.SpellPanelMember[1] = BitConverter.ToInt32(b, clockAt - 4);
+                s.GameClock = BitConverter.ToInt32(b, clockAt);
+            }
+            if (layout.AmbientFromEnd >= 0)
+            {
+                int at = b.Length - layout.AmbientFromEnd;
+                s.Ambient = BitConverter.ToInt32(b, at);
+                s.LightBoost = BitConverter.ToInt32(b, at + 4);
+            }
+            s.HasGameState = true;
         }
     }
 

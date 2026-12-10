@@ -21,6 +21,23 @@ namespace DreamForge.Formats
         public int Thac0At = 0x18A;
         /// <summary>Record offsets of the u8 caster kind and the s32 temporary and extra hit points; -1 = not in the record.</summary>
         public int CasterAt = -1, TempHpAt = -1, AbsorbAt = -1;
+
+        // The game state blocks a simulation reads (revenloft-re include/save_fmt.h, struct save_image). -1 = not read.
+        /// <summary>Where the <see cref="QuestFlagBytes"/> bytes of quest flags are (bit i of byte i / 8).</summary>
+        public int QuestFlagsAt = -1, QuestFlagBytes = 0x20;
+        /// <summary>Where the spell effect counters are: s16 detect undead, s16 detect enemies, s32 see illusions, s16 detect magic.</summary>
+        public int DetectUndeadAt = -1, DetectEnemiesAt = -1, SeeIllusionsAt = -1, DetectMagicAt = -1;
+        /// <summary>Where the u32 raw timer tick count is.</summary>
+        public int TicksAt = -1;
+        /// <summary>Where the s16 item held by the cursor and its u8 identified flag are.</summary>
+        public int HeldItemAt = -1, HeldFlagAt = -1;
+        /// <summary>
+        /// Where the s32 count of flying missiles is. That many records of <see cref="MissileSize"/> bytes follow (at
+        /// most <see cref="MissilesMax"/>), then two s32 spell panel members and the s32 game clock.
+        /// </summary>
+        public int MissileCountAt = -1, MissileSize = 0x16, MissilesMax = 150;
+        /// <summary>Where the s32 ambient light and the s32 light boost after it are, counted back from the end of the file.</summary>
+        public int AmbientFromEnd = -1;
     }
 
     /// <summary>Where the names of character fields are in T, and which RES1 entry is a character's portrait.</summary>
