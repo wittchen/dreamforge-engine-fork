@@ -88,6 +88,8 @@ namespace DreamForge.Simulation
         public bool PartyTeleported;
         /// <summary>The Distancing option, 0 to 0x80 (g_opt_distancing), and the fog limit it gives (g_view_fog_limit).</summary>
         public int Distancing = 0x80, FogLimit;
+        /// <summary>The Sky option (g_opt_sky, on at the start; the game's menu switches it).</summary>
+        public bool SkyOption = true;
         /// <summary>The palette set shown (g_palette_set).</summary>
         public int PaletteSet;
 

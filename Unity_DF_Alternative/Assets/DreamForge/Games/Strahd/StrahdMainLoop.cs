@@ -243,16 +243,31 @@ namespace DreamForge.Games
         static void ExpireSpellPanels(GameState g) { }
 
         [PortedFrom("revenloft-re", "src/game/world/frame.c", "world_step_and_render")]
-        [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate, figures and missiles do not step yet, and of view_render_scene only the ray cast runs; the scene frame is captured where the original draws")]
+        [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate, figures and missiles do not step yet, and of view_render_scene only the ray cast and the sky's seed run; the scene frame is captured where the original draws")]
         [NotOriginal(NotOriginalKind.Addition, "without a level or view tables the cast is skipped; the original always has both")]
         static void WorldStepAndRender(GameState g)
         {
             if (g.Here != null && g.View != null)
             {
                 RayCast.Cast(g);
+                SeedAfterSky(g);
                 RayCast.ApplyViewCells(g);
             }
             g.Scene.Capture(g);
+        }
+
+        /// <summary>
+        /// view_render_scene draws the sky on a level with a sky set (not 0xFF) whose ceiling byte is not the flat sky
+        /// colour 0x2C, while the Sky option is on; view_draw_sky ends by seeding the game's random numbers from the raw
+        /// tick count. Only that seed belongs to the state: the presentation draws the sky (ViewSky.Draw).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
+        [PortedFrom("revenloft-re", "src/engine/view/sky.c", "view_draw_sky")]
+        static void SeedAfterSky(GameState g)
+        {
+            var h = g.Here.Data.Header;
+            if (h.Sky == 0xFF || h.CeilingColour == 0x2C || !g.SkyOption) return;      // frame.c:86-89
+            g.Random.Seed(g.Clock.Ticks);                                              // sky.c:41 rng_seed(pf_ticks())
         }
 
         [NotOriginal(NotOriginalKind.Placeholder, "hud_draw_party_panels: drawn by the presentation")]

@@ -52,11 +52,11 @@ namespace DreamForge.Simulation
         /// Draws sky set <paramref name="set"/> (objects as <see cref="ObjectsAt"/> gives them) at shade level
         /// <paramref name="lightLevel"/> for the party facing <paramref name="facing"/>. <paramref name="picture"/> gives
         /// a RES8 entry as a picture (empty when missing). Object 0 is shaded by half the level if it is the sun
-        /// (<paramref name="sunPicture"/>), not at all if it is the moon.
+        /// (<paramref name="sunPicture"/>), not at all if it is the moon. The clouds come from a generator of their own
+        /// seeded from the facing, as the original seeds its one generator; the original's seed from the tick count after
+        /// the sky belongs to the game's state, and the simulation sets it where the original draws the sky.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "view_draw_sky")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original then reseeds the game's random generator from the tick count; " +
-                                                  "the sky keeps its own generator until the game's is ported")]
         public static void Draw(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, int facing,
                                 int sunPicture)
         {
