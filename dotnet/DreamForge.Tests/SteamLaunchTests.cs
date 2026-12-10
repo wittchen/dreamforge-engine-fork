@@ -80,8 +80,16 @@ namespace DreamForge.Tests
         {
             var player = SteamLaunch.Decide(Env((SteamLaunch.SteamAppIdVariable, "1904560")), Dlc, inEditor: false);
             Assert.That((player.AppId, player.SetAppId), Is.EqualTo((Collection, false)));
-            var editor = SteamLaunch.Decide(Env((SteamLaunch.SteamAppIdVariable, "1904560")), Dlc, inEditor: true);
+            var editor = SteamLaunch.Decide(Env((SteamLaunch.SwitchVariable, "1"), (SteamLaunch.SteamAppIdVariable, "1904560")), Dlc, inEditor: true);
             Assert.That((editor.AppId, editor.SetAppId), Is.EqualTo((Dlc, true)), "in the editor the variable is left from an earlier Play");
+        }
+
+        [Test]
+        public void OffInTheEditorUnlessAskedFor()
+        {
+            Assert.That(SteamLaunch.Decide(Env(), Dlc, inEditor: true).Skip, Is.Not.Null, "a development run shows nothing in Steam");
+            Assert.That(SteamLaunch.Decide(Env((SteamLaunch.SwitchVariable, "1")), Dlc, inEditor: true).AppId, Is.EqualTo(Dlc));
+            Assert.That(SteamLaunch.Decide(Env((SteamLaunch.AppIdVariable, "1904560")), Dlc, inEditor: true).AppId, Is.EqualTo(Collection));
         }
 
         [Test]

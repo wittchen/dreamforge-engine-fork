@@ -60,12 +60,13 @@ The file is personal and listed in `.gitignore`. Don't commit it.
 
 While the engine runs, Steam can show you as playing the original game, as if you had started it from your Steam library. The Steam module (`Assets/DreamForge/Runtime/Steam/`, [Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET) 2025.165.0 through the Unity Package Manager) does this. It needs the Steam client running and signed in with the account that owns the game.
 
-It is **on by default**. Environment variables change it:
+It is **on by default in a player build** and **off in the editor**, so development runs don't show up in Steam. Environment variables change it:
 
 | Variable | Effect |
 |---|---|
 | `DREAMFORGE_STEAM=0` | Off: no call into Steam at all (`false`, `off` and `no` work too) |
-| `DREAMFORGE_STEAM_APPID=<id>` | Shows this Steam app instead of the game's own, for trying out which id works. A value that is not a number turns the presence off |
+| `DREAMFORGE_STEAM=1` | On in the editor too (any value other than the ones above) |
+| `DREAMFORGE_STEAM_APPID=<id>` | Shows this Steam app instead of the game's own, for trying out which id works, in the editor too. A value that is not a number turns the presence off |
 
 The app id of each game is in its profile (`GameProfile.SteamAppId`; none means no Steam presence):
 

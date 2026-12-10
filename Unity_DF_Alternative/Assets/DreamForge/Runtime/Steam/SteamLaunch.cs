@@ -38,7 +38,10 @@ namespace DreamForge.Steam
     [NotOriginal(NotOriginalKind.Addition, "Steam presence from Valve's Steamworks documentation; the original knows no Steam")]
     public static class SteamLaunch
     {
-        /// <summary>"0" (or false, off, no) switches the Steam presence off; it is on without the variable.</summary>
+        /// <summary>
+        /// "0" (or false, off, no) switches the Steam presence off. Without the variable it is on in a player and off in the
+        /// editor, so development runs don't show up in Steam; any other value turns it on in the editor too.
+        /// </summary>
         public const string SwitchVariable = "DREAMFORGE_STEAM";
         /// <summary>An app id that replaces the game's own, for trying out which id Steam shows.</summary>
         public const string AppIdVariable = "DREAMFORGE_STEAM_APPID";
@@ -55,8 +58,9 @@ namespace DreamForge.Steam
         /// Decides from the environment (<paramref name="env"/> reads one variable, null if unset) and the game's
         /// <paramref name="profileAppId"/>, in this order: switched off; <see cref="AppIdVariable"/>; an app id Steam
         /// gave this process (a player started by Steam, for example through launch options on Linux); the game's
-        /// own. In the editor Steam never starts the process, and a <see cref="SteamAppIdVariable"/> there is left
-        /// from an earlier Play in the same editor, so it is ignored.
+        /// own. In the editor the presence is off unless <see cref="SwitchVariable"/> or <see cref="AppIdVariable"/> asks
+        /// for it; Steam never starts the editor, and a <see cref="SteamAppIdVariable"/> there is left from an earlier
+        /// Play in the same editor, so it is ignored.
         /// </summary>
         public static SteamPlan Decide(Func<string, string> env, uint? profileAppId, bool inEditor)
         {
@@ -69,6 +73,9 @@ namespace DreamForge.Steam
                 return TryAppId(forced, out uint id)
                     ? new SteamPlan { AppId = id, SetAppId = true }
                     : SteamPlan.Off($"{AppIdVariable}='{forced}' is not a Steam app id");
+
+            if (inEditor && string.IsNullOrEmpty(on))
+                return SteamPlan.Off($"off in the editor (set {SwitchVariable}=1 to try it)");
 
             if (!inEditor && TryAppId(env(SteamAppIdVariable), out uint fromSteam))
                 return new SteamPlan { AppId = fromSteam, SetAppId = false };
