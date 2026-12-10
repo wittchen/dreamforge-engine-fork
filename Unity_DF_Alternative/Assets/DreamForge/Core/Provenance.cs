@@ -40,11 +40,13 @@ namespace DreamForge.Core
         Inferred,
         /// <summary>A stand-in until the original is ported.</summary>
         Placeholder,
+        /// <summary>Not in the original at all: an engine addition such as Steam presence or choosing the game at start.</summary>
+        Addition,
     }
 
     /// <summary>
-    /// Default behaviour that is not ported from the original. A system's original variant is complete when no
-    /// member of it carries this attribute.
+    /// Default behaviour that is not ported from the original, or an engine addition the original never had. A system's
+    /// original variant is complete when no member of it carries this attribute with a kind other than Addition.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Method | AttributeTargets.Constructor | AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
     public sealed class NotOriginalAttribute : Attribute

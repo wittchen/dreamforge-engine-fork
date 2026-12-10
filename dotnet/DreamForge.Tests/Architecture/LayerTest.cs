@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -36,6 +37,26 @@ namespace DreamForge.Tests.Architecture
                 .Where(n => n != null && GameName.IsMatch(n))
                 .ToArray();
             Assert.That(named, Is.Empty, "game names belong in DreamForge.Games");
+        }
+
+        static readonly Regex SteamworksUse = new Regex(@"\bSteamworks\b(?!\.NET)|\bSteamAPI\b|com\.rlabrecque\.steamworks\.net|""DreamForge\.Steam""");
+
+        /// <summary>
+        /// Only the Steam module (Runtime/Steam) uses Steamworks.NET; no other assembly definition references it or
+        /// the module, and no other source names it. Unity would compile such a reference without complaint.
+        /// </summary>
+        [Test]
+        public void OnlyTheSteamModuleUsesSteamworks()
+        {
+            string engine = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge");
+            string module = Path.Combine(engine, "Runtime", "Steam") + Path.DirectorySeparatorChar;
+            var files = Directory.EnumerateFiles(engine, "*.cs", SearchOption.AllDirectories)
+                .Concat(Directory.EnumerateFiles(engine, "*.asmdef", SearchOption.AllDirectories))
+                .Where(f => SteamworksUse.IsMatch(File.ReadAllText(f)))
+                .ToArray();
+            var outside = files.Where(f => !f.StartsWith(module, StringComparison.Ordinal)).Select(f => Path.GetRelativePath(engine, f)).ToArray();
+            Assert.That(files.Length - outside.Length, Is.GreaterThanOrEqualTo(2), "the search finds the module itself (asmdef and SteamPresence.cs)");
+            Assert.That(outside, Is.Empty, "Steamworks.NET belongs in Runtime/Steam only");
         }
     }
 }

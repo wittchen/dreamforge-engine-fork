@@ -11,6 +11,8 @@ namespace DreamForge.Games
             Key = "menzo",
             Levels = new LevelLayout { HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, HeaderFormat = LevelHeaderFormat.WallSetFaces },
             Textures = new TextureLayout { TextureType = 5, ShapeType = 6, WallHeight = 192, WallHeightPrefix = true, TileStatedSize = 4098 },
+            // Steam: the DLC "Menzoberranzan" (1904550) of "Forgotten Realms: The Archives - Collection Three" (1904530).
+            SteamAppId = 1904550,
         };
     }
 }

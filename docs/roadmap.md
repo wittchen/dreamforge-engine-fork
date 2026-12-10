@@ -55,6 +55,11 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Click areas** as in the original's table: the movement panel's seven buttons, the view's zones in thirds (the top corners move forward and turn), the compass switching step mode ("Stepping Mode On/Off" in the on-screen log), portraits. Hands, caster icons and spell bars take the click and say "not built yet". The menu opens when the pointer reaches the top row of the screen. Over something to use the cursor is picture 1; a held view zone shows its arrow.
     - **Checked** without Unity: offsets and windows of the compass against an independent drawing that matches two DOSBox screenshots, click areas and zones at their edges (`dotnet/DreamForge.Tests`).
     - **Not yet:** speed by the distance from the view's edge, the double arrow's faster start, the message line, what hands and spells do.
+33. Steam presence and player builds (issue #1; see data-setup.md, sections 4–6):
+    - **Steam:** while S runs, Steam is asked to show its DLC (1904570) as playing; on by default, `DREAMFORGE_STEAM=0` turns it off, `DREAMFORGE_STEAM_APPID` tries another id. Without Steam one log line, and the engine runs as before. Only the module `DreamForge.Steam` uses Steamworks.NET.
+    - **Builds:** Linux 64-bit and macOS players from the menu or the command line; `-game` picks the game. A launch option in Steam on Linux starts the engine instead of the original in DOSBox.
+    - **Checked** without Unity: the switch, the app id and the start without Steam (`dotnet/DreamForge.Tests`).
+    - **Not yet:** tried with a running Steam (which id Steam shows: DLC or collection), a Linux build (the Unity module is not installed), app ids for M and P.
 
 ## Next
 

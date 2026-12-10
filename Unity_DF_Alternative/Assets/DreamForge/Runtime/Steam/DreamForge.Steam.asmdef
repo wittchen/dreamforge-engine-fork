@@ -1,0 +1,23 @@
+{
+    "name": "DreamForge.Steam",
+    "rootNamespace": "DreamForge.Steam",
+    "references": [
+        "DreamForge.Core",
+        "DreamForge.Games",
+        "DreamForge.Presentation",
+        "com.rlabrecque.steamworks.net"
+    ],
+    "includePlatforms": [
+        "Editor",
+        "macOSStandalone",
+        "LinuxStandalone64"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

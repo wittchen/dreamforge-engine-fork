@@ -25,7 +25,7 @@ namespace DreamForge.World
         const int Palette3D = 0;
 
         [Header("Data")]
-        [Tooltip("Game key in data-path.txt. Only menzo has been tested.")]
+        [Tooltip("Game key in data-path.txt. Only menzo has been tested. In a player build \"-game <key>\" on the command line replaces it.")]
         [SerializeField] string game = "menzo";
         [Tooltip("Level number in LEVELS.DAT.")]
         [SerializeField, Min(0), FormerlySerializedAs("level")] int levelNumber = 1;
@@ -383,6 +383,7 @@ namespace DreamForge.World
         // camera of its own) has the player's camera from frame one on an ordinary Play.
         void Awake()
         {
+            if (!Application.isEditor) UseGameFromCommandLine();
             try
             {
                 string path = DataPaths.Resolve(game, "LEVELS.DAT", localFolderOverride, out string error);
@@ -417,6 +418,23 @@ namespace DreamForge.World
                 Debug.Log($"[WALK] started where the save is: level {save.Level} at ({save.X:0.###}, {save.Y:0.###}), angle {save.Angle}");
             else
                 LoadLevel(levelNumber, spawnCell.x >= 0 ? spawnCell : (Vector2Int?)null, 0f);
+        }
+
+        /// <summary>
+        /// Player builds only: "-game strahd" on the command line replaces the scene's game (docs/data-setup.md,
+        /// "Player builds"). Without the option the scene's game stays; the scene's other settings stay either way.
+        /// </summary>
+        void UseGameFromCommandLine()
+        {
+            string key = GameProfile.KeyFromArguments(Environment.GetCommandLineArgs(), out string error);
+            if (error != null)
+            {
+                Debug.LogError($"[WALK] {error}; playing the scene's game '{game}'");
+                return;
+            }
+            if (key == null || key == game) return;
+            Debug.Log($"[WALK] game '{key}' from the command line (the scene has '{game}')");
+            game = key;
         }
 
         /// <summary>

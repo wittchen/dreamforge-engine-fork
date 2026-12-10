@@ -199,6 +199,9 @@ __support/
 # --- Personal settings and private notes ---
 data-path.txt
 data-path*.txt
+# Steam app id file: Steamworks.NET creates one with 480 when the editor loads, and the Steam module rewrites it
+# (docs/data-setup.md, "Steam presence"). Never commit or ship it.
+steam_appid.txt
 CLAUDE.md
 .claude/
 findings.md

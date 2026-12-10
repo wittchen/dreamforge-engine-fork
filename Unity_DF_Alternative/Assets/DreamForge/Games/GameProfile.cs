@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What one game sets; the layers below take these values as parameters (docs/architecture.md, "Layers").
 using System;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 
@@ -37,6 +38,48 @@ namespace DreamForge.Games
         /// False: counterclockwise, yaw = 360 - angle (S).
         /// </summary>
         public bool AnglesClockwise = true;
+        /// <summary>
+        /// The Steam app the original is sold as, shown by the Steam module (docs/data-setup.md, "Steam presence");
+        /// null = no Steam presence for this game.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "app id from the Steam store; the original knows no Steam")]
+        public uint? SteamAppId;
+
+        /// <summary>The command-line option that picks the game in a player build: <c>-game strahd</c>.</summary>
+        public const string GameOption = "-game";
+
+        /// <summary>
+        /// The game key given with <see cref="GameOption"/> on the command line, normalised as <see cref="ForKey"/>
+        /// takes it. Null without the option. Null and an <paramref name="error"/> when the option has no value or
+        /// names no game. The first occurrence counts; every other argument is ignored, including what Steam appends
+        /// after <c>%command%</c> on Linux.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine program for all games; the original starts each game with its own program")]
+        public static string KeyFromArguments(string[] args, out string error)
+        {
+            error = null;
+            if (args == null) return null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (!string.Equals(args[i], GameOption, StringComparison.OrdinalIgnoreCase)) continue;
+                string value = i + 1 < args.Length ? args[i + 1]?.Trim() : null;
+                if (string.IsNullOrEmpty(value) || value.StartsWith("-", StringComparison.Ordinal))
+                {
+                    error = $"{GameOption} needs a game key (strahd, menzo or prophet)";
+                    return null;
+                }
+                try
+                {
+                    return ForKey(value).Key;
+                }
+                catch (ArgumentException e)
+                {
+                    error = $"{GameOption}: {e.Message}";
+                    return null;
+                }
+            }
+            return null;
+        }
 
         public static GameProfile ForKey(string key)
         {

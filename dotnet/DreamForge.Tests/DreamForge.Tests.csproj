@@ -11,6 +11,10 @@
     <PackageReference Include="NUnit3TestAdapter" Version="*" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The Unity-free half of the Steam module; its Unity half needs Steamworks.NET and stays in Unity. -->
+    <Compile Include="$(EngineSrc)Runtime/Steam/SteamLaunch.cs" Link="Steam/SteamLaunch.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />
     <ProjectReference Include="../DreamForge.Formats/DreamForge.Formats.csproj" />
     <ProjectReference Include="../DreamForge.Simulation/DreamForge.Simulation.csproj" />

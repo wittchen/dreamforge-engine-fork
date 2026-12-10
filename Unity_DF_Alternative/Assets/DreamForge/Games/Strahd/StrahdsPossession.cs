@@ -133,6 +133,10 @@ namespace DreamForge.Games
             // raises it (revenloft-re src/game/party/move.c move_step_vector, party_motion_update). Checked in DOSBox:
             // the quick start (angle 270) faces south, and the compass shows S (dotnet/DreamForge.Tests/FacingTests.cs).
             AnglesClockwise = false,
+            // Steam: the DLC "Ravenloft: Strahd's Possession" (1904570) of the collection "Dungeons & Dragons: Ravenloft
+            // Series" (1904560). Steam shows the app the engine started with: 1904570 as Strahd's Possession, 1904560 as the
+            // collection (checked in the editor on 10.12.2026, docs/data-setup.md, "Steam presence").
+            SteamAppId = 1904570,
         };
 
     }

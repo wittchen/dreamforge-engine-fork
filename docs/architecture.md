@@ -40,10 +40,12 @@
 | Simulation | `DreamForge.Simulation` | no | Core, Formats |
 | Games | `DreamForge.Games` | no | Core, Formats, Simulation |
 | Presentation | `DreamForge.Presentation` | yes | all of the above |
+| Steam | `DreamForge.Steam` | yes | Core, Games, Presentation, Steamworks.NET; nothing uses it (see "Presentation") |
 | Diagnostics | `DreamForge.Diagnostics` | yes | all; developer tools, not in player builds |
-| Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games |
+| Build | `DreamForge.Build` | editor only | Unity's editor; player builds ([data-setup.md](data-setup.md#5-player-builds)) |
+| Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free half of Steam (`SteamLaunch.cs`) |
 
-The four lower assemblies set `noEngineReferences: true`. Plain SDK-style `.csproj` files over the same source folders, plus one test project, let the tests run with `dotnet test` without Unity. One architecture test checks the rules that assembly references can't: no game names or game branches outside `Games`, Simulation uses Formats' typed data only.
+The four lower assemblies set `noEngineReferences: true`. Plain SDK-style `.csproj` files over the same source folders, plus one test project, let the tests run with `dotnet test` without Unity. One architecture test checks the rules that assembly references can't: no game names or game branches outside `Games`, Simulation uses Formats' typed data only, and only the Steam module uses Steamworks.NET.
 
 ### Core
 
@@ -81,7 +83,7 @@ No game identifier leaves this assembly; lower layers get the game's parts, not 
 
 ### Presentation
 
-Unity. It turns keys and mouse into raw input (mouse in the original's screen coordinates), pumps the simulation (see "Control flow"), draws the scene description in 3D, uploads the 2D canvas or replays its drawing calls with HD art, scales the picture, and plays the sound events. It never writes and never reads game rules. Resolution, widescreen, HD and Steam presence live here.
+Unity. It turns keys and mouse into raw input (mouse in the original's screen coordinates), pumps the simulation (see "Control flow"), draws the scene description in 3D, uploads the 2D canvas or replays its drawing calls with HD art, scales the picture, and plays the sound events. It never writes and never reads game rules. Resolution, widescreen, HD and Steam presence live here. Steam presence is an assembly of its own, `DreamForge.Steam` (`Runtime/Steam/`): the only code that uses Steamworks.NET. It finds the `LevelLoader` after the first scene has loaded and reads the game's `GameProfile.SteamAppId`; Presentation doesn't know it exists ([data-setup.md](data-setup.md#4-steam-presence)).
 
 The Unity project uses the **Gamma** colour space, so every palette colour reaches the screen unchanged. In Linear, the editor's IMGUI (`OnGUI`: frame, portraits, party strip) encodes to sRGB once in its shader and the game view's sRGB target encodes again, which made the 2D screens visibly paler (wood 170,109,81 shown as 213,175,152). The game has no lighting that would need linear maths. The 3D code handles both colour spaces (`LevelGeometryBuilder`).
 
@@ -121,19 +123,20 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 ```csharp
 [PortedFrom(Source.StrahdCode2, "FUN_0002c328")]
 [PortedFrom(Source.RevenloftRe, "src/game/dice.c", "dice_roll")]
-[NotOriginal(Kind.Inferred, "door speed is 0 in every door record")]   // observed, inferred or placeholder
+[NotOriginal(Kind.Inferred, "door speed is 0 in every door record")]   // observed, inferred, placeholder or addition
 ```
 
 - Each `Source` names one exact program file or revenloft-re commit, pinned by checksum.
 - The doc comment says in one or two sentences what the function does.
-- A test lists every attributed member and compares the list with `docs/ported.md`; it fails when the file is stale. A system's original variant is complete when no `NotOriginal` is left in it.
+- A test lists every attributed member and compares the list with `docs/ported.md`; it fails when the file is stale. A system's original variant is complete when no `NotOriginal` is left in it other than `Addition`, which marks engine additions the original never had (Steam presence, choosing the game at start).
 
 ## Settings and data
 
 | File | Content | In the repository? |
 |---|---|---|
 | `data-path.txt` | where each game's files are | no |
-| `settings.json` | simulation switches; presentation settings (resolution, HD, Steam presence) in their own section | no; defaults are in code |
+| `settings.json` | simulation switches; presentation settings (resolution, HD) in their own section | no; defaults are in code |
+| environment variables | `DREAMFORGE_DATA_PATH`; Steam presence: `DREAMFORGE_STEAM`, `DREAMFORGE_STEAM_APPID` ([data-setup.md](data-setup.md#4-steam-presence)) | no |
 | HD folders | upscaled art, per game | no |
 
 `settings.json` is read with Newtonsoft.Json (Unity package `com.unity.nuget.newtonsoft-json`, NuGet in the test project), added when the first setting is needed.
