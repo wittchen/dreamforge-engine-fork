@@ -117,6 +117,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.ViewSky.Draw` | Placeholder | the original then reseeds the game's random generator from the tick count; the sky keeps its own generator until the game's is ported |
 | `DreamForge.Simulation.WallShade.Top` | Inferred | the original sizes up to the shade table's end are drawn by scalers compiled into SINTAB; they are taken to alternate from the column's top row as scale_direct does |
 | `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
+| `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.StrahdsPossession.StrahdControls` | Placeholder | the movement panel's top double arrow moves forward without the original's faster start (the engine has fixed speeds) |

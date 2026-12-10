@@ -41,7 +41,7 @@
 | Games | `DreamForge.Games` | no | Core, Formats, Simulation |
 | Presentation | `DreamForge.Presentation` | yes | all of the above |
 | Steam | `DreamForge.Steam` | yes | Core, Games, Presentation, Steamworks.NET; nothing uses it (see "Presentation") |
-| Diagnostics | `DreamForge.Diagnostics` | editor only | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |
+| Diagnostics | `DreamForge.Diagnostics` | compiled in the editor only (`defineConstraints: UNITY_EDITOR`; `includePlatforms: Editor` would make it an editor assembly whose components scenes can't hold) | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |
 | Build | `DreamForge.Build` | editor only | Unity's editor; player builds ([data-setup.md](data-setup.md#5-player-builds)) |
 | Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free halves of Presentation: Steam (`SteamLaunch.cs`) and the settings file (`EngineSettings.cs`) |
 
@@ -72,7 +72,7 @@ The game itself, without Unity.
 
 One folder per game: `Games/Strahd/`, `Games/Menzo/`, `Games/Prophet/`. Each holds:
 
-- the profile: a class that puts the game together from shared systems, its own code and the settings. Today `GameProfile` holds the data key, the format descriptors, the play screen descriptor `PlayScreenLayout`, the switch `HasCharacterScreenArt` (false: the engine's plain character sheet and no portrait effects instead of the character screen and effect pictures known from M), `AnglesClockwise`, which way the game counts its facing angle (`Simulation.Facing` turns it into the engine's yaw and back), the 3D view's descriptor `ViewLayout` (projection from `SINTAB`, floor and ceiling as the original's picture behind the view, light tables; null = the engine's observed view of M), and what the game list shows: `Title`, `LevelCount` (the count `LEVELS.DAT` should hold) and `TitlePicture` (a `ScreenPicture`; null = a grey tile); `GameProfile.All` lists the games, and `GameProfile.ForKey(key)` is the one place that maps a data-path.txt key to a game,
+- the profile: a class that puts the game together from shared systems, its own code and the settings. Today `GameProfile` holds the data key, the format descriptors, the play screen descriptor `PlayScreenLayout`, the switch `HasCharacterScreenArt` (false: the engine's plain character sheet and no portrait effects instead of the character screen and effect pictures known from M), `AnglesClockwise`, which way the game counts its facing angle (`Simulation.Facing` turns it into the engine's yaw and back), the 3D view's descriptor `ViewLayout` (projection from `SINTAB`, floor and ceiling as the original's picture behind the view, light tables; null = the engine's observed view of M), and what the game list shows: `Title`, `LevelCount` (the count `LEVELS.DAT` should hold) and `TitlePicture` (a `ScreenPicture`; null = a grey tile); `GameProfile.All` lists the games, `GameProfile.Default` names the game new scene components start with (Presentation never picks one by its place in the list), and `GameProfile.ForKey(key)` is the one place that maps a data-path.txt key to a game,
 - the order of its main loop and its frame,
 - story events and other code only this game has,
 - its part of the game state and the mapping between its save image and the state,
