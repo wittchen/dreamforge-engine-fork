@@ -41,7 +41,7 @@
 | Games | `DreamForge.Games` | no | Core, Formats, Simulation |
 | Presentation | `DreamForge.Presentation` | yes | all of the above |
 | Steam | `DreamForge.Steam` | yes | Core, Games, Presentation, Steamworks.NET; nothing uses it (see "Presentation") |
-| Diagnostics | `DreamForge.Diagnostics` | yes | all; developer tools, not in player builds |
+| Diagnostics | `DreamForge.Diagnostics` | editor only | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |
 | Build | `DreamForge.Build` | editor only | Unity's editor; player builds ([data-setup.md](data-setup.md#5-player-builds)) |
 | Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free half of Steam (`SteamLaunch.cs`) |
 
@@ -161,6 +161,6 @@ Moved in the first build step: the format readers to `Formats/`; the rule classe
 | `Formats/ColumnShape` (shape canvas 192 rows), `Formats/ResFile` (stated tile size of type 5) | descriptors from the games' profiles |
 | `World/LevelPlay`, `Door`, `Player/FirstPersonController`, the play part of `World/LevelLoader` | stay untouched in Presentation as the **old walker**, so Menzoberranzan stays walkable; deleted once the simulation covers a game |
 | `World/LevelGeometryBuilder`, `LevelTextureCache`, `Billboard`, `SpriteViews`, `WallOverlays`, `HdArt`, `HdComposer`, `GameFrame`, `PortraitEffects`, `OnScreenLog`, panels, `MouseControls` | Presentation; screen rules in `CharacterScreen`, `PartyPanel` and `MouseControls` move to screen code when the ports of those screens replace them |
-| `World/HdArtExport`, `DebugPalette`, `Formats/LevelReport`, the export methods of `LevelLoader`, `Diagnostics/*` | `DreamForge.Diagnostics` |
+| `World/HdArtExport`, `DebugPalette`, `Formats/LevelReport`, the export methods of `LevelLoader` | `DreamForge.Diagnostics` (`Runtime/Diagnostics/*` is there already) |
 
 Moved MonoBehaviours keep their `.meta` files, so scenes don't lose their scripts. The simulation itself is built new for *Strahd's Possession* from revenloft-re.
