@@ -40,7 +40,7 @@ prophet.cd      = /games/data/prophet_cd
 Where the engine looks, in this order:
 
 1. the file named by the environment variable `DREAMFORGE_DATA_PATH`
-2. `data-path.txt` in Unity's `Application.persistentDataPath`
+2. `data-path.txt` in Unity's `Application.persistentDataPath`: `~/Library/Application Support/wittchen/DreamForge/` on macOS, `~/.config/unity3d/wittchen/DreamForge/` on Linux, for player builds and the editor alike
 3. `data-path.txt` at the top of this repository (development only)
 
 The file is personal and listed in `.gitignore`. Don't commit it.
@@ -106,7 +106,7 @@ A player build is the engine as a program of its own, without the Unity editor. 
 - Linux needs the Unity module *Linux Build Support (Mono)* (Unity Hub > Installs > Add modules); without it the build stops with that message and exit code 1.
 - Output: `Unity_DF_Alternative/Builds/Linux64/DreamForge.x86_64` or `Unity_DF_Alternative/Builds/macOS/DreamForge.app` (ignored by git); `-buildOutput <path>` puts it elsewhere. On Linux copy the whole folder: the program needs `DreamForge_Data/` and `UnityPlayer.so` next to it.
 - The build holds the game list (`Launcher.unity`) and the *Strahd* scene (`LevelWalkStrahd.unity`). It opens with the game list; Play on a tile starts that game. `-game strahd`, `-game menzo` or `-game prophet` on the player's command line skips the list and starts the game; a bad value shows the list with the error on top. Every game plays in the *Strahd* scene with that scene's other settings (start level, start where the save is). One start of the program plays one game; to choose another, start the program again.
-- The player looks for `data-path.txt` as in section 2: `DREAMFORGE_DATA_PATH`, or `persistentDataPath`, which is `~/.config/unity3d/DefaultCompany/Unity_DF_Alternative/` on Linux and `~/Library/Application Support/DefaultCompany/Unity_DF_Alternative/` on macOS. The log (`Player.log`) is in the same folder on Linux and in `~/Library/Logs/DefaultCompany/Unity_DF_Alternative/` on macOS.
+- The player looks for `data-path.txt` as in section 2: `DREAMFORGE_DATA_PATH`, or `persistentDataPath`, which is `~/.config/unity3d/wittchen/DreamForge/` on Linux and `~/Library/Application Support/wittchen/DreamForge/` on macOS (company `wittchen`, product `DreamForge`, bundle id `com.github.wittchen.dreamforge`; before December 2026 the folder was `DefaultCompany/Unity_DF_Alternative/`, so move a `data-path.txt` from there). The log (`Player.log`) is in the same folder on Linux and in `~/Library/Logs/wittchen/DreamForge/` on macOS.
 - To start a macOS build with environment variables, run the program inside the app: `DREAMFORGE_STEAM_APPID=1904560 Unity_DF_Alternative/Builds/macOS/DreamForge.app/Contents/MacOS/DreamForge`.
 
 ## 6. Steam on Linux with Proton
@@ -117,7 +117,7 @@ Before you start:
 
 - The collection (for *Strahd*: *Dungeons & Dragons: Ravenloft Series*) is installed in Steam, so the Play button exists.
 - A Linux player build (section 5) is copied to the Linux machine as a whole folder, for example `~/Games/DreamForge/`.
-- `data-path.txt` is in `~/.config/unity3d/DefaultCompany/Unity_DF_Alternative/` and points at the game's files (sections 1 and 2). Steam's copy of the game is where *Manage > Browse local files* opens.
+- `data-path.txt` is in `~/.config/unity3d/wittchen/DreamForge/` and points at the game's files (sections 1 and 2). Steam's copy of the game is where *Manage > Browse local files* opens.
 
 In Steam: **Library**, right-click the collection, **Properties > General > Launch Options**, and enter (with your own path):
 
