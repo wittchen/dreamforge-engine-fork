@@ -10,6 +10,24 @@ namespace DreamForge.Simulation
 {
     public static class TriggerScripts
     {
+        /// <summary>The fixture type of a secret door, the doors trigger operation 0 opens on a cell without a record.</summary>
+        public const int SecretDoorFixture = 0x54;
+
+        /// <summary>
+        /// Trigger operation 0 on cell (<paramref name="col"/>, <paramref name="row"/>) without a record: the first secret
+        /// door fixture on that cell gets frame 1 (open); nothing without one.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/trigger.c", "script_open_door_fixture")]
+        public static void OpenDoorFixture(GameState g, int col, int row)
+        {
+            foreach (var f in g.Here.Fixtures)
+            {
+                if (f.Type != SecretDoorFixture || f.Col >> 16 != col || f.Row >> 16 != row) continue;
+                f.StateBits = (f.StateBits & ~(7 << 6)) | 1 << 6;
+                return;
+            }
+        }
+
         /// <summary>
         /// Runs trigger script <paramref name="script"/> of the current level (-1: none): each operation's state part on
         /// the cell it names, in order. An operation whose rest is not ported yet goes to the log as a
