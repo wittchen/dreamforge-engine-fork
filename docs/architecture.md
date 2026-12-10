@@ -83,6 +83,8 @@ No game identifier leaves this assembly; lower layers get the game's parts, not 
 
 Unity. It turns keys and mouse into raw input (mouse in the original's screen coordinates), pumps the simulation (see "Control flow"), draws the scene description in 3D, uploads the 2D canvas or replays its drawing calls with HD art, scales the picture, and plays the sound events. It never writes and never reads game rules. Resolution, widescreen, HD and Steam presence live here.
 
+The Unity project uses the **Gamma** colour space, so every palette colour reaches the screen unchanged. In Linear, the editor's IMGUI (`OnGUI`: frame, portraits, party strip) encodes to sRGB once in its shader and the game view's sRGB target encodes again, which made the 2D screens visibly paler (wood 170,109,81 shown as 213,175,152). The game has no lighting that would need linear maths. The 3D code handles both colour spaces (`LevelGeometryBuilder`).
+
 ## Control flow
 
 The original's rules don't return once per frame: a spell, an item use or a story scene draws frames and waits for ticks or input in the middle of its code. The simulation is therefore a resumable process:
