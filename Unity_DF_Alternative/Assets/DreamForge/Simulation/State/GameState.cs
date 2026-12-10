@@ -79,6 +79,8 @@ namespace DreamForge.Simulation
         public int[] FixtureRadius = Array.Empty<int>();
         /// <summary>The view tables (SINTAB): the sine table of the motion, the ray caster's tables.</summary>
         public ViewTables View;
+        /// <summary>What the last ray cast left: the column records, the crossed cells, the depth limit.</summary>
+        public readonly RayCastState Rays = new RayCastState();
         /// <summary>The palette set of each level (the level environment's palette_set).</summary>
         public int[] PaletteSetByLevel = Array.Empty<int>();
 

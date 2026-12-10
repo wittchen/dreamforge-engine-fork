@@ -241,8 +241,18 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
         static void ExpireSpellPanels(GameState g) { }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "world_step_and_render: figures and missiles do not step yet; the scene frame is captured where the original draws")]
-        static void WorldStepAndRender(GameState g) => g.Scene.Capture(g);
+        [PortedFrom("revenloft-re", "src/game/world/frame.c", "world_step_and_render")]
+        [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate, figures and missiles do not step yet, and of view_render_scene only the ray cast runs; the scene frame is captured where the original draws")]
+        [NotOriginal(NotOriginalKind.Addition, "without a level or view tables the cast is skipped; the original always has both")]
+        static void WorldStepAndRender(GameState g)
+        {
+            if (g.Here != null && g.View != null)
+            {
+                RayCast.Cast(g);
+                RayCast.ApplyViewCells(g);
+            }
+            g.Scene.Capture(g);
+        }
 
         [NotOriginal(NotOriginalKind.Placeholder, "hud_draw_party_panels: drawn by the presentation")]
         static void DrawPartyPanels(GameState g) { }

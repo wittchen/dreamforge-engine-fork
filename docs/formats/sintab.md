@@ -9,14 +9,14 @@ M's `SINTAB` (8 472 bytes) has another format: read with this layout, its shade 
 | Offset | Size | Field |
 |---|---|---|
 | 0x0000 | 450 × s32 | sine per degree, 360 + 90 entries (cosine of a = entry a + 90); sign in bit 31, magnitude in the low 16 bits (0xFFFF ≈ 1) |
-| 0x0708 | 0xE10 | block B (column masks; not read) |
+| 0x0708 | 900 × s32 | block B: tangent of 0 to 89.9 degrees per tenth of a degree, 16.16 (the ray caster's step across one cell; revenloft-re src/engine/view/raycast.c, cast_rays) |
 | 0x1518 | 128 × s16 | `floor_dl`: per screen row, the step across per pixel (in 1/32768 cell) |
 | 0x1618 | 128 × s16 | `floor_hm`: per screen row, the distance of the row's left pixel (in 1/128 cell) |
 | 0x1718 | 8 × s32 | `param1` (columns of the 3D window, 256), `param2`, `param3` (middle column for sprites and decals, 127), `param4`, `param5`, `view_scale` (eye behind the party, 16.16 cells, 22 272), `param7` (horizontal focal length in columns, 175), `view_param_a` (wall scale, 179 200) |
 | 0x1738 | 256 × s32 | ray angle of each column in tenths of a degree (±35.9° at the edges) |
 | 0x1B38 | 3 × s32 | `tile_count` (127), `shade_max` (508), `param12` |
 | 0x1B44 | (`shade_max` + 1) × u16 | wall shade by drawn size |
-| then | s32 + tiles | pool size, then `tile_count` columns, each with a u16 size; 512 bytes after the last tile are not read by the game |
+| then | s32 + tiles | pool size, then `tile_count` columns, each with a u16 size; 512 bytes after the last tile are not read by the game. Tile k (from 1) is the column scaler of wall size k (scale 4k; size 0 repeats size 1): 129 u16 code offsets, at 0x102 129 u16 rows per texture row (the screen rows each of the 128 texture rows covers, then 0), from 0x204 x86 code. The engine reads only the rows per texture row (`ViewTables.RowsPerTexel`; the click picks a texture row with them, view_pick_wall_point) |
 
 Values in brackets are S's (GOG release).
 

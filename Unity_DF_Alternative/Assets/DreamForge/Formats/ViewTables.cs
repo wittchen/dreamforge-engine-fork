@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// SINTAB: the view's tables (docs/formats/sintab.md). Only the part before the wall tiles is read; the engine draws
-// walls in 3D and doesn't need them.
+// SINTAB: the view's tables (docs/formats/sintab.md). Of the wall tiles only each size's rows-per-texel table is read
+// (the click picks a texture row with it); the engine draws walls in 3D and doesn't need their pixels.
 using System;
 using System.IO;
 using DreamForge.Core;
@@ -52,6 +52,24 @@ namespace DreamForge.Formats
         public int Param12 { get; private set; }
         /// <summary>(ShadeMax + 1) u16, the wall shade by drawn size (gd->shade_table).</summary>
         public ushort[] ShadeTable { get; private set; }
+        /// <summary>
+        /// Block B: 900 s32, the tangent of 0 to 89.9 degrees in tenths of a degree as 16.16 (the ray caster's steps
+        /// across one cell).
+        /// </summary>
+        public int[] Tangent { get; private set; }
+        /// <summary>The size of the tile pool the original allocates (the s32 after the shade table); 0 when the file ends before it.</summary>
+        public int PoolSize { get; private set; }
+        /// <summary>
+        /// Per tile size 0 to <see cref="TileCount"/>, 128 u16: the screen rows each texture row of a wall of that size
+        /// covers (bytes 0x102 to 0x201 of the tile; size 0 repeats size 1). Empty when the file ends before the tiles.
+        /// </summary>
+        public ushort[][] RowsPerTexel { get; private set; } = Array.Empty<ushort[]>();
+
+        /// <summary>Offset of the rows-per-texel table in a tile's data: the tile pointer is advanced by 0x204, the table read at pointer - 0x102.</summary>
+        public const int RowsPerTexelAt = 0x204 - 0x102, RowsPerTexelCount = 0x80;
+
+        /// <summary>The scale table of the original (gv->scale_table): 4 per tile size, 0 for size 0.</summary>
+        public static int ScaleOf(int size) => size * 4;
 
         public static ViewTables Open(string path) => Parse(File.ReadAllBytes(path));
 
@@ -78,6 +96,8 @@ namespace DreamForge.Formats
                 t.FloorHm[i] = (short)(d[FloorHmAt + 2 * i] | d[FloorHmAt + 2 * i + 1] << 8);
             }
             for (int i = 0; i < 256; i++) t.ColumnAngles[i] = S32(d, Table400At + 4 * i);
+            t.Tangent = new int[BlockBBytes / 4];
+            for (int i = 0; i < t.Tangent.Length; i++) t.Tangent[i] = S32(d, SineBytes + 4 * i);
             if (t.ShadeMax < 0 || ShadeTableAt + (t.ShadeMax + 1) * 2 > d.Length)
                 throw new InvalidDataException($"SINTAB: a shade table of {t.ShadeMax + 1} entries doesn't fit in {d.Length} bytes");
             t.ShadeTable = new ushort[t.ShadeMax + 1];
@@ -85,7 +105,34 @@ namespace DreamForge.Formats
                 t.ShadeTable[i] = (ushort)(d[ShadeTableAt + 2 * i] | d[ShadeTableAt + 2 * i + 1] << 8);
             if (t.Columns <= 0 || t.FocalColumns <= 0 || t.WallScale <= 0)
                 throw new InvalidDataException($"SINTAB: view metrics {t.Columns} columns, focal {t.FocalColumns}, wall {t.WallScale} are not a view");
+            ReadTiles(t, d, ShadeTableAt + (t.ShadeMax + 1) * 2);
             return t;
+        }
+
+        // The pool size, then per tile 1..TileCount a u16 size and its bytes; of each only the rows-per-texel table is kept.
+        [PortedFrom("revenloft-re", "src/res/sintab.c", "sintab_load")]
+        static void ReadTiles(ViewTables t, byte[] d, int at)
+        {
+            if (t.TileCount <= 0 || d.Length < at + 4) return;
+            t.PoolSize = S32(d, at);
+            at += 4;
+            var rows = new ushort[t.TileCount + 1][];
+            for (int k = 1; k <= t.TileCount; k++)
+            {
+                if (at + 2 > d.Length) throw new InvalidDataException($"SINTAB: tile {k} of {t.TileCount} starts past the end");
+                int size = d[at] | d[at + 1] << 8;
+                at += 2;
+                if (at + size > d.Length) throw new InvalidDataException($"SINTAB: tile {k} ({size} bytes) runs past the end");
+                rows[k] = new ushort[RowsPerTexelCount];
+                for (int i = 0; i < RowsPerTexelCount; i++)
+                {
+                    int o = RowsPerTexelAt + 2 * i;
+                    if (o + 1 < size) rows[k][i] = (ushort)(d[at + o] | d[at + o + 1] << 8);
+                }
+                at += size;
+            }
+            rows[0] = rows[1];
+            t.RowsPerTexel = rows;
         }
 
         /// <summary>Entry <paramref name="degrees"/> of the sine table as a fraction (-1..1).</summary>
