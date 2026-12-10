@@ -75,12 +75,31 @@ namespace DreamForge.Tests
             Assert.That((g.Level, g.PartyX, g.PartyY, g.Facing), Is.EqualTo((22, 0x48000, 0x48000, 270)), "(level, x, y, facing)");
             Assert.That((g.PendingStoryEvent, g.Clock.Ticks, g.Clock.GameClock, g.Clock.TimeOfDay >> 16), Is.EqualTo((9999, 1899u, 1735, 14)), "(story event, ticks, clock, hour)");
             Assert.That((g.Party[0].Caster, g.Party[1].Caster, g.Party[2].IsEmpty), Is.EqualTo((2, 1, true)), "caster bits, empty slot");
-            Assert.That(g.ViewSpin, Is.EqualTo(0), "no level read, no spin");
+            Assert.That((g.ViewSpin, g.Clock.HourMark), Is.EqualTo((0, 1735)), "no level read, no spin; the hour counts from the clock");
+        }
 
-            var step = new GameState { StepMovement = true };
-            var s = QuickStart();
-            step.ReadSave(s);
-            Assert.That((step.PartyX, step.PartyY, step.Facing), Is.EqualTo((0x48000, 0x48000, 270)), "step movement: cell middle, facing 270 stays");
+        /// <summary>
+        /// A changed copy of the quick start: step movement puts the party in the middle of its cell and snaps 100 degrees
+        /// to 90; the caster bits are recomputed, not taken; ambient and boost come from the end, kept within 0..10 and 0..8.
+        /// </summary>
+        [Test]
+        public void ReadSaveAppliesTheGamesRules()
+        {
+            var b = File.ReadAllBytes(GameData.RequireSave(Strahd.Key));
+            System.BitConverter.GetBytes(0x44000).CopyTo(b, Strahd.Saves.XAt);
+            System.BitConverter.GetBytes(100).CopyTo(b, Strahd.Saves.AngleAt);
+            int end = b.Length - Strahd.Saves.AmbientFromEnd;
+            System.BitConverter.GetBytes(7).CopyTo(b, end);
+            System.BitConverter.GetBytes(20).CopyTo(b, end + 4);
+            var save = SaveGame.Parse(b, Strahd.Saves);
+            Assert.That((save.Ambient, save.LightBoost), Is.EqualTo((7, 20)), "read from the end");
+            save.Party[0].Caster = 0;
+            save.Party[1].Caster = 0;
+            var g = new GameState { StepMovement = true };
+            g.ReadSave(save);
+            Assert.That((g.PartyX, g.PartyY, g.Facing), Is.EqualTo((0x48000, 0x48000, 90)), "cell middle, quarter turn");
+            Assert.That((g.Party[0].Caster, g.Party[1].Caster), Is.EqualTo((2, 1)), "caster bits from the classes");
+            Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((7, 8)), "boost kept within 0..8");
         }
 
         /// <summary>B151: a missile count past the table rejects the file instead of reading past it.</summary>

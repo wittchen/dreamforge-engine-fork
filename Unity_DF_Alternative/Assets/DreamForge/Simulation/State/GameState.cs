@@ -99,10 +99,10 @@ namespace DreamForge.Simulation
             QuestFlags[i / 32] ^= 1u << (i % 32);
         }
 
-        /// <summary>1 when quest flag <paramref name="i"/> is set, else 0.</summary>
+        /// <summary>1 when quest flag <paramref name="i"/> is set (-1 for the top bit of a word, 31, 63 ... 255: the original's signed shift), else 0.</summary>
         [PortedFrom("revenloft-re", "src/game/story/events.c", "quest_flag_test")]
         [OriginalBug("B1105", "a flag of 256 or more read behind the quest flags", "a flag outside 0 to 255 counts as not set", "src/game/story/events.c:44")]
-        public int TestQuestFlag(int i) => IsQuestFlag(i) ? (int)((QuestFlags[i / 32] >> (i % 32)) & 1) : 0;
+        public int TestQuestFlag(int i) => IsQuestFlag(i) ? ((int)QuestFlags[i / 32] & (1 << (i % 32))) >> (i % 32) : 0;
 
         /// <summary>Sets the facing; in step movement it snaps to the nearest of the four compass directions.</summary>
         [PortedFrom("revenloft-re", "src/game/party/movement.c", "view_set_facing")]
@@ -118,7 +118,8 @@ namespace DreamForge.Simulation
         /// then enters the level, schedules story event 9999 and sets the spin of the view.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations); " +
+                                                  "the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
         public void ReadSave(SaveGame save)
         {
             if (!save.HasGameState) throw new ArgumentException("the game's save layout does not name the game state blocks", nameof(save));
@@ -138,7 +139,7 @@ namespace DreamForge.Simulation
             Clock.Ticks = save.Ticks;
             Clock.TimeOfDay = save.TimeOfDay;
             HeldItem = save.HeldItem;
-            HeldFlag = save.HeldFlag;
+            HeldFlag = HeldItem != -1 ? save.HeldFlag : 0;     // cursor_set_held_item
             for (int m = 0; m < PartySize; m++)
             {
                 var c = save.Party[m];
@@ -152,9 +153,10 @@ namespace DreamForge.Simulation
             for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
             SpellPanelMember[0] = save.SpellPanelMember[0];
             SpellPanelMember[1] = save.SpellPanelMember[1];
-            Clock.GameClock = save.GameClock;
-            Ambient = save.Ambient;
-            LightBoost = save.LightBoost;
+            Clock.GameClock = save.GameClock;      // clock_set
+            Clock.HourMark = save.GameClock;
+            Ambient = Math.Max(0, Math.Min(10, save.Ambient));          // shade_set_ambient
+            LightBoost = Math.Max(0, Math.Min(8, save.LightBoost));     // shade_set_boost
             Level = -1;
             EnterLevel(save.Level);
             PendingStoryEvent = LoadStoryEvent;
@@ -187,6 +189,7 @@ namespace DreamForge.Simulation
         bool IRunnerHooks.KeyPending() => Keyboard.Pending(this);
         int IRunnerHooks.TakeKey() => Keyboard.NextEvent(this, true);
         int IRunnerHooks.MouseButtons => Input.Buttons;
+        void IRunnerHooks.Poll() => Keyboard.Drain(this);      // sys_poll_quit: the quit prompt itself is not ported
 
         void IRunnerHooks.Input(InputEvent e)
         {

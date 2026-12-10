@@ -140,6 +140,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 
 | Code | Kind | Why |
 |---|---|---|
+| `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
 | `DreamForge.Simulation.ArmourClass` | Inferred | armour class worked out from item data and checked against the original; see the doc comment |
 | `DreamForge.Simulation.ArmourClass.DexterityAdjustment` | Inferred | published AD&D 2nd edition dexterity table |
 | `DreamForge.Simulation.EquipRules` | Observed | where items may go, seen in the original running in DOSBox |
@@ -148,13 +149,13 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.EyePlacement.InParty` | Addition | a modern choice: the eye in the party instead of behind it |
 | `DreamForge.Simulation.GameCheck` | Addition | the check before the game list; the original starts each game with its own program |
 | `DreamForge.Simulation.GameState.EnterLevel` | Placeholder | level_enter: only makes the level current, its records read through LevelSource once and kept; placing figures, presence, arrival and the sky come with the port of level_enter |
-| `DreamForge.Simulation.GameState.ReadSave` | Placeholder | the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations) |
+| `DreamForge.Simulation.GameState.ReadSave` | Placeholder | the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations); the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed |
 | `DreamForge.Simulation.InputEvent.Turn` | Addition | mouse look turns the view at once; the rules take the facing over in the next frame |
 | `DreamForge.Simulation.LevelDoors.AdvanceTo` | Placeholder | door steps paced by a clock at the original's full frame rate; the simulation's main loop will call door_anim_step once per frame |
 | `DreamForge.Simulation.LevelState.InSight` | Placeholder | the original's sight marks come with the port of its ray caster: no cell is in sight yet |
 | `DreamForge.Simulation.Mouse.EventMask` | Inferred | the mouse driver (INT 33h function 0Ch) computes the mask; here it comes from the button change and the move |
 | `DreamForge.Simulation.Mouse.GetClamped` | Placeholder | the original also puts the driver's pointer back (pf_mouse_set_pos); the host's pointer is not, the next event is clamped again |
-| `DreamForge.Simulation.Mouse.OnEvent` | Placeholder | the SWIFT 3D mouse's position and axes are not read |
+| `DreamForge.Simulation.Mouse.OnEvent` | Placeholder | the SWIFT 3D mouse's position and axes are not read; the pointer's show count is a flag (nested shows and the cursor-busy flag of cursor_hide/cursor_show are not modelled: the pointer always follows) |
 | `DreamForge.Simulation.Mouse.TakeTurn` | Addition | mouse look turns the picture at once; the rules take the facing over in the next frame in whole degrees |
 | `DreamForge.Simulation.Mouse.ToggleCapture` | Placeholder | mouse_toggle_capture: the capture mode is not ported yet; the request is dropped |
 | `DreamForge.Simulation.MouseLookPointer` | Addition | mouse look; the original's pointer is always free |
@@ -209,11 +210,12 @@ Known bugs of the original (revenloft-re `docs/refactor/original-bugs.md`) that 
 
 | Bug | Code | Original | Now | Where |
 |---|---|---|---|---|
-| B151 | `DreamForge.Formats.SaveGame.ReadGameState` | a missile count above 150 read past the missile table | a count outside 0 to the table size rejects the file with a message | `src/game/save/save.c:138` |
+| B151 | `DreamForge.Formats.SaveGame.ReadGameState` | a missile count above 150 read past the missile table | a count outside 0 to the table size rejects the file with a message (the party panel shows no such save either) | `src/game/save/save.c:138` |
 | B1105 | `DreamForge.Simulation.GameState.ClearQuestFlag` | a flag of 256 or more wrote behind the quest flags | a flag outside 0 to 255 is ignored | `src/game/story/events.c:37` |
 | B1105 | `DreamForge.Simulation.GameState.SetQuestFlag` | a flag of 256 or more wrote behind the quest flags | a flag outside 0 to 255 is ignored | `src/game/story/events.c:33` |
 | B1105 | `DreamForge.Simulation.GameState.TestQuestFlag` | a flag of 256 or more read behind the quest flags | a flag outside 0 to 255 counts as not set | `src/game/story/events.c:44` |
 | B1105 | `DreamForge.Simulation.GameState.ToggleQuestFlag` | a flag of 256 or more wrote behind the quest flags | a flag outside 0 to 255 is ignored | `src/game/story/events.c:40` |
+| B1064 | `DreamForge.Simulation.Keyboard.Code` | presses 0x59 to 0x80 read behind the 89 entries of the code table | they have code 0 | `src/engine/input/keyread.c:144` |
 | B163 | `DreamForge.Simulation.Keyboard.HeldAdd` | a 13th held key was stored behind the list of 12 | a key that finds the list full is not added | `src/engine/input/keyread.c:57` |
 | B096 | `DreamForge.Simulation.SequenceRunner.PollWaitOnState` | flag 4 (return at once) was cleared before the loop, so 0x1f0 was never returned | flag 4 returns 0x1f0 when no key or button ended the wait (no caller passes it) | `src/engine/core/sys.c:123` |
 
@@ -223,4 +225,4 @@ Known bugs of the original that the port keeps on purpose, for now.
 
 | Bug | Code | Decision | Where |
 |---|---|---|---|
-| B761 | `DreamForge.Games.StrahdMainLoop.Loop` | kept: going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does | `src/app/code2/main.c:283` |
+| B761 | `DreamForge.Games.StrahdMainLoop.Loop` | Thomas, 10.12.2026: first as the original, check later; going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does | `src/app/code2/main.c:283` |

@@ -42,7 +42,7 @@ namespace DreamForge.Games
         /// frame mark; then the end-of-frame work. Ends only when quitting is requested.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_main_loop")]
-        [OriginalBugKept("B761", "kept: going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does",
+        [OriginalBugKept("B761", "Thomas, 10.12.2026: first as the original, check later; going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does",
                          "src/app/code2/main.c:283")]
         public static IEnumerable<Request> Loop(GameState g)
         {
@@ -256,7 +256,11 @@ namespace DreamForge.Games
         static void UpdateAmbient(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "sys_poll_quit in clock_wait_ticks: the quit prompt is not ported; Alt+Q ends the loop")]
-        static bool QuitRequested(GameState g) => (g.Input.SystemFlags & Keyboard.SystemQuit) != 0;
+        static bool QuitRequested(GameState g)
+        {
+            Keyboard.Drain(g);
+            return (g.Input.SystemFlags & Keyboard.SystemQuit) != 0;
+        }
 
         [NotOriginal(NotOriginalKind.Placeholder, "story_event_dispatch: runs the game's story hook when there is one (its port comes with the story rules)")]
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();

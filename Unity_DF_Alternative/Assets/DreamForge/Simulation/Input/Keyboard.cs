@@ -38,6 +38,7 @@ namespace DreamForge.Simulation
         };
 
         /// <summary>The code of scan code <paramref name="key"/>; a key behind the table (above 0x58) has none.</summary>
+        [OriginalBug("B1064", "presses 0x59 to 0x80 read behind the 89 entries of the code table", "they have code 0", "src/engine/input/keyread.c:144")]
         static int Code(int key) => key >= 0 && key < CodeTable.Length ? CodeTable[key] : 0;
 
         /// <summary>

@@ -204,6 +204,29 @@ namespace DreamForge.Tests.State
             Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Done), "two ticks from the frame's start");
         }
 
+        /// <summary>Without a game state the runner ignores flag 4, as before (the original's B096 behaviour).</summary>
+        [Test]
+        public void TheRunnerWithoutStateIgnoresReturnAtOnce()
+        {
+            var got = new Out<int> { Value = -1 };
+            var runner = new SequenceRunner(new[] { Request.WaitInput(InputMask.ReturnAtOnce, 5, got) });
+            runner.Advance(0, null);
+            Assert.That(runner.Advance(4, null).Kind, Is.EqualTo(RequestKind.WaitInput), "still waiting");
+            Assert.That((runner.Advance(1, null).Kind, got.Value), Is.EqualTo((RequestKind.Done, 0)), "timed out");
+        }
+
+        /// <summary>Alt+Q during the frame wait is applied in the wait (sys_poll_quit drains), so the loop ends after this frame.</summary>
+        [Test]
+        public void QuitDuringTheFrameWaitEndsTheLoop()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
+            runner.Advance(0, null);
+            var r = runner.Advance(0, new[] { InputEvent.KeyDown(0x38), InputEvent.KeyDown(0x10) });
+            Assert.That((g.Input.SystemFlags & Keyboard.SystemQuit, r.Kind), Is.EqualTo((1, RequestKind.Frame)), "applied in the wait");
+            Assert.That(runner.Advance(2, null).Kind, Is.EqualTo(RequestKind.Done), "the loop ends at the frame's end");
+        }
+
         static System.Collections.Generic.IEnumerable<Request> Waits(Out<int>[] got)
         {
             yield return Request.WaitInput(InputMask.Key, 100, got[0]);

@@ -27,6 +27,8 @@ namespace DreamForge.Simulation
         int TakeKey();
         /// <summary>The buttons the mouse driver reports now (pf_mouse_read_status).</summary>
         int MouseButtons { get; }
+        /// <summary>The quit check the wait runs on every pass (sys_poll_quit): the keyboard handler's requests are applied.</summary>
+        void Poll();
     }
 
     /// <summary>
@@ -128,11 +130,6 @@ namespace DreamForge.Simulation
                 return true;
             }
             if (CatchButtons()) return false;
-            if ((pending.Mask & InputMask.ReturnAtOnce) != 0)
-            {
-                Answer(ReturnAtOnceResult);
-                return true;
-            }
             if (e == null && Ticks >= deadline)
             {
                 Answer(0);
@@ -178,7 +175,8 @@ namespace DreamForge.Simulation
             {
                 Run();
                 if (pending == null) return;
-                hookDeadline = hooks.StartWait(pending.WaitTicks);
+                if (pending.Kind == RequestKind.Frame || pending.Kind == RequestKind.WaitInput)
+                    hookDeadline = hooks.StartWait(pending.WaitTicks);
             } while (EndsOnState(null));
         }
 
@@ -187,8 +185,10 @@ namespace DreamForge.Simulation
             switch (pending.Kind)
             {
                 case RequestKind.Frame:
+                    hooks.Poll();
                     return e == null && !(hooks.Ticks < hookDeadline);
                 case RequestKind.WaitInput:
+                    hooks.Poll();
                     return PollWaitOnState(e);
                 case RequestKind.Ask:
                     if (!(e is { Kind: InputKind.Answer } answer)) return false;

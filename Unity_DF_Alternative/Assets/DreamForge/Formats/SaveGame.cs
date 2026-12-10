@@ -187,7 +187,8 @@ namespace DreamForge.Formats
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [OriginalBug("B151", "a missile count above 150 read past the missile table",
-                     "a count outside 0 to the table size rejects the file with a message", "src/game/save/save.c:138")]
+                     "a count outside 0 to the table size rejects the file with a message (the party panel shows no such save either)", "src/game/save/save.c:138")]
+        [NotOriginal(NotOriginalKind.Inferred, "ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes")]
         static void ReadGameState(SaveGame s, byte[] b, SaveLayout layout)
         {
             s.QuestFlags = new byte[layout.QuestFlagBytes];

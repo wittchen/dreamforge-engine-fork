@@ -46,7 +46,8 @@ namespace DreamForge.Simulation
         /// click); a click goes into the ring; the pointer follows (kept in a held zone) and the top row asks for the menu.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_on_event")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the SWIFT 3D mouse's position and axes are not read")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the SWIFT 3D mouse's position and axes are not read; the pointer's show count is a flag " +
+                                                  "(nested shows and the cursor-busy flag of cursor_hide/cursor_show are not modelled: the pointer always follows)")]
         public static void OnEvent(GameState g, int eventMask, int buttons, int row, int col)
         {
             var s = g.Input;
@@ -137,6 +138,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_poll_buttons")]
         public static int PollButtons(GameState g)
         {
+            Keyboard.Drain(g);      // sys_poll_quit
             g.Input.PointerButtons = g.Input.Buttons;
             return g.Input.Buttons & 3;
         }

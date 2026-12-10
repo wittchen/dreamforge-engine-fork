@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The 256 quest flags: bit i % 32 of word i / 32 (revenloft-re src/game/story/events.c:33-45), and B1105.
+// The 256 quest flags: bit i % 32 of word i / 32 (revenloft-re src/game/story/events.c:33-45; tests/expected/code2/dice.txt
+// test31=-1), and B1105.
 using DreamForge.Simulation;
 using NUnit.Framework;
 
@@ -15,7 +16,7 @@ namespace DreamForge.Tests.State
             g.SetQuestFlag(32);
             g.SetQuestFlag(255);
             Assert.That(g.QuestFlags, Is.EqualTo(new uint[] { 0x80000000, 1, 0, 0, 0, 0, 0, 0x80000000 }), "words after set");
-            Assert.That((g.TestQuestFlag(31), g.TestQuestFlag(32), g.TestQuestFlag(33), g.TestQuestFlag(255)), Is.EqualTo((1, 1, 0, 1)), "tests");
+            Assert.That((g.TestQuestFlag(31), g.TestQuestFlag(32), g.TestQuestFlag(33), g.TestQuestFlag(255)), Is.EqualTo((-1, 1, 0, -1)), "tests: the top bit of a word gives -1 (signed shift)");
 
             g.ClearQuestFlag(31);
             g.ToggleQuestFlag(32);

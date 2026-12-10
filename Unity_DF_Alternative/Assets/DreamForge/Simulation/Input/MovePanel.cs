@@ -74,6 +74,7 @@ namespace DreamForge.Simulation
         {
             var s = g.Input;
             var m = g.Motion;
+            Keyboard.Drain(g);      // sys_poll_quit
             s.PointerButtons = s.Buttons;
             if (s.PointerMode == 0)
             {
