@@ -23,7 +23,9 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music, the ambient light and boost of a level " +
                                                   "without a sky, sky_hourly_update, the figures' presence (level_set_monster_presence), the snap to the grid in step movement, " +
                                                   "the neighbour offsets, the arrival events and quests, the possession on level 8, the portraits' redraw and party_check_all_down come with their ports; " +
-                                                  "without a level source there is no current level")]
+                                                  "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
+                                                  "(hit dice from the game's generator), not read from the save's work file")]
+        // B153 (the fixture count of a work file) does not arise while no work files are read
         public static void Enter(GameState g, int level)
         {
             g.Story?.LevelEntryFlags(level);

@@ -23,11 +23,11 @@ namespace DreamForge.Tests.World
             Assert.That((g.TestQuestFlag(0x1D), g.TestQuestFlag(0x1E), g.Here, g.Clock.Depth), Is.EqualTo((flag1d, flag1e, here, 0)));
         }
 
-        [TestCase(1, 0, 128)]        // lev1: level 0, Distancing 0 (a fog range of 0 counts as 1)
+        [TestCase(1, 0, 128)]        // lev1: level 0, Distancing 0
         [TestCase(41, 5, 125)]       // level 1
         [TestCase(42, 10, 121)]      // level 2
         [TestCase(48, 40, 103)]      // level 8
-        [TestCase(0, 0x80, 1)]
+        [TestCase(0, 0x80, 1)]       // a fog range of 0 counts as 1
         public void TheFogLimitComesFromTheFogRangeAndDistancing(int fog, int distancing, int limit)
         {
             var g = New();
@@ -57,7 +57,7 @@ namespace DreamForge.Tests.World
                 lv.ItemSpawns = new[] { new Spawn { Type = 0x54, X = 3, Y = 4, Facing = 6 }, new Spawn { Type = 0x12 } };
                 return lv;
             };
-            int hp = Dice.Roll(new OriginalRandom(), 3, 8, 0, 0);
+            const int hp = 10;   // 3d8 from the generator's start state 1, worked out by hand after rng.c and dice.c
             LevelEntry.Enter(g, 7);
             var m = g.Here.Monsters;
             Assert.That((m[0].Row, m[0].Col, m[0].Flags, m[0].StateBits, m[0].Cell, (int)m[0].Hp), Is.EqualTo((Fx(3, 0x8000), Fx(2, 0x4000), 0x10000040, 5 << 3, 3 * W + 2, hp)), "hit dice rolled");

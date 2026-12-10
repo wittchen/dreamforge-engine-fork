@@ -38,6 +38,8 @@ namespace DreamForge.Tests.World
                 case "door_a7": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 4, arg6: 8, arg7: 1); });
                 case "door_off": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 0xB8, arg6: 8); });
                 case "door_lock": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 0x44, arg6: 8); });
+                case "door_s0": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 3, 4); Record(lv, Row, Col, 1); });
+                case "door_1": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, arg6: 1); });   // the stub's state 1 as 0x1000: partly open as well
                 case "door_4000": return New(lv => { SetWord(lv, Row, Col, 0x80); Record(lv, Row, Col, 1, 4, arg6: 4); });
                 case "door_wall": return New(lv => { SetWord(lv, Row, Col, 0x85); Record(lv, Row, Col, 1, 4, arg6: 8); });
                 case "door_pass8": return New(lv => { SetWord(lv, Row, Col, 0x1085); Record(lv, Row, Col, 8, 4, arg6: 4, arg7: 2, extra0: 3); });
@@ -46,6 +48,7 @@ namespace DreamForge.Tests.World
                 case "fix2": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 2, 0)); return g;
                 case "fix1": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 1, 0)); return g;
                 case "fix54": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 0x54, 1)); g.Level = 0x17; return g;
+                case "fix54_la": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 0x54, 1)); g.Level = 0xA; return g;
                 case "fix54_st0": g = New(); g.Here.Fixtures.Add(Fixture(Fx(5, 0x8000), Fx(6, 0x8000), 0x54, 0)); g.Level = 0x17; return g;
                 case "near": g = New(); g.PartyX = Fx(6, 0x8000); g.PartyY = Fx(5, 0x8000); return g;
                 case "tp": g = New(lv => SetWord(lv, Row, Col, 5)); g.PartyTeleported = true; return g;
@@ -102,6 +105,16 @@ namespace DreamForge.Tests.World
         [TestCase("fix1", -1, "1 1 1 1 1")]
         [TestCase("fix54", 0, "0 1 1 1 1")]
         [TestCase("fix54_st0", -1, "1 1 1 1 1")]
+        [TestCase("fix54_la", -1, "-1 1 1 1 1")]
+        [TestCase("fix54_la", -2, "1 1 1 1 1")]
+        [TestCase("door_s0", -1, "1 1 1 1 1")]
+        [TestCase("door_s0", 0, "1 1 1 1 1")]
+        [TestCase("door_s0", 400, "1 1 1 1 1")]
+        [TestCase("door_1", -1, "0 0 0 0 1")]
+        [TestCase("door_1", -2, "0 0 0 0 1")]
+        [TestCase("door_1", 1, "0 0 0 0 1")]
+        [TestCase("door_1", 2, "1 1 1 1 1")]
+        [TestCase("door_1", 400, "0 0 0 0 1")]
         [TestCase("near", -1, "1 1 1 1 1")]
         [TestCase("near", 0, "0 1 1 1 1")]
         [TestCase("tp", -1, "1 1 1 1 1")]
@@ -138,6 +151,28 @@ namespace DreamForge.Tests.World
             var g = Case("fix54");
             Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], PartyMotion.MoverParty), Is.EqualTo(-1));
             Assert.That((g.PartyY, g.PartyX, g.Facing, g.Level), Is.EqualTo((Fx(0xA, 0x8000), Fx(3, 0x8000), 180, 0x13)));
+        }
+
+        [Test]
+        public void TheFixtureOnLevel10TakesThePartyToLevel6()
+        {
+            var g = Case("fix54_la");
+            Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], PartyMotion.MoverParty), Is.EqualTo(-1));
+            Assert.That((g.PartyY, g.PartyX, g.Facing, g.Level), Is.EqualTo((Fx(0x3E, 0x8000), Fx(6, 0x8000), 180, 6)));
+        }
+
+        /// <summary>A step that takes the party to a smaller level: the left cell lies past the new map and is not touched.</summary>
+        [Test]
+        public void AStepIntoASmallerLevelLeavesTheCellPastItsMap()
+        {
+            var g = New(null, 20, 20);
+            g.PartyY = Fx(15, 0x8000);
+            g.PartyX = Fx(5, 0x8000);
+            g.Motion.LastRow = 15;
+            g.Motion.LastCol = 5;
+            g.Here.Fixtures.Add(Fixture(Fx(16, 0x8000), Fx(5, 0x8000), 0x54, 1));
+            g.Level = 0x17;
+            Assert.That(Move(g, 0x10000, 0), Does.StartWith("000a8000,00038000 face=180 lvl=13"));
         }
 
         [Test]

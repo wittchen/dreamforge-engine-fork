@@ -339,6 +339,16 @@ namespace DreamForge.Tests.World
             Assert.That(RayCast.PickWallPoint(g, 38, 132, 0).Row, Is.EqualTo(0x2F), "positive check: a row found (cast.txt)");
         }
 
+        /// <summary>A SINTAB cut short in its tiles keeps the tables before them (the presentation reads only those).</summary>
+        [Test]
+        public void ASintabCutShortInItsTilesKeepsTheRest()
+        {
+            byte[] full = Sintab();
+            var t = ViewTables.Parse(full.AsSpan(0, full.Length - 10).ToArray());
+            Assert.That((t.Columns, t.WallScale, t.RowsPerTexel.Length), Is.EqualTo((256, 0x28000, 0)));
+            Assert.That(ViewTables.Parse(full).RowsPerTexel.Length, Is.EqualTo(Tiles + 1), "positive check: the whole file has the tiles");
+        }
+
         [TestCaseSource(nameof(Exact))]
         public void CastAsTheOriginal(Case c)
         {

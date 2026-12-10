@@ -23,6 +23,7 @@ namespace DreamForge.Simulation
         /// Whether the point (<paramref name="row"/>, <paramref name="col"/>) lies within reach of a figure present in the
         /// level (not figure <paramref name="skip"/>; -1 skips none): inside the square of half side radius + 1000 around it.
         /// </summary>
+        // B102 (no behaviour error): the original names the parameters y, x, but its callers pass row, column as here
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_hits_monster")]
         public static bool HitsMonster(GameState g, int row, int col, int skip)
         {
@@ -297,6 +298,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_move")]
         [OriginalBug("B106", "with no previous cell (row -1) it read and wrote the map word before the map", "with no previous cell nothing is restored", "src/game/party/move.c:563")]
         [NotOriginal(NotOriginalKind.Placeholder, "the secret door search (party_spot_secret_door, with B105), the spinners (kind 6) and the sounds of marked cells come with their ports")]
+        [NotOriginal(NotOriginalKind.Addition, "when the step changed the level, the left cell is reckoned with the new level's width as in the original, but a cell past the new map " +
+                                               "is not touched (the original read and wrote its 128 x 128 map buffer there, which no level shows); with no level after the step it ends")]
         public static IEnumerable<Request> Move(GameState g, int dRow, int dCol)
         {
             var m = g.Motion;
@@ -326,13 +329,14 @@ namespace DreamForge.Simulation
                 }
             }
             int row = (short)(g.PartyY >> 16), col = (short)(g.PartyX >> 16);
+            if (g.Here == null) { g.PartyTeleported = false; yield break; }
             if (row != m.LastRow || col != m.LastCol)
             {
                 var lv = g.Here.Data;
                 if (m.LastRow != -1)
                 {
                     int cell = lv.Width * m.LastRow + m.LastCol;
-                    if ((lv.WordAt(cell) & 0x800) != 0) lv.SetWordAt(cell, (lv.WordAt(cell) & ~0x3F) | (m.SavedCellWord & 0x3F));
+                    if ((uint)cell < (uint)lv.Cells.Length && (lv.WordAt(cell) & 0x800) != 0) lv.SetWordAt(cell, (lv.WordAt(cell) & ~0x3F) | (m.SavedCellWord & 0x3F));
                     if (!g.PartyTeleported)
                     {
                         var left = g.Here.Objects.Find(m.LastCol, m.LastRow);

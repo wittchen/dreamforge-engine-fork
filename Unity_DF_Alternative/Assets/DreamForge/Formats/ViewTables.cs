@@ -119,10 +119,11 @@ namespace DreamForge.Formats
             var rows = new ushort[t.TileCount + 1][];
             for (int k = 1; k <= t.TileCount; k++)
             {
-                if (at + 2 > d.Length) throw new InvalidDataException($"SINTAB: tile {k} of {t.TileCount} starts past the end");
+                // a file cut short in the tiles keeps the view tables before them, as one that ends before the tiles
+                if (at + 2 > d.Length) return;
                 int size = d[at] | d[at + 1] << 8;
                 at += 2;
-                if (at + size > d.Length) throw new InvalidDataException($"SINTAB: tile {k} ({size} bytes) runs past the end");
+                if (at + size > d.Length) return;
                 rows[k] = new ushort[RowsPerTexelCount];
                 for (int i = 0; i < RowsPerTexelCount; i++)
                 {

@@ -60,7 +60,7 @@ namespace DreamForge.Simulation
         [OriginalBug("B027", "the shortcut \"same view as last frame\" never took (the last facing and position were never stored)", "every frame is cast", "src/engine/view/raycast.c:155")]
         [OriginalBug("B330", "the shortcut's test read the one-byte count of moving doors as a dword with the three bytes behind it", "the shortcut is gone with B027", "src/engine/view/raycast.c:155")]
         [OriginalBug("B111", "the largest wall height of the frame was written into four bytes nothing reads", "not kept", "src/engine/view/raycast.c:69")]
-        [OriginalBug("B155", "the clear loop over the map cells ran 2^32 times for a map of 0 cells", "the loop runs over the real count", "src/engine/view/raycast.c:271")]
+        [OriginalBug("B155", "the clear loop over the map cells ran 2^32 times for a map of 0 cells", "the loop runs over the real count", "src/engine/view/raycast.c:281")]
         public static void Cast(GameState g) => new Caster(g).Cast();
 
         /// <summary>
@@ -87,7 +87,7 @@ namespace DreamForge.Simulation
         /// none is found or the size has no tile).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "view_pick_wall_point")]
-        [OriginalBug("B113", "\"no row\" was stored as a 16-bit 0xFFFF into the int result, so its upper half kept the caller's value", "the whole result is -1", "src/engine/view/raycast.c:625")]
+        [OriginalBug("B113", "\"no row\" was stored as a 16-bit 0xFFFF into the int result, so its upper half kept the caller's value", "the whole result is -1", "src/engine/view/raycast.c:623")]
         public static WallPoint PickWallPoint(GameState g, int size, int row, int col)
         {
             var r = g.Rays.Columns[col];
@@ -282,7 +282,7 @@ namespace DreamForge.Simulation
 
             // One ray: two loops step it cell by cell, the x loop row by row (auxX the row, rayX the column), the y loop
             // column by column (auxY the column, rayY the row); a 16-bit compare before every step picks the loop.
-            [OriginalBug("B112", "a ray leaving through the right edge of the map went on in the next row (the out-of-map test compared only the cell index with the cell count) and marked cells there as seen", "the ray ends at the edge with the \"nothing met\" record", "src/engine/view/raycast.c:200")]
+            [OriginalBug("B112", "a ray leaving through the right edge of the map went on in the next row, and one leaving through the left edge in the row before (the out-of-map test compared only the cell index with the cell count), and marked cells there as seen", "the ray ends at either edge with the \"nothing met\" record", "src/engine/view/raycast.c:202")]
             void CastColumn()
             {
                 int a = t.ColumnAngles[column] + angleBase, cx, cy, A, B;

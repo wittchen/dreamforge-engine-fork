@@ -58,6 +58,8 @@ namespace DreamForge.Simulation
         public readonly List<PlacedObject> Fixtures = new List<PlacedObject>();
         public readonly List<PlacedObject> FloorItems = new List<PlacedObject>();
         /// <summary>The fixture of each of the ten fixture groups ((type - 2) / 3), -1 none (g_view_group_fixture).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original keeps one table for all levels (g_view_group_fixture, zero at start) and sets it only when a level is read " +
+                                               "from LEVELS.DAT, so on going back to a level the last read level's entries stand; here each level keeps its own, -1 for none")]
         public readonly int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
         public LevelState(int number, Level data)
