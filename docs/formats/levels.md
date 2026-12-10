@@ -26,6 +26,8 @@ Read the parts in sequence.
 | 0x003 | 0x003 | `s16` | height |
 | 0x005 | | `s16` | ceiling tile, −1 = sky |
 | 0x007 | | `s16` | floor tile |
+| | 0x005 | `s16` | S: ceiling texture, counted from the texture base (`INIT` entry 7); read only without a sky |
+| | 0x007 | `s16` | S: floor texture, counted likewise |
 | 0x009 | | `u8` | 0 = walls are two rows high |
 | | 0x009 | `u8` | S: wall height class, the height of the upper band in texel rows (all 32 levels: 96) |
 | 0x00A | | 64 × 0x20 | wall types |
@@ -36,7 +38,7 @@ Read the parts in sequence.
 | 0x810 | 0x290 | `u8` | sky, `0xFF` = indoors |
 | 0x811 | | `u8` | wall set |
 | 0x818, 0x819 | 0x298, 0x299 | `u8` ×2 | plain ceiling and floor colours (palette indexes) |
-| 0x81A | 0x29A | `s16` | light *(likely)* |
+| 0x81A | 0x29A | `s16` | light *(likely)*; S: the view distance of the ray cast (`fog_range`) |
 | 0x81C | 0x29C | `u8` | music (S: `u16`) |
 
 S also has, at 0x292, three `s16` monster types that come back elsewhere when killed. Its sky byte is 0xFF on 21 of the 32 levels and 0 or 1 on the others.
@@ -76,8 +78,8 @@ Ported from revenloft-re (commit 10017b3, the decompiled game); file and line re
 - **0x93 draws no wall** (`raycast.c:372, 470`), but the ray still ends at the cell (`raycast.c:204, 213-214`) and the cell blocks the party like any wall. A face with it sets the frame's depth limit to 0 (`raycast.c:66`), so floor and ceiling, or the sky, cover the whole half of the view down to the horizon (`src/engine/view/frame.c:79-85`, `src/res/sintab.c:55`): in its columns you see open ground up to the horizon and nothing behind the cell. Across the 32 levels, 36 faces of used wall types (counted once per level, type and face) have it; as the engine places faces, that is 101 faces on 9 levels (8, 11, 18, 22–26, 31), all on levels with a sky and all with the map edge right behind the wall cell: level 22's whole border and single edge cells next to teleporter arrivals on the others.
 - **Engine choice, not from the original (0x93):** the profile selects `LevelLayout.EmptyFaces = GroundToHorizon`. The face gets no quad; on a level with such faces a floor plane in the floor colour lies just under the floor (and on a level with a ceiling a ceiling plane just over the ceiling), reaching past the map edges as far as the camera's far clip plane, so the floor runs on almost to the horizon. Each face gets an invisible blocker, a collider without a renderer, because the engine stops the party only at wall colliders. The plane is visible from above (Tab). `Simulation/World/EmptyFaces.cs` finds the faces; `StrahdTests.EmptyFacesShowGroundToTheHorizon` checks the counts.
 - **Upper band.** Only on cells whose map word has bit 0x200 (`raycast.c:65, 559`): a second quad directly on top of the wall, as tall as *wall height class* texel rows of the wall (header byte 0x009), showing texel rows 0 to *class* − 1 of the band texture (`raycast.c:323-333, 490-513`). The wall itself keeps its height. Class 0 means no band. 15 of the 32 levels have band cells, among them indoor levels.
-- **Floor and ceiling** are the plain palette colours at 0x299 and 0x298; with a sky there is no ceiling. The original fills the window's upper half with the ceiling colour (`src/engine/view/frame.c:88`) and shades floor and ceiling per screen row; the engine draws them flat, the shading is not ported.
-- **Engine choice, not from the original:** on a level with band cells and a ceiling, the ceiling is raised to the band's top for the whole level, and faces without a band get a strip in the ceiling colour up to it. The original draws the ceiling colour behind the walls, so this looks the same without a ceiling at two heights.
+- **Floor and ceiling** are textured: the `RES4` tiles named at 0x007 and 0x005, drawn per screen row behind the walls with the original's row shading (`src/engine/view/frame.c`, `floor.c`; formats/sintab.md, "Floor and ceiling rows"). With a sky there is no ceiling. The plain colours at 0x299 and 0x298 are drawn only with the game's textured floors switched off (`GAME.OPT`, which the engine treats as on). The engine draws the picture behind the 3D view (`ViewBackdropView`); its 3D floor and ceiling faces are seen only from above (Tab), in the plain colours.
+- **Engine choice, not from the original:** on a level with band cells and a ceiling, the ceiling is raised to the band's top for the whole level. Faces without a band get a strip up to it that writes depth only, so the picture behind shows there, as in the original, and no wall further back shows through. Without the picture (debug colours) the strip has the ceiling colour.
 
 ### Doors, leaves, switches, locks and decals (S)
 

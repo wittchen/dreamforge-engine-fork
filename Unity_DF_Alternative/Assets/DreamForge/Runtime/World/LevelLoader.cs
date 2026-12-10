@@ -346,6 +346,12 @@ namespace DreamForge.World
         [NonSerialized] Palette palette;
         [NonSerialized] GameInit init;
         [NonSerialized] ViewTables viewTables;
+        [NonSerialized] int backdropTextureBase = int.MinValue;
+        ViewBackdropView backdrop;
+        /// <summary>The level built has its floor and ceiling in the picture behind the view (S with SINTAB, textured).</summary>
+        bool backdropOn;
+        IndexedImage backdropFloor, backdropCeiling;
+        bool backdropChanged;
         [NonSerialized] ResFile res3;
         [NonSerialized] ItemTypes itemTypes;
         [NonSerialized] NpcTypes npcTypes;
@@ -671,6 +677,89 @@ namespace DreamForge.World
             StepSpriteAnimation();
         }
 
+        void LateUpdate()
+        {
+            if (parsedLevel == null || root == null) return;
+            UpdateBackdrop();
+        }
+
+        /// <summary>
+        /// Whether the level gets the picture behind the view (ViewBackdropView): the profile asks for it (S), SINTAB,
+        /// the textures and INIT's texture base are there, and the two layers exist in the project.
+        /// </summary>
+        bool BackdropAvailable()
+        {
+            var view = Profile.View;
+            if (view == null || !view.OriginalBackdrop || viewTables == null || !textured || res4 == null || palette == null) return false;
+            if (ViewBackdropView.MapOnlyLayer < 0 || ViewBackdropView.EyeOnlyLayer < 0)
+            {
+                Debug.LogWarning($"[WALK] no picture behind the view: layers '{ViewBackdropView.MapOnlyLayerName}' and " +
+                                 $"'{ViewBackdropView.EyeOnlyLayerName}' missing in the project's tags and layers");
+                return false;
+            }
+            if (backdropTextureBase == int.MinValue)
+            {
+                string initPath = DataPaths.Resolve(game, "INIT", localFolderOverride, out string error);
+                backdropTextureBase = initPath != null ? Decals.TextureBase(System.IO.File.ReadAllBytes(initPath), view.TextureBaseInitEntry) : -1;
+                if (backdropTextureBase < 0) Debug.LogWarning($"[WALK] no picture behind the view: INIT entry {view.TextureBaseInitEntry} not readable {error}");
+            }
+            return backdropTextureBase >= 0;
+        }
+
+        /// <summary>RES4 entry texture base + <paramref name="number"/> as a palette picture, or null when it isn't a tile.</summary>
+        IndexedImage BackdropTile(int number)
+        {
+            int entry = backdropTextureBase + number;
+            if (number < 0 || entry >= res4.Entries.Count) return null;
+            var t = WallTexture.Decode(res4, res4.Entries[entry], Profile.Textures);
+            return t.Kind == WallTextureKind.Tile ? t.Image : null;
+        }
+
+        /// <summary>Reads the level's floor tile and, without a sky, its ceiling tile; false when one isn't a tile.</summary>
+        bool BackdropTiles(LevelHeader h)
+        {
+            backdropFloor = BackdropTile(h.FloorTexture);
+            backdropCeiling = LevelTextures.HasSky(h) ? null : BackdropTile(h.CeilingTexture);
+            if (backdropFloor != null && (backdropCeiling != null || LevelTextures.HasSky(h))) return true;
+            Debug.LogWarning($"[WALK] level {currentLevel}: floor {h.FloorTexture} or ceiling {h.CeilingTexture} is no RES4 tile; " +
+                             "no picture behind the view");
+            return false;
+        }
+
+        /// <summary>
+        /// Shows the floor and ceiling of the level in the picture behind the view, drawn for the party's spot,
+        /// facing and light (the hour fixed from the save); hides the level's floor and ceiling meshes from the eye.
+        /// </summary>
+        void UpdateBackdrop()
+        {
+            var eye = player != null ? player.Eye : null;
+            if (eye == null) return;
+            int mapOnly = ViewBackdropView.MapOnlyLayer;
+            if (!backdropOn || !OriginalView.HasValue)
+            {
+                backdrop?.SetVisible(false);
+                if (mapOnly >= 0) eye.cullingMask |= 1 << mapOnly;
+                return;
+            }
+            var h = parsedLevel.Header;
+            if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
+            if (backdropChanged)
+            {
+                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette);
+                backdropChanged = false;
+            }
+            eye.cullingMask &= ~(1 << mapOnly);
+            if (topDown != null) topDown.cullingMask &= ~(1 << ViewBackdropView.EyeOnlyLayer);
+            backdrop.SetVisible(true);
+            var p = player.transform.position / cellSize;
+            int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
+            var party = GetComponent<PartyPanel>();
+            int time = party != null && party.Save != null ? party.Save.TimeOfDay : -1;
+            var (light, dark) = RowShade.LightOf(Profile.View, h, currentLevel, time >= 0 ? time : RowShade.TimeWithoutSave,
+                                                 keptBoost: 0, partyLight: 0);
+            backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye);
+        }
+
         /// <summary>
         /// Runs the original's world steps for the sprites that animate: one per main-loop frame of the original
         /// (SpriteFrames.WorldStepSeconds, about 110 ms), at most <see cref="MaxWorldStepsPerFrame"/> per Unity frame.
@@ -697,6 +786,7 @@ namespace DreamForge.World
             textureCache?.Dispose();
             spriteCache?.Dispose();
             if (spriteQuad != null) Destroy(spriteQuad);
+            backdrop?.Destroy();
         }
 
         // ---- geometry ----
@@ -718,6 +808,9 @@ namespace DreamForge.World
                 FloorColour = PaletteColour(parsedLevel.Header.FloorColour),
                 CeilingColour = PaletteColour(parsedLevel.Header.CeilingColour),
             };
+            backdropOn = BackdropAvailable() && BackdropTiles(parsedLevel.Header);
+            backdropChanged = true;
+            settings.CeilingBehind = backdropOn && !LevelTextures.HasSky(parsedLevel.Header);
             meshes = LevelGeometryBuilder.Build(parsedLevel, settings, textured ? levelTextures : null, doorCells);
             builtCell = cellSize;
             builtRow = rowHeight;
@@ -726,8 +819,10 @@ namespace DreamForge.World
 
             root = new GameObject($"Level {currentLevel} (generated)");
             root.transform.SetParent(transform, false);
-            Part("Floor", meshes.Floor, collide: true);
-            Part("Ceiling", meshes.Ceiling, collide: false);
+            var floor = Part("Floor", meshes.Floor, collide: true);
+            var ceiling = Part("Ceiling", meshes.Ceiling, collide: false);
+            if (backdropOn) floor.layer = ViewBackdropView.MapOnlyLayer;   // the eye sees the floor in the picture behind
+            if (settings.CeilingBehind) ceiling.layer = ViewBackdropView.MapOnlyLayer;
             Part("Walls", meshes.Walls, collide: true);
             Part("WallTops", meshes.WallTops, collide: false);   // only visible from above
             BuildEmptyFaces(settings);
@@ -1275,13 +1370,14 @@ namespace DreamForge.World
             }
         }
 
-        void Part(string name, MeshPart part, bool collide)
+        GameObject Part(string name, MeshPart part, bool collide)
         {
             var go = new GameObject(name);
             go.transform.SetParent(root.transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
             go.AddComponent<MeshRenderer>().sharedMaterials = part.Keys.Select(textureCache.Material).ToArray();
             if (collide && part.Mesh.vertexCount > 0) go.AddComponent<MeshCollider>().sharedMesh = part.Mesh;
+            return go;
         }
 
         bool wallsChanged;
@@ -1621,9 +1717,14 @@ namespace DreamForge.World
             {
                 bool sky = LevelTextures.HasSky(h);
                 string floorAndCeiling;
-                if (levelTextures.PlainFloorAndCeiling)
+                if (levelTextures.PlainFloorAndCeiling && backdropOn)
+                    floorAndCeiling = $"texture tables, palette {Palette3D}; floor and ceiling in the picture behind the view " +
+                                      $"(RES4 {backdropTextureBase} + floor {h.FloorTexture}, " +
+                                      $"{(sky ? $"sky {h.Sky} (none drawn yet)" : $"ceiling {h.CeilingTexture}")}, row shading as the original); " +
+                                      $"upper band {levelTextures.BandTexels} texels; ";
+                else if (levelTextures.PlainFloorAndCeiling)
                     floorAndCeiling = $"texture tables, palette {Palette3D}; floor colour {h.FloorColour}, ceiling " +
-                                      $"{(sky ? $"sky {h.Sky} (none drawn)" : $"colour {h.CeilingColour}")} (flat, the original's row shading not ported); " +
+                                      $"{(sky ? $"sky {h.Sky} (none drawn)" : $"colour {h.CeilingColour}")} (flat: no picture behind the view); " +
                                       $"upper band {levelTextures.BandTexels} texels; ";
                 else
                 {

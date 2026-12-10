@@ -2,12 +2,15 @@
 // Unlit URP shader for level geometry: texture x vertex colour, no lighting.
 // Debug colours use the default white texture; textured walls use white vertex colours.
 // With _ALPHATEST_ON (masked walls: column shapes used as faces) pixels with alpha < 0.5 are cut out.
+// _ColorMask 0 draws depth only (LevelTextureCache.DepthOnly); _ZWrite 0 for the picture behind the level (ViewBackdropView).
 Shader "DreamForge/LevelUnlit"
 {
     Properties
     {
         _MainTex ("Texture", 2D) = "white" {}
         [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha clip (masked walls)", Float) = 0
+        [Enum(UnityEngine.Rendering.ColorWriteMask)] _ColorMask ("Colour mask (0: depth only)", Float) = 15
+        [Enum(Off, 0, On, 1)] _ZWrite ("Depth write", Float) = 1
     }
 
     SubShader
@@ -58,7 +61,8 @@ Shader "DreamForge/LevelUnlit"
             Name "Unlit"
             Tags { "LightMode" = "UniversalForward" }
             Cull Back
-            ZWrite On
+            ZWrite [_ZWrite]
+            ColorMask [_ColorMask]
 
             HLSLPROGRAM
             #pragma vertex Vert

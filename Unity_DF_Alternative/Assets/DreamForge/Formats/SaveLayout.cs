@@ -15,6 +15,8 @@ namespace DreamForge.Formats
         /// <summary>Where the s32 level, x and y (16.16, grid units) and angle (degrees) are.</summary>
         public int LevelAt = SaveGame.PositionOffset, XAt = SaveGame.PositionOffset + 8, YAt = SaveGame.PositionOffset + 4,
                    AngleAt = SaveGame.PositionOffset + 12;
+        /// <summary>Where the s32 time of day is (16.16 hours); -1 = not known (M).</summary>
+        public int TimeOfDayAt = -1;
         /// <summary>Record offset of the u8 THAC0.</summary>
         public int Thac0At = 0x18A;
         /// <summary>Record offsets of the u8 caster kind and the s32 temporary and extra hit points; -1 = not in the record.</summary>
