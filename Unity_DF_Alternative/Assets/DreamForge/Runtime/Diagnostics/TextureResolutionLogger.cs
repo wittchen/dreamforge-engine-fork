@@ -18,8 +18,8 @@ namespace DreamForge.Diagnostics
     /// </summary>
     public sealed class TextureResolutionLogger : MonoBehaviour
     {
-        [Tooltip("Game key in data-path.txt. Only menzo has been tested.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt; the scene sets it.")]
+        [SerializeField] string game = "";
         [Tooltip("Optional local folder that replaces data-path.txt. Leave empty in anything you commit.")]
         [SerializeField] string localFolderOverride = "";
 

@@ -15,8 +15,8 @@ namespace DreamForge.Diagnostics
     /// </summary>
     public sealed class LevelMapLogger : MonoBehaviour
     {
-        [Tooltip("Game key in data-path.txt: menzo, strahd or prophet. Only menzo has been tested.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt; the scene sets it.")]
+        [SerializeField] string game = "";
 
         [Tooltip("Level number in LEVELS.DAT.")]
         [SerializeField, Min(0), FormerlySerializedAs("level")] int levelNumber = 1;

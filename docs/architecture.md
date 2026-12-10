@@ -45,7 +45,7 @@
 | Build | `DreamForge.Build` | editor only | Unity's editor; player builds ([data-setup.md](data-setup.md#5-player-builds)) |
 | Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free half of Steam (`SteamLaunch.cs`) |
 
-The four lower assemblies set `noEngineReferences: true`. Plain SDK-style `.csproj` files over the same source folders, plus one test project, let the tests run with `dotnet test` without Unity. One architecture test checks the rules that assembly references can't: no game names or game branches outside `Games`, Simulation uses Formats' typed data only, and only the Steam module uses Steamworks.NET.
+The four lower assemblies set `noEngineReferences: true`. Plain SDK-style `.csproj` files over the same source folders, plus one test project, let the tests run with `dotnet test` without Unity. One architecture test checks the rules that assembly references can't: no game names or game branches outside `Games` (in Core, Formats and Simulation by their types and members; in Presentation, which doesn't compile without Unity, by the code of `Runtime/` without its comments), Simulation uses Formats' typed data only, and only the Steam module uses Steamworks.NET.
 
 ### Core
 

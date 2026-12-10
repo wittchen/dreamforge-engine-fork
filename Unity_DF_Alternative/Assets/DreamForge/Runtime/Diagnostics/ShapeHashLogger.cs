@@ -16,8 +16,8 @@ namespace DreamForge.Diagnostics
     /// </summary>
     public sealed class ShapeHashLogger : MonoBehaviour
     {
-        [Tooltip("Game key in data-path.txt. Only menzo has been tested.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt; the scene sets it.")]
+        [SerializeField] string game = "";
         [SerializeField] string[] fileNames = { "RES4", "RES3" };
         [SerializeField, Min(0)] int palette = 0;
         [Tooltip("Optional local folder that replaces data-path.txt. Leave empty in anything you commit.")]

@@ -26,8 +26,8 @@ namespace DreamForge.World
         const int Palette3D = 0;
 
         [Header("Data")]
-        [Tooltip("Game key in data-path.txt. Only menzo has been tested. The game chosen in the game list (or with \"-game <key>\" in a player build) replaces it.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt, one of GameProfile.All. The game chosen in the game list (or with \"-game <key>\" in a player build) replaces it.")]
+        [SerializeField] string game = GameProfile.All[0].Key;
         [Tooltip("Level number in LEVELS.DAT.")]
         [SerializeField, Min(0), FormerlySerializedAs("level")] int levelNumber = 1;
         [Tooltip("Optional local folder that replaces data-path.txt. Leave empty in anything you commit.")]
@@ -371,7 +371,7 @@ namespace DreamForge.World
         /// <summary>Items carried, kept across levels.</summary>
         public Inventory Inventory => inventory;
         public ItemTypes ItemTypes => itemTypes;
-        /// <summary>Game key in data-path.txt ("menzo").</summary>
+        /// <summary>Game key in data-path.txt (GameProfile.Key).</summary>
         public string Game => game;
         /// <summary>What the loaded game sets: level sizes, texture layout (DreamForge.Games).</summary>
         public GameProfile Profile => GameProfile.ForKey(game);

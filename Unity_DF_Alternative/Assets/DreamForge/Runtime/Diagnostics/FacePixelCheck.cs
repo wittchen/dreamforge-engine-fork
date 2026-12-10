@@ -45,7 +45,7 @@ namespace DreamForge.Diagnostics
         }
 
         [SerializeField] LevelLoader loader;
-        [SerializeField] string game = "menzo";
+        [SerializeField] string game = "";
         [Tooltip("Optional local folder that replaces data-path.txt. Leave empty in anything you commit.")]
         [SerializeField] string localFolderOverride = "";
         [SerializeField] Face[] faces =
