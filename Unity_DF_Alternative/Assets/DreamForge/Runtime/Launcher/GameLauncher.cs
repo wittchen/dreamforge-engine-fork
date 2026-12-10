@@ -67,11 +67,25 @@ namespace DreamForge.Launcher
             cam.cullingMask = 0;
         }
 
+        /// <summary>
+        /// Checks every game once. Nothing here may throw: an exception in Awake would leave the list empty and the
+        /// window dark, so an unreadable data-path.txt or a broken title picture becomes a message instead.
+        /// </summary>
         void CheckGames()
         {
-            var map = DataPaths.Load(out string used);
+            Dictionary<string, string> map = null;
+            string used = null;
+            try
+            {
+                map = DataPaths.Load(out used);
+                if (map == null) noDataPath = $"No {DataPaths.FileName} found. Looked in: {string.Join("; ", DataPaths.Candidates())}";
+            }
+            catch (Exception e)
+            {
+                noDataPath = $"{DataPaths.FileName} can't be read: {e.GetType().Name}: {e.Message}";
+                Debug.LogError($"[Launcher] {noDataPath}");
+            }
             dataPathFolder = used != null ? Path.GetDirectoryName(Path.GetFullPath(used)) : Application.persistentDataPath;
-            if (map == null) noDataPath = $"No {DataPaths.FileName} found. Looked in: {string.Join("; ", DataPaths.Candidates())}";
             foreach (var profile in GameProfile.All)
             {
                 var game = new Game
@@ -79,7 +93,11 @@ namespace DreamForge.Launcher
                     Profile = profile,
                     Check = GameCheck.Check(map, profile.Key, profile.LevelCount, path => LevelsFile.Open(path).Count),
                 };
-                if (game.Check.CanStart) game.Picture = LoadPicture(profile);
+                if (game.Check.CanStart)
+                {
+                    try { game.Picture = LoadPicture(profile); }
+                    catch (Exception e) { Debug.LogWarning($"[Launcher] {profile.Key}: no title picture: {e.GetType().Name}: {e.Message}"); }
+                }
                 Debug.Log($"[Launcher] {profile.Key}: {game.Check.Readiness}" + (game.Picture != null ? ", title picture" : ""));
                 games.Add(game);
             }
