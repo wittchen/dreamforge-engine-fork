@@ -5,8 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DreamForge.Core;
+using DreamForge.Data;
 using DreamForge.Formats;
 using DreamForge.Games;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
 
@@ -40,6 +42,10 @@ namespace DreamForge.Launcher
         string noDataPath;
         /// <summary>The folder "Open folder" opens: the one of the data-path.txt in use, else persistentDataPath.</summary>
         string dataPathFolder;
+        /// <summary>settings.json; the settings row changes it and writes it at once.</summary>
+        EngineSettings engineSettings;
+        /// <summary>Set when settings.json couldn't be written: shown in the settings row.</summary>
+        string settingsError;
         GUIStyle heading, subheading, title, status, button, buttonOff, small;
 
         void Awake()
@@ -56,6 +62,7 @@ namespace DreamForge.Launcher
             }
             AddCamera();
             CheckGames();
+            engineSettings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[Launcher] " + line));
         }
 
         /// <summary>The list draws with IMGUI only; a camera clears the window (and keeps the editor's "No cameras rendering" away).</summary>
@@ -175,10 +182,31 @@ namespace DreamForge.Launcher
             else GUI.Label(play, "Play", Colour(buttonOff, Dim));
         }
 
-        /// <summary>The settings row, under its heading. The mouse-look switch goes here.</summary>
+        /// <summary>The settings row, under its heading: the mouse-look switch (settings.json, presentation.mouseLook).</summary>
         void DrawSettings(Rect area)
         {
-            GUI.Label(area, "No settings yet.", Colour(small, Dim));
+            bool on = engineSettings.Presentation.MouseLook == MouseLook.Look;
+            GUI.Label(new Rect(area.x, area.y + 10, 340, 56), "Mouse look", title);
+            if (GUI.Button(new Rect(area.x + 360, area.y, 140, 64), on ? "On" : "Off", on ? button : buttonOff)) ToggleMouseLook();
+            string hint = settingsError ?? "M switches it during play";
+            GUI.Label(new Rect(area.x + 560, area.y + 14, area.width - 560, area.height - 14), hint, Colour(small, settingsError != null ? WarningColour : Dim));
+        }
+
+        void ToggleMouseLook()
+        {
+            var p = engineSettings.Presentation;
+            p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look;
+            try
+            {
+                engineSettings.Save(UnityDataPaths.SettingsFile);
+                settingsError = null;
+                Debug.Log($"[Launcher] mouse look {p.MouseLook}, written to {UnityDataPaths.SettingsFile}");
+            }
+            catch (Exception e)
+            {
+                settingsError = $"can't write {EngineSettings.FileName}: {e.Message}";
+                Debug.LogWarning("[Launcher] " + settingsError);
+            }
         }
 
         void OpenDataPathFolder()

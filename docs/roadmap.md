@@ -76,6 +76,9 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Checked** without Unity: the check's outcomes on stand-in files, the list of profiles, and S's title picture (`RES0` 97, palette 12) read as 320 × 400 from the game's files (`dotnet/DreamForge.Tests`).
     - **Steam:** the Steam presence starts when the game starts (its scene has loaded), not with the list. The launch option on Linux leaves out `-game`, so Steam's Play button opens the list.
     - **Not yet:** title pictures of M (`RES0` 11, palette unknown) and P (entry unknown); a way back from a game to the list (one start of the program plays one game).
+37. Mouse look, a player's option (see architecture.md, "Settings and data"):
+    - **Setting:** the engine's first `settings.json`, in `persistentDataPath` next to `data-path.txt`. The game list's settings row switches *Mouse look* (default off, the original's controls) and writes the file at once; `lookSensitivity` (0.12° per mouse pixel) is a value in the file, without a control.
+    - **Checked** without Unity: a missing, broken or unknown setting means the original's behaviour, and saving keeps the rest of the file (`dotnet/DreamForge.Tests/EngineSettingsTests.cs`).
 
 ## Next
 

@@ -19,7 +19,7 @@ A planned open-source reimplementation of the engine behind three DreamForge rol
 
 ## Starting a game
 
-A player build ([docs/data-setup.md](docs/data-setup.md#5-player-builds)) opens with the game list: a tile per game with its title picture from your own files, whether it is ready, and Play. A game that isn't set up stays grey and says why; **Open folder** opens the folder where `data-path.txt` belongs. `-game strahd` (or `menzo`, `prophet`) on the command line skips the list. In the Unity editor, press Play in `Assets/DreamForge/Scenes/Launcher.unity` for the list, or directly in a game scene such as `LevelWalkStrahd.unity` for that scene's game.
+A player build ([docs/data-setup.md](docs/data-setup.md#5-player-builds)) opens with the game list: a tile per game with its title picture from your own files, whether it is ready, and Play. A game that isn't set up stays grey and says why; **Open folder** opens the folder where `data-path.txt` belongs. The settings row below the tiles switches mouse look (see [docs/data-setup.md](docs/data-setup.md#5-player-builds)); it is off by default, so a game plays with the original's controls. `-game strahd` (or `menzo`, `prophet`) on the command line skips the list. In the Unity editor, press Play in `Assets/DreamForge/Scenes/Launcher.unity` for the list, or directly in a game scene such as `LevelWalkStrahd.unity` for that scene's game.
 
 ## Working rules
 

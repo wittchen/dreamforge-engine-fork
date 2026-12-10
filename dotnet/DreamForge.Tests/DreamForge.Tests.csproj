@@ -9,10 +9,14 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="*" />
     <PackageReference Include="NUnit" Version="4.*" />
     <PackageReference Include="NUnit3TestAdapter" Version="*" />
+    <!-- settings.json is read with Newtonsoft.Json, in Unity from the package com.unity.nuget.newtonsoft-json (docs/architecture.md, "Settings and data"). -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.*" />
   </ItemGroup>
   <ItemGroup>
     <!-- The Unity-free half of the Steam module; its Unity half needs Steamworks.NET and stays in Unity. -->
     <Compile Include="$(EngineSrc)Runtime/Steam/SteamLaunch.cs" Link="Steam/SteamLaunch.cs" />
+    <!-- The settings file's reader and writer; the game list and the game read it through Unity's persistentDataPath. -->
+    <Compile Include="$(EngineSrc)Runtime/Settings/EngineSettings.cs" Link="Settings/EngineSettings.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />

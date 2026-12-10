@@ -43,7 +43,7 @@
 | Steam | `DreamForge.Steam` | yes | Core, Games, Presentation, Steamworks.NET; nothing uses it (see "Presentation") |
 | Diagnostics | `DreamForge.Diagnostics` | editor only | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |
 | Build | `DreamForge.Build` | editor only | Unity's editor; player builds ([data-setup.md](data-setup.md#5-player-builds)) |
-| Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free half of Steam (`SteamLaunch.cs`) |
+| Tests | `DreamForge.Tests` | no | Core, Formats, Simulation, Games, and the Unity-free halves of Presentation: Steam (`SteamLaunch.cs`) and the settings file (`EngineSettings.cs`) |
 
 The four lower assemblies set `noEngineReferences: true`. Plain SDK-style `.csproj` files over the same source folders, plus one test project, let the tests run with `dotnet test` without Unity. One architecture test checks the rules that assembly references can't: no game names or game branches outside `Games` (in Core, Formats and Simulation by their types and members; in Presentation, which doesn't compile without Unity, by the code of `Runtime/` without its comments), Simulation uses Formats' typed data only, and only the Steam module uses Steamworks.NET.
 
@@ -83,7 +83,7 @@ No game identifier leaves this assembly; lower layers get the game's parts, not 
 
 ### Presentation
 
-Unity. It turns keys and mouse into raw input (mouse in the original's screen coordinates), pumps the simulation (see "Control flow"), draws the scene description in 3D, uploads the 2D canvas or replays its drawing calls with HD art, scales the picture, and plays the sound events. It never writes and never reads game rules. Resolution, widescreen, HD, the game list and Steam presence live here. The game list (`Runtime/Launcher/`, scene `Launcher.unity`, first in a player build) shows every game of `GameProfile.All` with its `GameCheck` and title picture; `GameStart` keeps the game chosen there or with `-game` and loads the game scene, whose `LevelLoader` takes it instead of the scene's game. Steam presence is an assembly of its own, `DreamForge.Steam` (`Runtime/Steam/`): the only code that uses Steamworks.NET. It starts once per process when the game starts: it finds the `LevelLoader` after the first scene that has one has loaded (the game list has none) and reads the game's `GameProfile.SteamAppId`; Presentation doesn't know it exists ([data-setup.md](data-setup.md#4-steam-presence)).
+Unity. It turns keys and mouse into raw input (mouse in the original's screen coordinates), pumps the simulation (see "Control flow"), draws the scene description in 3D, uploads the 2D canvas or replays its drawing calls with HD art, scales the picture, and plays the sound events. It never writes and never reads game rules. Resolution, widescreen, HD, the game list and Steam presence live here. The game list (`Runtime/Launcher/`, scene `Launcher.unity`, first in a player build) shows every game of `GameProfile.All` with its `GameCheck` and title picture, and a settings row that writes `settings.json` (see "Settings and data"); `GameStart` keeps the game chosen there or with `-game` and loads the game scene, whose `LevelLoader` takes it instead of the scene's game. Steam presence is an assembly of its own, `DreamForge.Steam` (`Runtime/Steam/`): the only code that uses Steamworks.NET. It starts once per process when the game starts: it finds the `LevelLoader` after the first scene that has one has loaded (the game list has none) and reads the game's `GameProfile.SteamAppId`; Presentation doesn't know it exists ([data-setup.md](data-setup.md#4-steam-presence)).
 
 The Unity project uses the **Gamma** colour space, so every palette colour reaches the screen unchanged. In Linear, the editor's IMGUI (`OnGUI`: frame, portraits, party strip) encodes to sRGB once in its shader and the game view's sRGB target encodes again, which made the 2D screens visibly paler (wood 170,109,81 shown as 213,175,152). The game has no lighting that would need linear maths. The 3D code handles both colour spaces (`LevelGeometryBuilder`).
 
@@ -116,7 +116,7 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 - A switch is a typed setting: one enum per switch, default `Original`, for example `PathfinderKind { Original }`. A modern value is added together with its code.
 - A switch sits where a modern variant will replace something: a small interface inside a system (`IPathfinder` inside Monsters), cut when the port reaches that spot. Not one switch per whole system.
 - The profile wires implementations with a plain `switch` on the settings.
-- Presentation has its own switches, for example frames drawn in between (default: the original's frame rate).
+- Presentation has its own switches, for example mouse look (`settings.json`, default: the original's free pointer) or, later, frames drawn in between (default: the original's frame rate).
 
 ## Provenance
 
@@ -135,11 +135,18 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 | File | Content | In the repository? |
 |---|---|---|
 | `data-path.txt` | where each game's files are | no |
-| `settings.json` | simulation switches; presentation settings (resolution, HD) in their own section | no; defaults are in code |
+| `settings.json` | simulation switches; presentation settings (today mouse look; later resolution, HD) in their own section | no; defaults are in code |
 | environment variables | `DREAMFORGE_DATA_PATH`; Steam presence: `DREAMFORGE_STEAM`, `DREAMFORGE_STEAM_APPID` ([data-setup.md](data-setup.md#4-steam-presence)) | no |
 | HD folders | upscaled art, per game | no |
 
-`settings.json` is read with Newtonsoft.Json (Unity package `com.unity.nuget.newtonsoft-json`, NuGet in the test project), added when the first setting is needed.
+`settings.json` lives in Unity's `persistentDataPath`, the folder where a player looks for `data-path.txt` first ([data-setup.md](data-setup.md#5-player-builds)); in the editor too. `Runtime/Settings/EngineSettings.cs` reads and writes it with Newtonsoft.Json (Unity package `com.unity.nuget.newtonsoft-json`, NuGet in the test project) and has no Unity in it, so the tests run it. A missing or broken file, a missing value or one the engine doesn't know means the default, which is the original's behaviour; saving keeps everything else the file holds. The first section is `presentation`:
+
+```json
+{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12 } }
+```
+
+- `mouseLook`: `Original` (default) or `Look`, the switch the game list's settings row shows and writes.
+- `lookSensitivity`: degrees the view turns or tilts per pixel of mouse movement (default 0.12). There is no control for it; edit the file.
 
 ## Testing
 
