@@ -50,6 +50,8 @@ namespace DreamForge.Simulation
         public bool PointerShown = true;
         /// <summary>The motion counters of the captured mouse since they were last read (eng_mouse_get_motion): rows, columns.</summary>
         public int MotionRow, MotionCol;
+        /// <summary>Where the host's pointer was at its last event (the driver's position), to tell a move from a button change.</summary>
+        public int DriverRow = -1, DriverCol = -1;
         /// <summary>A held click on the movement panel; a held click on the view's border (1, or 3 + the zone) (g_move_panel_active, g_view_zone_active).</summary>
         public int MovePanelActive, ViewZoneActive;
         /// <summary>A right click near the bottom waiting for a second one (g_click_defer_*).</summary>
@@ -63,5 +65,11 @@ namespace DreamForge.Simulation
         /// <summary>The click ring (g_click_queue): clicks go in at <see cref="ClickHead"/> and are taken at <see cref="ClickTail"/>.</summary>
         public readonly ClickEvent[] ClickRing = new ClickEvent[ClickRingSize];
         public int ClickHead, ClickTail;
+
+        // from the presentation
+        /// <summary>The presentation's hit under the last click in the view: kind (1 figure, 2 fixture, 3 floor item, 0 none) and index.</summary>
+        public int SightKind, SightIndex = -1;
+        /// <summary>Mouse look's turn not taken over yet, in hundredths of a degree (the facing grows).</summary>
+        public int TurnHundredths;
     }
 }

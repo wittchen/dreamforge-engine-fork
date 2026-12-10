@@ -9,7 +9,7 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
-    public sealed class GameState
+    public sealed class GameState : IRunnerHooks
     {
         public const int QuestFlagCount = 256, PartySize = 4;
         /// <summary>The story event every load schedules (save_read).</summary>
@@ -178,6 +178,42 @@ namespace DreamForge.Simulation
                 if (data != null) Levels[level] = here = new LevelState(level, data);
             }
             Here = here;
+        }
+
+        // The runner's hooks: the raw clock and input go into the state as the original's interrupt handlers put them.
+        void IRunnerHooks.Tick() => Simulation.Ticks.Tick(this);
+        uint IRunnerHooks.Ticks => Clock.Ticks;
+        uint IRunnerHooks.StartWait(int ticks) => Simulation.Ticks.WaitDeadline(this, ticks);
+        bool IRunnerHooks.KeyPending() => Keyboard.Pending(this);
+        int IRunnerHooks.TakeKey() => Keyboard.NextEvent(this, true);
+        int IRunnerHooks.MouseButtons => Input.Buttons;
+
+        void IRunnerHooks.Input(InputEvent e)
+        {
+            switch (e.Kind)
+            {
+                case InputKind.KeyDown:
+                    Keyboard.OnKey(this, e.Code & 0x7f);
+                    break;
+                case InputKind.KeyUp:
+                    Keyboard.OnKey(this, (e.Code & 0x7f) | 0x80);
+                    break;
+                case InputKind.Pointer:
+                    Mouse.OnPointer(this, e.Code, e.X, e.Y);
+                    break;
+                case InputKind.Motion:
+                    Input.MotionCol += e.X;
+                    Input.MotionRow += e.Y;
+                    break;
+                case InputKind.SightHit:
+                    Input.SightKind = e.Code;
+                    Input.SightIndex = e.X;
+                    break;
+                case InputKind.Turn:
+                    Input.TurnHundredths += e.Code;
+                    break;
+                // Key, Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
+            }
         }
 
         /// <summary>

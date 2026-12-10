@@ -7,6 +7,29 @@ using DreamForge.Core;
 namespace DreamForge.Simulation
 {
     /// <summary>
+    /// The game state the runner drives (docs/architecture.md, "Simulation"): the raw clock, the raw input, and the
+    /// keyboard and mouse as clock_wait_ticks reads them. With hooks the runner hands every input event to the state,
+    /// lets the ticks pass one by one and ends waits as the original does.
+    /// </summary>
+    public interface IRunnerHooks
+    {
+        /// <summary>One raw tick: the counter goes up and the tick hook runs (the timer interrupt).</summary>
+        void Tick();
+        /// <summary>The raw tick counter.</summary>
+        uint Ticks { get; }
+        /// <summary>One raw input event, as the keyboard or mouse handler would have seen it.</summary>
+        void Input(InputEvent e);
+        /// <summary>A wait of <paramref name="ticks"/> starts: the tick it ends at (from the frame mark if there is one).</summary>
+        uint StartWait(int ticks);
+        /// <summary>Whether a key is pending (pf_key_pending).</summary>
+        bool KeyPending();
+        /// <summary>Takes the pending key and returns its code (eng_next_event with ENG_EVENT_WAIT).</summary>
+        int TakeKey();
+        /// <summary>The buttons the mouse driver reports now (pf_mouse_read_status).</summary>
+        int MouseButtons { get; }
+    }
+
+    /// <summary>
     /// Runs a sequence of <see cref="Request"/>s on a stack of iterators: a <see cref="RequestKind.Call"/> pushes the
     /// sub-sequence, its end resumes the caller. The host calls <see cref="Advance"/> with the ticks that have passed and
     /// the raw input since the last call. No threads; the same calls give the same results.
@@ -15,6 +38,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>What a WaitInput returns for a mouse button: this plus the button bits (the original's 0x1f8).</summary>
         public const int MouseResultBase = 0x1f8;
+        /// <summary>What a WaitInput with <see cref="InputMask.ReturnAtOnce"/> returns when no key or button ended it.</summary>
+        public const int ReturnAtOnceResult = 0x1f0;
 
         readonly Stack<IEnumerator<Request>> stack = new Stack<IEnumerator<Request>>();
         Request pending;
@@ -22,10 +47,20 @@ namespace DreamForge.Simulation
         int mouseButtons;
         int heldButtons;
         bool waitingForRelease;
+        readonly IRunnerHooks hooks;
+        uint hookDeadline;
 
+        /// <summary>A runner without a game state: input events end waits directly and the clock is the runner's own.</summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "input that no pending request takes is dropped; the original keyboard keeps a pending key (the runner with a game state does)")]
         public SequenceRunner(IEnumerable<Request> sequence)
         {
             stack.Push((sequence ?? throw new ArgumentNullException(nameof(sequence))).GetEnumerator());
+        }
+
+        /// <summary>A runner on a game state: input goes to the state, the ticks pass one by one, waits read the state.</summary>
+        public SequenceRunner(IEnumerable<Request> sequence, IRunnerHooks hooks) : this(sequence)
+        {
+            this.hooks = hooks ?? throw new ArgumentNullException(nameof(hooks));
         }
 
         /// <summary>The tick counter: the sum of all ticks passed to <see cref="Advance"/>.</summary>
@@ -37,10 +72,10 @@ namespace DreamForge.Simulation
         /// Returns the request the sequence now waits on: the same instance as before while it still waits,
         /// <see cref="Request.Done"/> at the end.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "input that no pending request takes is dropped; the original keyboard keeps a pending key")]
         public Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input)
         {
             if (ticksElapsed < 0) throw new ArgumentOutOfRangeException(nameof(ticksElapsed));
+            if (hooks != null) return AdvanceOnState(ticksElapsed, input);
             Ticks += ticksElapsed;
             bool ended = pending == null;
             if (input != null)
@@ -93,6 +128,11 @@ namespace DreamForge.Simulation
                 return true;
             }
             if (CatchButtons()) return false;
+            if ((pending.Mask & InputMask.ReturnAtOnce) != 0)
+            {
+                Answer(ReturnAtOnceResult);
+                return true;
+            }
             if (e == null && Ticks >= deadline)
             {
                 Answer(0);
@@ -108,6 +148,96 @@ namespace DreamForge.Simulation
             heldButtons = mouseButtons;
             waitingForRelease = true;
             return true;
+        }
+
+        // With a game state: each input event goes to the state, then the pending request is polled; then the ticks
+        // pass one by one, the request polled after each.
+        Request AdvanceOnState(int ticksElapsed, IReadOnlyList<InputEvent> input)
+        {
+            if (pending == null) RunOnState();
+            if (input != null)
+                for (int i = 0; i < input.Count; i++)
+                {
+                    hooks.Input(input[i]);
+                    if (pending != null && EndsOnState(input[i])) RunOnState();
+                }
+            for (int t = 0; t < ticksElapsed; t++)
+            {
+                Ticks++;
+                hooks.Tick();
+                if (pending != null && EndsOnState(null)) RunOnState();
+            }
+            return pending ?? Request.Done;
+        }
+
+        // Runs the sequence to its next request and starts its wait; polls it once before the clock is looked at, as the
+        // original's do-while does, and runs on while that ends it.
+        void RunOnState()
+        {
+            do
+            {
+                Run();
+                if (pending == null) return;
+                hookDeadline = hooks.StartWait(pending.WaitTicks);
+            } while (EndsOnState(null));
+        }
+
+        bool EndsOnState(InputEvent? e)
+        {
+            switch (pending.Kind)
+            {
+                case RequestKind.Frame:
+                    return e == null && !(hooks.Ticks < hookDeadline);
+                case RequestKind.WaitInput:
+                    return PollWaitOnState(e);
+                case RequestKind.Ask:
+                    if (!(e is { Kind: InputKind.Answer } answer)) return false;
+                    Answer(answer.Code);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// One pass of clock_wait_ticks' loop on the game state: a pending key in the mask ends the wait with its code; a
+        /// mouse button in the mask is held until all buttons are released, then ends it with 0x1f8 + the buttons first
+        /// seen; with flag 4 it ends at once with 0x1f0; else the deadline ends it with 0 (compared unsigned).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/core/sys.c", "clock_wait_ticks")]
+        [OriginalBug("B096", "flag 4 (return at once) was cleared before the loop, so 0x1f0 was never returned",
+                     "flag 4 returns 0x1f0 when no key or button ended the wait (no caller passes it)", "src/engine/core/sys.c:123")]
+        bool PollWaitOnState(InputEvent? e)
+        {
+            if (waitingForRelease)
+            {
+                if (hooks.MouseButtons != 0) return false;
+                waitingForRelease = false;
+                Answer(MouseResultBase + heldButtons);
+                return true;
+            }
+            if ((pending.Mask & InputMask.Key) != 0 && hooks.KeyPending())
+            {
+                Answer(hooks.TakeKey());
+                return true;
+            }
+            if ((pending.Mask & InputMask.Mouse) != 0 && hooks.MouseButtons != 0)
+            {
+                heldButtons = hooks.MouseButtons;
+                waitingForRelease = true;
+                return false;
+            }
+            if ((pending.Mask & InputMask.ReturnAtOnce) != 0)
+            {
+                Answer(ReturnAtOnceResult);
+                return true;
+            }
+            if (e == null && !(hooks.Ticks < hookDeadline))
+            {
+                Answer(0);
+                return true;
+            }
+            return false;
         }
 
         void Answer(int value)

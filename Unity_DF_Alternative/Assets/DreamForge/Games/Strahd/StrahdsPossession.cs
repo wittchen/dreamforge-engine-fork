@@ -11,7 +11,8 @@ namespace DreamForge.Games
         static ClickArea Hand(int x, int member, int hand) => new ClickArea(new ScreenBox(x, 276, 16, 32), ScreenAction.Hand, member, hand);
         static ClickArea Caster(int x, int member) => new ClickArea(new ScreenBox(x, 276, 15, 32), ScreenAction.Caster, member);
         static ClickArea Portrait(int x, int member) => new ClickArea(new ScreenBox(x, 312, 48, 80), ScreenAction.Portrait, member);
-        static MoveZone Zone(int x0, int y0, int x1, int y1, Move m) => new MoveZone(new ScreenBox(x0, y0, x1 - x0 + 1, y1 - y0 + 1), m);
+        static MoveZone Zone(int x0, int y0, int x1, int y1, Move m, int intent, int sense) =>
+            new MoveZone(new ScreenBox(x0, y0, x1 - x0 + 1, y1 - y0 + 1), m, intent, sense);
 
         /// <summary>
         /// The play screen's controls, from revenloft-re (which writes them as row, column; here x = column, y = row,
@@ -39,20 +40,20 @@ namespace DreamForge.Games
             },
             PanelZones = new[]
             {
-                Zone(149, 292, 171, 324, Move.Forward),   // double arrow: forward, starting faster in the original
-                Zone(126, 309, 148, 341, Move.TurnLeft),
-                Zone(172, 309, 194, 341, Move.TurnRight),
-                Zone(149, 325, 171, 357, Move.Forward),
-                Zone(126, 342, 148, 373, Move.StrafeLeft),
-                Zone(172, 342, 194, 373, Move.StrafeRight),
-                Zone(149, 358, 171, 389, Move.Back),
+                Zone(149, 292, 171, 324, Move.Forward, 3, -1),   // double arrow: forward, starting faster in the original
+                Zone(126, 309, 148, 341, Move.TurnLeft, 1, -1),
+                Zone(172, 309, 194, 341, Move.TurnRight, 1, 1),
+                Zone(149, 325, 171, 357, Move.Forward, 0, -1),
+                Zone(126, 342, 148, 373, Move.StrafeLeft, 2, -1),
+                Zone(172, 342, 194, 373, Move.StrafeRight, 2, 1),
+                Zone(149, 358, 171, 389, Move.Back, 0, 1),
             },
             // thirds of the view; the left column starts at 17 because a held pointer may slide over the frame
             ViewZones = new[]
             {
-                Zone(17, 4, 116, 88, Move.ForwardTurnLeft), Zone(117, 4, 202, 88, Move.Forward), Zone(203, 4, 287, 88, Move.ForwardTurnRight),
-                Zone(17, 88, 116, 174, Move.TurnLeft), Zone(203, 88, 287, 174, Move.TurnRight),
-                Zone(17, 175, 116, 259, Move.StrafeLeft), Zone(117, 175, 202, 259, Move.Back), Zone(203, 175, 287, 259, Move.StrafeRight),
+                Zone(17, 4, 116, 88, Move.ForwardTurnLeft, 4, -1), Zone(117, 4, 202, 88, Move.Forward, 0, -1), Zone(203, 4, 287, 88, Move.ForwardTurnRight, 4, 1),
+                Zone(17, 88, 116, 174, Move.TurnLeft, 1, -1), Zone(203, 88, 287, 174, Move.TurnRight, 1, 1),
+                Zone(17, 175, 116, 259, Move.StrafeLeft, 2, -1), Zone(117, 175, 202, 259, Move.Back, 0, 1), Zone(203, 175, 287, 259, Move.StrafeRight, 2, 1),
             },
             MenuEdgeRow = 0,
             UseCursor = 1,

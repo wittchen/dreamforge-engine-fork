@@ -31,7 +31,13 @@ namespace DreamForge.Simulation
     {
         public readonly ScreenBox Box;
         public readonly Move Move;
-        public MoveZone(ScreenBox box, Move move) { Box = box; Move = move; }
+        /// <summary>
+        /// The movement intent a held button here sets, as the original's tables give it: the axis (0 forward/back,
+        /// 1 turn, 2 strafe, 3 forward from the panel's double arrow, 4 forward while turning) and its sense (-1, 1).
+        /// </summary>
+        public readonly int Intent, Sense;
+        public MoveZone(ScreenBox box, Move move) { Box = box; Move = move; Intent = 0; Sense = 0; }
+        public MoveZone(ScreenBox box, Move move, int intent, int sense) { Box = box; Move = move; Intent = intent; Sense = sense; }
     }
 
     public sealed class PlayScreenControls
