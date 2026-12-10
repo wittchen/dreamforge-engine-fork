@@ -283,7 +283,8 @@ namespace DreamForge.World
         [Tooltip("Vertical field of view in degrees, used only when Original Projection is off. NOT FROM DATA.")]
         [SerializeField, Range(30f, 100f)] float verticalFov = 60f;
         [Tooltip("On: the original's projection over the 3D view whatever its shape on screen: from SINTAB where the " +
-                 "profile says so (S), else View Angle across and down (M, OBSERVED). Off: an ordinary camera with Vertical Fov.")]
+                 "profile says so (S), else View Angle across and down (M, OBSERVED). Off: an ordinary camera with Vertical Fov, " +
+                 "and floor and ceiling as flat 3D faces instead of the picture behind the view.")]
         [SerializeField] bool originalProjection = true;
         [Tooltip("View angle across and down the 3D view, in degrees (Original Projection), for a game whose profile has " +
                  "no view from SINTAB (M). OBSERVED: about 82. S takes its angles from SINTAB.")]
@@ -393,7 +394,7 @@ namespace DreamForge.World
         FirstPersonController player;
         Camera topDown;
         float builtCell, builtRow;
-        bool builtTint, builtTextured;
+        bool builtTint, builtTextured, builtProjection;
 
         /// <summary>For diagnostics (FacePixelCheck): the level and how it was built.</summary>
         public Level ParsedLevel => parsedLevel;
@@ -698,7 +699,7 @@ namespace DreamForge.World
                 ConfigurePlayer();
             ApplyProjection();
             if (!Mathf.Approximately(cellSize, builtCell) || !Mathf.Approximately(rowHeight, builtRow) ||
-                tintVanishingWalls != builtTint || textured != builtTextured)
+                tintVanishingWalls != builtTint || textured != builtTextured || originalProjection != builtProjection)
                 Rebuild();
             if (wallsChanged) RebuildWalls();
 
@@ -900,7 +901,8 @@ namespace DreamForge.World
                 FloorColour = PaletteColour(parsedLevel.Header.FloorColour),
                 CeilingColour = PaletteColour(parsedLevel.Header.CeilingColour),
             };
-            backdropOn = BackdropAvailable() && BackdropTiles(parsedLevel.Header);
+            // The picture behind fits only the original projection; without it floor and ceiling are 3D faces.
+            backdropOn = originalProjection && BackdropAvailable() && BackdropTiles(parsedLevel.Header);
             backdropChanged = true;
             settings.CeilingBehind = backdropOn && !LevelTextures.HasSky(parsedLevel.Header);
             meshes = LevelGeometryBuilder.Build(parsedLevel, settings, textured ? levelTextures : null, doorCells);
@@ -908,6 +910,7 @@ namespace DreamForge.World
             builtRow = rowHeight;
             builtTint = tintVanishingWalls;
             builtTextured = textured;
+            builtProjection = originalProjection;
 
             root = new GameObject($"Level {currentLevel} (generated)");
             root.transform.SetParent(transform, false);
