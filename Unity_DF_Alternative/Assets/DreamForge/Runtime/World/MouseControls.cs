@@ -365,10 +365,8 @@ namespace DreamForge.World
 
             var mouse = Mouse.current;
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
-            // The view from above (Tab) has the mouse: asked of the eye, since closing the menu or the sheet there turns
-            // the player's input on again.
-            bool viewFromAbove = player.Eye != null && !player.Eye.enabled;
-            bool clickReaches = pointer.Update(mouseLook && mouse != null, Busy || viewFromAbove || !player.InputEnabled,
+            // The menu, the sheet and the view from above (Tab) have the mouse: the player's input is off while they show.
+            bool clickReaches = pointer.Update(mouseLook && mouse != null, Busy || !player.InputEnabled,
                                                kb != null && kb.leftAltKey.isPressed, kb != null && kb.escapeKey.wasPressedThisFrame, clicked);
             player.MouseLook = mouseLook;
             player.PointerLocked = pointer.Locked;

@@ -1584,8 +1584,7 @@ namespace DreamForge.World
         void SetTopDown(bool on)
         {
             topDown.enabled = on;
-            player.Eye.enabled = !on;
-            player.InputEnabled = !on;
+            player.Eye.enabled = !on;   // and with the eye the player's input (FirstPersonController.InputEnabled)
             if (on) PlaceTopDownCamera();   // refit to the current window aspect
         }
 

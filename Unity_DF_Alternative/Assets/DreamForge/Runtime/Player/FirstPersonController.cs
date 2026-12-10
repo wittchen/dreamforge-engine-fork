@@ -53,8 +53,13 @@ namespace DreamForge.Player
         public void TurnBy(float degrees) => transform.Rotate(0, degrees, 0, Space.World);
 
         public Camera Eye { get; private set; }
-        /// <summary>When false, input is ignored (for example while the top-down camera is showing).</summary>
-        public bool InputEnabled { get; set; } = true;
+        /// <summary>
+        /// When false, input is ignored (for example while the menu or the character sheet is open). Also false while
+        /// the eye is off, that is while the view from above (Tab) shows, whatever was set: closing the menu or the
+        /// sheet there sets it true, and the keys would move the party under the map.
+        /// </summary>
+        public bool InputEnabled { get => inputEnabled && (Eye == null || Eye.enabled); set => inputEnabled = value; }
+        bool inputEnabled = true;
         /// <summary>The controller touched a collider during a move (walls, doors, floor).</summary>
         public event System.Action<ControllerColliderHit> Hit;
         /// <summary>After every move, keyboard-driven or from <see cref="Move"/>.</summary>
