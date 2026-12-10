@@ -69,6 +69,27 @@ namespace DreamForge.Tests
             Assert.That(result.Message, Is.EqualTo("LEVELS.DAT has 31 levels, 32 expected"));
         }
 
+        /// <summary>
+        /// A game whose profile names a file of sky pictures (S: RES8) warns when it is missing and stays startable; a
+        /// game without one (M, P) is not checked for it.
+        /// </summary>
+        [Test]
+        public void MissingSkyPicturesAreAWarningAndStartable()
+        {
+            Files(GameCheck.RequiredFiles);
+            var result = GameCheck.Check(Map(), Key, 32, Count32, skyPictures: "RES8");
+            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Warning));
+            Assert.That(result.CanStart, Is.True);
+            Assert.That(result.Message, Is.EqualTo("RES8 not found: the sky has no clouds, sun, moon or mountains"));
+            Assert.That(GameCheck.Check(Map(), Key, 32, Count32).Readiness, Is.EqualTo(GameReadiness.Ready), "no sky file named");
+            Assert.That(GameCheck.Check(Map(), Key, 32, path => 31, skyPictures: "RES8").Message,
+                        Is.EqualTo("LEVELS.DAT has 31 levels, 32 expected; RES8 not found: the sky has no clouds, sun, moon or mountains"),
+                        "both warnings");
+
+            Files("res8");   // any case counts
+            Assert.That(GameCheck.Check(Map(), Key, 32, Count32, skyPictures: "RES8").Readiness, Is.EqualTo(GameReadiness.Ready));
+        }
+
         [Test]
         public void UnreadableLevelsFileIsMissing()
         {

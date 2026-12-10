@@ -45,10 +45,12 @@ namespace DreamForge.Simulation
         /// <see cref="RequiredFiles"/> found in them ignoring case, and the number of levels in LEVELS.DAT, counted by
         /// <paramref name="countLevels"/> (the game: LevelsFile.Open(path).Count), against
         /// <paramref name="expectedLevels"/> (0: not checked). A different count is a warning; the game stays startable,
-        /// because other releases may differ. Never throws.
+        /// because other releases may differ. So is a missing <paramref name="skyPictures"/>, the file of the sky's
+        /// clouds, sun, moon and mountains (the profile's ViewLayout.SkyPictures; null: not checked): the sky is then
+        /// drawn without them. Never throws.
         /// </summary>
         public static GameCheckResult Check(Dictionary<string, string> map, string key, int expectedLevels, Func<string, int> countLevels,
-                                            string mapError = null)
+                                            string mapError = null, string skyPictures = null)
         {
             if (map == null) return Missing(mapError != null ? $"{DataPaths.FileName} can't be read" : $"no {DataPaths.FileName} found");
             var folders = DataPaths.GameFolders(map, key);
@@ -67,9 +69,17 @@ namespace DreamForge.Simulation
             int count;
             try { count = countLevels(levels); }
             catch (Exception e) { return Missing($"{LevelsFileName} can't be read: {e.GetType().Name}: {e.Message}"); }
-            if (expectedLevels > 0 && count != expectedLevels)
-                return new GameCheckResult(GameReadiness.Warning, $"{LevelsFileName} has {count} levels, {expectedLevels} expected");
-            return new GameCheckResult(GameReadiness.Ready, null);
+            var warnings = new List<string>();
+            if (expectedLevels > 0 && count != expectedLevels) warnings.Add($"{LevelsFileName} has {count} levels, {expectedLevels} expected");
+            if (skyPictures != null)
+            {
+                string sky = null, why = "not found";
+                try { sky = DataPaths.FindFile(folders, skyPictures); }
+                catch (Exception e) { why = $"can't be looked for ({e.GetType().Name}: {e.Message})"; }
+                if (sky == null) warnings.Add($"{skyPictures} {why}: the sky has no clouds, sun, moon or mountains");
+            }
+            return warnings.Count > 0 ? new GameCheckResult(GameReadiness.Warning, string.Join("; ", warnings))
+                                      : new GameCheckResult(GameReadiness.Ready, null);
         }
 
         static GameCheckResult Missing(string why) => new GameCheckResult(GameReadiness.Missing, why);

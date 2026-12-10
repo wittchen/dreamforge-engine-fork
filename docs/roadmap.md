@@ -74,7 +74,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Open:** the party's light and the scripted boost on levels with a sky; the hour stays as the save has it; the shade of sprites and decals.
 36. Game list (issue #2; see data-setup.md, sections 3 and 5):
     - **List:** a player build opens with a tile per game: the title picture from the game's own files, the title, Ready, a warning or why it can't start, and Play. `-game <key>` skips the list. Without `data-path.txt` the list says where it looked; **Open folder** opens the folder for it. A settings row sits under the tiles.
-    - **Check:** each game's line in `data-path.txt`, `LEVELS.DAT`, `COLORS` and `RES4`, and the level count (a different count is a warning).
+    - **Check:** each game's line in `data-path.txt`, `LEVELS.DAT`, `COLORS` and `RES4`, and the level count (a different count is a warning); S's sky pictures `RES8` (missing: a warning).
     - **Checked** without Unity: the check's outcomes on stand-in files, the list of profiles, and S's title picture (`RES0` 97, palette 12) read as 320 × 400 from the game's files (`dotnet/DreamForge.Tests`).
     - **Steam:** the Steam presence starts when the game starts (its scene has loaded), not with the list. The launch option on Linux leaves out `-game`, so Steam's Play button opens the list.
     - **Not yet:** title pictures of M (`RES0` 11, palette unknown) and P (entry unknown); a way back from a game to the list (one start of the program plays one game).
