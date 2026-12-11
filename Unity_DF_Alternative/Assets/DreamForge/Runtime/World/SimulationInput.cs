@@ -13,8 +13,8 @@ namespace DreamForge.World
     /// <summary>
     /// Unity's input as the simulation's raw events (docs/architecture.md, "Control flow"): the keys of
     /// <see cref="SimulationKeys.Table"/> going down and up (never repeats, so a held key stays held across frames), the
-    /// pointer in the play screen's pixels with its buttons, Unity's hit on a floor item under a click in the view, mouse
-    /// look's turn, and the engine's use and drop keys. The host collects nothing while the input is locked (menu,
+    /// pointer in the play screen's pixels with its buttons, Unity's hit on a floor item under a click in the view, the
+    /// captured mouse's motion while the game has captured it (Space), mouse look's turn, and the engine's use and drop keys. The host collects nothing while the input is locked (menu,
     /// character sheet, view from above); a key let go meanwhile goes up at the next collection.
     /// </summary>
     public sealed class SimulationInput
@@ -28,6 +28,7 @@ namespace DreamForge.World
         readonly List<InputEvent> events = new List<InputEvent>();
         Vector2Int pointer = new Vector2Int(-1, -1);
         int buttons = -1;
+        Vector2 capturedRest;
 
         public SimulationInput()
         {
@@ -54,10 +55,11 @@ namespace DreamForge.World
         /// <summary>
         /// This frame's events: keys up, then keys down; Unity's floor item hit (<paramref name="floorItem"/>, -1 for none)
         /// just before the pointer that presses the button; the pointer at <paramref name="at"/> (play screen pixels) with
-        /// <paramref name="newButtons"/> when either changed; the turn of <paramref name="lookYaw"/> degrees; the use key;
-        /// the drops of <paramref name="drops"/>.
+        /// <paramref name="newButtons"/> when either changed; the captured mouse's motion <paramref name="captured"/> (screen
+        /// pixels, y up) as the driver's counters, one per pixel, rows growing downwards; the turn of <paramref name="lookYaw"/>
+        /// degrees; the use key; the drops of <paramref name="drops"/>.
         /// </summary>
-        public List<InputEvent> Collect(Keyboard kb, Vector2Int at, int newButtons, int floorItem, float lookYaw, bool clockwise,
+        public List<InputEvent> Collect(Keyboard kb, Vector2Int at, int newButtons, int floorItem, Vector2 captured, float lookYaw, bool clockwise,
                                         bool use, List<int> drops)
         {
             events.Clear();
@@ -77,6 +79,13 @@ namespace DreamForge.World
                 events.Add(InputEvent.Pointer(newButtons, at.x, at.y));
                 pointer = at;
                 buttons = newButtons;
+            }
+            capturedRest += new Vector2(captured.x, -captured.y);
+            int cols = (int)capturedRest.x, rows = (int)capturedRest.y;
+            if (cols != 0 || rows != 0)
+            {
+                events.Add(InputEvent.Motion(cols, rows));
+                capturedRest -= new Vector2(cols, rows);
             }
             int hundredths = turn.Add(lookYaw, clockwise);
             if (hundredths != 0) events.Add(InputEvent.Turn(hundredths));

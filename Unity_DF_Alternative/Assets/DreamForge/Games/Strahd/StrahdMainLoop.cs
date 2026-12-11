@@ -106,7 +106,7 @@ namespace DreamForge.Games
                         break;
                 }
                 Keyboard.Drain(g);
-                if (g.PauseRequested != 0) Pause(g);
+                if (g.PauseRequested != 0) yield return Request.Call(Pause(g));
                 Keyboard.Drain(g);
                 Accelerate(g);
                 Keyboard.Drain(g);
@@ -133,7 +133,7 @@ namespace DreamForge.Games
                 MessageExpire(g);
                 GameClock.AdvanceTime(g);
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
-                RunTimedTriggers(g);
+                yield return Request.Call(RunTimedTriggers(g));
                 if (g.Input.MouseToggleRequest != 0 || Keyboard.TakeSpace(g) != 0)
                 {
                     Mouse.ToggleCapture(g);
@@ -223,15 +223,69 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Placeholder, "save_quick_load: not ported")]
         static void QuickLoad(GameState g) { }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "the time of day key (T): the message is not shown yet")]
-        static void ShowTimeOfDay(GameState g) { }
+        /// <summary>The key code of P, which ends the pause (the code the event reader gives for scan code 0x19).</summary>
+        public const int PauseKey = 0x50;
+        /// <summary>The pause's message (g_msg_game_paused) and the time of day's (g_fmt_time_of_day, the hour and the next).</summary>
+        public const string PausedMessage = "Game is paused...Press 'P' to continue";
+        public const string TimeOfDayFormat = "It is currently between {0}:00 and {1}:00 R.S.T.";
 
-        [NotOriginal(NotOriginalKind.Placeholder, "game_pause: the pause screen is not ported; the request is cleared as game_pause does at its end")]
-        static void Pause(GameState g)
+        /// <summary>The T key's case: the message line shows the hour of the time of day and the next one.</summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_main_loop")]
+        public static void ShowTimeOfDay(GameState g)
         {
+            int hour = g.Clock.TimeOfDay >> 16;
+            g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
+            MessageDraw(g);
+        }
+
+        /// <summary>
+        /// The pause: the world and the game clock stand and the message line says so; it waits until P, held when the
+        /// pause began, is let go and pressed again, takes that key, ends the message and goes on.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_pause")]
+        [NotOriginal(NotOriginalKind.Addition, "a P pressed and let go between two ticks also ends the pause (the request its press posts is read); " +
+                                               "the original reads the key without pause, the simulation once a tick")]
+        public static IEnumerable<Request> Pause(GameState g)
+        {
+            g.WorldActive = 0;
+            Ticks.Push(g, 0);
+            g.PostMessage(PausedMessage);
+            MessageDraw(g);
+            while (Keyboard.NextEvent(g, false) == PauseKey) yield return Request.Frame(1);
+            g.PauseRequested = 0;
+            while (Keyboard.NextEvent(g, false) != PauseKey && g.PauseRequested == 0) yield return Request.Frame(1);
+            if (Keyboard.NextEvent(g, false) == PauseKey) Keyboard.NextEvent(g, true);
+            g.MessageExpires = g.Clock.Ticks - 1;
+            MessageExpire(g);
+            Ticks.Pop(g);
+            g.WorldActive = 1;
             Keyboard.Drain(g);
             g.PauseRequested = 0;
         }
+
+        /// <summary>
+        /// When more than 0xB4 game clock ticks have passed since the mark, the timed scripts of the phase run: phase 4
+        /// runs scripts 0x2D to 0x31 and starts again at 0, phase 3 runs 0x2E to 0x31, down to phase 0 with 0x31 alone;
+        /// a later phase runs none. The phase goes on by one and the mark is the game clock.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "script_run_timed_triggers")]
+        [NotOriginal(NotOriginalKind.Addition, "without a current level no script runs; the original always has one")]
+        public static IEnumerable<Request> RunTimedTriggers(GameState g)
+        {
+            if (g.Clock.GameClock <= g.TimedScriptMark + 0xB4) yield break;
+            int phase = g.TimedScriptPhase;
+            if (phase == 4)
+            {
+                yield return Request.Call(TimedScript(g, 0x2D));
+                g.TimedScriptPhase = -1;
+            }
+            for (int script = 0x2E; script <= 0x31; script++)
+                if (phase >= 0x31 - script && phase <= 4) yield return Request.Call(TimedScript(g, script));     // the switch falls through
+            g.TimedScriptPhase++;
+            g.TimedScriptMark = g.Clock.GameClock;
+        }
+
+        static IEnumerable<Request> TimedScript(GameState g, int script) => g.Here != null ? TriggerScripts.Run(g, script) : Array.Empty<Request>();
 
         [NotOriginal(NotOriginalKind.Placeholder, "party_expire_hand_timers: not ported")]
         static void ExpireHandTimers(GameState g) { }
@@ -302,7 +356,5 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Placeholder, "hud_msg_expire: not ported")]
         static void MessageExpire(GameState g) { }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "script_run_timed_triggers: not ported")]
-        static void RunTimedTriggers(GameState g) { }
     }
 }

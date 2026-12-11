@@ -113,7 +113,8 @@ namespace DreamForge.World
             tickRest -= ticks;
             if (ticks > MaxTicksPerFrame) ticks = MaxTicksPerFrame;
             bool clockwise = loader.Profile.AnglesClockwise;
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, FloorItemHit, player.TakeLookTurn(), clockwise, useRequested, drops);
+            var captured = g.Input.PointerMode == 0 && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, FloorItemHit, captured, player.TakeLookTurn(), clockwise, useRequested, drops);
             useRequested = false;
             FloorItemHit = -1;
             var r = runner.Advance(ticks, events);

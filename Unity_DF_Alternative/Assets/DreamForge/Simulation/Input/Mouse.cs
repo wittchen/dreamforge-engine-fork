@@ -176,9 +176,29 @@ namespace DreamForge.Simulation
         // g_ui_screen values (include/codes.h UI_SCREEN_*).
         public const int ScreenView = 0, ScreenInventory = 1, ScreenAutomap = 4;
 
-        /// <summary>Switches between the pointer and the captured mouse (Space, or a request).</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "mouse_toggle_capture: the capture mode is not ported yet; the request is dropped")]
-        public static void ToggleCapture(GameState g) { }
+        /// <summary>
+        /// Switches between the pointer and the captured mouse (Space, or a request). Back to the pointer, it stands where it
+        /// was when the mouse was captured; capturing keeps that place. The motion counters start again.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_toggle_capture")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the driver's pointer is not put back (pf_mouse_set_pos): the host's pointer stays where it is and its next event " +
+                                                  "moves the game's pointer there; the pointer's hiding while it switches is the presentation's")]
+        public static void ToggleCapture(GameState g)
+        {
+            var s = g.Input;
+            s.PointerMode ^= 1;
+            if (s.PointerMode == 1)
+            {
+                s.PointerRow = s.SavedRow;
+                s.PointerCol = s.SavedCol;
+            }
+            else
+            {
+                s.SavedRow = s.PointerRow;
+                s.SavedCol = s.PointerCol;
+            }
+            GetMotion(g, out _, out _);
+        }
 
         /// <summary>
         /// Takes mouse look's turn over in whole degrees: the facing grows by the whole degrees of the pending hundredths,

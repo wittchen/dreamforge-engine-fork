@@ -30,7 +30,14 @@ namespace DreamForge.Tests.State
             foreach (int k in keys) g.Input.Held[g.Input.HeldCount++] = (byte)k;
         }
 
-        static string Motion(GameState g) => $"({g.Motion.Forward},{g.Motion.Turn},{g.Motion.Strafe})";
+        /// <summary>Steps the loop to its next frame wait; the calls it yields on the way are not run, as nothing runs them here.</summary>
+        static void NextFrame(IEnumerator<Request> frames)
+        {
+            do Assert.That(frames.MoveNext(), Is.True);
+            while (frames.Current.Kind != RequestKind.Frame);
+        }
+
+                static string Motion(GameState g) => $"({g.Motion.Forward},{g.Motion.Turn},{g.Motion.Strafe})";
         static string Velocity(GameState g) => "(" + string.Join(",", g.Motion.Velocity) + ")";
 
         [TestCase(0, 0x48, 0, "(-15,0,0)", "(-6,0,0,0,0,0)")]
@@ -56,7 +63,7 @@ namespace DreamForge.Tests.State
             if (held != 0) Hold(g, held);
             g.Input.Key = key;
             using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
-            Assert.That(frames.MoveNext(), Is.True);
+            NextFrame(frames);
             Assert.That((Motion(g), Velocity(g), g.Motion.IntentA), Is.EqualTo((motion, velocity, -1)), "first frame");
         }
 
@@ -66,11 +73,11 @@ namespace DreamForge.Tests.State
             var g = Driver(0);
             g.Input.Key = 0x48;
             using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
-            frames.MoveNext();
+            NextFrame(frames);
             g.Input.Key = 0;
-            frames.MoveNext();
+            NextFrame(frames);
             Assert.That((Motion(g), Velocity(g)), Is.EqualTo(("(-8,0,0)", "(-3,0,0,0,0,0)")), "second frame");
-            frames.MoveNext();
+            NextFrame(frames);
             Assert.That((Motion(g), Velocity(g)), Is.EqualTo(("(0,0,0)", "(0,0,0,0,0,0)")), "third frame");
         }
 
@@ -87,7 +94,7 @@ namespace DreamForge.Tests.State
             if (held != 0) Hold(g, held);
             g.Input.Key = key;
             using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
-            frames.MoveNext();
+            NextFrame(frames);
             Assert.That((Motion(g), Velocity(g)), Is.EqualTo((motion, velocity)));
         }
 
@@ -99,12 +106,12 @@ namespace DreamForge.Tests.State
             var g = Driver(0);
             g.Input.PointerMode = 0;
             using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
-            frames.MoveNext();     // the start of the loop reads the counters before the first frame
+            NextFrame(frames);     // the start of the loop reads the counters before the first frame
             short[] v = { 1, 8, 3, 5, 0, 0 };
             v.CopyTo(g.Motion.Velocity, 0);
             g.Input.MotionRow = rows;
             g.Input.MotionCol = cols;
-            frames.MoveNext();
+            NextFrame(frames);
             Assert.That((Motion(g), Velocity(g)), Is.EqualTo((motion, "(0,4,0,0,0,0)")));
         }
 
@@ -114,12 +121,12 @@ namespace DreamForge.Tests.State
             var g = Driver(0);
             g.ViewSpin = 1;
             using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
-            frames.MoveNext();
-            frames.MoveNext();
+            NextFrame(frames);
+            NextFrame(frames);
             Assert.That(g.Facing, Is.EqualTo(115), "15 degrees after the frame");
             g.StepMovement = true;
             g.Facing = 300;
-            frames.MoveNext();
+            NextFrame(frames);
             Assert.That(g.Facing, Is.EqualTo(30), "a quarter turn in step movement");
         }
 

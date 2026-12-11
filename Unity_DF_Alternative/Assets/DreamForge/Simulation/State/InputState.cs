@@ -45,6 +45,8 @@ namespace DreamForge.Simulation
         public int PointerMode = 1;
         /// <summary>A request to switch the pointer mode at the end of the frame (g_mouse_toggle_request).</summary>
         public int MouseToggleRequest;
+        /// <summary>Where the pointer was when the mouse was captured: row, column (g_mouse_saved_row, g_mouse_saved_col).</summary>
+        public int SavedRow, SavedCol;
         /// <summary>The buttons the mouse driver reports now (pf_mouse_read_status).</summary>
         public int Buttons;
         /// <summary>The position and buttons of the last mouse event (g_mouse_cb_row, _col, _buttons).</summary>
