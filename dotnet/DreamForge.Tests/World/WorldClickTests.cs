@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Clicks while playing, after revenloft-re tests/game/world/t_inter2.c (t_switch, t_wallfar, t_click) and t_inter.c
 // (interact_toggle_step_mode, door_play_sound), expected values from tests/expected/code2/inter2.txt and inter.txt. The
-// original's switch table scan (B139, B900) and its walks after the other button, a drop and a picture (B143) are
+// original's switch table scan (B139, B900), its walks after the other button, a drop and a picture and its shifted walk column (B143) are
 // fixed here; those cases check the fix. Sounds count from a world sound base of 300, as in the tests.
 using System.Collections.Generic;
 using System.Linq;
@@ -218,6 +218,19 @@ namespace DreamForge.Tests.World
             var g = World();
             Click(g, ViewRow, ViewCol, 1);
             Assert.That(Walked(g), Is.True, "click.view no wall (walk)");
+        }
+
+        /// <summary>
+        /// The walk's first tick takes the click's own column: the original passes it on less 0x20, so a click at the
+        /// view's left edge (column 32 to 48) did not walk and one at 203 to 234 went straight on instead of turning right (B143).
+        /// </summary>
+        [TestCase(40, 4, -1)]
+        [TestCase(220, 4, 1)]
+        public void AViewWalkTakesTheClicksColumn(int column, int intent, int sense)
+        {
+            var g = World();
+            Click(g, 50, column, 1);
+            Assert.That((g.Motion.IntentA, g.Motion.IntentB), Is.EqualTo((intent, sense)), "forward while turning, to the click's side");
         }
 
         [Test]

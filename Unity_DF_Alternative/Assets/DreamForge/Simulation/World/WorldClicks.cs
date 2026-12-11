@@ -82,12 +82,11 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
         [OriginalBug("B143", "the other button and the drop still walked the party, to the click's row and column unchanged; a picture walked after it; " +
-                             "a far wall without a texture row left the row uninitialised",
-                     "no walk after the other button, a drop or a picture; a far wall without a row gives row -1 as a near wall does",
+                             "a far wall without a texture row left the row uninitialised; after the sprite / wall path the walk's first tick took " +
+                             "the click's column less 0x20 (the next ticks read the pointer unshifted)",
+                     "no walk after the other button, a drop or a picture; a far wall without a row gives row -1 as a near wall does; " +
+                     "the walk's first tick takes the click's own column",
                      "src/game/world/interact.c:974-1004")]
-        [OriginalBugKept("B143", "session 3, 11.12.2026, until Thomas decides: as the original; after the sprite / wall path the walk's first tick takes " +
-                                 "the click's column less 0x20 (the next ticks read the pointer unshifted)",
-                         "src/game/world/interact.c:981, 999-1002")]
         [NotOriginal(NotOriginalKind.Placeholder, "party_select_next_hand comes with items; the members' hands, spell panels and portraits and the " +
                                                   "spell panels are the presentation's (click cases 1 to 18 as events)")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
@@ -152,7 +151,7 @@ namespace DreamForge.Simulation
                 if (walk)
                 {
                     MovePanel.BeginViewClick(g);
-                    MovePanel.ClickMove(g, x, y);
+                    MovePanel.ClickMove(g, x, y + ViewColumn0);   // y was moved into the view for the sprites and walls (B143)
                 }
                 yield break;
             }
