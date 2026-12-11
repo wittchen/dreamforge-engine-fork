@@ -23,6 +23,7 @@ namespace DreamForge.World
         public static int EyeOnlyLayer => LayerMask.NameToLayer(EyeOnlyLayerName);
 
         readonly GameObject quad, beyondQuad;
+        readonly Mesh quadMesh, beyondMesh;
         readonly Material material, beyondMaterial;
         readonly Texture2D texture, beyondTexture;
         readonly Color32[] pixels = new Color32[ViewBackdrop.Size * ViewBackdrop.Size];
@@ -49,7 +50,7 @@ namespace DreamForge.World
             material.SetFloat("_AlphaClip", 1f);
             material.SetFloat("_ZWrite", 0f);
             material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Background;
-            quad = Quad("View backdrop", eye.transform, material);
+            quad = Quad("View backdrop", eye.transform, material, out quadMesh);
 
             // The rows beyond the window on a quad of their own, drawn before the window's (one queue earlier), which then
             // covers it. Its texture has the window's rows too, so a screen row at the seam that the window's quad leaves
@@ -60,17 +61,17 @@ namespace DreamForge.World
             };
             beyondMaterial = new Material(material) { name = "View backdrop beyond", hideFlags = HideFlags.DontSave, mainTexture = beyondTexture };
             beyondMaterial.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Background - 1;
-            beyondQuad = Quad("View backdrop beyond", quad.transform, beyondMaterial);
+            beyondQuad = Quad("View backdrop beyond", quad.transform, beyondMaterial, out beyondMesh);
             beyondQuad.transform.localScale = new Vector3(1f, (float)BeyondRows / ViewBackdrop.Size, 1f);
             beyondQuad.SetActive(false);
         }
 
         /// <summary>A unit quad facing the eye, child of <paramref name="parent"/>, on the eye's own layer.</summary>
-        static GameObject Quad(string name, Transform parent, Material m)
+        static GameObject Quad(string name, Transform parent, Material m, out Mesh mesh)
         {
             var go = new GameObject(name) { layer = EyeOnlyLayer };
             go.transform.SetParent(parent, false);
-            var mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave };
+            mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave };
             mesh.vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(0.5f, 0.5f), new Vector3(-0.5f, 0.5f) };
             mesh.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
             mesh.colors = new[] { Color.white, Color.white, Color.white, Color.white };
@@ -173,11 +174,15 @@ namespace DreamForge.World
 
         public void SetVisible(bool on) { if (quad.activeSelf != on) quad.SetActive(on); }
 
+        /// <summary>
+        /// Frees the quads, their meshes, materials and textures. When the play mode ends, the scene may have destroyed the
+        /// quads with the eye camera already (they are its children); the meshes are held here, so they are freed either way.
+        /// </summary>
         public void Destroy()
         {
-            UnityEngine.Object.Destroy(beyondQuad.GetComponent<MeshFilter>().sharedMesh);
-            UnityEngine.Object.Destroy(quad.GetComponent<MeshFilter>().sharedMesh);
-            UnityEngine.Object.Destroy(quad);   // and the second quad, its child
+            UnityEngine.Object.Destroy(beyondMesh);
+            UnityEngine.Object.Destroy(quadMesh);
+            if (quad != null) UnityEngine.Object.Destroy(quad);   // and the second quad, its child
             UnityEngine.Object.Destroy(material);
             UnityEngine.Object.Destroy(beyondMaterial);
             UnityEngine.Object.Destroy(texture);
