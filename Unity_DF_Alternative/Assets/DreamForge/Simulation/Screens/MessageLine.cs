@@ -21,7 +21,7 @@ namespace DreamForge.Simulation
         /// original copies to the shown page is drawn: a longer text is cut at column 287.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_msg_draw")]
-        [NotOriginal(NotOriginalKind.Inferred, "text past column 287 is cut: the original draws it on the drawing page only, outside the region it copies, " +
+        [NotOriginal(NotOriginalKind.Addition, "text past column 287 is cut: the original draws it on the drawing page only, outside the region it copies, " +
                                                "so it shows on every other frame until the screen is redrawn")]
         public static void Draw(GameState g)
         {
@@ -53,15 +53,16 @@ namespace DreamForge.Simulation
         }
 
         // The saved strip drawn back: the play screen shows again in its 11 rows. The 12th row (273) keeps what was drawn
-        // there, as in the original; while it holds nothing the layer starts afresh, so its list of drawing calls stays short.
+        // there, as in the original; the layer starts afresh with that row's pixels put back, so its list of drawing calls
+        // stays short.
         static void Restore(GameState g)
         {
             var c = g.Screen.Message;
             int last = (Row + SavedRows) * c.Width;
-            bool lastRowEmpty = true;
-            for (int col = Col; col < Col + Cols && lastRowEmpty; col++) lastRowEmpty = c.Px[last + col] == IndexedCanvas.Clear;
-            if (lastRowEmpty) c.Fill(IndexedCanvas.Clear);
-            else c.Erase(Col, Row, Cols, SavedRows);
+            var kept = new short[Cols];
+            System.Array.Copy(c.Px, last + Col, kept, 0, Cols);
+            c.Fill(IndexedCanvas.Clear);
+            System.Array.Copy(kept, 0, c.Px, last + Col, Cols);
         }
     }
 }

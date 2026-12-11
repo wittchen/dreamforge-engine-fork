@@ -212,13 +212,13 @@ namespace DreamForge.Simulation
         /// <summary>
         /// What the pointer is over in the 3D view, for its picture: the presentation's hit (<paramref name="kind"/>,
         /// <paramref name="index"/>) after the game's rules: 2 something to click or talk to, 1 a hostile figure, 0 nothing
-        /// (also while a picture or another screen covers the view).
+        /// (also while a screen other than the view is up, such as a picture; a spoken sentence or a placard is no screen).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original looks through its draw list (and skips hostile figures beyond 0x39 steps); Unity's hit stands in")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the original looks through its draw list (skipping hostile figures by a one-sided distance test, B101); Unity's hit stands in")]
         public static int PointerTarget(GameState g, int kind, int index)
         {
-            if (g.UiScreen != ScreenView || g.Screen.PageOpen || g.Story == null) return 0;
+            if (g.UiScreen != ScreenView || g.Story == null) return 0;
             return kind == SightFigure || kind == SightFixture ? g.Story.PointerTarget(kind, index) : 0;
         }
 

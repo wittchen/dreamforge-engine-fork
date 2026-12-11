@@ -91,7 +91,7 @@ namespace DreamForge.Games
         /// party is at the castle gate (cell 0xd, 0x23 of level 0x11, facing 180).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_mirror_flight")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the pictures are the scene's overlay, drawn with the screens (the view overlay mode 2 with them)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the view overlay mode 2 (view_redraw_screen draws view picture 0x14 and the view frame) comes with the screen redraw")]
         public static IEnumerable<Request> FlyToGate(GameState g)
         {
             g.PartyX = g.Motion.PreviousX;

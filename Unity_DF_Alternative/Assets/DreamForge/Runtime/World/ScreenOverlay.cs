@@ -16,7 +16,12 @@ namespace DreamForge.World
     public sealed class ScreenOverlay : MonoBehaviour
     {
         /// <summary>The layers to show (set by SimulationHost with each new game); null shows nothing.</summary>
-        public ScreenLayers Layers { get; set; }
+        public ScreenLayers Layers
+        {
+            get => layers;
+            set { layers = value; version = -1; }   // a new game's layers count their versions from 0 again
+        }
+        ScreenLayers layers;
         /// <summary>The palette set they are drawn in (the state's current one).</summary>
         public int PaletteSet { get; set; }
 
@@ -68,7 +73,7 @@ namespace DreamForge.World
             if (Layers == null || frame == null || !frame.Showing || message == null) return;
             GUI.depth = -5;   // over the play screen and the party panel, under the character sheet and the cursor
             var s = GameFrame.ScreenRect();
-            if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture fills the view's hole, the frame's edge stays free
+            if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture with the view frame's pieces over it
             GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
         }

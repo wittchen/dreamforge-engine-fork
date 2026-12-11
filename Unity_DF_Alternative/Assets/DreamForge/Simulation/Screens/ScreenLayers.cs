@@ -12,6 +12,8 @@ namespace DreamForge.Simulation
         public readonly IndexedCanvas View = new IndexedCanvas(Width, Height);
         /// <summary>The view picture standing in <see cref="View"/>, -1 for none.</summary>
         public int ShownViewPicture = -1;
+        /// <summary>The palette set the view frame's pieces over it were drawn in.</summary>
+        public int ShownViewSet = -1;
         /// <summary>The message line (hud_msg_draw); stays until it is restored.</summary>
         public readonly IndexedCanvas Message = new IndexedCanvas(Width, Height);
         /// <summary>The page shown while a screen waits for a click; empty when none is open.</summary>

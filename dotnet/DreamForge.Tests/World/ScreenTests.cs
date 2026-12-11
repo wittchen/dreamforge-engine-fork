@@ -262,8 +262,10 @@ namespace DreamForge.Tests.World
             var g = WithArt();
             g.ViewOverlay = 5;
             g.Scene.Capture(g);
-            var draw = g.Screen.View.Ops.Single(o => o.What == IndexedCanvas.Op.Kind.Draw);
-            Assert.That((draw.Picture.Res, draw.Picture.Entry, draw.X, draw.Y), Is.EqualTo(("RES9", g.Art.ViewPictureBase + 5, 0x20, 4)));
+            var draws = g.Screen.View.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw).ToList();
+            Assert.That((draws[0].Picture.Res, draws[0].Picture.Entry, draws[0].X, draws[0].Y), Is.EqualTo(("RES9", g.Art.ViewPictureBase + 5, 0x20, 4)));
+            Assert.That(draws.Skip(1).Select(o => (o.Picture.Res, o.X, o.Y)),
+                        Is.EqualTo(Strahd.Screen.ViewPieces.Select(v => ("RES0", v.X, v.Y))), "the view frame's pieces over it (hud_draw_view_frame)");
             int version = g.Screen.Version;
             g.Scene.Capture(g);
             Assert.That(g.Screen.Version, Is.EqualTo(version), "the same picture is not drawn again");

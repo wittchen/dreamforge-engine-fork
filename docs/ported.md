@@ -288,7 +288,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.InputEvent.Use` | Addition | the engine's use key E; the original uses with the mouse only |
 | `DreamForge.Simulation.LevelEntry.Enter` | Placeholder | level_save_work keeps the level in memory instead of its work file; the music, the snap to the grid in step movement (mon_snap_to_grid), the portraits' redraw and party_check_all_down come with their ports; without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT (hit dice from the game's generator), not read from the save's work file |
 | `DreamForge.Simulation.LevelState.GroupFixture` | Addition | the original keeps one table for all levels (g_view_group_fixture, zero at start) and sets it only when a level is read from LEVELS.DAT, so on going back to a level the last read level's entries stand; here each level keeps its own, -1 for none |
-| `DreamForge.Simulation.MessageLine.Draw` | Inferred | text past column 287 is cut: the original draws it on the drawing page only, outside the region it copies, so it shows on every other frame until the screen is redrawn |
+| `DreamForge.Simulation.MessageLine.Draw` | Addition | text past column 287 is cut: the original draws it on the drawing page only, outside the region it copies, so it shows on every other frame until the screen is redrawn |
 | `DreamForge.Simulation.Mouse.ClickPush` | Addition | the presentation's hit under the press goes into the queued click and is cleared, so a later click never takes it; the original finds its sprite when it handles the click |
 | `DreamForge.Simulation.Mouse.EventMask` | Inferred | the mouse driver (INT 33h function 0Ch) computes the mask; here it comes from the button change and the move |
 | `DreamForge.Simulation.Mouse.GetClamped` | Placeholder | the original also puts the driver's pointer back (pf_mouse_set_pos); the host's pointer is not, the next event is clamped again |
@@ -327,7 +327,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.WorldClicks.ClickLock` | Placeholder | the thieves' tools (the pick, with B081) come with items; the key: a held item fits when it is the key (the original also takes a container holding it, item_container_holds), and with nothing held a key in the shared inventory opens |
 | `DreamForge.Simulation.WorldClicks.Dispatch` | Placeholder | the inventory (inventory_panel_click) and the automap (automap_click) take no clicks yet; the cursor's saved rectangle is the presentation's |
 | `DreamForge.Simulation.WorldClicks.Flush` | Placeholder | the cursor's busy flag (g_cursor_busy) is the presentation's |
-| `DreamForge.Simulation.WorldClicks.PointerTarget` | Placeholder | the original looks through its draw list (and skips hostile figures beyond 0x39 steps); Unity's hit stands in |
+| `DreamForge.Simulation.WorldClicks.PointerTarget` | Placeholder | the original looks through its draw list (skipping hostile figures by a one-sided distance test, B101); Unity's hit stands in |
 | `DreamForge.Simulation.WorldClicks.Sprites` | Placeholder | the original picks sprites from its draw list (view_collect_*, view_sprite_screen_box): the front one whose box holds the click, skipping missiles and fixtures that take no clicks, with its errors (B141); until items or combat port it, Unity's hit stands in, so a sprite the game passes over does not give the click to one behind it |
 | `DreamForge.Simulation.WorldClicks.Sprites` | Placeholder | the item's +N (when it is identified, cursor_set_held_item) comes with items |
 | `DreamForge.Simulation.WorldClicks.ToggleStepMode` | Placeholder | mon_snap_to_grid: the figures are not centred on their cells; it comes with the figures' movement |
@@ -357,7 +357,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdMainLoop.UpdateAmbient` | Placeholder | snd_update_ambient: not ported |
 | `DreamForge.Games.StrahdMainLoop.WorldStepAndRender` | Placeholder | wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; the scene frame is captured where the original draws |
 | `DreamForge.Games.StrahdMainLoop.WorldStepAndRender` | Addition | without a level or view tables the cast is skipped; the original always has both |
-| `DreamForge.Games.StrahdMirrors.FlyToGate` | Placeholder | the pictures are the scene's overlay, drawn with the screens (the view overlay mode 2 with them) |
+| `DreamForge.Games.StrahdMirrors.FlyToGate` | Placeholder | the view overlay mode 2 (view_redraw_screen draws view picture 0x14 and the view frame) comes with the screen redraw |
 | `DreamForge.Games.StrahdMirrors.Kind` | Addition | a level without texture tables has no mirrors; every Strahd level has them |
 | `DreamForge.Games.StrahdMirrors.Touch` | Placeholder | the damage comes with combat (StrahdParty.Damage); the flash picture is the scene's overlay, drawn with the screens |
 | `DreamForge.Games.StrahdParty.CheckAllDown` | Placeholder | game_over_sequence comes with combat: a placard stands in for it and the game goes on |

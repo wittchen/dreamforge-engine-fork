@@ -166,12 +166,12 @@ namespace DreamForge.Launcher
             GUI.Label(new Rect(settings.x + 40, settings.y + 12, 600, 40), "Settings", Colour(small, Dim));
             DrawSettings(new Rect(settings.x + 40, settings.y + 60, settings.width - 80, 156));
 
-            if (GUI.Button(new Rect(Left, 1200, 300, 80), "Open folder", buttonOff)) OpenDataPathFolder();
+            if (GUI.Button(new Rect(Left, 1230, 300, 80), "Open folder", buttonOff)) OpenDataPathFolder();
             string help = dataPathError != null ? dataPathError + "\nHelp: docs/data-setup.md"
                         : noDataPath != null ? noDataPath + "\nPut data-path.txt there. Help: docs/data-setup.md"
                         : $"where {DataPaths.FileName} lives.  Help: docs/data-setup.md";
             bool warn = dataPathError != null || noDataPath != null;
-            GUI.Label(new Rect(Left + 340, 1200, ListWidth - 340, 110), help, Colour(small, warn ? WarningColour : Dim));
+            GUI.Label(new Rect(Left + 340, 1230, ListWidth - 340, 110), help, Colour(small, warn ? WarningColour : Dim));
             GUI.Label(new Rect(Left, 1320, ListWidth, 40), $"{GameProfile.GameOption} {GameProfile.Default.Key} on the command line skips this list", Colour(small, Dim));
 
             GUI.matrix = before;
