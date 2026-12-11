@@ -384,6 +384,9 @@ namespace DreamForge.Tests.World
             public bool StoryState(int argument, out bool closeObject) { closeObject = false; return false; }
             public IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript) { yield break; }
             public IEnumerable<Request> DispatchEvent() { yield break; }
+            public int PointerTarget(int kind, int index) => 0;
+            public IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled) { yield break; }
+            public IEnumerable<Request> ItemPickedUp(int type) { yield break; }
         }
 
         [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]

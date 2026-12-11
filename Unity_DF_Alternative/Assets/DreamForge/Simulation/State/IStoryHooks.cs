@@ -61,5 +61,25 @@ namespace DreamForge.Simulation
 
         /// <summary>Runs the pending story event (story_event_dispatch, src/game/story/events.c:95).</summary>
         IEnumerable<Request> DispatchEvent();
+
+        /// <summary>
+        /// What the pointer is over in the 3D view: figure (<paramref name="kind"/> 1) or fixture (2) number
+        /// <paramref name="index"/> of the current level. 2 = something to click or talk to, 1 = a hostile figure,
+        /// 0 = nothing (the rules after the hit of view_target_at_cursor, src/game/monster/kinds.c:79).
+        /// </summary>
+        int PointerTarget(int kind, int index);
+
+        /// <summary>
+        /// A click with buttons <paramref name="fl"/> on figure (<paramref name="kind"/> 1) or fixture (2) number
+        /// <paramref name="index"/>: <paramref name="handled"/> gets 1 when the game took the click (the rules after the
+        /// hit of interact_click_sprites for figures and fixtures, src/game/world/interact.c:865).
+        /// </summary>
+        IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled);
+
+        /// <summary>
+        /// Item type <paramref name="type"/> was picked up from the floor with a click: what the game starts with it (the
+        /// end of the floor item case of interact_click_sprites, src/game/world/interact.c:891-895).
+        /// </summary>
+        IEnumerable<Request> ItemPickedUp(int type);
     }
 }

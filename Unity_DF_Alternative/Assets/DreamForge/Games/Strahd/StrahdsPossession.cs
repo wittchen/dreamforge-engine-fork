@@ -171,6 +171,7 @@ namespace DreamForge.Games
             ThievesTools = 0x32,
             WrongKeyEvent = 0x3e,
             CaptionedPicture = 4,
+            PickUpMessage = "You pick up ",
             PictureCaption = 0x36f,
             SteppingOn = "Stepping Mode On",
             SteppingOff = "Stepping Mode Off",

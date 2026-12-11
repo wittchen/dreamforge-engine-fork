@@ -418,13 +418,15 @@ namespace DreamForge.World
 
         bool simPressHeld;   // a press that reached the game is held
         int simViewZone = -1;   // the view zone under a held press, for the cursor
+        int simTarget;          // what the pointer is over in the view (WorldClicks.PointerTarget), for the cursor
 
         /// <summary>
         /// With the simulation (S): the pointer goes to the game in the play screen's pixels (320 x 400, held at its
         /// edges as the original's mouse is), with the buttons of a press that reached the game. In the 3D view the
         /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
-        /// there sends Unity's hit on a floor item first. The game's own rules then walk, use, open the menu (top row)
-        /// and switch step mode. Without the frame the engine's menu button stands in for the top row.
+        /// there sends Unity's hit on a figure, fixture or floor item first, and what the pointer is over picks its
+        /// shape. The game's own rules then walk, use, open the menu (top row) and switch step mode. Without the frame
+        /// the engine's menu button stands in for the top row.
         /// </summary>
         void SimulationPointer(SimulationHost host, FirstPersonController player, Mouse mouse, Vector2 p, bool clickReaches)
         {
@@ -447,7 +449,14 @@ namespace DreamForge.World
             }
             host.Pointer = s;
             host.Buttons = buttons;
-            if (pressed && buttons != 0 && inView) host.FloorItemHit = loader.FloorItemAt(RayAt(p));
+            int sightKind = 0, sightIndex = -1;
+            if (inView) sightIndex = loader.SightAt(RayAt(p), out sightKind);
+            if (pressed && buttons != 0 && inView)
+            {
+                host.SightKind = sightKind;
+                host.SightIndex = sightIndex;
+            }
+            simTarget = host.State != null ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
             simViewZone = buttons != 0 && inView ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
 
@@ -642,7 +651,10 @@ namespace DreamForge.World
         public int CursorFor(Vector2 p)
         {
             if (Busy) return PointerCursor;
-            if (loader.Host != null) return simViewZone >= 0 ? 3 + simViewZone : PointerCursor;
+            // revenloft-re cursor_show: something to use or talk to shows shape 1, a hostile figure shape 2, a held view
+            // zone its arrow, else the pointer (the held item over the pointer comes with items)
+            if (loader.Host != null)
+                return simTarget == 2 ? 1 : simTarget == 1 ? 2 : simViewZone >= 0 ? 3 + simViewZone : PointerCursor;
             var c = Controls;
             if (c != null)
             {

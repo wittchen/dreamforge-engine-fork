@@ -96,5 +96,11 @@ namespace DreamForge.Games
         }
 
         public IEnumerable<Request> DispatchEvent() => StrahdStory.Dispatch(g);
+
+        public int PointerTarget(int kind, int index) => StrahdSprites.PointerTarget(g, kind, index);
+
+        public IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled) => StrahdSprites.SpriteClicked(g, kind, index, fl, handled);
+
+        public IEnumerable<Request> ItemPickedUp(int type) => StrahdSprites.ItemPickedUp(g, type);
     }
 }

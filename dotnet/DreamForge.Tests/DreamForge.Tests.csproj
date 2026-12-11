@@ -19,6 +19,8 @@
     <Compile Include="$(EngineSrc)Runtime/Settings/EngineSettings.cs" Link="Settings/EngineSettings.cs" />
     <!-- The key table and mouse look's turn for the simulation; the Unity half (SimulationInput) reads the keys. -->
     <Compile Include="$(EngineSrc)Runtime/World/SimulationKeys.cs" Link="World/SimulationKeys.cs" />
+    <!-- The switch "in-between frames": the camera's place between two scenes. -->
+    <Compile Include="$(EngineSrc)Runtime/World/SceneInBetween.cs" Link="World/SceneInBetween.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />

@@ -599,7 +599,7 @@ namespace DreamForge.World
 
         /// <summary>
         /// The state's figures (not those absent), fixtures and floor items as the sprite lists: positions from 16.16,
-        /// facing from bits 3-5 of the state word; each floor item keeps its number in the state's list.
+        /// facing from bits 3-5 of the state word; each keeps its number in the state's list, a fixture its frame.
         /// </summary>
         void FillFromState()
         {
@@ -610,17 +610,27 @@ namespace DreamForge.World
             simNpcs.Clear();
             for (int i = 0; i < here.FloorItems.Count; i++)
                 simItems.Add(new WorldItem { Type = here.FloorItems[i].Type, Position = At(here.FloorItems[i]), Index = i });
-            foreach (var o in here.Fixtures) simObjects.Add(new WorldObject { Type = o.Type, Position = At(o), Facing = (o.StateBits >> 3) & 7 });
-            foreach (var m in here.Monsters)
-                if (!m.Absent) simNpcs.Add(new WorldNpc { Type = m.Type, Position = At(m), Facing = (m.StateBits >> 3) & 7 });
+            for (int i = 0; i < here.Fixtures.Count; i++)
+            {
+                var o = here.Fixtures[i];
+                simObjects.Add(new WorldObject { Type = o.Type, Position = At(o), Facing = (o.StateBits >> 3) & 7, Index = i, Frame = o.Frame });
+            }
+            for (int i = 0; i < here.Monsters.Count; i++)
+            {
+                var m = here.Monsters[i];
+                if (!m.Absent) simNpcs.Add(new WorldNpc { Type = m.Type, Position = At(m), Facing = (m.StateBits >> 3) & 7, Index = i });
+            }
         }
 
         /// <summary>
-        /// With the simulation: the floor item whose sprite <paramref name="ray"/> meets first, before any wall, as its
-        /// number in the state's list; -1 for none. Unity's hit stands in for the original's picture hit test.
+        /// With the simulation: the figure, fixture or floor item whose sprite <paramref name="ray"/> meets first, before
+        /// any wall, as its number in the state's list and its <paramref name="kind"/> (WorldClicks.SightFigure,
+        /// SightFixture, SightFloorItem); -1 and 0 for none. Unity's hit stands in for the original's picture hit test
+        /// (interact_click_sprites, view_target_at_cursor), which looks through the draw list front to back.
         /// </summary>
-        public int FloorItemAt(Ray ray)
+        public int SightAt(Ray ray, out int kind)
         {
+            kind = 0;
             if (!Simulated || player == null) return -1;
             float wallDist = float.MaxValue;
             foreach (var h in Physics.RaycastAll(ray, 1000f).OrderBy(h => h.distance))
@@ -632,12 +642,18 @@ namespace DreamForge.World
             }
             float best = float.MaxValue;
             int index = -1;
-            foreach (var it in simItems)
+            int found = 0;   // a local function can't set an out parameter
+            void Try(GameObject sprite, int k, int i)
             {
-                if (it.Sprite == null || !SpriteHit(it.Sprite.transform, ray, out float d) || d > wallDist || d >= best) continue;
+                if (sprite == null || i < 0 || !SpriteHit(sprite.transform, ray, out float d) || d > wallDist || d >= best) return;
                 best = d;
-                index = it.Index;
+                index = i;
+                found = k;
             }
+            foreach (var n in simNpcs) Try(n.Sprite, WorldClicks.SightFigure, n.Index);
+            foreach (var o in simObjects) Try(o.Sprite, WorldClicks.SightFixture, o.Index);
+            foreach (var it in simItems) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
+            kind = found;
             return index;
         }
 
@@ -1016,6 +1032,18 @@ namespace DreamForge.World
         void StepSpriteAnimation()
         {
             if (animatedSprites.Count == 0) return;
+            if (Simulated && host.State != null)
+            {
+                // With the simulation its world step counts the frames (world_step); the sprites show the state's.
+                var here = host.State.Here;
+                foreach (var sv in animatedSprites)
+                {
+                    if (sv == null) continue;
+                    var list = sv.StateKind == WorldClicks.SightFigure ? here.Monsters : sv.StateKind == WorldClicks.SightFixture ? here.Fixtures : null;
+                    if (list != null && sv.StateIndex >= 0 && sv.StateIndex < list.Count) sv.ShowFrame(list[sv.StateIndex].Frame);
+                }
+                return;
+            }
             worldStepClock += Time.deltaTime;
             int steps = 0;
             while (worldStepClock >= SpriteFrames.WorldStepSeconds && steps < MaxWorldStepsPerFrame)
@@ -1336,6 +1364,9 @@ namespace DreamForge.World
                 var type = o.Type >= 0 && o.Type < init.ObjectTypes.Length ? init.ObjectTypes[o.Type] : null;
                 if (type == null) { missing.Add($"object {o.Type}"); continue; }
                 int frames = sl.Animate ? Math.Max(1, type.Frames) : 1;
+                // The original draws a fixture's state frame whatever its type's count (view_collect_fixtures): an
+                // open secret door, type 0x54 with one frame, shows frame 1.
+                frames = Math.Max(frames, o.Frame + 1);
                 bool twoLayer = sl.IsTwoLayer(o.Type);
                 int facing = Objects[facingFrom[i]].Facing;
                 var viewFrom = Objects[positionFrom[i]].Position;
@@ -1343,12 +1374,16 @@ namespace DreamForge.World
                                        frames, type.Views, facing, twoLayer, o.Position, viewFrom, 0);
                 if (sv == null) { missing.Add($"object {o.Type}"); continue; }
                 o.Sprite = sv.gameObject;
+                sv.FollowState(WorldClicks.SightFixture, o.Index);
+                sv.ShowFrame(o.Frame);
                 if (sl.Animate && frames > 1) { sv.AnimateObject(o.Type, type, sl); animatedSprites.Add(sv); }
                 if (twoLayer)
                 {
                     var upper = PlaceOriginal($"Object {o.Type} upper layer",
                                               (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p, upperLayer: true),
                                               frames, type.Views, facing, twoLayer, o.Position, viewFrom, lift);
+                    upper?.FollowState(WorldClicks.SightFixture, o.Index);
+                    upper?.ShowFrame(o.Frame);
                     if (upper != null && sl.Animate && frames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
                 }
                 // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
@@ -1372,6 +1407,7 @@ namespace DreamForge.World
                                            frames, type.Views, n.Facing, false, n.Position, n.Position, 0);
                     if (sv == null) { missing.Add($"npc {n.Type}"); continue; }
                     n.Sprite = sv.gameObject;
+                    sv.FollowState(WorldClicks.SightFigure, n.Index);
                     if (frames > 1) { sv.AnimateNpc(type); animatedSprites.Add(sv); }
                     // Radius 1 (bats, rats, crows) blocks nothing here, like an object's block size of 1 or less.
                     if (type.Radius > 1) AddBlocker($"NPC {n.Type}", n.Position, type.Radius / NpcRadiusUnit * cellSize);

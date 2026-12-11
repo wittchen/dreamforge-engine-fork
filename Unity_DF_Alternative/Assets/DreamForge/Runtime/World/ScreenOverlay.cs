@@ -6,8 +6,9 @@ using UnityEngine;
 namespace DreamForge.World
 {
     /// <summary>
-    /// Shows the screens the simulation draws itself (GameState.Screen, Simulation/Screens): the message line and, while
-    /// one is open, the page of a spoken sentence, a text, a picture or a placard, over the play screen in the same
+    /// Shows the screens the simulation draws itself (GameState.Screen, Simulation/Screens): the picture over the 3D view
+    /// (the mirror's flight), the message line and, while one is open, the page of a spoken sentence, a text, a picture or
+    /// a placard, over the play screen in the same
     /// rectangle as GameFrame. Each layer becomes a texture again only when the layers' version or the palette set
     /// changes. Only shows; the simulation decides what stands there and when it goes.
     /// </summary>
@@ -22,9 +23,9 @@ namespace DreamForge.World
         LevelLoader loader;
         GameFrame frame;
         ColorsFile colors;
-        Texture2D message, page;
+        Texture2D view, message, page;
         int version = -1, set = -1;
-        bool pageShown;
+        bool pageShown, viewShown;
 
         void Awake()
         {
@@ -43,6 +44,8 @@ namespace DreamForge.World
                 colors = ColorsFile.Open(path);
             }
             var palette = colors.Get(Mathf.Max(0, PaletteSet));
+            viewShown = Layers.ShownViewPicture >= 0;
+            if (viewShown) view = Fill(view, Layers.View, palette);
             message = Fill(message, Layers.Message, palette);
             pageShown = Layers.PageOpen;
             if (pageShown) page = Fill(page, Layers.Page, palette);
@@ -65,12 +68,14 @@ namespace DreamForge.World
             if (Layers == null || frame == null || !frame.Showing || message == null) return;
             GUI.depth = -5;   // over the play screen and the party panel, under the character sheet and the cursor
             var s = GameFrame.ScreenRect();
+            if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture fills the view's hole, the frame's edge stays free
             GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
         }
 
         void OnDestroy()
         {
+            if (view != null) Destroy(view);
             if (message != null) Destroy(message);
             if (page != null) Destroy(page);
         }

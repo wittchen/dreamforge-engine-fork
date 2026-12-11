@@ -34,6 +34,7 @@ namespace DreamForge.Simulation
             WallsVersion = g.WallsChanged;
             FiguresVersion = g.FiguresChanged;
             ViewOverlay = g.ViewOverlay;
+            ViewPicture.Show(g, g.ViewOverlay);   // drawn over the scene as the original draws it after the render
             Version++;
         }
     }

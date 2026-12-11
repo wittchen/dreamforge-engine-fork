@@ -342,7 +342,7 @@ namespace DreamForge.Games
 
         /// <summary>Conversation <paramref name="number"/>: an event for the log and a placard until conversations are ported.</summary>
         [NotOriginal(NotOriginalKind.Placeholder, "dialogue_start: the conversation is a placard until it is ported")]
-        static IEnumerable<Request> Conversation(GameState g, int number)
+        public static IEnumerable<Request> Conversation(GameState g, int number)
         {
             g.Events.Post(GameEventKind.Conversation, number);
             yield return Request.Call(Placard.Show(g, ConversationPlacard + number));

@@ -85,6 +85,8 @@ namespace DreamForge.Simulation
         public int[] FixtureRadius = Array.Empty<int>();
         /// <summary>The frames of each fixture type (byte 5 of its record): the world step cycles through them.</summary>
         public int[] FixtureFrames = Array.Empty<int>();
+        /// <summary>The game's item types (OBJECTS.DAT): their names for the message line; null without them.</summary>
+        public ItemTypes ItemTypes;
         /// <summary>The view tables (SINTAB): the sine table of the motion, the ray caster's tables.</summary>
         public ViewTables View;
         /// <summary>The game's view layout: the darkness of each hour, the levels' own light, the sun's path.</summary>

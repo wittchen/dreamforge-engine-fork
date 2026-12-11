@@ -2,8 +2,10 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Data;
 using DreamForge.Formats;
 using DreamForge.Games;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -17,7 +19,8 @@ namespace DreamForge.World
     /// Pumps a game whose world runs on the simulation (docs/architecture.md, "Control flow"; GameProfile.World): every
     /// Unity frame the ticks that have passed (1193182 / 65536 a second) and the raw input (SimulationInput) go to the
     /// game's main loop through the SequenceRunner; then the presentation takes what the state shows. A new scene
-    /// (SceneFrame.Version) moves the camera and the door leaves; a new level, wall or figure version rebuilds that part
+    /// (SceneFrame.Version) moves the camera (gliding there with the switch "in-between frames", SceneInBetween) and the
+    /// door leaves; a new level, wall or figure version rebuilds that part
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards) show through ScreenOverlay;
     /// events go to the on-screen log; a click on a portrait opens the character sheet. While the menu,
     /// the character sheet or the view from above is open nothing is pumped, so the clock stands as in the original's menu.
@@ -43,6 +46,8 @@ namespace DreamForge.World
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
         bool useRequested;
         readonly List<int> drops = new List<int>();
+        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
+        SceneInBetween between;
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
@@ -51,8 +56,12 @@ namespace DreamForge.World
         /// <summary>The play screen point and buttons the pointer gives this frame (set by MouseControls).</summary>
         public Vector2Int Pointer { get; set; }
         public int Buttons { get; set; }
-        /// <summary>Unity's floor item under a click in the view this frame, -1 for none (set by MouseControls).</summary>
-        public int FloorItemHit { get; set; } = -1;
+        /// <summary>
+        /// Unity's sprite under a click in the view this frame: its kind (WorldClicks.SightFigure, SightFixture,
+        /// SightFloorItem; 0 for none) and its number in the state's list (set by MouseControls).
+        /// </summary>
+        public int SightKind { get; set; }
+        public int SightIndex { get; set; } = -1;
 
         void Awake()
         {
@@ -60,6 +69,8 @@ namespace DreamForge.World
             screenLog = GetComponent<OnScreenLog>();
             screens = GetComponent<ScreenOverlay>();
             if (screens == null) screens = gameObject.AddComponent<ScreenOverlay>();
+            var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[SIM] " + line));
+            if (settings.Presentation.InBetweenFrames) between = new SceneInBetween();
         }
 
         /// <summary>
@@ -128,9 +139,10 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, FloorItemHit, captured, lookTurn, clockwise, useRequested, drops);
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, useRequested, drops);
             useRequested = false;
-            FloorItemHit = -1;
+            SightKind = 0;
+            SightIndex = -1;
             var r = runner.Advance(ticks, events);
             if (r.Kind == RequestKind.Done)
             {
@@ -152,13 +164,24 @@ namespace DreamForge.World
                     shownLevel = s.Level;
                     wallsVersion = s.WallsVersion;
                     figuresVersion = s.FiguresVersion;
+                    between?.Reset();
                 }
+                between?.Take(s.PartyX, s.PartyY, Time.unscaledTimeAsDouble);
                 if (s.WallsVersion != wallsVersion) { loader.RebuildWalls(); wallsVersion = s.WallsVersion; }
                 if (s.FiguresVersion != figuresVersion) { loader.RebuildSprites(); figuresVersion = s.FiguresVersion; }
                 sceneVersion = s.Version;
             }
             if (shownLevel >= 0)
-                loader.PlaceParty(s.PartyX, s.PartyY, SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, loader.Profile.AnglesClockwise));
+            {
+                int x = s.PartyX, y = s.PartyY;
+                if (between != null)
+                {
+                    var (bx, by) = between.At(Time.unscaledTimeAsDouble);
+                    x = (int)Math.Round(bx);
+                    y = (int)Math.Round(by);
+                }
+                loader.PlaceParty(x, y, SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, loader.Profile.AnglesClockwise));
+            }
             screens.PaletteSet = g.PaletteSet;
             while (g.Events.TryTake(out var e)) Take(e);
         }

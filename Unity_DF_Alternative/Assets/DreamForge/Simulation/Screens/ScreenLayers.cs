@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What the simulation draws over the play screen (docs/architecture.md, "Screens"): the message line under the view,
-// and a page over everything while the world stands (a member's speech bubble, a text page, a picture, a placard).
+// What the simulation draws over the play screen (docs/architecture.md, "Screens"): a picture over the 3D view (the
+// mirror's flight), the message line under the view, and a page over everything while the world stands (a member's speech bubble, a text page, a picture, a placard).
 // The original draws these on its back page and flips back afterwards; here the page is a layer that is cleared again.
 namespace DreamForge.Simulation
 {
@@ -8,6 +8,10 @@ namespace DreamForge.Simulation
     {
         public const int Width = 320, Height = 400;
 
+        /// <summary>The picture over the 3D view (<see cref="ViewPicture"/>), under the message line and the page; empty without one.</summary>
+        public readonly IndexedCanvas View = new IndexedCanvas(Width, Height);
+        /// <summary>The view picture standing in <see cref="View"/>, -1 for none.</summary>
+        public int ShownViewPicture = -1;
         /// <summary>The message line (hud_msg_draw); stays until it is restored.</summary>
         public readonly IndexedCanvas Message = new IndexedCanvas(Width, Height);
         /// <summary>The page shown while a screen waits for a click; empty when none is open.</summary>

@@ -255,5 +255,22 @@ namespace DreamForge.Tests.World
             Assert.That(g.Art.ViewPictureBase, Is.Positive);
             Assert.That(g.Art.Font(1), Is.Not.Null);
         }
+
+        [Test]
+        public void TheMirrorsPictureStandsOverTheViewFromTheSceneOn()
+        {
+            var g = WithArt();
+            g.ViewOverlay = 5;
+            g.Scene.Capture(g);
+            var draw = g.Screen.View.Ops.Single(o => o.What == IndexedCanvas.Op.Kind.Draw);
+            Assert.That((draw.Picture.Res, draw.Picture.Entry, draw.X, draw.Y), Is.EqualTo(("RES9", g.Art.ViewPictureBase + 5, 0x20, 4)));
+            int version = g.Screen.Version;
+            g.Scene.Capture(g);
+            Assert.That(g.Screen.Version, Is.EqualTo(version), "the same picture is not drawn again");
+            g.ViewOverlay = -1;
+            g.Scene.Capture(g);
+            Assert.That(g.Screen.View.Ops.Any(o => o.What == IndexedCanvas.Op.Kind.Draw), Is.False);
+            Assert.That(g.Screen.ShownViewPicture, Is.EqualTo(-1));
+        }
     }
 }

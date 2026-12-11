@@ -161,10 +161,10 @@ namespace DreamForge.Launcher
             float tileWidth = (ListWidth - TileGap * (games.Count - 1)) / games.Count;
             for (int i = 0; i < games.Count; i++) DrawTile(games[i], new Rect(Left + i * (tileWidth + TileGap), TileTop, tileWidth, PictureHeight + InfoHeight));
 
-            var settings = new Rect(Left, 980, ListWidth, 150);
+            var settings = new Rect(Left, 980, ListWidth, 230);
             Fill(settings, Panel);
             GUI.Label(new Rect(settings.x + 40, settings.y + 12, 600, 40), "Settings", Colour(small, Dim));
-            DrawSettings(new Rect(settings.x + 40, settings.y + 60, settings.width - 80, 76));
+            DrawSettings(new Rect(settings.x + 40, settings.y + 60, settings.width - 80, 156));
 
             if (GUI.Button(new Rect(Left, 1200, 300, 80), "Open folder", buttonOff)) OpenDataPathFolder();
             string help = dataPathError != null ? dataPathError + "\nHelp: docs/data-setup.md"
@@ -206,30 +206,40 @@ namespace DreamForge.Launcher
             else GUI.Label(play, "Play", Colour(buttonOff, Dim));
         }
 
-        /// <summary>The settings row, under its heading: the mouse-look switch (settings.json, presentation.mouseLook).</summary>
+        /// <summary>
+        /// The settings rows, under their heading: the mouse-look switch (settings.json, presentation.mouseLook) and the
+        /// in-between frames switch (presentation.inBetweenFrames).
+        /// </summary>
         void DrawSettings(Rect area)
         {
-            bool on = engineSettings.Presentation.MouseLook == MouseLook.Look;
+            var p = engineSettings.Presentation;
+            bool on = p.MouseLook == MouseLook.Look;
             GUI.Label(new Rect(area.x, area.y + 10, 340, 56), "Mouse look", title);
-            if (GUI.Button(new Rect(area.x + 360, area.y, 140, 64), on ? "On" : "Off", on ? button : buttonOff)) ToggleMouseLook();
+            if (GUI.Button(new Rect(area.x + 360, area.y, 140, 64), on ? "On" : "Off", on ? button : buttonOff))
+                Toggle(() => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
             string hint = settingsError ?? "M switches it during play";
-            GUI.Label(new Rect(area.x + 560, area.y + 14, area.width - 560, area.height - 14), hint, Colour(small, settingsError != null ? WarningColour : Dim));
+            GUI.Label(new Rect(area.x + 560, area.y + 14, area.width - 560, 56), hint, Colour(small, settingsError != null ? WarningColour : Dim));
+
+            float row = area.y + 80;
+            GUI.Label(new Rect(area.x, row + 10, 340, 56), "In-between frames", title);
+            if (GUI.Button(new Rect(area.x + 360, row, 140, 64), p.InBetweenFrames ? "On" : "Off", p.InBetweenFrames ? button : buttonOff))
+                Toggle(() => p.InBetweenFrames = !p.InBetweenFrames, () => $"in-between frames {(p.InBetweenFrames ? "on" : "off")}");
+            GUI.Label(new Rect(area.x + 560, row + 14, area.width - 560, 56), "The camera glides between the original's pictures", Colour(small, Dim));
         }
 
-        void ToggleMouseLook()
+        /// <summary>Flips a switch with <paramref name="flip"/> and writes the file; when it can't be written, flips it back. <paramref name="what"/> names the new value for the log.</summary>
+        void Toggle(Action flip, Func<string> what)
         {
-            var p = engineSettings.Presentation;
-            var before = p.MouseLook;
-            p.MouseLook = before == MouseLook.Look ? MouseLook.Original : MouseLook.Look;
+            flip();
             try
             {
                 engineSettings.Save(UnityDataPaths.SettingsFile);
                 settingsError = null;
-                Debug.Log($"[Launcher] mouse look {p.MouseLook}, written to {UnityDataPaths.SettingsFile}");
+                Debug.Log($"[Launcher] {what()}, written to {UnityDataPaths.SettingsFile}");
             }
             catch (Exception e)
             {
-                p.MouseLook = before;   // the button shows what the game will start with: the file's value
+                flip();   // the button shows what the game will start with: the file's value
                 settingsError = $"can't write {EngineSettings.FileName}: {e.Message}";
                 Debug.LogWarning("[Launcher] " + settingsError);
             }

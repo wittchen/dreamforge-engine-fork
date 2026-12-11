@@ -40,6 +40,7 @@ namespace DreamForge.Games
             var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls };
             g.LevelSource = n => n >= 0 && n < levels.Count ? levels.ReadLevel(n, profile.Levels) : null;
             var npcs = NpcTypes.Parse(read("NPCS.DAT"), profile.NpcTypes);
+            g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,

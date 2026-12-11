@@ -62,6 +62,8 @@ namespace DreamForge.World
         public int Type;
         public Vector2 Position;
         public int Facing;
+        /// <summary>With the simulation: the figure's number in the state's list (-1 without).</summary>
+        public int Index = -1;
         /// <summary>Items spawned at this NPC's exact position: carried by it (documented).</summary>
         public readonly List<int> Carried = new List<int>();
         public GameObject Sprite;
@@ -73,6 +75,8 @@ namespace DreamForge.World
         public int Type;
         public Vector2 Position;
         public int Facing;
+        /// <summary>With the simulation: the fixture's number in the state's list (-1 without) and its frame (an open secret door shows frame 1).</summary>
+        public int Index = -1, Frame;
         public GameObject Sprite;
     }
 

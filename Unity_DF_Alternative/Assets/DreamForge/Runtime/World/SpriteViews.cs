@@ -82,6 +82,24 @@ namespace DreamForge.World
             meshRenderer = GetComponent<MeshRenderer>();
         }
 
+        /// <summary>With the simulation: the state's list (WorldClicks.SightFigure or SightFixture) and number whose frame this sprite shows.</summary>
+        public int StateKind { get; private set; }
+        public int StateIndex { get; private set; } = -1;
+
+        public void FollowState(int kind, int index)
+        {
+            StateKind = kind;
+            StateIndex = index;
+        }
+
+        /// <summary>Shows frame <paramref name="f"/> (the state's); a frame this sprite has no pictures for keeps the one shown.</summary>
+        public void ShowFrame(int f)
+        {
+            if (!original || f == frame || f < 0 || f >= frameMaterials.Length) return;
+            frame = f;
+            if (picture >= 0) ShowPicture(picture);
+        }
+
         /// <summary>The NPC type whose idle animation <see cref="WorldStep"/> plays (frame and timer start at 0).</summary>
         public void AnimateNpc(NpcType type)
         {

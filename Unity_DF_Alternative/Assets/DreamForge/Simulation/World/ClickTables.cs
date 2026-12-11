@@ -42,6 +42,8 @@ namespace DreamForge.Simulation
         public int WrongKeyEvent;
         /// <summary>The RES9 picture shown with a caption, and the caption's string (ui_show_picture: picture 4, string 0x36f); -1: none.</summary>
         public int CaptionedPicture = -1, PictureCaption = -1;
+        /// <summary>The message line's words before the name of an item picked up from the floor (g_msg_inventory_full.you_pick_up).</summary>
+        public string PickUpMessage = "";
         /// <summary>The messages of step mode on and off (g_msg_stepping_on, g_msg_stepping_off).</summary>
         public string SteppingOn = "", SteppingOff = "";
 

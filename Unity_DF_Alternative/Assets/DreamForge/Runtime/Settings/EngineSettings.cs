@@ -32,10 +32,13 @@ namespace DreamForge.Settings
         public MouseLook MouseLook = MouseLook.Original;
         /// <summary>Degrees the view turns or tilts per pixel of mouse movement in <see cref="Settings.MouseLook.Look"/>.</summary>
         public double LookSensitivity = DefaultLookSensitivity;
+        /// <summary>With the simulation the camera glides between two scenes (World.SceneInBetween); off as in the original.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "in-between frames: the original shows the party's place only at its scenes")]
+        public bool InBetweenFrames;
     }
 
     /// <summary>
-    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12 } }</c>. A missing or
+    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false } }</c>. A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
     /// behaviour. Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
     /// be read is never written over (<see cref="Problem"/>).
@@ -45,7 +48,8 @@ namespace DreamForge.Settings
         /// <summary>The file's name; Unity keeps it in persistentDataPath, next to data-path.txt.</summary>
         public const string FileName = "settings.json";
 
-        const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity";
+        const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity",
+                     InBetweenKey = "inBetweenFrames";
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
 
@@ -93,6 +97,12 @@ namespace DreamForge.Settings
                 else log?.Invoke($"{FileName}: {PresentationKey}.{SensitivityKey} '{sensitivity}' is no positive number, " +
                                  $"{PresentationSettings.DefaultLookSensitivity} instead");
             }
+            var inBetween = section[InBetweenKey];
+            if (inBetween != null)
+            {
+                if (inBetween.Type == JTokenType.Boolean) settings.Presentation.InBetweenFrames = (bool)inBetween;
+                else log?.Invoke($"{FileName}: {PresentationKey}.{InBetweenKey} '{inBetween}' is no true or false, false instead");
+            }
             return settings;
         }
 
@@ -125,6 +135,7 @@ namespace DreamForge.Settings
             }
             section[MouseLookKey] = Presentation.MouseLook.ToString();
             section[SensitivityKey] = Presentation.LookSensitivity;
+            section[InBetweenKey] = Presentation.InBetweenFrames;
             string folder = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
             File.WriteAllText(path, file.ToString(Formatting.Indented) + "\n");

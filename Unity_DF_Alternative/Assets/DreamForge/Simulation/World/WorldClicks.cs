@@ -113,7 +113,9 @@ namespace DreamForge.Simulation
                 else
                 {
                     y -= ViewColumn0;
-                    if (!SightTakes(g, fl, sightKind, sightIndex))
+                    var taken = new Out<int>();
+                    yield return Request.Call(Sprites(g, fl, sightKind, sightIndex, taken));
+                    if (taken.Value == 0)
                     {
                         var columns = g.Rays.Columns;
                         int size = y < columns.Length ? columns[y].Height / 8 : 0;
@@ -183,13 +185,42 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The presentation's hit that came with the click (<paramref name="kind"/>, <paramref name="index"/>): a floor
-        /// item clicked with the main button is taken. True when the click was used.
+        /// item clicked with the main button is taken, "You pick up" and its name go to the message line and the game
+        /// hears of it; a figure or fixture goes to the game's rules. <paramref name="taken"/> gets 1 when the click was used.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original picks sprites from its draw list (view_collect_*, view_sprite_screen_box); until items or combat " +
-                                                  "port it, Unity's hit stands in; figures and fixtures take no clicks yet")]
-        static bool SightTakes(GameState g, int fl, int kind, int index) =>
-            kind == SightFloorItem && (fl & 1) != 0 && FloorItems.Take(g, index);
+        [NotOriginal(NotOriginalKind.Placeholder, "the original picks sprites from its draw list (view_collect_*, view_sprite_screen_box): the front one whose " +
+                                                  "box holds the click, skipping missiles and fixtures that take no clicks, with its errors (B141); until items " +
+                                                  "or combat port it, Unity's hit stands in, so a sprite the game passes over does not give the click to one behind it")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the item's +N (when it is identified, cursor_set_held_item) comes with items")]
+        public static IEnumerable<Request> Sprites(GameState g, int fl, int kind, int index, Out<int> taken)
+        {
+            taken.Value = 0;
+            if (kind == SightFloorItem)
+            {
+                if ((fl & 1) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
+                int type = g.Here.FloorItems[index].Type;
+                if (!FloorItems.Take(g, index)) yield break;
+                g.PostMessage(g.Clicks.PickUpMessage + (g.ItemTypes != null ? g.ItemTypes.Name(type) : ""));    // hud_msg_post
+                if (g.Story != null) yield return Request.Call(g.Story.ItemPickedUp(type));
+                taken.Value = 1;
+            }
+            else if ((kind == SightFigure || kind == SightFixture) && g.Story != null)
+                yield return Request.Call(g.Story.SpriteClicked(kind, index, fl, taken));
+        }
+
+        /// <summary>
+        /// What the pointer is over in the 3D view, for its picture: the presentation's hit (<paramref name="kind"/>,
+        /// <paramref name="index"/>) after the game's rules: 2 something to click or talk to, 1 a hostile figure, 0 nothing
+        /// (also while a picture or another screen covers the view).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the original looks through its draw list (and skips hostile figures beyond 0x39 steps); Unity's hit stands in")]
+        public static int PointerTarget(GameState g, int kind, int index)
+        {
+            if (g.UiScreen != ScreenView || g.Screen.PageOpen || g.Story == null) return 0;
+            return kind == SightFigure || kind == SightFixture ? g.Story.PointerTarget(kind, index) : 0;
+        }
 
         /// <summary>
         /// The wall in column <paramref name="column"/> of the last cast drawn larger than the tiles (size
