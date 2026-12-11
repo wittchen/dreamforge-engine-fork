@@ -5,6 +5,7 @@ using System.IO;
 using DreamForge.Core;
 using DreamForge.Data;
 using DreamForge.Formats;
+using DreamForge.Player;
 using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
