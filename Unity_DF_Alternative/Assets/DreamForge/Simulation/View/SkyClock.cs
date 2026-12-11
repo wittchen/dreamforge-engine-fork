@@ -47,6 +47,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
         [NotOriginal(NotOriginalKind.Addition, "without a current level, a view layout or the level's sky set (a game without one) only the hour is kept; the original always has them")]
+        [NotOriginal(NotOriginalKind.Addition, "the shading table (shade_build_table) is not rebuilt here: the presentation builds it from the scene frame's light")]
         public static void HourlyUpdate(GameState g)
         {
             var c = g.Clock;

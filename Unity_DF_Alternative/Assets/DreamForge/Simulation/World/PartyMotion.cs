@@ -129,7 +129,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_can_stand_at")]
         [OriginalBug("B109", "a mirror touched without the quest flag pushed the party back and still counted as free",
-                     "the game's wall rule answers 0 for a wall that only pushes the party back, and the wall blocks (IStoryHooks.TouchWall)", "src/game/party/move.c:441")]
+                     "the game's wall rule answers 0 for a wall that only pushes the party back, and the wall blocks (IStoryHooks.TouchWall; in effect once a game's mirror rule is ported)", "src/game/party/move.c:441")]
         [OriginalBugKept("B110", "Thomas, 10.12.2026: as the original until the count over the 32 levels is decided; a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call",
                          "src/game/party/move.c:418")]
         public static IEnumerable<Request> CanStandAt(GameState g, int row, int col, int who, Out<int> result)

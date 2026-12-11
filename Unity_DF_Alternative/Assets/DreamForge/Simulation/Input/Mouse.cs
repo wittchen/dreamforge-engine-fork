@@ -182,7 +182,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_toggle_capture")]
         [NotOriginal(NotOriginalKind.Placeholder, "the driver's pointer is not put back (pf_mouse_set_pos): the host's pointer stays where it is and its next event " +
-                                                  "moves the game's pointer there; the pointer's hiding while it switches is the presentation's")]
+                                                  "moves the game's pointer there; while the mouse is captured the presentation locks and hides its pointer (SimulationHost.Captured)")]
         public static void ToggleCapture(GameState g)
         {
             var s = g.Input;

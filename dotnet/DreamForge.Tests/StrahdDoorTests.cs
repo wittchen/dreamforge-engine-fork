@@ -228,7 +228,7 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
-        /// 99 doors start on a click (door_try_toggle: enabled, mode 1 or 2); of the other 225 door records, 224 are the
+        /// 99 doors start on a click (door_try_toggle: enabled, not barred, not moving, mode 1 or 2); of the other 225 door records, 224 are the
         /// target of a trigger operation 0-2, which forces them enabled.
         /// </summary>
         [Test]

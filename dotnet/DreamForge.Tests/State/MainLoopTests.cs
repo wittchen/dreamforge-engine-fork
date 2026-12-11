@@ -37,7 +37,7 @@ namespace DreamForge.Tests.State
             while (frames.Current.Kind != RequestKind.Frame);
         }
 
-                static string Motion(GameState g) => $"({g.Motion.Forward},{g.Motion.Turn},{g.Motion.Strafe})";
+        static string Motion(GameState g) => $"({g.Motion.Forward},{g.Motion.Turn},{g.Motion.Strafe})";
         static string Velocity(GameState g) => "(" + string.Join(",", g.Motion.Velocity) + ")";
 
         [TestCase(0, 0x48, 0, "(-15,0,0)", "(-6,0,0,0,0,0)")]

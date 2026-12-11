@@ -244,7 +244,8 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_pause")]
         [NotOriginal(NotOriginalKind.Addition, "a P pressed and let go between two ticks also ends the pause (the request its press posts is read); " +
-                                               "the original reads the key without pause, the simulation once a tick")]
+                                               "the original reads the key without pause, the simulation once a tick; so a P held at the start, let go and pressed again " +
+                                               "within one tick is missed, and P must be pressed once more")]
         public static IEnumerable<Request> Pause(GameState g)
         {
             g.WorldActive = 0;

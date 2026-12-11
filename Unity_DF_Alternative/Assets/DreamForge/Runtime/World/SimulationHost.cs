@@ -45,6 +45,8 @@ namespace DreamForge.World
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
+        /// <summary>The game has captured the mouse (Space): its motion walks and turns the party, so the pointer is locked and hidden (MouseControls).</summary>
+        public bool Captured => g != null && g.Input.PointerMode == 0;
         /// <summary>The play screen point and buttons the pointer gives this frame (set by MouseControls).</summary>
         public Vector2Int Pointer { get; set; }
         public int Buttons { get; set; }
@@ -113,8 +115,9 @@ namespace DreamForge.World
             tickRest -= ticks;
             if (ticks > MaxTicksPerFrame) ticks = MaxTicksPerFrame;
             bool clockwise = loader.Profile.AnglesClockwise;
-            var captured = g.Input.PointerMode == 0 && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, FloorItemHit, captured, player.TakeLookTurn(), clockwise, useRequested, drops);
+            var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+            float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, FloorItemHit, captured, lookTurn, clockwise, useRequested, drops);
             useRequested = false;
             FloorItemHit = -1;
             var r = runner.Advance(ticks, events);
