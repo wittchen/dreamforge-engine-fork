@@ -452,6 +452,46 @@ namespace DreamForge.Tests.World
             Assert.That(Motion(turn, acc, step, facing, strafe, fwd, calls), Is.EqualTo(expected));
         }
 
+        /// <summary>
+        /// Walking at a slant into a tree (fixture type 62, block radius 0xD9D8, the trees of level 22) with the contact
+        /// 0.65 cells beside its middle, facing 264 at Forward -0x40: the full step is blocked, the row part alone passes,
+        /// so the party slides along the tree's box in -row at sin 6 degrees of its speed (about 10.5 %) and not in the
+        /// column, until the step clears the box's edge; then it walks on at full speed. The clicks in level 22 measured
+        /// this (docs: the result of session 3, about 1.45 cells).
+        /// </summary>
+        [Test]
+        public void ASlantedWalkIntoATreeSlidesAlongItsBox()
+        {
+            const int radius = 0xD9D8;
+            int treeRow = Fx(6, 0x8000), treeCol = Fx(7, 0x8000);
+            var g = New();
+            g.FixtureRadius[62] = radius;
+            g.Here.Fixtures.Add(Fixture(treeRow, treeCol, 62, 0));
+            g.PartyY = treeRow + 0xA666;                 // 0.65 cells on the +row side of the middle
+            g.PartyX = treeCol - radius - 0x1000;        // just outside the box
+            g.Facing = 264;
+            g.Motion.Forward = -0x40;
+            int startRow = g.PartyY, slideFrames = 0, slideRows = 0;
+            double free = 0x96 * 0x40;                   // the step's length in 16.16
+            for (int frame = 0; frame < 200 && g.PartyX < treeCol; frame++)
+            {
+                int row = g.PartyY, col = g.PartyX;
+                Run(PartyMotion.MotionUpdate(g));
+                int dRow = g.PartyY - row, dCol = g.PartyX - col;
+                if (dCol == 0)
+                {
+                    slideFrames++;
+                    slideRows -= dRow;
+                    Assert.That(-dRow / free, Is.EqualTo(System.Math.Sin(6 * System.Math.PI / 180)).Within(0.002), $"frame {frame}: the slide's share of the speed");
+                }
+                else Assert.That(dCol / free, Is.EqualTo(System.Math.Cos(6 * System.Math.PI / 180)).Within(0.002), $"frame {frame}: walking on at full speed");
+            }
+            double slid = (startRow - (treeRow - radius)) / 65536.0;
+            Assert.That(slideFrames, Is.GreaterThan(80), "the party slid");
+            Assert.That(g.PartyX, Is.GreaterThanOrEqualTo(treeCol), "and walked on past the tree");
+            Assert.That(slideRows / 65536.0, Is.EqualTo(slid).Within(0.02), "it slid to the box's edge, about 1.5 cells");
+        }
+
         [Test]
         public void TheFacingWrapsFullyAndTheWholeSpeedCounts()   // B108 fixed
         {

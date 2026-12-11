@@ -195,10 +195,6 @@ namespace DreamForge.Simulation
 
         public IReadOnlyList<CellRecord> Doors => doors;
 
-        /// <summary>Whether a click (without forcing the enabled flag) can start door <paramref name="door"/> moving when it rests.</summary>
-        public static bool ClickMoves(CellRecord door) =>
-            (door.Flags & 0x04) != 0 && (door.Flags & 0x40) == 0 && ((door.Flags & 3) == 1 || (door.Flags & 3) == 2);
-
         /// <summary>
         /// Starts door <paramref name="door"/> moving when it may: enabled (flag 4), not barred (flag 0x40), not moving
         /// and nothing in the doorway. Mode 1 (flag bits 0-1) closes an open door (phase 0) and opens any other from

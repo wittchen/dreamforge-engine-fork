@@ -24,6 +24,24 @@ namespace DreamForge.Tests
 
         static bool InMap(Level lv, int x, int y) => x >= 0 && y >= 0 && x < lv.Width && y < lv.Height;
 
+        /// <summary>A state in level <paramref name="lv"/> without figures and fixtures, for asking where the party can stand.</summary>
+        static GameState StandingIn(Level lv, IList<Level> levels = null)
+        {
+            var g = new GameState { Level = lv.Index, FixtureRadius = new int[0xB0], LevelSource = n => levels[n] };
+            g.Here = g.Levels[lv.Index] = new LevelState(lv.Index, lv);
+            return g;
+        }
+
+        /// <summary>Whether the party can stand in the middle of cell (<paramref name="x"/>, <paramref name="y"/>) (move_can_stand_at; no game rule for solid walls).</summary>
+        static bool PartyCanStand(GameState g, int x, int y)
+        {
+            if (!InMap(g.Here.Data, x, y)) return false;
+            var result = new Out<int>();
+            var r = new SequenceRunner(PartyMotion.CanStandAt(g, y << 16 | 0x8000, x << 16 | 0x8000, PartyMotion.MoverParty, result)).Advance(0, null);
+            Assert.That(r, Is.SameAs(Request.Done));
+            return result.Value == 1;
+        }
+
         /// <summary>
         /// Map bit 0x80 with a door record is a door (313); without one a fixed leaf: 281 blocking, 2 walkable, 149 with a
         /// teleporter. The 11 door records on cells without the bit are not doors.
@@ -210,8 +228,8 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
-        /// 99 doors open on a click (enabled, mode 1 or 2); of the other 225 door records, 224 are the target of a trigger
-        /// operation 0-2, which forces them enabled.
+        /// 99 doors start on a click (door_try_toggle: enabled, mode 1 or 2); of the other 225 door records, 224 are the
+        /// target of a trigger operation 0-2, which forces them enabled.
         /// </summary>
         [Test]
         public void WhoOpensTheDoors()
@@ -221,9 +239,11 @@ namespace DreamForge.Tests
             {
                 var targets = new HashSet<(int, int)>(lv.TriggerLists.SelectMany(t => t.Actions)
                     .Where(a => a.Operation <= 2).Select(a => ((int)a.X, (int)a.Y)));
-                foreach (var r in new CellObjects(lv).AllDoors())
+                var objects = new CellObjects(lv);
+                var doors = new LevelDoors(objects);
+                foreach (var r in objects.AllDoors())
                 {
-                    if (LevelDoors.ClickMoves(r)) { click++; continue; }
+                    if (doors.TryToggle(r, doorwayClear: true)) { click++; continue; }
                     others++;
                     if (targets.Contains((r.X, r.Y))) targeted++;
                 }
@@ -233,7 +253,7 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// Smoke test across the stack: every enabled floor marker whose entry list toggles or opens a closed door makes
-        /// that door fully open (phase 0) after 8 steps.
+        /// that door fully open (phase 0) after 8 steps, the party can stand in it then and could not before.
         /// </summary>
         [Test]
         public void FloorMarkersOpenTheirDoors()
@@ -241,8 +261,9 @@ namespace DreamForge.Tests
             int opened = 0, tried = 0;
             foreach (var lv in Levels())
             {
-                var objects = new CellObjects(lv);
-                var doors = new LevelDoors(objects);
+                var g = StandingIn(lv);
+                var objects = g.Here.Objects;
+                var doors = g.Here.Doors;
                 foreach (var marker in lv.Records.Where(r => r.Kind == CellObjects.KindMarker && r.Enabled && r.Trigger >= 0).ToList())
                 {
                     foreach (var a in lv.TriggerLists[marker.Trigger].Actions.Where(a => a.Operation == 0 || a.Operation == 2))
@@ -250,9 +271,10 @@ namespace DreamForge.Tests
                         var door = objects.DoorAt(a.X, a.Y);
                         if (door == null || !lv.At(a.X, a.Y).DoorLeaf || door.Arg6 != DoorLeaves.Closed || doors.Moving > 0) continue;
                         tried++;
+                        bool blockedBefore = !PartyCanStand(g, a.X, a.Y);
                         var result = objects.Apply(a.Operation, a.X, a.Y, doors, doorwayClear: true);
                         for (int i = 0; i < 8; i++) doors.Step();
-                        if (result == CellOpResult.DoorMoves && door.Arg6 == DoorLeaves.Open)
+                        if (blockedBefore && result == CellOpResult.DoorMoves && door.Arg6 == DoorLeaves.Open && PartyCanStand(g, a.X, a.Y))
                             opened++;
                     }
                 }
@@ -263,7 +285,7 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// Issue #6: the 311 teleporter targets (row and turn from bytes 8 and 9 in S) lie in a level of the file, on a
-        /// cell that is no solid wall (open, an illusion, passable or a door leaf), all but one: level 7's teleporter at (40, 41) sends the party to the wall (92, 9)
+        /// cell the party can stand in (move_can_stand_at), all but one: level 7's teleporter at (40, 41) sends the party to the wall (92, 9)
         /// of level 10, next to the open cell (93, 9). party_teleport doesn't check the target, so the original puts the
         /// party there as well.
         /// </summary>
@@ -271,12 +293,7 @@ namespace DreamForge.Tests
         public void TeleportersLandOnWalkableCells()
         {
             var levels = Levels();
-            bool NoSolidWall(Level lv, int x, int y)
-            {
-                if (x < 0 || y < 0 || x >= lv.Width || y >= lv.Height) return false;
-                var c = lv.At(x, y);
-                return c.IsOpen || c.Illusion || c.Passable || c.DoorLeaf;
-            }
+            var states = levels.Select(lv => StandingIn(lv, levels)).ToList();
             int teleporters = 0;
             var bad = new List<string>();
             foreach (var lv in levels)
@@ -284,7 +301,7 @@ namespace DreamForge.Tests
                 {
                     teleporters++;
                     var t = ExitDestination.Of(r, Strahd.Levels.ExitTarget);
-                    if (t.Level < 0 || t.Level >= levels.Count || !NoSolidWall(levels[t.Level], t.X, t.Y))
+                    if (t.Level < 0 || t.Level >= levels.Count || !PartyCanStand(states[t.Level], t.X, t.Y))
                         bad.Add($"level {lv.Index} ({r.X}, {r.Y}) -> level {t.Level} ({t.X}, {t.Y}) turn {t.Turn}");
                 }
             Assert.That(teleporters, Is.EqualTo(311), "teleporter records");
