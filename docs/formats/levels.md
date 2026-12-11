@@ -109,6 +109,7 @@ Two bytes per cell, row by row: cell (x, y) starts at byte 2 × (y × width + x)
 | 0 | 0x80 | has a blocking record. S: a door leaf (door or fixed leaf) |
 | 1 | 0x01 | S: door frame, a wall beside a leaf |
 | 1 | 0x02 | S: upper band |
+| 1 | 0x04 | seen, mapped (S: `level_apply_view_cells`) |
 | 1 | 0x08 | M: wall that vanishes while you stand in it. S: illusion (rays pass while the party sees illusions; the party walks through) |
 | 1 | 0x10 | S: passable wall (doors, teleporters); its faces add the record's position to their texture |
 | 1 | 0x20 | P: hazard |
