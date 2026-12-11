@@ -84,38 +84,6 @@ namespace DreamForge.Simulation
             return r;
         }
 
-        /// <summary>
-        /// The light level and extra darkness of the 3D view on <paramref name="level"/>: a level without a sky takes its
-        /// own from the game's level table, a level with a sky the darkness of the hour and the boost it had (src/game/
-        /// level/load.c level_enter, src/engine/view/sky.c sky_hourly_update, shade_set_ambient). The hour is the high
-        /// word of <paramref name="timeOfDay"/> (16.16 hours), 0xFFFF counting as 23.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
-        [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update, shade_set_ambient, shade_set_boost")]
-        public static (int light, int dark) LightOf(ViewLayout v, LevelHeader header, int level, int timeOfDay, int keptBoost, int partyLight)
-        {
-            int ambient, boost;
-            if (header.Sky == ViewLayout.NoSky)
-            {
-                ambient = level >= 0 && level < v.AmbientByLevel.Length ? v.AmbientByLevel[level] : 0;
-                boost = level >= 0 && level < v.BoostByLevel.Length ? v.BoostByLevel[level] : 0;
-            }
-            else
-            {
-                ambient = v.HourDarkness[HourOf(timeOfDay)];
-                boost = keptBoost;
-            }
-            ambient = Math.Max(0, Math.Min(10, ambient));
-            boost = Math.Max(0, Math.Min(8, boost));
-            return (ambient, partyLight + boost);
-        }
-
-        /// <summary><see cref="LightOf"/> with no light boost kept from the save and no light of the party's own.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the saved light boost and the party's light are taken as 0 until the save's " +
-                                                  "light and the effects are ported")]
-        public static (int light, int dark) LightWithoutBoosts(ViewLayout v, LevelHeader header, int level, int timeOfDay) =>
-            LightOf(v, header, level, timeOfDay, keptBoost: 0, partyLight: 0);
-
         /// <summary>The hour of a 16.16 time of day: its high word, 0xFFFF counted as 23, modulo 24 (sky_hourly_update).</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
         public static int HourOf(int timeOfDay)

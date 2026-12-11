@@ -131,7 +131,7 @@ namespace DreamForge.Games
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 MessageDraw(g);
                 MessageExpire(g);
-                AdvanceTime(g);
+                GameClock.AdvanceTime(g);
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
                 RunTimedTriggers(g);
                 if (g.Input.MouseToggleRequest != 0 || Keyboard.TakeSpace(g) != 0)
@@ -301,9 +301,6 @@ namespace DreamForge.Games
 
         [NotOriginal(NotOriginalKind.Placeholder, "hud_msg_expire: not ported")]
         static void MessageExpire(GameState g) { }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "clock_advance_time: the time of day does not advance yet")]
-        static void AdvanceTime(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "script_run_timed_triggers: not ported")]
         static void RunTimedTriggers(GameState g) { }

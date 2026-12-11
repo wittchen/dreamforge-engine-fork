@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Entering a level (revenloft-re src/game/level/load.c): the quest flags the level sets, the old level kept in memory
 // (the original writes it to its work file), the level read the first time through the game's level source with its
-// figures, fixtures and floor items placed in life records, or taken as it was left; then the fog limit, the palette
-// set and the timed scripts' phase. What the original plays or shows on the way (music, light, sky, arrival events,
-// the possession, the end of the game) comes with its port.
+// figures, fixtures and floor items placed in life records, or taken as it was left; then the light and the sky
+// (SkyClock), the fog limit, the palette set and the timed scripts' phase. What the original plays or shows on the way
+// (music, arrival events, the possession, the end of the game) comes with its port.
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -20,8 +20,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music, the ambient light and boost of a level " +
-                                                  "without a sky, sky_hourly_update, the figures' presence (level_set_monster_presence), the snap to the grid in step movement, " +
+        [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music, " +
+                                                  "the figures' presence (level_set_monster_presence), the snap to the grid in step movement, " +
                                                   "the neighbour offsets, the arrival events and quests, the possession on level 8, the portraits' redraw and party_check_all_down come with their ports; " +
                                                   "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
                                                   "(hit dice from the game's generator), not read from the save's work file")]
@@ -45,6 +45,7 @@ namespace DreamForge.Simulation
                 }
             }
             g.Here = here;
+            SkyClock.EnterLevel(g, level);
             if (here != null) Settle(g, here);
             else Ticks.Pop(g);
             int set = level >= 0 && level < g.PaletteSetByLevel.Length ? g.PaletteSetByLevel[level] : 0;

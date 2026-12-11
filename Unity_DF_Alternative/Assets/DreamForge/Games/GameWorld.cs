@@ -28,7 +28,7 @@ namespace DreamForge.Games
     {
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
-        /// the figure types (NPCS.DAT), the fixtures' block radii and the world sound base (INIT), the view tables
+        /// the figure types (NPCS.DAT), the fixtures' block radii, the sky sets and the world sound base (INIT), the view layout, the view tables
         /// (SINTAB), the palette set of each level, the click tables and the game's story rules. <paramref name="read"/>
         /// gives a file's bytes by name.
         /// </summary>
@@ -44,7 +44,10 @@ namespace DreamForge.Games
                 OpensDoors = (npcs[i].MoveBits & 0x40) != 0, Ghost = (npcs[i].MoveBits & 0x80) != 0, Hostile = w.IsHostileType(i),
             }).ToArray();
             var init = read("INIT");
-            g.FixtureRadius = GameInit.Parse(init, profile.Init).ObjectTypes.Select(o => o.BlockRadius).ToArray();
+            var types = GameInit.Parse(init, profile.Init);
+            g.FixtureRadius = types.ObjectTypes.Select(o => o.BlockRadius).ToArray();
+            g.SkyObjects = types.SkySets.Select(s => (SkyObject[])s.Objects.Clone()).ToArray();
+            g.ViewLayout = profile.View;
             g.WorldSoundBase = Decals.TextureBase(init, w.WorldSoundEntry);      // res_init_read_entry
             g.View = ViewTables.Parse(read("SINTAB"));
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The sky of S's 3D view (view_draw_sky, sky_hourly_update, the sky colour in view_render_scene) and the original's
+// The sky of S's 3D view (view_draw_sky, the sky colour in view_render_scene) and the original's
 // random generator, on made-up pictures with values worked out by hand from revenloft-re (commit 10017b3), then on
 // Strahd's INIT.
 using System;
@@ -51,19 +51,6 @@ namespace DreamForge.Tests
             Assert.That(ViewSky.Column(10, 0, 8), Is.EqualTo(120), "10 degrees to the left: (1280 + 18) / 36 = 36");
         }
 
-        /// <summary>By day object 0 is the sun at the hour's angle and row, by night the night picture.</summary>
-        [Test]
-        public void TheHourPlacesSunAndMoon()
-        {
-            var set = new SkySet { TileBase = 8, Objects = new[] { new SkyObject(0x18, 0, 32, 4), new SkyObject(29, 320, 128, 77) } };
-            var day = ViewSky.ObjectsAt(set, View, 14, nightPicture: 2);
-            Assert.That((day[0].Picture, day[0].Angle, day[0].Width, day[0].Row), Is.EqualTo(((short)0x18, (short)0, (short)32, (short)-70)));
-            var night = ViewSky.ObjectsAt(set, View, 0, nightPicture: 2);
-            Assert.That((night[0].Picture, night[0].Angle, night[0].Row), Is.EqualTo(((short)2, (short)0x2D, (short)0x19)));
-            Assert.That(night[1].Picture, Is.EqualTo((short)29), "the other objects stay");
-            Assert.That(set.Objects[0].Row, Is.EqualTo((short)4), "the set itself is not changed");
-        }
-
         /// <summary>A picture <paramref name="w"/> x <paramref name="h"/> of one colour, as an EH type-1 entry with h one-row sprites.</summary>
         internal static Picture Plain(int w, int h, byte colour, byte transparent = 0xFF)
         {
@@ -97,7 +84,9 @@ namespace DreamForge.Tests
                 e == Base + 9 ? Plain(8, 4, 60) : e >= Base && e < Base + 0x18 ? Plain(8, 128, (byte)e)
                 : e == Base + 0x18 ? Plain(16, 8, 50) : e == 3 ? Plain(8, 4, 30) : e == 5 ? Plain(8, 4, 70) : default;
             var c = new IndexedCanvas(256, 256);
-            ViewSky.Draw(c, set, ViewSky.ObjectsAt(set, View, 7, 0), Res, lightLevel: 3, facing: 0, View.SunPicture);
+            var at7 = (SkyObject[])set.Objects.Clone();
+            at7[0] = new SkyObject(0x18, (short)View.HourSunAngle[7], 16, (short)View.HourSunRow[7]);     // the sun at 7:00 (SkyClock.HourlyUpdate)
+            ViewSky.Draw(c, set, at7, Res, lightLevel: 3, facing: 0, View.SunPicture);
             int Px(int x, int y) => c.Px[y * 256 + x];
             Assert.That((Px(0, 0), Px(8, 50), Px(16, 127)), Is.EqualTo((Base + 0 - 3, Base + 4 - 3, Base + 2 - 3)), "tiles 0, 4, 2");
             Assert.That(Px(0, 128), Is.EqualTo(IndexedCanvas.Clear), "tiles end at the horizon");

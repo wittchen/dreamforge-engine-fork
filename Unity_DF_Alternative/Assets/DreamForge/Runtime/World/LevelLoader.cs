@@ -382,6 +382,8 @@ namespace DreamForge.World
         bool backdropOn;
         IndexedImage backdropFloor, backdropCeiling;
         bool backdropChanged;
+        /// <summary>The scene frame's hour the picture's sky objects were read at.</summary>
+        int backdropHour = -1;
         [NonSerialized] ResFile res8;
         WallShadeView wallShade;
         readonly Dictionary<int, Picture> skyPictures = new Dictionary<int, Picture>();
@@ -962,15 +964,16 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// Shows the floor and ceiling of the level in the picture behind the view, drawn for the party's spot,
-        /// facing and light (the hour fixed from the save); hides the level's floor and ceiling meshes from the eye.
+        /// Shows the floor and ceiling of the level in the picture behind the view, drawn for the party's spot and
+        /// facing, with the light and the sky of the game state's scene frame (the sky's objects read again when the hour
+        /// changes); hides the level's floor and ceiling meshes from the eye. Only a game on the simulation has one.
         /// </summary>
         void UpdateBackdrop()
         {
             var eye = player != null ? player.Eye : null;
             if (eye == null) return;
             int mapOnly = ViewBackdropView.MapOnlyLayer;
-            if (!backdropOn || !OriginalView.HasValue)
+            if (!backdropOn || !OriginalView.HasValue || !Simulated)
             {
                 backdrop?.SetVisible(false);
                 if (wallShade != null) wallShade.On = false;
@@ -979,12 +982,15 @@ namespace DreamForge.World
             }
             var h = parsedLevel.Header;
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
-            int time = Simulated ? host.State.Clock.TimeOfDay : 0;
-            if (backdropChanged)
+            var state = host.State;
+            var frame = state.Scene;
+            if (backdropChanged || frame.Hour != backdropHour)
             {
                 var sets = init != null ? init.SkySets : Array.Empty<SkySet>();
                 var sky = h.Sky < sets.Length && res8 != null ? sets[h.Sky] : null;
-                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette, Profile.View, sky, SkyPicture, RowShade.HourOf(time));
+                var objects = sky != null && h.Sky < state.SkyObjects.Length ? (SkyObject[])state.SkyObjects[h.Sky].Clone() : null;
+                backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette, Profile.View, sky, objects, SkyPicture);
+                backdropHour = frame.Hour;
                 backdropChanged = false;
             }
             eye.cullingMask &= ~(1 << mapOnly);
@@ -992,7 +998,7 @@ namespace DreamForge.World
             backdrop.SetVisible(true);
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
-            var (light, dark) = RowShade.LightWithoutBoosts(Profile.View, h, currentLevel, time);
+            int light = frame.Ambient, dark = frame.LightBoost + frame.PartyLight;     // shade_build_table(ambient, party light + boost)
             if (Profile.View.ShadeWalls)
             {
                 if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); }

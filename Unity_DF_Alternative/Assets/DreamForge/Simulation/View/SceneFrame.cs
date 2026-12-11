@@ -10,8 +10,9 @@ namespace DreamForge.Simulation
         /// <summary>Counts the captures; the presentation takes a frame when it changes.</summary>
         public int Version;
         public int Level, PartyX, PartyY, Facing;
-        /// <summary>The hour (time of day's integer part), ambient light, light boost and the palette set of the level.</summary>
-        public int Hour, Ambient, LightBoost, PaletteSet;
+        /// <summary>The hour (time of day's integer part), ambient light, light boost, the party's light and the palette set of the level.
+        /// The shading is built from the ambient light and the boost plus the party's light (shade_build_table).</summary>
+        public int Hour, Ambient, LightBoost, PartyLight, PaletteSet;
         /// <summary>Raised when walls (types, switch positions, animated textures), doors or figures changed. The doors' phases are
         /// read at every capture, so DoorsVersion stays 0.</summary>
         public int WallsVersion, DoorsVersion, FiguresVersion;
@@ -28,6 +29,7 @@ namespace DreamForge.Simulation
             Hour = g.Clock.TimeOfDay >> 16;
             Ambient = g.Ambient;
             LightBoost = g.LightBoost;
+            PartyLight = SkyClock.PartyLight(g);
             PaletteSet = g.PaletteSet;
             WallsVersion = g.WallsChanged;
             FiguresVersion = g.FiguresChanged;

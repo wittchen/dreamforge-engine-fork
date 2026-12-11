@@ -47,8 +47,8 @@ namespace DreamForge.Simulation
             /// <summary>The level's sky set (INIT) and its pictures (RES8 entries); null = no sky drawn.</summary>
             public SkySet Sky;
             public Func<int, Picture> SkyPicture;
-            /// <summary>The hour 0..23 (sun or moon) and the night picture 0..7 (the first night's is 0).</summary>
-            public int Hour, NightPicture;
+            /// <summary>The sky set's objects as the hours left them (GameState.SkyObjects); null = the set's own.</summary>
+            public SkyObject[] SkyObjects;
         }
 
         /// <summary>
@@ -219,7 +219,7 @@ namespace DreamForge.Simulation
             else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
                 ViewSky.Fill(c, s.Layout, s.Shade.Level);
             else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
-                ViewSky.Draw(c, s.Sky, ViewSky.ObjectsAt(s.Sky, s.Layout, s.Hour, s.NightPicture), s.SkyPicture, s.Shade.Level,
+                ViewSky.Draw(c, s.Sky, s.SkyObjects ?? s.Sky.Objects, s.SkyPicture, s.Shade.Level,
                              s.Facing, s.Layout.SunPicture);
             if (s.Floor != null)
                 DrawPlane(c, table, s.Floor, s.Shade, ceiling: false, s.PartyX, s.PartyY);

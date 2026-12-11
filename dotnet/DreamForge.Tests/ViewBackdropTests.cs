@@ -234,7 +234,8 @@ namespace DreamForge.Tests
             var clouds = new ViewBackdrop.Scene
             {
                 Tables = tab, Header = new LevelHeader { Sky = 0 }, Floor = plain, Shade = RowShade.Build(tab, Scale, 3, 0), Layout = view,
-                Sky = set, SkyPicture = Res, Hour = 12,
+                Sky = set, SkyPicture = Res,
+                SkyObjects = new[] { new SkyObject(0x18, (short)view.HourSunAngle[12], 16, (short)view.HourSunRow[12]), new SkyObject(0, 0, 0, 0) },   // 12:00
             };
             var window = ViewBackdrop.Draw(clouds);
             ViewBackdrop.DrawBeyond(clouds, strip, below: false);
@@ -308,13 +309,18 @@ namespace DreamForge.Tests
             IndexedCanvas Draw(int level, int x, int y, int facing, int time)
             {
                 var h = levels[level].Header;
-                var (light, dark) = RowShade.LightWithoutBoosts(Strahd.View, h, level, time);
+                // the light and the sky as entering the level leaves them (a fresh state, so no boost is kept from another level)
+                var g = new GameState { ViewLayout = Strahd.View, SkyObjects = skySets.Select(s => (SkyObject[])s.Objects.Clone()).ToArray() };
+                g.Clock.TimeOfDay = time;
+                g.Here = new LevelState(level, levels[level]);
+                SkyClock.EnterLevel(g, level);
                 return ViewBackdrop.Draw(new ViewBackdrop.Scene
                 {
-                    Tables = tables, Header = h, Shade = RowShade.Build(tables, Strahd.View.LightLevelScale, light, dark),
+                    Tables = tables, Header = h, Shade = RowShade.Build(tables, Strahd.View.LightLevelScale, g.Ambient, g.LightBoost + SkyClock.PartyLight(g)),
                     Floor = Tile(h.FloorTexture), Ceiling = h.Sky == ViewLayout.NoSky ? Tile(h.CeilingTexture) : null,
                     PartyX = x, PartyY = y, Facing = facing,
-                    Layout = Strahd.View, Sky = h.Sky < skySets.Length ? skySets[h.Sky] : null, SkyPicture = Res8, Hour = RowShade.HourOf(time),
+                    Layout = Strahd.View, Sky = h.Sky < skySets.Length ? skySets[h.Sky] : null, SkyPicture = Res8,
+                    SkyObjects = h.Sky < g.SkyObjects.Length ? g.SkyObjects[h.Sky] : null,
                 });
             }
             var indoor = Draw(0, 0x48000, 0x38000, 0, 14 << 16);

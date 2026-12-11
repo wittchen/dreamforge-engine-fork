@@ -87,11 +87,11 @@ namespace DreamForge.World
 
         /// <summary>
         /// The level's tables and textures: floor and ceiling tiles from RES4 (texture base + header numbers), the
-        /// ceiling only without a sky; the sky set and its pictures and the hour (fixed from the save) on a level with a
+        /// ceiling only without a sky; the sky set, its objects as the hours left them and its pictures on a level with a
         /// sky. Forces a redraw.
         /// </summary>
         public void SetLevel(ViewTables tables, LevelHeader header, IndexedImage floor, IndexedImage ceiling, Palette palette,
-                             ViewLayout layout, SkySet sky, System.Func<int, Picture> skyPicture, int hour)
+                             ViewLayout layout, SkySet sky, SkyObject[] skyObjects, System.Func<int, Picture> skyPicture)
         {
             scene.Tables = tables;
             scene.Header = header;
@@ -100,7 +100,7 @@ namespace DreamForge.World
             scene.Layout = layout;
             scene.Sky = sky;
             scene.SkyPicture = skyPicture;
-            scene.Hour = hour;
+            scene.SkyObjects = skyObjects;
             this.palette = palette;
             drawn.level = -1;
             shaded = (-1, -1);

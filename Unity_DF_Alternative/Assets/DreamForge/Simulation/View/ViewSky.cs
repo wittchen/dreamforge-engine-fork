@@ -29,27 +29,13 @@ namespace DreamForge.Simulation
             c.Rect(0, 0, ViewBackdrop.Size, Rows, (byte)v.SkyFillByLight[Math.Max(0, Math.Min(v.SkyFillByLight.Length - 1, lightLevel))]);
 
         /// <summary>
-        /// The set's objects at <paramref name="hour"/>: object 0 becomes the sun by day (light below 10) or night picture
-        /// <paramref name="nightPicture"/> by night, at the hour's compass angle and row.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
-        public static SkyObject[] ObjectsAt(SkySet set, ViewLayout v, int hour, int nightPicture)
-        {
-            var o = (SkyObject[])set.Objects.Clone();
-            if (o.Length == 0) return o;
-            int picture = v.HourDarkness[hour] < 10 ? v.SunPicture : nightPicture;
-            o[0] = new SkyObject((short)picture, (short)v.HourSunAngle[hour], o[0].Width, (short)v.HourSunRow[hour]);
-            return o;
-        }
-
-        /// <summary>
         /// The left screen column of an object <paramref name="width"/> wide at compass angle <paramref name="angle"/>
         /// seen facing <paramref name="facing"/>: 128 pixels per 36 degrees from column 0xA0, the screen's middle.
         /// </summary>
         public static int Column(int angle, int facing, int width) => 0xA0 - ((angle - facing) * 128 + 0x12) / 0x24 - width / 2;
 
         /// <summary>
-        /// Draws sky set <paramref name="set"/> (objects as <see cref="ObjectsAt"/> gives them) at shade level
+        /// Draws sky set <paramref name="set"/> (objects as the hours left them, SkyClock.HourlyUpdate) at shade level
         /// <paramref name="lightLevel"/> for the party facing <paramref name="facing"/>. <paramref name="picture"/> gives
         /// a RES8 entry as a picture (empty when missing). Object 0 is shaded by half the level if it is the sun
         /// (<paramref name="sunPicture"/>), not at all if it is the moon. The clouds come from a generator of their own

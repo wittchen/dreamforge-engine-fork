@@ -37,6 +37,8 @@ namespace DreamForge.Simulation
         public readonly int[] SpellPanelMember = new int[2];
         /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
         public int Ambient, LightBoost;
+        /// <summary>The hour the sky was last updated for, -1 for none; the night picture shown (-1 by day) and the next one (g_sky_last_hour, g_sky_night_picture, g_sky_next_night_picture).</summary>
+        public int SkyLastHour = -1, SkyNightPicture = -1, SkyNextNightPicture;
 
         /// <summary>The story event to run at the end of the frame, 0 for none (g_pending_story_event).</summary>
         public int PendingStoryEvent;
@@ -79,6 +81,10 @@ namespace DreamForge.Simulation
         public int[] FixtureRadius = Array.Empty<int>();
         /// <summary>The view tables (SINTAB): the sine table of the motion, the ray caster's tables.</summary>
         public ViewTables View;
+        /// <summary>The game's view layout: the darkness of each hour, the levels' own light, the sun's path.</summary>
+        public ViewLayout ViewLayout;
+        /// <summary>The objects of each sky set (INIT) as the hours leave them: object 0 is the sun or moon (g_sky_sets).</summary>
+        public SkyObject[][] SkyObjects = Array.Empty<SkyObject[]>();
         /// <summary>What the last ray cast left: the column records, the crossed cells, the depth limit.</summary>
         public readonly RayCastState Rays = new RayCastState();
         /// <summary>The palette set of each level (the level environment's palette_set).</summary>
@@ -201,10 +207,9 @@ namespace DreamForge.Simulation
             for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
             SpellPanelMember[0] = save.SpellPanelMember[0];
             SpellPanelMember[1] = save.SpellPanelMember[1];
-            Clock.GameClock = save.GameClock;      // clock_set
-            Clock.HourMark = save.GameClock;
-            Ambient = Math.Max(0, Math.Min(10, save.Ambient));          // shade_set_ambient
-            LightBoost = Math.Max(0, Math.Min(8, save.LightBoost));     // shade_set_boost
+            GameClock.Set(this, save.GameClock);
+            SkyClock.SetAmbient(this, save.Ambient);
+            SkyClock.SetBoost(this, save.LightBoost);
             Level = -1;
             EnterLevel(save.Level);
             PendingStoryEvent = LoadStoryEvent;

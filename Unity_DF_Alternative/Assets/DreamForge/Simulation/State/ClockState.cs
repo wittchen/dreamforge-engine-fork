@@ -24,7 +24,9 @@ namespace DreamForge.Simulation
         public int Depth;
         /// <summary>Time of day in 16.16 hours (gvr->time_of_day).</summary>
         public int TimeOfDay;
-        /// <summary>The game clock at the last hour and effect step of clock_advance_time (package 4.7 fills them).</summary>
+        /// <summary>The game clock at the last hour and effect step of clock_advance_time (g_clock_hour_mark, g_clock_effect_mark).</summary>
         public int HourMark, EffectMark;
+        /// <summary>The poison and disease step's phase 0..3, -1 before the first clock step (g_effect_tick_phase).</summary>
+        public int EffectPhase = -1;
     }
 }
