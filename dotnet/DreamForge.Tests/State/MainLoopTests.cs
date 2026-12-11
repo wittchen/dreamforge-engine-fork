@@ -169,5 +169,24 @@ namespace DreamForge.Tests.State
             }
             return $"{sum}:{g.Clock.Ticks}:{g.Clock.GameClock}:{g.Facing}:{g.Input.HeldCount}:{g.Random.Next()}";
         }
+
+        /// <summary>
+        /// view_render_scene draws the sky only with a sky set, a ceiling other than 0x2C and the Sky option on; then
+        /// view_draw_sky seeds the game's random numbers from the raw tick count (frame.c:86-89, sky.c:41).
+        /// </summary>
+        [TestCase(3, 0x10, true, true)]
+        [TestCase(0xFF, 0x10, true, false)]
+        [TestCase(3, 0x2C, true, false)]
+        [TestCase(3, 0x10, false, false)]
+        public void TheSkySeedsTheRandomNumbers(int sky, int ceiling, bool option, bool seeded)
+        {
+            var g = DreamForge.Tests.World.TestWorld.New(lv => { lv.Header.Sky = (byte)sky; lv.Header.CeilingColour = (byte)ceiling; });
+            g.SkyOption = option;
+            g.Clock.Ticks = 777;
+            g.Random.Seed(12345);
+            StrahdMainLoop.SeedAfterSky(g);
+            int expected = new DreamForge.Core.OriginalRandom(seeded ? 777u : 12345u).Next();
+            Assert.That(g.Random.Next(), Is.EqualTo(expected));
+        }
     }
 }

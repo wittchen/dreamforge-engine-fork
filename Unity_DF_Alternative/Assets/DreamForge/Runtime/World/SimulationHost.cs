@@ -143,7 +143,7 @@ namespace DreamForge.World
                 sceneVersion = s.Version;
             }
             if (shownLevel >= 0)
-                loader.PlaceParty(s.PartyX, s.PartyY, SimulationKeys.CameraYaw(s.Facing, g.Input.TurnHundredths, loader.Profile.AnglesClockwise));
+                loader.PlaceParty(s.PartyX, s.PartyY, SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, loader.Profile.AnglesClockwise));
             while (g.Events.TryTake(out var e)) Take(e);
             if (g.MessageExpires != shownMessage && g.MessageText.Length > 0)
             {

@@ -156,6 +156,8 @@ namespace DreamForge.World
         public string ExportAllHdOriginals()
         {
             if (hdFolder == null || levelsFile == null || textureCache == null) { Debug.LogWarning("[HD] nothing to export"); return null; }
+            // A game on the simulation shows the simulation's level: its doors and sprites are not the exported level's.
+            if (Simulated) { Debug.LogWarning("[HD] the export of every level runs only for games on the old walker"); return null; }
             var tex = new SortedDictionary<int, SortedSet<string>>();
             var spr = new SortedDictionary<int, SortedSet<string>>();
             var placeholder = levelsFile.Placeholders();

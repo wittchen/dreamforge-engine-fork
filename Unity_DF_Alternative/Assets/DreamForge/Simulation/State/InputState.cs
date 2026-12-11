@@ -8,7 +8,12 @@ namespace DreamForge.Simulation
     public struct ClickEvent
     {
         public int X, Y, Flags;
-        public ClickEvent(int x, int y, int flags) { X = x; Y = y; Flags = flags; }
+        /// <summary>The presentation's hit that came with this click (kind as <see cref="InputState.SightKind"/>, 0 none) and its index.</summary>
+        public int SightKind, SightIndex;
+        public ClickEvent(int x, int y, int flags, int sightKind = 0, int sightIndex = -1)
+        {
+            X = x; Y = y; Flags = flags; SightKind = sightKind; SightIndex = sightIndex;
+        }
     }
 
     public sealed class InputState
@@ -67,7 +72,7 @@ namespace DreamForge.Simulation
         public int ClickHead, ClickTail;
 
         // from the presentation
-        /// <summary>The presentation's hit under the last click in the view: kind (1 figure, 2 fixture, 3 floor item, 0 none) and index.</summary>
+        /// <summary>The presentation's hit under the press just sent: kind (1 figure, 2 fixture, 3 floor item, 0 none) and index; the next click takes it along.</summary>
         public int SightKind, SightIndex = -1;
         /// <summary>Mouse look's turn not taken over yet, in hundredths of a degree (the facing grows).</summary>
         public int TurnHundredths;

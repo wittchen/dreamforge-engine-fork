@@ -48,6 +48,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_on_event")]
         [NotOriginal(NotOriginalKind.Placeholder, "the SWIFT 3D mouse's position and axes are not read; the pointer's show count is a flag " +
                                                   "(nested shows and the cursor-busy flag of cursor_hide/cursor_show are not modelled: the pointer always follows)")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation's hit that no click took along is dropped after the event")]
         public static void OnEvent(GameState g, int eventMask, int buttons, int row, int col)
         {
             var s = g.Input;
@@ -76,6 +77,8 @@ namespace DreamForge.Simulation
                 }
             }
             if (s.PointerMode == 1 && (eventMask & (EventLeftDown | EventRightDown)) != 0) ClickPush(g, row, col, buttons);
+            s.SightKind = 0;
+            s.SightIndex = -1;
             if (s.PointerShown && s.PointerMode == 1)
             {
                 if (s.PointerRow != row || s.PointerCol != col)
@@ -155,13 +158,18 @@ namespace DreamForge.Simulation
 
         /// <summary>Queues a click (x row, y column, flags) while the 3D view, the inventory or the automap is on screen; dropped when the ring is full.</summary>
         [PortedFrom("revenloft-re", "src/engine/input/clickq.c", "ui_click_push")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation's hit under the press goes into the queued click and is cleared, so a later click never takes it; " +
+                                               "the original finds its sprite when it handles the click")]
         public static void ClickPush(GameState g, int x, int y, int flags)
         {
-            if (g.UiScreen != ScreenView && g.UiScreen != ScreenInventory && g.UiScreen != ScreenAutomap) return;
             var s = g.Input;
+            int kind = s.SightKind, index = s.SightIndex;
+            s.SightKind = 0;
+            s.SightIndex = -1;
+            if (g.UiScreen != ScreenView && g.UiScreen != ScreenInventory && g.UiScreen != ScreenAutomap) return;
             int next = (s.ClickHead + 1) % InputState.ClickRingSize;
             if (next == s.ClickTail) return;
-            s.ClickRing[s.ClickHead] = new ClickEvent(x, y, flags);
+            s.ClickRing[s.ClickHead] = new ClickEvent(x, y, flags, kind, index);
             s.ClickHead = next;
         }
 

@@ -182,6 +182,14 @@ namespace DreamForge.Tests.World
 
         static void Click(GameState g, int x, int y, int fl) => TestWorld.Run(WorldClicks.Click(g, x, y, fl));
 
+        /// <summary>A press as the presentation sends it: the hit on floor item <paramref name="hit"/> (-1 none), the click into the ring, then the dispatch.</summary>
+        static void Pressed(GameState g, int x, int y, int fl, int hit)
+        {
+            if (hit >= 0) { g.Input.SightKind = WorldClicks.SightFloorItem; g.Input.SightIndex = hit; }
+            Mouse.ClickPush(g, x, y, fl);
+            TestWorld.Run(WorldClicks.Dispatch(g));
+        }
+
         static bool Walked(GameState g) => g.Input.ViewZoneActive != 0;
 
         [Test]
@@ -230,13 +238,21 @@ namespace DreamForge.Tests.World
             var g = World();
             g.Here.FloorItems.Add(new PlacedObject { Type = 0x20 });
             g.Here.FloorItems.Add(new PlacedObject { Type = 0x19 });
-            g.Input.SightKind = WorldClicks.SightFloorItem;
-            g.Input.SightIndex = 1;
-            Click(g, 100, ViewCol, 1);
+            Pressed(g, 100, ViewCol, 1, hit: 1);
             Assert.That(Walked(g), Is.False, "click.view sprite (floor item)");
             Assert.That(g.Here.FloorItems.Select(i => i.Type), Is.EqualTo(new[] { 0x20 }));
             Assert.That(g.SharedItems.Items, Is.EqualTo(new[] { 0x19 }));
-            Assert.That(g.Input.SightKind, Is.EqualTo(0), "the hit is taken once");
+        }
+
+        [Test]
+        public void AHitGoesOnlyWithItsOwnClick()
+        {
+            var g = World();
+            g.Here.FloorItems.Add(new PlacedObject { Type = 0x20 });
+            Pressed(g, 100, ViewCol, 2, hit: 0);        // the other button on the item: no take
+            Pressed(g, 100, ViewCol, 1, hit: -1);       // then the main button where Unity hit nothing
+            Assert.That(g.SharedItems.Items, Is.Empty, "the first click's hit stays with the first click");
+            Assert.That(g.Here.FloorItems.Count, Is.EqualTo(1));
         }
 
         /// <summary>The far wall of t_click: column record at cell (5, 7), size 0x80 (0x60 tiles), texture column 0x20.</summary>
@@ -387,7 +403,7 @@ namespace DreamForge.Tests.World
             Assert.That((g.MessageText, g.MessagePending, g.MessageExpires), Is.EqualTo((message, 1, g.Clock.Ticks + GameState.MessageTicks)));
         }
 
-        // ---- door_play_sound (inter: door_play_sound k, the party at row 20, column 10; door_play_sound.far)
+        // ---- door_play_sound (inter: door_play_sound k, the party at row 10, column 20; door_play_sound.far)
 
         [TestCase(-5, -2, 3, 0, 0x195, "")]
         [TestCase(-4, -2, 8, 1, 0x20, "315,128")]

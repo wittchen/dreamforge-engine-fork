@@ -263,7 +263,7 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "view_draw_sky")]
-        static void SeedAfterSky(GameState g)
+        public static void SeedAfterSky(GameState g)
         {
             var h = g.Here.Data.Header;
             if (h.Sky == 0xFF || h.CeilingColour == 0x2C || !g.SkyOption) return;      // frame.c:86-89

@@ -67,7 +67,7 @@ namespace DreamForge.Simulation
                     var e = s.ClickRing[s.ClickTail];
                     s.ClickTail = (s.ClickTail + 1) % InputState.ClickRingSize;
                     more = true;
-                    if (g.UiScreen == ScreenView) yield return Request.Call(Click(g, e.X, e.Y, e.Flags));
+                    if (g.UiScreen == ScreenView) yield return Request.Call(Click(g, e.X, e.Y, e.Flags, e.SightKind, e.SightIndex));
                 }
             } while (more);
         }
@@ -85,9 +85,12 @@ namespace DreamForge.Simulation
                              "a far wall without a texture row left the row uninitialised",
                      "no walk after the other button, a drop or a picture; a far wall without a row gives row -1 as a near wall does",
                      "src/game/world/interact.c:974-1004")]
+        [OriginalBugKept("B143", "session 3, 11.12.2026, until Thomas decides: as the original; after the sprite / wall path the walk's first tick takes " +
+                                 "the click's column less 0x20 (the next ticks read the pointer unshifted)",
+                         "src/game/world/interact.c:981, 999-1002")]
         [NotOriginal(NotOriginalKind.Placeholder, "party_select_next_hand comes with items; the members' hands, spell panels and portraits and the " +
                                                   "spell panels are the presentation's (click cases 1 to 18 as events)")]
-        public static IEnumerable<Request> Click(GameState g, int x, int y, int fl)
+        public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
         {
             int i = CaseAt(g.Controls, x, y);
             if (i == CaseView)
@@ -102,7 +105,7 @@ namespace DreamForge.Simulation
                 else
                 {
                     y -= ViewColumn0;
-                    if (!SightTakes(g, fl))
+                    if (!SightTakes(g, fl, sightKind, sightIndex))
                     {
                         var columns = g.Rays.Columns;
                         int size = y < columns.Length ? columns[y].Height / 8 : 0;
@@ -171,20 +174,14 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The presentation's hit under the click (taken once): a floor item clicked with the main button is taken.
-        /// True when the click was used.
+        /// The presentation's hit that came with the click (<paramref name="kind"/>, <paramref name="index"/>): a floor
+        /// item clicked with the main button is taken. True when the click was used.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
         [NotOriginal(NotOriginalKind.Placeholder, "the original picks sprites from its draw list (view_collect_*, view_sprite_screen_box); until items or combat " +
                                                   "port it, Unity's hit stands in; figures and fixtures take no clicks yet")]
-        static bool SightTakes(GameState g, int fl)
-        {
-            var s = g.Input;
-            int kind = s.SightKind, index = s.SightIndex;
-            s.SightKind = 0;
-            s.SightIndex = -1;
-            return kind == SightFloorItem && (fl & 1) != 0 && FloorItems.Take(g, index);
-        }
+        static bool SightTakes(GameState g, int fl, int kind, int index) =>
+            kind == SightFloorItem && (fl & 1) != 0 && FloorItems.Take(g, index);
 
         /// <summary>
         /// The wall in column <paramref name="column"/> of the last cast drawn larger than the tiles (size
