@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// One game frame of the world (revenloft-re src/game/monster/monster.c world_step): the figures' timers and action
+// states, the frames of standing figures and of the fixtures. What the figures do (attack, walk, flutter) and what flies
+// (thrown items, missiles) comes with the ports of combat and the figures' movement.
+using DreamForge.Core;
+
+namespace DreamForge.Simulation
+{
+    public static class WorldStep
+    {
+        // Bits of a figure's flag word (include/records.h struct monster +0x08 and +0x0b; include/codes.h).
+        const int GlowBit = 0x08, SlowBit = 0x80, AmbientBit = 0x04000000, AiBits = 0x30000000, ErraticBit = 0x40000000;
+
+        /// <summary>
+        /// Advances the world by one frame. While the world is active each present figure counts its timer down; at 0 it
+        /// stops glowing and acts by its state: 1 attacks (state 2, the type's wait), 2 recovers (state 0, 7), 3 stops
+        /// fleeing and acts as 0: a figure that walks or flutters moves, any other steps through its type's frames; then
+        /// the type's wait. A slow figure waits three times as long. Every fixture but the secret door steps through its
+        /// type's frames.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the attack (combat_monster_attack), walking (mon_move), fluttering (mon_move_ambient), thrown floor items " +
+                                                  "(thrown_item_step) and missiles (missile_step, missile_hit_party, missile_hit_monsters) come with their ports; the presentation " +
+                                                  "still animates the figures and fixtures on its own clock")]
+        [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
+        public static void Step(GameState g)
+        {
+            var here = g.Here;
+            if (here == null) return;
+            if (g.WorldActive != 0)
+            {
+                foreach (var m in here.Monsters)
+                {
+                    if (m.Absent) continue;
+                    if (m.Timer != 0)
+                    {
+                        m.Timer = (short)(m.Timer - 1);
+                        continue;
+                    }
+                    var type = g.TypeNumbered(m.Type);
+                    if ((m.Flags & GlowBit) != 0) m.Flags &= ~GlowBit;
+                    switch (m.State)
+                    {
+                        case 1:
+                            m.State = 2;
+                            Wait(m, type.Wait);
+                            break;
+                        case 2:
+                            m.State = 0;
+                            Wait(m, 7);
+                            break;
+                        case 3:
+                        case 0:
+                            m.State = 0;
+                            if ((m.Flags & (AiBits | ErraticBit)) != 0 || (m.Flags & AmbientBit) != 0) { }   // mon_move, mon_move_ambient
+                            else if (type.Frames != 0) m.Frame = (m.Frame + 1) % type.Frames;
+                            Wait(m, type.Wait);
+                            break;
+                    }
+                }
+            }
+            foreach (var f in here.Fixtures)
+            {
+                if (f.Type == TriggerScripts.SecretDoorFixture) continue;
+                int frames = f.Type < g.FixtureFrames.Length ? g.FixtureFrames[f.Type] : 0;
+                if (frames != 0) f.Frame = (f.Frame + 1) % frames;
+            }
+        }
+
+        static void Wait(PlacedObject m, int ticks) => m.Timer = (short)((m.Flags & SlowBit) != 0 ? ticks * 3 : ticks);
+    }
+}

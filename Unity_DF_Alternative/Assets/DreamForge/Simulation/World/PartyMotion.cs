@@ -129,7 +129,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_can_stand_at")]
         [OriginalBug("B109", "a mirror touched without the quest flag pushed the party back and still counted as free",
-                     "the game's wall rule answers 0 for a wall that only pushes the party back, and the wall blocks (IStoryHooks.TouchWall; in effect once a game's mirror rule is ported)", "src/game/party/move.c:441")]
+                     "the game's wall rule answers 2 for a wall that only pushes the party back: the wall blocks and the move ends where the party was put (IStoryHooks.TouchWall)", "src/game/party/move.c:441")]
         [OriginalBugKept("B110", "Thomas, 10.12.2026: as the original until the count over the 32 levels is decided; a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call",
                          "src/game/party/move.c:418")]
         public static IEnumerable<Request> CanStandAt(GameState g, int row, int col, int who, Out<int> result)
@@ -192,9 +192,15 @@ namespace DreamForge.Simulation
                             {
                                 var moved = new Out<int>();
                                 yield return Request.Call(g.Story.TouchWall(word & 0x3F, moved));
-                                if (moved.Value != 0)
+                                if (moved.Value == 1)
                                 {
                                     result.Value = 1;
+                                    yield break;
+                                }
+                                if (moved.Value == 2)
+                                {
+                                    g.PartyTeleported = true;   // B109: blocked, and no further try from where the party was put
+                                    result.Value = 0;
                                     yield break;
                                 }
                             }
@@ -261,13 +267,15 @@ namespace DreamForge.Simulation
         /// Teleports the party from cell (<paramref name="fromCol"/>, <paramref name="fromRow"/>) to the middle of cell
         /// (<paramref name="toCol"/>, <paramref name="toRow"/>) of level <paramref name="level"/>, turning it by
         /// <paramref name="turns"/> × 45 degrees; figures of the arrival area of a type the level brings back are moved
-        /// away.
+        /// away; then the game's companions who leave there leave, and the teleport sound (effect 7) plays when the
+        /// teleporter was an exit gate or the level stayed.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_teleport")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the teleport sound, the departures of companions on leaving certain levels (story_vladislav_leaves, story_irmgarde_leaves) " +
-                                                  "and the figures' respawn on a random cell (mon_respawn_random_cell) come with their ports: the figures stay")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the figures' respawn on a random cell (mon_respawn_random_cell) comes with the figures' movement: the figures stay")]
         public static IEnumerable<Request> Teleport(GameState g, int fromCol, int fromRow, int toCol, int toRow, int turns, int level)
         {
+            bool sound = CellHasExitGate(g, fromCol, fromRow);
+            int oldLevel = g.Level;
             g.PartyX = toCol << 16 | CellCentre;
             g.PartyY = toRow << 16 | CellCentre;
             g.Facing += turns * 45;
@@ -285,7 +293,25 @@ namespace DreamForge.Simulation
                 for (int slot = 0; slot < 3; slot++)
                     if (m.Type == respawn[slot] && RespawnRandomCell(g, i)) break;
             }
+            if (oldLevel == g.Level) sound = true;
+            g.Story?.Teleported(oldLevel);
+            if (sound) g.Events.Post(GameEventKind.Sound, TeleportSound, 0xff);     // snd_sfx_queue(7, 0xff, 1, 1)
         }
+
+        /// <summary>The teleport's sound effect.</summary>
+        public const int TeleportSound = 7;
+
+        /// <summary>A fixture of the exit gate type (0xad) stands on cell (<paramref name="col"/>, <paramref name="row"/>).</summary>
+        [PortedFrom("revenloft-re", "src/game/party/move.c", "move_cell_has_exit_gate")]
+        static bool CellHasExitGate(GameState g, int col, int row)
+        {
+            if (g.Here == null) return false;
+            foreach (var f in g.Here.Fixtures)
+                if (f.Type == ExitGateFixture && f.Col >> 16 == col && f.Row >> 16 == row) return true;
+            return false;
+        }
+
+        const int ExitGateFixture = 0xad;
 
         [NotOriginal(NotOriginalKind.Placeholder, "mon_respawn_random_cell: not ported; the figure stays")]
         static bool RespawnRandomCell(GameState g, int monster) => false;

@@ -42,6 +42,8 @@ namespace DreamForge.Simulation
 
         /// <summary>The story event to run at the end of the frame, 0 for none (g_pending_story_event).</summary>
         public int PendingStoryEvent;
+        /// <summary>The picture drawn over the view (from the base of the view pictures), -1 for none: the mirror's flight and flash.</summary>
+        public int ViewOverlay = -1;
         /// <summary>The view turns by itself each frame: the party stands on an active spinner (g_view_spin).</summary>
         public int ViewSpin;
         /// <summary>Requests the main loop answers: the pause screen, the game menu (g_pause_requested, g_menu_request).</summary>
@@ -79,6 +81,8 @@ namespace DreamForge.Simulation
         public MonsterType[] MonsterTypes = Array.Empty<MonsterType>();
         /// <summary>The block radius of each fixture type (u16 at +2 of its record); 1 or less does not block.</summary>
         public int[] FixtureRadius = Array.Empty<int>();
+        /// <summary>The frames of each fixture type (byte 5 of its record): the world step cycles through them.</summary>
+        public int[] FixtureFrames = Array.Empty<int>();
         /// <summary>The view tables (SINTAB): the sine table of the motion, the ray caster's tables.</summary>
         public ViewTables View;
         /// <summary>The game's view layout: the darkness of each hour, the levels' own light, the sun's path.</summary>

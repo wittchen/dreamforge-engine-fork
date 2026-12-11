@@ -33,6 +33,7 @@ namespace DreamForge.Simulation
             PaletteSet = g.PaletteSet;
             WallsVersion = g.WallsChanged;
             FiguresVersion = g.FiguresChanged;
+            ViewOverlay = g.ViewOverlay;
             Version++;
         }
     }

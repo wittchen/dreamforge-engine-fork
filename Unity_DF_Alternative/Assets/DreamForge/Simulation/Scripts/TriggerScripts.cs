@@ -31,13 +31,17 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Runs trigger script <paramref name="script"/> of the current level (-1: none): each operation's state part on
-        /// the cell it names, in order. An operation whose rest is not ported yet goes to the log as a
-        /// <see cref="GameEventKind.TriggerOperation"/> event; a cinematic (operation 11 with an argument other than 11,
-        /// 12, 13) ends the script, as the original's does after the film.
+        /// the cell it names (<see cref="CellObjects.Apply(GameState, TriggerAction)"/>), then what is left: 5 queues sound
+        /// effect, 6 fades the music out and plays a group (the number in the two argument bytes), 7 shows a text page of
+        /// the game's strings and waits for a click (buttons released, pressed, released), 11 is the game's story
+        /// operation, which may end the script (a film). The missile of operation 3 goes to the log as a
+        /// <see cref="GameEventKind.TriggerOperation"/> event; undefined operations do nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "script_run_trigger")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the missile (3), the sound (5, with B180), the music (6), the text page (7) and the story events and cinematics (11) " +
-                                                  "are logged as events; their ports follow")]
+        [OriginalBug("B180", "the sound and music numbers were read as 4 bytes at op + 4, the high half from the next operation's opcode and row",
+                     "they are the two argument bytes", "src/game/script/trigger.c:151")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the missile (3, missile_launch) is logged as an event; the text page goes to the presentation as an event " +
+                                                  "and is drawn with the screens (gfx_draw_text_wrapped in ui_draw_stone_frame); the wait for its click is the original's")]
         public static IEnumerable<Request> Run(GameState g, int script)
         {
             if (script == -1) yield break;
@@ -45,10 +49,31 @@ namespace DreamForge.Simulation
             for (int k = 0; k < list.Actions.Length; k++)
             {
                 var op = list.Actions[k];
-                int rest = g.Here.Objects.Apply(g, op);
-                if (rest == CellObjects.OperationDone) continue;
-                g.Events.Post(GameEventKind.TriggerOperation, rest, op.Argument);
-                if (rest == 11 && op.Argument != 11 && op.Argument != 12 && op.Argument != 13) yield break;
+                switch (g.Here.Objects.Apply(g, op))
+                {
+                    case 3:
+                        g.Events.Post(GameEventKind.TriggerOperation, 3, op.Argument);
+                        break;
+                    case 11:
+                        if (g.Story == null) break;
+                        var ends = new Out<int>();
+                        yield return Request.Call(g.Story.TriggerStory(op.Argument, ends));
+                        if (ends.Value != 0) yield break;
+                        break;
+                    case 5:
+                        g.Events.Post(GameEventKind.Sound, op.Argument | op.Argument2 << 8, 0xff);      // snd_sfx_queue(id, 0xff, 0, 0); B180
+                        break;
+                    case 6:
+                        g.Events.Post(GameEventKind.MusicFade);                                         // snd_music_fade_out, snd_music_wait_fade
+                        g.Events.Post(GameEventKind.Music, op.Argument | op.Argument2 << 8);            // snd_music_play(id, 1); B180
+                        break;
+                    case 7:
+                        g.Events.Post(GameEventKind.TextPage, op.Argument);
+                        while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                        while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                        while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                        break;
+                }
             }
         }
     }

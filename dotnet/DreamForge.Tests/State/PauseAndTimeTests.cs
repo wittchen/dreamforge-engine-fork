@@ -87,7 +87,7 @@ namespace DreamForge.Tests.State
             var g = TestWorld.New(lv =>
             {
                 for (int s = 0x2D; s <= 0x31; s++)
-                    lv.TriggerLists[s].Actions = new[] { new TriggerAction { Operation = 6, Argument = (byte)s } };   // the music: logged with its argument
+                    lv.TriggerLists[s].Actions = new[] { new TriggerAction { Operation = 6, Argument = (byte)s } };   // the music: its group names the script
             });
             g.TimedScriptPhase = phase0;
             g.TimedScriptMark = 1000;
@@ -95,7 +95,7 @@ namespace DreamForge.Tests.State
             TestWorld.Run(StrahdMainLoop.RunTimedTriggers(g));
             var ran = new List<int>();
             while (g.Events.TryTake(out var e))
-                if (e.Kind == GameEventKind.TriggerOperation) ran.Add(e.Member);
+                if (e.Kind == GameEventKind.Music) ran.Add(e.Value);
             Assert.That((g.TimedScriptPhase, g.TimedScriptMark, ran), Is.EqualTo((phase, mark, scripts.ToList())));
         }
 

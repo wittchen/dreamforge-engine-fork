@@ -23,8 +23,8 @@ namespace DreamForge.Simulation
         /// <summary>A click went to screen part <see cref="GameEvent.Value"/> (the original's click cases 1 to 18), member <see cref="GameEvent.Member"/>.</summary>
         Click,
         /// <summary>
-        /// A trigger script reached operation <see cref="GameEvent.Value"/> whose part is not ported yet (missile, sound,
-        /// music, text page, story); <see cref="GameEvent.Member"/> is its argument. For the log.
+        /// A trigger script reached operation <see cref="GameEvent.Value"/> whose part is not ported yet (the missile);
+        /// <see cref="GameEvent.Member"/> is its argument. For the log.
         /// </summary>
         TriggerOperation,
         /// <summary>The party took a floor item of type <see cref="GameEvent.Value"/> into its items.</summary>
@@ -33,6 +33,8 @@ namespace DreamForge.Simulation
         ItemDropped,
         /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (hud_party_say).</summary>
         PartySays,
+        /// <summary>A text page shows line <see cref="GameEvent.Value"/> of the game's strings until a click (trigger operation 7).</summary>
+        TextPage,
     }
 
     public readonly struct GameEvent

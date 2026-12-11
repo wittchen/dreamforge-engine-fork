@@ -28,7 +28,7 @@ namespace DreamForge.Games
     {
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
-        /// the figure types (NPCS.DAT), the fixtures' block radii, the sky sets and the world sound base (INIT), the view layout, the view tables
+        /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
         /// (SINTAB), the palette set of each level, the click tables and the game's story rules. <paramref name="read"/>
         /// gives a file's bytes by name.
         /// </summary>
@@ -42,10 +42,12 @@ namespace DreamForge.Games
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
                 OpensDoors = (npcs[i].MoveBits & 0x40) != 0, Ghost = (npcs[i].MoveBits & 0x80) != 0, Hostile = w.IsHostileType(i),
+                Wait = npcs[i].Wait, Frames = npcs[i].Frames,
             }).ToArray();
             var init = read("INIT");
             var types = GameInit.Parse(init, profile.Init);
             g.FixtureRadius = types.ObjectTypes.Select(o => o.BlockRadius).ToArray();
+            g.FixtureFrames = types.ObjectTypes.Select(o => o.Frames).ToArray();
             g.SkyObjects = types.SkySets.Select(s => (SkyObject[])s.Objects.Clone()).ToArray();
             g.ViewLayout = profile.View;
             g.WorldSoundBase = Decals.TextureBase(init, w.WorldSoundEntry);      // res_init_read_entry

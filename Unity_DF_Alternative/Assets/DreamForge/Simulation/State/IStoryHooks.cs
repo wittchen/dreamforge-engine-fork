@@ -10,8 +10,9 @@ namespace DreamForge.Simulation
     {
         /// <summary>
         /// The party walks into a solid wall of wall type <paramref name="slot"/> (story_mirror_touch, revenloft-re
-        /// src/game/party/move.c:265): <paramref name="result"/> gets 1 when the game moved the party elsewhere (the move
-        /// counts as free), else 0 (the wall blocks). B109: a wall that only pushes the party back answers 0.
+        /// src/game/party/move.c:265): <paramref name="result"/> gets 0 when the wall blocks, 1 when the game moved the
+        /// party elsewhere (the move counts as free), 2 when the game handled the touch and put the party back (the move
+        /// ends there, blocked; B109).
         /// </summary>
         IEnumerable<Request> TouchWall(int slot, Out<int> result);
 
@@ -26,20 +27,37 @@ namespace DreamForge.Simulation
         /// <summary>The quest flags entering level <paramref name="level"/> sets, also when it is the current one (level_entry_flags, src/game/level/load.c:311).</summary>
         void LevelEntryFlags(int level);
 
-        /// <summary>The game's end sequence starts (story_finale_enter, src/game/party/move.c:112).</summary>
-        IEnumerable<Request> EnterFinale();
+        /// <summary>
+        /// Which figures of the level just read or taken back are present, after the possessed members have had their
+        /// say (level_set_monster_presence, src/game/level/load.c:175).
+        /// </summary>
+        void SetPresence();
 
-        /// <summary>Which figures of the level just entered are present (level_set_monster_presence, src/game/level/load.c:175).</summary>
-        IEnumerable<Request> SetPresence();
+        /// <summary>
+        /// What arriving in level <paramref name="level"/> from <paramref name="oldLevel"/> starts: the pending story
+        /// event, the possession, the quest flags (level_arrival_events, the possession in level_enter,
+        /// level_arrival_quests, src/game/level/load.c:264-541).
+        /// </summary>
+        void Arrive(int level, int oldLevel);
 
-        /// <summary>What happens on arriving in a level (story_possess_member, src/game/script/trigger.c:72).</summary>
-        IEnumerable<Request> Arrive();
+        /// <summary>
+        /// The party was teleported from level <paramref name="oldLevel"/> to the current one: companions who leave there
+        /// leave (the end of party_teleport, src/game/party/move.c:362).
+        /// </summary>
+        void Teleported(int oldLevel);
 
-        /// <summary>A possessed member says a line (story_possessed_speaks, src/game/level/load.c:138).</summary>
-        IEnumerable<Request> PossessedSpeaks();
+        /// <summary>
+        /// The state part of trigger operation 11 with <paramref name="argument"/> (script_trigger_op,
+        /// src/game/script/trigops.c): false when it has none (the rest is <see cref="TriggerStory"/>'s); else it is
+        /// done, and <paramref name="closeObject"/> says whether the cell object of the operation closes.
+        /// </summary>
+        bool StoryState(int argument, out bool closeObject);
 
-        /// <summary>Trigger operation 11 with its argument (script_trigger_op, src/game/script/trigops.c).</summary>
-        IEnumerable<Request> TriggerStory(int argument);
+        /// <summary>
+        /// The rest of trigger operation 11 with <paramref name="argument"/> (script_run_trigger,
+        /// src/game/script/trigger.c): <paramref name="endsScript"/> gets 1 when the script ends after it (a film).
+        /// </summary>
+        IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript);
 
         /// <summary>Runs the pending story event (story_event_dispatch, src/game/story/events.c:95).</summary>
         IEnumerable<Request> DispatchEvent();

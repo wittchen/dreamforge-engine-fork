@@ -195,12 +195,12 @@ namespace DreamForge.Simulation
         /// level, whose records these are: 0 to 2 open, close or toggle the cell's record as
         /// <see cref="Apply(int, int, int, LevelDoors, bool)"/>, the doorway tested at the cell's middle (0 on a cell
         /// without a record opens its secret door fixture, <see cref="TriggerScripts.OpenDoorFixture"/>); 4 sets the
-        /// cell's wall type to the argument; 8, 9 and 10 set, clear and toggle the quest flag of the argument. Returns
-        /// <see cref="OperationDone"/>, or the opcode when the rest is the caller's (3, 5, 6, 7, 11, 12, undefined ones).
+        /// cell's wall type to the argument; 8, 9 and 10 set, clear and toggle the quest flag of the argument; 11 is the
+        /// game's story operation, whose state part (<see cref="IStoryHooks.StoryState"/>) may close the cell's object;
+        /// 12 makes the argument the pending story event. Returns <see cref="OperationDone"/>, or the opcode when the rest
+        /// is the caller's (3, 5, 6, 7, 11 without a state part, undefined ones).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigops.c", "script_trigger_op")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the state parts of operations 11 (Irmgarde breaks the wall) and 12 (the pending story event) come with their ports; " +
-                                                  "11 and 12 go back to the caller")]
         public int Apply(GameState g, TriggerAction op)
         {
             switch (op.Operation)
@@ -229,6 +229,14 @@ namespace DreamForge.Simulation
                     return OperationDone;
                 case 10:
                     g.ToggleQuestFlag(op.Argument);
+                    return OperationDone;
+                case 11:
+                    if (g.Story == null || !g.Story.StoryState(op.Argument, out bool close)) return op.Operation;
+                    var obj = Find(op.X, op.Y);
+                    if (close && obj != null) obj.Flags = (byte)(obj.Flags & ~0x04);     // obj->open = 0
+                    return OperationDone;
+                case 12:
+                    g.PendingStoryEvent = op.Argument;
                     return OperationDone;
                 default:
                     return op.Operation;

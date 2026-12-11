@@ -2,8 +2,8 @@
 // Entering a level (revenloft-re src/game/level/load.c): the quest flags the level sets, the old level kept in memory
 // (the original writes it to its work file), the level read the first time through the game's level source with its
 // figures, fixtures and floor items placed in life records, or taken as it was left; then the light and the sky
-// (SkyClock), the fog limit, the palette set and the timed scripts' phase. What the original plays or shows on the way
-// (music, arrival events, the possession, the end of the game) comes with its port.
+// (SkyClock), the fog limit, the palette set and the timed scripts' phase. Which figures are present and what arriving
+// starts are the game's (IStoryHooks). The music and the end of the game when the party is down come with their ports.
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -15,14 +15,14 @@ namespace DreamForge.Simulation
         /// Enters level <paramref name="level"/>: its entry flags (the game's, also when it is the current one); nothing
         /// else when it is the current one. The current level stays in <see cref="GameState.Levels"/>; a level met for the
         /// first time is read through <see cref="GameState.LevelSource"/> and its figures, fixtures and floor items placed,
-        /// one met before is taken as it was left. The clock stands while the level is read.
+        /// one met before is taken as it was left; then the game decides which of its figures are present. The clock stands
+        /// while the level is read. After the palette set the game's arrival rules run.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music, " +
-                                                  "the figures' presence (level_set_monster_presence), the snap to the grid in step movement, " +
-                                                  "the arrival events and quests, the possession on level 8, the portraits' redraw and party_check_all_down come with their ports; " +
+                                                  "the snap to the grid in step movement (mon_snap_to_grid), the portraits' redraw and party_check_all_down come with their ports; " +
                                                   "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
                                                   "(hit dice from the game's generator), not read from the save's work file")]
         // B153 (the fixture count of a work file) does not arise while no work files are read
@@ -45,6 +45,7 @@ namespace DreamForge.Simulation
                 }
             }
             g.Here = here;
+            if (here != null) g.Story?.SetPresence();       // level_read, after the figures are read or taken back
             SkyClock.EnterLevel(g, level);
             if (here != null) Settle(g, here);
             else Ticks.Pop(g);
@@ -52,6 +53,7 @@ namespace DreamForge.Simulation
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
             SetPaletteSet(g, set);
             g.WorldActive = savedWorldActive;
+            g.Story?.Arrive(level, old);                    // level_arrival_events, the possession on level 8, level_arrival_quests
             g.TimedScriptPhase = 0;
             g.TimedScriptMark = 0;
         }

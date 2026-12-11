@@ -72,12 +72,65 @@ namespace DreamForge.Tests.World
         }
 
         [Test]
-        public void TheUnportedOperationsAreLoggedAndACinematicEndsTheScript()
+        public void SoundAndMusicTakeTheTwoArgumentBytesAndTheMissileIsLogged()
         {
-            var g = World(null, Op(5, 1, 1, 3, 1), Op(11, 0, 0, 11), Op(7, 0, 0, 9), Op(11, 0, 0, 20), Op(8, 0, 0, 0x30));
+            var g = World(null, Op(5, 1, 1, 3, 1), Op(6, 7, 2, 0x12, 0), Op(3, 4, 5, 2, 6));
             Run(TriggerScripts.Run(g, 4));
-            Assert.That(Events(g), Is.EqualTo(new[] { "TriggerOperation(5,3)", "TriggerOperation(11,11)", "TriggerOperation(7,9)", "TriggerOperation(11,20)" }));
-            Assert.That(g.TestQuestFlag(0x30), Is.EqualTo(0), "the operation after the film does not run");
+            // B180: the original read 0x0701_0103 for the sound (the music operation's opcode and row) and 0x0504_0012 for the music
+            Assert.That(Events(g), Is.EqualTo(new[] { "Sound(259,255)", "MusicFade(0,-1)", "Music(18,-1)", "TriggerOperation(3,2)" }));
+        }
+
+        [Test]
+        public void OperationTwelveMakesTheStoryEventPending()
+        {
+            var g = World(null, Op(12, 0, 0, 0x33));
+            Run(TriggerScripts.Run(g, 4));
+            Assert.That(g.PendingStoryEvent, Is.EqualTo(0x33));
+        }
+
+        [Test]
+        public void AFilmEndsTheScriptAfterItsEffect()
+        {
+            var g = World(null, Op(11, 0, 0, 1), Op(8, 0, 0, 0x30));
+            Run(TriggerScripts.Run(g, 4));
+            Assert.That((Events(g)[0], g.TestQuestFlag(0x2b), g.TestQuestFlag(0x30)), Is.EqualTo(("Scene(1,-1)", 1, 0)), "scene 1 sets flag 0x2b; the operation after the film does not run");
+        }
+
+        [Test]
+        public void StrahdReturnsAndTheScriptGoesOn()
+        {
+            var g = World(null, Op(11, 0, 0, 11), Op(8, 0, 0, 0x30));
+            g.Here.Monsters.Add(Figure(Fx(5, 0), Fx(5, 0), 8, absent: true));
+            Run(TriggerScripts.Run(g, 4));
+            Assert.That((Events(g)[0], g.TestQuestFlag(0x3a), g.Here.Monsters[4].Absent, g.TestQuestFlag(0x30)), Is.EqualTo(("Conversation(28,-1)", 1, false, 1)));
+        }
+
+        [TestCase(true, 0, 0x33, 0x01, Description = "Irmgarde breaks the wall: the object closes")]
+        [TestCase(false, 0x2A, 0x4A, 0x05, Description = "without her: story event 0x4a, the wall and the object stay")]
+        public void IrmgardeBreaksTheWallAndTheObjectCloses(bool withIrmgarde, int wall, int storyEvent, int flags)
+        {
+            CellRecord r = null;
+            var g = New(lv => { r = Record(lv, 2, 3, 2, 0x05); lv.SetWallType(54, 18, 0x2A); lv.TriggerLists[4].Actions = new[] { Op(11, 2, 3, 13) }; }, 60, 20);
+            if (withIrmgarde) g.Party[1] = new Character { Name = "IRMGARDE", Status = 0x80 };
+            Run(TriggerScripts.Run(g, 4));
+            Assert.That((g.Here.Data.At(54, 18).WallType, g.PendingStoryEvent, r.Flags, g.Events.Count), Is.EqualTo((wall, storyEvent, (byte)flags, 0)));
+        }
+
+        [Test]
+        public void TheTextPageWaitsForAClick()
+        {
+            var g = World(null, Op(7, 0, 0, 9), Op(8, 0, 0, 0x30));
+            g.Input.Buttons = 1;
+            var runner = new SequenceRunner(TriggerScripts.Run(g, 4));
+            Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "the button held from before is let go first");
+            Assert.That(Events(g), Is.EqualTo(new[] { "TextPage(9,-1)" }));
+            g.Input.Buttons = 0;
+            runner.Advance(5, null);
+            g.Input.Buttons = 2;
+            runner.Advance(1, null);
+            Assert.That(g.TestQuestFlag(0x30), Is.EqualTo(0), "pressed, not yet let go");
+            g.Input.Buttons = 0;
+            Assert.That((runner.Advance(1, null), g.TestQuestFlag(0x30)), Is.EqualTo((Request.Done, 1)));
         }
 
         [Test]

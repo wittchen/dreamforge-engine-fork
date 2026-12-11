@@ -378,16 +378,17 @@ namespace DreamForge.Tests.World
             public IEnumerable<Request> TouchWall(int slot, Out<int> result) { result.Value = answer; yield break; }
             public IEnumerable<Request> FixtureTouched(int fixture, Out<int> result) { yield break; }
             public void LevelEntryFlags(int level) { }
-            public IEnumerable<Request> EnterFinale() { yield break; }
-            public IEnumerable<Request> SetPresence() { yield break; }
-            public IEnumerable<Request> Arrive() { yield break; }
-            public IEnumerable<Request> PossessedSpeaks() { yield break; }
-            public IEnumerable<Request> TriggerStory(int argument) { yield break; }
+            public void SetPresence() { }
+            public void Arrive(int level, int oldLevel) { }
+            public void Teleported(int oldLevel) { }
+            public bool StoryState(int argument, out bool closeObject) { closeObject = false; return false; }
+            public IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript) { yield break; }
             public IEnumerable<Request> DispatchEvent() { yield break; }
         }
 
-        [TestCase(0, 0, Description = "B109 fixed: a wall that only pushes the party back blocks")]
+        [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]
         [TestCase(1, 1, Description = "a wall that moved the party elsewhere counts as free")]
+        [TestCase(2, 0, Description = "B109 fixed: a wall that only pushes the party back blocks")]
         public void ASolidWallTheGameMovesThePartyFromCountsAsFree(int answer, int free)
         {
             var g = New(lv => SetWord(lv, Row, Col, 6));

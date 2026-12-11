@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the rules read of a figure type (revenloft-re include/records.h, struct monster_type): its radius, hit dice,
 // the flag word a new figure starts with, whether it opens doors, whether it passes through doors and fixtures (a
-// ghost), and whether it is hostile. The game fills them from its type file (NPCS.DAT).
+// ghost), whether it is hostile, its wait between actions and its frames. The game fills them from its type file (NPCS.DAT).
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -23,5 +23,9 @@ namespace DreamForge.Simulation
         public bool Ghost;
         /// <summary>The game's own rule (mon_type_is_hostile): the figure counts for move_point_in_hostile.</summary>
         public bool Hostile;
+        /// <summary>World steps between two of the figure's actions (+0x25, wait).</summary>
+        public int Wait;
+        /// <summary>Frames of its standing animation (+0x19, frames).</summary>
+        public int Frames;
     }
 }

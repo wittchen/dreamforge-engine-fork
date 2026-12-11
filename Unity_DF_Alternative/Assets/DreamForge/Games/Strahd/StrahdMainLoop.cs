@@ -298,9 +298,10 @@ namespace DreamForge.Games
         static void ExpireSpellPanels(GameState g) { }
 
         [PortedFrom("revenloft-re", "src/game/world/frame.c", "world_step_and_render")]
-        [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate, figures and missiles do not step yet, and of view_render_scene only the ray cast and the sky's seed run; the scene frame is captured where the original draws")]
+        [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; " +
+                                                  "the scene frame is captured where the original draws")]
         [NotOriginal(NotOriginalKind.Addition, "without a level or view tables the cast is skipped; the original always has both")]
-        static void WorldStepAndRender(GameState g)
+        internal static void WorldStepAndRender(GameState g)
         {
             if (g.Here != null && g.View != null)
             {
@@ -308,6 +309,7 @@ namespace DreamForge.Games
                 SeedAfterSky(g);
                 RayCast.ApplyViewCells(g);
             }
+            WorldStep.Step(g);
             g.Scene.Capture(g);
         }
 
@@ -341,7 +343,7 @@ namespace DreamForge.Games
             return (g.Input.SystemFlags & Keyboard.SystemQuit) != 0;
         }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "story_event_dispatch: runs the game's story hook when there is one (its port comes with the story rules)")]
+        /// <summary>The pending story event runs (story_event_dispatch, StrahdStory.Dispatch through the story hooks).</summary>
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();
 
         [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event")]

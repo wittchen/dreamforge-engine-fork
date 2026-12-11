@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's Possession's own rules where the ported mechanics ask the game (IStoryHooks): the quest flags of entering
-// a level, the fixtures that move the party, which figure types are hostile. The story events, the mirrors, the
-// possession and the finale stand at their places as marked placeholders until the story rules are ported.
+// a level, the fixtures that move the party, which figure types are hostile; the figures' presence, arriving and
+// leaving (StrahdWorld), the story events and films (StrahdStory) and the mirrors (StrahdMirrors).
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -33,7 +33,6 @@ namespace DreamForge.Games
         /// starts the finale. Any other fixture follows the general rule.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_fixture_blocks")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the finale (story_finale_enter, type 0x7a) is not ported: the fixture blocks the party")]
         public IEnumerable<Request> FixtureTouched(int fixture, Out<int> result)
         {
             var f = g.Here.Fixtures[fixture];
@@ -47,7 +46,13 @@ namespace DreamForge.Games
                 result.Value = 2;
                 yield break;
             }
-            result.Value = f.Type == 0x7a ? 1 : -1;
+            if (f.Type != 0x7a)
+            {
+                result.Value = -1;
+                yield break;
+            }
+            StrahdWorld.EnterFinale(g);
+            result.Value = 2;
         }
 
         void MoveParty(int col, int row, int level)
@@ -58,29 +63,43 @@ namespace DreamForge.Games
             LevelEntry.Enter(g, level);
         }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "story_mirror_touch: the mirrors are not ported; every solid wall blocks")]
-        public IEnumerable<Request> TouchWall(int slot, Out<int> result)
+        public IEnumerable<Request> TouchWall(int slot, Out<int> result) => StrahdMirrors.Touch(g, slot, result);
+
+        public void SetPresence() => StrahdWorld.SetPresence(g);
+
+        public void Arrive(int level, int oldLevel) => StrahdWorld.Arrive(g, level, oldLevel);
+
+        public void Teleported(int oldLevel) => StrahdWorld.Teleported(g, oldLevel);
+
+        /// <summary>Operation 11 with argument 13 is Irmgarde breaking the wall; when she does, the operation's object closes.</summary>
+        [PortedFrom("revenloft-re", "src/game/script/trigops.c", "script_trigger_op")]
+        public bool StoryState(int argument, out bool closeObject)
         {
-            result.Value = 0;
+            closeObject = false;
+            if (argument != 13) return false;
+            closeObject = StrahdStory.IrmgardeBreaksWall(g);
+            return true;
+        }
+
+        /// <summary>Operation 11: 11 Strahd returns, 12 the possession, any other number a film, which ends the script.</summary>
+        [PortedFrom("revenloft-re", "src/game/script/trigger.c", "script_run_trigger")]
+        public IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript)
+        {
+            endsScript.Value = 0;
+            if (argument == 11) StrahdStory.StrahdReturns(g);
+            else if (argument == 12) StrahdStory.PossessMember(g);
+            else
+            {
+                StrahdStory.PlayScene(g, argument);
+                endsScript.Value = 1;
+            }
             yield break;
         }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "story_finale_enter: not ported")]
-        public IEnumerable<Request> EnterFinale() { yield break; }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "level_set_monster_presence: not ported")]
-        public IEnumerable<Request> SetPresence() { yield break; }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "story_possess_member: not ported")]
-        public IEnumerable<Request> Arrive() { yield break; }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "story_possessed_speaks: not ported")]
-        public IEnumerable<Request> PossessedSpeaks() { yield break; }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "trigger operation 11: not ported")]
-        public IEnumerable<Request> TriggerStory(int argument) { yield break; }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "story_event_dispatch: not ported")]
-        public IEnumerable<Request> DispatchEvent() { yield break; }
+        public IEnumerable<Request> DispatchEvent()
+        {
+            StrahdStory.Dispatch(g);
+            yield break;
+        }
     }
 }

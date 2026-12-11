@@ -35,13 +35,31 @@ namespace DreamForge.Simulation
         public int Flags { get => Direction; set => Direction = value; }
 
         /// <summary>A figure is not in the level now (bit 1 of byte +0x0b, MONSTER_ABSENT).</summary>
-        public bool Absent => (Direction & 0x02000000) != 0;
+        public bool Absent
+        {
+            get => (Direction & AbsentBit) != 0;
+            set => Direction = value ? Direction | AbsentBit : Direction & ~AbsentBit;
+        }
+
+        /// <summary>Bit 1 of byte +0x0b of the flag word (MONSTER_ABSENT_0B).</summary>
+        public const int AbsentBit = 0x02000000;
 
         /// <summary>A figure's hit points: the short at +0x12.</summary>
         public int Hp { get => Count; set => Count = value; }
 
         /// <summary>The picture frame, bits 6-8 of the state word at +0x14.</summary>
-        public int Frame => (StateBits >> 6) & 7;
+        public int Frame
+        {
+            get => (StateBits >> 6) & 7;
+            set => StateBits = (StateBits & ~(7 << 6)) | (value & 7) << 6;
+        }
+
+        /// <summary>A figure's action state, bits 1-2 of the state word: 0 stands, 1 attacks next, 2 recovers, 3 flees.</summary>
+        public int State
+        {
+            get => (StateBits >> 1) & 3;
+            set => StateBits = (StateBits & ~(3 << 1)) | (value & 3) << 1;
+        }
     }
 
     public sealed class LevelState
