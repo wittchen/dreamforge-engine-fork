@@ -2,6 +2,7 @@
 // The movement rules against revenloft-re tests/expected/code2/move2.txt (cases cs.*, pm.*, pmd.*, mot.*). The door
 // state comes from the door record here (phase << 12, 0x8000 without one), where the original test stubs it per cell:
 // its door cases are built with door records.
+using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -280,6 +281,118 @@ namespace DreamForge.Tests.World
             g.Motion.LastRow = 2;
             Move(g, 0x1000, 0);
             Assert.That((g.TestQuestFlag(0x4A), g.Motion.LastRow, g.Motion.LastCol), Is.EqualTo((1, 5, 5)));
+        }
+
+        // move2.txt pm.leave_k6* and pm.enter_k6*: the spinner record (kind 6) at the cell left or entered.
+        [TestCase(5, 5, 4, 1, 10, 1, 10, 0, Description = "leave_k6on_a6: leaving a spinning spinner stops the spin")]
+        [TestCase(5, 5, 4, 0, 10, 1, 10, 1, Description = "leave_k6on: a turning spinner leaves the spin")]
+        [TestCase(5, 5, 0, 1, 10, 1, 10, 1, Description = "leave_k6off")]
+        [TestCase(5, 6, 4, 0, 300, 0, 120, 0, Description = "enter_k6on: turned round")]
+        [TestCase(5, 6, 4, 0, 10, 0, 190, 0, Description = "enter_k6on_10")]
+        [TestCase(5, 6, 4, 2, 10, 0, 10, 1, Description = "enter_k6on_a6: the spin starts")]
+        [TestCase(5, 6, 0, 2, 10, 0, 10, 0, Description = "enter_k6off")]
+        public void ASpinnerTurnsThePartyOrSpinsTheView(int row, int col, int flags, int arg6, int facing, int spin, int facingAfter, int spinAfter)
+        {
+            var g = At55(lv => Record(lv, row, col, CellObjects.KindSpinner, (byte)flags, arg6: (byte)arg6));
+            g.Facing = facing;
+            g.ViewSpin = spin;
+            Move(g, 0, 0x10000);
+            Assert.That((g.Facing, g.ViewSpin), Is.EqualTo((facingAfter, spinAfter)));
+        }
+
+        [Test]
+        public void EnteringAndLeavingAMarkedCellPlaysTheWorldSound()
+        {
+            var g = At55(lv => SetWord(lv, 5, 6, 0x812));
+            g.WorldSoundBase = 0x40;
+            Move(g, 0, 0x10000);
+            Move(g, 0, -0x10000);
+            var sounds = Events(g).Where(e => e.Kind == GameEventKind.Sound).Select(e => (e.Value, e.Member));
+            Assert.That(sounds, Is.EqualTo(new[] { (0x4A, 0xFF), (0x4A, 0xFF) }));
+        }
+
+        static GameEvent[] Events(GameState g)
+        {
+            var list = new System.Collections.Generic.List<GameEvent>();
+            while (g.Events.TryTake(out var e)) list.Add(e);
+            return list.ToArray();
+        }
+
+        /// <summary>A seed whose first two 1d6 match <paramref name="rolls"/>, so that the search's dice are known.</summary>
+        static uint SeedRolling(System.Func<int, int, bool> rolls)
+        {
+            for (uint seed = 1; ; seed++)
+            {
+                var r = new DreamForge.Core.OriginalRandom();
+                r.Seed(seed);
+                int first = Dice.Roll(r, 1, 6, 0, 0);
+                if (rolls(first, Dice.Roll(r, 1, 6, 0, 0))) return seed;
+            }
+        }
+
+        static Character Member(int race, int status = 0) => new Character { Race = race, Status = status };
+
+        // The party steps from (5,5) to (5,6) and searches around a hidden door (a marked cell). B105 fixed: the search
+        // runs around the cell entered; the original searched around the cell left, so "east of the new cell" found
+        // nothing there and "beside the old cell only" found the door.
+        [TestCase(5, 7, -1, -1, "elf", "0", Description = "elf_new: the door east of the cell entered")]
+        [TestCase(4, 4, -1, -1, "elf", "", Description = "beside the old cell only")]
+        [TestCase(5, 7, 5, 8, "elf", "", Description = "the cell one further out is seen")]
+        [TestCase(5, 7, 5, 9, "elf", "0", Description = "seen two further out does not count")]
+        [TestCase(5, 7, -1, -1, "human", "", Description = "nobody who spots")]
+        [TestCase(5, 7, -1, -1, "elf_cannot_act", "1", Description = "a member who cannot act is passed over, the dwarf behind rolls")]
+        [TestCase(5, 7, -1, -1, "elf_fails", "1", Description = "the elf fails, the dwarf behind rolls and spots")]
+        public void TheMembersSpotASecretDoorAroundTheCellEntered(int doorRow, int doorCol, int seenRow, int seenCol, string party, string sayer)
+        {
+            var g = At55(lv =>
+            {
+                SetWord(lv, doorRow, doorCol, 0x800);
+                if (seenRow >= 0) SetWord(lv, seenRow, seenCol, 0x400);
+            });
+            switch (party)
+            {
+                case "elf": g.Party[0] = Member(PartyMotion.RaceElf); g.Random.Seed(SeedRolling((a, b) => a == 1)); break;
+                case "human": g.Party[0] = Member(1); break;
+                case "elf_cannot_act":
+                    g.Party[0] = Member(PartyMotion.RaceElf, 0x40);
+                    g.Party[1] = Member(PartyMotion.RaceDwarf);
+                    g.Random.Seed(SeedRolling((a, b) => a <= 4));
+                    break;
+                case "elf_fails":
+                    g.Party[0] = Member(PartyMotion.RaceElf);
+                    g.Party[1] = Member(PartyMotion.RaceDwarf);
+                    g.Random.Seed(SeedRolling((a, b) => a == 5 && b <= 4));     // the elf's 5 fails, the dwarf's roll spots
+                    break;
+            }
+            Move(g, 0, 0x10000);
+            var said = Events(g).Where(e => e.Kind == GameEventKind.PartySays).ToArray();
+            Assert.That(string.Concat(said.Select(e => e.Member)), Is.EqualTo(sayer));
+            Assert.That(said.All(e => e.Value == PartyMotion.SpottedLine));
+        }
+
+        /// <summary>The game's wall rule as a fixed answer (the mirrors themselves are the story's).</summary>
+        sealed class WallRule : IStoryHooks
+        {
+            readonly int answer;
+            public WallRule(int answer) { this.answer = answer; }
+            public IEnumerable<Request> TouchWall(int slot, Out<int> result) { result.Value = answer; yield break; }
+            public IEnumerable<Request> FixtureTouched(int fixture, Out<int> result) { yield break; }
+            public void LevelEntryFlags(int level) { }
+            public IEnumerable<Request> EnterFinale() { yield break; }
+            public IEnumerable<Request> SetPresence() { yield break; }
+            public IEnumerable<Request> Arrive() { yield break; }
+            public IEnumerable<Request> PossessedSpeaks() { yield break; }
+            public IEnumerable<Request> TriggerStory(int argument) { yield break; }
+            public IEnumerable<Request> DispatchEvent() { yield break; }
+        }
+
+        [TestCase(0, 0, Description = "B109 fixed: a wall that only pushes the party back blocks")]
+        [TestCase(1, 1, Description = "a wall that moved the party elsewhere counts as free")]
+        public void ASolidWallTheGameMovesThePartyFromCountsAsFree(int answer, int free)
+        {
+            var g = New(lv => SetWord(lv, Row, Col, 6));
+            g.Story = new WallRule(answer);
+            Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], PartyMotion.MoverParty), Is.EqualTo(free));
         }
 
         [TestCase(false, 0, 0x8000, 32767, 0)]

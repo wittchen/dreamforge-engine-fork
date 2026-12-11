@@ -31,6 +31,8 @@ namespace DreamForge.Simulation
         ItemTaken,
         /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>
         ItemDropped,
+        /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (hud_party_say).</summary>
+        PartySays,
     }
 
     public readonly struct GameEvent

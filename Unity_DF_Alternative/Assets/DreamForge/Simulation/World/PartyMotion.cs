@@ -128,6 +128,8 @@ namespace DreamForge.Simulation
         /// 0 blocked, -1 when a fixture moved the party. The probe triggers nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_can_stand_at")]
+        [OriginalBug("B109", "a mirror touched without the quest flag pushed the party back and still counted as free",
+                     "the game's wall rule answers 0 for a wall that only pushes the party back, and the wall blocks (IStoryHooks.TouchWall)", "src/game/party/move.c:441")]
         [OriginalBugKept("B110", "Thomas, 10.12.2026: as the original until the count over the 32 levels is decided; a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call",
                          "src/game/party/move.c:418")]
         public static IEnumerable<Request> CanStandAt(GameState g, int row, int col, int who, Out<int> result)
@@ -291,13 +293,15 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Moves the party by (<paramref name="dRow"/>, <paramref name="dCol"/>): the full move, else the row alone, else the
         /// column alone (sliding along walls), else none; a teleport during a try ends the tries. When the party's cell
-        /// changes, a marked cell it leaves gets its wall back and one it enters is cleared (its wall saved), the trigger
-        /// script of an enabled trigger marker it leaves (kind 3, byte 3) runs, then the one it enters (byte 2), and a
-        /// teleporter it enters (kind 8) sends it on.
+        /// changes, the members look for a secret door around the cell it enters; a marked cell it leaves gets its wall
+        /// back and one it enters is cleared (its wall saved), each with the world's sound 10; the trigger script of an
+        /// enabled trigger marker it leaves (kind 3, byte 3) runs, an enabled spinner it leaves (kind 6) that spins stops
+        /// the spin; then the trigger script of the marker it enters (byte 2) runs, a teleporter (kind 8) sends it on, an
+        /// enabled spinner turns it round (byte 6 clear) or starts the spin.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_move")]
         [OriginalBug("B106", "with no previous cell (row -1) it read and wrote the map word before the map", "with no previous cell nothing is restored", "src/game/party/move.c:563")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the secret door search (party_spot_secret_door, with B105), the spinners (kind 6) and the sounds of marked cells come with their ports")]
+        [OriginalBug("B105", "the secret door search started from the cell the party left", "it starts from the cell the party enters", "src/game/party/move.c:564")]
         [NotOriginal(NotOriginalKind.Addition, "when the step changed the level, the left cell is reckoned with the new level's width as in the original, but a cell past the new map " +
                                                "is not touched (the original read and wrote its 128 x 128 map buffer there, which no level shows); with no level after the step it ends")]
         public static IEnumerable<Request> Move(GameState g, int dRow, int dCol)
@@ -333,15 +337,23 @@ namespace DreamForge.Simulation
             if (row != m.LastRow || col != m.LastCol)
             {
                 var lv = g.Here.Data;
+                SpotSecretDoor(g, lv.Width * row + col);
                 if (m.LastRow != -1)
                 {
                     int cell = lv.Width * m.LastRow + m.LastCol;
-                    if ((uint)cell < (uint)lv.Cells.Length && (lv.WordAt(cell) & 0x800) != 0) lv.SetWordAt(cell, (lv.WordAt(cell) & ~0x3F) | (m.SavedCellWord & 0x3F));
+                    if ((uint)cell < (uint)lv.Cells.Length && (lv.WordAt(cell) & 0x800) != 0)
+                    {
+                        lv.SetWordAt(cell, (lv.WordAt(cell) & ~0x3F) | (m.SavedCellWord & 0x3F));
+                        MarkedCellSound(g);
+                    }
                     if (!g.PartyTeleported)
                     {
                         var left = g.Here.Objects.Find(m.LastCol, m.LastRow);
-                        if (left != null && left.Kind == CellObjects.KindMarker && left.Enabled)
-                            yield return Request.Call(TriggerScripts.Run(g, left.Trigger2));
+                        if (left != null && left.Enabled)
+                        {
+                            if (left.Kind == CellObjects.KindMarker) yield return Request.Call(TriggerScripts.Run(g, left.Trigger2));
+                            else if (left.Kind == CellObjects.KindSpinner && left.Arg6 != 0) g.ViewSpin = 0;
+                        }
                     }
                 }
                 m.LastCol = col;
@@ -350,6 +362,7 @@ namespace DreamForge.Simulation
                 int entered = lv.Width * row + col;
                 if ((lv.WordAt(entered) & 0x800) != 0)
                 {
+                    MarkedCellSound(g);
                     m.SavedCellWord = lv.WordAt(entered) & 0x3F;
                     lv.SetWordAt(entered, lv.WordAt(entered) & ~0x3F);
                 }
@@ -362,9 +375,59 @@ namespace DreamForge.Simulation
                     }
                     else if (marker.Kind == CellObjects.KindTeleporter)
                         yield return Request.Call(Teleport(g, col, row, marker.Arg7, marker.ExtraArg0, marker.ExtraArg1, marker.Arg6));
+                    else if (marker.Kind == CellObjects.KindSpinner && marker.Enabled)
+                    {
+                        if (marker.Arg6 == 0) g.Facing = (g.Facing + 180) % 360;
+                        else g.ViewSpin = 1;
+                    }
                 }
             }
             g.PartyTeleported = false;
+        }
+
+        /// <summary>The world's sound 10 at full volume, as a marked cell is entered or left.</summary>
+        static void MarkedCellSound(GameState g) => g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 10, 0xff);     // snd_sfx_queue(base + 10, 0xff, 1, 4)
+
+        /// <summary>The status bits of a member who cannot act (MEMBER_CANNOT_ACT).</summary>
+        public const int CannotAct = 0xF240;
+        /// <summary>The races that spot secret doors (RACE_DWARF, RACE_ELF) and the line the spotter says.</summary>
+        public const int RaceDwarf = 4, RaceElf = 5, SpottedLine = 0x2CC;
+
+        /// <summary>
+        /// The party enters cell <paramref name="cell"/>: at the first of the eight cells around it that is marked (a
+        /// hidden door) whose mark is not seen, the members able to act who are elves (1 in 6) or dwarves (4 in 6) roll in
+        /// turn, and the first who succeeds says that there is a secret door. As in the
+        /// original, the "seen" bit is read at the cell one step further out in the same direction (the cell plus the
+        /// offset twice).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/party/move.c", "party_spot_secret_door")]
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_init_neighbour_offsets")]
+        [NotOriginal(NotOriginalKind.Placeholder, "hud_party_say: the line goes to the presentation as an event; the member's speech is drawn with the screens")]
+        [NotOriginal(NotOriginalKind.Addition, "a cell outside the map counts as not marked and not seen (the original read its map buffer there); an empty party slot is skipped")]
+        public static void SpotSecretDoor(GameState g, int cell)
+        {
+            var lv = g.Here.Data;
+            int w = lv.Width;
+            int[] ring = { -1, 1, -w, w, w - 1, w + 1, -1 - w, 1 - w };     // g_cell_ring1
+            int Word(int c) => (uint)c < (uint)lv.Cells.Length ? lv.WordAt(c) : 0;
+            foreach (int d in ring)
+            {
+                if ((Word(cell + d) & 0x800) == 0) continue;
+                if ((Word(cell + d + d) & 0x400) != 0) continue;
+                for (int j = 0; j < GameState.PartySize; j++)
+                {
+                    var p = g.Party[j];
+                    if (p == null || (p.Status & CannotAct) != 0) continue;
+                    bool spots = p.Race == RaceElf ? Dice.Roll(g.Random, 1, 6, 0, 0) == 1
+                               : p.Race == RaceDwarf && Dice.Roll(g.Random, 1, 6, 0, 0) <= 4;
+                    if (spots)
+                    {
+                        g.Events.Post(GameEventKind.PartySays, SpottedLine, j);
+                        break;
+                    }
+                }
+                break;
+            }
         }
 
         /// <summary>
