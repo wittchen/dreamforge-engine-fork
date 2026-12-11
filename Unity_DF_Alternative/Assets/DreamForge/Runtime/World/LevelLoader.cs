@@ -1363,10 +1363,11 @@ namespace DreamForge.World
                 var o = Objects[i];
                 var type = o.Type >= 0 && o.Type < init.ObjectTypes.Length ? init.ObjectTypes[o.Type] : null;
                 if (type == null) { missing.Add($"object {o.Type}"); continue; }
-                int frames = sl.Animate ? Math.Max(1, type.Frames) : 1;
-                // The original draws a fixture's state frame whatever its type's count (view_collect_fixtures): an
-                // open secret door, type 0x54 with one frame, shows frame 1.
-                frames = Math.Max(frames, o.Frame + 1);
+                int typeFrames = sl.Animate ? Math.Max(1, type.Frames) : 1;
+                // The original draws a fixture's state frame whatever its type's count (view_collect_fixtures): a secret
+                // door, type 0x54 with one frame, shows frame 1 once trigger operation 0 opens it, so both are loaded.
+                int frames = Math.Max(typeFrames, o.Frame + 1);
+                if (o.Type == TriggerScripts.SecretDoorFixture) frames = Math.Max(frames, 2);
                 bool twoLayer = sl.IsTwoLayer(o.Type);
                 int facing = Objects[facingFrom[i]].Facing;
                 var viewFrom = Objects[positionFrom[i]].Position;
@@ -1376,7 +1377,7 @@ namespace DreamForge.World
                 o.Sprite = sv.gameObject;
                 sv.FollowState(WorldClicks.SightFixture, o.Index);
                 sv.ShowFrame(o.Frame);
-                if (sl.Animate && frames > 1) { sv.AnimateObject(o.Type, type, sl); animatedSprites.Add(sv); }
+                if (typeFrames > 1) { sv.AnimateObject(o.Type, type, sl); animatedSprites.Add(sv); }
                 if (twoLayer)
                 {
                     var upper = PlaceOriginal($"Object {o.Type} upper layer",
@@ -1384,7 +1385,7 @@ namespace DreamForge.World
                                               frames, type.Views, facing, twoLayer, o.Position, viewFrom, lift);
                     upper?.FollowState(WorldClicks.SightFixture, o.Index);
                     upper?.ShowFrame(o.Frame);
-                    if (upper != null && sl.Animate && frames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
+                    if (upper != null && typeFrames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
                 }
                 // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
                 // 1 or less blocks nothing. A layout without that field keeps the drawn width.
