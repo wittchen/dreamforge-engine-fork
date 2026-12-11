@@ -28,21 +28,21 @@ namespace DreamForge.Simulation
         void LevelEntryFlags(int level);
 
         /// <summary>
-        /// Which figures of the level just read or taken back are present, after the possessed members have had their
-        /// say (level_set_monster_presence, src/game/level/load.c:175).
+        /// Which figures of the level just read or taken back are present, after the game's own rules for the party on
+        /// entering (level_set_monster_presence, src/game/level/load.c:175).
         /// </summary>
         void SetPresence();
 
         /// <summary>
         /// What arriving in level <paramref name="level"/> from <paramref name="oldLevel"/> starts: the pending story
-        /// event, the possession, the quest flags (level_arrival_events, the possession in level_enter,
+        /// event and the game's rules on arriving (level_arrival_events, the story part of level_enter,
         /// level_arrival_quests, src/game/level/load.c:264-541).
         /// </summary>
         void Arrive(int level, int oldLevel);
 
         /// <summary>
         /// The party was teleported from level <paramref name="oldLevel"/> to the current one: companions who leave there
-        /// leave (the end of party_teleport, src/game/party/move.c:362).
+        /// leave (the end of party_teleport, src/game/party/move.c:383).
         /// </summary>
         void Teleported(int oldLevel);
 

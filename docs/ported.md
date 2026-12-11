@@ -341,8 +341,9 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdParty.Say` | Placeholder | the line goes to the presentation as an event; the bubble, the voice and the wait for a click come with the screens |
 | `DreamForge.Games.StrahdParty.Status` | Addition | before a save is read the party has no records: an empty slot reads as gone |
 | `DreamForge.Games.StrahdStory.Dispatch` | Addition | event 51 without Irmgarde in the party says nothing (the original reads the record before the party's first) |
-| `DreamForge.Games.StrahdStory.PlayScene` | Placeholder | the film goes to the presentation as a scene event; the credits after the endings (cine_story_closed) come with the films |
+| `DreamForge.Games.StrahdStory.PlayScene` | Placeholder | the film goes to the presentation as a scene event; the clock held during the film (clock_state_push/pop), the music kept, faded and brought back, and the credits after the endings (cine_story_closed) come with the films |
 | `DreamForge.Games.StrahdStory.PossessMember` | Placeholder | the conversation goes to the presentation as an event; the portraits are redrawn with the screens |
+| `DreamForge.Games.StrahdStory.SceneEffect` | Placeholder | scenes 2 to 7 wait for the music to fade and stop it (snd_music_wait_fade, snd_music_stop): comes with the sound |
 | `DreamForge.Games.StrahdStory.StrahdReturns` | Placeholder | the conversation goes to the presentation as an event |
 | `DreamForge.Games.StrahdWorld.PossessedSpeaks` | Placeholder | the voice (0x32 + the same number) comes with the screens' speech bubble |
 
@@ -376,7 +377,7 @@ Known bugs of the original (revenloft-re `docs/refactor/original-bugs.md`) that 
 | B139 | `DreamForge.Simulation.WorldClicks.ClickSwitch` | the table scan ended only on a match (the end test compared a zero-extended word with -1), so a texture that is no switch scanned past the table: the end marker matched textures 0xfffe and 0xffff and the door sound table behind it others | the end of the table means no switch | `src/game/world/interact.c:339-348` |
 | B900 | `DreamForge.Simulation.WorldClicks.ClickSwitch` | for a texture that matches nothing behind the table the scan of B139 ran through the whole address space | the end of the table means no switch | `src/game/world/interact.c:339-348` |
 | B109 | `DreamForge.Games.StrahdMirrors.Touch` | a hurting mirror put the party back and still counted as free | it answers 2: blocked, the move ends where the party was put | `src/game/party/move.c:441` |
-| B080 | `DreamForge.Games.StrahdParty.RandomAbleMember` | the loop never ended when nobody could act | -1 (nobody); the caller says nothing | `src/game/party/party.c:44` |
+| B080 | `DreamForge.Games.StrahdParty.RandomAbleMember` | the loop never ended when nobody could act | -1 (nobody); the caller says nothing | `src/game/party/party.c:43` |
 | B202 | `DreamForge.Games.StrahdStory.PossessMember` | with no member to possess the bit was set in a fifth record (the bytes behind the party) | no member is possessed | `src/game/script/trigger.c:98` |
 
 ## Original bugs kept

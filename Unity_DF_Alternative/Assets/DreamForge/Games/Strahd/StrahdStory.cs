@@ -212,7 +212,7 @@ namespace DreamForge.Games
         public static int RelicsLine(GameState g) =>
             HasItem(g, 0x74) && HasItem(g, 0x5c) && HasItem(g, 0x76) && HasItem(g, 0x8b) && HasItem(g, 0x77) ? 79 : 80;
 
-        /// <summary>The first member able to act who is an elf has a vision with a chance of 1 in 2 (line 0x2cd).</summary>
+        /// <summary>Each elf able to act in turn has a vision with a chance of 1 in 2 (line 0x2cd), until one has it.</summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_elf_vision")]
         public static void ElfVision(GameState g)
         {
@@ -312,7 +312,8 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play")]
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_begin")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film goes to the presentation as a scene event; the credits after the endings (cine_story_closed) come with the films")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the film goes to the presentation as a scene event; the clock held during the film (clock_state_push/pop), the music kept, faded and " +
+                                                  "brought back, and the credits after the endings (cine_story_closed) come with the films")]
         public static void PlayScene(GameState g, int scene)
         {
             if (scene == 7 && Q(g, 0x25)) return;
@@ -340,6 +341,7 @@ namespace DreamForge.Games
         /// the story door gone; 9 the party to cell (0x15, 0x2b), facing 0xb4.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_effect")]
+        [NotOriginal(NotOriginalKind.Placeholder, "scenes 2 to 7 wait for the music to fade and stop it (snd_music_wait_fade, snd_music_stop): comes with the sound")]
         public static void SceneEffect(GameState g, int scene)
         {
             switch (scene)

@@ -76,7 +76,7 @@ namespace DreamForge.Tests.World
         {
             var g = World(null, Op(5, 1, 1, 3, 1), Op(6, 7, 2, 0x12, 0), Op(3, 4, 5, 2, 6));
             Run(TriggerScripts.Run(g, 4));
-            // B180: the original read 0x0701_0103 for the sound (the music operation's opcode and row) and 0x0504_0012 for the music
+            // B180: the original read 0x0706_0103 for the sound (with the next operation's opcode and row) and 0x0403_0012 for the music
             Assert.That(Events(g), Is.EqualTo(new[] { "Sound(259,255)", "MusicFade(0,-1)", "Music(18,-1)", "TriggerOperation(3,2)" }));
         }
 

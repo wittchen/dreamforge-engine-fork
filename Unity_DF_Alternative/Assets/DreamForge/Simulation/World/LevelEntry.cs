@@ -53,7 +53,7 @@ namespace DreamForge.Simulation
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
             SetPaletteSet(g, set);
             g.WorldActive = savedWorldActive;
-            g.Story?.Arrive(level, old);                    // level_arrival_events, the possession on level 8, level_arrival_quests
+            if (here != null) g.Story?.Arrive(level, old);  // level_arrival_events, the story part of level_enter, level_arrival_quests
             g.TimedScriptPhase = 0;
             g.TimedScriptMark = 0;
         }

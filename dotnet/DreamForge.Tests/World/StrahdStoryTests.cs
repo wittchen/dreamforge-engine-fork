@@ -4,6 +4,7 @@
 // finale and the mirrors (revenloft-re load.c, monster.c, events.c, trigger.c, cine_story.c, move.c, mirror.c).
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Games;
@@ -60,6 +61,90 @@ namespace DreamForge.Tests.World
             int changed = g.FiguresChanged;
             StrahdWorld.SetPresence(g);
             Assert.That((m.Absent, g.FiguresChanged), Is.EqualTo((absent, changed + 1)));
+        }
+
+        /// <summary>
+        /// The quest flag rows of level_set_monster_presence (load.c:186-229): a type is absent when any flag of
+        /// <paramref name="anyOf"/> is set or a flag of <paramref name="needs"/> is not.
+        /// </summary>
+        [TestCase(0x22, new[] { 0x1d }, new int[0])]
+        [TestCase(0x24, new[] { 0x1e }, new int[0])]
+        [TestCase(0x26, new[] { 0x8, 0x13 }, new int[0])]
+        [TestCase(0x27, new[] { 0xe, 0xd, 0x18 }, new int[0])]
+        [TestCase(0x28, new[] { 0xd, 0x18 }, new[] { 0xe })]
+        [TestCase(0x29, new[] { 0x2c }, new int[0])]
+        [TestCase(0x2a, new int[0], new[] { 0x2c })]
+        [TestCase(0x2c, new[] { 0x6, 0x11 }, new[] { 0x30 })]
+        [TestCase(0x2d, new[] { 0x4, 0xf, 0x19 }, new int[0])]
+        [TestCase(0x2e, new[] { 0x7, 0x12, 0x1b }, new int[0])]
+        [TestCase(0x2f, new[] { 0x7, 0x12 }, new[] { 0x1b })]
+        [TestCase(0x30, new[] { 0x9, 0x45, 0x14 }, new int[0])]
+        [TestCase(0x31, new[] { 0xa, 0x15, 0x23 }, new int[0])]
+        [TestCase(0x33, new[] { 0x2d }, new int[0])]
+        [TestCase(0x34, new[] { 0x2f }, new int[0])]
+        [TestCase(0x35, new[] { 0x2e }, new int[0])]
+        [TestCase(0x36, new[] { 0x2f }, new[] { 0x39 })]
+        [TestCase(0x37, new[] { 0x27 }, new int[0])]
+        [TestCase(0x39, new[] { 0x2c }, new int[0])]
+        [TestCase(0x3a, new int[0], new[] { 0x2c })]
+        [TestCase(0x3d, new[] { 0xc, 0x17 }, new int[0])]
+        [TestCase(0x3f, new[] { 0x5, 0x10, 0x1c }, new int[0])]
+        [TestCase(0x40, new[] { 0xb, 0x16 }, new int[0])]
+        [TestCase(0x42, new int[0], new[] { 0x1e })]
+        [TestCase(0x43, new[] { 0x4, 0xf }, new[] { 0x19 })]
+        [TestCase(0x44, new[] { 0xa, 0x15 }, new[] { 0x23 })]
+        [TestCase(0x45, new[] { 0x5, 0x10 }, new[] { 0x1c })]
+        [TestCase(0x46, new int[0], new[] { 0x1d })]
+        [TestCase(0x47, new[] { 0x2f }, new[] { 0x39 })]
+        [TestCase(0x52, new[] { 0x14, 0x9 }, new int[0])]
+        [TestCase(8, new int[0], new[] { 0x3a })]
+        public void EachQuestFlagRowOfThePresenceTable(int type, int[] anyOf, int[] needs)
+        {
+            bool AbsentWith(IEnumerable<int> flags)
+            {
+                var g = New();
+                foreach (int f in flags) g.SetQuestFlag(f);
+                var m = Figure(Fx(5, 0), Fx(5, 0), type);
+                m.Hp = 1;
+                g.Here.Monsters.Add(m);
+                StrahdWorld.SetPresence(g);
+                return m.Absent;
+            }
+            Assert.That(AbsentWith(needs), Is.False, "present with the flags it needs");
+            foreach (int f in anyOf) Assert.That(AbsentWith(needs.Append(f)), Is.True, $"flag {f:x} moves it on");
+            foreach (int f in needs) Assert.That(AbsentWith(needs.Where(n => n != f)), Is.True, $"without flag {f:x}");
+        }
+
+        [TestCase(false, false, false)]
+        [TestCase(true, false, false)]
+        [TestCase(true, true, true, Description = "type 0xf only with both quest flags 0x28 and 0x29")]
+        public void TheFifteenthTypeNeedsBothFlags(bool flag28, bool flag29, bool absent)
+        {
+            var g = New();
+            if (flag28) g.SetQuestFlag(0x28);
+            if (flag29) g.SetQuestFlag(0x29);
+            var m = Figure(Fx(5, 0), Fx(5, 0), 0xf);
+            m.Hp = 1;
+            g.Here.Monsters.Add(m);
+            StrahdWorld.SetPresence(g);
+            Assert.That(m.Absent, Is.EqualTo(absent));
+        }
+
+        [TestCase(6, 0x19)] [TestCase(6, 0x1a)] [TestCase(0x11, 0x12)] [TestCase(0x15, 0x18)] [TestCase(0x50, 0x18)]
+        [TestCase(0x18, 0xb)] [TestCase(0x1a, 0xb)] [TestCase(0, 0x1f)]
+        public void TheNightFiguresKeepAwayByDay(int type, int level)
+        {
+            foreach (int hour in new[] { 4, 5, 20, 21 })
+            {
+                var g = New();
+                g.Level = level;
+                g.Clock.TimeOfDay = hour << 16;
+                var m = Figure(Fx(5, 0), Fx(5, 0), type);
+                m.Hp = 1;
+                g.Here.Monsters.Add(m);
+                StrahdWorld.SetPresence(g);
+                Assert.That(m.Absent, Is.EqualTo(hour > 4 && hour < 21), $"hour {hour}");
+            }
         }
 
         [Test]
@@ -191,8 +276,8 @@ namespace DreamForge.Tests.World
         {
             var g = WithParty(StrahdParty.Paralysed, StrahdParty.Dead, StrahdParty.Gone, StrahdParty.Paralysed);
             g.PendingStoryEvent = 9;
-            g.Story.DispatchEvent().ToList();
-            Assert.That((Said(g), g.TestQuestFlag(0x89)), Is.EqualTo((new List<(int, int)>(), 1)), "B080 fixed: the original looped for ever");
+            Assert.That(Task.Run(() => g.Story.DispatchEvent().ToList()).Wait(5000), Is.True, "B080 fixed: the original looped for ever");
+            Assert.That((Said(g), g.TestQuestFlag(0x89)), Is.EqualTo((new List<(int, int)>(), 1)));
         }
 
         [Test]
@@ -294,6 +379,60 @@ namespace DreamForge.Tests.World
             Assert.That(Said(g), Is.Empty);
         }
 
+        /// <summary>RR story.txt irmgarde.k1.able, irmgarde.k1.down, irmgarde.edge 0x3fff and 0x4000 (here with her companion bit).</summary>
+        [TestCase(0x80, true, Description = "irmgarde.k1.able")]
+        [TestCase(0x3fff, true, Description = "irmgarde.edge 0x3fff")]
+        [TestCase(0x4080, false, Description = "irmgarde.edge 0x4000: dead, she stays")]
+        [TestCase(0x1080 | 0x4000, false, Description = "irmgarde.k1.down")]
+        public void IrmgardeLeavesWhenTheTeleportReachesLevel11(int status, bool leaves)
+        {
+            var g = WithParty();
+            g.Party[1] = new Character { Name = "IRMGARDE", Status = (ushort)status };
+            g.SetQuestFlag(9);
+            g.Level = 0xb;
+            StrahdWorld.Teleported(g, 3);
+            Assert.That((g.PendingStoryEvent, g.Party[1].Status, g.TestQuestFlag(9)),
+                        Is.EqualTo(leaves ? (0x49, StrahdParty.Gone, 0) : (0, status, 1)));
+        }
+
+        /// <summary>RR story.txt finale v0 i1 t2 down=0 q47=0 and q47=1; finale v3 i3 t3 down=1 with the three in separate slots.</summary>
+        [TestCase(false, false, Description = "finale v0 i1 t2 down=0 q47=0")]
+        [TestCase(false, true, Description = "finale v0 i1 t2 down=0 q47=1")]
+        [TestCase(true, true, Description = "finale down=1: Irmgarde dead stays")]
+        public void TheFinaleTakesTheCompanions(bool irmgardeDown, bool flag47)
+        {
+            var g = WithParty();
+            g.Party[0] = new Character { Name = "VLADISLAV", Status = StrahdParty.Guest };
+            g.Party[1] = new Character { Name = "IRMGARDE", Status = (ushort)(irmgardeDown ? 0x4800 : StrahdParty.Guest) };
+            g.Party[2] = new Character { Name = "TATIAN", Status = StrahdParty.Guest };
+            foreach (int f in new[] { 8, 9, 0xc }) g.SetQuestFlag(f);
+            if (flag47) g.SetQuestFlag(0x47);
+            StrahdWorld.EnterFinale(g);
+            var status = g.Party.Select(m => (int)m.Status).ToArray();
+            int[] flags = { 8, 9, 0xc, 0x13, 0x14, 0x17 };
+            Assert.That((g.Level, g.PartyX, g.PartyY, g.Facing, g.PendingStoryEvent, status, flags.Select(f => g.TestQuestFlag(f)).ToArray()),
+                        Is.EqualTo((0x18, Fx(0x26, 0x8000), Fx(0x37, 0x8000), 90, 0x11,
+                                    new[] { 0x8000, irmgardeDown ? 0x4800 : 0x8000, 0x8000, 0 },
+                                    irmgardeDown ? new[] { 0, 1, 0, 1, 0, 1 } : new[] { 0, 0, 0, 1, 1, 1 })));
+        }
+
+        [TestCase(5, 3, false, false, true, Description = "leaving level 5: Vladislav leaves, no sound")]
+        [TestCase(3, 3, false, true, false, Description = "within a level: the sound")]
+        [TestCase(5, 5, false, true, false, Description = "within level 5 Vladislav stays")]
+        [TestCase(3, 4, true, true, false, Description = "from the exit gate's cell: the sound")]
+        public void TheTeleportSoundsAndVladislavLeaves(int from, int to, bool gate, bool sound, bool leaves)
+        {
+            var g = WithParty();
+            g.Party[1] = new Character { Name = "VLADISLAV", Status = StrahdParty.Guest };
+            if (from != 3) LevelEntry.Enter(g, from);
+            if (gate) g.Here.Fixtures.Add(Fixture(Fx(9, 0x8000), Fx(1, 0x8000), 0xad, 0));
+            Taken(g);
+            Run(PartyMotion.Teleport(g, 1, 9, 4, 4, 0, to));
+            var events = Taken(g);
+            Assert.That((events.Any(e => e.Kind == GameEventKind.Sound && e.Value == PartyMotion.TeleportSound), g.Party[1].Status == StrahdParty.Gone,
+                         events.Any(e => e.Kind == GameEventKind.PartySays && e.Value == 0x2fb)), Is.EqualTo((sound, leaves, leaves)));
+        }
+
         [Test]
         public void TouchingTheFinaleFixtureEntersTheEnding()
         {
@@ -344,6 +483,22 @@ namespace DreamForge.Tests.World
             FlowPump.Run(new SequenceRunner(PartyMotion.CanStandAt(g, Fx(8, 0x8000), Fx(2, 0x8000), PartyMotion.MoverParty, result), g), log);
             Assert.That((result.Value, g.PartyTeleported, g.PartyX, g.PartyY, g.Facing, g.ViewOverlay, g.PendingStoryEvent),
                         Is.EqualTo((0, true, Fx(1, 0x8000), Fx(8, 0x8000), 190, -1, 0x2e)), "B109 fixed: the move ends where the mirror put the party");
+        }
+
+        [Test]
+        public void AHurtingMirrorRollsOnceForEachLivingMember()
+        {
+            int After(int deadMember)
+            {
+                var g = WithMirror(3, false);
+                g.Here.Data.Header.Sky = 0xFF;                // no sky: the render does not seed the random numbers anew
+                if (deadMember >= 0) g.Party[deadMember].Status = StrahdParty.Dead;
+                var result = new Out<int>();
+                FlowPump.Run(new SequenceRunner(StrahdMirrors.Touch(g, MirrorSlot, result), g), new List<string>());
+                if (deadMember >= 0) g.Random.Next();       // the dead member's roll
+                return g.Random.Next();
+            }
+            Assert.That(After(2), Is.EqualTo(After(-1)), "move.c:279-283: 1d2 for each member below dead, none for the dead");
         }
 
         [TestCase(false, 0x47, Description = "the whole flight")]

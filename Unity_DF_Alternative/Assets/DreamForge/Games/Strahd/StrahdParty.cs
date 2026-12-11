@@ -23,7 +23,7 @@ namespace DreamForge.Games
         /// member, else from there the first who can act.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/party.c", "party_random_able_member")]
-        [OriginalBug("B080", "the loop never ended when nobody could act", "-1 (nobody); the caller says nothing", "src/game/party/party.c:44")]
+        [OriginalBug("B080", "the loop never ended when nobody could act", "-1 (nobody); the caller says nothing", "src/game/party/party.c:43")]
         public static int RandomAbleMember(GameState g)
         {
             int start = g.Random.Next() * 4 >> 15, member = start;
