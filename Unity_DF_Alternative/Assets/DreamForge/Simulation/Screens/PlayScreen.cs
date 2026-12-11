@@ -26,7 +26,6 @@ namespace DreamForge.Simulation
         /// The see-through parts keep the frame's colours; the presentation decides what shows through.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_redraw_screen")]
-        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_view_frame")]
         public static IndexedCanvas Compose(PlayScreenLayout l, int set, Func<int, int, SpriteSheet> sheet,
                                             IReadOnlyList<Character> party, Func<int, int> itemIcon, CharacterTextLayout text = null)
         {
@@ -34,12 +33,7 @@ namespace DreamForge.Simulation
             int step = set * l.SetStride;
             canvas.Draw(Whole(sheet, l.Group, l.Entry + step), 0, 0);
             if (l.SecondHalfEntry >= 0) canvas.Draw(Whole(sheet, l.Group, l.SecondHalfEntry + step), 0, l.SecondHalfY);
-            if (l.ViewPiecesEntry >= 0)
-            {
-                var pieces = sheet(0, l.ViewPiecesEntry + step);
-                for (int k = 0; k < l.ViewPieces.Length; k++)
-                    canvas.Draw(Picture.Of(pieces, k, "RES0", l.ViewPiecesEntry + step), l.ViewPieces[k].X, l.ViewPieces[k].Y);
-            }
+            DrawViewPieces(canvas, l, set, sheet);
             if (l.Strip != null && party != null)
                 for (int k = 0; k < party.Count && k < l.Strip.Columns.Length; k++)
                     DrawMember(canvas, l.Strip, set, k, party[k], sheet, itemIcon, text);
@@ -113,6 +107,17 @@ namespace DreamForge.Simulation
                 }
             }
             return canvas;
+        }
+
+        /// <summary>The pieces of palette set <paramref name="set"/>'s frame drawn over the 3D view's edges (none without <see cref="PlayScreenLayout.ViewPiecesEntry"/>).</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_view_frame")]
+        public static void DrawViewPieces(IndexedCanvas canvas, PlayScreenLayout l, int set, Func<int, int, SpriteSheet> sheet)
+        {
+            if (l == null || l.ViewPiecesEntry < 0) return;
+            int entry = l.ViewPiecesEntry + set * l.SetStride;
+            var pieces = sheet(0, entry);
+            for (int k = 0; k < l.ViewPieces.Length; k++)
+                canvas.Draw(Picture.Of(pieces, k, "RES0", entry), l.ViewPieces[k].X, l.ViewPieces[k].Y);
         }
 
         static Picture Whole(Func<int, int, SpriteSheet> sheet, int group, int entry) =>

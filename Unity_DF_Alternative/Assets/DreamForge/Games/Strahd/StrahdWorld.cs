@@ -2,6 +2,7 @@
 // Strahd's rules for the figures and the party as levels are entered and left (revenloft-re src/game/level/load.c,
 // src/game/party/move.c): which figures are present by the hour and the story's quest flags, the possessed members'
 // lines, what arriving in a level starts, the companions who leave, and the way into the finale.
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
 using static DreamForge.Games.StrahdParty;
@@ -15,8 +16,8 @@ namespace DreamForge.Games
         /// flag 0x37) it says one of four lines (0x15f + a random 0-3) and gets state 0x40 again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "story_possessed_speaks")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the voice (0x32 + the same number) comes with the screens' speech bubble")]
-        public static void PossessedSpeaks(GameState g)
+        [NotOriginal(NotOriginalKind.Placeholder, "the voice (0x32 + the same number) comes with the sound")]
+        public static IEnumerable<Request> PossessedSpeaks(GameState g)
         {
             for (int member = 0; member < 4; member++)
             {
@@ -29,7 +30,7 @@ namespace DreamForge.Games
                     : l == 0x15 || l == 0x14 || l == 10 || l == 0xb || l == 0xc || l == 0x18 || l == 5 || l == 0x12 || l == 8 || l == 0xf;
                 if (safe) continue;
                 int voice = g.Random.Next() * 4 >> 15;
-                Say(g, member, voice + 0x15f);
+                yield return Request.Call(Say(g, member, voice + 0x15f));
                 m.Status |= State40;
             }
         }
@@ -40,9 +41,9 @@ namespace DreamForge.Games
         /// yet brought; type 0x4e becomes type 1 with new hit points once quest flag 0x25 is set.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_set_monster_presence")]
-        public static void SetPresence(GameState g)
+        public static IEnumerable<Request> SetPresence(GameState g)
         {
-            PossessedSpeaks(g);
+            yield return Request.Call(PossessedSpeaks(g));
             int level = g.Level, hour = g.Clock.TimeOfDay >> 16;
             bool day = hour > 4 && hour < 0x15;
             foreach (var m in g.Here.Monsters)
@@ -112,14 +113,14 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_arrival_events")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_arrival_quests")]
-        public static void Arrive(GameState g, int level, int oldLevel)
+        public static IEnumerable<Request> Arrive(GameState g, int level, int oldLevel)
         {
             if (level == 0x17) g.PendingStoryEvent = 4;
             if (level == 0x15) g.PendingStoryEvent = 0xc;
             if (level == 0xb) g.PendingStoryEvent = 0x3d;
             if (level == 8 && Q(g, 0x20))
             {
-                StrahdStory.PossessMember(g);
+                yield return Request.Call(StrahdStory.PossessMember(g));
                 g.ClearQuestFlag(0x20);
             }
             if (oldLevel == 6)
@@ -137,30 +138,30 @@ namespace DreamForge.Games
 
         /// <summary>After a teleport: leaving level 5 Vladislav leaves, arriving in level 0xb Irmgarde.</summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_teleport")]
-        public static void Teleported(GameState g, int oldLevel)
+        public static IEnumerable<Request> Teleported(GameState g, int oldLevel)
         {
-            if (oldLevel == 5 && g.Level != 5) VladislavLeaves(g);
-            if (g.Level == 0xb && oldLevel != 0xb) IrmgardeLeaves(g);
+            if (oldLevel == 5 && g.Level != 5) yield return Request.Call(VladislavLeaves(g));
+            if (g.Level == 0xb && oldLevel != 0xb) yield return Request.Call(IrmgardeLeaves(g));
         }
 
         /// <summary>Vladislav, when he is in the party, says farewell (line 0x2fb), drops his pack and leaves; quest flag 0xc is cleared.</summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_vladislav_leaves")]
-        public static void VladislavLeaves(GameState g)
+        public static IEnumerable<Request> VladislavLeaves(GameState g)
         {
             int slot = FindNpc(g, "VLADISLAV");
             if (slot != -1)
             {
-                Say(g, slot, 0x2fb);
+                yield return Request.Call(Say(g, slot, 0x2fb));
                 DropPack(g, slot);
                 g.ClearQuestFlag(0xc);
                 Leave(g, slot);
             }
-            CheckAllDown(g);
+            yield return Request.Call(CheckAllDown(g));
         }
 
         /// <summary>Irmgarde, when she is in the party and alive, drops her pack and leaves (story event 0x49); quest flag 9 is cleared.</summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_irmgarde_leaves")]
-        public static void IrmgardeLeaves(GameState g)
+        public static IEnumerable<Request> IrmgardeLeaves(GameState g)
         {
             int slot = FindNpc(g, "IRMGARDE");
             if (slot != -1 && (g.Party[slot].Status & 0xFFFF) < Dead)
@@ -170,7 +171,7 @@ namespace DreamForge.Games
                 g.ClearQuestFlag(9);
                 Leave(g, slot);
             }
-            CheckAllDown(g);
+            yield return Request.Call(CheckAllDown(g));
         }
 
         /// <summary>
@@ -178,12 +179,12 @@ namespace DreamForge.Games
         /// Irmgarde (alive) and Tatian leave the party with their quest flags (Tatian sets story event 0x11).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_finale_enter")]
-        public static void EnterFinale(GameState g)
+        public static IEnumerable<Request> EnterFinale(GameState g)
         {
             g.PartyX = 0x26 << 16 | PartyMotion.CellCentre;
             g.PartyY = 0x37 << 16 | PartyMotion.CellCentre;
             g.Facing = 90;
-            LevelEntry.Enter(g, 0x18);
+            yield return Request.Call(LevelEntry.Enter(g, 0x18));
             g.PendingStoryEvent = 0x12;
             int vladislav = FindNpc(g, "VLADISLAV"), irmgarde = FindNpc(g, "IRMGARDE"), tatian = FindNpc(g, "TATIAN");
             for (int i = 0; i < 4; i++)
@@ -216,7 +217,7 @@ namespace DreamForge.Games
                     g.Party[i].Status = Gone;
                 }
             }
-            CheckAllDown(g);
+            yield return Request.Call(CheckAllDown(g));
         }
     }
 }

@@ -197,7 +197,7 @@ namespace DreamForge.Tests.World
 
         static string Move(GameState g, int dRow, int dCol)
         {
-            Run(PartyMotion.Move(g, dRow, dCol));
+            RunClicking(g, PartyMotion.Move(g, dRow, dCol));     // a member who spots a door says so and waits for a click
             return $"{g.PartyY:x8},{g.PartyX:x8} face={g.Facing} lvl={g.Level:x} last={g.Motion.LastRow},{g.Motion.LastCol} saved={g.Motion.SavedCellWord:x} tp={g.PartyTeleported}";
         }
 
@@ -378,9 +378,9 @@ namespace DreamForge.Tests.World
             public IEnumerable<Request> TouchWall(int slot, Out<int> result) { result.Value = answer; yield break; }
             public IEnumerable<Request> FixtureTouched(int fixture, Out<int> result) { yield break; }
             public void LevelEntryFlags(int level) { }
-            public void SetPresence() { }
-            public void Arrive(int level, int oldLevel) { }
-            public void Teleported(int oldLevel) { }
+            public IEnumerable<Request> SetPresence() { yield break; }
+            public IEnumerable<Request> Arrive(int level, int oldLevel) { yield break; }
+            public IEnumerable<Request> Teleported(int oldLevel) { yield break; }
             public bool StoryState(int argument, out bool closeObject) { closeObject = false; return false; }
             public IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript) { yield break; }
             public IEnumerable<Request> DispatchEvent() { yield break; }

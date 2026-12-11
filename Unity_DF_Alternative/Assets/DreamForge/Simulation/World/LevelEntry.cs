@@ -4,6 +4,7 @@
 // figures, fixtures and floor items placed in life records, or taken as it was left; then the light and the sky
 // (SkyClock), the fog limit, the palette set and the timed scripts' phase. Which figures are present and what arriving
 // starts are the game's (IStoryHooks). The music and the end of the game when the party is down come with their ports.
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -16,7 +17,8 @@ namespace DreamForge.Simulation
         /// else when it is the current one. The current level stays in <see cref="GameState.Levels"/>; a level met for the
         /// first time is read through <see cref="GameState.LevelSource"/> and its figures, fixtures and floor items placed,
         /// one met before is taken as it was left; then the game decides which of its figures are present. The clock stands
-        /// while the level is read. After the palette set the game's arrival rules run.
+        /// while the level is read. After the palette set the game's arrival rules run. What the game's rules say on the
+        /// way is said where they say it: the entry is a sequence.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
@@ -26,11 +28,11 @@ namespace DreamForge.Simulation
                                                   "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
                                                   "(hit dice from the game's generator), not read from the save's work file")]
         // B153 (the fixture count of a work file) does not arise while no work files are read
-        public static void Enter(GameState g, int level)
+        public static IEnumerable<Request> Enter(GameState g, int level)
         {
             g.Story?.LevelEntryFlags(level);
             int old = g.Level;
-            if (old == level) return;
+            if (old == level) yield break;
             Ticks.Push(g, 0);
             int savedWorldActive = g.WorldActive;
             g.WorldActive = 0;
@@ -45,7 +47,7 @@ namespace DreamForge.Simulation
                 }
             }
             g.Here = here;
-            if (here != null) g.Story?.SetPresence();       // level_read, after the figures are read or taken back
+            if (here != null && g.Story != null) yield return Request.Call(g.Story.SetPresence());     // level_read, after the figures are read or taken back
             SkyClock.EnterLevel(g, level);
             if (here != null) Settle(g, here);
             else Ticks.Pop(g);
@@ -53,7 +55,7 @@ namespace DreamForge.Simulation
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
             SetPaletteSet(g, set);
             g.WorldActive = savedWorldActive;
-            if (here != null) g.Story?.Arrive(level, old);  // level_arrival_events, the story part of level_enter, level_arrival_quests
+            if (here != null && g.Story != null) yield return Request.Call(g.Story.Arrive(level, old));  // level_arrival_events, the story part of level_enter, level_arrival_quests
             g.TimedScriptPhase = 0;
             g.TimedScriptMark = 0;
         }

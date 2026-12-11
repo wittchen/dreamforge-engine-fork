@@ -17,16 +17,6 @@ namespace DreamForge.Tests.World
     {
         const int SoundBase = 300, Width = 40, Height = 24;
 
-        sealed class Screens : IScreenFlows
-        {
-            public readonly List<int> Pictures = new List<int>();
-            public IEnumerable<Request> MemberSays(int member, string text) { yield break; }
-            public IEnumerable<Request> TextPage(string text) { yield break; }
-            public IEnumerable<Request> ShowPicture(int picture) { Pictures.Add(picture); yield break; }
-            public IEnumerable<Request> Panel(string text) { yield break; }
-            public void Message(string text, int ticks) { }
-        }
-
         /// <summary>A 40 x 24 level (40 columns: the tests' level width), the party at (5, 7) of t_inter2's click_reset, a view of 0x60 tiles.</summary>
         static GameState World(System.Action<Level> setup = null)
         {
@@ -41,7 +31,6 @@ namespace DreamForge.Tests.World
             g.Clicks = StrahdsPossession.Profile.Clicks;
             g.Controls = StrahdsPossession.Profile.Screen.Controls;
             g.WorldSoundBase = SoundBase;
-            g.Screens = new Screens();
             g.PartyX = TestWorld.Fx(5, 0x1234);
             g.PartyY = TestWorld.Fx(7, 0x4321);
             g.Facing = 90;
@@ -356,8 +345,13 @@ namespace DreamForge.Tests.World
         public void FarPictureShowsAndDoesNotWalk()
         {
             var g = Far(0x15b, 0x20, lv => TestWorld.Record(lv, 7, 5, CellObjects.KindPicture, extra1: 4));
-            Click(g, 0x80, ViewCol, 1);
-            Assert.That(((Screens)g.Screens).Pictures, Is.EqualTo(new[] { 4 }));
+            var runner = new SequenceRunner(WorldClicks.Click(g, 0x80, ViewCol, 1));
+            Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "the picture waits for a click");
+            Assert.That((g.UiScreen, g.Screen.PageOpen), Is.EqualTo((PicturePage.ScreenPicture, true)));
+            g.Input.Buttons = 1;
+            runner.Advance(1, null);
+            g.Input.Buttons = 0;
+            Assert.That((runner.Advance(1, null), g.UiScreen, g.Screen.PageOpen), Is.EqualTo((Request.Done, WorldClicks.ScreenView, false)));
             Assert.That(Walked(g), Is.False, "click.view far picture: the original walks after it (B143)");
         }
 

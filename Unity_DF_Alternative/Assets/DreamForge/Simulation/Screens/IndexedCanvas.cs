@@ -88,6 +88,14 @@ namespace DreamForge.Simulation
                 for (int xx = Math.Max(0, x); xx < Math.Min(Width, x + w); xx++) Px[yy * Width + xx] = colour;
         }
 
+        /// <summary>Makes the rectangle see-through again (<see cref="Clear"/>).</summary>
+        public void Erase(int x, int y, int w, int h)
+        {
+            Ops.Add(new Op { What = Op.Kind.Rect, X = x, Y = y, W = w, H = h, Colour = Clear });
+            for (int yy = Math.Max(0, y); yy < Math.Min(Height, y + h); yy++)
+                for (int xx = Math.Max(0, x); xx < Math.Min(Width, x + w); xx++) Px[yy * Width + xx] = Clear;
+        }
+
         /// <summary>
         /// Draws <paramref name="p"/> with its top left at (x, y), skipping its transparent colour. Only its first
         /// <paramref name="rows"/> rows when given. <paramref name="mirror"/> flips it left to right.

@@ -68,10 +68,7 @@ namespace DreamForge.Simulation
                         g.Events.Post(GameEventKind.Music, op.Argument | op.Argument2 << 8);            // snd_music_play(id, 1); B180
                         break;
                     case 7:
-                        g.Events.Post(GameEventKind.TextPage, op.Argument);
-                        while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                        while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
-                        while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                        yield return Request.Call(TextPage.Show(g, op.Argument));
                         break;
                 }
             }

@@ -74,11 +74,15 @@ namespace DreamForge.Formats
         public long FileLength { get; }
         public IReadOnlyList<ResEntry> Entries { get; }
 
-        ResFile(string path, long length, List<ResEntry> entries)
+        /// <summary>The file's bytes when it was read from memory (<see cref="Parse"/>); null when it is read from <see cref="Path"/>.</summary>
+        readonly byte[] data;
+
+        ResFile(string path, long length, List<ResEntry> entries, byte[] data)
         {
             Path = path;
             FileLength = length;
             Entries = entries;
+            this.data = data;
         }
 
         /// <summary>
@@ -89,7 +93,22 @@ namespace DreamForge.Formats
         public static ResFile Open(string path)
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var br = new BinaryReader(fs);
+            return Read(fs, path, null);
+        }
+
+        /// <summary>
+        /// <see cref="Open"/> on a file's bytes already in memory; <paramref name="name"/> names it in errors and is its
+        /// <see cref="Path"/>.
+        /// </summary>
+        public static ResFile Parse(byte[] bytes, string name)
+        {
+            using var ms = new MemoryStream(bytes ?? throw new ArgumentNullException(nameof(bytes)), false);
+            return Read(ms, name, bytes);
+        }
+
+        static ResFile Read(Stream fs, string path, byte[] data)
+        {
+            using var br = new BinaryReader(fs, System.Text.Encoding.ASCII, true);
             long length = fs.Length;
             if (length < 4)
                 throw new InvalidDataException($"{path}: {length} bytes, too short for an entry count");
@@ -149,7 +168,7 @@ namespace DreamForge.Formats
                 }
                 ReadTypeHeader(e, peek, got);
             }
-            return new ResFile(path, length, entries);
+            return new ResFile(path, length, entries, data);
         }
 
         static void ReadTypeHeader(ResEntry e, byte[] p, int got)
@@ -200,6 +219,12 @@ namespace DreamForge.Formats
         byte[] ReadRange(long start, long n)
         {
             var buf = new byte[n];
+            if (data != null)
+            {
+                if (start < 0 || start + n > data.Length) throw new EndOfStreamException();
+                Array.Copy(data, start, buf, 0, n);
+                return buf;
+            }
             using var fs = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.Read);
             fs.Position = start;
             int read = 0;

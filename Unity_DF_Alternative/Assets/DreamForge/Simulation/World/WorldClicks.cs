@@ -48,6 +48,15 @@ namespace DreamForge.Simulation
         /// <summary>Whether a click waits in the ring (ui_click_dispatch has something to do besides sys_poll_quit).</summary>
         public static bool Pending(GameState g) => g.Input.ClickTail != g.Input.ClickHead;
 
+        /// <summary>Drops the queued clicks and a requested switch of the mouse mode.</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "ui_click_flush")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the cursor's busy flag (g_cursor_busy) is the presentation's")]
+        public static void Flush(GameState g)
+        {
+            g.Input.MouseToggleRequest = 0;
+            g.Input.ClickTail = g.Input.ClickHead;
+        }
+
         /// <summary>
         /// Hands every click in the ring, oldest first, to the screen on show: the play screen's to <see cref="Click"/>.
         /// </summary>
@@ -129,7 +138,7 @@ namespace DreamForge.Simulation
                                         if (used.Value != 0) walk = false;
                                         break;
                                     case CellObjects.KindPicture:
-                                        if (g.Screens != null) yield return Request.Call(g.Screens.ShowPicture(obj.ExtraArg1));
+                                        yield return Request.Call(PicturePage.Show(g, obj.ExtraArg1));
                                         walk = false;
                                         break;
                                     default:

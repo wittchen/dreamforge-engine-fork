@@ -83,6 +83,23 @@ namespace DreamForge.Tests.World
             Assert.That(r, Is.SameAs(Request.Done), "the sequence ends without waiting");
         }
 
+        /// <summary>
+        /// Runs a sequence that may wait for the player: each wait is answered with ten ticks and the mouse buttons pressed
+        /// and released in turn, until it ends. Returns how many waits it had.
+        /// </summary>
+        public static int RunClicking(GameState g, IEnumerable<Request> sequence)
+        {
+            var runner = new SequenceRunner(sequence);
+            int waits = 0;
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(10, null))
+            {
+                if (++waits > 2000) Assert.Fail("the sequence never ends");
+                g.Input.Buttons = waits % 2;
+            }
+            g.Input.Buttons = 0;
+            return waits;
+        }
+
         public static int CanStandAt(GameState g, int row, int col, int who)
         {
             var result = new Out<int>();

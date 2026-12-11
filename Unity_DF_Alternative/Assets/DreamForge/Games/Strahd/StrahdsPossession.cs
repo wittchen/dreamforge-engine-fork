@@ -170,6 +170,8 @@ namespace DreamForge.Games
             SharedKeyhole = new TextureArea(0, 0x1d, 0x1d, 0x28, 0x35),
             ThievesTools = 0x32,
             WrongKeyEvent = 0x3e,
+            CaptionedPicture = 4,
+            PictureCaption = 0x36f,
             SteppingOn = "Stepping Mode On",
             SteppingOff = "Stepping Mode Off",
         };
@@ -232,9 +234,10 @@ namespace DreamForge.Games
             TitlePicture = new ScreenPicture { Group = 0, Entry = 97, Palette = 12 },
             Clicks = StrahdClicks,
             // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
-            // rules; the world's sounds count from INIT entry 11 (revenloft-re src/res/gamedata.c, gd->snd_base_world).
+            // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from
+            // entry 2, the pictures over the view from entry 14 (revenloft-re src/res/gamedata.c, res_load_game_data).
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
-                                     WorldSoundEntry = 11 },
+                                     WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14 },
         };
 
     }

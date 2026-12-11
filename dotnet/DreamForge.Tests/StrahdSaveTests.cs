@@ -71,7 +71,7 @@ namespace DreamForge.Tests
         public void QuickStartFillsTheGameState()
         {
             var g = new GameState();
-            g.ReadSave(QuickStart());
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.ReadSave(QuickStart()));
             Assert.That((g.Level, g.PartyX, g.PartyY, g.Facing), Is.EqualTo((22, 0x48000, 0x48000, 270)), "(level, x, y, facing)");
             Assert.That((g.PendingStoryEvent, g.Clock.Ticks, g.Clock.GameClock, g.Clock.TimeOfDay >> 16), Is.EqualTo((9999, 1899u, 1735, 14)), "(story event, ticks, clock, hour)");
             Assert.That((g.Party[0].Caster, g.Party[1].Caster, g.Party[2].IsEmpty), Is.EqualTo((2, 1, true)), "caster bits, empty slot");
@@ -96,7 +96,7 @@ namespace DreamForge.Tests
             save.Party[0].Caster = 0;
             save.Party[1].Caster = 0;
             var g = new GameState { StepMovement = true };
-            g.ReadSave(save);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.ReadSave(save));
             Assert.That((g.PartyX, g.PartyY, g.Facing), Is.EqualTo((0x48000, 0x48000, 90)), "cell middle, quarter turn");
             Assert.That((g.Party[0].Caster, g.Party[1].Caster), Is.EqualTo((2, 1)), "caster bits from the classes");
             Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((7, 8)), "boost kept within 0..8");

@@ -54,7 +54,7 @@ namespace DreamForge.Simulation
         public int WorldActive = 1, TimedScriptPhase, TimedScriptMark;
         /// <summary>The message line: its text, the tick it expires, and whether it waits to be drawn (gh->msg_text, g_msg_expire_tick, pnl->msg_pending).</summary>
         public string MessageText = "";
-        public uint MessageExpires;
+        public uint MessageExpires = unchecked((uint)-1);
         public int MessagePending;
 
         public readonly MotionState Motion = new MotionState();
@@ -70,9 +70,11 @@ namespace DreamForge.Simulation
 
         /// <summary>The game's controls: the movement zones of the panel and the view (from the profile).</summary>
         public PlayScreenControls Controls;
-        /// <summary>The game's own story rules, and the screens the rules show.</summary>
+        /// <summary>The game's own story rules.</summary>
         public IStoryHooks Story;
-        public IScreenFlows Screens;
+        /// <summary>What the screens draw from (null: the screens wait for their clicks but draw nothing), and what they have drawn.</summary>
+        public ScreenArt Art;
+        public readonly ScreenLayers Screen = new ScreenLayers();
         /// <summary>Reads a level's records from the game's files by number (null: no such level).</summary>
         public Func<int, Level> LevelSource;
 
@@ -173,12 +175,13 @@ namespace DreamForge.Simulation
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
         /// the caster bits recomputed), the missiles, the spell panel members, the game clock, ambient light and boost;
-        /// then enters the level, schedules story event 9999 and sets the spin of the view.
+        /// then enters the level, schedules story event 9999 and sets the spin of the view. The data is taken at once; the
+        /// returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations); " +
                                                   "the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
-        public void ReadSave(SaveGame save)
+        public IEnumerable<Request> ReadSave(SaveGame save)
         {
             if (!save.HasGameState) throw new ArgumentException("the game's save layout does not name the game state blocks", nameof(save));
             for (int i = 0; i < QuestFlags.Length; i++) QuestFlags[i] = BitConverter.ToUInt32(save.QuestFlags, i * 4);
@@ -215,7 +218,13 @@ namespace DreamForge.Simulation
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
             Level = -1;
-            EnterLevel(save.Level);
+            return EnterSavedLevel(save);
+        }
+
+        // The rest of save_read: the saved level entered, then the story event of a loaded game, the missiles and the fixture flag.
+        IEnumerable<Request> EnterSavedLevel(SaveGame save)
+        {
+            yield return Request.Call(EnterLevel(save.Level));
             PendingStoryEvent = LoadStoryEvent;
             MissileCount = save.MissileCount;
             UpdateFixtureFlag();
@@ -226,7 +235,7 @@ namespace DreamForge.Simulation
         const int CasterPriest = 1, CasterMage = 2, CasterPaladin = 4;
 
         /// <summary>Makes level <paramref name="level"/> the current one (<see cref="LevelEntry.Enter"/>).</summary>
-        public void EnterLevel(int level) => LevelEntry.Enter(this, level);
+        public IEnumerable<Request> EnterLevel(int level) => LevelEntry.Enter(this, level);
 
         // The runner's hooks: the raw clock and input go into the state as the original's interrupt handlers put them.
         void IRunnerHooks.Tick() => Simulation.Ticks.Tick(this);

@@ -163,14 +163,14 @@ namespace DreamForge.Tests.State
                 return lv;
             };
             g.Clock.TimeOfDay = 14 << 16;
-            g.EnterLevel(1);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.EnterLevel(1));
             Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((View.AmbientByLevel[1], View.BoostByLevel[1])), "level 1");
-            g.EnterLevel(8);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.EnterLevel(8));
             Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((View.AmbientByLevel[8], View.BoostByLevel[8])), "level 8");
-            g.EnterLevel(0);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.EnterLevel(0));
             NextHour(g);
             Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((View.AmbientByLevel[0], View.BoostByLevel[0])), "an hour on level 0");
-            g.EnterLevel(5);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.EnterLevel(5));
             Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((View.HourDarkness[15], View.BoostByLevel[0])), "level 5 has a sky");
         }
     }

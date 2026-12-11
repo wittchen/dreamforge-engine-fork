@@ -59,7 +59,7 @@ namespace DreamForge.Tests.World
             m.Hp = (short)hp;
             g.Here.Monsters.Add(m);
             int changed = g.FiguresChanged;
-            StrahdWorld.SetPresence(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.SetPresence(g));
             Assert.That((m.Absent, g.FiguresChanged), Is.EqualTo((absent, changed + 1)));
         }
 
@@ -107,7 +107,7 @@ namespace DreamForge.Tests.World
                 var m = Figure(Fx(5, 0), Fx(5, 0), type);
                 m.Hp = 1;
                 g.Here.Monsters.Add(m);
-                StrahdWorld.SetPresence(g);
+                DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.SetPresence(g));
                 return m.Absent;
             }
             Assert.That(AbsentWith(needs), Is.False, "present with the flags it needs");
@@ -126,7 +126,7 @@ namespace DreamForge.Tests.World
             var m = Figure(Fx(5, 0), Fx(5, 0), 0xf);
             m.Hp = 1;
             g.Here.Monsters.Add(m);
-            StrahdWorld.SetPresence(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.SetPresence(g));
             Assert.That(m.Absent, Is.EqualTo(absent));
         }
 
@@ -142,7 +142,7 @@ namespace DreamForge.Tests.World
                 var m = Figure(Fx(5, 0), Fx(5, 0), type);
                 m.Hp = 1;
                 g.Here.Monsters.Add(m);
-                StrahdWorld.SetPresence(g);
+                DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.SetPresence(g));
                 Assert.That(m.Absent, Is.EqualTo(hour > 4 && hour < 21), $"hour {hour}");
             }
         }
@@ -158,7 +158,7 @@ namespace DreamForge.Tests.World
             var dice = new OriginalRandom();
             dice.Seed(5);
             g.Random.Seed(5);
-            StrahdWorld.SetPresence(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.SetPresence(g));
             Assert.That((m.Type, m.Flags, m.Hp), Is.EqualTo(((ushort)1, 0x10000000, (short)Dice.Roll(dice, 3, 8, 0, 0))));
         }
 
@@ -175,7 +175,7 @@ namespace DreamForge.Tests.World
             if (flag37) g.SetQuestFlag(0x37);
             var dice = new OriginalRandom();
             dice.Seed(77);
-            StrahdWorld.PossessedSpeaks(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.PossessedSpeaks(g));
             var expected = speaks ? new List<(int, int)> { (0, 0x15f + (dice.Next() * 4 >> 15)) } : new List<(int, int)>();
             Assert.That((Said(g), g.Party[0].Status & StrahdParty.State40, g.Party[1].Status),
                         Is.EqualTo((expected, speaks ? StrahdParty.State40 : 0, StrahdParty.Possessed | StrahdParty.Gone)));
@@ -193,7 +193,7 @@ namespace DreamForge.Tests.World
         public void ArrivingStartsTheLevelsStoryEvent(int level, int oldLevel, int storyEvent)
         {
             var g = New();
-            StrahdWorld.Arrive(g, level, oldLevel);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.Arrive(g, level, oldLevel));
             Assert.That(g.PendingStoryEvent, Is.EqualTo(storyEvent));
         }
 
@@ -202,7 +202,7 @@ namespace DreamForge.Tests.World
         {
             var g = New();
             g.Level = 6;
-            LevelEntry.Enter(g, 0xa);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 0xa));
             Assert.That((g.TestQuestFlag(0xc2), g.PendingStoryEvent, g.Level), Is.EqualTo((1, 0x51, 0xa)));
         }
 
@@ -212,7 +212,7 @@ namespace DreamForge.Tests.World
             var g = WithParty(StrahdParty.Possessed | StrahdParty.State40);
             g.SetQuestFlag(0x20);
             g.SetQuestFlag(0x3c);
-            StrahdWorld.Arrive(g, 8, 3);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.Arrive(g, 8, 3));
             Assert.That((g.TestQuestFlag(0x20), g.TestQuestFlag(0x3c), g.TestQuestFlag(0x3d), g.Party[0].Status, Taken(g)[0].ToString()),
                         Is.EqualTo((0, 0, 1, 0, "Conversation(9)")));
         }
@@ -264,10 +264,10 @@ namespace DreamForge.Tests.World
             dice.Seed(77);
             int member = dice.Next() * 4 >> 15;
             g.PendingStoryEvent = 9;
-            g.Story.DispatchEvent().ToList();
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.Story.DispatchEvent());
             Assert.That((Said(g), g.TestQuestFlag(0x89), g.PendingStoryEvent), Is.EqualTo((new List<(int, int)> { (member, 0x292 + 20) }, 1, 0)));
             g.PendingStoryEvent = 9;
-            g.Story.DispatchEvent().ToList();
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.Story.DispatchEvent());
             Assert.That(Said(g), Is.Empty);
         }
 
@@ -276,7 +276,7 @@ namespace DreamForge.Tests.World
         {
             var g = WithParty(StrahdParty.Paralysed, StrahdParty.Dead, StrahdParty.Gone, StrahdParty.Paralysed);
             g.PendingStoryEvent = 9;
-            Assert.That(Task.Run(() => g.Story.DispatchEvent().ToList()).Wait(5000), Is.True, "B080 fixed: the original looped for ever");
+            Assert.That(Task.Run(() => DreamForge.Tests.World.TestWorld.RunClicking(g, g.Story.DispatchEvent())).Wait(5000), Is.True, "B080 fixed: the original looped for ever");
             Assert.That((Said(g), g.TestQuestFlag(0x89)), Is.EqualTo((new List<(int, int)>(), 1)));
         }
 
@@ -287,7 +287,7 @@ namespace DreamForge.Tests.World
             g.Party[2].ClassIds[0] = 4;     // a mage: not condition 29
             g.Party[3].ClassIds[1] = 3;     // a cleric as second class
             g.PendingStoryEvent = 13;
-            g.Story.DispatchEvent().ToList();
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.Story.DispatchEvent());
             Assert.That(Said(g), Is.EqualTo(new List<(int, int)> { (3, 0x292 + 27) }));
         }
 
@@ -298,7 +298,7 @@ namespace DreamForge.Tests.World
             var g = WithParty();
             if (withIrmgarde) g.Party[2] = new Character { Name = "IRMGARDE", Status = StrahdParty.Guest };
             g.PendingStoryEvent = 51;
-            g.Story.DispatchEvent().ToList();
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.Story.DispatchEvent());
             Assert.That(Said(g), Is.EqualTo(withIrmgarde ? new List<(int, int)> { (2, 0x2e6) } : new List<(int, int)>()));
         }
 
@@ -311,7 +311,7 @@ namespace DreamForge.Tests.World
             var dice = new OriginalRandom();
             dice.Seed(77);
             bool sees = Dice.Roll(dice, 1, 2, 0, 0) == 1;
-            StrahdStory.ElfVision(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.ElfVision(g));
             Assert.That(Said(g), Is.EqualTo(sees ? new List<(int, int)> { (2, 0x2cd) } : new List<(int, int)>()));
         }
 
@@ -325,11 +325,11 @@ namespace DreamForge.Tests.World
         {
             var g = WithParty(status);
             for (int i = 0; i < 4; i++) g.Party[i].Name = names[i];
-            StrahdStory.PossessMember(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PossessMember(g));
             var got = Enumerable.Range(0, 4).Where(i => (g.Party[i].Status & StrahdParty.Possessed) != 0).ToList();
             Assert.That((got, g.TestQuestFlag(0x3c), Taken(g).Single().ToString()),
                         Is.EqualTo((possessed == -1 ? new List<int>() : new List<int> { possessed }, 1, "Conversation(9)")));
-            StrahdStory.PossessMember(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PossessMember(g));
             Assert.That(Taken(g), Is.Empty, "once active nothing more");
         }
 
@@ -342,7 +342,7 @@ namespace DreamForge.Tests.World
         public void TheFilmIsChosenByTheParty(int scene, int[] status, int played)
         {
             var g = WithParty(status);
-            StrahdStory.PlayScene(g, scene);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PlayScene(g, scene));
             Assert.That(Taken(g).First().ToString(), Is.EqualTo($"Scene({played})"));
         }
 
@@ -350,10 +350,10 @@ namespace DreamForge.Tests.World
         public void Scene7TakesThePartyToLevel11Once()
         {
             var g = WithParty();
-            StrahdStory.PlayScene(g, 7);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PlayScene(g, 7));
             Assert.That((g.Level, g.PartyX, g.PartyY, g.Facing, g.TestQuestFlag(0x25)), Is.EqualTo((0xb, Fx(2, 0x8000), Fx(0x41, 0x8000), 0x10e, 1)));
             Taken(g);
-            StrahdStory.PlayScene(g, 7);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PlayScene(g, 7));
             Assert.That(Taken(g), Is.Empty);
         }
 
@@ -363,7 +363,7 @@ namespace DreamForge.Tests.World
             var g = WithParty();
             g.PartyX = Fx(1, 0x1234);
             g.PartyY = Fx(9, 0x4321);
-            StrahdStory.SceneEffect(g, 9);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.SceneEffect(g, 9));
             Assert.That((g.PartyX, g.PartyY, g.Facing, g.Level), Is.EqualTo((Fx(0x15, 0x1234), Fx(0x2b, 0x4321), 0xb4, 3)));
         }
 
@@ -373,9 +373,9 @@ namespace DreamForge.Tests.World
             var g = WithParty();
             g.Party[1] = new Character { Name = "VLADISLAV", Status = StrahdParty.Guest };
             g.SetQuestFlag(0xc);
-            StrahdWorld.Teleported(g, 5);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.Teleported(g, 5));
             Assert.That((Said(g), g.Party[1].Status, g.TestQuestFlag(0xc)), Is.EqualTo((new List<(int, int)> { (1, 0x2fb) }, StrahdParty.Gone, 0)));
-            StrahdWorld.Teleported(g, 3);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.Teleported(g, 3));
             Assert.That(Said(g), Is.Empty);
         }
 
@@ -390,7 +390,7 @@ namespace DreamForge.Tests.World
             g.Party[1] = new Character { Name = "IRMGARDE", Status = (ushort)status };
             g.SetQuestFlag(9);
             g.Level = 0xb;
-            StrahdWorld.Teleported(g, 3);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.Teleported(g, 3));
             Assert.That((g.PendingStoryEvent, g.Party[1].Status, g.TestQuestFlag(9)),
                         Is.EqualTo(leaves ? (0x49, StrahdParty.Gone, 0) : (0, status, 1)));
         }
@@ -407,7 +407,7 @@ namespace DreamForge.Tests.World
             g.Party[2] = new Character { Name = "TATIAN", Status = StrahdParty.Guest };
             foreach (int f in new[] { 8, 9, 0xc }) g.SetQuestFlag(f);
             if (flag47) g.SetQuestFlag(0x47);
-            StrahdWorld.EnterFinale(g);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdWorld.EnterFinale(g));
             var status = g.Party.Select(m => (int)m.Status).ToArray();
             int[] flags = { 8, 9, 0xc, 0x13, 0x14, 0x17 };
             Assert.That((g.Level, g.PartyX, g.PartyY, g.Facing, g.PendingStoryEvent, status, flags.Select(f => g.TestQuestFlag(f)).ToArray()),
@@ -424,10 +424,10 @@ namespace DreamForge.Tests.World
         {
             var g = WithParty();
             g.Party[1] = new Character { Name = "VLADISLAV", Status = StrahdParty.Guest };
-            if (from != 3) LevelEntry.Enter(g, from);
+            if (from != 3) DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, from));
             if (gate) g.Here.Fixtures.Add(Fixture(Fx(9, 0x8000), Fx(1, 0x8000), 0xad, 0));
             Taken(g);
-            Run(PartyMotion.Teleport(g, 1, 9, 4, 4, 0, to));
+            DreamForge.Tests.World.TestWorld.RunClicking(g, PartyMotion.Teleport(g, 1, 9, 4, 4, 0, to));
             var events = Taken(g);
             Assert.That((events.Any(e => e.Kind == GameEventKind.Sound && e.Value == PartyMotion.TeleportSound), g.Party[1].Status == StrahdParty.Gone,
                          events.Any(e => e.Kind == GameEventKind.PartySays && e.Value == 0x2fb)), Is.EqualTo((sound, leaves, leaves)));

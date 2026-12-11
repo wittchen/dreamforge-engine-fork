@@ -18,7 +18,8 @@ namespace DreamForge.World
     /// Unity frame the ticks that have passed (1193182 / 65536 a second) and the raw input (SimulationInput) go to the
     /// game's main loop through the SequenceRunner; then the presentation takes what the state shows. A new scene
     /// (SceneFrame.Version) moves the camera and the door leaves; a new level, wall or figure version rebuilds that part
-    /// from the state. Events go to the on-screen log; a click on a portrait opens the character sheet. While the menu,
+    /// from the state. The screens the simulation draws (message line, sentences, pages, placards) show through ScreenOverlay;
+    /// events go to the on-screen log; a click on a portrait opens the character sheet. While the menu,
     /// the character sheet or the view from above is open nothing is pumped, so the clock stands as in the original's menu.
     /// The presentation never writes the state.
     /// </summary>
@@ -33,13 +34,13 @@ namespace DreamForge.World
 
         LevelLoader loader;
         OnScreenLog screenLog;
+        ScreenOverlay screens;
         GameState g;
         SequenceRunner runner;
         SimulationInput input;
         double tickRest;
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
-        uint shownMessage;
         bool useRequested;
         readonly List<int> drops = new List<int>();
 
@@ -57,6 +58,8 @@ namespace DreamForge.World
         {
             loader = GetComponent<LevelLoader>();
             screenLog = GetComponent<OnScreenLog>();
+            screens = GetComponent<ScreenOverlay>();
+            if (screens == null) screens = gameObject.AddComponent<ScreenOverlay>();
         }
 
         /// <summary>
@@ -67,11 +70,12 @@ namespace DreamForge.World
         public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell)
         {
             GameState next;
+            SequenceRunner nextRunner;
             try
             {
                 next = GameWorld.Create(profile, levels, read);
-                next.Screens = new LoggedScreens(this);
-                GameWorld.Start(next, save, level, cell.x, cell.y);
+                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell), next);
+                nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
             catch (Exception ex)
             {
@@ -79,15 +83,22 @@ namespace DreamForge.World
                 return false;
             }
             g = next;
-            runner = new SequenceRunner(profile.World.Loop(g), g);
+            runner = nextRunner;
+            screens.Layers = g.Screen;
             input = new SimulationInput();
             sceneVersion = -1;
             shownLevel = -1;
             tickRest = 0;
-            runner.Advance(0, Array.Empty<InputEvent>());   // to the first frame
             Present();
             Debug.Log($"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
             return true;
+        }
+
+        // The game taken over from the save or the developer's start (entering the level may say something), then its main loop.
+        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell)
+        {
+            yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y));
+            yield return Request.Call(profile.World.Loop(g));
         }
 
         /// <summary>The engine's use key (E), sent with the next frame's input.</summary>
@@ -129,7 +140,7 @@ namespace DreamForge.World
             Present();
         }
 
-        /// <summary>Takes over what the state shows: level, walls, figures, doors and camera, then the events and the message.</summary>
+        /// <summary>Takes over what the state shows: level, walls, figures, doors and camera, then the events (the screens' layers draw themselves, ScreenOverlay).</summary>
         void Present()
         {
             var s = g.Scene;
@@ -148,12 +159,8 @@ namespace DreamForge.World
             }
             if (shownLevel >= 0)
                 loader.PlaceParty(s.PartyX, s.PartyY, SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, loader.Profile.AnglesClockwise));
+            screens.PaletteSet = g.PaletteSet;
             while (g.Events.TryTake(out var e)) Take(e);
-            if (g.MessageExpires != shownMessage && g.MessageExpires > g.Clock.Ticks && g.MessageText.Length > 0)
-            {
-                shownMessage = g.MessageExpires;
-                Log(g.MessageText);
-            }
         }
 
         void Take(GameEvent e)
@@ -204,21 +211,6 @@ namespace DreamForge.World
             Debug.Log("[SIM] " + text);
             if (screenLog == null) screenLog = GetComponent<OnScreenLog>();
             screenLog?.Add(text);
-        }
-
-        /// <summary>
-        /// The screens the rules show, until the screen ports come: each goes to the log and returns at once (a picture on
-        /// the wall names its number, as the walker did).
-        /// </summary>
-        sealed class LoggedScreens : IScreenFlows
-        {
-            readonly SimulationHost host;
-            public LoggedScreens(SimulationHost host) { this.host = host; }
-            public IEnumerable<Request> MemberSays(int member, string text) { host.Log($"member {member}: {text}"); yield break; }
-            public IEnumerable<Request> TextPage(string text) { host.Log(text); yield break; }
-            public IEnumerable<Request> ShowPicture(int picture) { host.Log($"picture {picture} (not shown yet)"); yield break; }
-            public IEnumerable<Request> Panel(string text) { host.Log(text); yield break; }
-            public void Message(string text, int ticks) => host.Log(text);
         }
     }
 }

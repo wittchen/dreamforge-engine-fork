@@ -31,20 +31,20 @@ namespace DreamForge.Simulation
         /// Which figures of the level just read or taken back are present, after the game's own rules for the party on
         /// entering (level_set_monster_presence, src/game/level/load.c:175).
         /// </summary>
-        void SetPresence();
+        IEnumerable<Request> SetPresence();
 
         /// <summary>
         /// What arriving in level <paramref name="level"/> from <paramref name="oldLevel"/> starts: the pending story
         /// event and the game's rules on arriving (level_arrival_events, the story part of level_enter,
         /// level_arrival_quests, src/game/level/load.c:264-541).
         /// </summary>
-        void Arrive(int level, int oldLevel);
+        IEnumerable<Request> Arrive(int level, int oldLevel);
 
         /// <summary>
         /// The party was teleported from level <paramref name="oldLevel"/> to the current one: companions who leave there
         /// leave (the end of party_teleport, src/game/party/move.c:383).
         /// </summary>
-        void Teleported(int oldLevel);
+        IEnumerable<Request> Teleported(int oldLevel);
 
         /// <summary>
         /// The state part of trigger operation 11 with <paramref name="argument"/> (script_trigger_op,

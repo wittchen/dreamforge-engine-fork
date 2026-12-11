@@ -20,7 +20,7 @@ namespace DreamForge.Tests.World
             var levels = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
             var g = GameWorld.Create(Strahd, levels, name => File.ReadAllBytes(GameData.Require(Strahd.Key, name)));
             var save = SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
-            GameWorld.Start(g, save);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, GameWorld.Start(g, save));
 
             Assert.That(g.Level, Is.EqualTo(save.Level));
             Assert.That(g.Here, Is.Not.Null.And.Property("Number").EqualTo(save.Level));

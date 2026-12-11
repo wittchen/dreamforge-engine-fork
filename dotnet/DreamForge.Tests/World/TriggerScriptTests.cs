@@ -92,7 +92,7 @@ namespace DreamForge.Tests.World
         public void AFilmEndsTheScriptAfterItsEffect()
         {
             var g = World(null, Op(11, 0, 0, 1), Op(8, 0, 0, 0x30));
-            Run(TriggerScripts.Run(g, 4));
+            RunClicking(g, TriggerScripts.Run(g, 4));          // the film's placard waits for a click
             Assert.That((Events(g)[0], g.TestQuestFlag(0x2b), g.TestQuestFlag(0x30)), Is.EqualTo(("Scene(1,-1)", 1, 0)), "scene 1 sets flag 0x2b; the operation after the film does not run");
         }
 
@@ -101,7 +101,7 @@ namespace DreamForge.Tests.World
         {
             var g = World(null, Op(11, 0, 0, 11), Op(8, 0, 0, 0x30));
             g.Here.Monsters.Add(Figure(Fx(5, 0), Fx(5, 0), 8, absent: true));
-            Run(TriggerScripts.Run(g, 4));
+            RunClicking(g, TriggerScripts.Run(g, 4));          // the conversation's placard waits for a click
             Assert.That((Events(g)[0], g.TestQuestFlag(0x3a), g.Here.Monsters[4].Absent, g.TestQuestFlag(0x30)), Is.EqualTo(("Conversation(28,-1)", 1, false, 1)));
         }
 
@@ -123,14 +123,14 @@ namespace DreamForge.Tests.World
             g.Input.Buttons = 1;
             var runner = new SequenceRunner(TriggerScripts.Run(g, 4));
             Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "the button held from before is let go first");
-            Assert.That(Events(g), Is.EqualTo(new[] { "TextPage(9,-1)" }));
+            Assert.That((g.Screen.PageOpen, Events(g).Count), Is.EqualTo((true, 0)), "the page is drawn, nothing goes to the presentation");
             g.Input.Buttons = 0;
             runner.Advance(5, null);
             g.Input.Buttons = 2;
             runner.Advance(1, null);
             Assert.That(g.TestQuestFlag(0x30), Is.EqualTo(0), "pressed, not yet let go");
             g.Input.Buttons = 0;
-            Assert.That((runner.Advance(1, null), g.TestQuestFlag(0x30)), Is.EqualTo((Request.Done, 1)));
+            Assert.That((runner.Advance(1, null), g.TestQuestFlag(0x30), g.Screen.PageOpen), Is.EqualTo((Request.Done, 1, false)));
         }
 
         [Test]

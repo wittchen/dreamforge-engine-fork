@@ -2,6 +2,7 @@
 // The party as Strahd's story rules ask about it (revenloft-re src/game/party/party.c, src/game/script/dialogue.c):
 // the status bits of a member, a random member able to act, the first member meeting a story condition, a companion by
 // name, a member's spoken line. What needs the items or the combat rules stands here as a marked placeholder.
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
 
@@ -97,15 +98,21 @@ namespace DreamForge.Games
             return -1;
         }
 
-        /// <summary>Member <paramref name="member"/> says line <paramref name="line"/> of the game's strings.</summary>
-        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_party_say")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the line goes to the presentation as an event; the bubble, the voice and the wait for a click come with the screens")]
-        public static void Say(GameState g, int member, int line) => g.Events.Post(GameEventKind.PartySays, line, member);
+        /// <summary>Member <paramref name="member"/> says line <paramref name="line"/> of the game's strings and the game waits for a click (<see cref="PartySay.Say"/>).</summary>
+        public static IEnumerable<Request> Say(GameState g, int member, int line) => PartySay.Say(g, member, line);
 
-        /// <summary>The game ends when every member is gone, dead, paralysed or in state 0x40.</summary>
+        /// <summary>The game ends when every member is gone, dead, paralysed or in state 0x40: a placard stands in for the defeat.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_check_all_down")]
-        [NotOriginal(NotOriginalKind.Placeholder, "game_over_sequence comes with combat: the game goes on")]
-        public static void CheckAllDown(GameState g) { }
+        [NotOriginal(NotOriginalKind.Placeholder, "game_over_sequence comes with combat: a placard stands in for it and the game goes on")]
+        public static IEnumerable<Request> CheckAllDown(GameState g)
+        {
+            for (int i = 0; i < Size; i++)
+                if ((Status(g, i) & Down) == 0) yield break;
+            yield return Request.Call(Placard.Show(g, DefeatPlacard));
+        }
+
+        /// <summary>The placard of the defeat.</summary>
+        public const string DefeatPlacard = "Defeat";
 
         /// <summary>Member <paramref name="member"/> takes <paramref name="damage"/> points.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_member")]

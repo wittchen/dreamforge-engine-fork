@@ -19,7 +19,7 @@ namespace DreamForge.Tests.World
             var g = New();
             g.Level = level;
             var here = g.Here;
-            LevelEntry.Enter(g, level);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, level));
             Assert.That((g.TestQuestFlag(0x1D), g.TestQuestFlag(0x1E), g.Here, g.Clock.Depth), Is.EqualTo((flag1d, flag1e, here, 0)));
         }
 
@@ -33,7 +33,7 @@ namespace DreamForge.Tests.World
             var g = New();
             g.Distancing = distancing;
             g.LevelSource = n => { var lv = NewLevel(); lv.Header.FogRange = (short)fog; return lv; };
-            LevelEntry.Enter(g, 7);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 7));
             Assert.That((g.FogLimit, (int)g.Here.Data.Header.FogRange), Is.EqualTo((limit, fog == 0 ? 1 : fog)));
         }
 
@@ -58,7 +58,7 @@ namespace DreamForge.Tests.World
                 return lv;
             };
             const int hp = 10;   // 3d8 from the generator's start state 1, worked out by hand after rng.c and dice.c
-            LevelEntry.Enter(g, 7);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 7));
             var m = g.Here.Monsters;
             Assert.That((m[0].Row, m[0].Col, m[0].Flags, m[0].StateBits, m[0].Cell, (int)m[0].Hp), Is.EqualTo((Fx(3, 0x8000), Fx(2, 0x4000), 0x10000040, 5 << 3, 3 * W + 2, hp)), "hit dice rolled");
             Assert.That(((int)m[1].Hp, m[1].Cell), Is.EqualTo((0, W + 4)), "no roll without flag bits 28-29");
@@ -75,9 +75,9 @@ namespace DreamForge.Tests.World
             var g = New();
             var three = g.Here;
             SetWord(three.Data, 2, 2, 0x15);
-            LevelEntry.Enter(g, 5);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 5));
             Assert.That(g.Here, Is.Not.SameAs(three));
-            LevelEntry.Enter(g, 3);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 3));
             Assert.That((g.Here, Word(g, 2, 2), g.Level), Is.EqualTo((three, 0x15, 3)));
         }
 
@@ -90,7 +90,7 @@ namespace DreamForge.Tests.World
             g.PaletteSetByLevel = new int[8];
             g.PaletteSetByLevel[7] = ofLevel;
             g.PaletteSet = before;
-            LevelEntry.Enter(g, 7);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 7));
             Assert.That(g.PaletteSet, Is.EqualTo(after));
         }
 
@@ -103,7 +103,7 @@ namespace DreamForge.Tests.World
             g.TimedScriptPhase = 2;
             g.TimedScriptMark = 9;
             g.Clock.Running = 1;
-            LevelEntry.Enter(g, 7);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, LevelEntry.Enter(g, 7));
             Assert.That((g.WorldActive, g.MissileCount, g.TimedScriptPhase, g.TimedScriptMark, g.Clock.Running, g.Clock.Depth, g.Level),
                         Is.EqualTo((1, 0, 0, 0, 1, 0, 7)));
         }

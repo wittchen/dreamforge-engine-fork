@@ -40,8 +40,8 @@ namespace DreamForge.Games
             {
                 result.Value = 0;
                 if (f.Frame != 1) yield break;
-                if (g.Level == 0x17) MoveParty(3, 0xa, 0x13);
-                else if (g.Level == 0xa) MoveParty(6, 0x3e, 6);
+                if (g.Level == 0x17) yield return Request.Call(MoveParty(3, 0xa, 0x13));
+                else if (g.Level == 0xa) yield return Request.Call(MoveParty(6, 0x3e, 6));
                 else yield break;
                 result.Value = 2;
                 yield break;
@@ -51,25 +51,25 @@ namespace DreamForge.Games
                 result.Value = -1;
                 yield break;
             }
-            StrahdWorld.EnterFinale(g);
+            yield return Request.Call(StrahdWorld.EnterFinale(g));
             result.Value = 2;
         }
 
-        void MoveParty(int col, int row, int level)
+        IEnumerable<Request> MoveParty(int col, int row, int level)
         {
             g.PartyX = col << 16 | PartyMotion.CellCentre;
             g.PartyY = row << 16 | PartyMotion.CellCentre;
             g.SetFacing(180);
-            LevelEntry.Enter(g, level);
+            yield return Request.Call(LevelEntry.Enter(g, level));
         }
 
         public IEnumerable<Request> TouchWall(int slot, Out<int> result) => StrahdMirrors.Touch(g, slot, result);
 
-        public void SetPresence() => StrahdWorld.SetPresence(g);
+        public IEnumerable<Request> SetPresence() => StrahdWorld.SetPresence(g);
 
-        public void Arrive(int level, int oldLevel) => StrahdWorld.Arrive(g, level, oldLevel);
+        public IEnumerable<Request> Arrive(int level, int oldLevel) => StrahdWorld.Arrive(g, level, oldLevel);
 
-        public void Teleported(int oldLevel) => StrahdWorld.Teleported(g, oldLevel);
+        public IEnumerable<Request> Teleported(int oldLevel) => StrahdWorld.Teleported(g, oldLevel);
 
         /// <summary>Operation 11 with argument 13 is Irmgarde breaking the wall; when she does, the operation's object closes.</summary>
         [PortedFrom("revenloft-re", "src/game/script/trigops.c", "script_trigger_op")]
@@ -86,20 +86,15 @@ namespace DreamForge.Games
         public IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript)
         {
             endsScript.Value = 0;
-            if (argument == 11) StrahdStory.StrahdReturns(g);
-            else if (argument == 12) StrahdStory.PossessMember(g);
+            if (argument == 11) yield return Request.Call(StrahdStory.StrahdReturns(g));
+            else if (argument == 12) yield return Request.Call(StrahdStory.PossessMember(g));
             else
             {
-                StrahdStory.PlayScene(g, argument);
+                yield return Request.Call(StrahdStory.PlayScene(g, argument));
                 endsScript.Value = 1;
             }
-            yield break;
         }
 
-        public IEnumerable<Request> DispatchEvent()
-        {
-            StrahdStory.Dispatch(g);
-            yield break;
-        }
+        public IEnumerable<Request> DispatchEvent() => StrahdStory.Dispatch(g);
     }
 }

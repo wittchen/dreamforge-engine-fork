@@ -281,7 +281,7 @@ namespace DreamForge.Simulation
             g.Facing += turns * 45;
             while (g.Facing >= 360) g.Facing -= 360;
             g.SetFacing(g.Facing);
-            LevelEntry.Enter(g, level);
+            yield return Request.Call(LevelEntry.Enter(g, level));
             var here = g.Here;
             if (here == null) yield break;
             var respawn = here.Data.Header.RespawnTypes;
@@ -294,7 +294,7 @@ namespace DreamForge.Simulation
                     if (m.Type == respawn[slot] && RespawnRandomCell(g, i)) break;
             }
             if (oldLevel == g.Level) sound = true;
-            g.Story?.Teleported(oldLevel);
+            if (g.Story != null) yield return Request.Call(g.Story.Teleported(oldLevel));
             if (sound) g.Events.Post(GameEventKind.Sound, TeleportSound, 0xff);     // snd_sfx_queue(7, 0xff, 1, 1)
         }
 
@@ -363,7 +363,7 @@ namespace DreamForge.Simulation
             if (row != m.LastRow || col != m.LastCol)
             {
                 var lv = g.Here.Data;
-                SpotSecretDoor(g, lv.Width * row + col);
+                yield return Request.Call(SpotSecretDoor(g, lv.Width * row + col));
                 if (m.LastRow != -1)
                 {
                     int cell = lv.Width * m.LastRow + m.LastCol;
@@ -428,9 +428,8 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_spot_secret_door")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_init_neighbour_offsets")]
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_party_say: the line goes to the presentation as an event; the member's speech is drawn with the screens")]
         [NotOriginal(NotOriginalKind.Addition, "a cell outside the map counts as not marked and not seen (the original read its map buffer there); an empty party slot is skipped")]
-        public static void SpotSecretDoor(GameState g, int cell)
+        public static IEnumerable<Request> SpotSecretDoor(GameState g, int cell)
         {
             var lv = g.Here.Data;
             int w = lv.Width;
@@ -448,7 +447,7 @@ namespace DreamForge.Simulation
                                : p.Race == RaceDwarf && Dice.Roll(g.Random, 1, 6, 0, 0) <= 4;
                     if (spots)
                     {
-                        g.Events.Post(GameEventKind.PartySays, SpottedLine, j);
+                        yield return Request.Call(PartySay.Say(g, j, SpottedLine));
                         break;
                     }
                 }

@@ -56,7 +56,7 @@ namespace DreamForge.Games
                     g.PartyX = 0x21 << 16 | PartyMotion.CellCentre;
                     g.PartyY = 2 << 16 | PartyMotion.CellCentre;
                     g.Facing = 0;
-                    LevelEntry.Enter(g, 0x1f);
+                    yield return Request.Call(LevelEntry.Enter(g, 0x1f));
                     result.Value = 1;
                     break;
                 case Hurt:
@@ -104,18 +104,18 @@ namespace DreamForge.Games
                 else g.Scene.Capture(g);
                 yield return Request.Frame(6);
                 if (Keyboard.Peek(g) == EscapeKey) break;
-                if (i == FlightArrival) ToCastleGate(g);
+                if (i == FlightArrival) yield return Request.Call(ToCastleGate(g));
             }
             g.ViewOverlay = -1;
-            if (i <= FlightArrival) ToCastleGate(g);
+            if (i <= FlightArrival) yield return Request.Call(ToCastleGate(g));
         }
 
-        static void ToCastleGate(GameState g)
+        static IEnumerable<Request> ToCastleGate(GameState g)
         {
             g.PartyX = 0xd << 16 | PartyMotion.CellCentre;
             g.PartyY = 0x23 << 16 | PartyMotion.CellCentre;
             g.Facing = 180;
-            LevelEntry.Enter(g, 0x11);
+            yield return Request.Call(LevelEntry.Enter(g, 0x11));
         }
     }
 }

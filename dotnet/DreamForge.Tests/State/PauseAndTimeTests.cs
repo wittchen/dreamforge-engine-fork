@@ -35,7 +35,7 @@ namespace DreamForge.Tests.State
             Assert.That(runner.Advance(20, null).Kind, Is.EqualTo(RequestKind.Frame), "letting P go does not end the pause");
             Assert.That(runner.Advance(1, new[] { InputEvent.KeyDown(Keyboard.ScanP) }), Is.SameAs(Request.Done), "P again ends it");
             Assert.That((g.Clock.GameClock, g.Clock.Running, g.WorldActive, g.PauseRequested, g.Input.Key), Is.EqualTo((0, 1, 1, 0, 0)));
-            Assert.That(g.MessageExpires, Is.EqualTo(g.Clock.Ticks - 1), "the message expired");
+            Assert.That(g.MessageExpires, Is.EqualTo(uint.MaxValue), "the message expired at once (Ticks - 1, then hud_msg_expire: -1)");
         }
 
         /// <summary>A P pressed and let go within one tick also ends the pause (the request its press posted).</summary>
@@ -61,7 +61,7 @@ namespace DreamForge.Tests.State
             g.Clock.Ticks = 7;
             StrahdMainLoop.ShowTimeOfDay(g);
             Assert.That((g.MessageText, g.MessageExpires, g.MessagePending),
-                        Is.EqualTo(("It is currently between 23:00 and 0:00 R.S.T.", 7u + 0x5A, 1)));
+                        Is.EqualTo(("It is currently between 23:00 and 0:00 R.S.T.", 7u + 0x5A, 0)), "drawn at once (hud_msg_draw)");
         }
 
         [TestCase(0, 0xB4, 0, 1000, new int[0])]

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's story events (revenloft-re src/game/story/events.c, src/game/script/trigger.c, src/game/story/cine_story.c):
 // the party's remarks on places, the elf's vision, Strahd's return, the possession, Irmgarde breaking the wall, and what
-// a film does to the game. Lines go to the presentation as events; conversations and films are events until ported.
+// a film does to the game. Lines are said where the rules say them; conversations and films are placards until ported.
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
 using static DreamForge.Games.StrahdParty;
@@ -21,7 +22,7 @@ namespace DreamForge.Games
         /// one-shot flag is set.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/story/events.c", "story_party_remark")]
-        public static void Remark(GameState g, int once, int cond1, int line1, int cond2 = -1, int line2 = -1, int cond3 = -1, int line3 = -1,
+        public static IEnumerable<Request> Remark(GameState g, int once, int cond1, int line1, int cond2 = -1, int line2 = -1, int cond3 = -1, int line3 = -1,
                                   int cond4 = -1, int line4 = -1)
         {
             if (once != -1) once += 0x80;
@@ -34,12 +35,12 @@ namespace DreamForge.Games
                     if (conditions[k] == AnyMember)
                     {
                         int member = RandomAbleMember(g);
-                        if (member != -1) Say(g, member, line);      // B080: nobody able, nothing said
+                        if (member != -1) yield return Request.Call(Say(g, member, line));      // B080: nobody able, nothing said
                         break;
                     }
                     int found = FindByCondition(g, conditions[k]);
                     if (found == -1) continue;
-                    Say(g, found, line);
+                    yield return Request.Call(Say(g, found, line));
                     break;
                 }
             }
@@ -53,151 +54,151 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/story/events.c", "story_event_dispatch")]
         [PortedFrom("revenloft-re", "src/game/story/events.c", "story_event_plan")]
         [NotOriginal(NotOriginalKind.Addition, "event 51 without Irmgarde in the party says nothing (the original reads the record before the party's first)")]
-        public static void Dispatch(GameState g)
+        public static IEnumerable<Request> Dispatch(GameState g)
         {
             int e = g.PendingStoryEvent;
             switch (e)
             {
-                case 9999: Remark(g, 0, 26, 0, 19, 1, AnyMember, 2); break;
-                case 1: Remark(g, 1, 29, 3, 0, 4, 28, 5, AnyMember, 6); break;
+                case 9999: yield return Request.Call(Remark(g, 0, 26, 0, 19, 1, AnyMember, 2)); break;
+                case 1: yield return Request.Call(Remark(g, 1, 29, 3, 0, 4, 28, 5, AnyMember, 6)); break;
                 case 4:
                     if (!Q(g, 0x84))
                     {
-                        Remark(g, 4, AnyMember, 8);
-                        Remark(g, -1, AnyMember, 9);
+                        yield return Request.Call(Remark(g, 4, AnyMember, 8));
+                        yield return Request.Call(Remark(g, -1, AnyMember, 9));
                     }
                     break;
-                case 5: Remark(g, 5, 30, 10, AnyMember, 11); break;
-                case 7: Remark(g, -1, 8, 15, 25, 16, AnyMember, 17); break;
-                case 8: Remark(g, 8, 26, 18, 19, 19); break;
-                case 9: Remark(g, 9, AnyMember, 20); break;
+                case 5: yield return Request.Call(Remark(g, 5, 30, 10, AnyMember, 11)); break;
+                case 7: yield return Request.Call(Remark(g, -1, 8, 15, 25, 16, AnyMember, 17)); break;
+                case 8: yield return Request.Call(Remark(g, 8, 26, 18, 19, 19)); break;
+                case 9: yield return Request.Call(Remark(g, 9, AnyMember, 20)); break;
                 case 10:
-                    if (Q(g, 0x4b)) Remark(g, 10, 26, 21);
+                    if (Q(g, 0x4b)) yield return Request.Call(Remark(g, 10, 26, 21));
                     g.SetQuestFlag(0x8a);
                     break;
-                case 12: Remark(g, 12, 27, 26, 0, 26); break;
-                case 13: Remark(g, 13, 29, 27); break;
-                case 14: Remark(g, 14, 29, 28, 27, 28, AnyMember, 29); break;
-                case 15: Remark(g, 15, 10, 30); break;
+                case 12: yield return Request.Call(Remark(g, 12, 27, 26, 0, 26)); break;
+                case 13: yield return Request.Call(Remark(g, 13, 29, 27)); break;
+                case 14: yield return Request.Call(Remark(g, 14, 29, 28, 27, 28, AnyMember, 29)); break;
+                case 15: yield return Request.Call(Remark(g, 15, 10, 30)); break;
                 case 16:
-                    Remark(g, 16, 27, 31, 0, 31, 26, 33, AnyMember, 32);
-                    Remark(g, 17, 28, 34, 19, 35, 21, 36);
+                    yield return Request.Call(Remark(g, 16, 27, 31, 0, 31, 26, 33, AnyMember, 32));
+                    yield return Request.Call(Remark(g, 17, 28, 34, 19, 35, 21, 36));
                     break;
                 case 17:
                 case 18:
                     if (!Q(g, 0x92))
                     {
-                        Remark(g, 18, AnyMember, 37);
-                        if (e != 0x12) Remark(g, -1, AnyMember, 38);
+                        yield return Request.Call(Remark(g, 18, AnyMember, 37));
+                        if (e != 0x12) yield return Request.Call(Remark(g, -1, AnyMember, 38));
                     }
                     break;
-                case 19: Remark(g, 19, 21, 39, AnyMember, 40); break;
+                case 19: yield return Request.Call(Remark(g, 19, 21, 39, AnyMember, 40)); break;
                 case 20:
                     g.SetQuestFlag(0x55);
-                    if (Q(g, 0x4c) && !Q(g, 0x30)) Remark(g, 20, AnyMember, 41);
+                    if (Q(g, 0x4c) && !Q(g, 0x30)) yield return Request.Call(Remark(g, 20, AnyMember, 41));
                     break;
-                case 21: Remark(g, -1, AnyMember, Q(g, 0x49) ? 43 : 42); break;
-                case 22: Remark(g, -1, AnyMember, 44); break;
-                case 23: Remark(g, 23, AnyMember, 45); break;
-                case 24: Remark(g, 24, AnyMember, 46); break;
-                case 25: Remark(g, -1, AnyMember, 47); break;
-                case 26: Remark(g, -1, AnyMember, 48); break;
+                case 21: yield return Request.Call(Remark(g, -1, AnyMember, Q(g, 0x49) ? 43 : 42)); break;
+                case 22: yield return Request.Call(Remark(g, -1, AnyMember, 44)); break;
+                case 23: yield return Request.Call(Remark(g, 23, AnyMember, 45)); break;
+                case 24: yield return Request.Call(Remark(g, 24, AnyMember, 46)); break;
+                case 25: yield return Request.Call(Remark(g, -1, AnyMember, 47)); break;
+                case 26: yield return Request.Call(Remark(g, -1, AnyMember, 48)); break;
                 case 28:
-                    if (Q(g, 0x4b)) Remark(g, 28, AnyMember, 54);
+                    if (Q(g, 0x4b)) yield return Request.Call(Remark(g, 28, AnyMember, 54));
                     g.SetQuestFlag(0x9c);
                     break;
-                case 29: Remark(g, 29, AnyMember, 55); break;
-                case 32: ElfVision(g); break;
-                case 36: Remark(g, 36, 25, 63); break;
-                case 37: Remark(g, 37, 29, 64); break;
-                case 38: Remark(g, 38, AnyMember, 65); break;
-                case 39: Remark(g, 39, AnyMember, 66); break;
-                case 41: Remark(g, 41, AnyMember, Q(g, 0x4d) ? 68 : 69); break;
-                case 42: Remark(g, 42, AnyMember, 70); break;
-                case 43: Remark(g, 43, 34, 71); break;
+                case 29: yield return Request.Call(Remark(g, 29, AnyMember, 55)); break;
+                case 32: yield return Request.Call(ElfVision(g)); break;
+                case 36: yield return Request.Call(Remark(g, 36, 25, 63)); break;
+                case 37: yield return Request.Call(Remark(g, 37, 29, 64)); break;
+                case 38: yield return Request.Call(Remark(g, 38, AnyMember, 65)); break;
+                case 39: yield return Request.Call(Remark(g, 39, AnyMember, 66)); break;
+                case 41: yield return Request.Call(Remark(g, 41, AnyMember, Q(g, 0x4d) ? 68 : 69)); break;
+                case 42: yield return Request.Call(Remark(g, 42, AnyMember, 70)); break;
+                case 43: yield return Request.Call(Remark(g, 43, 34, 71)); break;
                 case 44:
                     if (!Q(g, 0xac) && (FindByCondition(g, 0x1b) != -1 || FindByCondition(g, 0) != -1))
                     {
-                        Remark(g, 44, 27, 72, 0, 72);
-                        Remark(g, -1, AnyMember, 73);
+                        yield return Request.Call(Remark(g, 44, 27, 72, 0, 72));
+                        yield return Request.Call(Remark(g, -1, AnyMember, 73));
                     }
                     break;
                 case 45:
-                    Remark(g, 45, AnyMember, 74);
-                    Remark(g, -1, AnyMember, 75);
+                    yield return Request.Call(Remark(g, 45, AnyMember, 74));
+                    yield return Request.Call(Remark(g, -1, AnyMember, 75));
                     break;
                 case 46:
-                    if (!Q(g, 0x3e)) Remark(g, -1, AnyMember, Q(g, 0x4e) ? 76 : 141);
+                    if (!Q(g, 0x3e)) yield return Request.Call(Remark(g, -1, AnyMember, Q(g, 0x4e) ? 76 : 141));
                     break;
                 case 47:
                     if (!Q(g, 0xaf))
                     {
-                        Remark(g, 47, AnyMember, 78);
-                        Remark(g, -1, AnyMember, RelicsLine(g));     // the relics are looked for after the first remark
+                        yield return Request.Call(Remark(g, 47, AnyMember, 78));
+                        yield return Request.Call(Remark(g, -1, AnyMember, RelicsLine(g)));     // the relics are looked for after the first remark
                     }
                     break;
-                case 48: Remark(g, 48, AnyMember, 81); break;
-                case 49: Remark(g, 49, AnyMember, 82); break;
-                case 50: Remark(g, 50, 21, 83); break;
+                case 48: yield return Request.Call(Remark(g, 48, AnyMember, 81)); break;
+                case 49: yield return Request.Call(Remark(g, 49, AnyMember, 82)); break;
+                case 50: yield return Request.Call(Remark(g, 50, 21, 83)); break;
                 case 51:
                     int irmgarde = FindNpc(g, "IRMGARDE");
-                    if (irmgarde != -1) Say(g, irmgarde, 0x2e6);
+                    if (irmgarde != -1) yield return Request.Call(Say(g, irmgarde, 0x2e6));
                     break;
-                case 52: Remark(g, 52, 10, 85); break;
-                case 53: Remark(g, -1, AnyMember, 86); break;
-                case 54: Remark(g, 54, 27, 87, 25, 87, 26, 87); break;
-                case 55: Remark(g, 55, 19, 88); break;
+                case 52: yield return Request.Call(Remark(g, 52, 10, 85)); break;
+                case 53: yield return Request.Call(Remark(g, -1, AnyMember, 86)); break;
+                case 54: yield return Request.Call(Remark(g, 54, 27, 87, 25, 87, 26, 87)); break;
+                case 55: yield return Request.Call(Remark(g, 55, 19, 88)); break;
                 case 56:
-                    if (Q(g, 0x2b) && !Q(g, 0x4a)) Remark(g, 56, AnyMember, 89);
-                    else if (Q(g, 0x4a)) Remark(g, 56, AnyMember, 90);
+                    if (Q(g, 0x2b) && !Q(g, 0x4a)) yield return Request.Call(Remark(g, 56, AnyMember, 89));
+                    else if (Q(g, 0x4a)) yield return Request.Call(Remark(g, 56, AnyMember, 90));
                     g.SetQuestFlag(0xb8);
                     break;
-                case 57: Remark(g, 57, 19, 91); break;
-                case 58: Remark(g, 58, AnyMember, 92); break;
-                case 59: if (Q(g, 0x38)) Remark(g, 59, AnyMember, 93); break;
+                case 57: yield return Request.Call(Remark(g, 57, 19, 91)); break;
+                case 58: yield return Request.Call(Remark(g, 58, AnyMember, 92)); break;
+                case 59: if (Q(g, 0x38)) yield return Request.Call(Remark(g, 59, AnyMember, 93)); break;
                 case 60:
-                    if (Q(g, 0x4a)) Remark(g, 60, AnyMember, 95);
-                    else Remark(g, 60, 30, 94);
+                    if (Q(g, 0x4a)) yield return Request.Call(Remark(g, 60, AnyMember, 95));
+                    else yield return Request.Call(Remark(g, 60, 30, 94));
                     break;
                 case 61:
                     if (Q(g, 0xbd)) break;
-                    Remark(g, 61, AnyMember, 96);
-                    Remark(g, -1, AnyMember, 137);       // falls into 104
+                    yield return Request.Call(Remark(g, 61, AnyMember, 96));
+                    yield return Request.Call(Remark(g, -1, AnyMember, 137));       // falls into 104
                     break;
-                case 104: Remark(g, -1, AnyMember, 137); break;
-                case 62: Remark(g, -1, AnyMember, 97); break;
-                case 63: Remark(g, -1, 30, 98, AnyMember, 98); break;
-                case 64: Remark(g, -1, 30, 99, AnyMember, 99); break;
-                case 65: Remark(g, -1, 30, 100, AnyMember, 100); break;
-                case 66: Remark(g, 66, AnyMember, 101); break;
-                case 67: Remark(g, 67, AnyMember, 102); break;
-                case 68: case 69: case 70: case 71: case 72: Remark(g, e, AnyMember, 103); break;
-                case 73: Remark(g, -1, AnyMember, 104); break;
+                case 104: yield return Request.Call(Remark(g, -1, AnyMember, 137)); break;
+                case 62: yield return Request.Call(Remark(g, -1, AnyMember, 97)); break;
+                case 63: yield return Request.Call(Remark(g, -1, 30, 98, AnyMember, 98)); break;
+                case 64: yield return Request.Call(Remark(g, -1, 30, 99, AnyMember, 99)); break;
+                case 65: yield return Request.Call(Remark(g, -1, 30, 100, AnyMember, 100)); break;
+                case 66: yield return Request.Call(Remark(g, 66, AnyMember, 101)); break;
+                case 67: yield return Request.Call(Remark(g, 67, AnyMember, 102)); break;
+                case 68: case 69: case 70: case 71: case 72: yield return Request.Call(Remark(g, e, AnyMember, 103)); break;
+                case 73: yield return Request.Call(Remark(g, -1, AnyMember, 104)); break;
                 case 74:
                     if (Q(g, 0x9)) g.SetQuestFlag(0xca);
-                    else Remark(g, 74, AnyMember, Q(g, 0x50) ? 107 : 106);
+                    else yield return Request.Call(Remark(g, 74, AnyMember, Q(g, 0x50) ? 107 : 106));
                     break;
-                case 75: Remark(g, 75, AnyMember, 108); break;
-                case 76: Remark(g, 76, 27, 109, 19, 110, AnyMember, Rnd2(g) + 0x6f); break;
-                case 77: if (Q(g, 0x17)) Remark(g, 77, 27, 113, 0, 113, AnyMember, 114); break;
-                case 78: Remark(g, 78, AnyMember, 115); break;
+                case 75: yield return Request.Call(Remark(g, 75, AnyMember, 108)); break;
+                case 76: yield return Request.Call(Remark(g, 76, 27, 109, 19, 110, AnyMember, Rnd2(g) + 0x6f)); break;
+                case 77: if (Q(g, 0x17)) yield return Request.Call(Remark(g, 77, 27, 113, 0, 113, AnyMember, 114)); break;
+                case 78: yield return Request.Call(Remark(g, 78, AnyMember, 115)); break;
                 case 79:
                     if (HasItem(g, 0x72)) g.SetQuestFlag(0xcf);
-                    else Remark(g, 79, AnyMember, 116);
+                    else yield return Request.Call(Remark(g, 79, AnyMember, 116));
                     break;
-                case 80: if (HasItem(g, 0x72)) Remark(g, 80, AnyMember, 117); break;
-                case 81: if (!Q(g, 0xd1)) Remark(g, -1, AnyMember, 118); break;
-                case 84: if (!Q(g, 0x28)) Remark(g, 84, AnyMember, 124); break;
+                case 80: if (HasItem(g, 0x72)) yield return Request.Call(Remark(g, 80, AnyMember, 117)); break;
+                case 81: if (!Q(g, 0xd1)) yield return Request.Call(Remark(g, -1, AnyMember, 118)); break;
+                case 84: if (!Q(g, 0x28)) yield return Request.Call(Remark(g, 84, AnyMember, 124)); break;
                 case 85: case 86: case 87: case 88: case 89: case 90: case 91: case 92: case 93:
-                    Remark(g, e, AnyMember, e + 40);
+                    yield return Request.Call(Remark(g, e, AnyMember, e + 40));
                     break;
-                case 95: Remark(g, -1, AnyMember, 135); break;
-                case 96: Remark(g, 96, 19, 110, AnyMember, Rnd2(g) + 0x6f); break;
-                case 97: case 98: Remark(g, e, AnyMember, Rnd2(g) + 0x6f); break;
-                case 100: case 101: case 102: case 103: Remark(g, e, AnyMember, e - 78); break;
-                case 105: Remark(g, -1, AnyMember, 143); break;
-                case 106: Remark(g, -1, AnyMember, 144); break;
-                case 107: Remark(g, 107, AnyMember, 145); break;
+                case 95: yield return Request.Call(Remark(g, -1, AnyMember, 135)); break;
+                case 96: yield return Request.Call(Remark(g, 96, 19, 110, AnyMember, Rnd2(g) + 0x6f)); break;
+                case 97: case 98: yield return Request.Call(Remark(g, e, AnyMember, Rnd2(g) + 0x6f)); break;
+                case 100: case 101: case 102: case 103: yield return Request.Call(Remark(g, e, AnyMember, e - 78)); break;
+                case 105: yield return Request.Call(Remark(g, -1, AnyMember, 143)); break;
+                case 106: yield return Request.Call(Remark(g, -1, AnyMember, 144)); break;
+                case 107: yield return Request.Call(Remark(g, 107, AnyMember, 145)); break;
             }
             g.PendingStoryEvent = 0;
         }
@@ -214,14 +215,14 @@ namespace DreamForge.Games
 
         /// <summary>Each elf able to act in turn has a vision with a chance of 1 in 2 (line 0x2cd), until one has it.</summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_elf_vision")]
-        public static void ElfVision(GameState g)
+        public static IEnumerable<Request> ElfVision(GameState g)
         {
             for (int i = 0; i < 4; i++)
             {
                 if ((Status(g, i) & CannotAct) != 0 || g.Party[i].Race != 5) continue;
                 if (Dice.Roll(g.Random, 1, 2, 0, 0) == 1)
                 {
-                    Say(g, i, 0x2cd);
+                    yield return Request.Call(Say(g, i, 0x2cd));
                     break;
                 }
             }
@@ -235,20 +236,20 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "story_possess_member")]
         [OriginalBug("B202", "with no member to possess the bit was set in a fifth record (the bytes behind the party)", "no member is possessed", "src/game/script/trigger.c:98")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the conversation goes to the presentation as an event; the portraits are redrawn with the screens")]
-        public static void PossessMember(GameState g)
+        [NotOriginal(NotOriginalKind.Placeholder, "the conversation is a placard (and an event for the log); the portraits are redrawn with the screens")]
+        public static IEnumerable<Request> PossessMember(GameState g)
         {
-            if (Q(g, 0x3d)) return;
+            if (Q(g, 0x3d)) yield break;
             if (Q(g, 0x20))
             {
-                g.Events.Post(GameEventKind.Conversation, 9);
+                yield return Request.Call(Conversation(g, 9));
                 g.SetQuestFlag(0x3d);
                 g.ClearQuestFlag(0x3c);
                 foreach (var m in g.Party)
                     if (m != null) m.Status &= ~(Possessed | State40);
-                return;
+                yield break;
             }
-            if (Q(g, 0x3c)) return;
+            if (Q(g, 0x3c)) yield break;
             const int Unfit = Gone | Dead | State2000;
             int member;
             for (member = 0; member < 4; member++)
@@ -262,7 +263,7 @@ namespace DreamForge.Games
                     if (name != "IRMGARDE" && name != "VLADISLAV" && name != "TATIAN") break;
                 }
             }
-            g.Events.Post(GameEventKind.Conversation, 9);
+            yield return Request.Call(Conversation(g, 9));
             if (member < 4) g.Party[member].Status |= Possessed;      // B202
             g.SetQuestFlag(0x3c);
         }
@@ -272,10 +273,10 @@ namespace DreamForge.Games
         /// view drawn with a world step.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "story_strahd_returns")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the conversation goes to the presentation as an event")]
-        public static void StrahdReturns(GameState g)
+        [NotOriginal(NotOriginalKind.Placeholder, "the conversation is a placard (and an event for the log)")]
+        public static IEnumerable<Request> StrahdReturns(GameState g)
         {
-            g.Events.Post(GameEventKind.Conversation, 0x1c);
+            yield return Request.Call(Conversation(g, 0x1c));
             g.SetQuestFlag(0x3a);
             foreach (var m in g.Here.Monsters)
                 if (m.Type == 8) m.Absent = false;
@@ -312,11 +313,11 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play")]
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_begin")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film goes to the presentation as a scene event; the clock held during the film (clock_state_push/pop), the music kept, faded and " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log); the clock held during the film (clock_state_push/pop), the music kept, faded and " +
                                                   "brought back, and the credits after the endings (cine_story_closed) come with the films")]
-        public static void PlayScene(GameState g, int scene)
+        public static IEnumerable<Request> PlayScene(GameState g, int scene)
         {
-            if (scene == 7 && Q(g, 0x25)) return;
+            if (scene == 7 && Q(g, 0x25)) yield break;
             if (scene == 2)
             {
                 int n = 0;
@@ -332,7 +333,19 @@ namespace DreamForge.Games
                 if (n == 0) scene = 11;
             }
             g.Events.Post(GameEventKind.Scene, scene);
-            SceneEffect(g, scene);
+            yield return Request.Call(Placard.Show(g, ScenePlacard + scene));
+            yield return Request.Call(SceneEffect(g, scene));
+        }
+
+        /// <summary>The first words of the placards of a film and a conversation, before their number.</summary>
+        public const string ScenePlacard = "Scene ", ConversationPlacard = "Conversation ";
+
+        /// <summary>Conversation <paramref name="number"/>: an event for the log and a placard until conversations are ported.</summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "dialogue_start: the conversation is a placard until it is ported")]
+        static IEnumerable<Request> Conversation(GameState g, int number)
+        {
+            g.Events.Post(GameEventKind.Conversation, number);
+            yield return Request.Call(Placard.Show(g, ConversationPlacard + number));
         }
 
         /// <summary>
@@ -342,7 +355,7 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_effect")]
         [NotOriginal(NotOriginalKind.Placeholder, "scenes 2 to 7 wait for the music to fade and stop it (snd_music_wait_fade, snd_music_stop): comes with the sound")]
-        public static void SceneEffect(GameState g, int scene)
+        public static IEnumerable<Request> SceneEffect(GameState g, int scene)
         {
             switch (scene)
             {
@@ -350,13 +363,13 @@ namespace DreamForge.Games
                     g.SetQuestFlag(0x2b);
                     break;
                 case 2: case 3: case 4: case 5:
-                    Put(g, 0x16, 0xd, 0, 0xc);
+                    yield return Request.Call(Put(g, 0x16, 0xd, 0, 0xc));
                     break;
                 case 6:
-                    Put(g, 0x17, 0x17, 0x10e, 0xc);
+                    yield return Request.Call(Put(g, 0x17, 0x17, 0x10e, 0xc));
                     break;
                 case 7:
-                    Put(g, 2, 0x41, 0x10e, 0xb);
+                    yield return Request.Call(Put(g, 2, 0x41, 0x10e, 0xb));
                     g.SetQuestFlag(0x25);
                     GiveItem(g, 0x6e);
                     RemoveStoryDoor(g);
@@ -369,12 +382,12 @@ namespace DreamForge.Games
             }
         }
 
-        static void Put(GameState g, int col, int row, int facing, int level)
+        static IEnumerable<Request> Put(GameState g, int col, int row, int facing, int level)
         {
             g.PartyX = col << 16 | 0x8000;
             g.PartyY = row << 16 | 0x8000;
             g.Facing = facing;
-            LevelEntry.Enter(g, level);
+            yield return Request.Call(LevelEntry.Enter(g, level));
         }
 
         /// <summary>The story door (fixture type 0x3c at row 0x1f, column 0xd) leaves the level's fixtures.</summary>

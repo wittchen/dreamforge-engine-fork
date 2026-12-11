@@ -22,6 +22,8 @@ namespace DreamForge.Games
         public Func<int, bool> IsHostileType;
         /// <summary>The INIT entry the world's sounds count from (gd->snd_base_world).</summary>
         public int WorldSoundEntry;
+        /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
+        public int HudEntry, PortraitEntry, ViewPictureEntry;
     }
 
     public static class GameWorld
@@ -29,8 +31,8 @@ namespace DreamForge.Games
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
         /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
-        /// (SINTAB), the palette set of each level, the click tables and the game's story rules. <paramref name="read"/>
-        /// gives a file's bytes by name.
+        /// (SINTAB), the palette set of each level, the click tables, the game's story rules and what the screens draw from
+        /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
         {
@@ -53,6 +55,8 @@ namespace DreamForge.Games
             g.WorldSoundBase = Decals.TextureBase(init, w.WorldSoundEntry);      // res_init_read_entry
             g.View = ViewTables.Parse(read("SINTAB"));
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
+            g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
+            g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
             g.Story = w.Story(g);
             return g;
         }
@@ -60,14 +64,15 @@ namespace DreamForge.Games
         /// <summary>
         /// Takes the game over from <paramref name="save"/> (<see cref="GameState.ReadSave"/>). A developer's start puts
         /// the party in the middle of cell (<paramref name="x"/>, <paramref name="y"/>) of level <paramref name="level"/>
-        /// instead, facing 0; without a save the rest of the state stays as created.
+        /// instead, facing 0; without a save the rest of the state stays as created. A sequence: entering a level may say
+        /// something.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save")]
-        public static void Start(GameState g, SaveGame save, int level = -1, int x = 0, int y = 0)
+        public static IEnumerable<Request> Start(GameState g, SaveGame save, int level = -1, int x = 0, int y = 0)
         {
-            if (save != null) g.ReadSave(save);
-            if (level < 0) return;
-            g.EnterLevel(level);
+            if (save != null) yield return Request.Call(g.ReadSave(save));
+            if (level < 0) yield break;
+            yield return Request.Call(g.EnterLevel(level));
             g.PartyX = x << 16 | 0x8000;
             g.PartyY = y << 16 | 0x8000;
             g.Facing = 0;

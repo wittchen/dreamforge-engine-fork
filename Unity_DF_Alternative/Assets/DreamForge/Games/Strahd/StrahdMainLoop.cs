@@ -29,7 +29,7 @@ namespace DreamForge.Games
             g.PartyX = startX << 16 | 0x8000;
             g.PartyY = startY << 16 | 0x8000;
             g.Facing = startFacing;
-            GameInit(g, startLevel);
+            yield return Request.Call(GameInit(g, startLevel));
             g.PendingStoryEvent = GameState.LoadStoryEvent;
             yield return Request.Call(Loop(g));
             GameExit(g);
@@ -129,8 +129,8 @@ namespace DreamForge.Games
                 if (g.MenuRequest != 0) GameMenu(g);
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
-                MessageDraw(g);
-                MessageExpire(g);
+                MessageLine.Draw(g);
+                MessageLine.Expire(g);
                 GameClock.AdvanceTime(g);
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
                 yield return Request.Call(RunTimedTriggers(g));
@@ -212,7 +212,7 @@ namespace DreamForge.Games
         // ---- the calls not ported yet, at their places ----
 
         [NotOriginal(NotOriginalKind.Placeholder, "game_init: only enters the start level (loading, party set-up and the screen come with their ports)")]
-        static void GameInit(GameState g, int level) => g.EnterLevel(level);
+        static IEnumerable<Request> GameInit(GameState g, int level) => g.EnterLevel(level);
 
         [NotOriginal(NotOriginalKind.Placeholder, "game_exit: the host ends the game")]
         static void GameExit(GameState g) { }
@@ -235,7 +235,7 @@ namespace DreamForge.Games
         {
             int hour = g.Clock.TimeOfDay >> 16;
             g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
-            MessageDraw(g);
+            MessageLine.Draw(g);
         }
 
         /// <summary>
@@ -251,13 +251,13 @@ namespace DreamForge.Games
             g.WorldActive = 0;
             Ticks.Push(g, 0);
             g.PostMessage(PausedMessage);
-            MessageDraw(g);
+            MessageLine.Draw(g);
             while (Keyboard.NextEvent(g, false) == PauseKey) yield return Request.Frame(1);
             g.PauseRequested = 0;
             while (Keyboard.NextEvent(g, false) != PauseKey && g.PauseRequested == 0) yield return Request.Frame(1);
             if (Keyboard.NextEvent(g, false) == PauseKey) Keyboard.NextEvent(g, true);
             g.MessageExpires = g.Clock.Ticks - 1;
-            MessageExpire(g);
+            MessageLine.Expire(g);
             Ticks.Pop(g);
             g.WorldActive = 1;
             Keyboard.Drain(g);
@@ -352,12 +352,6 @@ namespace DreamForge.Games
             g.Events.Post(GameEventKind.OpenMenu);
             g.MenuRequest = 0;
         }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_msg_draw: not ported")]
-        static void MessageDraw(GameState g) { }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_msg_expire: not ported")]
-        static void MessageExpire(GameState g) { }
 
     }
 }
