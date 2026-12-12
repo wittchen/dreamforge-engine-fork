@@ -417,6 +417,6 @@ Known bugs of the original that the port keeps on purpose, for now.
 
 | Bug | Code | Decision | Where |
 |---|---|---|---|
-| B110 | `DreamForge.Simulation.PartyMotion.CanStandAt` | Thomas, 10.12.2026: as the original until the count over the 32 levels is decided; a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call | `src/game/party/move.c:418` |
+| B110 | `DreamForge.Simulation.PartyMotion.CanStandAt` | Thomas, 10.12.2026: kept as the original, to be reviewed later (count over the 32 levels in docs/formats/levels.md); a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call | `src/game/party/move.c:418` |
 | B107 | `DreamForge.Simulation.PartyMotion.MotionUpdate` | Thomas, 10.12.2026: first as the original, check later; a sidestep overwrites the forward value with the strafe's size and walks the back branch at angle + 180 with 0x64, so a positive strafe walks at facing - 90 and forward walks 1.5 times as far | `src/game/party/move.c:680` |
 | B761 | `DreamForge.Games.StrahdMainLoop.Loop` | Thomas, 10.12.2026: first as the original, check later; going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does | `src/app/code2/main.c:283` |

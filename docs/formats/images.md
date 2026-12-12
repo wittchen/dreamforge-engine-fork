@@ -177,7 +177,7 @@ S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two hal
   - The band column at the window's centre: `off = 0x8C − (192 × angle + 180) / 360` (whole degrees, rounded), plus 192 when it is 19 or less, minus 192 above 211. So 192 positions, with positions between the directions while turning: angle 0 → 140, 90 → 92, 180 → 44, 270 → 188.
   - The window is (140, 276), 40 × 14 (the clip rounds the original's 142 to whole groups of four columns). The band is drawn at column 160 − off and 192 further right, so it covers every pixel; then the edges are shaded per window column by `8 6 5 4 3 2 2 1 1 1`, 20 × 0, `1 1 1 2 2 3 4 5 6 8`: the palette index minus that value, except that columns with 8 get colour 0x0D in their top and bottom rows and 0x50 in the next, and columns with 6 get 0x50 in their top and bottom rows.
   - Checked against DOSBox: the quick start shows S in the middle (angle 270, mean error 4.5 per colour channel); after a left turn E stands left and SE right (angle 339–340, error 4.6). The window is drawn over the frame as a picture of its own, so the composed frame keeps its 548 see-through pixels there.
-- **Click areas** (`src/game/world/interact_data.c` `g_click_boxes`, used by `interact_click`; revenloft-re writes them as row, column). The first that contains the point wins, edges included. In the engine: `PlayScreenControls` in the profile.
+- **Click areas** (`src/game/world/interact_data.c` `g_click_boxes`, used by `interact_click`; revenloft-re writes them as row, column). The first that contains the point wins, edges included. In the engine: `PlayScreenControls` in the profile. revenloft-re names the screen parameters of its drawing routines `x, y, w, h`, but they are row, column, rows, columns (`ui_draw_stone_frame`, `gfx_draw_text_wrapped`, `gfx_draw_res`, `ui_show_picture`). `IndexedCanvas` takes column then row, so swap them when porting.
 
   | Areas | Columns x | Rows y | What a click does |
   |---|---|---|---|
@@ -200,7 +200,8 @@ S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two hal
 
     Row 88 belongs to the top row (the first zone wins). The left column starts at 17 because a held pointer may slide over the frame. The original limits the speed by the distance from the view's edge.
   - **Menu:** there is no menu button. When the pointer reaches row 0 the menu bar opens (`src/engine/input/mouse.c`, `src/game/ui/menu.c` `game_menu`).
-- **Not in the engine yet:** the message line at (32, 262) (the step-mode message goes to the engine's on-screen log), the view picture `RES0` 138, what hands, caster icons and spell bars do (a click says "not built yet"), the speed by distance from the view's edge and the double arrow's faster start.
+- **Text colour:** `text_draw_char` recolours through `g_text_colour` only when it is non-zero. Every caller of `text_set_colour` (inventory, spell book, dialogue, spell panel, use) sets it back to 0 afterwards, so the message line and a member's spoken sentence are drawn with the font's own colours.
+- **Not in the engine yet:** the view picture `RES0` 138, what hands, caster icons and spell bars do (a click says "not built yet"), the speed by distance from the view's edge and the double arrow's faster start.
 
 ## Walls and tiles (`RES4`)
 
