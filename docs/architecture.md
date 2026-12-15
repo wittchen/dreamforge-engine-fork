@@ -140,6 +140,7 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 - Each `Source` names one exact program file or revenloft-re commit, pinned by checksum.
 - The doc comment says in one or two sentences what the function does.
 - Known bugs of the original (revenloft-re `docs/refactor/original-bugs.md`) are marked where the port meets them: `[OriginalBug(id, original, now, where)]` when the port fixes one, `[OriginalBugKept(id, decision, where)]` when it keeps one on purpose. `docs/ported.md` lists both.
+- Fixing a known bug of the original that changes save-game bytes or the game's balance, or where it is unclear whether it is a bug or intent, is decided by the owner per stage before it is built; the stage's bug list shows each with what the original does and what a fix changes. Clear fixes go in without asking; bugs kept for a later review carry `[OriginalBugKept]`.
 - A test lists every attributed member and compares the list with `docs/ported.md`; it fails when the file is stale. A system's original variant is complete when no `NotOriginal` is left in it other than `Addition`, which marks engine additions the original never had (Steam presence, choosing the game at start).
 - Attribute texts go into the tables of `docs/ported.md` as they are, so they must not contain `|` (write ‘the size of the strafe’, not `|strafe|`).
 
