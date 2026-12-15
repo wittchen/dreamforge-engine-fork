@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The tables the item rules read that stand in the original program, not in a data file (revenloft-re
-// src/game/ui/inventory_data.c, src/game/combat/cmbtable.c): the container types, the charges at the start. A game
-// gives its own (Games/<game>/...Items), the state keeps what changes (GameState.Containers, ItemCharges).
+// src/game/ui/inventory_data.c, src/game/combat/cmbtable.c): the container types, the charges at the start, the
+// dexterity, encumbrance and experience tables, the paper doll's click boxes, and the item numbers the rules name. A
+// game gives its own (Games/<game>/...Items), the state keeps what changes (GameState.Containers, ItemCharges).
 using System;
 
 namespace DreamForge.Simulation
@@ -39,6 +40,14 @@ namespace DreamForge.Simulation
         public static OpenContainer Closed => new OpenContainer { Kind = -1, Type = -1, State = -1, Item = -1 };
     }
 
+    /// <summary>One click box of the paper doll (struct doll_hotspot): the equipment slot, the mouse buttons, the box (x0, y0) .. (x1, y1).</summary>
+    public sealed class DollHotspot
+    {
+        public int Slot, Mask, X0, Y0, X1, Y1;
+
+        public DollHotspot(int slot, int mask, int x0, int y0, int x1, int y1) { Slot = slot; Mask = mask; X0 = x0; Y0 = y0; X1 = x1; Y1 = y1; }
+    }
+
     /// <summary>The item rules' tables of one game (the program's data, not OBJECTS.DAT).</summary>
     public sealed class ItemTables
     {
@@ -51,5 +60,52 @@ namespace DreamForge.Simulation
         public ContainerType[] Containers = Array.Empty<ContainerType>();
         /// <summary>The charges of each kind of charged item at the start (cmbt->item_charges).</summary>
         public int[] StartCharges = new int[ChargeCount];
+
+        /// <summary>Armour class change by dexterity: entry n - 1 for a dexterity of n (g_dex_adj).</summary>
+        public int[] DexAdjust = Array.Empty<int>();
+        /// <summary>
+        /// The five encumbrance limits in pounds per strength row (g_encumbrance_limits): row = strength - 2, for an 18 moved
+        /// on by the exceptional strength (1 for 1-50, 2 for 51-75, 3 for 76-90, 4 for 91-99, 5 for 100).
+        /// </summary>
+        public int[,] EncumbranceLimits = new int[0, 5];
+        /// <summary>Experience points in thousands needed per level, one row per class table (g_xp_table).</summary>
+        public int[,] XpTable = new int[0, 20];
+        /// <summary>The paper doll's click boxes for the medium and the small races (g_doll_hotspots_medium, _small).</summary>
+        public DollHotspot[] DollMedium = Array.Empty<DollHotspot>(), DollSmall = Array.Empty<DollHotspot>();
+
+        // The item numbers the rules name (include/codes.h ITEM_*, and the lists of the item_is_* tests). -1 or empty: the
+        // game has no such item.
+        /// <summary>The spell items that work from a hand, <see cref="HandSpellFirst"/> .. <see cref="HandSpellLast"/> (ITEM_SPELL_FIRST, _LAST).</summary>
+        public int HandSpellFirst = -1, HandSpellLast = -2;
+        /// <summary>Mage scrolls, priest scrolls and the one priest scroll outside their range (ITEM_SCROLL_*).</summary>
+        public int MageScrollFirst = -1, MageScrollLast = -2, PriestScrollFirst = -1, PriestScrollLast = -2, PriestScrollExtra = -1;
+        /// <summary>The bow (ITEM_BOW), a weapon of its own class.</summary>
+        public int Bow = -1;
+        /// <summary>The glove slot's items: bracers (armour class 5 without body armour), dexterity +1, strength 20 (ITEM_BRACERS, ITEM_DEXTERITY_GLOVES, ITEM_STRENGTH_GLOVES).</summary>
+        public int Bracers = -1, DexterityGloves = -1, StrengthGloves = -1;
+        /// <summary>The ring of protection (-1 armour class) and the ring that refits the mage spell slots (ITEM_RING_ARMOUR, ITEM_RING_SPELL_SLOTS).</summary>
+        public int ProtectionRing = -1, SpellSlotRing = -1;
+        /// <summary>The item that sets <see cref="HandItemEffect"/> while it is in a hand (member_equipment_changed).</summary>
+        public int HandEffectItem = -1;
+        /// <summary>The effect bit <see cref="HandEffectItem"/> gives.</summary>
+        public int HandItemEffect;
+        /// <summary>The container item that fits into any container, and the container type whose weight is that item's (item_container_weight).</summary>
+        public int AnyContainerItem = -1, AnyContainerType = -1;
+        /// <summary>The quest item that takes the pieces <see cref="QuestPieceFirst"/> .. <see cref="QuestPieceLast"/>, piece n setting quest flag n - first (member_insert_quest_piece).</summary>
+        public int QuestBook = -1, QuestPieceFirst = -1, QuestPieceLast = -2;
+        /// <summary>The six daggers (item_is_dagger).</summary>
+        public int[] Daggers = Array.Empty<int>();
+        /// <summary>The thrown items by number; items of the arrow and bullet classes count too (item_is_throwable).</summary>
+        public int[] ThrowableItems = Array.Empty<int>();
+        /// <summary>The weapons a thief may wield besides the spell items, the throwable items and the daggers (item_thief_may_wield).</summary>
+        public int[] ThiefWeapons = Array.Empty<int>();
+        /// <summary>The weapons a mage may wield besides the spell items and the daggers (item_mage_may_wield).</summary>
+        public int[] MageWeapons = Array.Empty<int>();
+        /// <summary>The items the paper doll puts into the key slot, not the main hand (item_is_key; in S these are quivers).</summary>
+        public int[] KeySlotItems = Array.Empty<int>();
+        /// <summary>The elven chain mails (item_is_elven_chain) and all armour a thief may wear (item_is_thief_armour).</summary>
+        public int[] ElvenChain = Array.Empty<int>(), ThiefArmour = Array.Empty<int>();
+        /// <summary>The items a scroll case refuses (container_put_slot).</summary>
+        public int[] ScrollCaseRefuses = Array.Empty<int>();
     }
 }

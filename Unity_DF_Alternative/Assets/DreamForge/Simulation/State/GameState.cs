@@ -229,12 +229,12 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
-        /// the caster bits recomputed), the missiles, the spell panel members, the game clock, ambient light and boost;
+        /// the caster bits recomputed), the missiles, the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
         /// then enters the level, schedules story event 9999 and sets the spin of the view. The data is taken at once; the
         /// returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the container contents, item charges, NPC templates and open containers of the save are not taken over yet (items and conversations); " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the NPC templates of the save are not taken over yet (conversations); " +
                                                   "the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
         public IEnumerable<Request> ReadSave(SaveGame save)
         {
@@ -271,8 +271,30 @@ namespace DreamForge.Simulation
             GameClock.Set(this, save.GameClock);
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
+            TakeItemBlocks(save);
             Level = -1;
             return EnterSavedLevel(save);
+        }
+
+        // save_read's item blocks: the slot lists of the container types that have one and every mask; the charges and the
+        // open containers only when the file held them whole.
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
+        void TakeItemBlocks(SaveGame save)
+        {
+            var capacities = new int[Items.Containers.Length];
+            for (int t = 0; t < capacities.Length; t++) capacities[t] = Items.Containers[t].Capacity;
+            if (capacities.Length > 0 && save.ReadContainers(capacities))
+                for (int t = 0; t < Containers.Length && t < save.ContainerSlots.Length; t++)
+                {
+                    var into = Containers[t];
+                    if (into.Slots.Length > 0) Array.Copy(save.ContainerSlots[t], into.Slots, Math.Min(into.Slots.Length, save.ContainerSlots[t].Length));
+                    into.Mask = save.ContainerMasks[t];
+                }
+            if (save.ItemCharges != null && save.ItemCharges.Length == ItemCharges.Length) Array.Copy(save.ItemCharges, ItemCharges, ItemCharges.Length);
+            if (save.OpenContainers != null && save.OpenContainers.Length == 4 * OpenContainers.Length)
+                for (int m = 0; m < OpenContainers.Length; m++)
+                    OpenContainers[m] = new OpenContainer { Kind = save.OpenContainers[4 * m], Type = save.OpenContainers[4 * m + 1],
+                                                            State = save.OpenContainers[4 * m + 2], Item = save.OpenContainers[4 * m + 3] };
         }
 
         // The rest of save_read: the saved level entered, then the story event of a loaded game, the missiles and the fixture flag.

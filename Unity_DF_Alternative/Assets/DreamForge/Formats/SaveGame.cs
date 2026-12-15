@@ -189,6 +189,22 @@ namespace DreamForge.Formats
         /// <summary>Ambient light and light boost; read only when <see cref="SaveLayout.AmbientFromEnd"/> is set.</summary>
         public int Ambient { get; private set; }
         public int LightBoost { get; private set; }
+        /// <summary>
+        /// The container block as stored, between the game clock and the ambient light (null when the layout has no
+        /// missiles or no ambient light); <see cref="ReadContainers"/> splits it by the program's capacities.
+        /// </summary>
+        public byte[] ContainerBlock { get; private set; }
+        /// <summary>Where <see cref="ContainerBlock"/> starts in the file.</summary>
+        public int ContainersAt { get; private set; }
+        /// <summary>True when <see cref="ReadContainers"/> split the block.</summary>
+        public bool HasContainers { get; private set; }
+        /// <summary>Per container type: the item type in each slot (-1 empty), as many as its capacity; and its identified mask byte.</summary>
+        public int[][] ContainerSlots { get; private set; }
+        public int[] ContainerMasks { get; private set; }
+        /// <summary>The item charges (unsigned bytes) between the light boost and the built-in characters; null without ambient light.</summary>
+        public int[] ItemCharges { get; private set; }
+        /// <summary>The open container records, the file's last <see cref="SaveLayout.Tail"/> bytes: kind, type, state, item per member, each a signed byte; null without ambient light.</summary>
+        public int[] OpenContainers { get; private set; }
         /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
 
@@ -258,14 +274,54 @@ namespace DreamForge.Formats
                 s.SpellPanelMember[0] = BitConverter.ToInt32(b, clockAt - 8);
                 s.SpellPanelMember[1] = BitConverter.ToInt32(b, clockAt - 4);
                 s.GameClock = BitConverter.ToInt32(b, clockAt);
+                s.ContainersAt = clockAt + 4;
             }
             if (layout.AmbientFromEnd >= 0)
             {
                 int at = b.Length - layout.AmbientFromEnd;
                 s.Ambient = BitConverter.ToInt32(b, at);
                 s.LightBoost = BitConverter.ToInt32(b, at + 4);
+                int builtInStart = b.Length - layout.Tail - layout.BuiltIns * layout.RecordSize;
+                s.ItemCharges = new int[Math.Max(0, builtInStart - (at + 8))];
+                for (int i = 0; i < s.ItemCharges.Length; i++) s.ItemCharges[i] = b[at + 8 + i];
+                s.OpenContainers = new int[layout.Tail];
+                for (int i = 0; i < s.OpenContainers.Length; i++) s.OpenContainers[i] = (sbyte)b[b.Length - layout.Tail + i];
+                if (layout.MissileCountAt >= 0 && at >= s.ContainersAt)
+                {
+                    s.ContainerBlock = new byte[at - s.ContainersAt];
+                    Array.Copy(b, s.ContainersAt, s.ContainerBlock, 0, s.ContainerBlock.Length);
+                }
             }
             s.HasGameState = true;
+        }
+
+        /// <summary>
+        /// Splits <see cref="ContainerBlock"/> by the capacity of each container type (the program's, not in the file): per
+        /// type that many s16 item types, then the identified mask byte (block_code's two calls per type). False, and
+        /// nothing split, when the capacities don't fill the block exactly.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/res/save_fmt.c", "block_code (SAVE_CONTAINERS)")]
+        [NotOriginal(NotOriginalKind.Inferred, "the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken")]
+        public bool ReadContainers(int[] capacities)
+        {
+            if (ContainerBlock == null || capacities == null) return false;
+            int need = 0;
+            foreach (int c in capacities) need += 2 * c + 1;
+            if (need != ContainerBlock.Length) return false;
+            var b = ContainerBlock;
+            ContainerSlots = new int[capacities.Length][];
+            ContainerMasks = new int[capacities.Length];
+            int at = 0;
+            for (int t = 0; t < capacities.Length; t++)
+            {
+                var slots = new int[capacities[t]];
+                for (int i = 0; i < slots.Length; i++) slots[i] = BitConverter.ToInt16(b, at + 2 * i);
+                at += 2 * slots.Length;
+                ContainerSlots[t] = slots;
+                ContainerMasks[t] = b[at++];
+            }
+            HasContainers = true;
+            return true;
         }
     }
 
