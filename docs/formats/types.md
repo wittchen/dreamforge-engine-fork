@@ -78,13 +78,15 @@ S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checke
 | 0x00 | `char[40]` | name |
 | 0x28 | `u16` | shape base |
 | 0x2A | `u8` | views |
+| 0x2B | `u8` | light the item gives (S: revenloft-re `include/records.h` `struct item_type`) |
 | 0x2D | `u16` | inventory icon: `RES1` entry *(likely)* |
 | 0x2F | `u8` | kind (see [Equipping](#equipping-m)) |
 | 0x30 | `u8` | weight, in half-pounds *(observed)* |
-| 0x31 | `s8` | container number |
+| 0x31 | `s8` | sub: a container's container type; in S also the slot of a charged item's charges (the wands) |
+| 0x32 | `s16` | magic: non-zero for a magic item (S) |
 | 0x34 | `s8` | armour class change when worn *(likely)* |
-| 0x35 | `u8` | hands needed *(likely)*: 2 on the quarterstaff, two-handed sword, halberd, composite bow and javelin of lightning |
-| 0x36 | `u8` | speed *(likely)* |
+| 0x35 | `u8` | grip, bits 0–1: 2 = two-handed *(likely)*: the quarterstaff, two-handed sword, halberd, composite bow and javelin of lightning. In S revenloft-re reads a `u16` here: grip in bits 0–1, speed in bits 2–5 |
+| 0x36 | `u8` | M: speed *(likely)*. S: the high byte of the `u16` at 0x35, 0 for every item |
 | 0x37 | `u8` | magic plus |
 | 0x38–0x3A | `u8` ×3 | damage: dice, sides, bonus |
 | 0x3B–0x3D | `u8` ×3 | the same against large creatures *(the bonus is unconfirmed)* |
