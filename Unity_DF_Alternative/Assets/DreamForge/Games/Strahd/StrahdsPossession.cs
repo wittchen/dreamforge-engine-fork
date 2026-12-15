@@ -204,6 +204,10 @@ namespace DreamForge.Games
             Saves = new SaveLayout { RecordSize = 0x248, PartyOffset = 0x77, BuiltIns = 10, Tail = 0x10,
                                      LevelAt = 0x52, XAt = 0x56, YAt = 0x5A, AngleAt = 0x5E, TimeOfDayAt = 0x70,
                                      Thac0At = 0x10A, CasterAt = 0x131, TempHpAt = 0x113, AbsorbAt = 0x1EA,
+                                     HandCooldownAt = 0x10B, ArmourAbsorbAt = 0x117, StrengthBoostAt = 0x123, DexBoostAt = 0x127,
+                                     IdentifiedAt = 0x12B, EffectsAt = 0x132, EffectTimerAt = 0x136, HandReadyAt = 0x19E,
+                                     LastDamageAt = 0x1AA, ItemStrengthAt = 0x1B6, GiantStrengthAt = 0x1BE, ItemEffectsAt = 0x1C2,
+                                     ItemTimerAt = 0x1C6, StrengthDrainAt = 0x1EE,
                                      // The game state blocks (revenloft-re include/save_fmt.h, struct save_image, packed);
                                      // ambient light and boost sit before the item charges (0xF bytes), the ten templates
                                      // and the open containers (0x10 bytes) at the end of the file.
@@ -238,7 +242,8 @@ namespace DreamForge.Games
             // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from
             // entry 2, the pictures over the view from entry 14 (revenloft-re src/res/gamedata.c, res_load_game_data).
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
-                                     WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14 },
+                                     WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
+                                     Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
         };
 
     }

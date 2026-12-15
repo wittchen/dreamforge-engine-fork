@@ -21,6 +21,15 @@ namespace DreamForge.Formats
         public int Thac0At = 0x18A;
         /// <summary>Record offsets of the u8 caster kind and the s32 temporary and extra hit points; -1 = not in the record.</summary>
         public int CasterAt = -1, TempHpAt = -1, AbsorbAt = -1;
+        /// <summary>
+        /// Record offsets of the run-time part a simulation reads (revenloft-re include/records.h, struct party_member):
+        /// s32 hand cooldowns [2], armour absorb, strength and dexterity boosts, identified bits, effect bits, effect
+        /// timers [26], hand ready ticks [3], last damage [3], saved strengths [2] and giant strength, item effect bits,
+        /// item timers [9], strength drain tick. -1 = not in the record.
+        /// </summary>
+        public int HandCooldownAt = -1, ArmourAbsorbAt = -1, StrengthBoostAt = -1, DexBoostAt = -1, IdentifiedAt = -1,
+                   EffectsAt = -1, EffectTimerAt = -1, HandReadyAt = -1, LastDamageAt = -1, ItemStrengthAt = -1,
+                   GiantStrengthAt = -1, ItemEffectsAt = -1, ItemTimerAt = -1, StrengthDrainAt = -1;
 
         // The game state blocks a simulation reads (revenloft-re include/save_fmt.h, struct save_image). -1 = not read.
         /// <summary>Where the <see cref="QuestFlagBytes"/> bytes of quest flags are (bit i of byte i / 8).</summary>

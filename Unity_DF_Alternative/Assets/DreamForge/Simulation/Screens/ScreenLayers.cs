@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the simulation draws over the play screen (docs/architecture.md, "Screens"): a picture over the 3D view (the
-// mirror's flight), the message line under the view, and a page over everything while the world stands (a member's speech bubble, a text page, a picture, a placard).
+// mirror's flight), the message line under the view, a page over everything while the world stands (a member's speech bubble, a text page, a picture, a placard),
+// and a whole screen of its own instead of the play screen (the inventory, a document).
 // The original draws these on its back page and flips back afterwards; here the page is a layer that is cleared again.
 namespace DreamForge.Simulation
 {
@@ -26,6 +27,31 @@ namespace DreamForge.Simulation
 
         /// <summary>Whether a page is open.</summary>
         public bool PageOpen;
+
+        /// <summary>
+        /// A whole screen of its own, 320 x 400, instead of the play screen (the inventory, a document): the original
+        /// draws it on the page it shows; empty when none is open.
+        /// </summary>
+        public readonly IndexedCanvas Full = new IndexedCanvas(Width, Height);
+        /// <summary>Whether the whole screen is open (the play screen under it is hidden).</summary>
+        public bool FullOpen;
+
+        /// <summary>Opens the whole screen: empty, instead of the play screen.</summary>
+        public IndexedCanvas OpenFull()
+        {
+            Full.Fill(IndexedCanvas.Clear);
+            FullOpen = true;
+            Version++;
+            return Full;
+        }
+
+        /// <summary>Closes the whole screen: the play screen shows again.</summary>
+        public void CloseFull()
+        {
+            Full.Fill(IndexedCanvas.Clear);
+            FullOpen = false;
+            Version++;
+        }
 
         /// <summary>Opens the page: empty, over the play screen.</summary>
         public IndexedCanvas OpenPage()

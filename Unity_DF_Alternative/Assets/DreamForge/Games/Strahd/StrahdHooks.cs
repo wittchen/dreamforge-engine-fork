@@ -102,5 +102,24 @@ namespace DreamForge.Games
         public IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled) => StrahdSprites.SpriteClicked(g, kind, index, fl, handled);
 
         public IEnumerable<Request> ItemPickedUp(int type) => StrahdSprites.ItemPickedUp(g, type);
+
+        /// <summary>The story events of the items taken to the cursor.</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_take")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the story events per item number come with the cursor and the floor items: none is raised")]
+        public void ItemTaken(int type) { }
+
+        /// <summary>The game's own item numbers of a hand's use.</summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the story items, documents and special cases come with the hands: the game takes no use")]
+        public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled)
+        {
+            handled.Value = 0;
+            yield break;
+        }
+
+        /// <summary>The seed puzzle after an item was put on the floor.</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the seed puzzle check comes with the story items: nothing is checked")]
+        public IEnumerable<Request> ItemDropped(int type) { yield break; }
     }
 }

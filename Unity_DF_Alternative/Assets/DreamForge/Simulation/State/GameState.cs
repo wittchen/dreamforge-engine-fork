@@ -28,8 +28,33 @@ namespace DreamForge.Simulation
         public readonly Character[] Party = new Character[PartySize];
         /// <summary>Spell effect counters (g_detect_undead_count, g_detect_enemies_count, g_see_illusions_count, g_detect_magic_count).</summary>
         public int DetectUndead, DetectEnemies, SeeIllusions, DetectMagic;
-        /// <summary>The item held by the cursor (-1: none) and its identified flag.</summary>
+        /// <summary>The item held by the cursor (-1: none) and its identified flag (pnt->cursor.held_item, held_identified).</summary>
         public int HeldItem = -1, HeldFlag;
+        /// <summary>The cursor's picture: the held item's icon (OBJECTS.DAT +0x2d, a RES1 entry), -1 for the arrow (pnt->cursor.sprite).</summary>
+        public int CursorSprite = -1;
+        /// <summary>Counts every change of the held item, so the presentation redraws the pointer once per change.</summary>
+        public int HeldChanged;
+
+        // The items (revenloft-re include/c2items.h, c2inv.h, c2combat.h, c2state.h).
+        /// <summary>The game's item tables (container types, start charges and the rules' lists); empty without a game.</summary>
+        public ItemTables Items = new ItemTables();
+        /// <summary>The inventory screen's layout of the game (pictures, boxes); null without one.</summary>
+        public InventoryLayout InventoryLayout;
+        /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
+        public ContainerContents[] Containers = Array.Empty<ContainerContents>();
+        /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>
+        public readonly int[] ItemCharges = new int[ItemTables.ChargeCount];
+        /// <summary>The container window open on each member's off hand (g_open_container); saved.</summary>
+        public readonly OpenContainer[] OpenContainers = { OpenContainer.Closed, OpenContainer.Closed, OpenContainer.Closed, OpenContainer.Closed };
+        /// <summary>The hand that attacks: member * 2 + hand, 0 to 7 (g_active_hand).</summary>
+        public int ActiveHand;
+        /// <summary>Each member's inventory column shows the character sheet (1) or the pack grid (0) (pnl->member_sheet_mode).</summary>
+        public readonly int[] SheetMode = new int[PartySize];
+        /// <summary>The inventory's description bar shows a message (g_desc_msg_active) until tick <see cref="DescMessageUntil"/> (g_desc_msg_until).</summary>
+        public int DescMessage;
+        public uint DescMessageUntil;
+        /// <summary>The inventory's member picked for a swap, -1 for none (g_panel_selected); the column the panel draws at (g_panel_y).</summary>
+        public int PanelSelected = -1, PanelY;
         /// <summary>Flying missiles (gw->missiles, gvr->missile_count).</summary>
         public readonly List<PlacedObject> Missiles = new List<PlacedObject>();
         public int MissileCount;
@@ -134,6 +159,34 @@ namespace DreamForge.Simulation
             MessagePending = 1;
         }
 
+        /// <summary>
+        /// Makes item type <paramref name="item"/> the item carried on the cursor (-1: none): the cursor shows the item's
+        /// icon instead of the arrow; <paramref name="identified"/> says whether its magic is known (0 without an item).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/cursor.c", "cursor_set_held_item")]
+        public void SetHeldItem(int item, int identified)
+        {
+            HeldFlag = 0;
+            CursorSprite = HeldItem = item;
+            if (item != -1)
+            {
+                CursorSprite = ItemTypes?[item]?.Icon ?? -1;
+                HeldFlag = identified;
+            }
+            HeldChanged++;
+        }
+
+        /// <summary>Takes the game's item tables: the containers' contents and the charges as at the start of the program.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's tables are initialised data of the program; the port copies the changing part into the state")]
+        public void SetItemTables(ItemTables tables)
+        {
+            Items = tables ?? new ItemTables();
+            Containers = new ContainerContents[Items.Containers.Length];
+            for (int t = 0; t < Containers.Length; t++)
+                Containers[t] = new ContainerContents((int[])Items.Containers[t].StartSlots.Clone(), Items.Containers[t].StartMask);
+            Array.Copy(Items.StartCharges, ItemCharges, ItemTables.ChargeCount);
+        }
+
         /// <summary>Whether <paramref name="i"/> names one of the 256 quest flags.</summary>
         public static bool IsQuestFlag(int i) => i >= 0 && i < QuestFlagCount;
 
@@ -201,8 +254,7 @@ namespace DreamForge.Simulation
             DetectMagic = save.DetectMagic;
             Clock.Ticks = save.Ticks;
             Clock.TimeOfDay = save.TimeOfDay;
-            HeldItem = save.HeldItem;
-            HeldFlag = HeldItem != -1 ? save.HeldFlag : 0;     // cursor_set_held_item
+            SetHeldItem(save.HeldItem, save.HeldFlag);
             for (int m = 0; m < PartySize; m++)
             {
                 var c = save.Party[m];

@@ -30,6 +30,28 @@ namespace DreamForge.Formats
         public int BaseExceptionalStrength, ExceptionalStrength;
         /// <summary>OBJECTS.DAT item types, -1 = empty, in <see cref="SlotNames"/> order.</summary>
         public int[] Items = new int[ItemSlots];
+
+        // The run-time part (revenloft-re include/records.h, struct party_member +0x10b on); 0 when the layout has no field.
+        /// <summary>Game tick until which hand 0 / 1 cannot be used, 0 = ready (+0x10b).</summary>
+        public int[] HandCooldown = new int[2];
+        /// <summary>Damage the armour spell still absorbs (+0x117); strength and dexterity added by spells 0x5e, 0x5f (+0x123, +0x127).</summary>
+        public int ArmourAbsorb, StrengthBoost, DexBoost;
+        /// <summary>Bit n: the item in slot n is identified (+0x12b).</summary>
+        public int Identified;
+        /// <summary>EFFECT_* bits, one per spell effect (+0x132), and the game tick at which effect bit n ends (+0x136).</summary>
+        public int Effects;
+        public int[] EffectTimer = new int[26];
+        /// <summary>Game tick at which hand 0 / 1 is ready again, [2] hurt until (+0x19e); last damage dealt per hand, [2] taken (+0x1aa).</summary>
+        public int[] HandReady = new int[3];
+        public int[] LastDamage = new int[3];
+        /// <summary>Strength saved while item 0x54 is worn ([0], +0x1b6) and while giant strength lasts (+0x1be).</summary>
+        public int[] ItemStrengthSaved = new int[2];
+        public int GiantStrengthSaved;
+        /// <summary>Bits of the nine effects of the spell items 0x7e..0x86 (+0x1c2) and the tick each ends (+0x1c6).</summary>
+        public int ItemEffects;
+        public int[] ItemTimer = new int[9];
+        /// <summary>Game tick of the next strength drain recovery (+0x1ee).</summary>
+        public int StrengthDrainTick;
         /// <summary>The whole record as stored (<see cref="SaveLayout.RecordSize"/> bytes), for the fields not read above.</summary>
         public byte[] Record;
 
@@ -85,7 +107,30 @@ namespace DreamForge.Formats
                 c.Ability[i] = b[o + 0x33 + 2 * i];
             }
             for (int i = 0; i < ItemSlots; i++) c.Items[i] = S16(b, o + 0x40 + 2 * i);
+            ReadInts(b, o, layout.HandCooldownAt, c.HandCooldown);
+            c.ArmourAbsorb = S32(b, o, layout.ArmourAbsorbAt);
+            c.StrengthBoost = S32(b, o, layout.StrengthBoostAt);
+            c.DexBoost = S32(b, o, layout.DexBoostAt);
+            c.Identified = S32(b, o, layout.IdentifiedAt);
+            c.Effects = S32(b, o, layout.EffectsAt);
+            ReadInts(b, o, layout.EffectTimerAt, c.EffectTimer);
+            ReadInts(b, o, layout.HandReadyAt, c.HandReady);
+            ReadInts(b, o, layout.LastDamageAt, c.LastDamage);
+            ReadInts(b, o, layout.ItemStrengthAt, c.ItemStrengthSaved);
+            c.GiantStrengthSaved = S32(b, o, layout.GiantStrengthAt);
+            c.ItemEffects = S32(b, o, layout.ItemEffectsAt);
+            ReadInts(b, o, layout.ItemTimerAt, c.ItemTimer);
+            c.StrengthDrainTick = S32(b, o, layout.StrengthDrainAt);
             return c;
+        }
+
+        // An s32 field of the record, 0 when the layout has none (at < 0); an array of them likewise.
+        static int S32(byte[] b, int o, int at) => at < 0 ? 0 : BitConverter.ToInt32(b, o + at);
+
+        static void ReadInts(byte[] b, int o, int at, int[] into)
+        {
+            if (at < 0) return;
+            for (int i = 0; i < into.Length; i++) into[i] = BitConverter.ToInt32(b, o + at + 4 * i);
         }
 
         static int U16(byte[] b, int o) => b[o] | b[o + 1] << 8;
