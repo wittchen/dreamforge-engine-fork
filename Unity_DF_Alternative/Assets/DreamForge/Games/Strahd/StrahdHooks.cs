@@ -103,10 +103,25 @@ namespace DreamForge.Games
 
         public IEnumerable<Request> ItemPickedUp(int type) => StrahdSprites.ItemPickedUp(g, type);
 
-        /// <summary>The story events of the items taken to the cursor.</summary>
+        /// <summary>
+        /// The story events of the items taken to the cursor: the pieces 0x61 to 0x64 while the party holds 0x35 (0xf), 0x49
+        /// (0x25), 0x9e (0x36), 0x5f (0x37), 0x8b (0x38), another elven chain (0x39), 0xa7 to 0xc9 (0x3a), 0x77 (0x3c), 0x75
+        /// (0x29), 0x74 with quest flag 0x51 (0x2f); a later one in this order wins.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_take")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the story events per item number come with the cursor and the floor items: none is raised")]
-        public void ItemTaken(int type) { }
+        public void ItemTaken(int type)
+        {
+            if (type >= 0x61 && type <= 0x64 && StrahdParty.HasItem(g, 0x35)) g.PendingStoryEvent = 0xf;
+            if (type == 0x49) g.PendingStoryEvent = 0x25;
+            if (type == 0x9e) g.PendingStoryEvent = 0x36;
+            if (type == 0x5f) g.PendingStoryEvent = 0x37;
+            if (type == 0x8b) g.PendingStoryEvent = 0x38;
+            if (ItemRules.IsElvenChain(g, type) && type != 0x5f) g.PendingStoryEvent = 0x39;
+            if (type >= 0xa7 && type <= 0xc9) g.PendingStoryEvent = 0x3a;
+            if (type == 0x77) g.PendingStoryEvent = 0x3c;
+            if (type == 0x75) g.PendingStoryEvent = 0x29;
+            if (type == 0x74 && g.TestQuestFlag(0x51) != 0) g.PendingStoryEvent = 0x2f;
+        }
 
         /// <summary>The game's own item numbers of a hand's use.</summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
@@ -117,9 +132,14 @@ namespace DreamForge.Games
             yield break;
         }
 
-        /// <summary>The seed puzzle after an item was put on the floor.</summary>
+        /// <summary>The marker item (ITEM_PUZZLE_MARKER): dropping one checks the seed puzzle.</summary>
+        public const int PuzzleMarker = 0x89;
+
+        /// <summary>The seed puzzle after a marker was put on the floor.</summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the seed puzzle check comes with the story items: nothing is checked")]
-        public IEnumerable<Request> ItemDropped(int type) { yield break; }
+        public IEnumerable<Request> ItemDropped(int type)
+        {
+            if (type == PuzzleMarker) yield return Request.Call(StrahdStoryItems.CheckSeedPuzzle(g));
+        }
     }
 }

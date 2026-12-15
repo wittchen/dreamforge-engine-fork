@@ -322,11 +322,12 @@ namespace DreamForge.Simulation
             else c.Effects &= ~g.Items.HandItemEffect;
         }
 
-        // floor_item_drop(0x80, item, identified, party_x, party_y, 1, 0): the item lands at the party.
-        [NotOriginal(NotOriginalKind.Placeholder, "floor_item_drop keeps the identified flag and finds the spot by its own rules; until it ports (FloorItems) the item lies at the party, unidentified")]
+        // floor_item_drop(0x80, item, identified, party_x, party_y, 1, 0): the item lands 1.5 cells ahead, 10 degrees left, or at the party.
+        [NotOriginal(NotOriginalKind.Placeholder, "floor_item_drop checks the seed puzzle for the marker item; these callers are no sequences, so an item " +
+                                                  "the party cannot hold is dropped without the check (FloorItems.DropChecked does it)")]
         static void DropAtParty(GameState g, int item, int identified)
         {
-            if (g.Here != null) FloorItems.Drop(g, item, g.PartyX, g.PartyY);
+            if (g.Here != null) FloorItems.Drop(g, FloorItems.PartyDropColumn, item, identified, g.PartyX, g.PartyY, true, false);
         }
 
         /// <summary>

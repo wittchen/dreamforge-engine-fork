@@ -60,6 +60,41 @@ namespace DreamForge.Simulation
             get => (StateBits >> 1) & 3;
             set => StateBits = (StateBits & ~(3 << 1)) | (value & 3) << 1;
         }
+
+        /// <summary>A floor item's picture direction (0 to 7), bits 3-5 of the state word.</summary>
+        public int Face
+        {
+            get => (StateBits >> 3) & 7;
+            set => StateBits = (StateBits & ~(7 << 3)) | (value & 7) << 3;
+        }
+
+        /// <summary>A floor item is in flight, bit 9 of the state word.</summary>
+        public bool Flying
+        {
+            get => (StateBits & 1 << 9) != 0;
+            set => StateBits = value ? StateBits | 1 << 9 : StateBits & ~(1 << 9);
+        }
+
+        /// <summary>A floor item's magic is known, bit 10 of the state word.</summary>
+        public bool Identified
+        {
+            get => (StateBits & 1 << 10) != 0;
+            set => StateBits = value ? StateBits | 1 << 10 : StateBits & ~(1 << 10);
+        }
+
+        /// <summary>A thrown item's thrower, bits 11-13 of the state word: a member 0 to 3; nobody (-1) is stored as 7.</summary>
+        public int Owner
+        {
+            get => (StateBits >> 11) & 7;
+            set => StateBits = (StateBits & ~(7 << 11)) | (value & 7) << 11;
+        }
+
+        /// <summary>A returning weapon still flies out (1) rather than back (0), bits 14-15 of the state word.</summary>
+        public int Top
+        {
+            get => (StateBits >> 14) & 3;
+            set => StateBits = (StateBits & ~(3 << 14)) | (value & 3) << 14;
+        }
     }
 
     public sealed class LevelState

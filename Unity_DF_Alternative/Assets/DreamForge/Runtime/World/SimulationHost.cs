@@ -44,8 +44,6 @@ namespace DreamForge.World
         double tickRest;
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
-        bool useRequested;
-        readonly List<int> drops = new List<int>();
         /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
         SceneInBetween between;
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
@@ -114,12 +112,6 @@ namespace DreamForge.World
             yield return Request.Call(profile.World.Loop(g));
         }
 
-        /// <summary>The engine's use key (E), sent with the next frame's input.</summary>
-        public void Use() => useRequested = true;
-
-        /// <summary>The engine's drop key (G) on item <paramref name="index"/> of the shared inventory, sent with the next frame's input.</summary>
-        public void Drop(int index) => drops.Add(index);
-
         void Update()
         {
             var player = loader.Player;
@@ -133,7 +125,7 @@ namespace DreamForge.World
                 tickRest = 0;
                 if (on) input.Swallow(Keyboard.current);   // a key that closed the menu or the sheet stays with them
             }
-            if (!on) { useRequested = false; drops.Clear(); return; }
+            if (!on) return;
             tickRest += Time.unscaledDeltaTime * TicksPerSecond;
             int ticks = (int)tickRest;
             tickRest -= ticks;
@@ -142,8 +134,7 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, useRequested, drops);
-            useRequested = false;
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise);
             foreach (var e in events)
                 if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;

@@ -49,18 +49,15 @@ namespace DreamForge.World
                 if (kb[keys[i]].isPressed && !down.Contains(scans[i])) swallowed.Add(scans[i]);
         }
 
-        /// <summary>The next collection sends the pointer again, wherever it is (after the use key moved the driver's pointer).</summary>
-        public void ResendPointer() => pointer = new Vector2Int(-1, -1);
-
         /// <summary>
         /// This frame's events: keys up, then keys down; Unity's sprite hit (<paramref name="sightKind"/>, 0 for none, and
         /// <paramref name="sightIndex"/>) just before the pointer that presses the button; the pointer at
         /// <paramref name="at"/> (play screen pixels) with <paramref name="newButtons"/> when either changed; the captured mouse's motion <paramref name="captured"/> (screen
         /// pixels, y up) as the driver's counters, one per pixel, rows growing downwards; the turn of <paramref name="lookYaw"/>
-        /// degrees; the use key; the drops of <paramref name="drops"/>.
+        /// degrees.
         /// </summary>
         public List<InputEvent> Collect(Keyboard kb, Vector2Int at, int newButtons, int sightKind, int sightIndex, Vector2 captured,
-                                        float lookYaw, bool clockwise, bool use, List<int> drops)
+                                        float lookYaw, bool clockwise)
         {
             events.Clear();
             now.Clear();
@@ -89,13 +86,6 @@ namespace DreamForge.World
             }
             int hundredths = turn.Add(lookYaw, clockwise);
             if (hundredths != 0) events.Add(InputEvent.Turn(hundredths));
-            if (use)
-            {
-                events.Add(InputEvent.Use());
-                ResendPointer();
-            }
-            foreach (int i in drops) events.Add(InputEvent.Drop(i));
-            drops.Clear();
             return events;
         }
     }

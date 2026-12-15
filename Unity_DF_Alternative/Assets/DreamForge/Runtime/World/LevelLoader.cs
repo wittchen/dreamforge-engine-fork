@@ -449,8 +449,8 @@ namespace DreamForge.World
         public FirstPersonController Player => player;
         /// <summary>The level now loaded (exits change it; the serialized start level stays as it is).</summary>
         public int CurrentLevel => currentLevel;
-        /// <summary>Items carried, kept across levels.</summary>
-        public Inventory Inventory => Simulated ? host.State.SharedItems : inventory;
+        /// <summary>Items carried, kept across levels, on the old walker; null while the game runs on the simulation (its items are the members' own).</summary>
+        public Inventory Inventory => Simulated ? null : inventory;
         public ItemTypes ItemTypes => itemTypes;
         /// <summary>Game key in data-path.txt (GameProfile.Key).</summary>
         public string Game => game;
@@ -884,8 +884,7 @@ namespace DreamForge.World
                 SetTopDown(!topDown.enabled);
             if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled)
             {
-                if (Simulated) host.Use();
-                else UseFacing();
+                if (!Simulated) UseFacing();
             }
             StepSpriteAnimation();
         }
@@ -1309,13 +1308,7 @@ namespace DreamForge.World
         /// </summary>
         public bool DropItem(int index)
         {
-            if (Simulated)
-            {
-                if (index < 0 || index >= Inventory.Items.Count) return false;
-                host.Drop(index);
-                return true;
-            }
-            if (play == null || player == null) return false;
+            if (Simulated || play == null || player == null) return false;
             var p = player.transform.position / cellSize;
             var f = player.transform.forward;
             var at = new Vector2(p.x, p.z) + new Vector2(f.x, f.z).normalized * 0.5f;

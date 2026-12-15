@@ -1,116 +1,110 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Items lying in the level (the level state's floor items) until the original's item rules are ported: taking one puts
-// it into the shared inventory, dropping one lays it on the floor near the party. The rules are the walker's (NOT FROM
-// DATA), moved here so the presentation only reads the floor items.
-using System;
+// Items lying in the level (revenloft-re src/game/world/interact.c): taking one puts it on the cursor
+// (floor_item_take), dropping one lays it on the floor, at a point or 1.5 cells away along a view column
+// (floor_item_drop). The level state's floor items are the original's floor list; flying items are in it too.
+using System.Collections.Generic;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
     public static class FloorItems
     {
-        /// <summary>How far E reaches for an item, in 16.16 cells.</summary>
-        public const int Reach = 0x10000;
-        /// <summary>Closer than this an item counts as at the party's feet, whatever the facing (0.35 cells).</summary>
-        public const int AtFeet = 0x5999;
-        /// <summary>Where a dropped item lands: half a cell in front of the party.</summary>
-        public const int DropAhead = 0x8000;
+        /// <summary>The most items a level's floor list holds (FLOOR_ITEM_MAX); the oldest goes when a new one comes.</summary>
+        public const int Max = 300;
+        /// <summary>The view column floor_item_drop counts its direction from: one degree per three columns off it.</summary>
+        public const int DropCentreColumn = 0xa0;
+        /// <summary>How far a thrown drop lands, 1.5 cells (16.16).</summary>
+        public const int DropDistance = 0x18000;
+        /// <summary>The view column the party's own drops pass (member_give_item, the inventory's key): 10 degrees left of the facing.</summary>
+        public const int PartyDropColumn = 0x80;
 
         /// <summary>
-        /// Takes floor item <paramref name="index"/> of the current level into the shared inventory and tells the
-        /// presentation (<see cref="GameEventKind.ItemTaken"/>). False when there is no such item.
+        /// Floor item <paramref name="index"/> of the current level goes to the cursor with its identified flag and leaves
+        /// the floor list; the game raises its story event for it (<see cref="IStoryHooks.ItemTaken"/>).
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "floor_item_take: the original puts the item on the cursor and has its own rules per item; " +
-                                                  "until items port, any item goes into the shared inventory")]
-        public static bool Take(GameState g, int index)
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_take")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation hears of the item taken (GameEventKind.ItemTaken) and redraws the floor items (FiguresChanged)")]
+        public static void Take(GameState g, int index)
         {
-            var items = g.Here?.FloorItems;
-            if (items == null || index < 0 || index >= items.Count) return false;
-            int type = items[index].Type;
+            var items = g.Here.FloorItems;
+            var item = items[index];
+            g.SetHeldItem(item.Type, item.Identified ? 1 : 0);
             items.RemoveAt(index);
-            g.SharedItems.Add(type);
             g.FiguresChanged++;
-            g.Events.Post(GameEventKind.ItemTaken, type);
-            return true;
+            g.Events.Post(GameEventKind.ItemTaken, item.Type);
+            g.Story?.ItemTaken(item.Type);
         }
 
         /// <summary>
-        /// E: takes the nearest floor item within <see cref="Reach"/> that lies in front of the party (within 60 degrees
-        /// of the facing) or at its feet. False when there is none.
+        /// Lays item <paramref name="type"/> (identified flag <paramref name="identified"/>) on the floor of the current
+        /// level: at (<paramref name="originCol"/>, <paramref name="originRow"/>), 16.16, or when
+        /// <paramref name="thrown"/> 1.5 cells away along view column <paramref name="screenCol"/> (the facing less one
+        /// degree per three columns right of <see cref="DropCentreColumn"/>); in step mode in the middle of its cell. A
+        /// spot where a missile cannot stand gives the origin. With the list full the oldest item goes.
+        /// <paramref name="redraw"/> empties the cursor. The game's check of the item (the seed puzzle) is
+        /// <see cref="DropChecked"/>'s.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the original takes items with the cursor only; E picks up the nearest item in front of the party")]
-        public static bool PickUp(GameState g)
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
+        [OriginalBug("B144", "with the list full the new item went to entry 299 but the count still rose, to 301, so the next drop wrote behind the list",
+                     "the list keeps 300 items", "src/game/world/interact.c:592-607")]
+        [NotOriginal(NotOriginalKind.Addition, "the new entry's other state bits (flying, thrower, range) start clear; the original wrote into a slot " +
+                                               "that could still hold the bits of the item that lay there before")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation hears of the item dropped (GameEventKind.ItemDropped) and redraws the floor items (FiguresChanged)")]
+        public static void Drop(GameState g, int screenCol, int type, int identified, int originCol, int originRow, bool thrown, bool redraw)
         {
-            var items = g.Here?.FloorItems;
-            if (items == null) return false;
-            Ahead(g.Facing, out double dx, out double dy);
-            int best = -1;
-            double bestDist = double.MaxValue;
-            for (int i = 0; i < items.Count; i++)
+            int col = originCol, row = originRow;
+            if (thrown)
             {
-                double cx = (items[i].Col - g.PartyX) / 65536.0, cy = (items[i].Row - g.PartyY) / 65536.0;
-                double dist = Math.Sqrt(cx * cx + cy * cy);
-                if (dist > Reach / 65536.0) continue;
-                if (dist > AtFeet / 65536.0 && (cx * dx + cy * dy) / dist < 0.5) continue;
-                if (dist < bestDist) { bestDist = dist; best = i; }
+                int angle = g.Facing - (screenCol - DropCentreColumn) / 3;
+                if (angle < 0) angle += 360;
+                if (angle >= 360) angle -= 360;
+                PartyMotion.StepVector(g, DropDistance, angle, out int colStep, out int rowStep);
+                row += rowStep;
+                col += colStep;
             }
-            return best >= 0 && Take(g, best);
-        }
-
-        /// <summary>
-        /// Lays <paramref name="type"/> on the floor of the current level at (<paramref name="col"/>, <paramref name="row"/>)
-        /// in 16.16 cells and tells the presentation (<see cref="GameEventKind.ItemDropped"/>).
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "floor_item_drop: the original's drop and throw come with items and combat")]
-        public static void Drop(GameState g, int type, int col, int row)
-        {
-            var lv = g.Here.Data;
-            int x = col >> 16, y = row >> 16;
-            g.Here.FloorItems.Add(new PlacedObject { Row = row, Col = col, Type = (ushort)type, Cell = (ushort)(y * lv.Width + x) });
+            if (g.StepMovement)
+            {
+                row = row & ~0xFFFF | PartyMotion.CellCentre;
+                col = col & ~0xFFFF | PartyMotion.CellCentre;
+            }
+            if (!MissileFits(g, row, col))
+            {
+                row = originRow;
+                col = originCol;
+            }
+            var items = g.Here.FloorItems;
+            if (items.Count >= Max) items.RemoveAt(0);
+            items.Add(new PlacedObject
+            {
+                Type = type,
+                Row = row,
+                Col = col,
+                Cell = (row >> 16) * g.Here.Data.Width + (col >> 16),
+                Identified = identified != 0,
+            });
             g.FiguresChanged++;
             g.Events.Post(GameEventKind.ItemDropped, type);
+            if (redraw) g.SetHeldItem(-1, 0);
+        }
+
+        /// <summary><see cref="Drop"/>, then the game's check of the item dropped (<see cref="IStoryHooks.ItemDropped"/>: the seed puzzle).</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
+        public static IEnumerable<Request> DropChecked(GameState g, int screenCol, int type, int identified, int originCol, int originRow, bool thrown, bool redraw)
+        {
+            Drop(g, screenCol, type, identified, originCol, originRow, thrown, redraw);
+            if (g.Story != null) yield return Request.Call(g.Story.ItemDropped(type));
         }
 
         /// <summary>
-        /// G: drops entry <paramref name="index"/> of the shared inventory half a cell in front of the party, or at its feet
-        /// when that spot is not an open cell. False when there is no such entry or no level.
+        /// Whether a missile can be at (<paramref name="row"/>, <paramref name="col"/>): move_can_stand_at for
+        /// <see cref="PartyMotion.MoverMissile"/>, which never waits (no wall rule, teleport or fixture for a missile).
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the original drops the item on the cursor into the view; G drops from the shared inventory")]
-        public static bool DropShared(GameState g, int index)
+        public static bool MissileFits(GameState g, int row, int col)
         {
-            if (g.Here == null || index < 0 || index >= g.SharedItems.Items.Count) return false;
-            int type = g.SharedItems.Items[index];
-            g.SharedItems.RemoveAt(index);
-            Ahead(g.Facing, out double dx, out double dy);
-            int col = g.PartyX + (int)Math.Round(dx * DropAhead), row = g.PartyY + (int)Math.Round(dy * DropAhead);
-            if (!OpenCell(g, col >> 16, row >> 16)) { col = g.PartyX; row = g.PartyY; }
-            Drop(g, type, col, row);
-            return true;
-        }
-
-        /// <summary>The held item goes to the floor at the party's feet and leaves the cursor.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "floor_item_drop and thrown_item_throw (with B1102): until items and combat port, the held item lands at the party's feet")]
-        public static void DropHeld(GameState g)
-        {
-            if (g.HeldItem == -1 || g.Here == null) return;
-            int type = g.HeldItem;
-            g.HeldItem = -1;      // cursor_set_held_item(-1, 0)
-            g.HeldFlag = 0;
-            Drop(g, type, g.PartyX, g.PartyY);
-        }
-
-        // The step of the facing in cells: angle 0 towards row + 1, 90 towards column - 1 (the game counts anticlockwise).
-        static void Ahead(int facing, out double col, out double row)
-        {
-            double a = facing * Math.PI / 180.0;
-            col = -Math.Sin(a);
-            row = Math.Cos(a);
-        }
-
-        static bool OpenCell(GameState g, int x, int y)
-        {
-            var lv = g.Here.Data;
-            return x >= 0 && y >= 0 && x < lv.Width && y < lv.Height && lv.At(x, y).IsOpen;
+            var free = new Out<int>();
+            foreach (var _ in PartyMotion.CanStandAt(g, row, col, PartyMotion.MoverMissile, free))
+                throw new System.InvalidOperationException("move_can_stand_at waited for a missile");
+            return free.Value != 0;
         }
     }
 }

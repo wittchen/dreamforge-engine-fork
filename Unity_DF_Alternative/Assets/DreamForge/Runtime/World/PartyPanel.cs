@@ -315,6 +315,7 @@ namespace DreamForge.World
         public void ClickShared(int index)
         {
             var shared = loader.Inventory;
+            if (shared == null) return;
             if (index >= 0 && index < shared.Items.Count)
             {
                 held = ItemPlace.InShared(index);

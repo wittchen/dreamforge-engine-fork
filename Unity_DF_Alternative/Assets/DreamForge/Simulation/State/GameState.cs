@@ -136,8 +136,6 @@ namespace DreamForge.Simulation
         public ClickTables Clicks = new ClickTables();
         /// <summary>The first sound of the world's sounds (INIT entry 11, gd->snd_base_world).</summary>
         public int WorldSoundBase;
-        /// <summary>The items the party picked up, until the original's item rules are ported (one list for all members).</summary>
-        public readonly Inventory SharedItems = new Inventory();
         /// <summary>Count the changes the presentation redraws: walls (switch positions, wall types), and figures, fixtures and floor items.</summary>
         public int WallsChanged, FiguresChanged;
 
@@ -346,12 +344,6 @@ namespace DreamForge.Simulation
                     break;
                 case InputKind.Turn:
                     Input.TurnHundredths += e.Code;
-                    break;
-                case InputKind.Use:
-                    WorldClicks.Use(this);
-                    break;
-                case InputKind.Drop:
-                    FloorItems.DropShared(this, e.X);
                     break;
                 // Key, Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
             }
