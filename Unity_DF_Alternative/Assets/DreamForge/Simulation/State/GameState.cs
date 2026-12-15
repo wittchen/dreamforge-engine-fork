@@ -294,7 +294,8 @@ namespace DreamForge.Simulation
             if (save.OpenContainers != null && save.OpenContainers.Length == 4 * OpenContainers.Length)
                 for (int m = 0; m < OpenContainers.Length; m++)
                     OpenContainers[m] = new OpenContainer { Kind = save.OpenContainers[4 * m], Type = save.OpenContainers[4 * m + 1],
-                                                            State = save.OpenContainers[4 * m + 2], Item = save.OpenContainers[4 * m + 3] };
+                                                            State = save.OpenContainers[4 * m + 2],
+                                                            Item = OpenContainer.Restore(save.OpenContainers[4 * m + 3], Party[m]?.Items[PartyInventory.SlotHand1] ?? -1) };
         }
 
         // The rest of save_read: the saved level entered, then the story event of a loaded game, the missiles and the fixture flag.

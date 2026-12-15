@@ -130,9 +130,6 @@ namespace DreamForge.Simulation
         /// takes one of its own kind.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/invrules.c", "container_window_accepts")]
-        [OriginalBugKept("E3", "Items stage, 15.12.2026: kept as the original until Thomas decides (own find of the analysis, not in revenloft-re's list); " +
-                               "the window lets kinds 0 and 1 take grip 1 (long sword, mace ...), putting it into the carried container (PutSlot) only grip 0",
-                         "src/game/items/invrules.c:87 against :139")]
         public static bool WindowAccepts(GameState g, int kind, int held)
         {
             if (held != -1)
@@ -150,7 +147,7 @@ namespace DreamForge.Simulation
         /// <paramref name="containerItem"/>) for <paramref name="held"/> keep the contents within twice the weight limit (half
         /// pounds)? Counted: the contents, less the container item's own weight, less the item taken out, plus the item put
         /// in, each with its contents when it is a container. The caller passes the item the open container keeps
-        /// (<see cref="OpenContainer.StoredItem"/>, E4).
+        /// (<see cref="OpenContainer.StoredItem"/>, the full number since DF-E4).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/invrules.c", "container_exchange_fits")]
         public static bool ExchangeFits(GameState g, int type, int containerItem, int oldItem, int held)
@@ -172,7 +169,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// May <paramref name="item"/> (-1: a dry run of the rules) go into the container item
-        /// <paramref name="containerItem"/> of type <paramref name="type"/> carried in an inventory slot? Kinds 3 to 6 take only their class; kinds 0 and 1 only grip 0; a container only
+        /// <paramref name="containerItem"/> of type <paramref name="type"/> carried in an inventory slot? Kinds 3 to 6 take only their class; kinds 0 and 1 no two-handed item, as the window
+        /// (<see cref="WindowAccepts"/>, DF-E3); a container only
         /// when the kind table allows its kind (the any-container item always); a scroll case not the game's refused items;
         /// there must be a free slot and the contents, less the container item's own weight, must stay within twice the
         /// weight limit (half pounds), as the open container window weighs them (<see cref="ExchangeFits"/>). The free slot,
@@ -182,6 +180,9 @@ namespace DreamForge.Simulation
         [OriginalBug("B060", "the weight check subtracted the weight of the item whose number equals the container type, not the container's",
                      "the container item's own weight is subtracted, as the open container window does (Thomas, 15.12.2026: fix)",
                      "src/game/items/invrules.c:145-146")]
+        [OriginalBug("DF-E3", "putting an item into a carried container of kind 0 or 1 took grip 0 only, while the open window of the same container " +
+                              "takes grip 1 too (long sword, mace ...) (found in this fork's analysis, not in revenloft-re's list)",
+                     "one rule for both ways, the window's: no grip 2 or more (Thomas, 15.12.2026: fix)", "src/game/items/invrules.c:139 against :87")]
         public static int PutSlot(GameState g, int type, int containerItem, int item)
         {
             var ct = g.Items.Containers[type];
@@ -190,7 +191,7 @@ namespace DreamForge.Simulation
                 int cls = ClassFor(ct.Kind);
                 if (cls != -1 && Type(g, item).Kind != cls) return -1;
             }
-            if (!(ct.Kind >= 2 || item == -1 || Type(g, item).Grip == 0)) return -1;
+            if (!(ct.Kind >= 2 || item == -1 || Type(g, item).Grip < 2)) return -1;   // DF-E3: the original asked grip 0
             if (item != -1 && IsContainer(g, item) && item != g.Items.AnyContainerItem
                 && !AcceptsKind(ct.Kind, g.Items.Containers[Type(g, item).Sub].Kind)) return -1;
             if (ct.Kind == ItemTables.KindScrolls && System.Array.IndexOf(g.Items.ScrollCaseRefuses, item) >= 0) return -1;

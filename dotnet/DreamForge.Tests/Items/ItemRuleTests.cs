@@ -52,16 +52,16 @@ namespace DreamForge.Tests.Items
             Assert.That(PartyInventory.ArmourClass(g, 0), Is.EqualTo(3), "dragon scales -2");
         }
 
-        /// <summary>E1, kept: the bracers cap at 5 and add the body slot's enchantment, so a cloak +2 counts twice (8 -> 5 -> 3).</summary>
+        /// <summary>DF-E1: the bracers cap at 5 and add their own enchantment (0); the original added the cloak's +2 a second time (3).</summary>
         [Test]
-        public void BracersAddTheBodySlotsEnchantmentAsTheOriginal()
+        public void BracersAddTheirOwnEnchantment()
         {
             var g = New(Weapons());
             var c = g.Party[0];
             c.Items[PartyInventory.SlotBody] = Cloak;
             Assert.That(PartyInventory.ArmourClass(g, 0), Is.EqualTo(8), "the cloak +2 alone");
             c.Items[PartyInventory.SlotGloves] = Bracers;
-            Assert.That(PartyInventory.ArmourClass(g, 0), Is.EqualTo(3), "capped at 5, then the cloak's -2 again");
+            Assert.That(PartyInventory.ArmourClass(g, 0), Is.EqualTo(5), "capped at 5, the cloak's -2 not again");
         }
 
         static (bool, bool) Hands(GameState g, int member) => (HandRules.Usable(g, member, 0), HandRules.Usable(g, member, 1));
@@ -126,7 +126,7 @@ namespace DreamForge.Tests.Items
             Assert.That(CanUse(g, 2, LongSword), Is.True, "no front rank");
         }
 
-        const int Sack = 0x100, Quiver = 0x101, ScrollCase = 0x102, Pouch = 0x103, Arrow = 0x39, Scroll = 0x36, Refused = 0x114, Heavy = 0x40;
+        const int Sack = 0x100, Quiver = 0x101, ScrollCase = 0x102, Pouch = 0x103, Arrow = 0x39, Scroll = 0x36, Refused = 0x114, Heavy = 0x40, HighChest = 0x112;
 
         static ItemTables ContainerTables() => new ItemTables
         {
@@ -147,12 +147,28 @@ namespace DreamForge.Tests.Items
             new Def(ScrollCase, ItemClass.Container, weight: 1, sub: 2), new Def(Pouch, ItemClass.Container, weight: 2, sub: 3),
             new Def(Arrow, ItemClass.Arrow), new Def(Scroll, ItemClass.Scroll, weight: 1), new Def(Refused, ItemClass.Scroll, weight: 1),
             new Def(ShortSword, ItemClass.Edged, weight: 6), new Def(LongSword, ItemClass.Edged, weight: 8, grip: 1),
-            new Def(Heavy, 0, weight: 24), new Def(0x77, 0, weight: 2));
+            new Def(TwoHandedSword, ItemClass.Edged, weight: 4, grip: 2), new Def(Heavy, 0, weight: 24), new Def(0x77, 0, weight: 2),
+            new Def(HighChest, ItemClass.Container, weight: 40, sub: 0), new Def(HighChest & 0xFF, 0));
 
         /// <summary>
         /// The sack (10 pounds, weighs 6 half pounds itself) takes the 24 half pound item: 0 - 6 + 24 = 18 <= 20. The original
         /// subtracted the weight of item 0 (the sack's type), 0, and refused it (24 > 20): B060.
         /// </summary>
+        /// <summary>
+        /// DF-E4: the open container keeps the full number of a container item above 0x7F, and a save's low byte comes back
+        /// as the off hand's item. A chest of the sack's type weighing 40 half pounds takes 24 more (0 - 40 + 24 <= 20); the original kept
+        /// the low byte, item 0x12 weighing 0, and refused them (24 > 20).
+        /// </summary>
+        [Test]
+        public void AnOpenContainerKeepsItsWholeItemNumber()
+        {
+            var g = New(ContainerItems(), ContainerTables());
+            int kept = OpenContainer.StoredItem(HighChest);
+            Assert.That((kept, Containers.ExchangeFits(g, 0, kept, -1, Heavy)), Is.EqualTo((HighChest, true)), "its own weight");
+            Assert.That(OpenContainer.Restore(HighChest & 0xFF, HighChest), Is.EqualTo(HighChest), "loaded: the off hand's item");
+            Assert.That((OpenContainer.Restore(-1, HighChest), OpenContainer.Restore(0x12, ShortSword)), Is.EqualTo((-1, 0x12)), "closed or another item: as read");
+        }
+
         [Test]
         public void ACarriedContainerFollowsItsKindGripWeightAndSlots()
         {
@@ -160,8 +176,9 @@ namespace DreamForge.Tests.Items
             Assert.That(Containers.PutSlot(g, 0, Sack, Heavy), Is.EqualTo(0), "B060: the sack's own weight is subtracted");
             Assert.That((Containers.PutSlot(g, 1, Quiver, ShortSword), Containers.PutSlot(g, 1, Quiver, Arrow)), Is.EqualTo((-1, 0)), "a quiver takes arrows");
             Assert.That((Containers.PutSlot(g, 2, ScrollCase, Refused), Containers.PutSlot(g, 2, ScrollCase, Scroll)), Is.EqualTo((-1, 0)), "the scroll case's refused items");
-            Assert.That(Containers.PutSlot(g, 0, Sack, LongSword), Is.EqualTo(-1), "kind 1 takes grip 0 only");
-            Assert.That(Containers.WindowAccepts(g, 1, LongSword), Is.True, "E3, kept: its window takes grip 1");
+            Assert.That((Containers.PutSlot(g, 0, Sack, LongSword), Containers.WindowAccepts(g, 1, LongSword)), Is.EqualTo((0, true)),
+                "DF-E3: grip 1 goes in both ways, the original's carried container took grip 0 only");
+            Assert.That((Containers.PutSlot(g, 0, Sack, TwoHandedSword), Containers.WindowAccepts(g, 1, TwoHandedSword)), Is.EqualTo((-1, false)), "no grip 2");
             Assert.That((Containers.PutSlot(g, 0, Sack, Pouch), Containers.PutSlot(g, 3, Pouch, Sack), Containers.PutSlot(g, 0, Sack, Quiver)),
                 Is.EqualTo((0, -1, -1)), "containers in containers by kind");
 

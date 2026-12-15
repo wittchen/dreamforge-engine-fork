@@ -83,15 +83,14 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The armour class of member <paramref name="member"/> (lower is better): the record's base, the body slot, the
-        /// bracers (without body armour: capped at 5, plus an enchantment, E1), the head slot, the dexterity adjustment,
+        /// bracers (without body armour: capped at 5, plus their own enchantment, DF-E1), the head slot, the dexterity adjustment,
         /// each hand that can be used now, +1 / +3 for the heavy and severe encumbrance bands, the armor spell capping at 6
         /// without body armour, -2 for dragon scales, -1 for the ring of protection.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_armour_class")]
-        [OriginalBugKept("E1", "Items stage, 15.12.2026: kept as the original until Thomas decides (own find of the analysis, not in revenloft-re's list); " +
-                               "the bracers add the enchantment of the body slot, not their own (the original's comment says theirs): without armour only a " +
-                               "cloak can be there, and an enchanted cloak then counts its enchantment twice",
-                         "src/game/ui/inventory.c:109-112")]
+        [OriginalBug("DF-E1", "the bracers added the enchantment of the body slot, not their own (the original's comment says theirs): without armour " +
+                              "only a cloak can be there, and an enchanted cloak counted its enchantment twice (found in this fork's analysis, not in revenloft-re's list)",
+                     "the bracers add their own enchantment (Thomas, 15.12.2026: fix)", "src/game/ui/inventory.c:109-112")]
         public static int ArmourClass(GameState g, int member)
         {
             var c = g.Party[member];
@@ -100,7 +99,7 @@ namespace DreamForge.Simulation
             if (c.Items[SlotGloves] == g.Items.Bracers && c.Items[SlotGloves] != -1 && !WearsBodyArmour(g, member))
             {
                 if (ac > 5) ac = 5;
-                ac += ArmourEnchantBonus(g, c.Items[SlotBody]);   // E1: the body slot's, as the original
+                ac += ArmourEnchantBonus(g, c.Items[SlotGloves]);   // DF-E1: the original added the body slot's
             }
             ac += ArmourValue(g, c.Items[SlotHead]);
             ac += g.Items.DexAdjust[c.Ability[Dexterity] - 1];

@@ -31,8 +31,8 @@ namespace DreamForge.Simulation
     }
 
     /// <summary>
-    /// The container window open on a member's off hand (struct open_container): kind, type, state, item, each a signed
-    /// byte as stored; all -1 when closed.
+    /// The container window open on a member's off hand (struct open_container): kind, type, state, each a signed byte as
+    /// stored, and the container item, its full number (DF-E4; the save keeps its low byte); all -1 when closed.
     /// </summary>
     public struct OpenContainer
     {
@@ -40,12 +40,21 @@ namespace DreamForge.Simulation
 
         public static OpenContainer Closed => new OpenContainer { Kind = -1, Type = -1, State = -1, Item = -1 };
 
-        /// <summary>The container item as the open container keeps it: its low byte, signed (inventory_open_container_anim, hud_click_hand).</summary>
-        [OriginalBugKept("E4", "Items stage, 15.12.2026: kept as the original until Thomas decides (own find of the analysis, not in revenloft-re's list); " +
-                               "a container item above 0x7F is kept as its low byte, so the window's weight check (container_exchange_fits) subtracts the " +
-                               "weight of another item and the limit comes out too wide or too narrow",
-                         "include/records.h:135, src/game/ui/inventory.c:768, src/game/world/interact.c:490")]
-        public static int StoredItem(int item) => (sbyte)item;
+        /// <summary>The container item as the open container keeps it (inventory_open_container_anim, hud_click_hand): the full number.</summary>
+        [OriginalBug("DF-E4", "the open container kept the container item as a signed byte, so a container item above 0x7F became its low byte and the " +
+                              "window's weight check (container_exchange_fits) subtracted the weight of another item, the limit too wide or too narrow (found in this fork's analysis, not in revenloft-re's list)",
+                     "the full number while the game runs, the save keeps the low byte (Thomas, 15.12.2026: fix)",
+                     "include/records.h:135, src/game/ui/inventory.c:768, src/game/world/interact.c:490")]
+        public static int StoredItem(int item) => item;
+
+        /// <summary>
+        /// The container item of an open container read from a save, which holds its low byte only: the item in the member's
+        /// off hand (<paramref name="offHandItem"/>, where the open container always is) when its low byte matches, else the
+        /// byte as read.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "DF-E4: the save keeps the low byte of the container item; loading takes the full number from the off hand")]
+        public static int Restore(int saved, int offHandItem) =>
+            saved != -1 && offHandItem != -1 && (sbyte)offHandItem == saved ? offHandItem : saved;
     }
 
     /// <summary>One click box of the paper doll (struct doll_hotspot): the equipment slot, the mouse buttons, the box (x0, y0) .. (x1, y1).</summary>
