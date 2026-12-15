@@ -23,6 +23,9 @@ namespace DreamForge.Simulation
                                                   "(missile_step, missile_hit_party, missile_hit_monsters) come with their ports; the presentation " +
                                                   "still animates the figures and fixtures on its own clock")]
         [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items while one flies (FiguresChanged)")]
+        [OriginalBugKept("DF-E7", "as the original until the Leitung decides: a flight that ends removes the record at its index, also when a drop into a full list moved the records",
+                         "src/game/monster/monster.c:451-455")]
         public static void Step(GameState g)
         {
             var here = g.Here;

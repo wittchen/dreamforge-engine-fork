@@ -40,6 +40,11 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_launch")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items (FiguresChanged)")]
+        [OriginalBugKept("DF-E7", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): a step that ends the item removes " +
+                                  "the last floor record, not the item's; when a returning weapon comes back to a thrower with full hands and pack, the weapon dropped " +
+                                  "at the party is the last record, so it goes and the weapon stays where its flight ended (world_step likewise removes by index " +
+                                  "after a drop into a full list)",
+                         "src/game/ui/spellpanel.c:386-388, src/game/monster/monster.c:451-455")]
         public static void Launch(GameState g, int item, int identified, int angle, int thrower, int row, int col)
         {
             var items = g.Here.FloorItems;
@@ -107,7 +112,7 @@ namespace DreamForge.Simulation
                      "comes back to the thrower", "src/game/ui/spellpanel.c:331-343")]
         [NotOriginal(NotOriginalKind.Placeholder, "what a thrown item hits comes with combat: missile_hit_party, missile_hit_monsters (with party_break_invisibility) " +
                                                   "and the fiery oil's burst (missile_launch 8); it hurts nobody and hits no figure, and the oil just ends")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the thrower's portrait marked for redrawing (portrait_dirty) is the presentation's: it draws the party strip every frame")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the thrower's portrait marked for redrawing (portrait_dirty) is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static bool Step(GameState g, PlacedObject item, bool fromWorldStep)
         {
             var t = g.Items;

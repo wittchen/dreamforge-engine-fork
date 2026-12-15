@@ -31,7 +31,7 @@ namespace DreamForge.Simulation
         /// when no other hand qualifies.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_select_next_hand")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the two portraits marked for redrawing (portrait_dirty) are the presentation's: it draws the party strip every frame")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the two portraits marked for redrawing (portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void SelectNextHand(GameState g)
         {
             int start = g.ActiveHand;
@@ -55,9 +55,11 @@ namespace DreamForge.Simulation
         /// in the hand (<see cref="UseHand"/>) when the member can act and the hand is usable.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "hud_click_hand")]
-        [OriginalBug("B140", "the double click with nothing held read the class of item record -1 (the bytes before the item table) for the worn-gear test",
-                     "nothing held is no worn gear (the item table gives no record for -1): the hand's item goes to the cursor", "src/game/world/interact.c:467")]
-        [NotOriginal(NotOriginalKind.Placeholder, "redrawing both hand buttons is the presentation's: it draws the party strip every frame")]
+        [OriginalBug("B140", "the double click with nothing held read the class of item record -1 (the bytes before the item table) for the worn-gear test " +
+                             "and, for the off hand, for the open container",
+                     "nothing held is no worn gear and no container (the item table gives no record for -1): the hand's item goes to the cursor",
+                     "src/game/world/interact.c:466-467, 486-490")]
+        [NotOriginal(NotOriginalKind.Placeholder, "redrawing both hand buttons is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static IEnumerable<Request> ClickHand(GameState g, int member, int hand, int fl)
         {
             var who = g.Party[member];
@@ -104,7 +106,10 @@ namespace DreamForge.Simulation
         [OriginalBugKept("DF-E5", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): an item put into a pack slot keeps " +
                                   "that slot's old identified bit (the identified flag held on the cursor is dropped, party_set_slot_identified is not called), " +
                                   "so the item may turn unidentified or identified; the save's identified mask changes accordingly",
-                         "src/game/world/interact.c:437-441")]
+                         "src/game/world/interact.c:432-437")]
+        [OriginalBugKept("DF-E6", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): the double click checks no " +
+                                  "MEMBER_GONE, so an item put away on the portrait of an empty or gone party place goes into that record and is lost to the party",
+                         "src/game/world/interact.c:385-440")]
         [NotOriginal(NotOriginalKind.Placeholder, "the spell panels (spellpanel_click with a panel open over the member) come with the spells: no panel is open here")]
         public static IEnumerable<Request> ClickMember(GameState g, int member, int x, int y, int fl)
         {
@@ -167,7 +172,7 @@ namespace DreamForge.Simulation
 
         /// <summary>Hand <paramref name="hand"/> of member <paramref name="who"/> is emptied.</summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "hud_clear_hand")]
-        [NotOriginal(NotOriginalKind.Placeholder, "redrawing the hand button is the presentation's: it draws the party strip every frame")]
+        [NotOriginal(NotOriginalKind.Placeholder, "redrawing the hand button is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void ClearHand(GameState g, int who, int hand) => HandRules.Clear(g, who, hand);
 
         /// <summary>
@@ -175,12 +180,12 @@ namespace DreamForge.Simulation
         /// ticks (none for 0). The hand button shows its state from the hand's busy time.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "hud_set_hand_cooldown")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the hand button drawn in a given state is the presentation's: it draws the state from the busy time every frame")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the hand button drawn in a given state is the presentation's: the hand's state comes from its busy time (PlayScreen.HandState)")]
         public static void SetHandCooldown(GameState g, int member, int hand, int duration) => HandRules.Cooldown(g, member, hand, duration);
 
         /// <summary>The busy times of the hands and the ready times (the damage pictures) of the members not gone that have passed are cleared.</summary>
         [PortedFrom("revenloft-re", "src/game/party/party.c", "party_expire_hand_timers")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (portrait_dirty) are the presentation's: it draws the party strip every frame")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void ExpireTimers(GameState g)
         {
             uint now = (uint)g.Clock.GameClock;
@@ -335,7 +340,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
         [OriginalBug("B520", "a click on a busy hand returned with the clock still stopped (clock_state_push without its clock_state_pop): each such click left one more " +
                              "stopped level on the clock stack, so the clock stood until as many pops elsewhere had run",
-                     "the busy hand's return pops the clock state too", "src/game/items/use.c:768")]
+                     "the busy hand's return pops the clock state too", "src/game/items/use.c:781")]
         [NotOriginal(NotOriginalKind.Placeholder, "the attack with a weapon or an empty hand (party_attack) comes with combat: nothing happens")]
         public static IEnumerable<Request> UseHand(GameState g, int member, int hand, int target)
         {
