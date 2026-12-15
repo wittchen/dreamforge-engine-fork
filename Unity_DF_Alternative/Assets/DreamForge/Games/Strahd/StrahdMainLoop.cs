@@ -225,8 +225,14 @@ namespace DreamForge.Games
 
         /// <summary>The key code of P, which ends the pause (the code the event reader gives for scan code 0x19).</summary>
         public const int PauseKey = 0x50;
-        /// <summary>The pause's message (g_msg_game_paused) and the time of day's (g_fmt_time_of_day, the hour and the next).</summary>
-        public const string PausedMessage = "Game is paused...Press 'P' to continue";
+        /// <summary>
+        /// The pause's message (g_msg_game_paused) and the time of day's (g_fmt_time_of_day, the hour and the next). The
+        /// pause key is the presentation's (Runtime/World/SimulationKeys.cs: B goes in as the original's P); when that table
+        /// changes, change the key named here too.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel; " +
+                                               "the original says: Game is paused...Press 'P' to continue")]
+        public const string PausedMessage = "Game is paused...Press 'B' to continue";
         public const string TimeOfDayFormat = "It is currently between {0}:00 and {1}:00 R.S.T.";
 
         /// <summary>The T key's case: the message line shows the hour of the time of day and the next one.</summary>

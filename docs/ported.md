@@ -350,6 +350,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdMainLoop.Loop` | Addition | without a current level (no level source) the party's motion is skipped; the original always has a level |
 | `DreamForge.Games.StrahdMainLoop.Main` | Placeholder | the four environment variables of the developer start-up hook are the parameters; the ray caster's state is not cleared (not ported) |
 | `DreamForge.Games.StrahdMainLoop.Pause` | Addition | a P pressed and let go between two ticks also ends the pause (the request its press posts is read); the original reads the key without pause, the simulation once a tick; so a P held at the start, let go and pressed again within one tick is missed, and P must be pressed once more |
+| `DreamForge.Games.StrahdMainLoop.PausedMessage` | Addition | Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel; the original says: Game is paused...Press 'P' to continue |
 | `DreamForge.Games.StrahdMainLoop.QuickLoad` | Placeholder | save_quick_load: not ported |
 | `DreamForge.Games.StrahdMainLoop.QuickSave` | Placeholder | save_quick_save: not ported |
 | `DreamForge.Games.StrahdMainLoop.QuitRequested` | Placeholder | sys_poll_quit in clock_wait_ticks: the quit prompt is not ported; Alt+Q ends the loop |
