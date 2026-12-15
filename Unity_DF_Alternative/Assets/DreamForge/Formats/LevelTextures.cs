@@ -62,14 +62,16 @@ namespace DreamForge.Formats
         public static bool HasSky(LevelHeader h) => h.Format == LevelHeaderFormat.TextureTables ? h.Sky != 0xFF : h.CeilingTile == -1;
 
         /// <summary>
-        /// S: the table of a face's base wall. Faces towards x - 1 and x + 1 (0, 2) use table 2, faces towards
-        /// y - 1 and y + 1 (1, 3) table 0 (revenloft-re src/engine/view/raycast.c:90, 112).
+        /// S: the table of a face's base wall. Faces towards x - 1 and x + 1 (0, 2) use table 0, faces towards
+        /// y - 1 and y + 1 (1, 3) table 2. The caster's x loop steps the ray row by row, so it meets the faces towards
+        /// y -/+ 1 and takes table 2 (hit_x); the y loop steps column by column, meets the faces towards x -/+ 1 and
+        /// takes table 0 (hit_y) (revenloft-re src/engine/view/raycast.c:90, 112, 143-145, 217-221, 254-258; Simulation RayCast).
         /// </summary>
-        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_x, hit_y")]
-        public static int BaseTable(int face) => face == 0 || face == 2 ? 2 : 0;
+        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_x, hit_y, cast_rays")]
+        public static int BaseTable(int face) => face == 0 || face == 2 ? 0 : 2;
 
-        /// <summary>S: the table of a face's upper band, 3 for faces towards x -/+ 1 and 1 for faces towards y -/+ 1.</summary>
-        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_x, hit_y")]
+        /// <summary>S: the table of a face's upper band, 1 for faces towards x -/+ 1 and 3 for faces towards y -/+ 1.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_x, hit_y, cast_rays")]
         public static int BandTable(int face) => BaseTable(face) + 1;
 
         /// <summary>
@@ -133,11 +135,11 @@ namespace DreamForge.Formats
         bool IsShape(ResEntry e) => layout.IsShape(e);
 
         /// <summary>
-        /// S: door leaves take the tables of the faces towards y -/+ 1 (0 for the leaf, 1 for its band) whichever way
+        /// S: door leaves take the tables of the faces towards x -/+ 1 (0 for the leaf, 1 for its band) whichever way
         /// they stand (revenloft-re src/engine/view/raycast.c, hit_door).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_door")]
-        public const int LeafFace = 1;
+        public const int LeafFace = 0;
 
         /// <summary>What one half-row of a face of a wall type shows.</summary>
         public FaceTexture Resolve(int wallType, int face, int row, int half) => Resolve(wallType, face, row, half, 0);

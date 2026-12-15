@@ -47,6 +47,17 @@ namespace DreamForge.Simulation
         /// <summary>The messages of step mode on and off (g_msg_stepping_on, g_msg_stepping_off).</summary>
         public string SteppingOn = "", SteppingOff = "";
 
+        /// <summary>
+        /// Whether (row, col) of switch texture <paramref name="texture"/> is in its area: the first entry whose texture is
+        /// <paramref name="texture"/> or one less decides; false for a texture that is no switch (the end of the table, B139).
+        /// </summary>
+        public bool InSwitchArea(int texture, int row, int col)
+        {
+            foreach (var e in SwitchHits)
+                if (texture == e.Texture || texture == e.Texture + 1) return e.Contains(row, col);
+            return false;
+        }
+
         public int SwitchSound(int wallType) => Find(SwitchSounds, wallType, SwitchSoundDefault);
 
         public int DoorSound(int wallType) => Find(DoorSounds, wallType, DoorSoundDefault);

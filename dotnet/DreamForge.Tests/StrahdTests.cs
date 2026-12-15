@@ -166,7 +166,7 @@ namespace DreamForge.Tests
                 {
                     var r = textures.Resolve(type, face, 0, 0);
                     Count($"base {r.Kind}");
-                    int expected = lv.Header.TextureTables[face == 0 || face == 2 ? 2 : 0][type];
+                    int expected = lv.Header.TextureTables[face == 0 || face == 2 ? 0 : 2][type];
                     if (r.Number != expected) problems.Add($"level {i} type {type} face {face}: number {r.Number}, table says {expected}");
                     if (r.Kind != FaceTextureKind.Wall && r.Kind != FaceTextureKind.Nothing)
                         problems.Add($"level {i} type {type} face {face}: {r.Kind} {r.Problem}");

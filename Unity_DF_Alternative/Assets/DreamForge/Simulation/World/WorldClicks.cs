@@ -31,17 +31,19 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The engine's use key: the nearest floor item in front of the party is taken (<see cref="FloorItems.PickUp"/>);
-        /// else the left button goes down and up in the middle of the view, and the pointer goes back where it was.
+        /// else the left button goes down and up at <see cref="UsePoint"/> (on the switch or lock of the wall in front, else
+        /// the middle of the view), and the pointer goes back where it was.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the engine's use key E: the walker's reach rule first, then a click in the middle of the view; the original uses with the mouse only")]
+        [NotOriginal(NotOriginalKind.Addition, "the engine's use key E: the walker's reach rule first, then a click on the switch or lock area of the wall " +
+                                               "in front, else in the middle of the view; the original uses with the mouse only")]
         public static void Use(GameState g)
         {
             if (FloorItems.PickUp(g) || g.Controls == null) return;
             var s = g.Input;
-            var view = g.Controls.Areas[CaseView].Box;
+            var (useRow, useCol) = UsePoint(g, g.Controls.Areas[CaseView].Box);
             int buttons = s.Buttons, row = s.DriverRow, col = s.DriverCol;
-            Mouse.OnPointer(g, Mouse.ButtonLeft, view.X + view.W / 2, view.Y + view.H / 2);
-            Mouse.OnPointer(g, 0, view.X + view.W / 2, view.Y + view.H / 2);
+            Mouse.OnPointer(g, Mouse.ButtonLeft, useCol, useRow);
+            Mouse.OnPointer(g, 0, useCol, useRow);
             Mouse.OnPointer(g, buttons, col, row);
         }
 
@@ -117,11 +119,8 @@ namespace DreamForge.Simulation
                     yield return Request.Call(Sprites(g, fl, sightKind, sightIndex, taken));
                     if (taken.Value == 0)
                     {
-                        var columns = g.Rays.Columns;
-                        int size = y < columns.Length ? columns[y].Height / 8 : 0;
-                        if (size >= NearWall)
+                        if (WallPointAt(g, x, y, out var p))
                         {
-                            var p = size >= g.View.TileCount ? WallHitFar(g, size, x, y) : RayCast.PickWallPoint(g, size, x, y);
                             var obj = g.Here.Objects.Find(p.CellX, p.CellY);
                             if (obj != null && p.Position >= 0)
                             {
@@ -223,6 +222,60 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
+        /// The wall point a click at screen row <paramref name="row"/>, view column <paramref name="column"/> (counted from
+        /// <see cref="ViewColumn0"/>) uses: false when the wall there is drawn smaller than <see cref="NearWall"/>, else from
+        /// <see cref="WallHitFar"/> for a wall larger than the tiles and <see cref="RayCast.PickWallPoint"/> for the others.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
+        static bool WallPointAt(GameState g, int row, int column, out WallPoint p)
+        {
+            var columns = g.Rays.Columns;
+            int size = column < columns.Length ? columns[column].Height / 8 : 0;
+            if (size < NearWall)
+            {
+                p = default;
+                return false;
+            }
+            p = size >= g.View.TileCount ? WallHitFar(g, size, row, column) : RayCast.PickWallPoint(g, size, row, column);
+            return true;
+        }
+
+        /// <summary>
+        /// Where the use key clicks (screen row, column): when the wall in the middle of the view carries an enabled switch
+        /// or lock, the point of its area (<see cref="ClickTables.InSwitchArea"/>, <see cref="ClickTables.InKeyhole"/>) in
+        /// the view column nearest the middle that shows that wall, topmost row first, as a click there finds it
+        /// (<see cref="WallPointAt"/>); with an item held only rows a click does not drop it on (up to
+        /// <see cref="DropRow"/>). Otherwise, or when no point of the area is in view, the middle of the view.
+        /// </summary>
+        static (int row, int col) UsePoint(GameState g, ScreenBox view)
+        {
+            int midRow = view.Y + view.H / 2, midCol = view.X + view.W / 2;
+            var columns = g.Rays.Columns;
+            int mid = midCol - ViewColumn0;
+            if (g.Clicks == null || columns == null || mid < 0 || mid >= columns.Length || !WallPointAt(g, midRow, mid, out var front))
+                return (midRow, midCol);
+            var obj = g.Here.Objects.Find(front.CellX, front.CellY);
+            if (obj == null || !obj.Enabled || obj.Kind != CellObjects.KindSwitch && obj.Kind != CellObjects.KindLock) return (midRow, midCol);
+            int lastRow = view.Y + view.H - 1;
+            if (g.HeldItem != -1 && lastRow > DropRow) lastRow = DropRow;
+            int first = Math.Max(0, view.X - ViewColumn0), end = Math.Min(columns.Length, view.X + view.W - ViewColumn0);
+            for (int d = 0; d < end - first; d++)
+            for (int side = 0; side < (d == 0 ? 1 : 2); side++)
+            {
+                int c = side == 0 ? mid + d : mid - d;
+                if (c < first || c >= end || columns[c].Cell != columns[mid].Cell) continue;
+                for (int r = view.Y; r <= lastRow; r++)
+                {
+                    if (!WallPointAt(g, r, c, out var p) || p.CellX != front.CellX || p.CellY != front.CellY || p.Position < 0) continue;
+                    bool inArea = obj.Kind == CellObjects.KindSwitch ? g.Clicks.InSwitchArea(p.Texture, p.Row, p.Position)
+                                                                     : g.Clicks.InKeyhole(p.Texture, p.Row, p.Position);
+                    if (inArea) return (r, c + ViewColumn0);
+                }
+            }
+            return (midRow, midCol);
+        }
+
+        /// <summary>
         /// The wall in column <paramref name="column"/> of the last cast drawn larger than the tiles (size
         /// <paramref name="size"/>): its texture, texture column and cell, and the texture row (0 to 127) whose lower edge
         /// lies beyond screen row <paramref name="row"/> on a wall of height 4 x size; -1 when none does.
@@ -268,15 +321,7 @@ namespace DreamForge.Simulation
             hit.Value = 0;
             if (!sw.Enabled) yield break;
             var t = g.Clicks;
-            int k = 0;
-            for (; k < t.SwitchHits.Length; k++)
-            {
-                var e = t.SwitchHits[k];
-                if (texture != e.Texture && texture != e.Texture + 1) continue;
-                if (!e.Contains(row, col)) yield break;
-                break;
-            }
-            if (k == t.SwitchHits.Length) yield break;
+            if (!t.InSwitchArea(texture, row, col)) yield break;
             int sound = t.SwitchSound(WallTypeAt(g, sw.X, sw.Y));
             sw.Flags ^= 0x01;
             g.WallsChanged++;

@@ -228,6 +228,86 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
+        /// The faces towards x -/+ 1 take table 0 and those towards y -/+ 1 table 2, as the original's ray caster meets them
+        /// (LevelTextures.BaseTable): then 172 of the 175 switches show, on a face towards an open cell, a texture of the
+        /// click tables' switch list, and all 43 locks a lock texture. With the tables the other way round it was 18 and
+        /// 23, and level 0x17's switch at (12, 42) showed its wall without the lever. The three others show no listed
+        /// texture on any open face in the original either: level 0x0c (20, 28), level 0x0d (39, 10) and (40, 10).
+        /// </summary>
+        [Test]
+        public void SwitchAndLockFacesShowTheirClickTextures()
+        {
+            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
+            var clicks = Strahd.Clicks;
+            bool IsSwitch(int t) => clicks.SwitchHits.Any(h => t == h.Texture || t == h.Texture + 1);
+            bool IsLock(int t) => clicks.Keyholes.Any(h => h.Texture == t) || clicks.SharedKeyholeTextures.Contains(t);
+            int switches = 0, shown = 0, locks = 0, locksShown = 0;
+            var unshown = new List<string>();
+            foreach (var lv in Levels())
+            {
+                var tex = new LevelTextures(res, lv.Header, null, Strahd.Textures);
+                var objects = new CellObjects(lv);
+                foreach (var r in lv.Records)
+                {
+                    if (r.Kind != CellObjects.KindSwitch && r.Kind != CellObjects.KindLock || lv.At(r.X, r.Y).IsOpen) continue;
+                    bool visible = false;
+                    for (int face = 0; face < 4; face++)
+                    {
+                        var (dx, dy) = DoorLeaves.Towards(face);
+                        if (!InMap(lv, r.X + dx, r.Y + dy) || !lv.At(r.X + dx, r.Y + dy).IsOpen) continue;
+                        var src = DoorLeaves.Face(objects, r.X, r.Y, face);
+                        int n = tex.Resolve(src.WallType, face, 0, 0, src.Offset).Number;
+                        visible |= r.Kind == CellObjects.KindSwitch ? IsSwitch(n) : IsLock(n);
+                    }
+                    if (r.Kind == CellObjects.KindSwitch)
+                    {
+                        switches++;
+                        if (visible) shown++;
+                        else unshown.Add($"{lv.Index:x2} ({r.X}, {r.Y})");
+                    }
+                    else
+                    {
+                        locks++;
+                        if (visible) locksShown++;
+                    }
+                }
+            }
+            Assert.That((switches, shown, locks, locksShown), Is.EqualTo((175, 172, 43, 43)), "switches (all, a listed texture shows), locks (all, shows)");
+            Assert.That(unshown, Is.EqualTo(new[] { "0c (20, 28)", "0d (39, 10)", "0d (40, 10)" }));
+        }
+
+        /// <summary>
+        /// Level 0x17: the switch at (12, 42) (flag 4, trigger list 0) opens the secret door, fixture 0x54 at (11, 43)
+        /// (frame 1). Seen from (11, 42) facing towards x + 1 (angle 270) its lever is at texture rows 26-37, columns
+        /// 28-39 of 0x142, above the middle of the view: a click on it opens the door, and so does the use key, which
+        /// clicks there instead of in the middle of the view (row 132), where the 11.12.2026 test missed.
+        /// </summary>
+        [TestCase(true, TestName = "Level23SwitchOpensTheSecretDoor(use key)")]
+        [TestCase(false, TestName = "Level23SwitchOpensTheSecretDoor(click on the lever)")]
+        public void Level23SwitchOpensTheSecretDoor(bool useKey)
+        {
+            var levels = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
+            var g = GameWorld.Create(Strahd, levels, name => File.ReadAllBytes(GameData.Require(Strahd.Key, name)));
+            DreamForge.Tests.World.TestWorld.RunClicking(g, GameWorld.Start(g, null, 0x17, 11, 42));
+            g.Facing = 270;
+            RayCast.Cast(g);
+            var sw = g.Here.Objects.Find(12, 42);
+            var door = g.Here.Fixtures.Single(f => f.Col >> 16 == 11 && f.Row >> 16 == 43);
+            Assert.That((sw.Kind, sw.Flags & 1, door.StateBits >> 6 & 7), Is.EqualTo((CellObjects.KindSwitch, 0, 0)), "switch in position 0, door shut");
+
+            if (useKey) WorldClicks.Use(g);
+            else
+            {
+                Mouse.OnPointer(g, Mouse.ButtonLeft, 166, 80);   // screen column, row: on the lever
+                Mouse.OnPointer(g, 0, 166, 80);
+            }
+            DreamForge.Tests.World.TestWorld.RunClicking(g, WorldClicks.Dispatch(g));
+
+            Assert.That(sw.Flags & 1, Is.EqualTo(1), "the switch flipped");
+            Assert.That(door.StateBits >> 6 & 7, Is.EqualTo(1), "the secret door shows its open frame");
+        }
+
+        /// <summary>
         /// 99 doors start on a click (door_try_toggle: enabled, not barred, not moving, mode 1 or 2); of the other 225 door records, 224 are the
         /// target of a trigger operation 0-2, which forces them enabled.
         /// </summary>
