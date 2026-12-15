@@ -103,13 +103,12 @@ namespace DreamForge.Simulation
         /// is posted. A plain click on a member who is not gone opens the inventory screen.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "hud_click_member")]
-        [OriginalBugKept("DF-E5", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): an item put into a pack slot keeps " +
-                                  "that slot's old identified bit (the identified flag held on the cursor is dropped, party_set_slot_identified is not called), " +
-                                  "so the item may turn unidentified or identified; the save's identified mask changes accordingly",
-                         "src/game/world/interact.c:432-437")]
-        [OriginalBugKept("DF-E6", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): the double click checks no " +
-                                  "MEMBER_GONE, so an item put away on the portrait of an empty or gone party place goes into that record and is lost to the party",
-                         "src/game/world/interact.c:385-440")]
+        [OriginalBug("DF-E5", "an item put into a pack slot kept that slot's old identified bit (the identified flag held on the cursor was dropped, " +
+                              "party_set_slot_identified was not called), so the item could turn unidentified or identified",
+                     "the pack slot takes the cursor's identified flag, as the quiver and the stones pouch do", "src/game/world/interact.c:432-437")]
+        [OriginalBug("DF-E6", "the double click checked no MEMBER_GONE, so an item put away on the portrait of an empty or gone party place went into that record " +
+                              "and was lost to the party",
+                     "a double click on a gone member's portrait does nothing: the item stays on the cursor", "src/game/world/interact.c:385-440")]
         [NotOriginal(NotOriginalKind.Placeholder, "the spell panels (spellpanel_click with a panel open over the member) come with the spells: no panel is open here")]
         public static IEnumerable<Request> ClickMember(GameState g, int member, int x, int y, int fl)
         {
@@ -118,7 +117,7 @@ namespace DreamForge.Simulation
             if ((fl & DoubleClick) != 0)
             {
                 int held = g.HeldItem;
-                if (held == -1) yield break;
+                if (held == -1 || (who.Status & ItemRules.StatusGone) != 0) yield break;
                 bool needsPackSlot = true;
                 int cls = ClassOf(g, held);
                 if (cls == ItemClass.Arrow)
@@ -143,6 +142,7 @@ namespace DreamForge.Simulation
                         if (who.Items[k] == -1)
                         {
                             who.Items[k] = g.HeldItem;
+                            PartyInventory.SetSlotIdentified(g, member, k, g.HeldFlag);
                             g.SetHeldItem(-1, 0);
                             break;
                         }

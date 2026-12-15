@@ -199,6 +199,30 @@ namespace DreamForge.Tests.Items
             Assert.That((g.HeldItem, g.MessageText), Is.EqualTo((LongSword, "NOT ENOUGH SPACE IN INVENTORY.")));
         }
 
+        /// <summary>DF-E5 fixed: the pack slot takes the cursor's identified flag, not the bit its former item left.</summary>
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void APutAwayItemKeepsItsIdentifiedFlag(int oldBit, int held)
+        {
+            var g = Party();
+            g.Party[0].Identified = oldBit;   // the bit the slot's former item left
+            g.SetHeldItem(LongSword, held);
+            TestWorld.Run(HandUse.ClickMember(g, 0, 300, 10, HandUse.DoubleClick));
+            Assert.That((g.Party[0].Items[0], PartyInventory.SlotIdentified(g, 0, 0)), Is.EqualTo((LongSword, held)));
+        }
+
+        /// <summary>DF-E6 fixed: a double click on a gone member's portrait leaves the item on the cursor.</summary>
+        [Test]
+        public void AGoneMemberTakesNothing()
+        {
+            var g = Party();
+            g.Party[3].Status = ItemRules.StatusGone;
+            for (int k = 0; k < g.Party[3].Items.Length; k++) g.Party[3].Items[k] = -1;
+            g.SetHeldItem(LongSword, 1);
+            TestWorld.Run(HandUse.ClickMember(g, 3, 300, 10, HandUse.DoubleClick));
+            Assert.That((g.HeldItem, g.Party[3].Items[0]), Is.EqualTo((LongSword, -1)));
+        }
+
         /// <summary>party_expire_hand_timers: busy and ready times at or before now end, later ones stay.</summary>
         [Test]
         public void PassedHandTimesEnd()
