@@ -44,6 +44,39 @@ namespace DreamForge.Tests.World
             Assert.That(b.At(2.0 + gap) == (10.0 * Cell + dx, 10.0 * Cell + dy), Is.EqualTo(!glides));
         }
 
+        // As SimulationHost pumps: every Unity frame the ticks passed go to the clock, a scene every 2 ticks
+        // (StrahdMainLoop.FrameTicks) at the party's top speed, the camera placed once a frame.
+        [TestCase(30)]
+        [TestCase(60)]
+        public void AnEvenWalkGlidesEvenlyInEveryFrame(int framesPerSecond)
+        {
+            const int step = 0xAFFF;
+            var b = new SceneInBetween();
+            double rest = 0;
+            long ticks = 0, due = 2;
+            int x = 0;
+            b.Take(x, 0);
+            var places = new System.Collections.Generic.List<double>();
+            for (int frame = 0; frame < 2 * framesPerSecond; frame++)
+            {
+                rest += SceneInBetween.TicksPerSecond / framesPerSecond;
+                int passed = (int)rest;
+                rest -= passed;
+                ticks += passed;
+                b.Pass(passed, rest);
+                if (ticks >= due)
+                {
+                    due = ticks + 2;
+                    x += step;
+                    b.Take(x, 0);
+                }
+                if (frame >= framesPerSecond) places.Add(b.At().X);   // the second second: the walk is under way
+            }
+            double even = step * SceneInBetween.TicksPerSecond / 2 / framesPerSecond;
+            for (int i = 1; i < places.Count; i++)
+                Assert.That(places[i] - places[i - 1], Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing picture, no jolt");
+        }
+
         [Test]
         public void ANewLevelStandsAtOnce()
         {

@@ -136,6 +136,7 @@ namespace DreamForge.World
             int ticks = (int)tickRest;
             tickRest -= ticks;
             if (ticks > MaxTicksPerFrame) ticks = MaxTicksPerFrame;
+            between?.Pass(ticks, tickRest);
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
@@ -166,7 +167,7 @@ namespace DreamForge.World
                     figuresVersion = s.FiguresVersion;
                     between?.Reset();
                 }
-                between?.Take(s.PartyX, s.PartyY, Time.unscaledTimeAsDouble);
+                between?.Take(s.PartyX, s.PartyY);
                 if (s.WallsVersion != wallsVersion) { loader.RebuildWalls(); wallsVersion = s.WallsVersion; }
                 if (s.FiguresVersion != figuresVersion) { loader.RebuildSprites(); figuresVersion = s.FiguresVersion; }
                 sceneVersion = s.Version;
@@ -176,7 +177,7 @@ namespace DreamForge.World
                 int x = s.PartyX, y = s.PartyY;
                 if (between != null)
                 {
-                    var (bx, by) = between.At(Time.unscaledTimeAsDouble);
+                    var (bx, by) = between.At();
                     x = (int)Math.Round(bx);
                     y = (int)Math.Round(by);
                 }
