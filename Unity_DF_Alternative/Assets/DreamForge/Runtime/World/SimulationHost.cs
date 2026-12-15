@@ -48,6 +48,8 @@ namespace DreamForge.World
         readonly List<int> drops = new List<int>();
         /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
         SceneInBetween between;
+        /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
+        int lookSent;
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
@@ -142,6 +144,8 @@ namespace DreamForge.World
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
             var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, useRequested, drops);
             useRequested = false;
+            foreach (var e in events)
+                if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;
             SightIndex = -1;
             var r = runner.Advance(ticks, events);
@@ -157,6 +161,10 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
+            bool clockwise = loader.Profile.AnglesClockwise;
+            float yaw = SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, clockwise);
+            between?.Turned(yaw, (clockwise ? lookSent : -lookSent) / 100.0);   // CameraYaw: yaw = facing, or 360 - facing
+            lookSent = 0;
             if (s.Version != sceneVersion && g.Levels.TryGetValue(s.Level, out var here))
             {
                 if (s.Level != shownLevel)
@@ -180,8 +188,9 @@ namespace DreamForge.World
                     var (bx, by) = between.At();
                     x = (int)Math.Round(bx);
                     y = (int)Math.Round(by);
+                    yaw = (float)(((yaw - between.YawBehind()) % 360 + 360) % 360);
                 }
-                loader.PlaceParty(x, y, SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, loader.Profile.AnglesClockwise));
+                loader.PlaceParty(x, y, yaw);
             }
             screens.PaletteSet = g.PaletteSet;
             while (g.Events.TryTake(out var e)) Take(e);

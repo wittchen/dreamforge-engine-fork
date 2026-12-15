@@ -77,6 +77,60 @@ namespace DreamForge.Tests.World
                 Assert.That(places[i] - places[i - 1], Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing picture, no jolt");
         }
 
+        // As SimulationHost pumps and turns: the keys' turn, 10 degrees a scene, from 260 (over 0 in the second second, the one
+        // looked at); the camera's yaw is the state's yaw less what the camera still lags behind.
+        [TestCase(30)]
+        [TestCase(60)]
+        public void AnEvenTurnGlidesEvenlyTheShorterWayOverNorth(int framesPerSecond)
+        {
+            var b = new SceneInBetween();
+            double rest = 0, yaw = 260;
+            long ticks = 0, due = 2;
+            b.Turned(yaw, 0);
+            b.Take(0, 0);
+            var shown = new System.Collections.Generic.List<double>();
+            for (int frame = 0; frame < 2 * framesPerSecond; frame++)
+            {
+                rest += SceneInBetween.TicksPerSecond / framesPerSecond;
+                int passed = (int)rest;
+                rest -= passed;
+                ticks += passed;
+                b.Pass(passed, rest);
+                bool scene = ticks >= due;
+                if (scene)
+                {
+                    due = ticks + 2;
+                    yaw = (yaw + 10) % 360;
+                }
+                b.Turned(yaw, 0);
+                if (scene) b.Take(0, 0);
+                if (frame >= framesPerSecond) shown.Add(yaw - b.YawBehind());
+            }
+            double even = 10 * SceneInBetween.TicksPerSecond / 2 / framesPerSecond;
+            for (int i = 1; i < shown.Count; i++)
+            {
+                double turned = ((shown[i] - shown[i - 1]) % 360 + 540) % 360 - 180;
+                Assert.That(turned, Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing view, no jolt, never the long way round");
+            }
+        }
+
+        [Test]
+        public void MouseLookTurnsAtOnceAndASharpTurnStandsAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.Turned(0, 0);
+            b.Take(0, 0, 0.0);
+            b.Turned(10, 0);                 // the game turned 10 degrees
+            b.Take(0, 0, 0.11);
+            b.Turned(10, 0);
+            Assert.That(b.YawBehind(0.11), Is.EqualTo(10).Within(1e-9), "the game's turn starts to glide");
+            b.Turned(40, 30);                // mouse look turned 30 more this frame
+            Assert.That(b.YawBehind(0.165), Is.EqualTo(5).Within(1e-9), "half way through the game's turn; the mouse's 30 not held back");
+            b.Turned(220, 0);                // a turn about
+            b.Take(0, 0, 0.22);
+            Assert.That(b.YawBehind(0.22), Is.EqualTo(0).Within(1e-9), "a turn about stands at once");
+        }
+
         [Test]
         public void ANewLevelStandsAtOnce()
         {
