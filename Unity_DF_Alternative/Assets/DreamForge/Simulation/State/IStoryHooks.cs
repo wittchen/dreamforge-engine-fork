@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Where ported mechanics call a game's own story rules (docs/architecture.md, "Games"). The member names are general;
+// the original function each one stands for is named in its comment. A game that runs on the simulation implements
+// it in DreamForge.Games. Members that can show a picture or wait are sequences (docs/architecture.md, "Control flow").
+using System.Collections.Generic;
+
+namespace DreamForge.Simulation
+{
+    public interface IStoryHooks
+    {
+        /// <summary>
+        /// The party walks into a solid wall of wall type <paramref name="slot"/> (story_mirror_touch, revenloft-re
+        /// src/game/party/move.c:265): <paramref name="result"/> gets 0 when the wall blocks, 1 when the game moved the
+        /// party elsewhere (the move counts as free), 2 when the game handled the touch and put the party back (the move
+        /// ends there, blocked; B109).
+        /// </summary>
+        IEnumerable<Request> TouchWall(int slot, Out<int> result);
+
+        /// <summary>
+        /// The party's box touches fixture <paramref name="fixture"/> of the current level (the special cases of
+        /// move_fixture_blocks, src/game/party/move.c:164): <paramref name="result"/> gets -1 when the general rule holds
+        /// (a solid fixture blocks), 0 when the party passes it, 1 when it blocks, 2 when the game moved the party
+        /// elsewhere. It starts at -1.
+        /// </summary>
+        IEnumerable<Request> FixtureTouched(int fixture, Out<int> result);
+
+        /// <summary>The quest flags entering level <paramref name="level"/> sets, also when it is the current one (level_entry_flags, src/game/level/load.c:311).</summary>
+        void LevelEntryFlags(int level);
+
+        /// <summary>
+        /// Which figures of the level just read or taken back are present, after the game's own rules for the party on
+        /// entering (level_set_monster_presence, src/game/level/load.c:175).
+        /// </summary>
+        IEnumerable<Request> SetPresence();
+
+        /// <summary>
+        /// What arriving in level <paramref name="level"/> from <paramref name="oldLevel"/> starts: the pending story
+        /// event and the game's rules on arriving (level_arrival_events, the story part of level_enter,
+        /// level_arrival_quests, src/game/level/load.c:264-541).
+        /// </summary>
+        IEnumerable<Request> Arrive(int level, int oldLevel);
+
+        /// <summary>
+        /// The party was teleported from level <paramref name="oldLevel"/> to the current one: companions who leave there
+        /// leave (the end of party_teleport, src/game/party/move.c:383).
+        /// </summary>
+        IEnumerable<Request> Teleported(int oldLevel);
+
+        /// <summary>
+        /// The state part of trigger operation 11 with <paramref name="argument"/> (script_trigger_op,
+        /// src/game/script/trigops.c): false when it has none (the rest is <see cref="TriggerStory"/>'s); else it is
+        /// done, and <paramref name="closeObject"/> says whether the cell object of the operation closes.
+        /// </summary>
+        bool StoryState(int argument, out bool closeObject);
+
+        /// <summary>
+        /// The rest of trigger operation 11 with <paramref name="argument"/> (script_run_trigger,
+        /// src/game/script/trigger.c): <paramref name="endsScript"/> gets 1 when the script ends after it (a film).
+        /// </summary>
+        IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript);
+
+        /// <summary>Runs the pending story event (story_event_dispatch, src/game/story/events.c:95).</summary>
+        IEnumerable<Request> DispatchEvent();
+
+        /// <summary>
+        /// What the pointer is over in the 3D view: figure (<paramref name="kind"/> 1) or fixture (2) number
+        /// <paramref name="index"/> of the current level. 2 = something to click or talk to, 1 = a hostile figure,
+        /// 0 = nothing (the rules after the hit of view_target_at_cursor, src/game/monster/kinds.c:79).
+        /// </summary>
+        int PointerTarget(int kind, int index);
+
+        /// <summary>
+        /// A click with buttons <paramref name="fl"/> on figure (<paramref name="kind"/> 1) or fixture (2) number
+        /// <paramref name="index"/>: <paramref name="handled"/> gets 1 when the game took the click (the rules after the
+        /// hit of interact_click_sprites for figures and fixtures, src/game/world/interact.c:865).
+        /// </summary>
+        IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled);
+
+        /// <summary>
+        /// Item type <paramref name="type"/> was picked up from the floor with a click: what the game starts with it (the
+        /// end of the floor item case of interact_click_sprites, src/game/world/interact.c:891-895).
+        /// </summary>
+        IEnumerable<Request> ItemPickedUp(int type);
+    }
+}

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Linq;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -14,8 +15,8 @@ namespace DreamForge.Diagnostics
     /// </summary>
     public sealed class LevelMapLogger : MonoBehaviour
     {
-        [Tooltip("Game key in data-path.txt: menzo, strahd or prophet. Only menzo has been tested.")]
-        [SerializeField] string game = "menzo";
+        [Tooltip("Game key in data-path.txt; the scene sets it.")]
+        [SerializeField] string game = "";
 
         [Tooltip("Level number in LEVELS.DAT.")]
         [SerializeField, Min(0), FormerlySerializedAs("level")] int levelNumber = 1;
@@ -45,7 +46,7 @@ namespace DreamForge.Diagnostics
             }
 
             var file = LevelsFile.Open(path);
-            var lv = file.ReadLevel(levelNumber, LevelLayout.ForGame(game));
+            var lv = file.ReadLevel(levelNumber, GameProfile.ForKey(game).Levels);
 
             Debug.Log($"[LEVEL] {path}: {file.Count} levels\n{LevelReport.Format(lv)}");
 

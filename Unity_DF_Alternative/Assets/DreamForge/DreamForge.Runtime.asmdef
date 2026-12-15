@@ -1,7 +1,11 @@
 {
-    "name": "DreamForge.Runtime",
+    "name": "DreamForge.Presentation",
     "rootNamespace": "DreamForge",
     "references": [
+        "DreamForge.Core",
+        "DreamForge.Formats",
+        "DreamForge.Simulation",
+        "DreamForge.Games",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

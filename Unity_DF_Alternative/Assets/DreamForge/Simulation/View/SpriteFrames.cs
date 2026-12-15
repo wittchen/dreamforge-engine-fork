@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The picture a sprite shows, without pixels: view per number of views, picture number per kind, the idle animation
+// and the original's vertical placement (docs/architecture.md, "Simulation", View). Presentation draws what this picks.
+using System;
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>How an NPC spends its world steps when it stands still.</summary>
+    public enum IdleKind { Walks, Ambient, Animated, Still }
+
+    /// <summary>Frame and timer of one NPC's idle animation (both 0 when a level loads).</summary>
+    public struct IdleState
+    {
+        public int Frame, Timer;
+    }
+
+    public static class SpriteFrames
+    {
+        // ---- view ----
+
+        /// <summary>
+        /// The angle (whole degrees, 0-359) a sprite with <paramref name="facing"/> (0-7, 45 degrees each, clockwise
+        /// from y+1) is seen at from a viewer in direction <paramref name="toViewerDegrees"/> (clockwise from y+1,
+        /// measured from the sprite): 0 means the viewer is in front of it.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Inferred, "the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls)")]
+        public static int ViewAngle(int facing, double toViewerDegrees)
+        {
+            double a = (45.0 * facing - toViewerDegrees) % 360.0;
+            if (a < 0) a += 360.0;
+            return Math.Min(359, (int)Math.Floor(a));
+        }
+
+        /// <summary>
+        /// The picture (0 .. <see cref="PicturesPerFrame"/> - 1) a sprite with <paramref name="dirFrames"/> views shows
+        /// at <paramref name="angle"/> degrees: 8 views rounded to 45 degrees, 4 not rounded (90 each), 2 the even or
+        /// odd eighth, 1 always 0, 16 in steps of 22.5 degrees on 8 pictures (two-layer objects mirror the second
+        /// half). Standing sprites only (state 0).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
+        public static int PictureOffset(int angle, int dirFrames, bool twoLayer = false)
+        {
+            if (dirFrames == 16)
+            {
+                int a16 = Wrap(angle + 0x16 - 16 / dirFrames * 0xb);
+                int w = a16 * 10 / 0xe1 % 16;
+                return twoLayer && w >= 8 ? 7 - w % 8 : w % 8;
+            }
+            if (dirFrames == 2)
+                return Wrap(angle + 0x16) / 0x2d % 8 % 2;
+            if (dirFrames < 1 || dirFrames > 8) return 0;   // the original divides by 8 / dirFrames: no such type is drawn
+            int a = Wrap(angle + 0x2c - 8 / dirFrames * 0x16);
+            return a / 0x2d % 8 / (8 / dirFrames);
+        }
+
+        /// <summary>How many pictures one frame of a sprite with <paramref name="dirFrames"/> views has.</summary>
+        public static int PicturesPerFrame(int dirFrames) => dirFrames == 16 ? 8 : Math.Max(1, dirFrames);
+
+        /// <summary>0x168 = 360 degrees: the original's while loops bring the angle into 0-359.</summary>
+        static int Wrap(int a)
+        {
+            a %= 0x168;
+            return a < 0 ? a + 0x168 : a;
+        }
+
+        // ---- picture numbers ----
+
+        /// <summary>
+        /// RES3 entry of a standing NPC (state 0) in animation frame <paramref name="frame"/>, picture
+        /// <paramref name="offset"/>: the type's sequence picks the picture row when it has one. Not for the type the
+        /// original draws with its own layout (Strahd, see SpriteLayout.NpcTypesNotDrawn).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters")]
+        public static int NpcPicture(NpcType type, int npcBase, int frame, int offset)
+        {
+            int row = type.Sequence != null ? type.Sequence[frame] : frame;
+            return npcBase + type.ShapeBase + row * type.Views + offset;
+        }
+
+        /// <summary>RES3 entry of an object (fixture) in <paramref name="frame"/>, picture <paramref name="offset"/>; the upper layer of a two-layer type is 8 on.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_fixtures, view_draw_sprites")]
+        public static int ObjectPicture(ObjectType type, int objectBase, int frame, int offset, bool upperLayer = false) =>
+            objectBase + type.ShapeBase + type.Views * frame + offset + (upperLayer ? 8 : 0);
+
+        /// <summary>RES3 entry of an item lying on the floor (frame 0), picture <paramref name="offset"/>.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_floor_items")]
+        public static int ItemPicture(ItemType type, int itemBase, int offset) => itemBase + type.ShapeBase + offset;
+
+        /// <summary>The type an item spawn lies on the floor as (the game's replaced type becomes its replacement).</summary>
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_place_floor_item")]
+        public static int FloorItemType(int spawnType, SpriteLayout layout) =>
+            layout != null && spawnType == layout.FloorItemReplaced && layout.FloorItemReplaced >= 0 ? layout.FloorItemReplacement : spawnType;
+
+        /// <summary>Object types 2-31 form ten groups of three pieces: group (type - 2) / 3, piece (type - 2) % 3.</summary>
+        const int GroupFirstType = 2, GroupCount = 10, GroupPieces = 3;
+
+        /// <summary>
+        /// For each object of a level (in spawn order): the object whose position its view is measured from, and the
+        /// object whose facing it takes. Pieces 1 and 2 of a group take the position of the group's (last) piece 0 and
+        /// the facing of the group's last loaded piece, so a long piece (a counter, a fence) shows one view from all its
+        /// parts. Every other object uses its own.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_place_fixture")]
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
+        public static void ObjectGroups(IReadOnlyList<int> types, out int[] positionFrom, out int[] facingFrom)
+        {
+            int n = types.Count;
+            positionFrom = new int[n];
+            facingFrom = new int[n];
+            var lastPiece = new int[GroupCount];     // g_view_group_fixture: the last loaded piece of each group
+            var lastFirst = new int[GroupCount];     // the piece 0 whose column g_view_group_dir holds
+            for (int g = 0; g < GroupCount; g++) lastPiece[g] = lastFirst[g] = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (!InGroup(types[i], out int g, out int piece)) continue;
+                lastPiece[g] = i;   // types 0 and 1 register too (group 0, negative piece), as in the original
+                if (piece == 0) lastFirst[g] = i;
+            }
+            for (int i = 0; i < n; i++)
+            {
+                positionFrom[i] = facingFrom[i] = i;
+                if (!InGroup(types[i], out int g, out int piece) || piece <= 0) continue;
+                if (lastFirst[g] >= 0) positionFrom[i] = lastFirst[g];   // no piece 0: the original reads a stale column; own position
+                facingFrom[i] = lastPiece[g];
+            }
+        }
+
+        /// <summary>The original's C division truncates towards zero: types 0 and 1 fall in group 0 with a negative piece.</summary>
+        static bool InGroup(int type, out int group, out int piece)
+        {
+            group = (type - GroupFirstType) / GroupPieces;
+            piece = (type - GroupFirstType) % GroupPieces;
+            return group >= 0 && group < GroupCount;
+        }
+
+        // ---- idle animation ----
+
+        /// <summary>
+        /// The original's main loop waits 2 ticks of the 18.2 Hz timer per frame, and world_step runs once per frame:
+        /// about 110 ms per world step at full speed.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "main loop")]
+        public const double WorldStepSeconds = 2 * 65536.0 / 1193182.0;
+
+        /// <summary>What an NPC does with its world steps while standing (state 0): walk, flutter, animate, or nothing.</summary>
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
+        public static IdleKind Classify(NpcType type) =>
+            type.Moves ? IdleKind.Walks : type.Ambient ? IdleKind.Ambient : type.Frames > 1 ? IdleKind.Animated : IdleKind.Still;
+
+        /// <summary>
+        /// One world step of a standing NPC: the timer counts down; at 0 the frame moves on (types that neither walk nor
+        /// flutter) and the timer is set to the type's wait (x3 when slow). The picture so changes every wait + 1 steps.
+        /// Returns true when the frame changed.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
+        [NotOriginal(NotOriginalKind.Placeholder, "walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn")]
+        public static bool StepIdle(ref IdleState s, NpcType type)
+        {
+            if (s.Timer != 0)
+            {
+                s.Timer = (short)(s.Timer - 1);
+                return false;
+            }
+            int before = s.Frame;
+            if (Classify(type) != IdleKind.Walks && Classify(type) != IdleKind.Ambient && type.Frames != 0)
+                s.Frame = (s.Frame + 1) % type.Frames;
+            s.Timer = type.Wait;
+            if (type.Slow) s.Timer = (short)(s.Timer * 3);
+            return s.Frame != before;
+        }
+
+        /// <summary>One world step of an object: the next of its type's frames, except for the layout's still type.</summary>
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
+        public static int StepObject(int frame, int objectType, ObjectType type, SpriteLayout layout)
+        {
+            if (objectType == layout.StillObjectType || type.Frames <= 0) return frame;   // 0 frames: the original divides by 0
+            return (frame + 1) % type.Frames;
+        }
+
+        // ---- placement ----
+        // A sprite and a wall column of the same apparent size, in rows of the 256-row view window. The tests compare the
+        // two to check SpriteLayout's scale and foot height against the original.
+
+        /// <summary>
+        /// Rows of a sprite drawn at apparent size <paramref name="size"/> (the projected wall height): its 128 picture
+        /// rows land on <paramref name="rows"/> screen rows from <paramref name="top"/>. Not for pictures 0x117-0x13a
+        /// (drawn lower) or with a cut; <paramref name="tileCount"/> is the scaler table's size.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprscale.c", "view_draw_scaled_sprite")]
+        public static void SpriteRowSpan(int size, out int top, out int rows, int tileCount = int.MaxValue)
+        {
+            int t = size >> 3;
+            if (t > tileCount) t = tileCount;
+            int half = t >> 2, rowOffset = half;
+            t -= half >> 1;
+            rows = t << 2;
+            top = rowOffset + ((0x100 - rows) >> 1) + (rows >> 3);
+        }
+
+        /// <summary>Rows of a wall column of projected height <paramref name="height"/>: its 128 texels on <paramref name="rows"/> rows from <paramref name="top"/>.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "draw_run, scale_direct")]
+        public static void WallRowSpan(int height, out int top, out int rows)
+        {
+            rows = (height & 0xfff8) >> 1;
+            top = ((0x100 - rows) >> 1) + (rows >> 3);
+        }
+
+        /// <summary>The cut a two-layer object's upper layer is drawn with, in 1/256 of twice the sprite's rows.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        public const int UpperLayerCut = 0x58;
+
+        /// <summary>How many rows a sprite of <paramref name="rows"/> rows drawn with <paramref name="cut"/> is lifted (rounded).</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprscale.c", "view_draw_scaled_sprite (mul_round8)")]
+        public static int LayerLift(int rows, int cut) => (int)(((long)(rows << 1) * cut + 0x40) >> 8);
+    }
+}

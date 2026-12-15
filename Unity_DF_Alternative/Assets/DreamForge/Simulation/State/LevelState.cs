@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The state of one visited level: its records as read (Formats.Level with the cell records, whose bytes hold door
+// phases and switch positions), the per-column lists of the rules, the doors' motion, and the life records of
+// fixtures and floor items. Kept in memory while the game runs (docs/architecture.md, "Simulation").
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>
+    /// One record of the original's fixture, floor item and missile tables (struct placed_object, revenloft-re
+    /// include/records.h, 0x16 bytes): position 16.16, direction, cell, type, timer, count and the state word.
+    /// </summary>
+    public sealed class PlacedObject
+    {
+        public const int Size = 0x16;
+
+        public int Row, Col, Direction, Cell, Type, Timer, Count, StateBits;
+
+        [PortedFrom("revenloft-re", "include/records.h", "struct placed_object")]
+        public static PlacedObject Parse(byte[] b, int o) => new PlacedObject
+        {
+            Row = System.BitConverter.ToInt32(b, o),
+            Col = System.BitConverter.ToInt32(b, o + 4),
+            Direction = System.BitConverter.ToInt32(b, o + 8),
+            Cell = System.BitConverter.ToUInt16(b, o + 0xC),
+            Type = System.BitConverter.ToUInt16(b, o + 0xE),
+            Timer = System.BitConverter.ToInt16(b, o + 0x10),
+            Count = System.BitConverter.ToInt16(b, o + 0x12),
+            StateBits = System.BitConverter.ToUInt16(b, o + 0x14),
+        };
+
+        /// <summary>A figure's flag word: the int at +8 (struct monster, MONSTER_FLAG_WORD).</summary>
+        public int Flags { get => Direction; set => Direction = value; }
+
+        /// <summary>A figure is not in the level now (bit 1 of byte +0x0b, MONSTER_ABSENT).</summary>
+        public bool Absent
+        {
+            get => (Direction & AbsentBit) != 0;
+            set => Direction = value ? Direction | AbsentBit : Direction & ~AbsentBit;
+        }
+
+        /// <summary>Bit 1 of byte +0x0b of the flag word (MONSTER_ABSENT_0B).</summary>
+        public const int AbsentBit = 0x02000000;
+
+        /// <summary>A figure's hit points: the short at +0x12.</summary>
+        public int Hp { get => Count; set => Count = value; }
+
+        /// <summary>The picture frame, bits 6-8 of the state word at +0x14.</summary>
+        public int Frame
+        {
+            get => (StateBits >> 6) & 7;
+            set => StateBits = (StateBits & ~(7 << 6)) | (value & 7) << 6;
+        }
+
+        /// <summary>A figure's action state, bits 1-2 of the state word: 0 stands, 1 attacks next, 2 recovers, 3 flees.</summary>
+        public int State
+        {
+            get => (StateBits >> 1) & 3;
+            set => StateBits = (StateBits & ~(3 << 1)) | (value & 3) << 1;
+        }
+    }
+
+    public sealed class LevelState
+    {
+        public int Number { get; }
+        /// <summary>The level as read, with its cell records (they hold the doors' phases and the switches' positions).</summary>
+        public Level Data { get; }
+        /// <summary>The rules' per-column lists of the records.</summary>
+        public CellObjects Objects { get; }
+        /// <summary>The doors and their motion.</summary>
+        public LevelDoors Doors { get; }
+        /// <summary>Figures (monsters), fixtures and floor items as life records; level_enter fills them.</summary>
+        public readonly List<PlacedObject> Monsters = new List<PlacedObject>();
+        public readonly List<PlacedObject> Fixtures = new List<PlacedObject>();
+        public readonly List<PlacedObject> FloorItems = new List<PlacedObject>();
+        /// <summary>The fixture of each of the ten fixture groups ((type - 2) / 3), -1 none (g_view_group_fixture).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original keeps one table for all levels (g_view_group_fixture, zero at start) and sets it only when a level is read " +
+                                               "from LEVELS.DAT, so on going back to a level the last read level's entries stand; here each level keeps its own, -1 for none")]
+        public readonly int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+
+        public LevelState(int number, Level data)
+        {
+            Number = number;
+            Data = data;
+            Objects = new CellObjects(data);
+            Doors = new LevelDoors(Objects);
+        }
+
+        /// <summary>Whether cell (<paramref name="x"/>, <paramref name="y"/>) is in sight this frame: map bit 0x40, the ray caster's mark.</summary>
+        public bool InSight(int x, int y) => x >= 0 && y >= 0 && x < Data.Width && y < Data.Height && Data.At(x, y).InView;
+    }
+}

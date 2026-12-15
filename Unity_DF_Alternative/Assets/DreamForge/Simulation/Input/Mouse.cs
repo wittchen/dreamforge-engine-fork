@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The original's mouse: the callback that runs on every mouse event (mouse_on_event: held zones end, the deferred
+// right click, clicks into the ring, the pointer, the menu edge), the pointer kept inside a held zone, the button poll
+// and the motion counters of the captured mouse. revenloft-re src/engine/input/mouse.c, clickq.c, mousesvc.c,
+// src/platform/dos/services.c.
+using DreamForge.Core;
+
+namespace DreamForge.Simulation
+{
+    public static class Mouse
+    {
+        public const int ButtonLeft = 1, ButtonRight = 2;
+        /// <summary>The event mask of the mouse driver's callback: moved, left down, left up, right down, right up.</summary>
+        public const int EventMoved = 1, EventLeftDown = 2, EventLeftUp = 4, EventRightDown = 8, EventRightUp = 16;
+        /// <summary>The flags of a double click in the click ring.</summary>
+        public const int ClickDouble = 8;
+        /// <summary>A right click below this screen row (the party panels) waits for a second one.</summary>
+        public const int DeferBelowRow = 0x113;
+
+        /// <summary>The event mask the mouse driver hands its callback, from the buttons before and now.</summary>
+        [NotOriginal(NotOriginalKind.Inferred, "the mouse driver (INT 33h function 0Ch) computes the mask; here it comes from the button change and the move")]
+        public static int EventMask(int before, int buttons, bool moved)
+        {
+            int mask = moved ? EventMoved : 0;
+            if ((buttons & ButtonLeft) != 0 && (before & ButtonLeft) == 0) mask |= EventLeftDown;
+            if ((buttons & ButtonLeft) == 0 && (before & ButtonLeft) != 0) mask |= EventLeftUp;
+            if ((buttons & ButtonRight) != 0 && (before & ButtonRight) == 0) mask |= EventRightDown;
+            if ((buttons & ButtonRight) == 0 && (before & ButtonRight) != 0) mask |= EventRightUp;
+            return mask;
+        }
+
+        /// <summary>The host's pointer event: the driver's state changes, then the callback runs.</summary>
+        public static void OnPointer(GameState g, int buttons, int col, int row)
+        {
+            var s = g.Input;
+            int mask = EventMask(s.Buttons, buttons, row != s.DriverRow || col != s.DriverCol);
+            s.Buttons = buttons;
+            s.DriverRow = row;
+            s.DriverCol = col;
+            OnEvent(g, mask, buttons, row, col);
+        }
+
+        /// <summary>
+        /// The mouse callback at screen row <paramref name="row"/> (0..399), column <paramref name="col"/> (0..319). With no
+        /// button held the held zones end; a right click below the party panels' top waits for a second one (a double
+        /// click); a click goes into the ring; the pointer follows (kept in a held zone) and the top row asks for the menu.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_on_event")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the SWIFT 3D mouse's position and axes are not read; the pointer's show count is a flag " +
+                                                  "(nested shows and the cursor-busy flag of cursor_hide/cursor_show are not modelled: the pointer always follows)")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation's hit that no click took along is dropped after the event")]
+        public static void OnEvent(GameState g, int eventMask, int buttons, int row, int col)
+        {
+            var s = g.Input;
+            if ((buttons & 3) == 0)
+            {
+                s.MovePanelActive = 0;
+                s.ViewZoneActive = 0;
+                MovePanel.ResetLimits(g);    // g_pointer_game_ops.held_click_ended
+            }
+            if (g.UiScreen == 0 && s.PointerMode == 1 && (eventMask & EventRightDown) != 0 && row > DeferBelowRow)
+            {
+                int rest = eventMask & ~EventRightDown;
+                if (!s.ClickDeferPending)
+                {
+                    s.ClickDeferPending = true;
+                    eventMask = rest;
+                    s.ClickDeferRow = row;
+                    s.ClickDeferCol = col;
+                    s.ClickDeferDeadline = g.Clock.Ticks + (uint)s.DoubleClickSpeed;
+                }
+                else if (g.Clock.Ticks < s.ClickDeferDeadline)
+                {
+                    ClickPush(g, s.ClickDeferRow, s.ClickDeferCol, ClickDouble);
+                    s.ClickDeferPending = false;
+                    eventMask = rest;
+                }
+            }
+            if (s.PointerMode == 1 && (eventMask & (EventLeftDown | EventRightDown)) != 0) ClickPush(g, row, col, buttons);
+            s.SightKind = 0;
+            s.SightIndex = -1;
+            if (s.PointerShown && s.PointerMode == 1)
+            {
+                if (s.PointerRow != row || s.PointerCol != col)
+                {
+                    s.CallbackButtons = buttons;
+                    s.CallbackRow = row;
+                    s.CallbackCol = col;
+                    GetClamped(g, out s.PointerRow, out s.PointerCol, out s.PointerButtons);   // cursor_hide, cursor_show
+                }
+                s.CallbackButtons = buttons;
+                if (s.PointerRow == 0) g.MenuRequest = 1;
+            }
+        }
+
+        /// <summary>
+        /// The pointer's position and buttons of the last event. While the movement panel or a view zone is held the
+        /// position is kept inside it (returns true then); on another screen the held zones end.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_get_clamped")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the original also puts the driver's pointer back (pf_mouse_set_pos); the host's pointer is not, the next event is clamped again")]
+        public static bool GetClamped(GameState g, out int row, out int col, out int buttons)
+        {
+            var s = g.Input;
+            bool clamped = false;
+            if (g.UiScreen == 0)
+            {
+                if (s.MovePanelActive != 0)
+                {
+                    if (s.CallbackRow < MovePanel.PanelRow0) s.CallbackRow = MovePanel.PanelRow0;
+                    else if (s.CallbackRow > MovePanel.PanelRow1) s.CallbackRow = MovePanel.PanelRow1;
+                    if (s.CallbackCol < MovePanel.PanelCol0) s.CallbackCol = MovePanel.PanelCol0;
+                    else if (s.CallbackCol > MovePanel.PanelCol1) s.CallbackCol = MovePanel.PanelCol1;
+                    clamped = true;
+                }
+                if (s.ViewZoneActive != 0)
+                {
+                    int x = s.CallbackRow, y = s.CallbackCol;
+                    if (x < MovePanel.ViewRow0) x = MovePanel.ViewRow0;
+                    else if (x >= MovePanel.ViewRowEnd) x = MovePanel.ViewRowEnd - 1;
+                    if (y < MovePanel.ViewCol0) y = MovePanel.ViewCol0;
+                    else if (y >= MovePanel.ViewColEnd) y = MovePanel.ViewColEnd - 1;
+                    s.CallbackRow = x;
+                    s.CallbackCol = y;
+                    clamped = true;
+                }
+            }
+            else
+            {
+                s.MovePanelActive = 0;
+                s.ViewZoneActive = 0;
+                MovePanel.ResetLimits(g);    // g_pointer_game_ops.held_click_ended
+            }
+            row = s.CallbackRow;
+            col = s.CallbackCol;
+            buttons = s.CallbackButtons;
+            return clamped;
+        }
+
+        /// <summary>The buttons the driver reports now, kept as the pointer's buttons; returns the left and right bits.</summary>
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_poll_buttons")]
+        public static int PollButtons(GameState g)
+        {
+            Keyboard.Drain(g);      // sys_poll_quit
+            g.Input.PointerButtons = g.Input.Buttons;
+            return g.Input.Buttons & 3;
+        }
+
+        /// <summary>The captured mouse's motion since the last read, rows and columns; the counters start again.</summary>
+        [PortedFrom("revenloft-re", "src/engine/input/mousesvc.c", "eng_mouse_get_motion")]
+        public static void GetMotion(GameState g, out int rows, out int cols)
+        {
+            rows = (short)g.Input.MotionRow;
+            cols = (short)g.Input.MotionCol;
+            g.Input.MotionRow = 0;
+            g.Input.MotionCol = 0;
+        }
+
+        /// <summary>Queues a click (x row, y column, flags) while the 3D view, the inventory or the automap is on screen; dropped when the ring is full.</summary>
+        [PortedFrom("revenloft-re", "src/engine/input/clickq.c", "ui_click_push")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation's hit under the press goes into the queued click and is cleared, so a later click never takes it; " +
+                                               "the original finds its sprite when it handles the click")]
+        public static void ClickPush(GameState g, int x, int y, int flags)
+        {
+            var s = g.Input;
+            int kind = s.SightKind, index = s.SightIndex;
+            s.SightKind = 0;
+            s.SightIndex = -1;
+            if (g.UiScreen != ScreenView && g.UiScreen != ScreenInventory && g.UiScreen != ScreenAutomap) return;
+            int next = (s.ClickHead + 1) % InputState.ClickRingSize;
+            if (next == s.ClickTail) return;
+            s.ClickRing[s.ClickHead] = new ClickEvent(x, y, flags, kind, index);
+            s.ClickHead = next;
+        }
+
+        // g_ui_screen values (include/codes.h UI_SCREEN_*).
+        public const int ScreenView = 0, ScreenInventory = 1, ScreenAutomap = 4;
+
+        /// <summary>
+        /// Switches between the pointer and the captured mouse (Space, or a request). Back to the pointer, it stands where it
+        /// was when the mouse was captured; capturing keeps that place. The motion counters start again.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_toggle_capture")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the driver's pointer is not put back (pf_mouse_set_pos): the host's pointer stays where it is and its next event " +
+                                                  "moves the game's pointer there; while the mouse is captured the presentation locks and hides its pointer (SimulationHost.Captured)")]
+        public static void ToggleCapture(GameState g)
+        {
+            var s = g.Input;
+            s.PointerMode ^= 1;
+            if (s.PointerMode == 1)
+            {
+                s.PointerRow = s.SavedRow;
+                s.PointerCol = s.SavedCol;
+            }
+            else
+            {
+                s.SavedRow = s.PointerRow;
+                s.SavedCol = s.PointerCol;
+            }
+            GetMotion(g, out _, out _);
+        }
+
+        /// <summary>
+        /// Takes mouse look's turn over in whole degrees: the facing grows by the whole degrees of the pending hundredths,
+        /// the rest waits for the next frame.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "mouse look turns the picture at once; the rules take the facing over in the next frame in whole degrees")]
+        public static void TakeTurn(GameState g)
+        {
+            int degrees = g.Input.TurnHundredths / 100;
+            if (degrees == 0) return;
+            g.Input.TurnHundredths -= degrees * 100;
+            g.Facing = ((g.Facing + degrees) % 360 + 360) % 360;
+        }
+    }
+}

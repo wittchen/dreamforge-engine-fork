@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The switch "in-between frames": where the camera stands between two scenes (Runtime/World/SceneInBetween.cs).
+using DreamForge.World;
+using NUnit.Framework;
+
+namespace DreamForge.Tests.World
+{
+    public class SceneInBetweenTests
+    {
+        const int Cell = 1 << 16;
+
+        [Test]
+        public void TheCameraGlidesBetweenTwoScenesAsLongAsTheSceneBeforeTook()
+        {
+            var b = new SceneInBetween();
+            b.Take(10 * Cell, 4 * Cell, 1.0);
+            Assert.That(b.At(1.05), Is.EqualTo((10.0 * Cell, 4.0 * Cell)), "the first scene stands at once");
+            b.Take(11 * Cell, 4 * Cell, 1.1);
+            Assert.That(b.At(1.1), Is.EqualTo((10.0 * Cell, 4.0 * Cell)), "it starts where the camera stood");
+            Assert.That(b.At(1.15).X, Is.EqualTo(10.5 * Cell).Within(1), "half the time, half the way");
+            Assert.That(b.At(1.3), Is.EqualTo((11.0 * Cell, 4.0 * Cell)), "after the time it stands at the scene");
+        }
+
+        [Test]
+        public void AnEarlySceneStartsFromWhereTheCameraIs()
+        {
+            var b = new SceneInBetween();
+            b.Take(0, 0, 0.0);
+            b.Take(2 * Cell, 0, 0.1);
+            b.Take(2 * Cell, Cell, 0.15);   // halfway through the glide to (2, 0)
+            Assert.That(b.At(0.15).X, Is.EqualTo(1.0 * Cell).Within(1));
+            Assert.That(b.At(0.2), Is.EqualTo((2.0 * Cell, 1.0 * Cell)), "the new glide takes the 0.05 s the scene before took");
+        }
+
+        [TestCase(3 * Cell, 0, 0.1, false)]
+        [TestCase(0, -3 * Cell, 0.1, false)]
+        [TestCase(Cell, 0, 0.6, false)]
+        [TestCase(Cell, 0, 0.1, true)]
+        public void ATeleportOrALongGapStandsAtOnce(int dx, int dy, double gap, bool glides)
+        {
+            var b = new SceneInBetween();
+            b.Take(10 * Cell, 10 * Cell, 2.0);
+            b.Take(10 * Cell + dx, 10 * Cell + dy, 2.0 + gap);
+            Assert.That(b.At(2.0 + gap) == (10.0 * Cell + dx, 10.0 * Cell + dy), Is.EqualTo(!glides));
+        }
+
+        // As SimulationHost pumps: every Unity frame the ticks passed go to the clock, a scene every 2 ticks
+        // (StrahdMainLoop.FrameTicks) at the party's top speed, the camera placed once a frame.
+        [TestCase(30)]
+        [TestCase(60)]
+        public void AnEvenWalkGlidesEvenlyInEveryFrame(int framesPerSecond)
+        {
+            const int step = 0xAFFF;
+            var b = new SceneInBetween();
+            double rest = 0;
+            long ticks = 0, due = 2;
+            int x = 0;
+            b.Take(x, 0);
+            var places = new System.Collections.Generic.List<double>();
+            for (int frame = 0; frame < 2 * framesPerSecond; frame++)
+            {
+                rest += SceneInBetween.TicksPerSecond / framesPerSecond;
+                int passed = (int)rest;
+                rest -= passed;
+                ticks += passed;
+                b.Pass(passed, rest);
+                if (ticks >= due)
+                {
+                    due = ticks + 2;
+                    x += step;
+                    b.Take(x, 0);
+                }
+                if (frame >= framesPerSecond) places.Add(b.At().X);   // the second second: the walk is under way
+            }
+            double even = step * SceneInBetween.TicksPerSecond / 2 / framesPerSecond;
+            for (int i = 1; i < places.Count; i++)
+                Assert.That(places[i] - places[i - 1], Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing picture, no jolt");
+        }
+
+        // As SimulationHost pumps and turns: the keys' turn, 10 degrees a scene, from 260 (over 0 in the second second, the one
+        // looked at); the camera's yaw is the state's yaw less what the camera still lags behind.
+        [TestCase(30)]
+        [TestCase(60)]
+        public void AnEvenTurnGlidesEvenlyTheShorterWayOverNorth(int framesPerSecond)
+        {
+            var b = new SceneInBetween();
+            double rest = 0, yaw = 260;
+            long ticks = 0, due = 2;
+            b.Turned(yaw, 0);
+            b.Take(0, 0);
+            var shown = new System.Collections.Generic.List<double>();
+            for (int frame = 0; frame < 2 * framesPerSecond; frame++)
+            {
+                rest += SceneInBetween.TicksPerSecond / framesPerSecond;
+                int passed = (int)rest;
+                rest -= passed;
+                ticks += passed;
+                b.Pass(passed, rest);
+                bool scene = ticks >= due;
+                if (scene)
+                {
+                    due = ticks + 2;
+                    yaw = (yaw + 10) % 360;
+                }
+                b.Turned(yaw, 0);
+                if (scene) b.Take(0, 0);
+                if (frame >= framesPerSecond) shown.Add(yaw - b.YawBehind());
+            }
+            double even = 10 * SceneInBetween.TicksPerSecond / 2 / framesPerSecond;
+            for (int i = 1; i < shown.Count; i++)
+            {
+                double turned = ((shown[i] - shown[i - 1]) % 360 + 540) % 360 - 180;
+                Assert.That(turned, Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing view, no jolt, never the long way round");
+            }
+        }
+
+        [Test]
+        public void MouseLookTurnsAtOnceAndASharpTurnStandsAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.Turned(0, 0);
+            b.Take(0, 0, 0.0);
+            b.Turned(10, 0);                 // the game turned 10 degrees
+            b.Take(0, 0, 0.11);
+            b.Turned(10, 0);
+            Assert.That(b.YawBehind(0.11), Is.EqualTo(10).Within(1e-9), "the game's turn starts to glide");
+            b.Turned(40, 30);                // mouse look turned 30 more this frame
+            Assert.That(b.YawBehind(0.165), Is.EqualTo(5).Within(1e-9), "half way through the game's turn; the mouse's 30 not held back");
+            b.Turned(220, 0);                // a turn about
+            b.Take(0, 0, 0.22);
+            Assert.That(b.YawBehind(0.22), Is.EqualTo(0).Within(1e-9), "a turn about stands at once");
+        }
+
+        [Test]
+        public void ANewLevelStandsAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.Take(0, 0, 0.0);
+            b.Reset();
+            b.Take(Cell, 0, 0.1);
+            Assert.That(b.At(0.1), Is.EqualTo((1.0 * Cell, 0.0)));
+        }
+    }
+}

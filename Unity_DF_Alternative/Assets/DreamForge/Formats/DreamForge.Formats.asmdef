@@ -1,0 +1,16 @@
+{
+    "name": "DreamForge.Formats",
+    "rootNamespace": "DreamForge.Formats",
+    "references": [
+        "DreamForge.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

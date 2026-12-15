@@ -1,0 +1,11 @@
+<Project>
+  <!-- Plain .NET builds of the Unity-free assemblies, for tests without Unity.
+       The sources stay in the Unity project; Unity builds them from its .asmdef files. -->
+  <PropertyGroup>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <EngineSrc>$(MSBuildThisFileDirectory)../Unity_DF_Alternative/Assets/DreamForge/</EngineSrc>
+  </PropertyGroup>
+</Project>

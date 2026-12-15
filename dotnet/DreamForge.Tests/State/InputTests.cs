@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The keyboard handler and its readers, the request queue, the clock's tick hook and stack, the movement zones, and
+// the runner on a game state. The cases follow revenloft-re's kbdev, queue and clock1 drivers.
+using DreamForge.Games;
+using DreamForge.Simulation;
+using NUnit.Framework;
+
+namespace DreamForge.Tests.State
+{
+    public class InputTests
+    {
+        [Test]
+        public void KeyEventsGiveTheCurrentKeyHeldKeysAndIntent()
+        {
+            var g = new GameState();
+            string After(int scan)
+            {
+                Keyboard.OnKey(g, scan);
+                int code = Keyboard.Peek(g);
+                return $"{code:x}:{g.Input.HeldCount}:{g.Motion.IntentA},{g.Motion.IntentB}:{g.Input.LastMoveKey:x}";
+            }
+            Assert.That(After(0x1e), Is.EqualTo("41:0:-1,0:0"), "A down");
+            Assert.That(After(0x9e), Is.EqualTo("0:0:-1,0:0"), "A up: the last move key, none");
+            Assert.That(After(0x48), Is.EqualTo("148:1:3,-1:48"), "Up down");
+            Assert.That(After(0x4b), Is.EqualTo("14b:2:2,-1:4b"), "Left down");
+            Assert.That(After(0xcb), Is.EqualTo("148:1:2,-1:48"), "Left up: Up again, the intent stays");
+            Assert.That(After(0xc8), Is.EqualTo("0:0:2,-1:0"), "Up up");
+            Assert.That((After(0x39), g.Input.SpaceFlag), Is.EqualTo(("20:0:2,-1:0", 1)), "Space latches");
+            Assert.That(After(0xb9), Is.EqualTo("0:0:2,-1:0"), "Space up");
+            Assert.That((After(0x19), g.PauseRequested), Is.EqualTo(("50:0:2,-1:0", 1)), "P requests the pause");
+            Assert.That(After(0x01), Is.EqualTo("1b:0:2,-1:0"), "Esc");
+
+            Keyboard.OnKey(g, 0x2a);
+            Keyboard.OnKey(g, 0x1f);
+            Assert.That((Keyboard.Take(g), g.Input.Key, Keyboard.ShiftState(g, 3)), Is.EqualTo((0x53, 0, 1)), "shift S taken");
+            Keyboard.OnKey(g, 0x38);
+            Keyboard.OnKey(g, 0x10);
+            Assert.That((g.Input.Key, g.Input.SystemFlags & Keyboard.SystemQuit), Is.EqualTo((0, 0)), "Alt+Q: requested, not yet applied");
+            Keyboard.Drain(g);
+            Assert.That(g.Input.SystemFlags & Keyboard.SystemQuit, Is.EqualTo(1), "Alt+Q quits");
+        }
+
+        [Test]
+        public void RestoreAndClearTheHeldKeys()
+        {
+            var g = new GameState();
+            Keyboard.OnKey(g, 0x48);
+            Keyboard.OnKey(g, 0x1e);
+            Keyboard.OnKey(g, 0x39);
+            Keyboard.Drain(g);
+            Keyboard.RestoreLast(g);
+            Assert.That((g.Input.Key, g.Input.SpaceFlag), Is.EqualTo((0x48, 0)), "restore: the move key, Space cleared");
+            Keyboard.ClearHeld(g);
+            Assert.That((g.Input.HeldCount, g.Input.LastMoveKey, Keyboard.IsDown(g, 0x48)), Is.EqualTo((0, 0, false)), "cleared");
+        }
+
+        /// <summary>B163: the 13th held key is not stored behind the list; a held key pressed again moves to the end.</summary>
+        [Test]
+        public void TheHeldListKeepsTwelveKeys()
+        {
+            var g = new GameState();
+            for (int k = 0; k < 13; k++) Keyboard.HeldAdd(g, 0x47 + k);
+            Assert.That((g.Input.HeldCount, g.Input.Held[11], g.Input.Key), Is.EqualTo((12, 0x52, 0x53)), "12 held, the 13th is the key");
+            Keyboard.HeldAdd(g, 0x47);
+            Assert.That((g.Input.HeldCount, g.Input.Held[0], g.Input.Held[11]), Is.EqualTo((12, 0x48, 0x47)), "moved to the end");
+        }
+
+        [TestCase(0x48, 3, -1)]
+        [TestCase(0x47, 1, -1)]
+        [TestCase(0x49, 1, 1)]
+        [TestCase(0x4b, 2, -1)]
+        [TestCase(0x4d, 2, 1)]
+        [TestCase(0x50, 0, 1)]
+        [TestCase(0x4c, 9, 9)]
+        [TestCase(0x19, 9, 9)]
+        public void AMoveKeyRequestsItsIntent(int key, int a, int b)
+        {
+            var g = new GameState();
+            g.Motion.IntentA = 9;
+            g.Motion.IntentB = 9;
+            Keyboard.PostMove(g, key);
+            Keyboard.Drain(g);
+            Assert.That((g.Motion.IntentA, g.Motion.IntentB), Is.EqualTo((a, b)));
+        }
+
+        [Test]
+        public void TheQueueKeepsTheLastMoveAndTheOtherBits()
+        {
+            var g = new GameState();
+            g.Input.SystemFlags = 0x84;
+            Keyboard.PostMove(g, 0x48);
+            Keyboard.PostMove(g, 0x50);
+            Keyboard.OnKey(g, 0x39);
+            Keyboard.OnKey(g, 0x38);
+            Keyboard.OnKey(g, 0x10);
+            Keyboard.Drain(g);
+            Assert.That((g.Motion.IntentA, g.Motion.IntentB, g.Input.SystemFlags, g.Input.SpaceFlag), Is.EqualTo((0, 1, 0x85, 1)));
+        }
+
+        [Test]
+        public void TheTickHookPushesTheDeferredClickAndCountsTheClock()
+        {
+            var g = new GameState();
+            g.Input.ClickDeferPending = true;
+            g.Input.ClickDeferDeadline = 100;
+            g.Input.ClickDeferRow = 77;
+            g.Input.ClickDeferCol = 88;
+            g.Clock.Ticks = 99;
+            Ticks.Tick(g);
+            Assert.That(g.Input.ClickHead, Is.EqualTo(0), "at the deadline: not yet");
+            Ticks.Tick(g);
+            var c = g.Input.ClickRing[0];
+            Assert.That((g.Input.ClickHead, c.X, c.Y, c.Flags, g.Input.ClickDeferPending), Is.EqualTo((1, 77, 88, 2, false)), "after it: a right click");
+
+            g.Input.ClickDeferPending = true;
+            g.Input.ClickDeferDeadline = 0xFFFFFFF0;
+            Ticks.Tick(g);
+            Assert.That(g.Input.ClickDeferPending, Is.True, "compared unsigned");
+
+            g.Clock.GameClock = int.MaxValue;
+            Ticks.Tick(g);
+            Assert.That(g.Clock.GameClock, Is.EqualTo(int.MinValue), "the game clock wraps");
+            g.Clock.Running = 0;
+            Ticks.Tick(g);
+            Assert.That(g.Clock.GameClock, Is.EqualTo(int.MinValue), "stopped");
+        }
+
+        [Test]
+        public void TheClockStackKeepsFourteenBytes()
+        {
+            var g = new GameState();
+            for (int v = 0; v < 16; v++) Ticks.Push(g, v);
+            Assert.That((g.Clock.Depth, g.Clock.Running, g.Clock.Stack[13]), Is.EqualTo((14, 13, 12)), "full at 14");
+            g = new GameState();
+            g.Clock.Running = 254;
+            Ticks.Push(g, 0);
+            Ticks.Pop(g);
+            Assert.That(g.Clock.Running, Is.EqualTo(254), "a byte, widened unsigned");
+        }
+
+        [TestCase(292, 149, 1, 3, -1)]
+        [TestCase(309, 126, 1, 1, -1)]
+        [TestCase(389, 171, 1, 0, 1)]
+        [TestCase(300, 127, 1, -1, 0)]
+        public void ThePanelSetsTheIntent(int row, int col, int active, int a, int b)
+        {
+            var g = new GameState { Controls = StrahdsPossession.Profile.Screen.Controls };
+            g.Motion.IntentA = -1;
+            MovePanel.ClickMove(g, row, col);
+            Assert.That((g.Input.MovePanelActive, g.Motion.IntentA, g.Motion.IntentB), Is.EqualTo((active, a, b)));
+        }
+
+        [TestCase(4, 17, 3, 4, -1, 86, 101, 0xa0)]
+        [TestCase(88, 116, 3, 4, -1, 2, 2, 0xa0)]
+        [TestCase(4, 117, 4, 0, -1, 86, 0x50, 0xa0)]
+        [TestCase(88, 17, 3, 4, -1, 2, 101, 0xa0)]
+        [TestCase(175, 117, 9, 0, 1, 1, 0x50, 0xa0)]
+        [TestCase(175, 203, 10, 2, 1, 0xa0, 0x50, 1)]
+        public void AViewZoneSetsTheIntentAndLimits(int row, int col, int active, int a, int b, int lim0, int lim1, int lim2)
+        {
+            var g = new GameState { Controls = StrahdsPossession.Profile.Screen.Controls };
+            MovePanel.BeginViewClick(g);
+            MovePanel.ClickMove(g, row, col);
+            var l = g.Motion.Limit;
+            Assert.That((g.Input.ViewZoneActive, g.Motion.IntentA, g.Motion.IntentB, (int)l[0], (int)l[1], (int)l[2]),
+                        Is.EqualTo((active, a, b, lim0, lim1, lim2)));
+        }
+
+        [Test]
+        public void ARightClickBelowThePanelsWaitsForASecond()
+        {
+            var g = new GameState();
+            g.Clock.Ticks = 10;
+            Mouse.OnPointer(g, 2, 100, 300);
+            Assert.That((g.Input.ClickDeferPending, g.Input.ClickHead), Is.EqualTo((true, 0)), "deferred");
+            Mouse.OnPointer(g, 0, 100, 300);
+            g.Clock.Ticks = 15;
+            Mouse.OnPointer(g, 2, 100, 300);
+            var c = g.Input.ClickRing[0];
+            Assert.That((g.Input.ClickHead, c.X, c.Y, c.Flags, g.Input.ClickDeferPending), Is.EqualTo((1, 300, 100, 8, false)), "a double click");
+            Mouse.OnPointer(g, 1, 50, 0);
+            Assert.That((g.Input.ClickHead, g.MenuRequest, g.Input.PointerRow, g.Input.PointerCol), Is.EqualTo((2, 1, 0, 50)), "a left click at the top");
+        }
+
+        [Test]
+        public void TheRunnerOnTheStateWaitsAsTheOriginal()
+        {
+            var g = new GameState();
+            var got = new[] { new Out<int>(), new Out<int>(), new Out<int>(), new Out<int>() };
+            var runner = new SequenceRunner(Waits(got), g);
+            Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.WaitInput), "waits for a key");
+            runner.Advance(3, new[] { InputEvent.KeyDown(0x1c), InputEvent.KeyUp(0x1c) });
+            Assert.That((got[0].Value, g.Clock.Ticks), Is.EqualTo((0x0d, 3u)), "Enter's code");
+
+            runner.Advance(0, new[] { InputEvent.Pointer(1, 10, 10), InputEvent.KeyDown(0x1e) });
+            Assert.That(got[1].Value, Is.EqualTo(0), "the button is held; the key waits");
+            g.Clock.FrameMark = 2;
+            var r = runner.Advance(0, new[] { InputEvent.Pointer(0, 10, 10) });
+            Assert.That(got[1].Value, Is.EqualTo(0x1f9), "0x1f8 + the left button after the release");
+            Assert.That(got[2].Value, Is.EqualTo(0x41), "the pending key ends the next wait at once");
+            Assert.That(got[3].Value, Is.EqualTo(SequenceRunner.ReturnAtOnceResult), "B096: return at once");
+            Assert.That(r.Kind, Is.EqualTo(RequestKind.Frame), "the frame waits");
+            Assert.That((runner.Advance(1, null).Kind, g.Clock.FrameMark), Is.EqualTo((RequestKind.Frame, 0u)), "the waits before cleared the mark");
+            Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Done), "two ticks from the frame's start");
+        }
+
+        /// <summary>Without a game state the runner ignores flag 4, as before (the original's B096 behaviour).</summary>
+        [Test]
+        public void TheRunnerWithoutStateIgnoresReturnAtOnce()
+        {
+            var got = new Out<int> { Value = -1 };
+            var runner = new SequenceRunner(new[] { Request.WaitInput(InputMask.ReturnAtOnce, 5, got) });
+            runner.Advance(0, null);
+            Assert.That(runner.Advance(4, null).Kind, Is.EqualTo(RequestKind.WaitInput), "still waiting");
+            Assert.That((runner.Advance(1, null).Kind, got.Value), Is.EqualTo((RequestKind.Done, 0)), "timed out");
+        }
+
+        /// <summary>Alt+Q during the frame wait is applied in the wait (sys_poll_quit drains), so the loop ends after this frame.</summary>
+        [Test]
+        public void QuitDuringTheFrameWaitEndsTheLoop()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
+            runner.Advance(0, null);
+            var r = runner.Advance(0, new[] { InputEvent.KeyDown(0x38), InputEvent.KeyDown(0x10) });
+            Assert.That((g.Input.SystemFlags & Keyboard.SystemQuit, r.Kind), Is.EqualTo((1, RequestKind.Frame)), "applied in the wait");
+            Assert.That(runner.Advance(2, null).Kind, Is.EqualTo(RequestKind.Done), "the loop ends at the frame's end");
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> Waits(Out<int>[] got)
+        {
+            yield return Request.WaitInput(InputMask.Key, 100, got[0]);
+            yield return Request.WaitInput(InputMask.Mouse, 100, got[1]);
+            yield return Request.WaitInput(InputMask.Key, 100, got[2]);
+            yield return Request.WaitInput(InputMask.ReturnAtOnce, 100, got[3]);
+            yield return Request.Frame(2);
+        }
+    }
+}

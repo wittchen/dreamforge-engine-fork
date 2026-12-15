@@ -2,10 +2,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
 using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
 {
@@ -101,12 +104,9 @@ namespace DreamForge.World
         {
             loader = GetComponent<LevelLoader>();
             party = GetComponent<PartyPanel>();
-            EquipRules.EnforceClassRules = enforceClassRules;
         }
 
-        void OnValidate() => EquipRules.EnforceClassRules = enforceClassRules;
-
-        public bool EnforceClassRules { get => enforceClassRules; set { enforceClassRules = value; EquipRules.EnforceClassRules = value; } }
+        public bool EnforceClassRules { get => enforceClassRules; set => enforceClassRules = value; }
 
         void Start() => Load();
 
@@ -427,11 +427,11 @@ namespace DreamForge.World
             var t = items?[item];
             int target = slot >= 0 && slot < Character.BackpackSlots ? slot : Target(t, slot, c);
             if (from.Character == col && from.Slot == target) return new DropResult { Slot = target };
-            string why = EquipRules.Refusal(c, t, target);
+            string why = EquipRules.Refusal(c, t, target, enforceClassRules);
             int there = c.Items[target];
             if (why == null && there >= 0)
             {
-                string back = EquipRules.Refusal(owner, items?[there], from.Slot);
+                string back = EquipRules.Refusal(owner, items?[there], from.Slot, enforceClassRules);
                 if (back != null) why = $"{items?.Name(there)} can't take its place: {back}";
             }
             if (why != null)

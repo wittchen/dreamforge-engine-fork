@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// settings.json, the engine's settings file (docs/architecture.md, "Settings and data"), without Unity, so
+// dotnet/DreamForge.Tests can run it. The game list writes it; a game reads it when its scene starts.
+using System;
+using System.IO;
+using DreamForge.Core;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace DreamForge.Settings
+{
+    /// <summary>Mouse look, a switch of the presentation (docs/architecture.md, "Switches").</summary>
+    public enum MouseLook
+    {
+        /// <summary>As the original: the game's cursor is free; turning is done with keys, the movement panel and the view's zones.</summary>
+        Original,
+        /// <summary>
+        /// The pointer is locked: the mouse turns the party and shifts the picture up and down, and the clicks of the
+        /// original act at the centre of the 3D view.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "mouse look: the original turns only with keys, the movement panel and the view's zones")]
+        Look,
+    }
+
+    /// <summary>The presentation's section of settings.json.</summary>
+    public sealed class PresentationSettings
+    {
+        /// <summary>Degrees per pixel of mouse movement (the engine's value before the settings file).</summary>
+        public const double DefaultLookSensitivity = 0.12;
+
+        /// <summary>What a game starts with; M switches it for the running game only.</summary>
+        public MouseLook MouseLook = MouseLook.Original;
+        /// <summary>Degrees the view turns or tilts per pixel of mouse movement in <see cref="Settings.MouseLook.Look"/>.</summary>
+        public double LookSensitivity = DefaultLookSensitivity;
+        /// <summary>With the simulation the camera glides between two scenes (World.SceneInBetween); off as in the original.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "in-between frames: the original shows the party's place only at its scenes")]
+        public bool InBetweenFrames;
+    }
+
+    /// <summary>
+    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false } }</c>. A missing or
+    /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
+    /// behaviour. Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
+    /// be read is never written over (<see cref="Problem"/>).
+    /// </summary>
+    public sealed class EngineSettings
+    {
+        /// <summary>The file's name; Unity keeps it in persistentDataPath, next to data-path.txt.</summary>
+        public const string FileName = "settings.json";
+
+        const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity",
+                     InBetweenKey = "inBetweenFrames";
+
+        public readonly PresentationSettings Presentation = new PresentationSettings();
+
+        /// <summary>The file as read, so that saving keeps what this engine doesn't know.</summary>
+        JObject file = new JObject();
+
+        /// <summary>
+        /// Why the file couldn't be read (broken JSON, no object, no access), or null. Then the defaults hold and
+        /// <see cref="Save"/> refuses: writing would lose what the player wrote into it.
+        /// </summary>
+        public string Problem { get; private set; }
+
+        /// <summary>Reads <paramref name="path"/>; every value that can't be used is reported to <paramref name="log"/> and left at its default.</summary>
+        public static EngineSettings Load(string path, Action<string> log)
+        {
+            var settings = new EngineSettings();
+            if (!File.Exists(path))
+            {
+                log?.Invoke($"no {FileName} at {path}: defaults");
+                return settings;
+            }
+            try
+            {
+                settings.file = JObject.Parse(File.ReadAllText(path));
+            }
+            catch (Exception e)   // anything: the list and the game start with the defaults rather than not at all
+            {
+                log?.Invoke($"{path} can't be read, defaults: {e.GetType().Name}: {e.Message}");
+                return new EngineSettings { Problem = $"{FileName} can't be read ({e.Message}); fix or remove it and start again" };
+            }
+            if (!(settings.file[PresentationKey] is JObject section)) return settings;
+
+            var look = section[MouseLookKey];
+            if (look != null)
+            {
+                if (TryName(look, out MouseLook value)) settings.Presentation.MouseLook = value;
+                else log?.Invoke($"{FileName}: {PresentationKey}.{MouseLookKey} '{look}' is unknown, {MouseLook.Original} instead");
+            }
+            var sensitivity = section[SensitivityKey];
+            if (sensitivity != null)
+            {
+                bool number = sensitivity.Type == JTokenType.Float || sensitivity.Type == JTokenType.Integer;
+                double d = number ? (double)sensitivity : double.NaN;
+                if (d > 0 && !double.IsInfinity(d)) settings.Presentation.LookSensitivity = d;
+                else log?.Invoke($"{FileName}: {PresentationKey}.{SensitivityKey} '{sensitivity}' is no positive number, " +
+                                 $"{PresentationSettings.DefaultLookSensitivity} instead");
+            }
+            var inBetween = section[InBetweenKey];
+            if (inBetween != null)
+            {
+                if (inBetween.Type == JTokenType.Boolean) settings.Presentation.InBetweenFrames = (bool)inBetween;
+                else log?.Invoke($"{FileName}: {PresentationKey}.{InBetweenKey} '{inBetween}' is no true or false, false instead");
+            }
+            return settings;
+        }
+
+        /// <summary>One of the enum's names, in any case; numbers and other names don't count.</summary>
+        static bool TryName<T>(JToken token, out T value) where T : struct, Enum
+        {
+            value = default;
+            if (token.Type != JTokenType.String) return false;
+            string text = (string)token;
+            foreach (string name in Enum.GetNames(typeof(T)))
+                if (string.Equals(name, text, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = (T)Enum.Parse(typeof(T), name);
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>
+        /// Writes the settings to <paramref name="path"/>, with everything else the file held when it was read. Throws,
+        /// without writing, when the file couldn't be read (<see cref="Problem"/>).
+        /// </summary>
+        public void Save(string path)
+        {
+            if (Problem != null) throw new InvalidOperationException(Problem + "; it is not written over");
+            if (!(file[PresentationKey] is JObject section))
+            {
+                section = new JObject();
+                file[PresentationKey] = section;
+            }
+            section[MouseLookKey] = Presentation.MouseLook.ToString();
+            section[SensitivityKey] = Presentation.LookSensitivity;
+            section[InBetweenKey] = Presentation.InBetweenFrames;
+            string folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+            File.WriteAllText(path, file.ToString(Formatting.Indented) + "\n");
+        }
+    }
+}

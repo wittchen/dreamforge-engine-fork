@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using DreamForge.Formats;
 using UnityEngine;
+using DreamForge.Simulation;
 
 namespace DreamForge.World
 {
@@ -23,32 +24,23 @@ namespace DreamForge.World
                           SetFlag = 8, ClearFlag = 9, ToggleFlag = 10, Cutscene = 11, Event = 12, SpawnNpc = 13;
     }
 
-    /// <summary>Where an exit sends the player (docs/formats/levels.md: bytes 0x06, 0x07, 0x08).</summary>
+    /// <summary>
+    /// Where an exit sends the player (docs/formats/levels.md: bytes 0x06, 0x07, then the row and turn where the level
+    /// layout's ExitTarget says: M the overlay word 0x08, S bytes 0x08 and 0x09).
+    /// </summary>
     public struct ExitTarget
     {
         public int Level;
         public Vector2Int Cell;
-        /// <summary>Turn in steps of 45 degrees (high byte of 0x08).</summary>
+        /// <summary>Turn in steps of 45 degrees.</summary>
         public int Turn;
         public CellRecord Record;
 
-        public static ExitTarget From(CellRecord r) => new ExitTarget
+        public static ExitTarget From(CellRecord r, ExitTargetFields fields = ExitTargetFields.Overlay)
         {
-            Level = r.Arg6,
-            Cell = new Vector2Int(r.Arg7, r.Overlay & 0xFF),
-            Turn = (r.Overlay >> 8) & 0xFF,
-            Record = r,
-        };
-    }
-
-    /// <summary>What the player carries; kept across levels. Item numbers are OBJECTS.DAT indices.</summary>
-    public sealed class Inventory
-    {
-        readonly List<int> items = new List<int>();
-        public IReadOnlyList<int> Items => items;
-        public void Add(int item) => items.Add(item);
-        public bool Has(int item) => items.Contains(item);
-        public void RemoveAt(int index) => items.RemoveAt(index);
+            var d = ExitDestination.Of(r, fields);
+            return new ExitTarget { Level = d.Level, Cell = new Vector2Int(d.X, d.Y), Turn = d.Turn, Record = r };
+        }
     }
 
     /// <summary>An item lying in the level (from the level's item spawns).</summary>
@@ -58,6 +50,8 @@ namespace DreamForge.World
         /// <summary>Position in grid units (cell + u16 fraction / 65536).</summary>
         public Vector2 Position;
         public bool Taken;
+        /// <summary>With the simulation: the item's number in the state's floor item list; -1 for the walker's items.</summary>
+        public int Index = -1;
         /// <summary>Set by the loader: the item's sprite, hidden when taken.</summary>
         public GameObject Sprite;
     }
@@ -68,6 +62,8 @@ namespace DreamForge.World
         public int Type;
         public Vector2 Position;
         public int Facing;
+        /// <summary>With the simulation: the figure's number in the state's list (-1 without).</summary>
+        public int Index = -1;
         /// <summary>Items spawned at this NPC's exact position: carried by it (documented).</summary>
         public readonly List<int> Carried = new List<int>();
         public GameObject Sprite;
@@ -79,6 +75,8 @@ namespace DreamForge.World
         public int Type;
         public Vector2 Position;
         public int Facing;
+        /// <summary>With the simulation: the fixture's number in the state's list (-1 without) and its frame (an open secret door shows frame 1).</summary>
+        public int Index = -1, Frame;
         public GameObject Sprite;
     }
 
@@ -155,6 +153,7 @@ namespace DreamForge.World
         /// <summary>
         /// Wall cells with a door record. INFERRED from data, not in docs: a door is a record of kind 1 on a
         /// wall cell (257 of 261 in M; the other four, all in level 0, sit on open cells and are ignored).
+        /// A game whose world runs on the simulation (S) takes its door leaves from the state (LevelLoader).
         /// </summary>
         public static HashSet<Vector2Int> DoorCells(Level lv, List<string> ignored = null)
         {
@@ -231,7 +230,7 @@ namespace DreamForge.World
         {
             foreach (var r in At(c))
             {
-                if (r.Face != face) continue;
+                if (!OnFace(r, face)) continue;
                 if (r.Kind == RecordKind.WallSwitch && r.Enabled && r.Trigger >= 0) return true;
                 if (r.Kind == RecordKind.Lock && r.Enabled) return true;
                 if (r.Kind == RecordKind.Examine) return true;
@@ -243,7 +242,7 @@ namespace DreamForge.World
         {
             foreach (var r in At(c))
             {
-                if (r.Face != face) continue;
+                if (!OnFace(r, face)) continue;
                 if (r.Kind == RecordKind.WallSwitch && r.Enabled && r.Trigger >= 0)
                 {
                     RunList(r.Trigger, $"wall switch ({c.x}, {c.y}) face {face} used");
@@ -270,6 +269,9 @@ namespace DreamForge.World
             }
             return false;
         }
+
+        /// <summary>Records without a face (10-byte records) count on every face of their cell.</summary>
+        bool OnFace(CellRecord r, int face) => (lv.Layout != null && !lv.Layout.RecordsHaveFace) || r.Face == face;
 
         // ---- items ----
 
@@ -395,7 +397,10 @@ namespace DreamForge.World
             WallChanged?.Invoke(c);
         }
 
-        /// <summary>Raised when a trigger list changes a cell's wall type; the loader rebuilds the geometry.</summary>
+        /// <summary>
+        /// Raised when a trigger list changes a cell's wall type, or (ported rules) a switch's position changes the
+        /// texture of its faces; the loader rebuilds the geometry.
+        /// </summary>
         public event Action<Vector2Int> WallChanged;
 
         /// <summary>Door states (true = open) kept while the level isn't loaded.</summary>
@@ -412,7 +417,7 @@ namespace DreamForge.World
 
         void TakeExit(CellRecord r, string how)
         {
-            var t = ExitTarget.From(r);
+            var t = ExitTarget.From(r, lv.Layout.ExitTarget);
             Say($"exit ({r.X}, {r.Y}) {how}: level {t.Level} cell ({t.Cell.x}, {t.Cell.y}) turn {t.Turn} x 45 deg");
             ExitTaken?.Invoke(t);
         }

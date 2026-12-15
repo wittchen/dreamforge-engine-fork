@@ -49,7 +49,7 @@ Wall set *s* is the block of entries from table entry *s* up to, but not includi
 | 0x16 | – | `u16` | height *(likely)* |
 | 0x18 | 0x16 | `u16` | collision radius, as a fraction of a cell |
 | 0x1A | 0x18 | `u8` | views |
-| 0x1B | 0x19 | `u8` | walk frames |
+| 0x1B | 0x19 | `u8` | walk frames (S: idle frames) |
 | 0x1E, 0x1F | 0x1E, 0x1F | `u8` ×2 | damage dice and sides *(likely)* |
 | 0x30 | 0x1D | `u8` | hit dice |
 | 0x31 | 0x21 | `s8` | armour class |
@@ -59,6 +59,15 @@ Wall set *s* is the block of entries from table entry *s* up to, but not includi
 | 0x44 | – | `u32` | immunities |
 | 0x48 | 0x35 | `u32` | flags given to new NPCs |
 | 0x50 | 0x3D | `u16[4]` | sounds *(likely)* |
+| – | 0x25 | `s16` | wait: world steps between two animation or action steps |
+| – | 0x27 | `u16` | added to the shade index when drawn (only type 3 has one) |
+| – | 0x29 | `u8[8]` | idle frame sequence, when flag bit 27 is set |
+
+S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checked against the data:
+
+- **Flag word** (0x35). Byte 0x35 bit 7 (`0x80`): slow, waits three times as long. Byte 0x38 bit 1 (`0x02`): absent; bit 2 (`0x04`): ambient, flutters about (bat, rat, crow); bit 3 (`0x08`): has the frame sequence; bits 4–5 (`0x30`): AI; bit 6 (`0x40`): erratic.
+- **Idle animation.** Each world step (one per main-loop frame, 2 ticks of the 18.2 Hz timer, about 110 ms) a standing NPC counts its timer down. At 0 it walks (AI or erratic), flutters (ambient) or moves to its next frame, then waits `wait` steps (× 3 when slow). The picture so changes every `wait` + 1 steps. Over the 32 levels: 1,066 spawns walk, 127 flutter, 43 animate in place, 22 have one frame. The engine doesn't port walking or fluttering yet: those stand on frame 0.
+- **Picture.** `NPC base + shape base + row × views + view`, where `row` is the frame, or `sequence[frame]` with a sequence. Type 8 (Strahd) has a layout of its own and two layers; the engine doesn't draw it yet.
 
 ## Item types (`OBJECTS.DAT`)
 
@@ -155,6 +164,28 @@ An item lying on the floor is drawn with shape *item base* + *shape base* (view 
 | Frames (`u8`, 0 = static) | +5 | +5 |
 | Stacking height (`u8`) | +7 | – |
 | Height offset (`s16`) | +8 *(likely)* | – |
+| Block half side (`u16`, 1/65,536 cell; ≤ 1 blocks nothing) | – | +2 |
+| Light (`u8`) | – | +6 |
+
+In S the sprite bases are INIT entries 3–5 (`u16` at 0x06, 0x08, 0x0A; see "Shape numbers"), and INIT has no tile start or wall-set table: the levels carry their textures in their headers.
+
+## Sky sets (in `INIT`, S)
+
+After the object types come the missile types (`u16` count, 7-byte records) and then the sky sets (revenloft-re `src/res/gamedata.c` `res_load_sky_sets`): a `u16` set count, then per set a `u16` tile base (the `RES8` entry of its first cloud tile), a `u16` object count and that many 8-byte objects: `s16` picture, compass angle (the game's degrees), width in pixels and screen row of its top. A picture from 8 on counts from the tile base; 0–7 are the night pictures. The list is ended by picture 0; object 0 is the sun or moon, which the hour moves. A level's sky byte (header 0x290) picks its set. The engine reads them with `GameInit.SkySets` (`GameInitLayout.HasSkySets`) and draws them with `Simulation.ViewSky` ([sintab.md](sintab.md#sky)).
+
+S has two sets, tile bases 8 and 45, with 37 and 26 objects before the closing picture 0 (the sun first); levels 22 and 11 draw them. In `RES8` a cloud tile is 8 × 128 pixels (seven variants, then seven darker ones at +8 and +16), the sun 32 × 41, the night pictures 48 × 67, the mountains up to 128 wide.
+
+### Drawing sprites in S
+
+From revenloft-re (`src/engine/view/sprites.c`, `sprscale.c`, `vmath.c`, `src/game/level/load.c`); the numbers are checked in `dotnet/DreamForge.Tests/StrahdSpriteTests.cs`. The engine takes them from the game's `SpriteLayout`.
+
+- **Canvas and scale.** Shapes are 128 rows; one sprite pixel is 7/8 of a wall texel across and down. The canvas' bottom edge stands 2 wall texels above the floor, so a sprite reaches 114 texels up. There is no height offset per type: hanging things are drawn high in the picture itself.
+- **Depth.** A sprite is projected as if it stood 1/8 cell nearer the viewer. The engine moves the card 1/8 cell towards the camera along the camera's view.
+- **View.** `a` = 45° × facing − direction from the sprite to the viewer, both clockwise from y + 1. The picture per number of views: 8 views ⌊(a + 22) / 45⌋ mod 8; 4 views ⌊a / 90⌋; 2 views ⌊(a + 22) / 45⌋ mod 2 (the even or odd eighth, not front and back); 1 view 0; 16 views ⌊(a + 11) × 10 / 225⌋ mod 16, then mod 8. Every view is a picture of its own, none is mirrored. An empty view (placeholder shape) shows nothing: figures stand with that side to a wall. The original takes the angle from the screen column ((127 − column) / 8 degrees); the engine uses the true direction.
+- **Items** always face y + 1, so their view depends only on where the viewer stands. Item type 0x54 lies on the floor as 0x58.
+- **Object groups.** Types 2–31 form ten groups of three pieces (group (type − 2) / 3). Pieces 1 and 2 measure their view from the group's piece 0 and take the facing of the group's last loaded piece, so a long counter shows one view from all its parts.
+- **Two-layer objects.** Types 0x3C–0x43 get an upper layer: the picture 8 on, the same size, 88 sprite pixels higher (cut 0x58 / 256 × twice the rows).
+- **Animation.** Objects step to their next frame every world step, except type 0x54 (a hidden door whose frame a trigger sets).
 
 Drawing objects and NPCs *(likely)*:
 - **Object height offset.** This is inferred from M's data and checked only in renders. The offset (+8) appears to be how many rows the shape is lowered, negated.

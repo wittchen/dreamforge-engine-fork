@@ -1,0 +1,93 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+
+namespace DreamForge.Tests.Architecture
+{
+    /// <summary>The layer rules of docs/architecture.md: references point down only, and only DreamForge.Games names a game.</summary>
+    public class LayerTest
+    {
+        static readonly string[] Layers = { "DreamForge.Core", "DreamForge.Formats", "DreamForge.Simulation", "DreamForge.Games" };
+
+        static Assembly Load(string name) => AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name) ?? Assembly.Load(name);
+
+        [TestCaseSource(nameof(Layers))]
+        public void ReferencesPointDownOnly(string layer)
+        {
+            int own = Array.IndexOf(Layers, layer);
+            var refs = Load(layer).GetReferencedAssemblies().Select(r => r.Name).ToArray();
+            var up = refs.Where(r => Array.IndexOf(Layers, r) >= own).ToArray();
+            var engine = refs.Where(r => r.StartsWith("UnityEngine", StringComparison.Ordinal) || r.StartsWith("Unity.", StringComparison.Ordinal)).ToArray();
+            Assert.That(up, Is.Empty, $"{layer} references a layer at or above itself");
+            Assert.That(engine, Is.Empty, $"{layer} references Unity");
+        }
+
+        static readonly Regex GameName = new Regex(@"Strahd|Menzo|Prophet|Ravenloft|\bAll\s*\[\s*\d|\bAll\s*\.\s*(First|Last|ElementAt|Single)", RegexOptions.IgnoreCase);
+
+        [TestCase("DreamForge.Core")]
+        [TestCase("DreamForge.Formats")]
+        [TestCase("DreamForge.Simulation")]
+        public void NoGameNamesBelowGames(string layer)
+        {
+            var named = Load(layer).GetTypes()
+                .SelectMany(t => new[] { t.FullName }.Concat(t.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly).Select(m => t.FullName + "." + m.Name)))
+                .Where(n => n != null && GameName.IsMatch(n))
+                .ToArray();
+            Assert.That(named, Is.Empty, "game names belong in DreamForge.Games");
+        }
+
+        /// <summary>C# comments, and string and character literals so a "//" inside one is not taken for a comment.</summary>
+        static readonly Regex CommentOrLiteral = new Regex(@"@""(?:[^""]|"""")*""|""(?:\\.|[^""\\\n])*""|'(?:\\.|[^'\\\n])+'|//[^\n]*|/\*.*?\*/", RegexOptions.Singleline);
+
+        /// <summary>The code of a C# source without its comments; string literals stay, they are code.</summary>
+        static string WithoutComments(string source) =>
+            CommentOrLiteral.Replace(source, m => m.Value.StartsWith("//", StringComparison.Ordinal) || m.Value.StartsWith("/*", StringComparison.Ordinal) ? "" : m.Value);
+
+        /// <summary>
+        /// Presentation (Runtime/) names no game in its code, so it has no branch by game either: such a branch has to name
+        /// the game, as a key ("strahd"), a profile (StrahdsPossession) or a place in the game list (GameProfile.All[0]);
+        /// GameProfile.Default is the named way. Comments may name games; the scenes hold their game key as data.
+        /// Presentation doesn't compile without Unity, so this reads the sources.
+        /// </summary>
+        [Test]
+        public void NoGameNamesInPresentationCode()
+        {
+            Assert.That(GameName.IsMatch(WithoutComments("int a; // strahd\nstring b = \"x//y\"; /* menzo */")), Is.False, "comments are left out");
+            Assert.That(GameName.IsMatch(WithoutComments("if (game == \"prophet\") return; // x")), Is.True, "a game key in code is found");
+            Assert.That(GameName.IsMatch("string g = GameProfile.All [0].Key;"), Is.True, "a game picked by its place in the list is found");
+            foreach (string pick in new[] { "GameProfile.All.First()", "GameProfile.All. FirstOrDefault()", "GameProfile.All.ElementAt(0)", "GameProfile.All.Last()", "GameProfile.All.Single()" })
+                Assert.That(GameName.IsMatch(pick), Is.True, $"{pick}: also a place in the list");
+            Assert.That(GameName.IsMatch("foreach (var p in GameProfile.All) n = GameProfile.All.Count;"), Is.False, "going through the list is no game name");
+            string runtime = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge", "Runtime");
+            var named = Directory.EnumerateFiles(runtime, "*.cs", SearchOption.AllDirectories)
+                .SelectMany(f => WithoutComments(File.ReadAllText(f)).Split('\n').Select((line, i) => (f, i, line)))
+                .Where(x => GameName.IsMatch(x.line))
+                .Select(x => $"{Path.GetRelativePath(runtime, x.f)}: {x.line.Trim()}")
+                .ToArray();
+            Assert.That(named, Is.Empty, "game names belong in DreamForge.Games");
+        }
+
+        static readonly Regex SteamworksUse = new Regex(@"\bSteamworks\b(?!\.NET)|\bSteamAPI\b|com\.rlabrecque\.steamworks\.net|""DreamForge\.Steam""");
+
+        /// <summary>
+        /// Only the Steam module (Runtime/Steam) uses Steamworks.NET; no other assembly definition references it or
+        /// the module, and no other source names it. Unity would compile such a reference without complaint.
+        /// </summary>
+        [Test]
+        public void OnlyTheSteamModuleUsesSteamworks()
+        {
+            string engine = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge");
+            string module = Path.Combine(engine, "Runtime", "Steam") + Path.DirectorySeparatorChar;
+            var files = Directory.EnumerateFiles(engine, "*.cs", SearchOption.AllDirectories)
+                .Concat(Directory.EnumerateFiles(engine, "*.asmdef", SearchOption.AllDirectories))
+                .Where(f => SteamworksUse.IsMatch(File.ReadAllText(f)))
+                .ToArray();
+            var outside = files.Where(f => !f.StartsWith(module, StringComparison.Ordinal)).Select(f => Path.GetRelativePath(engine, f)).ToArray();
+            Assert.That(files.Length - outside.Length, Is.GreaterThanOrEqualTo(2), "the search finds the module itself (asmdef and SteamPresence.cs)");
+            Assert.That(outside, Is.Empty, "Steamworks.NET belongs in Runtime/Steam only");
+        }
+    }
+}

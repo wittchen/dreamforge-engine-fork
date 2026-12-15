@@ -14,23 +14,32 @@ namespace DreamForge.World
     public sealed class LevelTextureCache : IDisposable
     {
         public const int White = -1;
+        /// <summary>A key whose material writes depth but no colour: what lies behind it is hidden, the picture behind the level shows.</summary>
+        public const int DepthOnly = -2;
 
         readonly ResFile res;
+        readonly TextureLayout layout;
         readonly Palette palette;
         readonly Material baseMaterial;
         readonly Dictionary<int, Texture2D> textures = new Dictionary<int, Texture2D>();
         readonly Dictionary<int, Material> materials = new Dictionary<int, Material>();
         readonly HashSet<int> stubs = new HashSet<int>();
         readonly bool spriteCanvas;
+        readonly int spriteCanvasHeight;
 
         /// <param name="res4">RES4; may be null when only White is needed (debug colours).</param>
+        /// <param name="layout">How the game stores walls and column shapes (its profile's Textures).</param>
         /// <param name="spriteCanvas">
         /// True for sprites (RES3): a column shape keeps its own canvas (NPCs are 104 texels wide) instead of
-        /// being cut to the 64 x 192 of a masked wall.
+        /// being cut to the wall size of a masked wall.
         /// </param>
-        public LevelTextureCache(ResFile res4, Palette palette, Material baseMaterial, bool spriteCanvas = false)
+        /// <param name="spriteCanvasHeight">Rows of a sprite's canvas (the profile's SpriteLayout.CanvasHeight).</param>
+        public LevelTextureCache(ResFile res4, TextureLayout layout, Palette palette, Material baseMaterial, bool spriteCanvas = false,
+                                 int spriteCanvasHeight = ColumnShape.CanvasHeight)
         {
+            this.layout = layout;
             this.spriteCanvas = spriteCanvas;
+            this.spriteCanvasHeight = spriteCanvasHeight;
             res = res4;
             this.palette = palette;
             this.baseMaterial = baseMaterial;
@@ -42,6 +51,16 @@ namespace DreamForge.World
         /// mipmaps. Its size is free; the same UVs map it onto the same face. Entries without a file stay original.
         /// </summary>
         public string OverrideFolder { get; set; }
+
+        /// <summary>
+        /// Which entries the original darkens by distance as walls (Simulation.WallShade): -1 not, 0 by the wall's drawn
+        /// size, 1 with the nearest shade always (the textures the original leaves unshaded). Null: none. Such an entry's
+        /// material gets its palette-index shade steps 0 to WallShade.MostSteps as a texture array (_ShadeTex, keyword
+        /// _WALLSHADE_ON); the shader picks the step (WallShadeView). HD overrides are not shaded.
+        /// </summary>
+        public Func<int, int> WallShading { get; set; }
+
+        readonly Dictionary<int, Texture2DArray> shadeSteps = new Dictionary<int, Texture2DArray>();
 
         /// <summary>Entries loaded from the override folder so far.</summary>
         public System.Collections.Generic.HashSet<int> Overridden { get; } = new System.Collections.Generic.HashSet<int>();
@@ -78,14 +97,21 @@ namespace DreamForge.World
 
         /// <summary>True when the key is a column shape drawn as a masked (cut-out) wall.</summary>
         public bool IsMasked(int key) =>
-            key >= 0 && res != null && key < res.Entries.Count &&
-            res.Entries[key].Kind == ResEntryKind.Eh && res.Entries[key].Type == 6;
+            key >= 0 && res != null && key < res.Entries.Count && layout.IsShape(res.Entries[key]);
 
         public Material Material(int key)
         {
             if (materials.TryGetValue(key, out var m)) return m;
             m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
-            m.mainTexture = key == White ? Texture2D.whiteTexture : Texture(key);
+            m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
+            if (key == DepthOnly) m.SetFloat("_ColorMask", 0f);
+            int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
+            if (shading >= 0 && key != LevelTextures.Placeholder && !originals.ContainsKey(key) && res != null && palette != null)
+            {
+                m.SetTexture("_ShadeTex", ShadeSteps(key));
+                m.SetFloat("_ShadeFixed", shading);
+                m.EnableKeyword("_WALLSHADE_ON");
+            }
             if (IsMasked(key))
             {
                 m.EnableKeyword("_ALPHATEST_ON");
@@ -131,13 +157,54 @@ namespace DreamForge.World
                 t = Make(w, h, rgba, $"RES3 entry {key} (sprite)");
             }
             else if (IsMasked(key))
-                t = Make(WallTexture.WallWidth, WallTexture.WallHeight, MaskedWallRgba(key), $"RES4 entry {key} (masked)");
+                t = Make(WallTexture.WallWidth, layout.WallHeight, MaskedWallRgba(key), $"RES4 entry {key} (masked)");
             else
             {
-                var img = WallTexture.Decode(res, res.Entries[key]).Image;
+                var img = WallTexture.Decode(res, res.Entries[key], layout).Image;
                 t = Make(img.Width, img.Height, img.ToRgba(palette), $"RES4 entry {key}");
             }
             return t;
+        }
+
+        /// <summary>
+        /// The entry drawn darker by 0 to WallShade.MostSteps steps: each palette index less the step, as the original
+        /// subtracts the shade from the index (its palettes are ordered in ramps). Transparent texels stay transparent.
+        /// The entry is decoded once; only the palette changes per step.
+        /// </summary>
+        Texture2DArray ShadeSteps(int key)
+        {
+            if (shadeSteps.TryGetValue(key, out var a)) return a;
+            var size = Size(key);
+            a = new Texture2DArray(size.x, size.y, DreamForge.Simulation.WallShade.MostSteps + 1, TextureFormat.RGBA32, mipChain: false, linear: false)
+            {
+                name = $"RES4 entry {key} (shade steps)", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp,
+                anisoLevel = 0, hideFlags = HideFlags.DontSave,
+            };
+            Func<Palette, byte[]> rgbaOf;
+            if (IsMasked(key))
+            {
+                var shape = MaskedWallShape(key, warn: false);
+                rgbaOf = colours => MaskedWallRgba(shape, colours);
+            }
+            else
+                rgbaOf = WallTexture.Decode(res, res.Entries[key], layout).Image.ToRgba;
+            for (int step = 0; step <= DreamForge.Simulation.WallShade.MostSteps; step++)
+                a.SetPixelData(BottomUp(rgbaOf(Darker(step)), size.x, size.y), 0, step);
+            a.Apply(false, makeNoLongerReadable: true);
+            shadeSteps[key] = a;
+            return a;
+        }
+
+        readonly Dictionary<int, Palette> darkerPalettes = new Dictionary<int, Palette>();
+
+        /// <summary>The palette whose index k shows colour k - <paramref name="step"/> (wrapping as a byte).</summary>
+        Palette Darker(int step)
+        {
+            if (darkerPalettes.TryGetValue(step, out var p)) return p;
+            var rgb = new byte[Palette.Colours * 3];
+            for (int k = 0; k < Palette.Colours; k++)
+                Buffer.BlockCopy(palette.Rgb, ((k - step) & 0xFF) * 3, rgb, k * 3, 3);
+            return darkerPalettes[step] = new Palette(rgb);
         }
 
         /// <summary>True when the key is a column shape with drawn pixels (not an empty stub). Decodes it.</summary>
@@ -176,14 +243,14 @@ namespace DreamForge.World
 
         readonly System.Collections.Generic.Dictionary<int, int> drawnWidths = new System.Collections.Generic.Dictionary<int, int>();
 
-        /// <summary>A column shape on its own canvas (at least 192 rows), top row first.</summary>
+        /// <summary>A column shape on its own canvas (at least the sprite canvas height), top row first.</summary>
         byte[] SpriteRgba(int key, out int w, out int h)
         {
             var e = res.Entries[key];
             var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
             if (ColumnShape.IsStub(data)) { stubs.Add(key); w = h = 1; return new byte[4]; }
-            var s = ColumnShape.Decode(data);
+            var s = ColumnShape.Decode(data, spriteCanvasHeight);
             w = s.Width;
             h = s.Height;
             return s.ToRgba(palette);
@@ -193,18 +260,29 @@ namespace DreamForge.World
         /// A column shape as a 64 x 192 wall image with alpha: the shape's canvas from its top-left corner,
         /// which shares the walls' 192-row space. Pixels outside the canvas are transparent.
         /// </summary>
-        byte[] MaskedWallRgba(int key)
+        byte[] MaskedWallRgba(int key) => MaskedWallRgba(MaskedWallShape(key, warn: true), palette);
+
+        /// <summary>The column shape of the masked wall <paramref name="key"/>, or null for an empty stub.</summary>
+        ColumnShape MaskedWallShape(int key, bool warn)
         {
             var e = res.Entries[key];
             var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
-            const int w = WallTexture.WallWidth, h = WallTexture.WallHeight;
-            var o = new byte[w * h * 4];
-            if (ColumnShape.IsStub(data)) { Warnings.Add($"masked wall {key} is an empty stub"); return o; }
+            if (ColumnShape.IsStub(data)) { if (warn) Warnings.Add($"masked wall {key} is an empty stub"); return null; }
             var s = ColumnShape.Decode(data);
-            if (s.Width != w || s.Height != h)
+            int w = WallTexture.WallWidth, h = layout.WallHeight;
+            if (warn && (s.Width != w || s.Height != h))
                 Warnings.Add($"masked wall {key}: canvas {s.Width}x{s.Height}, drawn as {w}x{h} from the top-left");
-            byte[] src = s.ToRgba(palette);
+            return s;
+        }
+
+        /// <summary>A masked wall's shape on the wall canvas from the top-left (all transparent for a stub, null).</summary>
+        byte[] MaskedWallRgba(ColumnShape s, Palette colours)
+        {
+            int w = WallTexture.WallWidth, h = layout.WallHeight;
+            var o = new byte[w * h * 4];
+            if (s == null) return o;
+            byte[] src = s.ToRgba(colours);
             for (int y = 0; y < Math.Min(h, s.Height); y++)
                 Buffer.BlockCopy(src, y * s.Width * 4, o, y * w * 4, Math.Min(w, s.Width) * 4);
             return o;
@@ -213,10 +291,7 @@ namespace DreamForge.World
         /// <summary>Our images are top row first; Unity textures start at the bottom row.</summary>
         static Texture2D Make(int w, int h, byte[] rgbaTopDown, string name)
         {
-            var bottomUp = new byte[rgbaTopDown.Length];
-            int row = w * 4;
-            for (int y = 0; y < h; y++)
-                Buffer.BlockCopy(rgbaTopDown, y * row, bottomUp, (h - 1 - y) * row, row);
+            var bottomUp = BottomUp(rgbaTopDown, w, h);
             var t = new Texture2D(w, h, TextureFormat.RGBA32, mipChain: false, linear: false)
             {
                 name = name,
@@ -230,8 +305,19 @@ namespace DreamForge.World
             return t;
         }
 
+        static byte[] BottomUp(byte[] rgbaTopDown, int w, int h)
+        {
+            var bottomUp = new byte[rgbaTopDown.Length];
+            int row = w * 4;
+            for (int y = 0; y < h; y++)
+                Buffer.BlockCopy(rgbaTopDown, y * row, bottomUp, (h - 1 - y) * row, row);
+            return bottomUp;
+        }
+
         public void Dispose()
         {
+            foreach (var a in shadeSteps.Values) UnityEngine.Object.Destroy(a);
+            shadeSteps.Clear();
             foreach (var m in materials.Values) UnityEngine.Object.Destroy(m);
             foreach (var t in textures.Values) UnityEngine.Object.Destroy(t);
             foreach (var t in originals.Values) UnityEngine.Object.Destroy(t);

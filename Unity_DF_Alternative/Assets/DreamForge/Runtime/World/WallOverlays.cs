@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pictures drawn on wall faces by cell records: wall switches (kind 2, including the disabled ones that are
 // pictures only, such as level 1's banners) and locks (kind 4). Documented (docs/formats/levels.md): 0x08
-// wall overlay, 0x0E wall face, 0x0F 0-1 upper row, 2-3 lower row. The rest is INFERRED, as marked below.
+// wall overlay, 0x0E wall face, 0x0F 0-1 upper row, 2-3 lower row. The rest is INFERRED, as marked below. M and P
+// only: S has no overlays, its switch and lock pictures are wall textures.
 using System.Collections.Generic;
 using DreamForge.Formats;
 using UnityEngine;
@@ -56,11 +57,16 @@ namespace DreamForge.World
             }
         }
 
-        /// <summary>The overlays of a level that can be drawn; reasons for the others go to <paramref name="skipped"/>.</summary>
+        /// <summary>
+        /// The overlays of a level that can be drawn; reasons for the others go to <paramref name="skipped"/>. None where
+        /// records carry no face, overlay or row (S's 10-byte records): there a switch or lock is the wall's own texture,
+        /// + the switch position on a passable wall (DoorLeaves.Face).
+        /// </summary>
         public static List<WallOverlay> Find(Level lv, LevelTextures textures, ICollection<Vector2Int> doorCells,
                                              List<string> skipped)
         {
             var list = new List<WallOverlay>();
+            if (!lv.Layout.RecordsHaveFace) return list;
             int rows = LevelTextures.Rows(lv.Header);
             foreach (var r in lv.Records)
             {

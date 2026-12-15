@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
-using DreamForge.Data;
+using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
 using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
+using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
 {
@@ -17,6 +20,8 @@ namespace DreamForge.World
     /// NOT FROM DATA: which effect belongs to which spell or state, the frame rate and whether an effect loops.
     /// Nothing starts them yet; that waits on the spell and status milestone. O cycles through them on the
     /// character the sheet shows (or the first party member), for testing.
+    /// The entries are M's: a game whose profile has no character screen art (HasCharacterScreenArt) plays none.
+    /// <see cref="Frames"/> also loads other RES0 entries (the cursors) for every game.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class PortraitEffects : MonoBehaviour
@@ -46,10 +51,13 @@ namespace DreamForge.World
             party = GetComponent<PartyPanel>();
         }
 
+        /// <summary>Whether this game's effect sets are known (the profile's HasCharacterScreenArt).</summary>
+        bool HasEffects => loader.Profile.HasCharacterScreenArt;
+
         /// <summary>Starts effect set <paramref name="entry"/> (RES0) on party slot <paramref name="slot"/>.</summary>
         public bool Play(int slot, int entry, bool loop = true)
         {
-            if (slot < 0 || slot >= playing.Length || Frames(entry) == null) return false;
+            if (!HasEffects || slot < 0 || slot >= playing.Length || Frames(entry) == null) return false;
             playing[slot] = new Playing { Entry = entry, Start = Time.time, Loop = loop };
             return true;
         }
@@ -132,7 +140,7 @@ namespace DreamForge.World
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb == null || party == null || party.Save == null || !kb.oKey.wasPressedThisFrame) return;
+            if (kb == null || party == null || party.Save == null || !kb.oKey.wasPressedThisFrame || !HasEffects) return;
             int slot = party.SheetVisible && party.Selected >= 0 ? party.Selected : Array.FindIndex(party.Save.Party, c => !c.IsEmpty);
             if (slot < 0) return;
             testIndex = testIndex + 1 >= Sets.Length ? -1 : testIndex + 1;

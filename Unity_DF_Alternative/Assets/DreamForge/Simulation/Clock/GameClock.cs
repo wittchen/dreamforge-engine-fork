@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The game clock's hours (revenloft-re src/game/clock/clock.c): every 0x438 ticks of the game clock the time of day goes
+// on one hour and the sky follows it, at midnight the living members heal one point, a member wearing the ring of
+// regeneration heals one point every hour; every half hour the poison and disease step runs.
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    public static class GameClock
+    {
+        /// <summary>Game clock ticks per half hour (CLOCK_TICKS_PER_HALF_HOUR).</summary>
+        public const int TicksPerHalfHour = 0x21C;
+        /// <summary>The ring that heals one hit point an hour (item 0x47).</summary>
+        public const int RegenerationRing = 0x47;
+        /// <summary>Status below this: alive (MEMBER_DEAD).</summary>
+        public const int StatusDead = 0x4000;
+        /// <summary>The ring slots of a member's items (SLOT_RING0, SLOT_RING1).</summary>
+        public const int SlotRing0 = 12, SlotRing1 = 13;
+
+        /// <summary>Sets the game clock and the hour mark to <paramref name="ticks"/>.</summary>
+        [PortedFrom("revenloft-re", "src/game/clock/clock.c", "clock_set")]
+        public static void Set(GameState g, int ticks)
+        {
+            g.Clock.GameClock = ticks;
+            g.Clock.HourMark = ticks;
+        }
+
+        /// <summary>
+        /// The clock's step at the end of a frame. The first call takes the marks from the game clock. For every whole hour
+        /// since the hour mark the time of day goes on one hour and the sky follows (<see cref="SkyClock.HourlyUpdate"/>);
+        /// at midnight every living member below full health heals one point; then every living member wearing the ring of
+        /// regeneration below full health heals one point. When more than half an hour has passed since the effect mark
+        /// the poison and disease step runs with the phase, which then goes on modulo 4.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/clock/clock.c", "clock_advance_time")]
+        [OriginalBug("B077", "`alive || not an elf` let dead members (and empty slots) heal with the ring of regeneration",
+                     "only living members heal with the ring", "src/game/clock/clock.c:68")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the paladin's priest spell renewed at midnight, the portraits' redraw and party_poison_disease_tick come with their ports")]
+        [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped; the original always has its four records")]
+        public static void AdvanceTime(GameState g)
+        {
+            var c = g.Clock;
+            if (c.EffectPhase == -1)
+            {
+                c.EffectPhase = 0;
+                c.HourMark = c.GameClock;
+                c.EffectMark = c.GameClock;
+            }
+            if (c.GameClock - c.HourMark >= ClockState.TicksPerHour)
+            {
+                int elapsed = c.GameClock - c.HourMark;
+                c.HourMark = c.GameClock;
+                while (elapsed >= ClockState.TicksPerHour)
+                {
+                    c.TimeOfDay = unchecked(c.TimeOfDay + 0x10000);
+                    SkyClock.HourlyUpdate(g);
+                    elapsed -= ClockState.TicksPerHour;
+                    if ((c.TimeOfDay & unchecked((int)0xFFFF0000)) == 0)
+                    {
+                        foreach (var p in g.Party)
+                        {
+                            if (p == null || p.Status >= StatusDead) continue;
+                            // the paladin's priest spell [0][7] memorised and left 1: comes with the spells' port
+                            if (p.HitPoints < p.MaxHitPoints) p.HitPoints++;     // and the portrait redrawn
+                        }
+                    }
+                    foreach (var p in g.Party)
+                        if (p != null && p.Status < StatusDead && WearsRing(p, RegenerationRing) && p.HitPoints < p.MaxHitPoints) p.HitPoints++;
+                }
+            }
+            if (c.GameClock - c.EffectMark > TicksPerHalfHour)
+            {
+                c.EffectMark = c.GameClock;
+                // party_poison_disease_tick(c.EffectPhase): comes with the effects' port
+                c.EffectPhase = (c.EffectPhase + 1) % 4;
+            }
+        }
+
+        /// <summary>Whether member <paramref name="c"/> wears ring <paramref name="item"/> in one of the two ring slots.</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_wears_ring")]
+        public static bool WearsRing(Character c, int item) => c.Items[SlotRing0] == item || c.Items[SlotRing1] == item;
+    }
+}

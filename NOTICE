@@ -1,10 +1,16 @@
 DreamForge engine
 Licensed under the GNU General Public License, version 3 (see LICENSE).
 
-This repository contains no third-party source code.
+Third-party source code used in this repository is listed below.
 
 Third-party work used or referred to
 ------------------------------------
+
+revenloft-re -- https://github.com/eDOSmancer/revenloft-re
+    Source reconstruction of Ravenloft: Strahd's Possession. Engine
+    code ported from it says so in its doc comment.
+    Copyright (c) 2026 eDOSmancer. MIT License, full text in
+    LICENSES/revenloft-re.txt.
 
 le2elf.py
     Converts an LE executable (DOS/4GW) to a 32-bit ELF file. It was used
@@ -21,6 +27,22 @@ FFmpeg -- https://ffmpeg.org/
 
 Ghidra -- https://github.com/NationalSecurityAgency/ghidra
     Used for static analysis. Not included, and no output of it is included.
+
+Steamworks.NET -- https://github.com/rlabrecque/Steamworks.NET
+    C# wrapper of Valve's Steamworks API, used by the optional Steam module
+    (Unity_DF_Alternative/Assets/DreamForge/Runtime/Steam). Not included:
+    the Unity Package Manager fetches version 2025.165.0 from GitHub
+    (Packages/manifest.json). MIT License; the copyright notice is in
+    the package's LICENSE.md.
+
+Steamworks SDK libraries (steam_api, libsteam_api) -- Valve Corporation
+    Shipped inside the Steamworks.NET package, not in this repository.
+    Licensed under Valve's Steamworks SDK Access Agreement:
+    https://partner.steamgames.com/documentation/sdk_access_agreement
+    Builds that contain the Steam module are for your own use only for
+    now: whether such builds may be passed on under the GPL is not
+    settled, because these libraries are proprietary. To build without
+    them, see docs/data-setup.md, section 4.
 
 Unity .gitignore template -- https://github.com/github/gitignore
     Part of .gitignore is based on Unity.gitignore (CC0-1.0).

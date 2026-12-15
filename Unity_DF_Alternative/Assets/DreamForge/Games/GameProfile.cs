@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What one game sets; the layers below take these values as parameters (docs/architecture.md, "Layers").
+using System;
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Formats;
+using DreamForge.Simulation;
+
+namespace DreamForge.Games
+{
+    public sealed class GameProfile
+    {
+        /// <summary>The game's key in data-path.txt: strahd, menzo or prophet.</summary>
+        public string Key;
+        /// <summary>Sizes of the parts of one level in LEVELS.DAT.</summary>
+        public LevelLayout Levels;
+        /// <summary>How RES4 stores walls, tiles and column shapes.</summary>
+        public TextureLayout Textures;
+        /// <summary>Where the fields of an NPCS.DAT record sit; null = M and P.</summary>
+        public NpcTypeLayout NpcTypes;
+        /// <summary>Where INIT keeps sprite bases, object types and wall sets; null = M.</summary>
+        public GameInitLayout Init;
+        /// <summary>How sprites are drawn (canvas, scale, placement, views, animation); null = the engine's drawing of M.</summary>
+        public SpriteLayout Sprites;
+        /// <summary>Where SAVE.DAT keeps its parts and a character record its fields; null = M.</summary>
+        public SaveLayout Saves;
+        /// <summary>Where T keeps the names of character fields, and which RES1 entry is a portrait; null = M.</summary>
+        public CharacterTextLayout Text;
+        /// <summary>The play screen: frame pictures, palette sets, portrait boxes, party strip, cursors; null = M.</summary>
+        public PlayScreenLayout Screen;
+        /// <summary>
+        /// True: the character screen and the portrait effects are drawn from M's RES2 and RES0 pictures. False: the
+        /// engine's plain sheet and no portrait effects (the game's own pictures for them are not mapped yet).
+        /// </summary>
+        public bool HasCharacterScreenArt = true;
+        /// <summary>
+        /// Which way the game counts its facing angle (saves, exits, compass, step mode; <see cref="Facing"/>).
+        /// True: clockwise seen from above, the engine's yaw (M; inferred from its two saves, which both hold 180).
+        /// False: counterclockwise, yaw = 360 - angle (S).
+        /// </summary>
+        public bool AnglesClockwise = true;
+        /// <summary>
+        /// The Steam app the original is sold as, shown by the Steam module (docs/data-setup.md, "Steam presence");
+        /// null = no Steam presence for this game.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "app id from the Steam store; the original knows no Steam")]
+        public uint? SteamAppId;
+        /// <summary>How the 3D view is projected and drawn; null = the engine's view of M (<see cref="ViewLayout"/>).</summary>
+        public ViewLayout View;
+        /// <summary>The game's name in the game list.</summary>
+        public string Title;
+        /// <summary>
+        /// The number of levels in LEVELS.DAT of the known release (docs/data-setup.md, section 3). Another count is a
+        /// warning in the game list, not a reason to stop; 0 = not checked.
+        /// </summary>
+        public int LevelCount;
+        /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>
+        public ScreenPicture TitlePicture;
+        /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds, messages); null = no game state yet.</summary>
+        public ClickTables Clicks;
+        /// <summary>The world runs on the simulation: its main loop and the game's own rules (<see cref="GameWorld"/>); null = the walker (M, P).</summary>
+        public WorldRules World;
+
+        static GameProfile[] all;
+
+        /// <summary>Every game the engine knows, in the order of the game list. <see cref="ForKey"/> looks here.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine program with a game list; the original starts each game with its own program")]
+        public static IReadOnlyList<GameProfile> All =>
+            all ??= new[] { StrahdsPossession.Profile, Menzoberranzan.Profile, StoneProphet.Profile };
+
+        /// <summary>
+        /// The game a new scene component starts with and the example on the game list's help line: Strahd, because it is
+        /// the only game whose levels play so far and the only one with a known title picture.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine program with a game list; the original starts each game with its own program")]
+        public static GameProfile Default => StrahdsPossession.Profile;
+
+        /// <summary>The command-line option that picks the game in a player build: <c>-game strahd</c>.</summary>
+        public const string GameOption = "-game";
+
+        /// <summary>
+        /// The game key given with <see cref="GameOption"/> on the command line, normalised as <see cref="ForKey"/>
+        /// takes it. Null without the option. Null and an <paramref name="error"/> when the option has no value or
+        /// names no game. The first occurrence counts; every other argument is ignored, including what Steam appends
+        /// after <c>%command%</c> on Linux.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine program for all games; the original starts each game with its own program")]
+        public static string KeyFromArguments(string[] args, out string error)
+        {
+            error = null;
+            if (args == null) return null;
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (!string.Equals(args[i], GameOption, StringComparison.OrdinalIgnoreCase)) continue;
+                string value = i + 1 < args.Length ? args[i + 1]?.Trim() : null;
+                if (string.IsNullOrEmpty(value) || value.StartsWith("-", StringComparison.Ordinal))
+                {
+                    error = $"{GameOption} needs a game key (strahd, menzo or prophet)";
+                    return null;
+                }
+                try
+                {
+                    return ForKey(value).Key;
+                }
+                catch (ArgumentException e)
+                {
+                    error = $"{GameOption}: {e.Message}";
+                    return null;
+                }
+            }
+            return null;
+        }
+
+        public static GameProfile ForKey(string key)
+        {
+            string wanted = key?.Trim().ToLowerInvariant();
+            foreach (var profile in All)
+                if (profile.Key == wanted) return profile;
+            throw new ArgumentException($"unknown game '{key}'");
+        }
+    }
+}

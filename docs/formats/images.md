@@ -132,7 +132,7 @@ Found by looking at the pictures with palette 0, and measured from their own bla
   | 11 | a golden hand |
   | 12, 13 | two small figures (not identified) |
 
-  The movement arrows are the arrow pad's eight. Not in the data: where the view's movement zones are, and each cursor's click point.
+  The movement arrows are the arrow pad's eight. Not in the data: where the view's movement zones are, and each cursor's click point. S keeps its cursors elsewhere (see "The play screen (S)").
 - **Observed in the original (DOSBox, black-box).** I drove the game with synthetic key and mouse input and found the cursor in screenshots by template matching against `RES0` 58.
   - **Movement is smooth and continuous** while a key or the mouse button is held: frames 140 ms apart show the room receding gradually, with no whole-cell jumps.
   - **Hovering over the 3D view always shows the pointer.** The arrow cursor appears only while the left button is held.
@@ -147,11 +147,61 @@ Found by looking at the pictures with palette 0, and measured from their own bla
     - Both fit one angle of about 82° across and down the 256 × 256 viewport, which the 4:3 display stretches 5/3 wide.
     - With that projection, the painting's height on screen puts the eye at 0.6 of a row (with an eye height of 0.5 it sits 3–5 pixels high).
     - The engine now uses the original projection (82°) and eye 0.6. Sprite scale is unchanged.
+    - This holds for M only. S's projection is read from its `SINTAB` (72.4° across, 47.4° down, eye at 5/8 of a wall and 0.34 cells behind the party; [sintab.md](sintab.md)); M's `SINTAB` has another format.
   - **Keys:** the left/right arrows strafe (the compass stays put while the view slides), keypad 9 turns right and the up arrow walks.
   - **Movement speed (rough):** strafing about 2.3 cells in 1.5 s, roughly 1.5 cells (5 m) a second. Measured by matching the view against our renders from known spots. Not applied yet (ours walks at 4 m/s).
   - **Outside the inn at night (level 0), a drow fighter attacks at once.** The party could not move toward the buckets of water two cells south of the door. The view was dark red there (meaning unknown), and a green splat with the damage number showed on the portrait that was hit.
   - **Pickup in the original is still not observed.** No item could be reached. The engine's hand-cursor pickup is unconfirmed against the original.
 - **`RES2` entry 90 is *not* the character screen.** It has a black 150 × 203 box at (4, 7) and stone text panels. The real character screen is built from 80-pixel columns: see "The character screen" above.
+
+## The play screen (S)
+
+From revenloft-re (`src/app/code2/main.c` `view_redraw_screen`, `src/game/ui/hud.c`, `src/game/ui/spellpanel.c`), counted on the shipped data. The engine composes it with `Simulation/Screens/PlayScreen.cs` from the profile's `PlayScreenLayout`; `dotnet/DreamForge.Tests/StrahdScreenTests.cs` checks it. It has not been compared with the running original.
+
+S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two halves of 320 × 200 in `RES0`, in five versions, the **palette sets** 0–4. Entries count from the HUD base, `INIT` entry 0 (15).
+
+- **Palette set per level** (revenloft-re `src/game/level/levelenv.c`, levels 0–32): `4 4 4 2 2 3 3 2 4 2 3 3 2 2 2 4 4 4 3 4 3 3 4 3 3 4 4 3 2 0 3 4 4`. The start level 22 uses set 4. The same number picks the `COLORS` palette, for the whole screen as in the original, the 3D view included (`LevelLoader` converts the 3D art with the level's set). Palettes 0–4 differ only in colours 246–253, which no wall texture, shape, floor or ceiling tile or `RES8` sky picture uses, so the 3D view can differ from palette 0 only where shading takes a colour below 0 (the subtraction wraps).
+- **Frame:** top half `RES0` 16 + 3 × set at (0, 0), bottom half 17 + 3 × set at (0, 200): 200 rows of 320 × 1 each, no transparent colour.
+- **See-through:** every free part of the frame has colour 254: the 256 × 256 viewport at (32, 4), the compass window (140, 276), 40 × 14 (548 pixels), and the four portrait boxes at (4, 312), (57, 312), (215, 312), (268, 312), 48 × 80. Only the viewport's 254 pixels show the 3D view.
+- **View pieces:** `RES0` 18 + 3 × set holds 12 pictures of 32 × 21 (transparent 254), drawn over the frame at (32, 4), (32, 62), (32, 93), (32, 182), (32, 199), (32, 256), (256, 4), (283, 55), (285, 93), (285, 181), (286, 199), (275, 255). They are corner ornaments that reach into the 3D view (657 or 660 pixels inside it).
+- **Party strip:** one column per member at x = 0, 53, 211, 264, from row 275 (`hud_draw_party_panels`). Positions below are from the column's left edge and row 275. No names or numbers: the original shows none.
+  - An empty slot (status 0x8000): `RES0` 31 + set at (2, 0), 56 × 120, and nothing else.
+  - Otherwise the portrait background `RES0` 51 + set at (1, 35), then the portrait (`RES1` 336 + 23 × sex + face, 46 on when possessed; see [saves.md](saves.md#character-record)) at (4, 37).
+  - Alive (status below 0x4000): a health bar of 4 × 80 at (48, 37), over the portrait's right four columns, as the code has it. Its height is (hit points + temporary + extra) × 80 / maximum, rounded, shrinking from the top; colour 0x1B above 80 rows, 0x43 above 20, else 0x57.
+  - The caster icon, `RES0` 46 + set, at (21, 0): picture 0 mage, 1 priest, 2 both, 3 paladin.
+  - Two hand buttons at (4, 1) and (37, 1), 16 × 32, cleared to colour 0: the held item's `RES1` picture (its `OBJECTS.DAT` icon; items 0x7E–0x85 mirrored in the first hand), or a bare hand, `RES0` 60 picture 0 or 1 (1 for the faces in a per-sex mask), mirrored for the second hand.
+  - Not drawn yet (they need game state the engine doesn't have in S): the status tint of portraits and hands, effect and condition frames, damage numbers, the cooldown picture, the selected hand.
+- **Cursors:** `RES0` 62 (HUD base + 0x2F) holds 11 pictures of 16 × 32, transparent colour 187. Picture 0 is the arrow; 1 shows over something in the view to click or talk to, 2 over a hostile monster; while view zone i is held, picture 3 + i (`src/engine/gfx/cursor.c` `cursor_show`, `src/game/ui/pointer.c`). The movement panel keeps the arrow. `RES0` 58 is a stone picture of 80 × 55 in S.
+- **Compass** (`src/engine/gfx/misc.c` `view_draw_compass`, `compass_shade`; drawn by `PlayScreen.Compass`):
+  - `RES0` 59 (HUD base + 0x2C): 14 rows of 232 × 1, a band of 232 × 14, no transparency, colours 8–189. Column c and c + 192 are the same: 192 columns are a full turn (1.875° each). Labels every 24 columns: SW 19, W 43, NW 67, N 91, NE 115, E 139, SE 163, S 187, SW 211. S and E are read in DOSBox screenshots; the others follow from width and spacing.
+  - The band column at the window's centre: `off = 0x8C − (192 × angle + 180) / 360` (whole degrees, rounded), plus 192 when it is 19 or less, minus 192 above 211. So 192 positions, with positions between the directions while turning: angle 0 → 140, 90 → 92, 180 → 44, 270 → 188.
+  - The window is (140, 276), 40 × 14 (the clip rounds the original's 142 to whole groups of four columns). The band is drawn at column 160 − off and 192 further right, so it covers every pixel; then the edges are shaded per window column by `8 6 5 4 3 2 2 1 1 1`, 20 × 0, `1 1 1 2 2 3 4 5 6 8`: the palette index minus that value, except that columns with 8 get colour 0x0D in their top and bottom rows and 0x50 in the next, and columns with 6 get 0x50 in their top and bottom rows.
+  - Checked against DOSBox: the quick start shows S in the middle (angle 270, mean error 4.5 per colour channel); after a left turn E stands left and SE right (angle 339–340, error 4.6). The window is drawn over the frame as a picture of its own, so the composed frame keeps its 548 see-through pixels there.
+- **Click areas** (`src/game/world/interact_data.c` `g_click_boxes`, used by `interact_click`; revenloft-re writes them as row, column). The first that contains the point wins, edges included. In the engine: `PlayScreenControls` in the profile. revenloft-re names the screen parameters of its drawing routines `x, y, w, h`, but they are row, column, rows, columns (`ui_draw_stone_frame`, `gfx_draw_text_wrapped`, `gfx_draw_res`, `ui_show_picture`). `IndexedCanvas` takes column then row, so swap them when porting.
+
+  | Areas | Columns x | Rows y | What a click does |
+  |---|---|---|---|
+  | 3D view | 32–287 | 4–259 | figures and wall objects (door, switch, lock, picture), otherwise the view zones |
+  | hand 0, caster icon, hand 1 of member 0–3 | 4–19, 21–35, 37–52; 57–72, 74–88, 90–105; 215–230, 232–246, 248–263; 268–283, 285–299, 301–316 | 276–307 | use the hand; open or close the spell bar |
+  | portraits | 4–51, 57–104, 215–262, 268–315 | 312–391 | the member's screen |
+  | spell bars 0, 1 | 52–56, 263–267 | 312–391 | only while open |
+  | compass window | 140–179 | 275–289 | step mode on or off |
+  | movement panel | 126–195 | 292–391 | its zones |
+
+  - **Step mode** (`interact_toggle_step_mode`): switching it on snaps the angle to 0, 90, 180 or 270 (`((angle / 45 + 1) % 8 / 2) × 90`), puts the party on its cell's centre and the monsters on the grid, and shows "Stepping Mode On" ("Off" when switched off). In step mode a step is one cell and a turn 90° (`src/game/party/move.c`).
+  - **Movement panel** (`src/engine/input/mouse_data.c` `g_move_panel_zones`): forward with a faster start (double arrow) 149–171 × 292–324; turn left 126–148 × 309–341; turn right 172–194 × 309–341; forward 149–171 × 325–357; strafe left 126–148 × 342–373; strafe right 172–194 × 342–373; back 149–171 × 358–389. The rest of the panel does nothing.
+  - **View zones** (`g_view_click_zones`, `src/game/ui/movepanel.c` `mouse_click_move`), thirds of the view, used when a click in the view hit nothing to use:
+
+    | | columns 17–116 | 117–202 | 203–287 |
+    |---|---|---|---|
+    | rows 4–88 | forward and turn left | forward | forward and turn right |
+    | rows 88–174 | turn left | nothing | turn right |
+    | rows 175–259 | strafe left | back | strafe right |
+
+    Row 88 belongs to the top row (the first zone wins). The left column starts at 17 because a held pointer may slide over the frame. The original limits the speed by the distance from the view's edge.
+  - **Menu:** there is no menu button. When the pointer reaches row 0 the menu bar opens (`src/engine/input/mouse.c`, `src/game/ui/menu.c` `game_menu`).
+- **Text colour:** `text_draw_char` recolours through `g_text_colour` only when it is non-zero. Every caller of `text_set_colour` (inventory, spell book, dialogue, spell panel, use) sets it back to 0 afterwards, so the message line and a member's spoken sentence are drawn with the font's own colours.
+- **Not in the engine yet:** the view picture `RES0` 138, what hands, caster icons and spell bars do (a click says "not built yet"), the speed by distance from the view's edge and the double arrow's faster start.
 
 ## Walls and tiles (`RES4`)
 
