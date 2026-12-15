@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The members' hands while playing (revenloft-re src/game/combat/combat.c, src/game/world/interact.c,
-// src/game/items/use.c): which hand is active, the hand buttons' clicks and what using the item in a hand does.
+// src/game/items/use.c, src/game/party/party.c): which hand is active, the clicks on the hand buttons and portraits,
+// using the item in a hand (the general part; the game's own item numbers are IStoryHooks.UseItem's), the bow, the
+// sling, the healing potions, the hands' busy and ready times.
+using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
@@ -9,6 +13,17 @@ namespace DreamForge.Simulation
     {
         /// <summary>A member at or above this status cannot use a hand (MEMBER_STATE_2000).</summary>
         public const int StatusNoAction = 0x2000;
+        /// <summary>Game ticks a hand stays busy after a thrown item or a charged item (HAND_COOLDOWN_CHARGED).</summary>
+        public const int ChargedCooldown = 0x12;
+        /// <summary>Game ticks a hand stays busy after a healing potion.</summary>
+        public const int PotionCooldown = 10;
+        /// <summary>The click bits of a double click of the other button on the party strip (mouse_on_event); the plain click is <see cref="Mouse.ButtonLeft"/>.</summary>
+        public const int DoubleClick = 8;
+        // item_fire_sling: the ammunition is the loose stone in the other hand (AMMO_IN_HAND).
+        const int AmmoInHand = 99;
+
+        static ItemType Type(GameState g, int item) => item == -1 ? null : g.ItemTypes?[item];
+        static int ClassOf(GameState g, int item) => Type(g, item)?.Kind ?? -1;
 
         /// <summary>
         /// The active hand (0 to 7, member * 2 + hand) steps on, wrapping, to the next hand of a member below
@@ -29,6 +44,328 @@ namespace DreamForge.Simulation
                 int item = c.Items[PartyInventory.SlotHand0 + side];
                 if (item == -1 || ItemRules.IsWeapon(g, item) || ItemRules.IsThrowable(g, item)) break;
             } while (g.ActiveHand != start);
+        }
+
+        /// <summary>
+        /// A click with bits <paramref name="fl"/> on hand button <paramref name="hand"/> (0 or 1) of member
+        /// <paramref name="member"/>, unless the member is gone. A <see cref="DoubleClick"/> swaps the cursor's item with
+        /// the hand's (nothing held takes the hand's item to the cursor), unless the hand holds a spell item, which stays
+        /// there, or the cursor holds worn gear (helm, armour, cloak, amulet, gloves, ring); the hand's ready picture goes,
+        /// and for the off hand the member's open container follows the container now held. A plain click uses the item
+        /// in the hand (<see cref="UseHand"/>) when the member can act and the hand is usable.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "hud_click_hand")]
+        [OriginalBug("B140", "the double click with nothing held read the class of item record -1 (the bytes before the item table) for the worn-gear test",
+                     "nothing held is no worn gear (the item table gives no record for -1): the hand's item goes to the cursor", "src/game/world/interact.c:467")]
+        [NotOriginal(NotOriginalKind.Placeholder, "redrawing both hand buttons is the presentation's: it draws the party strip every frame")]
+        public static IEnumerable<Request> ClickHand(GameState g, int member, int hand, int fl)
+        {
+            var who = g.Party[member];
+            if (who == null || (who.Status & ItemRules.StatusGone) != 0) yield break;
+            if ((fl & DoubleClick) != 0)
+            {
+                int slot = PartyInventory.SlotHand0 + hand;
+                int old = who.Items[slot];
+                if (ItemRules.IsHandSpell(g, old)) yield break;
+                int held = g.HeldItem, heldIdentified = g.HeldFlag;
+                int cls = ClassOf(g, held);
+                if (cls == ItemClass.Helm || cls == ItemClass.Armour || cls == ItemClass.Cloak || cls == ItemClass.Amulet || cls == ItemClass.Gloves
+                    || cls == ItemClass.Ring) yield break;
+                g.SetHeldItem(old, PartyInventory.SlotIdentified(g, member, slot));
+                who.Items[slot] = held;
+                PartyInventory.SetSlotIdentified(g, member, slot, heldIdentified);
+                who.HandReady[hand] = 0;
+                if (hand == 1)
+                {
+                    var open = g.OpenContainers[member];
+                    if (open.Kind != -1) open = OpenContainer.Closed;
+                    if (cls == ItemClass.Container)
+                    {
+                        int type = Type(g, held).Sub;
+                        open = new OpenContainer { Kind = g.Items.Containers[type].Kind, Type = type, State = 3, Item = OpenContainer.StoredItem(held) };
+                    }
+                    g.OpenContainers[member] = open;
+                }
+            }
+            else if ((fl & Mouse.ButtonLeft) != 0)
+            {
+                if ((who.Status & PartyMotion.CannotAct) == 0 && HandRules.Usable(g, member, hand)) yield return Request.Call(UseHand(g, member, hand, -1));
+            }
+        }
+
+        /// <summary>
+        /// A click with bits <paramref name="fl"/> at (<paramref name="x"/>, <paramref name="y"/>) on the portrait of member
+        /// <paramref name="member"/>. A <see cref="DoubleClick"/> with an item held puts it away: an arrow into the first
+        /// free slot of the container in the member's key slot (the quiver), a bullet into the first free slot of a sling
+        /// pouch in either hand, anything else (and what did not fit) into the first free pack slot, or "not enough space"
+        /// is posted. A plain click on a member who is not gone opens the inventory screen.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "hud_click_member")]
+        [OriginalBugKept("DF-E5", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): an item put into a pack slot keeps " +
+                                  "that slot's old identified bit (the identified flag held on the cursor is dropped, party_set_slot_identified is not called), " +
+                                  "so the item may turn unidentified or identified; the save's identified mask changes accordingly",
+                         "src/game/world/interact.c:437-441")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell panels (spellpanel_click with a panel open over the member) come with the spells: no panel is open here")]
+        public static IEnumerable<Request> ClickMember(GameState g, int member, int x, int y, int fl)
+        {
+            var who = g.Party[member];
+            if (who == null) yield break;
+            if ((fl & DoubleClick) != 0)
+            {
+                int held = g.HeldItem;
+                if (held == -1) yield break;
+                bool needsPackSlot = true;
+                int cls = ClassOf(g, held);
+                if (cls == ItemClass.Arrow)
+                {
+                    int quiver = who.Items[PartyInventory.SlotKey];
+                    if (quiver != -1 && PutInto(g, Type(g, quiver).Sub)) needsPackSlot = false;
+                }
+                else if (cls == ItemClass.Bullet)
+                {
+                    int pouch = -1;
+                    for (int h = 0; h < 2 && pouch == -1; h++)
+                    {
+                        int item = who.Items[PartyInventory.SlotHand0 + h];
+                        if (item != -1 && ClassOf(g, item) == ItemClass.Container && g.Items.Containers[Type(g, item).Sub].Kind == ItemTables.KindStones) pouch = item;
+                    }
+                    if (pouch != -1 && PutInto(g, Type(g, pouch).Sub)) needsPackSlot = false;
+                }
+                if (needsPackSlot)
+                {
+                    int k;
+                    for (k = 0; k < PartyInventory.PackSlots; k++)
+                        if (who.Items[k] == -1)
+                        {
+                            who.Items[k] = g.HeldItem;
+                            g.SetHeldItem(-1, 0);
+                            break;
+                        }
+                    if (k == PartyInventory.PackSlots) g.PostMessage(g.Items.Texts.InventoryFull);
+                }
+            }
+            else if ((fl & Mouse.ButtonLeft) != 0)
+            {
+                if ((who.Status & ItemRules.StatusGone) == 0) yield return Request.Call(InventoryScreen.Run(g));
+            }
+        }
+
+        // The cursor's item into the first free slot of container type `type`; the slot's old item (-1) goes to the cursor.
+        static bool PutInto(GameState g, int type)
+        {
+            var slots = g.Containers[type].Slots;
+            for (int k = 0; k < g.Items.Containers[type].Capacity; k++)
+                if (slots[k] == -1)
+                {
+                    slots[k] = g.HeldItem;
+                    Containers.SetSlotIdentified(g, type, k, g.HeldFlag);
+                    g.SetHeldItem(-1, 0);
+                    return true;
+                }
+            return false;
+        }
+
+        /// <summary>Hand <paramref name="hand"/> of member <paramref name="who"/> is emptied.</summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "hud_clear_hand")]
+        [NotOriginal(NotOriginalKind.Placeholder, "redrawing the hand button is the presentation's: it draws the party strip every frame")]
+        public static void ClearHand(GameState g, int who, int hand) => HandRules.Clear(g, who, hand);
+
+        /// <summary>
+        /// Hand <paramref name="hand"/> of member <paramref name="member"/> is busy for <paramref name="duration"/> game
+        /// ticks (none for 0). The hand button shows its state from the hand's busy time.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "hud_set_hand_cooldown")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the hand button drawn in a given state is the presentation's: it draws the state from the busy time every frame")]
+        public static void SetHandCooldown(GameState g, int member, int hand, int duration) => HandRules.Cooldown(g, member, hand, duration);
+
+        /// <summary>The busy times of the hands and the ready times (the damage pictures) of the members not gone that have passed are cleared.</summary>
+        [PortedFrom("revenloft-re", "src/game/party/party.c", "party_expire_hand_timers")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (portrait_dirty) are the presentation's: it draws the party strip every frame")]
+        public static void ExpireTimers(GameState g)
+        {
+            uint now = (uint)g.Clock.GameClock;
+            for (int member = 0; member < GameState.PartySize; member++)
+            {
+                var p = g.Party[member];
+                if (p == null || (p.Status & ItemRules.StatusGone) != 0) continue;
+                for (int slot = 0; slot < 2; slot++)
+                    if (p.HandCooldown[slot] != 0 && (uint)p.HandCooldown[slot] <= now) p.HandCooldown[slot] = 0;
+                for (int slot = 0; slot < 3; slot++)
+                    if (p.HandReady[slot] != 0 && (uint)p.HandReady[slot] <= now) p.HandReady[slot] = 0;
+            }
+        }
+
+        /// <summary>
+        /// The first pack slot (0 to 11) of member <paramref name="member"/> holding <paramref name="item"/> gives it to
+        /// hand <paramref name="hand"/> with its identified bit, and is emptied.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "member_rearm_hand")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portrait marked for redrawing (portrait_dirty) is the presentation's")]
+        public static void RearmHand(GameState g, int member, int hand, int item)
+        {
+            var c = g.Party[member];
+            for (int k = 0; k < PartyInventory.PackSlots; k++)
+                if (c.Items[k] == item)
+                {
+                    c.Items[PartyInventory.SlotHand0 + hand] = item;
+                    c.Items[k] = -1;
+                    PartyInventory.SetSlotIdentified(g, member, PartyInventory.SlotHand0 + hand, PartyInventory.SlotIdentified(g, member, k));
+                    PartyInventory.SetSlotIdentified(g, member, k, 0);
+                    return;
+                }
+        }
+
+        /// <summary>
+        /// A healing potion in hand <paramref name="hand"/> heals member <paramref name="member"/> by
+        /// <paramref name="amount"/> (up to the maximum): the drinking sound, "... feels better.", the hand emptied and
+        /// busy for <see cref="PotionCooldown"/> ticks. At full hit points "... does not need healing." and the potion stays.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_potion_heal")]
+        public static void PotionHeal(GameState g, int member, int hand, int amount)
+        {
+            var c = g.Party[member];
+            if (!HandRules.NeedsHealing(g, member))
+            {
+                g.PostMessage(string.Format(g.Items.Texts.NoHealingNeeded, c.Name));
+                return;
+            }
+            g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 2, 0xff);
+            g.PostMessage(string.Format(g.Items.Texts.FeelsBetter, c.Name));
+            HandRules.Heal(g, member, amount);
+            ClearHand(g, member, hand);
+            SetHandCooldown(g, member, hand, PotionCooldown);
+        }
+
+        /// <summary>
+        /// Member <paramref name="member"/> shoots the bow: the first arrow in the quiver (the container in the key slot)
+        /// flies straight ahead with the bow's sound and leaves the quiver. "No quiver" or "no arrows" otherwise.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_shoot_bow")]
+        public static void ShootBow(GameState g, int member)
+        {
+            int quiver = g.Party[member].Items[PartyInventory.SlotKey];
+            if (quiver == -1)
+            {
+                g.PostMessage(g.Items.Texts.NoQuiver);
+                return;
+            }
+            int type = Type(g, quiver).Sub;
+            var slots = g.Containers[type].Slots;
+            int capacity = g.Items.Containers[type].Capacity, k;
+            for (k = 0; k < capacity; k++)
+                if (slots[k] != -1)
+                {
+                    g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 8, 0xff);
+                    ThrownItems.Throw(g, slots[k], Containers.SlotIdentified(g, type, k), ThrownItems.StraightAhead, member);
+                    slots[k] = -1;
+                    Containers.SetSlotIdentified(g, type, k, 0);
+                    break;
+                }
+            if (k == capacity) g.PostMessage(g.Items.Texts.NoArrows);
+        }
+
+        /// <summary>
+        /// Member <paramref name="member"/> fires sling <paramref name="slingItem"/>; the stone is a bullet held in hand
+        /// <paramref name="slot"/> or the first stone of a sling pouch held there. <see cref="ItemTables.Sling"/> shoots
+        /// straight ahead, the other slings at the nearest figure in view. The stone is used up (the hand emptied or the
+        /// pouch's slot). "No stones" for an empty pouch, "hold a stone" when the hand holds neither.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_fire_sling")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the aiming slings search the view's draw list for the nearest figure below type 0x22 (the presentation's); " +
+                                                  "here they find none and, as the original then does, shoot nothing and keep the stone")]
+        public static void FireSling(GameState g, int member, int slingItem, int slot)
+        {
+            int source = -1, ammo = -1, ammoIdentified = 0, type = -1;
+            int held = g.Party[member].Items[PartyInventory.SlotHand0 + slot];
+            if (held == -1)
+            {
+                g.PostMessage(g.Items.Texts.NeedSlingStone);
+                return;
+            }
+            bool found = false;
+            int cls = ClassOf(g, held);
+            if (cls == ItemClass.Bullet)
+            {
+                found = true;
+                ammo = held;
+                ammoIdentified = PartyInventory.SlotIdentified(g, member, PartyInventory.SlotHand0 + slot);
+                source = AmmoInHand;
+            }
+            else if (cls == ItemClass.Container)
+            {
+                type = Type(g, held).Sub;
+                if (g.Items.Containers[type].Kind == ItemTables.KindStones)
+                {
+                    var slots = g.Containers[type].Slots;
+                    for (int k = 0; k < g.Items.Containers[type].Capacity; k++)
+                        if (slots[k] != -1)
+                        {
+                            found = true;
+                            ammo = slots[k];
+                            ammoIdentified = Containers.SlotIdentified(g, type, k);
+                            source = k;
+                            break;
+                        }
+                }
+            }
+            if (!found)
+            {
+                g.PostMessage(g.Items.Texts.NoStones);
+                return;
+            }
+            if (slingItem == g.Items.Sling) ThrownItems.Throw(g, ammo, ammoIdentified, ThrownItems.StraightAhead, member);
+            else source = -1;   // no figure in view: nothing thrown
+            if (source == AmmoInHand)
+            {
+                ClearHand(g, member, slot);
+                return;
+            }
+            if (source == -1) return;
+            g.Containers[type].Slots[source] = -1;
+            Containers.SetSlotIdentified(g, type, source, 0);
+        }
+
+        /// <summary>
+        /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (<paramref name="target"/>: the
+        /// attack's direction or target). The clock stands meanwhile; a busy hand does nothing. A thrown or missile item
+        /// flies straight ahead, the hand takes the next one of the same kind from the pack and is busy for
+        /// <see cref="ChargedCooldown"/> ticks; weapons and an empty hand attack; everything else is the game's
+        /// (<see cref="IStoryHooks.UseItem"/>: scrolls, spell items, wands, potions, the bow and slings, documents, story items).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
+        [OriginalBug("B520", "a click on a busy hand returned with the clock still stopped (clock_state_push without its clock_state_pop): each such click left one more " +
+                             "stopped level on the clock stack, so the clock stood until as many pops elsewhere had run",
+                     "the busy hand's return pops the clock state too", "src/game/items/use.c:768")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the attack with a weapon or an empty hand (party_attack) comes with combat: nothing happens")]
+        public static IEnumerable<Request> UseHand(GameState g, int member, int hand, int target)
+        {
+            Ticks.Push(g, 0);
+            var c = g.Party[member];
+            if (c.HandCooldown[hand] != 0)
+            {
+                Ticks.Pop(g);
+                yield break;
+            }
+            int slot = PartyInventory.SlotHand0 + hand;
+            int id = c.Items[slot];
+            int cls = id == -1 ? ItemClass.Edged : ClassOf(g, id);
+            if (ItemRules.IsThrowable(g, id))
+            {
+                ThrownItems.Throw(g, id, PartyInventory.SlotIdentified(g, member, slot), ThrownItems.StraightAhead, member);
+                ClearHand(g, member, hand);
+                RearmHand(g, member, hand, id);
+                SetHandCooldown(g, member, hand, ChargedCooldown);
+            }
+            else if (cls == ItemClass.Blunt || cls == ItemClass.Edged || cls == ItemClass.Thrown)
+            {
+                // party_attack(member, hand, id, target)
+            }
+            else if (g.Story != null)
+            {
+                var handled = new Out<int>();
+                yield return Request.Call(g.Story.UseItem(member, hand, target, handled));
+            }
+            Ticks.Pop(g);
         }
     }
 }

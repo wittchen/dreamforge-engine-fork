@@ -72,8 +72,8 @@ namespace DreamForge.Simulation
         /// <see cref="DropRow"/> drops it 1.5 cells away towards the click's column; otherwise a figure, fixture or floor
         /// item under the click takes it, then the wall object under it: a door opens or closes, a switch, a lock, a
         /// picture. A click that hits nothing with an item held throws the item; a click that was not used walks the party
-        /// towards it. The members' hands, spell panels and portraits and the spell panels go to the presentation as
-        /// <see cref="GameEventKind.Click"/>.
+        /// towards it. A hand button goes to <see cref="HandUse.ClickHand"/>, a portrait to <see cref="HandUse.ClickMember"/>;
+        /// the members' spell panel buttons and the spell panels go to the presentation as <see cref="GameEventKind.Click"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
         [OriginalBug("B143", "the other button and the drop still walked the party, to the click's row and column unchanged; a picture walked after it; " +
@@ -82,7 +82,7 @@ namespace DreamForge.Simulation
                      "no walk after the other button, a drop or a picture; a far wall without a row gives row -1 as a near wall does; " +
                      "the walk's first tick takes the click's own column",
                      "src/game/world/interact.c:974-1004")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the members' hands, spell panels and portraits and the spell panels are the presentation's (click cases 1 to 18 as events)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell panel buttons (spellpanel_toggle) and the spell panels (spellpanel_click) come with the spells: click cases 2, 6, 10, 14, 17 and 18 go to the presentation as events")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
         {
             int i = CaseAt(g.Controls, x, y);
@@ -153,7 +153,17 @@ namespace DreamForge.Simulation
                 }
                 yield break;
             }
-            if (i >= 1 && i <= 16) g.Events.Post(GameEventKind.Click, i, (i - 1) / 4);
+            if (i >= 1 && i <= 16)
+            {
+                int member = (i - 1) / 4;
+                switch ((i - 1) % 4)
+                {
+                    case 0: yield return Request.Call(HandUse.ClickHand(g, member, 0, fl)); break;
+                    case 1: g.Events.Post(GameEventKind.Click, i, member); break;
+                    case 2: yield return Request.Call(HandUse.ClickHand(g, member, 1, fl)); break;
+                    case 3: yield return Request.Call(HandUse.ClickMember(g, member, x, y, fl)); break;
+                }
+            }
             else if (i == CaseSpellPanel0 || i == CaseSpellPanel1) g.Events.Post(GameEventKind.Click, i);
             else if (i == CaseStepMode) ToggleStepMode(g);
             else if (i == CaseMovePanel) MovePanel.ClickMove(g, x, y);

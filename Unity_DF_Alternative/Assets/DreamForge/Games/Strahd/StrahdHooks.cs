@@ -123,14 +123,8 @@ namespace DreamForge.Games
             if (type == 0x74 && g.TestQuestFlag(0x51) != 0) g.PendingStoryEvent = 0x2f;
         }
 
-        /// <summary>The game's own item numbers of a hand's use.</summary>
-        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the story items, documents and special cases come with the hands: the game takes no use")]
-        public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled)
-        {
-            handled.Value = 0;
-            yield break;
-        }
+        /// <summary>The game's own item numbers of a hand's use (<see cref="StrahdItemUse.Use"/>).</summary>
+        public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) => StrahdItemUse.Use(g, member, hand, target, handled);
 
         /// <summary>The marker item (ITEM_PUZZLE_MARKER): dropping one checks the seed puzzle.</summary>
         public const int PuzzleMarker = 0x89;

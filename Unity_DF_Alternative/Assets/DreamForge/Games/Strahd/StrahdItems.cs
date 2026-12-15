@@ -17,7 +17,7 @@ namespace DreamForge.Games
                 DollMedium = DollMedium, DollSmall = DollSmall,
                 HandSpellFirst = 0x7E, HandSpellLast = 0x86,
                 MageScrollFirst = 0xA7, MageScrollLast = 0xC9, PriestScrollFirst = 0xCA, PriestScrollLast = 0xE4, PriestScrollExtra = 0x12D,
-                Bow = 0x30, Bracers = 0x51, DexterityGloves = 0x53, StrengthGloves = 0x54,
+                Bow = 0x30, Sling = 0x31, Bracers = 0x51, DexterityGloves = 0x53, StrengthGloves = 0x54,
                 ProtectionRing = 0x46, SpellSlotRing = 0x48,
                 HandEffectItem = 0x67, HandItemEffect = 0x400000,
                 AnyContainerItem = 0x50, AnyContainerType = 0x14,
@@ -35,6 +35,17 @@ namespace DreamForge.Games
                 FieryOil = 0x41,
                 HitEndsFlight = new[] { 0x58, 0x5A },
                 ReversedInFlight = new[] { 0x24, 0x25, 0xF4, 0xF5, 0xF6, 0xF7, 0x2A, 0x100, 0x101, 0x65, 0x69 },
+                Texts = new ItemTexts
+                {
+                    InventoryFull = "NOT ENOUGH SPACE IN INVENTORY.",
+                    NoQuiver = "YOU DO NOT HAVE A QUIVER EQUIPPED",
+                    NoArrows = "YOU DO NOT HAVE ANY ARROWS IN YOUR QUIVER",
+                    NoStones = "YOU HAVE NO STONES IN YOUR POUCH",
+                    NeedSlingStone = "YOU MUST HOLD A SLING STONE OR SLING POUCH IN THE OTHER HAND.",
+                    NoHealingNeeded = "{0} does not need healing.",
+                    FeelsBetter = "{0} feels better.",
+                    NoOintmentNeeded = "{0} does not need keoghtom's ointment",
+                },
             };
             for (int i = 0; i < t.StartCharges.Length; i++) t.StartCharges[i] = 12;
             int n = ContainerRows.GetLength(0);
@@ -292,6 +303,8 @@ namespace DreamForge.Games
         /// <summary>The game's item tables.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory_data.c", "g_container_types, g_dex_adj_and_slot_store, g_xp_table, g_encumbrance_limits, g_doll_hotspots_medium, g_doll_hotspots_small")]
         [PortedFrom("revenloft-re", "src/game/combat/cmbtable.c", "item_charges")]
+        [PortedFrom("revenloft-re", "src/game/items/use_data.c", "g_msg_no_quiver, g_msg_no_arrows, g_msg_no_stones, g_msg_need_sling_stone, g_fmt_no_healing_needed, g_fmt_feels_better, g_fmt_no_ointment_needed")]
+        [PortedFrom("revenloft-re", "src/game/world/interact_data.c", "g_msg_inventory_full")]
         public static readonly ItemTables Tables = Build();
     }
 }

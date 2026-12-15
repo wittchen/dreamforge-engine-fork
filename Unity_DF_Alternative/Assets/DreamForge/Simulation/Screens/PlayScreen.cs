@@ -23,11 +23,12 @@ namespace DreamForge.Simulation
         /// the pieces over the view's edges, then, with a <see cref="PlayScreenLayout.Strip"/>, each member of
         /// <paramref name="party"/> in its column. <paramref name="sheet"/>(group, entry) gives a RES entry
         /// (null when missing), <paramref name="itemIcon"/>(item type) the item's RES1 picture entry (-1: none).
-        /// The see-through parts keep the frame's colours; the presentation decides what shows through.
+        /// The see-through parts keep the frame's colours; the presentation decides what shows through. With the game
+        /// state <paramref name="g"/> (whose party <paramref name="party"/> is) the hand buttons show their state.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_redraw_screen")]
         public static IndexedCanvas Compose(PlayScreenLayout l, int set, Func<int, int, SpriteSheet> sheet,
-                                            IReadOnlyList<Character> party, Func<int, int> itemIcon, CharacterTextLayout text = null)
+                                            IReadOnlyList<Character> party, Func<int, int> itemIcon, CharacterTextLayout text = null, GameState g = null)
         {
             var canvas = new IndexedCanvas(PlayScreenLayout.Width, PlayScreenLayout.Height);
             int step = set * l.SetStride;
@@ -36,7 +37,7 @@ namespace DreamForge.Simulation
             DrawViewPieces(canvas, l, set, sheet);
             if (l.Strip != null && party != null)
                 for (int k = 0; k < party.Count && k < l.Strip.Columns.Length; k++)
-                    DrawMember(canvas, l.Strip, set, k, party[k], sheet, itemIcon, text);
+                    DrawMember(canvas, l.Strip, set, k, party[k], sheet, itemIcon, text, g);
             return canvas;
         }
 
@@ -125,13 +126,13 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// One member's column: an empty slot's picture, or the portrait background, the portrait, the health bar
-        /// (alive only), the caster icon and both hand buttons. Without the game state: no status tint (a healthy
-        /// party's tint leaves the colours as they are), no effect or condition frames, no damage numbers.
+        /// (alive only), the caster icon and both hand buttons. No status tint of the portrait (a healthy party's tint
+        /// leaves the colours as they are), no effect or condition frames; the hand buttons' state only with the game state.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
-        [NotOriginal(NotOriginalKind.Placeholder, "party strip without game state: no status tint, effect or condition frames, damage and cooldown pictures, or selected hand")]
+        [NotOriginal(NotOriginalKind.Placeholder, "party strip: no status tint of the portrait, no effect or condition frames; without game state the hand buttons have no state either")]
         static void DrawMember(IndexedCanvas canvas, PartyStripLayout s, int set, int k, Character c,
-                               Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, CharacterTextLayout text)
+                               Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, CharacterTextLayout text, GameState g)
         {
             int col = s.Columns[k], top = s.Top;
             if ((c.Status & s.EmptyBit) != 0)
@@ -151,7 +152,7 @@ namespace DreamForge.Simulation
                 else canvas.Rect(x, y + s.BarHeight - rows, s.BarWidth, rows, rows > s.BarLowRows ? s.BarColour : s.BarLowColour);
             }
             DrawCasterIcon(canvas, s, set, col, c, sheet);
-            for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, h, c, sheet, itemIcon);
+            for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, k, h, c, sheet, itemIcon, g);
         }
 
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "hud_draw_caster_icon")]
@@ -162,26 +163,79 @@ namespace DreamForge.Simulation
             canvas.Draw(Picture.Of(sheet(0, s.CasterEntry + set), icon, "RES0", s.CasterEntry + set), col + s.CasterAt.X, s.Top + s.CasterAt.Y);
         }
 
-        /// <summary>Hand button <paramref name="h"/>: cleared to colour 0, then the held item's picture (some mirrored
-        /// in the first hand) or the bare hand's (mirrored in the second hand).</summary>
+        /// <summary>
+        /// Hand button <paramref name="h"/> of member <paramref name="k"/>: cleared to colour 0, then the held item's
+        /// picture (some mirrored in the first hand) or the bare hand's (mirrored in the second hand). With the game
+        /// state both in the tint of the hand's state (<see cref="HandState"/>), a frame around the active hand, and over
+        /// a hand that has just hit its picture with the damage.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_hand_button")]
-        static void DrawHand(IndexedCanvas canvas, PartyStripLayout s, int col, int h, Character c,
-                             Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon)
+        static void DrawHand(IndexedCanvas canvas, PartyStripLayout s, int col, int k, int h, Character c,
+                             Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, GameState g)
         {
             int x = col + s.HandX[h], y = s.Top + s.HandY;
             canvas.Rect(x, y, s.HandWidth, s.HandHeight, 0);
+            byte[] tint = g != null ? s.HandTint(HandState(g, k, h)) : null;
             int item = c.Items[EquipRules.RightHand + h];
             if (item != -1)
             {
                 int entry = itemIcon(item);
-                if (entry < 0) return;
-                bool mirror = h == 0 && item >= s.MirroredFirst && item <= s.MirroredLast;
-                canvas.Draw(Picture.Of(sheet(1, entry), 0, "RES1", entry), x, y, mirror);
-                return;
+                if (entry >= 0)
+                {
+                    bool mirror = h == 0 && item >= s.MirroredFirst && item <= s.MirroredLast;
+                    canvas.Draw(Picture.Of(sheet(1, entry), 0, "RES1", entry), x, y, mirror, remap: tint);
+                }
             }
-            int sex = c.Sex >= 0 && c.Sex < s.BareHandMask.Length ? c.Sex : 0;
-            int glyph = c.Portrait >= 0 && c.Portrait < 32 && (s.BareHandMask[sex] & 1 << c.Portrait) != 0 ? 1 : 0;
-            canvas.Draw(Picture.Of(sheet(0, s.BareHandEntry), glyph, "RES0", s.BareHandEntry), x, y, h == 1);
+            else
+            {
+                int sex = c.Sex >= 0 && c.Sex < s.BareHandMask.Length ? c.Sex : 0;
+                int glyph = c.Portrait >= 0 && c.Portrait < 32 && (s.BareHandMask[sex] & 1 << c.Portrait) != 0 ? 1 : 0;
+                canvas.Draw(Picture.Of(sheet(0, s.BareHandEntry), glyph, "RES0", s.BareHandEntry), x, y, h == 1, remap: tint);
+            }
+            if (g == null) return;
+            if (g.ActiveHand / 2 == k && g.ActiveHand % 2 == h)
+            {
+                canvas.Rect(x, y, 1, s.HandHeight, s.ActiveHandColour);
+                canvas.Rect(x + s.HandWidth - 1, y, 1, s.HandHeight, s.ActiveHandColour);
+                canvas.Rect(x + 1, y, s.HandWidth - 2, 1, s.ActiveHandColour);
+                canvas.Rect(x + 1, y + s.HandHeight - 1, s.HandWidth - 2, 1, s.ActiveHandColour);
+            }
+            // The original clears a passed ready time here; party_expire_hand_timers does it in the state (HandUse.ExpireTimers).
+            if (c.HandReady[h] != 0 && (uint)g.Clock.GameClock <= (uint)c.HandReady[h] && s.ReadyEntry >= 0)
+            {
+                canvas.Draw(Picture.Of(sheet(0, s.ReadyEntry), 0, "RES0", s.ReadyEntry), x, y);
+                var font = g.Art?.Font(s.DamageFont);
+                if (font != null)
+                {
+                    string damage = c.LastDamage[h].ToString();
+                    int width = 0;
+                    foreach (char ch in damage) width += font.Advance(ch);
+                    canvas.Text(font, damage, x + ((s.HandWidth - width) >> 1), y + s.ReadyTextY);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The state of hand <paramref name="h"/> of member <paramref name="k"/> for its tint: 0 when the hand is busy or
+        /// the member cannot act (status 0xf240), else 1 for status <see cref="HandUse.StatusNoAction"/> (never: 0xf240
+        /// holds that bit), else 2; 5 for a magic item (enchantment or magic) while detect magic lasts; 0 for a hand that is
+        /// not usable.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_hand_button")]
+        public static int HandState(GameState g, int k, int h)
+        {
+            var c = g.Party[k];
+            int st = 2;
+            if (c.HandCooldown[h] != 0 || (c.Status & PartyMotion.CannotAct) != 0) st = 0;
+            else if ((c.Status & HandUse.StatusNoAction) != 0) st = 1;
+            int item = c.Items[PartyInventory.SlotHand0 + h];
+            if (g.DetectMagic != 0 && item != -1)
+            {
+                var t = g.ItemTypes?[item];
+                if (t != null && (t.Enchantment != 0 || t.Magic != 0)) st = 5;
+            }
+            if (!HandRules.Usable(g, k, h)) st = 0;
+            return st;
         }
     }
 }

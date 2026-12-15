@@ -98,6 +98,8 @@ namespace DreamForge.Simulation
         public int MageScrollFirst = -1, MageScrollLast = -2, PriestScrollFirst = -1, PriestScrollLast = -2, PriestScrollExtra = -1;
         /// <summary>The bow (ITEM_BOW), a weapon of its own class.</summary>
         public int Bow = -1;
+        /// <summary>The sling that shoots straight ahead (ITEM_SLING); the game's other slings aim at a figure in view (item_fire_sling).</summary>
+        public int Sling = -1;
         /// <summary>The glove slot's items: bracers (armour class 5 without body armour), dexterity +1, strength 20 (ITEM_BRACERS, ITEM_DEXTERITY_GLOVES, ITEM_STRENGTH_GLOVES).</summary>
         public int Bracers = -1, DexterityGloves = -1, StrengthGloves = -1;
         /// <summary>The ring of protection (-1 armour class) and the ring that refits the mage spell slots (ITEM_RING_ARMOUR, ITEM_RING_SPELL_SLOTS).</summary>
@@ -132,5 +134,14 @@ namespace DreamForge.Simulation
         public int[] HitEndsFlight = Array.Empty<int>();
         /// <summary>The thrown items drawn facing the other way (thrown_item_launch); arrows are too.</summary>
         public int[] ReversedInFlight = Array.Empty<int>();
+        /// <summary>The messages of the item uses.</summary>
+        public ItemTexts Texts = new ItemTexts();
+    }
+
+    /// <summary>The messages of the hands and the item uses (g_msg_inventory_full, the messages of src/game/items/use_data.c); {0} is the member's name.</summary>
+    public sealed class ItemTexts
+    {
+        public string InventoryFull = "", NoQuiver = "", NoArrows = "", NoStones = "", NeedSlingStone = "";
+        public string NoHealingNeeded = "{0}", FeelsBetter = "{0}", NoOintmentNeeded = "{0}";
     }
 }

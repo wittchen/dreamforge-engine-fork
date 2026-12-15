@@ -65,6 +65,8 @@ namespace DreamForge.Simulation
             public bool Mirror;
             public short Colour;
             public byte? Recolour;
+            /// <summary>Palette index -> palette index for each drawn pixel (256 entries), null = none.</summary>
+            public byte[] Remap;
             /// <summary>Palette steps subtracted from each pixel (<see cref="DrawShaded"/>), 0 = none.</summary>
             public int Shade;
             /// <summary>Clip rectangle of a <see cref="DrawShaded"/> (empty = the whole canvas).</summary>
@@ -98,12 +100,13 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Draws <paramref name="p"/> with its top left at (x, y), skipping its transparent colour. Only its first
-        /// <paramref name="rows"/> rows when given. <paramref name="mirror"/> flips it left to right.
+        /// <paramref name="rows"/> rows when given. <paramref name="mirror"/> flips it left to right; <paramref name="remap"/>
+        /// (256 entries) maps each drawn pixel's colour (the original's remapped blit, gfx_draw_res_remap).
         /// </summary>
-        public void Draw(Picture p, int x, int y, bool mirror = false, int rows = int.MaxValue, byte? recolour = null)
+        public void Draw(Picture p, int x, int y, bool mirror = false, int rows = int.MaxValue, byte? recolour = null, byte[] remap = null)
         {
             if (p.IsEmpty) return;
-            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Mirror = mirror, Rows = rows, Recolour = recolour });
+            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Mirror = mirror, Rows = rows, Recolour = recolour, Remap = remap });
             int h = Math.Min(p.Height, rows);
             for (int py = 0; py < h; py++)
             {
@@ -115,7 +118,7 @@ namespace DreamForge.Simulation
                     if (sx < 0 || sx >= Width) continue;
                     byte k = p.Pixels[p.Start + py * p.Width + px];
                     if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
-                    Px[sy * Width + sx] = recolour ?? k;
+                    Px[sy * Width + sx] = recolour ?? (remap != null ? remap[k] : k);
                 }
             }
         }

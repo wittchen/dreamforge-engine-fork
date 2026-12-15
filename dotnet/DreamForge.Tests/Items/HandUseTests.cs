@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The members' hands while playing (revenloft-re src/game/combat/combat.c, src/game/world/interact.c,
 // src/game/items/use.c) on items made here; the expected values are worked out from the original's code in each test.
+using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
+using DreamForge.Tests.World;
 using NUnit.Framework;
 using static DreamForge.Tests.Items.ItemWorld;
 
@@ -10,9 +13,31 @@ namespace DreamForge.Tests.Items
 {
     public class HandUseTests
     {
-        const int LongSword = 0x25, Potion = 0x3F;
+        const int LongSword = 0x25, Potion = 0x3F, Helm = 0x0D, SpellItem = 0x7F, Knife = 0x2E;
+        const int Quiver = 6, Arrow = 0x0A, Bow = 0x30, Sling = 0x31, Pouch = 0x0B, Stone = 0x0C;
+        // Strahd's container types 6 (8 arrows) and 3 (8 stones).
+        const int QuiverType = 6, PouchType = 3;
 
-        static GameState Party() => New(Types(new Def(LongSword, ItemClass.Edged, weight: 8), new Def(Potion, 0x10)));
+        static GameState Party()
+        {
+            var g = New(Types(new Def(LongSword, ItemClass.Edged, weight: 8), new Def(Potion, 0x10), new Def(Helm, ItemClass.Helm),
+                              new Def(Knife, ItemClass.Thrown, weight: 2), new Def(Quiver, ItemClass.Container, sub: QuiverType),
+                              new Def(Arrow, ItemClass.Arrow), new Def(Bow, 0x10), new Def(Sling, 0x10),
+                              new Def(Pouch, ItemClass.Container, sub: PouchType), new Def(Stone, ItemClass.Bullet)));
+            for (int k = 0; k < 8; k++) { g.Containers[QuiverType].Slots[k] = -1; g.Containers[PouchType].Slots[k] = -1; }
+            g.Containers[QuiverType].Mask = g.Containers[PouchType].Mask = 0;
+            g.PartyY = TestWorld.Fx(2, 0x8000);
+            g.PartyX = TestWorld.Fx(6, 0x8000);
+            g.Party[0].Name = "ANYA";
+            return g;
+        }
+
+        static int Hand(GameState g, int member, int hand) => g.Party[member].Items[PartyInventory.SlotHand0 + hand];
+        static void SetHand(GameState g, int member, int hand, int item, int identified = 0)
+        {
+            g.Party[member].Items[PartyInventory.SlotHand0 + hand] = item;
+            PartyInventory.SetSlotIdentified(g, member, PartyInventory.SlotHand0 + hand, identified);
+        }
 
         /// <summary>
         /// party_select_next_hand: from member 0's second hand (1) it skips member 1 (status 0x2000) and member 2's first
@@ -38,6 +63,168 @@ namespace DreamForge.Tests.Items
             g.ActiveHand = 6;
             HandUse.SelectNextHand(g);
             Assert.That(g.ActiveHand, Is.EqualTo(6));
+        }
+
+        /// <summary>hud_click_hand: a double click swaps the cursor's item with the hand's, each with its identified bit, and the hand's ready picture goes.</summary>
+        [Test]
+        public void ADoubleClickSwapsTheCursorsItemWithTheHands()
+        {
+            var g = Party();
+            SetHand(g, 0, 1, Potion, 0);
+            g.Party[0].HandReady[1] = 500;
+            g.SetHeldItem(LongSword, 1);
+            TestWorld.Run(HandUse.ClickHand(g, 0, 1, HandUse.DoubleClick));
+            Assert.That((g.HeldItem, g.HeldFlag, Hand(g, 0, 1), PartyInventory.SlotIdentified(g, 0, PartyInventory.SlotHand1), g.Party[0].HandReady[1]),
+                        Is.EqualTo((Potion, 0, LongSword, 1, 0)));
+        }
+
+        /// <summary>Worn gear does not go into a hand, and a spell item does not leave it.</summary>
+        [TestCase(Helm, -1)]
+        [TestCase(LongSword, SpellItem)]
+        public void WornGearAndSpellItemsDoNotSwap(int held, int inHand)
+        {
+            var g = Party();
+            SetHand(g, 0, 0, inHand);
+            g.SetHeldItem(held, 0);
+            TestWorld.Run(HandUse.ClickHand(g, 0, 0, HandUse.DoubleClick));
+            Assert.That((g.HeldItem, Hand(g, 0, 0)), Is.EqualTo((held, inHand)));
+        }
+
+        /// <summary>B520: a click on a busy hand leaves the clock as it was (the original left it stopped).</summary>
+        [Test]
+        public void ABusyHandLeavesTheClockRunning()
+        {
+            var g = Party();
+            g.Clock.Running = 1;
+            SetHand(g, 0, 0, Knife);
+            g.Party[0].HandCooldown[0] = 100;
+            TestWorld.Run(HandUse.UseHand(g, 0, 0, -1));
+            Assert.That((g.Clock.Depth, g.Clock.Running, Hand(g, 0, 0)), Is.EqualTo((0, 1, Knife)));
+        }
+
+        /// <summary>item_use_hand: a thrown item flies, the hand takes the next one from the pack with its identified bit, and is busy for 0x12 ticks.</summary>
+        [Test]
+        public void AThrownItemFromTheHandIsReplacedFromThePack()
+        {
+            var g = Party();
+            g.Clock.GameClock = 1000;
+            SetHand(g, 0, 0, Knife, 0);
+            g.Party[0].Items[3] = Knife;
+            PartyInventory.SetSlotIdentified(g, 0, 3, 1);
+            TestWorld.Run(HandUse.UseHand(g, 0, 0, -1));
+            Assert.That(g.Here.FloorItems.Select(i => i.Type), Is.EqualTo(new[] { Knife }));
+            Assert.That((Hand(g, 0, 0), PartyInventory.SlotIdentified(g, 0, PartyInventory.SlotHand0), g.Party[0].Items[3], g.Party[0].HandCooldown[0]),
+                        Is.EqualTo((Knife, 1, -1, 1000 + HandUse.ChargedCooldown)));
+        }
+
+        /// <summary>
+        /// Smoke over the hand button: a click on member 0's first hand (row 280, column 8) drinks the potion of healing
+        /// (Strahd's 0x3F, 2d4 + 2 of the seeded generator): the member feels better, the hand is empty and busy 10 ticks.
+        /// </summary>
+        [Test]
+        public void AClickOnTheHandDrinksTheHealingPotion()
+        {
+            var g = Party();
+            g.Clock.GameClock = 1000;
+            g.Party[0].HitPoints = 2;
+            SetHand(g, 0, 0, Potion);
+            g.Random.Seed(7);
+            var copy = new OriginalRandom();
+            copy.Seed(7);
+            int expected = System.Math.Min(10, 2 + Dice.Roll(copy, 2, 4, 2, 0));
+            g.Controls = DreamForge.Games.StrahdsPossession.Profile.Screen.Controls;
+            TestWorld.Run(WorldClicks.Click(g, 280, 8, Mouse.ButtonLeft));
+            Assert.That((g.Party[0].HitPoints, Hand(g, 0, 0), g.Party[0].HandCooldown[0], g.MessageText),
+                        Is.EqualTo((expected, -1, 1000 + HandUse.PotionCooldown, "ANYA feels better.")));
+        }
+
+        /// <summary>At full hit points the potion stays.</summary>
+        [Test]
+        public void AHealthyMemberKeepsThePotion()
+        {
+            var g = Party();
+            SetHand(g, 0, 0, Potion);
+            TestWorld.Run(HandUse.UseHand(g, 0, 0, -1));
+            Assert.That((Hand(g, 0, 0), g.MessageText), Is.EqualTo((Potion, "ANYA does not need healing.")));
+        }
+
+        /// <summary>item_shoot_bow: the first arrow of the quiver flies, identified as it was; the next stays.</summary>
+        [Test]
+        public void TheBowShootsTheQuiversFirstArrow()
+        {
+            var g = Party();
+            g.Party[0].Items[PartyInventory.SlotKey] = Quiver;
+            Containers.StoreSlot(g, QuiverType, 2, Arrow, 1);
+            Containers.StoreSlot(g, QuiverType, 5, Arrow, 0);
+            HandUse.ShootBow(g, 0);
+            var it = g.Here.FloorItems.Single();
+            Assert.That((it.Type, it.Identified, g.Containers[QuiverType].Slots[2], g.Containers[QuiverType].Slots[5]), Is.EqualTo((Arrow, true, -1, Arrow)));
+        }
+
+        /// <summary>item_fire_sling: the stone comes from the pouch in the other hand (its slot emptied) or is the loose stone held there (the hand emptied).</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TheSlingUsesTheStoneInTheOtherHand(bool pouch)
+        {
+            var g = Party();
+            SetHand(g, 0, 0, Sling);
+            if (pouch)
+            {
+                SetHand(g, 0, 1, Pouch);
+                Containers.StoreSlot(g, PouchType, 1, Stone, 0);
+            }
+            else SetHand(g, 0, 1, Stone);
+            HandUse.FireSling(g, 0, Sling, 1);
+            Assert.That(g.Here.FloorItems.Single().Type, Is.EqualTo(Stone));
+            Assert.That(pouch ? g.Containers[PouchType].Slots[1] : Hand(g, 0, 1), Is.EqualTo(-1));
+        }
+
+        /// <summary>hud_click_member: a double click puts a held arrow into the quiver's first free slot, a long sword into the first free pack slot; a full pack refuses it.</summary>
+        [Test]
+        public void ADoubleClickOnThePortraitPutsTheItemAway()
+        {
+            var g = Party();
+            g.Party[0].Items[PartyInventory.SlotKey] = Quiver;
+            Containers.StoreSlot(g, QuiverType, 0, Arrow, 0);
+            g.SetHeldItem(Arrow, 1);
+            TestWorld.Run(HandUse.ClickMember(g, 0, 300, 10, HandUse.DoubleClick));
+            Assert.That((g.HeldItem, g.Containers[QuiverType].Slots[1], Containers.SlotIdentified(g, QuiverType, 1)), Is.EqualTo((-1, Arrow, 1)));
+            g.Party[0].Items[0] = Potion;
+            g.SetHeldItem(LongSword, 0);
+            TestWorld.Run(HandUse.ClickMember(g, 0, 300, 10, HandUse.DoubleClick));
+            Assert.That((g.HeldItem, g.Party[0].Items[1]), Is.EqualTo((-1, LongSword)));
+            for (int k = 0; k < PartyInventory.PackSlots; k++) g.Party[0].Items[k] = Potion;
+            g.SetHeldItem(LongSword, 0);
+            TestWorld.Run(HandUse.ClickMember(g, 0, 300, 10, HandUse.DoubleClick));
+            Assert.That((g.HeldItem, g.MessageText), Is.EqualTo((LongSword, "NOT ENOUGH SPACE IN INVENTORY.")));
+        }
+
+        /// <summary>party_expire_hand_timers: busy and ready times at or before now end, later ones stay.</summary>
+        [Test]
+        public void PassedHandTimesEnd()
+        {
+            var g = Party();
+            g.Clock.GameClock = 1000;
+            var c = g.Party[0];
+            c.HandCooldown[0] = 1000; c.HandCooldown[1] = 1001;
+            c.HandReady[0] = 999; c.HandReady[2] = 1001;
+            HandUse.ExpireTimers(g);
+            Assert.That((c.HandCooldown[0], c.HandCooldown[1], c.HandReady[0], c.HandReady[2]), Is.EqualTo((0, 1001, 0, 1001)));
+        }
+
+        /// <summary>hud_draw_hand_button's state: 2 ready, 0 busy, 5 for an enchanted item while detect magic lasts.</summary>
+        [Test]
+        public void TheHandButtonsState()
+        {
+            var g = New(Types(new Def(LongSword, ItemClass.Edged, weight: 8, ench: 2)));
+            SetHand(g, 0, 0, LongSword);
+            int ready = PlayScreen.HandState(g, 0, 0);
+            g.DetectMagic = 1;
+            int magic = PlayScreen.HandState(g, 0, 0);
+            g.DetectMagic = 0;
+            g.Party[0].HandCooldown[0] = 5;
+            int busy = PlayScreen.HandState(g, 0, 0);
+            Assert.That((ready, magic, busy), Is.EqualTo((2, 5, 0)));
         }
     }
 }
