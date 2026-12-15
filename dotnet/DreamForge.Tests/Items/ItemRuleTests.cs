@@ -197,7 +197,7 @@ namespace DreamForge.Tests.Items
             c.BaseAbility[PartyInventory.Strength] = 18;
             c.Ability[PartyInventory.Strength] = 18; c.ExceptionalStrength = 100;
             Assert.That((PartyInventory.MaxCarry(g, 0), PartyInventory.CurrentMaxCarry(g, 0)), Is.EqualTo((255, 480)),
-                "B064, kept: Max: reads the rolled 18, the band the current 18/00");
+                "the original's rolled 18 against the band's current 18/00 (B064: the display takes the second)");
             c.Ability[PartyInventory.Strength] = 25; c.BaseAbility[PartyInventory.Strength] = 25;
             Assert.That((PartyInventory.EncumbranceLevel(g, 0), PartyInventory.MaxCarry(g, 0)), Is.EqualTo((0, 480)), "B162: strength 25 reads the last row");
         }
@@ -272,12 +272,16 @@ namespace DreamForge.Tests.Items
             var missile = new PlacedObject { StateBits = 1 << 11 };
             var floor = new PlacedObject { StateBits = 2 << 11 | 1 };
             var other = new PlacedObject { StateBits = 3 << 11 };
+            var spent = new PlacedObject { StateBits = 1 << 11 };   // past the count: no longer in flight
             g.Missiles.Add(missile);
+            g.Missiles.Add(spent);
+            g.MissileCount = 1;
             g.Here.FloorItems.Add(floor);
             g.Here.FloorItems.Add(other);
             PartyInventory.SwapMembers(g, 1, 2);
             Assert.That((g.Party[1], g.Party[2]), Is.EqualTo((two, one)));
             Assert.That((missile.StateBits, floor.StateBits, other.StateBits), Is.EqualTo((2 << 11, 1 << 11 | 1, 3 << 11)));
+            Assert.That(spent.StateBits, Is.EqualTo(1 << 11), "only the counted missiles");
         }
 
         [Test]
@@ -294,6 +298,8 @@ namespace DreamForge.Tests.Items
             c.Items[PartyInventory.SlotGloves] = -1;
             PartyInventory.GloveItemEffects(g, 0, 0x54, -1);
             Assert.That(c.Ability[0], Is.EqualTo(19), "the gloves off");
+            c.Ability[0] = 0;
+            Assert.That((PartyInventory.AddStrength(g, 0, -1), c.Ability[0]), Is.EqualTo((-1, 255)), "B1104, kept: an unsigned byte");
 
             g.ItemCharges[3] = 1;
             Assert.That((ItemRules.ChargeLeft(g, 0x4D), ItemRules.SpendCharge(g, 0x4D), ItemRules.ChargeLeft(g, 0x4D)), Is.EqualTo((true, true, false)));

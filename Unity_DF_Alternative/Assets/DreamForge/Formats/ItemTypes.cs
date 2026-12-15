@@ -21,8 +21,8 @@ namespace DreamForge.Formats
         /// <summary>+0x30, u8: weight in half-pounds. OBSERVED: the original's message bar shows half this value
         /// (long sword 8 -> "WEIGHT:4", mace 20 -> 10, mage scroll 1 -> 0.5).</summary>
         public int Weight;
-        /// <summary>+0x35, u8: hands needed (documented as likely); 2 = two-handed (quarterstaff, two-handed sword,
-        /// halberd, composite bow, javelin of lightning).</summary>
+        /// <summary>+0x35, u8: the whole byte of <see cref="Grip"/> (bits 0-1, 2 = two-handed: quarterstaff, two-handed
+        /// sword, halberd, composite bow, javelin of lightning) and <see cref="Speed"/> (bits 2-5).</summary>
         public int Hands;
         /// <summary>+0x38, u8: number of damage dice; non-zero on weapons.</summary>
         public int DamageDice;

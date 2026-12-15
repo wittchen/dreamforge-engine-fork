@@ -26,7 +26,7 @@ namespace DreamForge.Games
                 ThrowableItems = new[] { 0x2E, 0x2F, 0x41, 0x57, 0x59, 0x5A },
                 ThiefWeapons = new[] { 0x30, 0x29, 0xFE, 0xFF, 0x28, 0xFC, 0xFD, 0x27, 0xFA, 0xFB, 0x26, 0xF8, 0xF9 },
                 MageWeapons = new[] { 0x31, 0x5B, 0x26, 0xF8, 0xF9 },
-                // item_is_key: in S's OBJECTS.DAT these thirteen are quivers (class 1), which go into the key slot.
+                // item_is_key: in S's item data these thirteen are quivers, which go into the key slot.
                 KeySlotItems = new[] { 6, 0x109, 0x10E, 0x120, 0x127, 0x131, 0x134, 0x135, 0x13B, 0x13D, 0x141, 0x146, 0x147 },
                 ElvenChain = new[] { 0x10, 0x5F },
                 ThiefArmour = new[] { 0x10, 0x5F, 0xC, 0xEC, 0xEE },
@@ -238,7 +238,7 @@ namespace DreamForge.Games
         {
             var m = g.Here.Monsters[monster];
             if (m.Type == StaffImmune) return;
-            m.Direction |= MonsterHeld;   // the flag word of a monster shares the placed object's +8
+            m.Flags |= MonsterHeld;
             m.Timer = (int)((uint)(g.Random.Next() * 5) >> 15) * 180;
         }
 

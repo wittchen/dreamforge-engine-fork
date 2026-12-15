@@ -56,7 +56,7 @@ namespace DreamForge.Simulation
         /// <summary>A thrown or missile item: one of the game's thrown items, or an item of the arrow or bullet class.</summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_is_throwable")]
         [OriginalBug("B1120", "an empty hand (-1) read the class byte of the record before the item table",
-                     "-1 is not throwable", "src/game/items/use.c:107")]
+                     "-1 is not throwable", "src/game/items/use.c:106")]
         public static bool IsThrowable(GameState g, int item)
         {
             if (Array.IndexOf(g.Items.ThrowableItems, item) >= 0) return true;
@@ -74,7 +74,7 @@ namespace DreamForge.Simulation
         public static bool MageMayWield(GameState g, int item) =>
             IsHandSpell(g, item) || IsDagger(g, item) || Array.IndexOf(g.Items.MageWeapons, item) >= 0;
 
-        /// <summary>The items the paper doll puts into the key slot (item_is_key; in S the quivers).</summary>
+        /// <summary>The items the paper doll puts into the key slot (item_is_key).</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "item_is_key")]
         public static bool IsKeySlotItem(GameState g, int item) => Array.IndexOf(g.Items.KeySlotItems, item) >= 0;
 
@@ -225,7 +225,7 @@ namespace DreamForge.Simulation
             g.DetectEnemies++;
         }
 
-        /// <summary>Whether Keoghtom's ointment is used on member <paramref name="member"/> (it then cures): when hurt, diseased or poisoned.</summary>
+        /// <summary>Whether the ointment is used on member <paramref name="member"/> (it then cures): when hurt, diseased or poisoned.</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "member_ointment_helps")]
         [OriginalBug("B083", "the second test was inverted: the ointment was used when the member was hurt or NOT diseased or poisoned, and kept exactly when at full hit points and diseased or poisoned",
                      "used when the member is hurt, diseased or poisoned; kept for a healthy member (Thomas, 15.12.2026: fix)", "src/game/items/itemrule.c:87-90")]

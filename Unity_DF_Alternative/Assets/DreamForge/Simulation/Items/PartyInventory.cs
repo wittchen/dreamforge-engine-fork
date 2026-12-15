@@ -90,7 +90,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_armour_class")]
         [OriginalBugKept("E1", "Items stage, 15.12.2026: kept as the original until Thomas decides (own find of the analysis, not in revenloft-re's list); " +
                                "the bracers add the enchantment of the body slot, not their own (the original's comment says theirs): without armour only a " +
-                               "cloak can be there, and a cloak +2 (0x10B) then counts its enchantment twice, 2 points better than with the bracers' own (0)",
+                               "cloak can be there, and an enchanted cloak then counts its enchantment twice",
                          "src/game/ui/inventory.c:109-112")]
         public static int ArmourClass(GameState g, int member)
         {
@@ -218,7 +218,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The heaviest load (pounds) member <paramref name="member"/> carries without being slowed, as the inventory's
-        /// "Max:" shows it: from the rolled strength and percentile (B064, kept: the band uses the current ones).
+        /// original's "Max:" shows it: from the rolled strength and percentile, while the band uses the current ones (B064:
+        /// the display takes <see cref="CurrentMaxCarry"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_max_carry")]
         [OriginalBug("B162", "the row of the encumbrance table had no bound: a strength above 23 read past the table",
@@ -231,10 +232,11 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The heaviest load as the encumbrance band reads it: from the current strength (refined by the percentile only
-        /// at 18). For the inventory's "Max:" once B064 is decided.
+        /// at 18). What the inventory's "Max:" shows (B064).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_encumbrance_level")]
-        [NotOriginal(NotOriginalKind.Addition, "B064: the limit the band uses, offered so the display can follow it")]
+        [OriginalBug("B064", "\"Max:\" read the rolled strength and percentile while the encumbrance band reads the current ones, so strength spells, potions and gloves changed the band but not \"Max:\"",
+                     "the limit of the band's own row (Thomas, 15.12.2026: fix; the inventory screen shows it)", "src/game/ui/inventory.c:445-455")]
         public static int CurrentMaxCarry(GameState g, int member) => g.Items.EncumbranceLimits[CurrentRow(g, member), 4];
 
         static int CurrentRow(GameState g, int member)
@@ -262,6 +264,9 @@ namespace DreamForge.Simulation
         /// strength gloves worn the change goes to the saved strength.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "member_add_strength")]
+        [OriginalBugKept("B1104", "Items stage, 15.12.2026: kept as the original until Thomas decides (not in the stage's plan); the current strength is an " +
+                                  "unsigned byte, so a strength drained below 0 becomes 255",
+                         "src/game/ui/inventory.c:1093-1094")]
         public static int AddStrength(GameState g, int member, int amount)
         {
             var c = g.Party[member];
@@ -272,7 +277,7 @@ namespace DreamForge.Simulation
                 return amount;
             }
             if (c.Ability[Strength] + amount > MaxStrength) amount = MaxStrength - c.Ability[Strength];
-            c.Ability[Strength] += amount;
+            c.Ability[Strength] = (c.Ability[Strength] + amount) & 0xFF;   // B1104: an unsigned byte, as stored
             return amount;
         }
 
@@ -293,15 +298,15 @@ namespace DreamForge.Simulation
         {
             var c = g.Party[member];
             int strengthGloves = g.Items.StrengthGloves, dexterityGloves = g.Items.DexterityGloves;
-            if (oldItem == strengthGloves && oldItem != -1) c.Ability[Strength] = c.ItemStrengthSaved[0];
+            if (oldItem == strengthGloves && oldItem != -1) c.Ability[Strength] = c.ItemStrengthSaved[0] & 0xFF;   // unsigned bytes, as stored
             if (newItem == strengthGloves && newItem != -1)
             {
                 int strength = c.Ability[Strength];
                 c.Ability[Strength] = MaxStrength;
                 c.ItemStrengthSaved[0] = strength;
             }
-            if (oldItem == dexterityGloves && oldItem != -1) c.Ability[Dexterity]--;
-            if (newItem == dexterityGloves && newItem != -1) c.Ability[Dexterity]++;
+            if (oldItem == dexterityGloves && oldItem != -1) c.Ability[Dexterity] = (c.Ability[Dexterity] - 1) & 0xFF;
+            if (newItem == dexterityGloves && newItem != -1) c.Ability[Dexterity] = (c.Ability[Dexterity] + 1) & 0xFF;
         }
 
         /// <summary>
@@ -397,7 +402,7 @@ namespace DreamForge.Simulation
         public static void SwapMembers(GameState g, int a, int b)
         {
             (g.Party[a], g.Party[b]) = (g.Party[b], g.Party[a]);
-            foreach (var m in g.Missiles) SwapOwner(m, a, b);
+            for (int k = 0; k < g.MissileCount && k < g.Missiles.Count; k++) SwapOwner(g.Missiles[k], a, b);
             if (g.Here != null) foreach (var f in g.Here.FloorItems) SwapOwner(f, a, b);
         }
     }

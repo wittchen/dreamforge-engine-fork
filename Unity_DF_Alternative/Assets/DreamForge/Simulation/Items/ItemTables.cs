@@ -42,9 +42,8 @@ namespace DreamForge.Simulation
 
         /// <summary>The container item as the open container keeps it: its low byte, signed (inventory_open_container_anim, hud_click_hand).</summary>
         [OriginalBugKept("E4", "Items stage, 15.12.2026: kept as the original until Thomas decides (own find of the analysis, not in revenloft-re's list); " +
-                               "S has 54 container items above 0x7F (0x108 .. 0x149), kept as number AND 0xFF (8 .. 73, never negative), so the window's " +
-                               "weight check (container_exchange_fits) subtracts the weight of that other item: pouch 0x112 (1 pound) counts as bronze plate " +
-                               "mail 0x12 (45 pounds) and takes 44 pounds more, quiver 0x109 (1 pound) as item 9 (0) and takes 1 pound less",
+                               "a container item above 0x7F is kept as its low byte, so the window's weight check (container_exchange_fits) subtracts the " +
+                               "weight of another item and the limit comes out too wide or too narrow",
                          "include/records.h:135, src/game/ui/inventory.c:768, src/game/world/interact.c:490")]
         public static int StoredItem(int item) => (sbyte)item;
     }
@@ -110,7 +109,7 @@ namespace DreamForge.Simulation
         public int[] ThiefWeapons = Array.Empty<int>();
         /// <summary>The weapons a mage may wield besides the spell items and the daggers (item_mage_may_wield).</summary>
         public int[] MageWeapons = Array.Empty<int>();
-        /// <summary>The items the paper doll puts into the key slot, not the main hand (item_is_key; in S these are quivers).</summary>
+        /// <summary>The items the paper doll puts into the key slot, not the main hand (item_is_key).</summary>
         public int[] KeySlotItems = Array.Empty<int>();
         /// <summary>The elven chain mails (item_is_elven_chain) and all armour a thief may wear (item_is_thief_armour).</summary>
         public int[] ElvenChain = Array.Empty<int>(), ThiefArmour = Array.Empty<int>();
