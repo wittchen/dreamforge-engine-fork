@@ -4,6 +4,7 @@
 // dexterity, encumbrance and experience tables, the paper doll's click boxes, and the item numbers the rules name. A
 // game gives its own (Games/<game>/...Items), the state keeps what changes (GameState.Containers, ItemCharges).
 using System;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -38,6 +39,14 @@ namespace DreamForge.Simulation
         public int Kind, Type, State, Item;
 
         public static OpenContainer Closed => new OpenContainer { Kind = -1, Type = -1, State = -1, Item = -1 };
+
+        /// <summary>The container item as the open container keeps it: its low byte, signed (inventory_open_container_anim, hud_click_hand).</summary>
+        [OriginalBugKept("E4", "Items stage, 15.12.2026: kept as the original until Thomas decides (own find of the analysis, not in revenloft-re's list); " +
+                               "S has 54 container items above 0x7F (0x108 .. 0x149), kept as number AND 0xFF (8 .. 73, never negative), so the window's " +
+                               "weight check (container_exchange_fits) subtracts the weight of that other item: pouch 0x112 (1 pound) counts as bronze plate " +
+                               "mail 0x12 (45 pounds) and takes 44 pounds more, quiver 0x109 (1 pound) as item 9 (0) and takes 1 pound less",
+                         "include/records.h:135, src/game/ui/inventory.c:768, src/game/world/interact.c:490")]
+        public static int StoredItem(int item) => (sbyte)item;
     }
 
     /// <summary>One click box of the paper doll (struct doll_hotspot): the equipment slot, the mouse buttons, the box (x0, y0) .. (x1, y1).</summary>

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The party as Strahd's story rules ask about it (revenloft-re src/game/party/party.c, src/game/script/dialogue.c):
 // the status bits of a member, a random member able to act, the first member meeting a story condition, a companion by
-// name, a member's spoken line. What needs the items or the combat rules stands here as a marked placeholder.
+// name, a member's spoken line, the items the dialogues give, take and count. What needs the combat rules stands here as a
+// marked placeholder.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
@@ -119,25 +120,44 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Placeholder, "the damage comes with combat (combat_member_absorb_damage): the hit points stay")]
         public static void Damage(GameState g, int member, int damage) { }
 
-        /// <summary>Does the party hold an item of type <paramref name="type"/>?</summary>
+        /// <summary>Does the party hold an item of type <paramref name="type"/> (in the hand, a slot or a container)?</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_has_item")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the search through the members' items and containers comes with the items: no item is found")]
-        public static bool HasItem(GameState g, int type) => false;
+        public static bool HasItem(GameState g, int type) => PartyInventory.HasItem(g, type);
 
-        /// <summary>Does the party hold all fifteen pieces (item type 0x75)?</summary>
+        /// <summary>The coin the dialogues count (item type 0x75) and how many of it make all pieces.</summary>
+        public const int Piece = 0x75, AllPieces = 0xF;
+
+        /// <summary>Does the party hold all fifteen pieces (item type 0x75), the held item counting once?</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_has_all_item_pieces")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the count through the items and containers comes with the items: never all")]
-        public static bool HasAllItemPieces(GameState g) => false;
+        public static bool HasAllItemPieces(GameState g) => PartyInventory.CountItem(g, Piece) == AllPieces;
 
-        /// <summary>Member <paramref name="slot"/> drops what it carries.</summary>
+        /// <summary>The item a member keeps when it drops its pack.</summary>
+        public const int KeptOnDrop = 0xA6;
+
+        /// <summary>Member <paramref name="slot"/> drops what it carries at the party, all but item 0xA6.</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_drop_pack")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the items stay in the record until the items are ported")]
-        public static void DropPack(GameState g, int slot) { }
+        public static void DropPack(GameState g, int slot) => PartyInventory.DropPack(g, slot, KeptOnDrop);
 
-        /// <summary>The party gets an item of type <paramref name="type"/>.</summary>
+        /// <summary>
+        /// The party gets an item of type <paramref name="type"/>: 0x90 becomes 0x94; 0x78 and 0x9B are given only once
+        /// (quest flags 0x58, 0x59); then onto the cursor, into a free pack slot or onto the floor.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_give_item")]
-        [NotOriginal(NotOriginalKind.Placeholder, "comes with the items: the party gets nothing")]
-        public static void GiveItem(GameState g, int type) { }
+        public static void GiveItem(GameState g, int type)
+        {
+            if (type == 0x90) type = 0x94;
+            if (type == 0x78)
+            {
+                if (g.TestQuestFlag(0x58) == 1) return;
+                g.SetQuestFlag(0x58);
+            }
+            if (type == 0x9B)
+            {
+                if (g.TestQuestFlag(0x59) == 1) return;
+                g.SetQuestFlag(0x59);
+            }
+            PartyInventory.Give(g, type);
+        }
 
         /// <summary>
         /// Companion <paramref name="slot"/> leaves the party for good: its items are cleared, its record kept as the

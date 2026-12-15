@@ -221,6 +221,69 @@ namespace DreamForge.Games
         };
 
 
+        // ---- The rules of the item uses with the game's own numbers (src/game/items/itemrule.c) ----
+
+        /// <summary>The missile a charged wand fires: 6 for 0x4E, 3 for 0x4D, 0x14E and 0x14F, else 0.</summary>
+        [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_wand_missile")]
+        public static int WandMissile(int item) => item == 0x4E ? 6 : item == 0x4D || item == 0x14E || item == 0x14F ? 3 : 0;
+
+        /// <summary>The monster type the holding staff does not hold.</summary>
+        public const int StaffImmune = 8;
+        /// <summary>The monster flag of a held monster.</summary>
+        public const int MonsterHeld = 8;
+
+        /// <summary>The staff holds monster <paramref name="monster"/>: unless it is of type 8 it gets flag 8 and a timer of 0 .. 4 times 180 ticks.</summary>
+        [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_staff_hold")]
+        public static void StaffHold(GameState g, int monster)
+        {
+            var m = g.Here.Monsters[monster];
+            if (m.Type == StaffImmune) return;
+            m.Direction |= MonsterHeld;   // the flag word of a monster shares the placed object's +8
+            m.Timer = (int)((uint)(g.Random.Next() * 5) >> 15) * 180;
+        }
+
+        /// <summary>Potions with an effect over time: fire resistance, giant strength, speed.</summary>
+        public const int PotionFireResistance = 0x3D, PotionGiantStrength = 0x3E, PotionSpeed = 0x40;
+        const int FireResistEffect = 0x80000, SpeedEffect = 0x1000000, TicksPerTenHours = 0x2A30;
+
+        /// <summary>
+        /// Member <paramref name="member"/> drinks <paramref name="item"/>: fire resistance, giant strength (strength up by
+        /// at most 20 points, the change saved to be taken back) or speed, each for 1d4+4 times ten hours. The dice are
+        /// rolled before the clock is read, as in the original.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_potion_drink")]
+        public static void PotionDrink(GameState g, int member, int item)
+        {
+            var c = g.Party[member];
+            switch (item)
+            {
+                case PotionFireResistance:
+                    c.Effects |= FireResistEffect;
+                    c.EffectTimer[19] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
+                    break;
+                case PotionGiantStrength:
+                    c.GiantStrengthSaved = PartyInventory.AddStrength(g, member, 0x14);
+                    c.Effects |= PartyInventory.EffectGiantStrength;
+                    c.EffectTimer[23] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
+                    break;
+                case PotionSpeed:
+                    c.Effects |= SpeedEffect;
+                    c.EffectTimer[24] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
+                    break;
+            }
+        }
+
+        /// <summary>The five relics of the ending, asked in this order.</summary>
+        public static readonly int[] EndingRelics = { 0x74, 0x5C, 0x76, 0x8B, 0x77 };
+
+        /// <summary>The ending item (0x79): true when the party holds all five relics; otherwise story event 0x35 is queued.</summary>
+        [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_relics_complete")]
+        public static bool RelicsComplete(GameState g)
+        {
+            foreach (int r in EndingRelics) if (!PartyInventory.HasItem(g, r)) { g.PendingStoryEvent = 0x35; return false; }
+            return true;
+        }
+
         // Last: the tables above are initialised in the order they stand.
         /// <summary>The game's item tables.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory_data.c", "g_container_types, g_dex_adj_and_slot_store, g_xp_table, g_encumbrance_limits, g_doll_hotspots_medium, g_doll_hotspots_small")]
