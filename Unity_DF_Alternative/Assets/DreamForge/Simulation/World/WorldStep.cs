@@ -24,8 +24,9 @@ namespace DreamForge.Simulation
                                                   "still animates the figures and fixtures on its own clock")]
         [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items while one flies (FiguresChanged)")]
-        [OriginalBugKept("DF-E7", "as the original until the Leitung decides: a flight that ends removes the record at its index, also when a drop into a full list moved the records",
-                         "src/game/monster/monster.c:451-455")]
+        [OriginalBug("DF-E7", "found in the fork's port, not in revenloft-re's list: a flight that ended removed the record at the item's index, also when " +
+                              "a drop into the full list had moved the records, so another record went and the item stayed",
+                     "the item's own record leaves the list wherever it now is", "src/game/monster/monster.c:451-455")]
         public static void Step(GameState g)
         {
             var here = g.Here;
@@ -74,10 +75,13 @@ namespace DreamForge.Simulation
             {
                 if (!items[i].Flying) continue;
                 flew = true;
-                if (ThrownItems.Step(g, items[i], true))
+                var e = items[i];
+                if (ThrownItems.Step(g, e, true))
                 {
-                    items.RemoveAt(i);
-                    i--;
+                    int at = items.IndexOf(e);      // a drop into the full list may have moved it (or pushed it out)
+                    if (at >= 0) items.RemoveAt(at);
+                    else at = 0;                     // pushed out from the front: it was the first
+                    i = at - 1;
                 }
             }
             if (flew) g.FiguresChanged++;     // the presentation redraws the floor items

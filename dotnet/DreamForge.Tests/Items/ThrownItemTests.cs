@@ -23,6 +23,13 @@ namespace DreamForge.Tests.Items
             return g;
         }
 
+        /// <summary>Member 0's hands and pack full: a returning weapon that comes back is dropped at the party.</summary>
+        static void FullHandsAndPack(GameState g)
+        {
+            for (int k = 0; k < PartyInventory.PackSlots; k++) g.Party[0].Items[k] = Stone;
+            g.Party[0].Items[PartyInventory.SlotHand0] = g.Party[0].Items[PartyInventory.SlotHand1] = Stone;
+        }
+
         /// <summary>World steps until nothing flies (at most 100).</summary>
         static void Fly(GameState g)
         {
@@ -67,6 +74,40 @@ namespace DreamForge.Tests.Items
             Fly(g);
             Assert.That(g.Here.FloorItems, Is.Empty);
             Assert.That((g.Party[0].Items[PartyInventory.SlotHand0], PartyInventory.SlotIdentified(g, 0, PartyInventory.SlotHand0)), Is.EqualTo((Axe, 1)));
+        }
+
+        /// <summary>
+        /// DF-E7 fixed in the throw: walls in rows 1 and 3 keep the whole flight near the party, so the axe goes out, turns
+        /// round (direction 180), comes back and is dropped at member 0, whose hands and pack are full. The dropped record
+        /// (fresh, direction 0) stays; the original removed it and left the flown one.
+        /// </summary>
+        [Test]
+        public void AReturningWeaponDroppedAtTheThrowerStaysWhenTheThrowEnds()
+        {
+            var g = Throwing();
+            g.Here.Data.SetWordAt(3 * TestWorld.W + 6, 1);
+            g.Here.Data.SetWordAt(1 * TestWorld.W + 6, 1);
+            FullHandsAndPack(g);
+            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            var it = g.Here.FloorItems.Single();
+            Assert.That((it.Type, it.Direction, it.Flying, it.Identified), Is.EqualTo((Axe, 0, false, true)));
+        }
+
+        /// <summary>
+        /// DF-E7 fixed in the world step: with the floor list full, the axe dropped at member 0 pushes the oldest record
+        /// out, which moves the flown axe one place down. The flown axe leaves the list and the dropped one (direction 0)
+        /// stays; the original removed the record at the flown axe's old place, the dropped one.
+        /// </summary>
+        [Test]
+        public void AReturningWeaponDroppedIntoAFullListStays()
+        {
+            var g = Throwing();
+            FullHandsAndPack(g);
+            for (int k = 0; k < FloorItems.Max - 1; k++) g.Here.FloorItems.Add(new PlacedObject { Type = Stone });
+            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            Fly(g);
+            var axes = g.Here.FloorItems.Where(i => i.Type == Axe).ToList();
+            Assert.That((g.Here.FloorItems.Count, axes.Count, axes[0].Direction), Is.EqualTo((FloorItems.Max - 1, 1, 0)));
         }
 
         /// <summary>B1102: the returning axe thrown from the cursor has no thrower; it flies like any item and stays where it lands.</summary>

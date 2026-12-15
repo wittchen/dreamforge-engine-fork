@@ -103,10 +103,10 @@ namespace DreamForge.Simulation
         /// is posted. A plain click on a member who is not gone opens the inventory screen.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "hud_click_member")]
-        [OriginalBug("DF-E5", "an item put into a pack slot kept that slot's old identified bit (the identified flag held on the cursor was dropped, " +
+        [OriginalBug("DF-E5", "found in the fork's port, not in revenloft-re's list: an item put into a pack slot kept that slot's old identified bit (the identified flag held on the cursor was dropped, " +
                               "party_set_slot_identified was not called), so the item could turn unidentified or identified",
                      "the pack slot takes the cursor's identified flag, as the quiver and the stones pouch do", "src/game/world/interact.c:432-437")]
-        [OriginalBug("DF-E6", "the double click checked no MEMBER_GONE, so an item put away on the portrait of an empty or gone party place went into that record " +
+        [OriginalBug("DF-E6", "found in the fork's port, not in revenloft-re's list: the double click checked no MEMBER_GONE, so an item put away on the portrait of an empty or gone party place went into that record " +
                               "and was lost to the party",
                      "a double click on a gone member's portrait does nothing: the item stays on the cursor", "src/game/world/interact.c:385-440")]
         [NotOriginal(NotOriginalKind.Placeholder, "the spell panels (spellpanel_click with a panel open over the member) come with the spells: no panel is open here")]

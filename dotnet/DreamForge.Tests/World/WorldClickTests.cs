@@ -321,6 +321,25 @@ namespace DreamForge.Tests.World
             Assert.That((list.Count, list[0].Type, list[FloorItems.Max - 1].Type), Is.EqualTo((FloorItems.Max, 0x101, 0x13)));
         }
 
+        /// <summary>
+        /// DF-E8 fixed: the item dropped into a full list is a fresh record. The original wrote it over the copy of the last
+        /// record and kept that record's flying, thrower, return and range bits.
+        /// </summary>
+        [Test]
+        public void ADroppedItemCarriesNoOldStateBits()
+        {
+            var g = World();
+            for (int k = 0; k < FloorItems.Max; k++) g.Here.FloorItems.Add(new PlacedObject { Type = 0x100 });
+            var last = g.Here.FloorItems[FloorItems.Max - 1];
+            last.Flying = true;
+            last.Owner = 2;
+            last.Top = 1;
+            last.Count = 5;
+            FloorItems.Drop(g, 0xa0, 0x13, 0, g.PartyX, g.PartyY, false, false);
+            var it = g.Here.FloorItems[FloorItems.Max - 1];
+            Assert.That((it.Type, it.Flying, it.Owner, it.Top, it.Count), Is.EqualTo((0x13, false, new PlacedObject().Owner, 0, 0)));
+        }
+
         // ---- interact_click_lock with the thieves' tools (inter2: lock.use)
 
         /// <summary>A seed whose first d20 rolls are <paramref name="rolls"/>.</summary>

@@ -47,8 +47,9 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
         [OriginalBug("B144", "with the list full the new item went to entry 299 but the count still rose, to 301, so the next drop wrote behind the list",
                      "the list keeps 300 items", "src/game/world/interact.c:592-607")]
-        [NotOriginal(NotOriginalKind.Addition, "the new entry's other state bits (flying, thrower, range) start clear; the original wrote into a slot " +
-                                               "that could still hold the bits of the item that lay there before")]
+        [OriginalBug("DF-E8", "found in the fork's port, not in revenloft-re's list: the new item was written into a slot that could still hold the state bits " +
+                              "(flying, thrower, range) of the item that lay there before",
+                     "every dropped item gets a fresh record with its state bits clear", "src/game/world/interact.c:599-606")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation hears of the item dropped (GameEventKind.ItemDropped) and redraws the floor items (FiguresChanged)")]
         public static void Drop(GameState g, int screenCol, int type, int identified, int originCol, int originRow, bool thrown, bool redraw)
         {

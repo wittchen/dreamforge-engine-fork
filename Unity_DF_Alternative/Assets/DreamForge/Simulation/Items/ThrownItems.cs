@@ -40,11 +40,10 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_launch")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items (FiguresChanged)")]
-        [OriginalBugKept("DF-E7", "as the original until the Leitung decides (found in this area's port, not in revenloft-re's list): a step that ends the item removes " +
-                                  "the last floor record, not the item's; when a returning weapon comes back to a thrower with full hands and pack, the weapon dropped " +
-                                  "at the party is the last record, so it goes and the weapon stays where its flight ended (world_step likewise removes by index " +
-                                  "after a drop into a full list)",
-                         "src/game/ui/spellpanel.c:386-388, src/game/monster/monster.c:451-455")]
+        [OriginalBug("DF-E7", "found in the fork's port, not in revenloft-re's list: a step that ended the item removed the last floor record, not the item's; " +
+                              "when a returning weapon came back to a thrower with full hands and pack, the weapon dropped at the party was the last record, " +
+                              "so it went and the weapon stayed where its flight ended",
+                     "the item's own record leaves the list: the weapon lies at the party", "src/game/ui/spellpanel.c:386-388")]
         public static void Launch(GameState g, int item, int identified, int angle, int thrower, int row, int col)
         {
             var items = g.Here.FloorItems;
@@ -75,7 +74,7 @@ namespace DreamForge.Simulation
                 if (!PartyMotion.PointNearParty(g, e.Row, e.Col)) break;
                 if (Step(g, e, false))
                 {
-                    items.RemoveAt(items.Count - 1);
+                    items.Remove(e);
                     break;
                 }
             } while (e.Flying);
