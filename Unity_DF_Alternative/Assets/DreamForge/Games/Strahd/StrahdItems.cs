@@ -31,6 +31,10 @@ namespace DreamForge.Games
                 ElvenChain = new[] { 0x10, 0x5F },
                 ThiefArmour = new[] { 0x10, 0x5F, 0xC, 0xEC, 0xEE },
                 ScrollCaseRefuses = new[] { 0x114, 0x115, 0x128 },
+                ReturningWeapons = new[] { 0x57, 0x59 },
+                FieryOil = 0x41,
+                HitEndsFlight = new[] { 0x58, 0x5A },
+                ReversedInFlight = new[] { 0x24, 0x25, 0xF4, 0xF5, 0xF6, 0xF7, 0x2A, 0x100, 0x101, 0x65, 0x69 },
             };
             for (int i = 0; i < t.StartCharges.Length; i++) t.StartCharges[i] = 12;
             int n = ContainerRows.GetLength(0);

@@ -83,7 +83,6 @@ namespace DreamForge.Simulation
                      "the walk's first tick takes the click's own column",
                      "src/game/world/interact.c:974-1004")]
         [NotOriginal(NotOriginalKind.Placeholder, "the members' hands, spell panels and portraits and the spell panels are the presentation's (click cases 1 to 18 as events)")]
-        [NotOriginal(NotOriginalKind.Placeholder, "thrown_item_throw: the item a click that hits nothing throws drops at the party's feet")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
         {
             int i = CaseAt(g.Controls, x, y);
@@ -143,7 +142,7 @@ namespace DreamForge.Simulation
                 }
                 if (miss && g.HeldItem != -1)
                 {
-                    yield return Request.Call(FloorItems.DropChecked(g, y, g.HeldItem, g.HeldFlag, g.PartyX, g.PartyY, false, false));   // thrown_item_throw
+                    ThrownItems.Throw(g, g.HeldItem, g.HeldFlag, y, -1);
                     g.SetHeldItem(-1, 0);
                     walk = false;
                 }

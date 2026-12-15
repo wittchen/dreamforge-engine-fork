@@ -124,5 +124,13 @@ namespace DreamForge.Simulation
         public int[] ElvenChain = Array.Empty<int>(), ThiefArmour = Array.Empty<int>();
         /// <summary>The items a scroll case refuses (container_put_slot).</summary>
         public int[] ScrollCaseRefuses = Array.Empty<int>();
+        /// <summary>The returning weapons (ITEM_RETURNING_AXE, ITEM_RETURNING_DAGGER): thrown, they turn round and come back to the thrower.</summary>
+        public int[] ReturningWeapons = Array.Empty<int>();
+        /// <summary>The fiery oil (ITEM_FIERY_OIL): thrown, it bursts where it lands.</summary>
+        public int FieryOil = -1;
+        /// <summary>The two items next to the returning weapons whose hit ends their flight while their return state is 1 (thrown_item_step; meaning not established).</summary>
+        public int[] HitEndsFlight = Array.Empty<int>();
+        /// <summary>The thrown items drawn facing the other way (thrown_item_launch); arrows are too.</summary>
+        public int[] ReversedInFlight = Array.Empty<int>();
     }
 }
