@@ -185,10 +185,8 @@ namespace DreamForge.Games
             }
         }
 
-        /// <summary>A letter half read through the magnifying glass.</summary>
-        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_with_glass")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the magnified document with the lens (the tinted second page and ui_magnifier_run) comes with the document screens: the document is shown plainly")]
+        /// <summary>A letter half read through the magnifying glass (<see cref="DocumentPage.ReadWithGlass"/>).</summary>
         static IEnumerable<Request> ReadWithGlass(GameState g, int picture, int caption, int textDx, int textDy, int music) =>
-            DocumentPage.Show(g, picture, caption, textDx, textDy, music);
+            DocumentPage.ReadWithGlass(g, picture, caption, textDx, textDy, music);
     }
 }

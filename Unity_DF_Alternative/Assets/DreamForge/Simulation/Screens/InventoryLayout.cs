@@ -132,5 +132,19 @@ namespace DreamForge.Simulation
         public int DropKey = -1, DropColumn;
         /// <summary>The story event a mage scroll on the cursor raises (0: none).</summary>
         public int MageScrollEvent;
+
+        // ---- documents read from the hand and the magnifying glass ----
+        /// <summary>The documents' RES file and the entry of document 0; the point a document is centred on (row, column).</summary>
+        public int DocumentGroup = -1, DocumentEntry, DocumentCentreRow, DocumentCentreCol;
+        /// <summary>The string of caption 1; the caption's rows per line; its font, and the font of the captions in <see cref="WideCaptions"/> (counted from 0).</summary>
+        public int CaptionStrings = -1, CaptionStep, CaptionFont, WideCaptionFont;
+        public int[] WideCaptions = System.Array.Empty<int>();
+        /// <summary>The document that is the map; its marks: the quest flag each needs, the row, column and entry (in <see cref="DocumentGroup"/>) of each.</summary>
+        public int MapDocument = -1;
+        public int[] MapMarkFlags = System.Array.Empty<int>(), MapMarkRows = System.Array.Empty<int>(), MapMarkCols = System.Array.Empty<int>(), MapMarkEntries = System.Array.Empty<int>();
+        /// <summary>Through the glass: the page's colour, the caption's font on the plain page and on the tinted one, the tint (a status tint).</summary>
+        public int GlassBackground, GlassFont, GlassTintedFont, GlassTint;
+        /// <summary>The lens: rows and columns it shows, its column a multiple of this; its frame (HUD entry) and the frame's place from the lens's corner.</summary>
+        public int LensRows, LensCols, LensColAlign = 1, LensFrameEntry = -1, LensFrameRow, LensFrameCol;
     }
 }

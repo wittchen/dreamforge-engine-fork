@@ -82,6 +82,15 @@ namespace DreamForge.Games
             // inventory_loop, inventory_show_item_cursor
             DropKey = 0x44, DropColumn = 0x80,
             MageScrollEvent = 0x3a,
+
+            // item_read_document, item_read_with_glass, ui_magnifier_run (src/game/items/use.c)
+            DocumentGroup = 9, DocumentEntry = 0xc, DocumentCentreRow = 0x84, DocumentCentreCol = 0xa0,
+            CaptionStrings = 0x360, CaptionStep = 0x12, CaptionFont = 3, WideCaptionFont = 4, WideCaptions = new[] { 2, 5 },
+            MapDocument = 5,
+            MapMarkFlags = new[] { 0, 1, 2, 3 }, MapMarkRows = new[] { 3, 4, 0x81, 0x10d }, MapMarkCols = new[] { 0x26, 0x5c, 0x1b, 0x37 },
+            MapMarkEntries = new[] { 0x1b, 0x1c, 0x1d, 0x1e },
+            GlassBackground = 0, GlassFont = 4, GlassTintedFont = 3, GlassTint = 5,
+            LensRows = 0x28, LensCols = 0x64, LensColAlign = 4, LensFrameEntry = 0x4c, LensFrameRow = -7, LensFrameCol = -0x1d,
         };
     }
 }

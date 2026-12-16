@@ -78,20 +78,38 @@ namespace DreamForge.Simulation
         public void PutBlock()
         {
             if (block == null) return;
+            Full.Erase(0, blockRow, Width, blockRows);
+            Full.Draw(BlockPicture(block, Width, blockRows), 0, blockRow);
+        }
+
+        /// <summary>
+        /// A picture of <paramref name="rows"/> rows of <paramref name="cols"/> palette indices (row after row), as the
+        /// original's grabbed sprites (gfx_grab_sprite): <see cref="IndexedCanvas.Clear"/> pixels stay see-through (a
+        /// colour below 255 the block does not use becomes the see-through one; 255 in the header means none), the width
+        /// is made a multiple of 8 with see-through pixels on the right.
+        /// </summary>
+        public static Picture BlockPicture(short[] block, int cols, int rows)
+        {
+            int width = (cols + 7) & ~7;
             var used = new bool[256];
-            bool clear = false;
+            bool clear = width != cols;
             foreach (short k in block) { if (k < 0) clear = true; else used[k] = true; }
             int transparent = SpriteSheet.NoTransparency;
-            if (clear) for (int k = 0; k < 256; k++) if (!used[k]) { transparent = k; break; }
-            var entry = new byte[5 + SpriteSheet.HeaderSize + block.Length];
+            if (clear) for (int k = 0; k < SpriteSheet.NoTransparency; k++) if (!used[k]) { transparent = k; break; }
+            var entry = new byte[5 + SpriteSheet.HeaderSize + width * rows];
             entry[0] = (byte)'E'; entry[1] = (byte)'H'; entry[2] = SpriteSheet.Type; entry[3] = SpriteSheet.HeaderSize;
             entry[5] = 1;                                   // one sprite
-            entry[7] = (byte)blockRows; entry[8] = (byte)(blockRows >> 8);
-            entry[9] = (byte)(Width / 8);
+            entry[7] = (byte)rows; entry[8] = (byte)(rows >> 8);
+            entry[9] = (byte)(width / 8);
             entry[10] = (byte)transparent;                  // compression 0: the pixels as they are
-            for (int i = 0; i < block.Length; i++) entry[5 + SpriteSheet.HeaderSize + i] = block[i] < 0 ? (byte)transparent : (byte)block[i];
-            Full.Erase(0, blockRow, Width, blockRows);
-            Full.Draw(Picture.Of(SpriteSheet.Decode(entry)), 0, blockRow);
+            int o = 5 + SpriteSheet.HeaderSize;
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < width; c++)
+                {
+                    short k = c < cols ? block[r * cols + c] : IndexedCanvas.Clear;
+                    entry[o + r * width + c] = k < 0 ? (byte)transparent : (byte)k;
+                }
+            return Picture.Of(SpriteSheet.Decode(entry));
         }
 
         /// <summary>Opens the page: empty, over the play screen.</summary>
