@@ -127,26 +127,47 @@ namespace DreamForge.World
         readonly Dictionary<(int, int), SpriteSheet> sheets = new Dictionary<(int, int), SpriteSheet>();
         int composedSet = -1;
         SaveGame composedSave;
+        short[] composedPx;
+        uint composedTick;
+
+        /// <summary>The simulation's state when it runs the game and its party is complete (a developer's start without a
+        /// save has none), else null: the strip then shows the save's party without the hands' state.</summary>
+        GameState StripState
+        {
+            get
+            {
+                var g = loader.Host != null ? loader.Host.State : null;
+                return g != null && Array.TrueForAll(g.Party, c => c != null) ? g : null;
+            }
+        }
 
         /// <summary>
-        /// The two-half frame (<see cref="Composed"/>) for the current level's palette set, with the party strip of
-        /// the loaded save. Viewport pixels in <see cref="PlayScreenLayout.SeeThroughColour"/> are made see-through.
+        /// The two-half frame (<see cref="Composed"/>) for the current level's palette set, with the party strip: the
+        /// simulation's party with its hands' state (tint, active hand, ready picture and damage) when the simulation runs
+        /// the game, else the loaded save's. Viewport pixels in <see cref="PlayScreenLayout.SeeThroughColour"/> are made
+        /// see-through. With <paramref name="onlyIfChanged"/> the texture is made again only when a pixel differs.
         /// </summary>
-        bool LoadComposed()
+        bool LoadComposed(bool onlyIfChanged = false)
         {
             var l = Layout;
             composedSet = PlayScreen.PaletteSet(l, loader.CurrentLevel);
             composedSave = party != null ? party.Save : null;
-            string p0 = DataPaths.Resolve(loader.Game, "RES0", loader.DataFolderOverride, out string e0);
-            string p1 = DataPaths.Resolve(loader.Game, "RES1", loader.DataFolderOverride, out string e1);
-            string pc = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string e2);
-            if (p0 == null || p1 == null || pc == null) { LoadError = e0 ?? e1 ?? e2; Debug.LogWarning($"[FRAME] {LoadError}"); return false; }
-            res0 ??= ResFile.Open(p0);
-            res1 ??= ResFile.Open(p1);
-            colors ??= ColorsFile.Open(pc);
+            if (res0 == null || res1 == null || colors == null)
+            {
+                string p0 = DataPaths.Resolve(loader.Game, "RES0", loader.DataFolderOverride, out string e0);
+                string p1 = DataPaths.Resolve(loader.Game, "RES1", loader.DataFolderOverride, out string e1);
+                string pc = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string e2);
+                if (p0 == null || p1 == null || pc == null) { LoadError = e0 ?? e1 ?? e2; Debug.LogWarning($"[FRAME] {LoadError}"); return false; }
+                res0 ??= ResFile.Open(p0);
+                res1 ??= ResFile.Open(p1);
+                colors ??= ColorsFile.Open(pc);
+            }
             int top = l.Entry + composedSet * l.SetStride;
             if (Sheet(l.Group, top) == null) throw new InvalidOperationException($"RES{l.Group} entry {top} (play screen) is missing");
-            var canvas = PlayScreen.Compose(l, composedSet, Sheet, composedSave?.Party, ItemIcon, loader.Profile.Text);
+            var g = StripState;
+            var canvas = PlayScreen.Compose(l, composedSet, Sheet, g != null ? g.Party : composedSave?.Party, ItemIcon, loader.Profile.Text, g);
+            if (onlyIfChanged && frame != null && composedPx != null && SamePixels(canvas.Px, composedPx)) return true;
+            composedPx = canvas.Px;
             byte[] rgba = canvas.ToRgba(colors.Get(composedSet), true);   // bottom row first, for the texture
             for (int y = Viewport.yMin; y < Viewport.yMax; y++)
                 for (int x = Viewport.xMin; x < Viewport.xMax; x++)
@@ -157,6 +178,30 @@ namespace DreamForge.World
             compassShade = null;
             LoadError = null;
             return true;
+        }
+
+        static bool SamePixels(short[] a, short[] b)
+        {
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// With the simulation the strip follows the state: composed again once per tick that passed (the hands' ready
+        /// time runs against the clock), the texture made again only when the picture changed.
+        /// </summary>
+        void FollowState()
+        {
+            var g = StripState;
+            if (g == null || frame == null || g.Clock.Ticks == composedTick) return;
+            composedTick = g.Clock.Ticks;
+            try { LoadComposed(onlyIfChanged: true); }
+            catch (Exception ex)
+            {
+                LoadError = $"{ex.GetType().Name}: {ex.Message}";
+                Debug.LogWarning($"[FRAME] {LoadError}");
+            }
         }
 
         // ---- compass ----
@@ -356,6 +401,7 @@ namespace DreamForge.World
             // The level's palette set picks the frame's pictures and palette; the save gives the party strip.
             if (Composed && (PlayScreen.PaletteSet(Layout, loader.CurrentLevel) != composedSet || (party != null ? party.Save : null) != composedSave))
                 Load();
+            else if (Composed) FollowState();
             UpdateCompass();
         }
 
