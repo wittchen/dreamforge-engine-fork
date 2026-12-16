@@ -1281,6 +1281,13 @@ namespace DreamForge.World
             return sv;
         }
 
+        /// <summary>
+        /// The cut the original draws a floor item in flight with (revenloft-re src/engine/view/sprites.c,
+        /// view_draw_sprites: 0x3c instead of 0): it stands that much above the floor, as a two-layer part's upper layer
+        /// does with <see cref="SpriteFrames.UpperLayerCut"/>.
+        /// </summary>
+        const int FlyingItemCut = 0x3c;
+
         /// <summary>Gives an item lying in the level its sprite. False if its type has no drawable shape.</summary>
         bool ItemSprite(WorldItem it)
         {
@@ -1288,9 +1295,18 @@ namespace DreamForge.World
             var type = itemTypes[it.Type];
             if (OriginalSprites)
             {
-                // Items always face y+1 (load.c sets their facing to 0); the view depends only on where the viewer is.
+                // A lying item faces y+1 (load.c sets its facing to 0), so the view depends only on where the viewer is;
+                // with the simulation an item in flight faces where it flies (bits 3-5, view_pick_sprite_frame) and is lifted.
+                int facing = 0, lift = 0;
+                var here = Simulated && host != null && host.State != null ? host.State.Here : null;
+                if (here != null && it.Index >= 0 && it.Index < here.FloorItems.Count)
+                {
+                    var o = here.FloorItems[it.Index];
+                    facing = o.Face;
+                    if (o.Flying) lift = SpriteFrames.LayerLift(Sprites.CanvasHeight, FlyingItemCut);
+                }
                 var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
-                                                             1, type.Views, 0, false, it.Position, it.Position, 0);
+                                                             1, type.Views, facing, false, it.Position, it.Position, lift);
                 if (sv == null) return false;
                 it.Sprite = sv.gameObject;
                 return true;
