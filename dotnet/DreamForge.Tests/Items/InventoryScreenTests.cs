@@ -146,6 +146,7 @@ namespace DreamForge.Tests.Items
             var g = GameWorld.Create(Strahd, levels, name => File.ReadAllBytes(GameData.Require(Strahd.Key, name)));
             var save = SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
             TestWorld.RunClicking(g, GameWorld.Start(g, save));
+            Assert.That(g.Art.ItemPictureBase, Is.Positive, "the doll's item pictures are read from INIT (entry 1)");
             g.SheetMode[1] = 1;
             Open(g);
             var full = g.Screen.Full;

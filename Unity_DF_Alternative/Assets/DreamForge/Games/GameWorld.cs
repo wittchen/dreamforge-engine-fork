@@ -64,6 +64,7 @@ namespace DreamForge.Games
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
             g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
             g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
+            g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Story = w.Story(g);
             return g;
         }

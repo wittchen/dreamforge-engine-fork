@@ -679,24 +679,26 @@ namespace DreamForge.Simulation
         /// and the off hand mirrored, or the container window open there.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_draw_paper_doll")]
+        [NotOriginal(NotOriginalKind.Addition, "a game without the large item pictures (base -1) gets only the body, the rings and an open container window")]
         static void DrawDoll(GameState g, int member)
         {
             var l = L(g);
             var c = g.Party[member];
             int small = PartyInventory.RaceIsMedium(g, member) ? 0 : 1, panel = g.PanelY, row = l.DollRow;
             int baseEntry = ItemPictureBase(g);
+            bool pictures = baseEntry >= 0;
             DrawWhole(g, l.Group, c.Sex + small * 2 + l.DollEntry, row, panel);
             var items = c.Items;
             int keyPicture = Type(g, l.KeyPictureItem)?.Icon + baseEntry ?? -1;
-            if (items[PartyInventory.SlotKey] >= 0) DrawItemIcon(g, small * l.SmallKey + row, panel, keyPicture, l.KeyPictureItem);
+            if (pictures && items[PartyInventory.SlotKey] >= 0) DrawItemIcon(g, small * l.SmallKey + row, panel, keyPicture, l.KeyPictureItem);
             int item = items[PartyInventory.SlotBody];
-            if (item >= 0) DrawItemIcon(g, row, panel, Type(g, item).Icon + baseEntry + small, item);
+            if (pictures && item >= 0) DrawItemIcon(g, row, panel, Type(g, item).Icon + baseEntry + small, item);
             item = items[PartyInventory.SlotAmulet];
-            if (item >= 0) DrawItemIcon(g, small * l.SmallAmulet + row, panel, Type(g, item).Icon + baseEntry, item);
+            if (pictures && item >= 0) DrawItemIcon(g, small * l.SmallAmulet + row, panel, Type(g, item).Icon + baseEntry, item);
             item = items[PartyInventory.SlotHead];
-            if (item >= 0) DrawItemIcon(g, small * l.SmallHead + row, panel, Type(g, item).Icon + baseEntry, item);
+            if (pictures && item >= 0) DrawItemIcon(g, small * l.SmallHead + row, panel, Type(g, item).Icon + baseEntry, item);
             item = items[PartyInventory.SlotGloves];
-            if (item >= 0)
+            if (pictures && item >= 0)
             {
                 int sprite = Type(g, item).Icon + baseEntry, x = small * l.SmallHands + row;
                 DrawItemIcon(g, x, panel, sprite, item);
@@ -715,7 +717,7 @@ namespace DreamForge.Simulation
                 DrawItemIcon(g, l.RingRow, panel + l.Ring1Col, Type(g, item).Icon, item);
             }
             item = items[PartyInventory.SlotHand0];
-            if (item >= 0)
+            if (pictures && item >= 0)
             {
                 int x = small * l.SmallHands + row;
                 if (ItemRules.IsKeySlotItem(g, item)) DrawItemIcon(g, x, panel, keyPicture + l.KeyHandFrame, l.KeyPictureItem);
@@ -725,7 +727,7 @@ namespace DreamForge.Simulation
             if (item >= 0)
             {
                 if (g.OpenContainers[member].Kind != -1) DrawOpenContainer(g, member, g.OpenContainers[member].State);
-                else
+                else if (pictures)
                 {
                     int sprite;
                     if (ItemRules.IsKeySlotItem(g, item))
@@ -739,9 +741,8 @@ namespace DreamForge.Simulation
             }
         }
 
-        /// <summary>The RES1 entry the doll's large item pictures count from (gd->res_base_item_icons).</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "WAITING: the INIT entry is not read into the state yet")]
-        static int ItemPictureBase(GameState g) => -1;
+        /// <summary>The RES1 entry the doll's large item pictures count from (gd->res_base_item_icons); -1: none.</summary>
+        static int ItemPictureBase(GameState g) => g.Art?.ItemPictureBase ?? -1;
 
         // =====================================================================================================
         // The description bar
