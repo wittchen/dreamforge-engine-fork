@@ -13,7 +13,8 @@ namespace DreamForge.World
     /// original screen except where an override is. An override is stretched (bilinear) over the original's
     /// rectangle and blended by its alpha; only its share of rows is used when the call drew only the top rows.
     /// Recoloured, remapped and shaded pictures always use the original, since an RGBA picture has no palette index to
-    /// map; a shaded call keeps to its clip rectangle as the canvas does.
+    /// map; a shaded call keeps to its clip rectangle as the canvas does (with an empty one the canvas draws nothing and
+    /// this the whole picture; no caller passes one).
     /// </summary>
     public sealed class HdComposer
     {

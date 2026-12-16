@@ -204,7 +204,7 @@ namespace DreamForge.Simulation
 
         /// <summary>Whether the charged item <paramref name="item"/> has a charge left (the charges slot its sub names).</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_charge_left")]
-        [NotOriginal(NotOriginalKind.Addition, "a sub outside the charges slots has no charge left, where the original reads past them; the game's charged items all name a slot (OBJECTS.DAT of S: subs 0 to 11 of 15)")]
+        [NotOriginal(NotOriginalKind.Addition, "a sub outside the charges slots has no charge left, where the original reads past them; the game's charged items all name a slot")]
         public static bool ChargeLeft(GameState g, int item)
         {
             int sub = Type(g, item).Sub;
@@ -213,7 +213,7 @@ namespace DreamForge.Simulation
 
         /// <summary>Spends one charge of <paramref name="item"/>; true when it was the last (the item is used up).</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_charge_spend")]
-        [NotOriginal(NotOriginalKind.Addition, "a sub outside the charges slots spends nothing, where the original writes past them; the game's charged items all name a slot (OBJECTS.DAT of S: subs 0 to 11 of 15)")]
+        [NotOriginal(NotOriginalKind.Addition, "a sub outside the charges slots spends nothing, where the original writes past them; the game's charged items all name a slot")]
         public static bool SpendCharge(GameState g, int item)
         {
             int sub = Type(g, item).Sub;

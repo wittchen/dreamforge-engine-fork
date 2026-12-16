@@ -124,7 +124,10 @@ namespace DreamForge.World
             if (fullShown && full != null)
             {
                 // Instead of the play screen, the 3D view and the frame, whether the frame shows or not.
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.blackTexture);
+                var colour = GUI.color;
+                GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = colour;
                 GUI.DrawTexture(s, full);
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;

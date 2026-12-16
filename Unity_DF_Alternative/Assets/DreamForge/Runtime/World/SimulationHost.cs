@@ -219,13 +219,14 @@ namespace DreamForge.World
         /// <summary>
         /// The engine's keys C and 1 to 4 (PartyPanel): a click on member <paramref name="member"/>'s portrait goes to the
         /// game with the next frame's input, and its rules open the inventory as with the original's click. Only on the
-        /// play screen with the free pointer and no page open, where such a click reaches the portrait; false otherwise.
+        /// play screen with the free pointer and no page open, where such a click reaches the portrait, while the game runs
+        /// (no menu, no view from above) and no mouse button is held, which the click would break into; false otherwise.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the engine's keys C and 1 to 4 click a portrait; the original opens the inventory only by the click")]
         public bool OpenInventory(int member)
         {
-            if (g == null || runner == null || g.UiScreen != WorldClicks.ScreenView || g.Screen.FullOpen || g.Screen.PageOpen
-                || g.Input.PointerMode != 1) return false;
+            if (g == null || runner == null || !pumping || Buttons != 0 || g.UiScreen != WorldClicks.ScreenView
+                || g.Screen.FullOpen || g.Screen.PageOpen || g.Input.PointerMode != 1) return false;
             var (col, row) = SimulationKeys.PortraitPoint(g.Controls, member);
             if (col < 0) return false;
             clickNext = new Vector2Int(col, row);

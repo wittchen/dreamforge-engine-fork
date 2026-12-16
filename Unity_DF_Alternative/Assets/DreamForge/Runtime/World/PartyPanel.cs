@@ -343,13 +343,7 @@ namespace DreamForge.World
 
         void MoveHeld(ItemPlace to)
         {
-            if (loader.Host != null)
-            {
-                // the sheet shows the save's party; the simulation's party and shared items are not written from here
-                moveMessage = "moving items: not built yet with the simulation";
-                held = null;
-                return;
-            }
+            if (loader.Inventory == null) return;   // the engine's sheet opens only in M and P; S has the game's inventory
             var from = held.Value;
             int item = from.IsShared ? loader.Inventory.Items[from.Slot] : save.Party[from.Character].Items[from.Slot];
             if (PartyItems.Move(save, loader.Inventory, from, to, out string error))

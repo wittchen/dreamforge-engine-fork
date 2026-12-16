@@ -379,7 +379,7 @@ namespace DreamForge.World
 
             var mouse = Mouse.current;
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
-            // The menu, the sheet and the view from above (Tab) have the mouse: the player's input is off while they show.
+            // The menu, the sheet (M, P), the game's inventory (S) and the view from above (Tab) have the mouse.
             bool captured = loader.Host != null && loader.Host.Captured;   // the game's captured mouse locks the pointer as mouse look does
             bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, Busy || !player.InputEnabled || SimScreenOpen,
                                                kb != null && kb.leftAltKey.isPressed, kb != null && kb.escapeKey.wasPressedThisFrame, clicked);

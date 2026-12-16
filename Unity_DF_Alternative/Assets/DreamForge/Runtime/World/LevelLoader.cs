@@ -1294,8 +1294,8 @@ namespace DreamForge.World
             var type = itemTypes[it.Type];
             if (OriginalSprites)
             {
-                // A lying item faces y+1 (load.c sets its facing to 0), so the view depends only on where the viewer is;
-                // with the simulation an item in flight faces where it flies (bits 3-5, view_pick_sprite_frame) and is lifted.
+                // An item loaded with the level faces y+1 (load.c sets its facing to 0); with the simulation a thrown item
+                // keeps the facing of its flight, landed or not (view_pick_sprite_frame), and in flight it is also lifted.
                 int facing = 0, lift = 0;
                 var here = Simulated && host != null && host.State != null ? host.State.Here : null;
                 if (here != null && it.Index >= 0 && it.Index < here.FloorItems.Count)
