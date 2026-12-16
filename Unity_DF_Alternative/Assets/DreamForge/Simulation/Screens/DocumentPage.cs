@@ -53,6 +53,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_with_glass")]
         [NotOriginal(NotOriginalKind.Placeholder, "the palette fades out and in come with the presentation; the music that played before comes back with the sound")]
+        [NotOriginal(NotOriginalKind.Addition, "the lens starts once the buttons are released, as after the original's music wait and palette fade; else the click that used the item ends it at once")]
         public static IEnumerable<Request> ReadWithGlass(GameState g, int picture, int caption, int textDx, int textDy, int music)
         {
             var l = g.InventoryLayout;
@@ -69,6 +70,7 @@ namespace DreamForge.Simulation
             DrawCaption(g, back, at, caption, textDx, textDy, l.GlassTintedFont);
             Tint(back, g.Art?.Layout?.Strip?.HandTint(l.GlassTint), (short)l.GlassBackground);
             g.Screen.Version++;
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             yield return Request.Call(Magnifier.Run(g, back));
             g.Events.Post(GameEventKind.MusicFade);
             g.Screen.ClosePage();

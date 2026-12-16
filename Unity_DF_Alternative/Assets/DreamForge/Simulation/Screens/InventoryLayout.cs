@@ -34,7 +34,7 @@ namespace DreamForge.Simulation
         public int BarEntry = -1, BarLeftFrame, BarBorderFrame, BarPlainFrame, BarPlainCount, BarRightFrame;
         /// <summary>The width of one piece; the middle column the bar is centred on; the column past the screen's right edge.</summary>
         public int BarStep, BarCentre, BarEnd;
-        /// <summary>Strings: "DAMAGE:", "AC:", "WEIGHT:", "MAX WEIGHT:".</summary>
+        /// <summary>Strings: the labels of the damage, the armour class, the weight and a container's weight limit.</summary>
         public int DamageString = -1, AcString = -1, WeightString = -1, MaxWeightString = -1;
         /// <summary>The label before an item's charges (the program's own text, not one of the game's strings).</summary>
         public string ChargesLabel = "";
@@ -124,7 +124,7 @@ namespace DreamForge.Simulation
         public int LineIconEntry = -1, EffectFrame, AilmentFrame;
         /// <summary>The effects: first name string, number of effect bits; the ailments: first name string, first status bit, number.</summary>
         public int EffectNames = -1, EffectBits, AilmentNames = -1, AilmentFirstBit, AilmentCount;
-        /// <summary>The load lines: strings "Max:", "Current:", the first band name; rows; the numbers' right column; the band's row, column, span.</summary>
+        /// <summary>The load lines: strings of the heaviest load's and the carried weight's labels, the first band name; rows; the numbers' right column; the band's row, column, span.</summary>
         public int MaxString = -1, CurrentString = -1, BandNames = -1, MaxRow, CurrentRow, LoadValueCol, BandRow, BandCol, BandSpan;
 
         // ---- the loop ----

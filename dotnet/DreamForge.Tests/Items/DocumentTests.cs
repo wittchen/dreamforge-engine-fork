@@ -41,12 +41,37 @@ namespace DreamForge.Tests.Items
 
         // RES9: every document and mark 10 strips of 8 rows by 160 columns (the original test's picture: 80 rows, 160
         // columns, so it lies at row 92, column 80); RES0: the lens frame at entry 0x4c, see-through so the lens shows.
+        // A font: every character 8 rows by 6 columns.
+        static byte[] Font()
+        {
+            var e = new List<byte> { (byte)'E', (byte)'H', SpriteSheet.TableType };
+            int header = GameFont.Characters + SpriteSheet.HeaderSize;
+            e.Add((byte)header); e.Add((byte)(header >> 8));
+            e.AddRange(Enumerable.Repeat((byte)6, GameFont.Characters));
+            e.AddRange(new byte[] { (byte)GameFont.Characters, (byte)(GameFont.Characters >> 8), 8, 0, 1, 0xFF, ResCompression.None, 0 });
+            e.AddRange(Enumerable.Repeat((byte)1, GameFont.Characters * 8 * 8));
+            return e.ToArray();
+        }
+
+        // T: every string the same 30 words (the original's text file is XORed with 0xDC).
+        static byte[] Strings(int count)
+        {
+            var text = System.Text.Encoding.ASCII.GetBytes(string.Join(" ", Enumerable.Repeat("WORD", 30)));
+            var b = new List<byte>(BitConverter.GetBytes(count));
+            int at = 4 + 4 * count;
+            for (int k = 0; k < count; k++) b.AddRange(BitConverter.GetBytes(at));
+            b.Add((byte)text.Length); b.Add((byte)(text.Length >> 8));
+            b.AddRange(text.Select(c => (byte)(c ^ 0xDC)));
+            return b.ToArray();
+        }
+
         static GameState WithArt(GameState g)
         {
             var files = new Dictionary<string, byte[]>
             {
                 ["RES9"] = Res(Enumerable.Range(0, 0x20).Select(_ => Sprites(10, 8, 160, 7))),
-                ["RES0"] = Res(Enumerable.Range(0, 0x4d).Select(k => k == 0x4c ? Sprites(1, 0x55, 0xa0, 0, transparent: 0) : Array.Empty<byte>())),
+                ["RES0"] = Res(Enumerable.Range(0, 0x4d).Select(k => k == 0x4c ? Sprites(1, 0x55, 0xa0, 0, transparent: 0) : k == 3 || k == 4 ? Font() : Array.Empty<byte>())),
+                ["T"] = Strings(0x370),
             };
             g.Art = new ScreenArt(name => files.TryGetValue(name, out var f) ? f : throw new FileNotFoundException(name)) { HudBase = 0 };
             g.InventoryLayout = StrahdInventoryLayout.Layout;
@@ -87,6 +112,19 @@ namespace DreamForge.Tests.Items
         }
 
         [Test]
+        public void TheCaptionTakesItsFontPlaceAndWidth()
+        {
+            var g = WithArt(TestWorld.New());
+            var run = new SequenceRunner(DocumentPage.Show(g, 5, 3, 33, 11, 21));
+            run.Advance(0, null);
+            var glyphs = g.Screen.Page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Res == "RES0").ToList();
+            Assert.That(glyphs.Select(o => o.Picture.Entry).Distinct(), Is.EqualTo(new[] { 4 }), "items2 read_document k=3: caption 2 counted from 0 takes font 4");
+            Assert.That((glyphs.Min(o => o.Y), glyphs.Min(o => o.X)), Is.EqualTo((125, 91)), "row 92 + 33, column 80 + 11");
+            Assert.That(glyphs.Max(o => o.X) + 6, Is.LessThanOrEqualTo(91 + 138), "wrapped within 160 - 2 x 11 = 138 columns");
+            Assert.That(glyphs.Select(o => o.Y).Distinct().Take(2), Is.EqualTo(new[] { 125, 143 }), "lines 18 rows apart");
+        }
+
+        [Test]
         public void TheLensShowsThePageBehindAtThePointer()
         {
             var g = WithArt(TestWorld.New());
@@ -116,6 +154,22 @@ namespace DreamForge.Tests.Items
             g.UiScreen = 7;
             TestWorld.RunClicking(g, DocumentPage.ReadWithGlass(g, 4, 3, 0x40, 0x1e, 0xf));
             Assert.That((g.Screen.PageOpen, g.UiScreen), Is.EqualTo((false, WorldClicks.ScreenView)), "the play screen again (view_redraw_screen)");
+        }
+
+        [Test]
+        public void TheGlassOutlastsTheClickThatUsedIt()
+        {
+            var g = WithArt(TestWorld.New());
+            g.Input.Buttons = 1;
+            var run = new SequenceRunner(DocumentPage.ReadWithGlass(g, 4, 3, 0x40, 0x1e, 0xf));
+            for (int k = 0; k < 3; k++) run.Advance(10, null);
+            Assert.That(g.Screen.PageOpen, Is.True, "the button still down from the hand's use does not end it");
+            g.Input.Buttons = 0;
+            for (int k = 0; k < 3; k++) run.Advance(10, null);
+            Assert.That(g.Screen.PageOpen, Is.True, "released, the lens waits");
+            g.Input.Buttons = 1;
+            Assert.That(Rest(run).Count(), Is.LessThan(100));
+            Assert.That(g.Screen.PageOpen, Is.False, "a new click ends it");
         }
 
         // ---- story items
@@ -151,6 +205,66 @@ namespace DreamForge.Tests.Items
             Assert.That((g.Here.Monsters[0].Absent, g.Here.Monsters[1].Absent), Is.EqualTo((true, false)), "0x39 leaves, 0x3a comes");
         }
 
+        static List<int> Talks(GameState g) => Events(g).Where(e => e.Kind == GameEventKind.Conversation).Select(e => e.Value).ToList();
+
+        [Test]
+        public void TheRodOfRebirthWantsItsFixtureInSight()
+        {
+            var g = InSight((0x2c, 30), (0x29, 40));
+            g.Here.Monsters[0].Absent = true;
+            g.Here.Fixtures.Add(new PlacedObject { Type = 0x9b, Cell = 50 });
+            TestWorld.RunClicking(g, StrahdStoryItems.RodOfRebirth(g));
+            Assert.That((g.TestQuestFlag(0x30), g.Here.Fixtures.Count), Is.EqualTo((0, 1)), "out of sight: nothing");
+            g.Here.Data.SetWordAt(50, 0x40);
+            TestWorld.RunClicking(g, StrahdStoryItems.RodOfRebirth(g));
+            Assert.That((g.TestQuestFlag(0x30), g.Here.Fixtures.Count), Is.EqualTo((1, 0)), "in sight: the fixture goes, flag 0x30");
+            Assert.That((g.Here.Monsters[0].Absent, g.Here.Monsters[1].Absent), Is.EqualTo((false, true)), "0x2c comes, 0x29 leaves");
+        }
+
+        [Test]
+        public void TheThirdSpecialScrollEndsTheCurse()
+        {
+            var g = InSight((0x37, 30));
+            g.Party[0] = ItemWorld.Member(ItemRules.ClassFighter);
+            TestWorld.RunClicking(g, StrahdStoryItems.SpecialScroll(g, 0x32, 0, 0));
+            Assert.That((g.TestQuestFlag(0x32), g.PendingStoryEvent), Is.EqualTo((0, 0x15)), "before flag 0x43: story event 0x15, the scroll kept");
+            g.PendingStoryEvent = 0;
+            g.SetQuestFlag(0x43);
+            g.SetQuestFlag(0x33);
+            TestWorld.RunClicking(g, StrahdStoryItems.SpecialScroll(g, 0x32, 0, 0));
+            Assert.That((g.TestQuestFlag(0x32), g.TestQuestFlag(0x27)), Is.EqualTo((1, 0)), "two of three");
+            g.SetQuestFlag(0x34);
+            TestWorld.RunClicking(g, StrahdStoryItems.SpecialScroll(g, 0x34, 0, 0));
+            Assert.That((g.TestQuestFlag(0x27), Talks(g), g.Here.Monsters[0].Absent), Is.EqualTo((1, new List<int> { 0x15 }, true)),
+                        "all three: flag 0x27, conversation 0x15, the figure 0x37 leaves");
+        }
+
+        [Test]
+        public void TheGoldenDustSpeaksToEachFigureOnce()
+        {
+            var g = InSight((0x3b, 30), (0x3c, 40));
+            g.Party[0] = ItemWorld.Member(ItemRules.ClassFighter);
+            TestWorld.RunClicking(g, StrahdStoryItems.GoldenDust(g, 0, 0));
+            Assert.That((g.TestQuestFlag(0x35), g.TestQuestFlag(0x36), Talks(g)), Is.EqualTo((1, 1, new List<int> { 0x19, 0x1a })), "both, in the figures' order");
+            TestWorld.RunClicking(g, StrahdStoryItems.GoldenDust(g, 0, 0));
+            Assert.That(Talks(g), Is.Empty, "not again");
+        }
+
+        [Test]
+        public void ThePickDigsOnlyAtItsPlace()
+        {
+            var g = WithArt(TestWorld.New(width: 8, height: 0x80));
+            g.Level = 0xb;
+            g.PartyX = TestWorld.Fx(3, 0x8000);
+            g.PartyY = TestWorld.Fx(0x76, 0x8000);
+            TestWorld.RunClicking(g, StrahdStoryItems.DigWithPick(g));
+            Assert.That(g.TestQuestFlag(0x40), Is.EqualTo(0), "row 0x76 is outside 0x77 to 0x79");
+            g.PartyY = TestWorld.Fx(0x78, 0x8000);
+            TestWorld.RunClicking(g, StrahdStoryItems.DigWithPick(g));
+            Assert.That((g.TestQuestFlag(0x40), g.TestQuestFlag(0x9d)), Is.EqualTo((1, 1)), "column 3, row 0x78 on level 0xb");
+            Assert.That(g.Here.FloorItems.Select(o => (int)o.Type), Does.Contain(0x71), "item 0x71 out of the ground");
+        }
+
         [Test]
         public void TheSeedPuzzleWantsAMarkerOnEachGoal()
         {
@@ -164,6 +278,7 @@ namespace DreamForge.Tests.Items
             TestWorld.RunClicking(g, StrahdStoryItems.CheckSeedPuzzle(g));
             Assert.That(g.TestQuestFlag(StrahdStoryItems.SeedPuzzleSolved), Is.EqualTo(1), "all four goals covered");
             Assert.That(Events(g).Where(e => e.Kind == GameEventKind.Scene).Select(e => e.Value), Is.EqualTo(new[] { 8 }), "film 8");
+            Assert.That(g.Party.Where(c => c != null).SelectMany(c => c.Items).Concat(new[] { g.HeldItem }), Does.Contain(0x73), "and item 0x73 for the party");
         }
     }
 }

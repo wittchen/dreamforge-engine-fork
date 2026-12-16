@@ -81,19 +81,19 @@ namespace DreamForge.Tests.Items
 
         // Fighters with the original's doll boxes of the off hand; one container type (kind 1, four slots) in item 0x9c,
         // whose number is above 0x7F (DF-E4).
-        static GameState ClickWorld()
+        static GameState ClickWorld(int bagWeight = 2, int swordWeight = 8, int maxWeight = 0x7f)
         {
             var tables = new ItemTables
             {
-                Containers = new[] { new ContainerType { Capacity = 4, SlotsPerColumn = 2, MaxWeight = 0x7f, SlotY0 = 0x10, Kind = 1,
+                Containers = new[] { new ContainerType { Capacity = 4, SlotsPerColumn = 2, MaxWeight = maxWeight, SlotY0 = 0x10, Kind = 1,
                                                           StartSlots = new[] { -1, -1, -1, -1 } } },
                 DollMedium = new[] { new DollHotspot(PartyInventory.SlotHand1, 1, 0x72, 0x29, 0xc0, 0x4d) },
                 XpTable = new int[6, 20],
                 EncumbranceLimits = StrahdItems.Tables.EncumbranceLimits,
                 DexAdjust = StrahdItems.Tables.DexAdjust,
             };
-            var g = ItemWorld.New(ItemWorld.Types(new ItemWorld.Def(Bag, ItemClass.Container, 2, sub: 0),
-                                                  new ItemWorld.Def(Dagger, ItemClass.Edged, 2), new ItemWorld.Def(Sword, ItemClass.Edged, 8)), tables);
+            var g = ItemWorld.New(ItemWorld.Types(new ItemWorld.Def(Bag, ItemClass.Container, bagWeight, sub: 0),
+                                                  new ItemWorld.Def(Dagger, ItemClass.Edged, 2), new ItemWorld.Def(Sword, ItemClass.Edged, swordWeight)), tables);
             return WithMadeUpArt(g);
         }
 
@@ -112,9 +112,12 @@ namespace DreamForge.Tests.Items
             Click(g, 331, 0x50 + 23, InventoryScreen.ClickLeft);
             Assert.That((g.Party[1].Items[5], PartyInventory.SlotIdentified(g, 1, 5), g.HeldItem), Is.EqualTo((Dagger, 1, Sword)),
                         "inv2 click_pack_grid.1: row 331, column 23 is slot 5; the dagger goes in, the sword to the cursor");
+            g.Input.ClickHead = (g.Input.ClickTail + 1) % InputState.ClickRingSize;
+            g.Input.LastMoveKey = 0x48;
             Click(g, 297, 0x50 + 5, InventoryScreen.ClickLeft | InventoryScreen.ClickRight);
             Assert.That((g.Party[1].Items[0], g.HeldItem), Is.EqualTo((-1, Sword)), "inv2 click_pack_grid.5: with the right button nothing changes");
             Assert.That((g.UiScreen, g.Screen.FullOpen), Is.EqualTo((WorldClicks.ScreenView, false)), "and the right button leaves the screen");
+            Assert.That((WorldClicks.Pending(g), g.Input.Key), Is.EqualTo((false, 0x48)), "view_redraw_screen: the queued clicks dropped, the held move key current again");
         }
 
         [Test]
@@ -131,6 +134,19 @@ namespace DreamForge.Tests.Items
             open = g.OpenContainers[0];
             Assert.That((g.Party[0].Items[PartyInventory.SlotHand1], g.HeldItem), Is.EqualTo((-1, Bag)), "with an empty hand the doll's box gives the bag back");
             Assert.That((open.Kind, open.Type, open.Item), Is.EqualTo((-1, -1, -1)), "the window closed; the empty hand is no container (B061)");
+        }
+
+        [Test]
+        public void TheWindowCountsTheOpenContainerItemsOwnWeight()
+        {
+            var g = ClickWorld(bagWeight: 10, swordWeight: 16, maxWeight: 4);
+            Open(g);
+            g.SetHeldItem(Bag, 0);
+            Click(g, 0x80, 0x40, InventoryScreen.ClickLeft);
+            g.SetHeldItem(Sword, 1);
+            Click(g, 0xdb + 1, 0x10 + 1, InventoryScreen.ClickLeft);
+            Assert.That((g.Containers[0].Slots[0], g.HeldItem), Is.EqualTo((Sword, -1)),
+                        "DF-E4: 0 - 10 (the bag 0x9c) + 16 <= 2 x 4, the sword goes into the window's first slot");
         }
 
         // ---- the screen from the game's files

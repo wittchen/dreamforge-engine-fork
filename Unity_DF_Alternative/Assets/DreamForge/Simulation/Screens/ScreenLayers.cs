@@ -56,7 +56,7 @@ namespace DreamForge.Simulation
             Version++;
         }
 
-        short[] block;
+        Picture blockPicture;
         int blockRow, blockRows;
 
         /// <summary>Keeps rows <paramref name="row"/> .. <paramref name="row"/> + <paramref name="rows"/> - 1 of the whole screen to be put back (gfx_get_block).</summary>
@@ -65,8 +65,9 @@ namespace DreamForge.Simulation
         {
             blockRow = row;
             blockRows = rows;
-            block = new short[rows * Width];
+            var block = new short[rows * Width];
             System.Array.Copy(Full.Px, row * Width, block, 0, block.Length);
+            blockPicture = BlockPicture(block, Width, rows);
         }
 
         /// <summary>
@@ -77,9 +78,9 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the block becomes a picture drawn over the rows (cleared first), so the replayed drawing keeps it; see-through pixels stay see-through")]
         public void PutBlock()
         {
-            if (block == null) return;
+            if (blockPicture.IsEmpty) return;
             Full.Erase(0, blockRow, Width, blockRows);
-            Full.Draw(BlockPicture(block, Width, blockRows), 0, blockRow);
+            Full.Draw(blockPicture, 0, blockRow);
         }
 
         /// <summary>

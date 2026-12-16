@@ -127,11 +127,14 @@ namespace DreamForge.Simulation
 
         /// <summary>Leaves the inventory: the play screen shows again (view_redraw_screen), the move panel reads the pointer.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_panel_click")]
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_redraw_screen")]
         [NotOriginal(NotOriginalKind.Addition, "view_redraw_screen's drawing of the play screen is the presentation's; the simulation closes the whole-screen layer")]
         static void Leave(GameState g)
         {
             g.Screen.CloseFull();
+            WorldClicks.Flush(g);
             g.UiScreen = WorldClicks.ScreenView;
+            Keyboard.RestoreLast(g);
             MovePanel.PollMoveInput(g);
         }
 
@@ -369,9 +372,9 @@ namespace DreamForge.Simulation
             yield return Request.Call(OverlayWait(g, member));
         }
 
-        /// <summary>The load of a member: "Max:" the heaviest load, "Current:" the weight carried and the encumbrance band, until a click.</summary>
+        /// <summary>The load of a member: the heaviest load, the weight carried and the encumbrance band, each under its label, until a click.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_show_load")]
-        [OriginalBug("B064", "\"Max:\" showed the limit of the rolled strength while the band reads the current one", "\"Max:\" shows the current limit (PartyInventory.CurrentMaxCarry)",
+        [OriginalBug("B064", "the heaviest load showed the limit of the rolled strength while the band reads the current one", "it shows the current limit (PartyInventory.CurrentMaxCarry)",
                      "src/game/ui/inventory.c:1294")]
         static IEnumerable<Request> ShowLoad(GameState g, int member)
         {
@@ -545,6 +548,7 @@ namespace DreamForge.Simulation
 
         /// <summary>The portrait box: frame, name, tinted portrait, health bar (alive only), badge, effect and ailment icons.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_draw_portrait_box")]
+        [NotOriginal(NotOriginalKind.Addition, "a member without maximum hit points gets no health bar, where the original divided by 0")]
         static void DrawPortraitBox(GameState g, int member)
         {
             var l = L(g);
@@ -596,11 +600,12 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The character sheet: titles, classes, levels, alignment, race and sex, the six scores current and rolled (strength
-        /// 18 with its percentile), armour class, hit points coloured like the health bar, the experience per class and
+        /// The character sheet: titles, classes, levels, alignment, race and sex, the six scores current and rolled (the
+        /// percentile score with its percentile), armour class, hit points coloured like the health bar, the experience per class and
         /// what the next level needs.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_draw_character_sheet")]
+        [NotOriginal(NotOriginalKind.Addition, "without maximum hit points the hit points take the normal colour, where the original divided by 0")]
         [OriginalBug("B1083", "256 bytes were written into the 177-byte text buffer to build the colour tables", "the colour tables are their own arrays",
                      "src/game/ui/inventory.c:597, 606, 627")]
         [NotOriginal(NotOriginalKind.Inferred, "the original changes font 1 in memory for the current scores and back for the rolled ones; here the colour change goes with each drawing, which is the same while the font's glyphs hold no pixel of the current scores' colour")]
@@ -667,6 +672,7 @@ namespace DreamForge.Simulation
         }
 
         // g_xp_table[class][level], in thousands; 0 outside the table.
+        [NotOriginal(NotOriginalKind.Addition, "a class or level outside the experience table gives 0, where the original read past the table")]
         static int XpNeeded(GameState g, int cls, int level)
         {
             var t = g.Items.XpTable;
@@ -755,6 +761,7 @@ namespace DreamForge.Simulation
         /// instead; -1 leaves the bar empty.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_describe_item")]
+        [NotOriginal(NotOriginalKind.Addition, "the charges are shown only for a charge number inside the charges table, where the original showed a byte beside it")]
         [OriginalBug("B062", "a string was read into a local buffer that was never used", "not read", "src/game/ui/inventory.c:367")]
         [NotOriginal(NotOriginalKind.Placeholder, "the pending message (the spell book's scribe result) comes with the spells: a message bar shows nothing yet")]
         static void Describe(GameState g, int item, int identified)
@@ -794,7 +801,7 @@ namespace DreamForge.Simulation
                 int max = g.Items.Containers[it.Sub].MaxWeight;
                 if (max != l.NoWeightLimit) s.Append("; ").Append(g.Art.Text(l.MaxWeightString)).Append(' ').Append(max);
             }
-            else if ((it.Sub != 0 || item == l.ChargesShownItem) && identified != 0)
+            else if ((it.Sub != 0 || item == l.ChargesShownItem) && identified != 0 && it.Sub >= 0 && it.Sub < g.ItemCharges.Length)
                 s.Append(l.ChargesLabel).Append(g.ItemCharges[it.Sub]);
             g.Random.Seed((uint)item);
             DrawTitleBar(g, s.ToString());
