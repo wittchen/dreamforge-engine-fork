@@ -1280,12 +1280,6 @@ namespace DreamForge.World
             return sv;
         }
 
-        /// <summary>
-        /// The cut the original draws a floor item in flight with (revenloft-re src/engine/view/sprites.c,
-        /// view_draw_sprites: 0x3c instead of 0): it stands that much above the floor, as a two-layer part's upper layer
-        /// does with <see cref="SpriteFrames.UpperLayerCut"/>.
-        /// </summary>
-        const int FlyingItemCut = 0x3c;
 
         /// <summary>Gives an item lying in the level its sprite. False if its type has no drawable shape.</summary>
         bool ItemSprite(WorldItem it)
@@ -1302,7 +1296,7 @@ namespace DreamForge.World
                 {
                     var o = here.FloorItems[it.Index];
                     facing = o.Face;
-                    if (o.Flying) lift = SpriteFrames.LayerLift(Sprites.CanvasHeight, FlyingItemCut);
+                    if (o.Flying) lift = SpriteFrames.LayerLift(Sprites.CanvasHeight, SpriteFrames.FlyingItemCut);
                 }
                 var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
                                                              1, type.Views, facing, false, it.Position, it.Position, lift);

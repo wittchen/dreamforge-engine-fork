@@ -212,6 +212,10 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public const int UpperLayerCut = 0x58;
 
+        /// <summary>The cut a floor item in flight is drawn with instead of 0, in the same unit: it stands that much above the floor.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        public const int FlyingItemCut = 0x3c;
+
         /// <summary>How many rows a sprite of <paramref name="rows"/> rows drawn with <paramref name="cut"/> is lifted (rounded).</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprscale.c", "view_draw_scaled_sprite (mul_round8)")]
         public static int LayerLift(int rows, int cut) => (int)(((long)(rows << 1) * cut + 0x40) >> 8);
