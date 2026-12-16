@@ -3,6 +3,7 @@
 // switch texture can be hit, which sound a switch or a door makes on which wall type, where a lock's keyhole is, and the
 // texts and item numbers the click rules name. They are the game's program data, so the game's profile fills them.
 using System;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -40,6 +41,10 @@ namespace DreamForge.Simulation
         public int ThievesTools = -1;
         /// <summary>The story event of a held item that is not the lock's key.</summary>
         public int WrongKeyEvent;
+        /// <summary>The locks (their byte 6, the key) the thieves' tools can pick (interact_lock_key_pickable).</summary>
+        public int[] PickableLocks = Array.Empty<int>();
+        /// <summary>The story events of the tools on a lock they cannot pick, of a pick that failed and of tools that broke.</summary>
+        public int NotPickableEvent, PickFailedEvent, ToolsBrokenEvent;
         /// <summary>The RES9 picture shown with a caption, and the caption's string (ui_show_picture: picture 4, string 0x36f); -1: none.</summary>
         public int CaptionedPicture = -1, PictureCaption = -1;
         /// <summary>The message line's words before the name of an item picked up from the floor (g_msg_inventory_full.you_pick_up).</summary>
@@ -61,6 +66,10 @@ namespace DreamForge.Simulation
         public int SwitchSound(int wallType) => Find(SwitchSounds, wallType, SwitchSoundDefault);
 
         public int DoorSound(int wallType) => Find(DoorSounds, wallType, DoorSoundDefault);
+
+        /// <summary>Whether the thieves' tools can pick a lock whose key is <paramref name="lockType"/> (<see cref="PickableLocks"/>).</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_lock_key_pickable")]
+        public bool Pickable(int lockType) => Array.IndexOf(PickableLocks, lockType) >= 0;
 
         /// <summary>Whether (row, col) of lock texture <paramref name="texture"/> is in its keyhole; false for a texture that is no lock.</summary>
         public bool InKeyhole(int texture, int row, int col)

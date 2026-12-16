@@ -449,8 +449,8 @@ namespace DreamForge.World
         public FirstPersonController Player => player;
         /// <summary>The level now loaded (exits change it; the serialized start level stays as it is).</summary>
         public int CurrentLevel => currentLevel;
-        /// <summary>Items carried, kept across levels.</summary>
-        public Inventory Inventory => Simulated ? host.State.SharedItems : inventory;
+        /// <summary>Items carried, kept across levels, on the old walker; null while the game runs on the simulation (its items are the members' own).</summary>
+        public Inventory Inventory => Simulated ? null : inventory;
         public ItemTypes ItemTypes => itemTypes;
         /// <summary>Game key in data-path.txt (GameProfile.Key).</summary>
         public string Game => game;
@@ -882,11 +882,9 @@ namespace DreamForge.World
             var kb = Keyboard.current;
             if (kb != null && kb.tabKey.wasPressedThisFrame)
                 SetTopDown(!topDown.enabled);
-            if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled)
-            {
-                if (Simulated) host.Use();
-                else UseFacing();
-            }
+            // E uses what the party faces, the engine's key in M and P; with the simulation (S) it does nothing, the
+            // game's own clicks use things.
+            if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled && !Simulated) UseFacing();
             StepSpriteAnimation();
         }
 
@@ -1282,6 +1280,7 @@ namespace DreamForge.World
             return sv;
         }
 
+
         /// <summary>Gives an item lying in the level its sprite. False if its type has no drawable shape.</summary>
         bool ItemSprite(WorldItem it)
         {
@@ -1289,9 +1288,18 @@ namespace DreamForge.World
             var type = itemTypes[it.Type];
             if (OriginalSprites)
             {
-                // Items always face y+1 (load.c sets their facing to 0); the view depends only on where the viewer is.
+                // An item loaded with the level faces y+1 (load.c sets its facing to 0); with the simulation a thrown item
+                // keeps the facing of its flight, landed or not (view_pick_sprite_frame), and in flight it is also lifted.
+                int facing = 0, lift = 0;
+                var here = Simulated && host != null && host.State != null ? host.State.Here : null;
+                if (here != null && it.Index >= 0 && it.Index < here.FloorItems.Count)
+                {
+                    var o = here.FloorItems[it.Index];
+                    facing = o.Face;
+                    if (o.Flying) lift = SpriteFrames.LayerLift(Sprites.CanvasHeight, SpriteFrames.FlyingItemCut);
+                }
                 var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
-                                                             1, type.Views, 0, false, it.Position, it.Position, 0);
+                                                             1, type.Views, facing, false, it.Position, it.Position, lift);
                 if (sv == null) return false;
                 it.Sprite = sv.gameObject;
                 return true;
@@ -1309,13 +1317,7 @@ namespace DreamForge.World
         /// </summary>
         public bool DropItem(int index)
         {
-            if (Simulated)
-            {
-                if (index < 0 || index >= Inventory.Items.Count) return false;
-                host.Drop(index);
-                return true;
-            }
-            if (play == null || player == null) return false;
+            if (Simulated || play == null || player == null) return false;
             var p = player.transform.position / cellSize;
             var f = player.transform.forward;
             var at = new Vector2(p.x, p.z) + new Vector2(f.x, f.z).normalized * 0.5f;
@@ -2035,8 +2037,14 @@ namespace DreamForge.World
             else
                 sb.Append($"  debug colours; ceiling: {(LevelTextures.HasSky(h) ? "sky (grey)" : "tile " + h.CeilingTile)}\n");
             sb.Append($"  spawn cell ({spawn.x}, {spawn.y}); doors {meshes.DoorCells}; items lying {Items.Count} " +
-                      $"(carried by NPCs {(Simulated ? 0 : play.CarriedItems)}); inventory {Inventory.Items.Count}\n  {SpriteStats}\n");
-            sb.Append("  controls: hold the left button in the view to move or turn (zones), click portraits for the sheet and the top right button for the menu; W/S/up/down move, A/D and left/right strafe, keypad 7/9 turn (keypad like the arrow pad), Shift to run, M free mouse look (dev), E use (wall switches, locks) or pick up an item, I inventory ([ ] select, G drop), L on-screen log, - = texel aspect, 1-4 / C character sheet, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");
+                      $"(carried by NPCs {(Simulated ? 0 : play.CarriedItems)}); inventory {Inventory?.Items.Count ?? 0}\n  {SpriteStats}\n");
+            if (Simulated)
+                sb.Append("  controls: the original's clicks: hold the left button in the view to move or turn (zones), click an item to take it and the view to throw it, " +
+                          "a portrait for the inventory (a right click leaves it, Delete drops the held item); the top right button for the menu; " +
+                          "arrow keys, W/A/S/D and the keypad move, T, R, B, Q, Space and Shift go to the game as its keys; C and 1-4 click a portrait; " +
+                          "M free mouse look (dev), L on-screen log, - = texel aspect, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");
+            else
+                sb.Append("  controls: hold the left button in the view to move or turn (zones), click portraits for the sheet and the top right button for the menu; W/S/up/down move, A/D and left/right strafe, keypad 7/9 turn (keypad like the arrow pad), Shift to run, M free mouse look (dev), E use (wall switches, locks) or pick up an item, I inventory ([ ] select, G drop), L on-screen log, - = texel aspect, 1-4 / C character sheet, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
             foreach (var kv in meshes.WallTypeCells)
                 sb.Append($"\n    {LevelReport.WallTypeChars[kv.Key]}  {kv.Key,2}  #{DebugPalette.Hex(DebugPalette.WallType(kv.Key))}  {kv.Value}");

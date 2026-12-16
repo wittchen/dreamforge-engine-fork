@@ -243,7 +243,7 @@ namespace DreamForge.Tests.World
             Pressed(g, 100, ViewCol, 1, hit: 1);
             Assert.That(Walked(g), Is.False, "click.view sprite (floor item)");
             Assert.That(g.Here.FloorItems.Select(i => i.Type), Is.EqualTo(new[] { 0x20 }));
-            Assert.That(g.SharedItems.Items, Is.EqualTo(new[] { 0x19 }));
+            Assert.That((g.HeldItem, g.HeldFlag), Is.EqualTo((0x19, 0)), "the item goes to the cursor");
         }
 
         [Test]
@@ -253,8 +253,149 @@ namespace DreamForge.Tests.World
             g.Here.FloorItems.Add(new PlacedObject { Type = 0x20 });
             Pressed(g, 100, ViewCol, 2, hit: 0);        // the other button on the item: no take
             Pressed(g, 100, ViewCol, 1, hit: -1);       // then the main button where Unity hit nothing
-            Assert.That(g.SharedItems.Items, Is.Empty, "the first click's hit stays with the first click");
+            Assert.That(g.HeldItem, Is.EqualTo(-1), "the first click's hit stays with the first click");
             Assert.That(g.Here.FloorItems.Count, Is.EqualTo(1));
+        }
+
+        /// <summary>
+        /// With an item on the cursor a click on a floor item is not taken (DF-E2): the original put the floor item on the
+        /// cursor and lost the one held.
+        /// </summary>
+        [Test]
+        public void AFloorItemClickWithAnItemHeldTakesNothing()
+        {
+            var g = World();
+            g.Here.FloorItems.Add(new PlacedObject { Type = 0x20 });
+            g.SetHeldItem(0x12, 1);
+            Pressed(g, 100, ViewCol, 1, hit: 0);
+            Assert.That((g.HeldItem, g.HeldFlag, g.Here.FloorItems.Count, Walked(g)), Is.EqualTo((0x12, 1, 1, false)));
+        }
+
+        /// <summary>The item goes to the cursor with its identified flag; an identified item's enchantment follows its name (inter2: sprites.floor ident, "You pick up SWORD +3").</summary>
+        [TestCase(true, " +3")]
+        [TestCase(false, "")]
+        public void APickedUpItemShowsItsKnownEnchantment(bool identified, string plus)
+        {
+            var g = World();
+            g.ItemTypes = DreamForge.Tests.Items.ItemWorld.Types(new DreamForge.Tests.Items.ItemWorld.Def(0x18, 10, ench: 3));
+            g.Here.FloorItems.Add(new PlacedObject { Type = 0x18, Identified = identified });
+            Pressed(g, 100, ViewCol, 1, hit: 0);
+            Assert.That((g.HeldItem, g.HeldFlag), Is.EqualTo((0x18, identified ? 1 : 0)));
+            Assert.That(g.MessageText, Is.EqualTo("You pick up " + g.ItemTypes.Name(0x18) + plus));
+        }
+
+        /// <summary>Strahd's story events of an item taken to the cursor (floor_item_take).</summary>
+        [TestCase(0x49, false, 0x25)]
+        [TestCase(0x74, false, 0)]
+        [TestCase(0x74, true, 0x2f)]
+        [TestCase(0xb0, false, 0x3a)]
+        public void TakingAnItemRaisesItsStoryEvent(int type, bool flag51, int ev)
+        {
+            var g = World();
+            if (flag51) g.SetQuestFlag(0x51);
+            g.Here.FloorItems.Add(new PlacedObject { Type = type });
+            FloorItems.Take(g, 0);
+            Assert.That(g.PendingStoryEvent, Is.EqualTo(ev));
+        }
+
+        /// <summary>A thrown drop lands 1.5 cells along the facing less a degree per three columns right of 0xa0 (inter2: drop k=12, column 163 at facing 270 goes at 269).</summary>
+        [Test]
+        public void AThrownDropLandsAlongTheClicksColumn()
+        {
+            var g = World();
+            g.Facing = 270;
+            FloorItems.Drop(g, 163, 0x13, 1, g.PartyX, g.PartyY, true, true);
+            PartyMotion.StepVector(g, 0x18000, 269, out int colStep, out int rowStep);
+            var it = g.Here.FloorItems.Single();
+            Assert.That((it.Row, it.Col, it.Identified), Is.EqualTo((g.PartyY + rowStep, g.PartyX + colStep, true)));
+        }
+
+        /// <summary>With 300 items on the floor a new one pushes the oldest out and the list stays at 300 (B144: the original counted 301).</summary>
+        [Test]
+        public void TheFloorListKeepsThreeHundredItems()
+        {
+            var g = World();
+            for (int k = 0; k < FloorItems.Max; k++) g.Here.FloorItems.Add(new PlacedObject { Type = 0x100 + k % 0x40 });
+            FloorItems.Drop(g, 0xa0, 0x13, 0, g.PartyX, g.PartyY, false, false);
+            var list = g.Here.FloorItems;
+            Assert.That((list.Count, list[0].Type, list[FloorItems.Max - 1].Type), Is.EqualTo((FloorItems.Max, 0x101, 0x13)));
+        }
+
+        /// <summary>
+        /// DF-E8 fixed: the item dropped into a full list is a fresh record. The original wrote it over the copy of the last
+        /// record and kept that record's flying, thrower, return and range bits.
+        /// </summary>
+        [Test]
+        public void ADroppedItemCarriesNoOldStateBits()
+        {
+            var g = World();
+            for (int k = 0; k < FloorItems.Max; k++) g.Here.FloorItems.Add(new PlacedObject { Type = 0x100 });
+            var last = g.Here.FloorItems[FloorItems.Max - 1];
+            last.Flying = true;
+            last.Owner = 2;
+            last.Top = 1;
+            last.Count = 5;
+            FloorItems.Drop(g, 0xa0, 0x13, 0, g.PartyX, g.PartyY, false, false);
+            var it = g.Here.FloorItems[FloorItems.Max - 1];
+            Assert.That((it.Type, it.Flying, it.Owner, it.Top, it.Count), Is.EqualTo((0x13, false, new PlacedObject().Owner, 0, 0)));
+        }
+
+        // ---- interact_click_lock with the thieves' tools (inter2: lock.use)
+
+        /// <summary>A seed whose first d20 rolls are <paramref name="rolls"/>.</summary>
+        static uint SeedFor(params int[] rolls)
+        {
+            for (uint s = 1; ; s++)
+            {
+                var r = new OriginalRandom(s);
+                if (rolls.All(x => Dice.Roll(r, 1, 20, 0, 0) == x)) return s;
+            }
+        }
+
+        /// <summary>The thieves' tools on lock <paramref name="key"/> (keyhole of texture 0x15b) with the d20 rolls <paramref name="rolls"/>.</summary>
+        static CellRecord Pick(GameState g, int key, params int[] rolls)
+        {
+            var lk = TestWorld.Record(g.Here.Data, 7, 5, CellObjects.KindLock, flags: 0x04, trigger: 0x11, arg6: (byte)key);
+            g.SetHeldItem(0x32, 0);
+            g.Random.Seed(SeedFor(rolls));
+            var hit = new Out<int>();
+            TestWorld.Run(WorldClicks.ClickLock(g, 0x20, 0x20, 0x15b, lk, hit));
+            Assert.That(hit.Value, Is.EqualTo(1));
+            return lk;
+        }
+
+        /// <summary>
+        /// B081 fixed: the pick opens on a d20 of at most the thief's level + 3, a 20 never (level 1: rolls 1 to 4, level
+        /// 10: 1 to 13); the original opened on at least level + 3. A failed pick with a second roll of 20 keeps the tools.
+        /// </summary>
+        [TestCase(1, "1,2,3,4")]
+        [TestCase(10, "1,2,3,4,5,6,7,8,9,10,11,12,13")]
+        public void ThePickOpensOnAtMostTheThiefsLevelPlusThree(int level, string opens)
+        {
+            var opened = new List<int>();
+            for (int roll = 1; roll <= 20; roll++)
+            {
+                var g = World();
+                g.Party[0] = DreamForge.Tests.Items.ItemWorld.Member(ItemRules.ClassFighter);
+                g.Party[1] = DreamForge.Tests.Items.ItemWorld.Member(ItemRules.ClassFighter, ItemRules.ClassThief);
+                g.Party[1].Levels[1] = level;
+                var lk = Pick(g, 0x91, roll, 20);
+                bool open = (lk.Flags & 0x04) == 0;
+                if (open) opened.Add(roll);
+                Assert.That((g.PendingStoryEvent, g.HeldItem), Is.EqualTo((open ? 0 : 0x40, 0x32)), $"roll {roll}");
+            }
+            Assert.That(string.Join(",", opened), Is.EqualTo(opens));
+        }
+
+        /// <summary>inter2: lock.use k=1 (a lock the tools cannot pick), k=2 and k=3 (no thief: a d20 of 2 breaks the tools, 3 does not).</summary>
+        [TestCase(0x10, 0, 0x3f, 0x32)]
+        [TestCase(0x6a, 2, 0x41, -1)]
+        [TestCase(0x6a, 3, 0x40, 0x32)]
+        public void ThePickWithoutAThief(int key, int roll, int ev, int held)
+        {
+            var g = World();
+            var lk = Pick(g, key, roll == 0 ? new int[0] : new[] { roll });
+            Assert.That((lk.Flags, g.PendingStoryEvent, g.HeldItem), Is.EqualTo(((byte)0x04, ev, held)));
         }
 
         /// <summary>The far wall of t_click: column record at cell (5, 7), size 0x80 (0x60 tiles), texture column 0x20.</summary>
@@ -374,14 +515,14 @@ namespace DreamForge.Tests.World
             Click(g, 0, 0, 1);
             Click(g, 0x190, 0x150, 1);
             Assert.That(Events(g), Is.Empty, "click.none");
-            Click(g, 0x123, 0x0b, 1);      // box 1: member 0's first hand
-            Click(g, 0x15f, 0x1b, 9);      // box 4: member 0's portrait
+            Click(g, 0x123, 0x0b, 1);      // box 1: member 0's first hand (hud_click_hand: the empty hand's attack comes with combat)
+            Click(g, 0x15f, 0x1b, 9);      // box 4: member 0's portrait (hud_click_member: the inventory screen)
             Click(g, 0x123, 0x124, 1);     // box 14: member 3's spell panel button
             Click(g, 0x15f, 0x36, 1);      // box 17: the first spell panel
             Assert.That(Events(g).Select(e => (e.Kind, e.Value, e.Member)), Is.EqualTo(new[]
             {
-                (GameEventKind.Click, 1, 0), (GameEventKind.Click, 4, 0), (GameEventKind.Click, 14, 3), (GameEventKind.Click, 17, -1),
-            }));
+                (GameEventKind.Click, 14, 3), (GameEventKind.Click, 17, -1),
+            }), "hands and portraits are the simulation's, the spell panels the presentation's");
             Click(g, 0x155, 0xa0, 1);      // box 20: the movement panel
             Assert.That(g.Input.MovePanelActive, Is.EqualTo(1), "click.box 20: mouse_click_move");
             Click(g, 0x11a, 0x9f, 1);      // box 19: step mode

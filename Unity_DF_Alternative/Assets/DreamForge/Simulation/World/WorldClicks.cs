@@ -16,8 +16,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>The click cases of the play screen, the index of the box in the game's click areas (g_click_boxes).</summary>
         public const int CaseView = 0, CaseSpellPanel0 = 17, CaseSpellPanel1 = 18, CaseStepMode = 19, CaseMovePanel = 20;
-        /// <summary>The screen that takes clicks here (UI_SCREEN_VIEW).</summary>
-        public const int ScreenView = 0;
+        /// <summary>The screens that take clicks (g_ui_screen): the play screen (UI_SCREEN_VIEW), the inventory, the automap and spell screens.</summary>
+        public const int ScreenView = 0, ScreenInventory = 1, ScreenAutomap = 4;
         /// <summary>The presentation's hit kinds (<see cref="InputState.SightKind"/>).</summary>
         public const int SightFigure = 1, SightFixture = 2, SightFloorItem = 3;
         /// <summary>A click in the view below this screen row drops the held item.</summary>
@@ -28,24 +28,6 @@ namespace DreamForge.Simulation
         public const int NearWall = 0x2d;
         /// <summary>A 16.16 position's fraction at the middle of its cell (CELL_CENTRE).</summary>
         const int CellCentre = 0x8000;
-
-        /// <summary>
-        /// The engine's use key: the nearest floor item in front of the party is taken (<see cref="FloorItems.PickUp"/>);
-        /// else the left button goes down and up at <see cref="UsePoint"/> (on the switch or lock of the wall in front, else
-        /// the middle of the view), and the pointer goes back where it was.
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the engine's use key E: the walker's reach rule first, then a click on the switch or lock area of the wall " +
-                                               "in front, else in the middle of the view; the original uses with the mouse only")]
-        public static void Use(GameState g)
-        {
-            if (FloorItems.PickUp(g) || g.Controls == null) return;
-            var s = g.Input;
-            var (useRow, useCol) = UsePoint(g, g.Controls.Areas[CaseView].Box);
-            int buttons = s.Buttons, row = s.DriverRow, col = s.DriverCol;
-            Mouse.OnPointer(g, Mouse.ButtonLeft, useCol, useRow);
-            Mouse.OnPointer(g, 0, useCol, useRow);
-            Mouse.OnPointer(g, buttons, col, row);
-        }
 
         /// <summary>Whether a click waits in the ring (ui_click_dispatch has something to do besides sys_poll_quit).</summary>
         public static bool Pending(GameState g) => g.Input.ClickTail != g.Input.ClickHead;
@@ -60,11 +42,11 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Hands every click in the ring, oldest first, to the screen on show: the play screen's to <see cref="Click"/>.
+        /// Hands every click in the ring, oldest first, to the screen on show: the play screen's to <see cref="Click"/>, the
+        /// inventory's to <see cref="InventoryScreen.Click"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "ui_click_dispatch")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the inventory (inventory_panel_click) and the automap (automap_click) take no clicks yet; " +
-                                                  "the cursor's saved rectangle is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the automap (automap_click) takes no clicks yet; the cursor's saved rectangle is the presentation's")]
         public static IEnumerable<Request> Dispatch(GameState g)
         {
             var s = g.Input;
@@ -79,6 +61,7 @@ namespace DreamForge.Simulation
                     s.ClickTail = (s.ClickTail + 1) % InputState.ClickRingSize;
                     more = true;
                     if (g.UiScreen == ScreenView) yield return Request.Call(Click(g, e.X, e.Y, e.Flags, e.SightKind, e.SightIndex));
+                    else if (g.UiScreen == ScreenInventory) yield return Request.Call(InventoryScreen.Click(g, e.X, e.Y, e.Flags));
                 }
             } while (more);
         }
@@ -86,10 +69,11 @@ namespace DreamForge.Simulation
         /// <summary>
         /// A click at screen row <paramref name="x"/>, column <paramref name="y"/> with button bits <paramref name="fl"/> on
         /// the play screen. In the view: the other button selects the next hand; with an item held a click below
-        /// <see cref="DropRow"/> drops it; otherwise a figure, fixture or floor item under the click takes it, then the wall
-        /// object under it: a door opens or closes, a switch, a lock, a picture. A click that hits nothing with an item held
-        /// gets rid of the item; a click that was not used walks the party towards it. The members' hands, spell panels
-        /// and portraits and the spell panels go to the presentation as <see cref="GameEventKind.Click"/>.
+        /// <see cref="DropRow"/> drops it 1.5 cells away towards the click's column; otherwise a figure, fixture or floor
+        /// item under the click takes it, then the wall object under it: a door opens or closes, a switch, a lock, a
+        /// picture. A click that hits nothing with an item held throws the item; a click that was not used walks the party
+        /// towards it. A hand button goes to <see cref="HandUse.ClickHand"/>, a portrait to <see cref="HandUse.ClickMember"/>;
+        /// the members' spell panel buttons and the spell panels go to the presentation as <see cref="GameEventKind.Click"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
         [OriginalBug("B143", "the other button and the drop still walked the party, to the click's row and column unchanged; a picture walked after it; " +
@@ -98,18 +82,21 @@ namespace DreamForge.Simulation
                      "no walk after the other button, a drop or a picture; a far wall without a row gives row -1 as a near wall does; " +
                      "the walk's first tick takes the click's own column",
                      "src/game/world/interact.c:974-1004")]
-        [NotOriginal(NotOriginalKind.Placeholder, "party_select_next_hand comes with items; the members' hands, spell panels and portraits and the " +
-                                                  "spell panels are the presentation's (click cases 1 to 18 as events)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell panel buttons (spellpanel_toggle) and the spell panels (spellpanel_click) come with the spells: click cases 2, 6, 10, 14, 17 and 18 go to the presentation as events")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
         {
             int i = CaseAt(g.Controls, x, y);
             if (i == CaseView)
             {
                 bool walk = true, miss = false;
-                if ((fl & 2) != 0) walk = false;                        // party_select_next_hand
+                if ((fl & 2) != 0)
+                {
+                    HandUse.SelectNextHand(g);
+                    walk = false;
+                }
                 else if (g.HeldItem != -1 && x > DropRow)
                 {
-                    FloorItems.DropHeld(g);
+                    yield return Request.Call(FloorItems.DropChecked(g, y, g.HeldItem, g.HeldFlag, g.PartyX, g.PartyY, true, true));
                     walk = false;
                 }
                 else
@@ -155,7 +142,8 @@ namespace DreamForge.Simulation
                 }
                 if (miss && g.HeldItem != -1)
                 {
-                    FloorItems.DropHeld(g);                             // thrown_item_throw, cursor_set_held_item(-1, 0)
+                    ThrownItems.Throw(g, g.HeldItem, g.HeldFlag, y, -1);
+                    g.SetHeldItem(-1, 0);
                     walk = false;
                 }
                 if (walk)
@@ -165,7 +153,17 @@ namespace DreamForge.Simulation
                 }
                 yield break;
             }
-            if (i >= 1 && i <= 16) g.Events.Post(GameEventKind.Click, i, (i - 1) / 4);
+            if (i >= 1 && i <= 16)
+            {
+                int member = (i - 1) / 4;
+                switch ((i - 1) % 4)
+                {
+                    case 0: yield return Request.Call(HandUse.ClickHand(g, member, 0, fl)); break;
+                    case 1: g.Events.Post(GameEventKind.Click, i, member); break;
+                    case 2: yield return Request.Call(HandUse.ClickHand(g, member, 1, fl)); break;
+                    case 3: yield return Request.Call(HandUse.ClickMember(g, member, x, y, fl)); break;
+                }
+            }
             else if (i == CaseSpellPanel0 || i == CaseSpellPanel1) g.Events.Post(GameEventKind.Click, i);
             else if (i == CaseStepMode) ToggleStepMode(g);
             else if (i == CaseMovePanel) MovePanel.ClickMove(g, x, y);
@@ -184,23 +182,34 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The presentation's hit that came with the click (<paramref name="kind"/>, <paramref name="index"/>): a floor
-        /// item clicked with the main button is taken, "You pick up" and its name go to the message line and the game
-        /// hears of it; a figure or fixture goes to the game's rules. <paramref name="taken"/> gets 1 when the click was used.
+        /// item clicked with the main button goes to the cursor, "You pick up", its name and, when it is identified, its
+        /// +N go to the message line and the game hears of it; with an item already on the cursor the click does nothing
+        /// (DF-E2). A figure or fixture goes to the game's rules. <paramref name="taken"/> gets 1 when the click was used.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
         [NotOriginal(NotOriginalKind.Placeholder, "the original picks sprites from its draw list (view_collect_*, view_sprite_screen_box): the front one whose " +
                                                   "box holds the click, skipping missiles and fixtures that take no clicks, with its errors (B141); until items " +
                                                   "or combat port it, Unity's hit stands in, so a sprite the game passes over does not give the click to one behind it")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the item's +N (when it is identified, cursor_set_held_item) comes with items")]
+        [OriginalBug("DF-E2", "a click on a floor item with an item on the cursor put the floor item on the cursor; the item held before was lost",
+                     "the click is not taken while the cursor holds an item: the floor item stays, nothing is lost, the party does not walk",
+                     "src/game/world/interact.c:881-882, 507-509")]
         public static IEnumerable<Request> Sprites(GameState g, int fl, int kind, int index, Out<int> taken)
         {
             taken.Value = 0;
             if (kind == SightFloorItem)
             {
                 if ((fl & 1) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
+                if (g.HeldItem != -1)
+                {
+                    taken.Value = 1;
+                    yield break;
+                }
                 int type = g.Here.FloorItems[index].Type;
-                if (!FloorItems.Take(g, index)) yield break;
-                g.PostMessage(g.Clicks.PickUpMessage + (g.ItemTypes != null ? g.ItemTypes.Name(type) : ""));    // hud_msg_post
+                FloorItems.Take(g, index);
+                var info = g.ItemTypes?[type];
+                string text = g.Clicks.PickUpMessage + (g.ItemTypes != null ? g.ItemTypes.Name(type) : "");
+                if (g.HeldFlag != 0 && info != null && info.Enchantment != 0) text += " +" + info.Enchantment;
+                g.PostMessage(text);    // hud_msg_post
                 if (g.Story != null) yield return Request.Call(g.Story.ItemPickedUp(type));
                 taken.Value = 1;
             }
@@ -238,41 +247,6 @@ namespace DreamForge.Simulation
             }
             p = size >= g.View.TileCount ? WallHitFar(g, size, row, column) : RayCast.PickWallPoint(g, size, row, column);
             return true;
-        }
-
-        /// <summary>
-        /// Where the use key clicks (screen row, column): when the wall in the middle of the view carries an enabled switch
-        /// or lock, the point of its area (<see cref="ClickTables.InSwitchArea"/>, <see cref="ClickTables.InKeyhole"/>) in
-        /// the view column nearest the middle that shows that wall, topmost row first, as a click there finds it
-        /// (<see cref="WallPointAt"/>); with an item held only rows a click does not drop it on (up to
-        /// <see cref="DropRow"/>). Otherwise, or when no point of the area is in view, the middle of the view.
-        /// </summary>
-        static (int row, int col) UsePoint(GameState g, ScreenBox view)
-        {
-            int midRow = view.Y + view.H / 2, midCol = view.X + view.W / 2;
-            var columns = g.Rays.Columns;
-            int mid = midCol - ViewColumn0;
-            if (g.Clicks == null || columns == null || mid < 0 || mid >= columns.Length || !WallPointAt(g, midRow, mid, out var front))
-                return (midRow, midCol);
-            var obj = g.Here.Objects.Find(front.CellX, front.CellY);
-            if (obj == null || !obj.Enabled || obj.Kind != CellObjects.KindSwitch && obj.Kind != CellObjects.KindLock) return (midRow, midCol);
-            int lastRow = view.Y + view.H - 1;
-            if (g.HeldItem != -1 && lastRow > DropRow) lastRow = DropRow;
-            int first = Math.Max(0, view.X - ViewColumn0), end = Math.Min(columns.Length, view.X + view.W - ViewColumn0);
-            for (int d = 0; d < end - first; d++)
-            for (int side = 0; side < (d == 0 ? 1 : 2); side++)
-            {
-                int c = side == 0 ? mid + d : mid - d;
-                if (c < first || c >= end || columns[c].Cell != columns[mid].Cell) continue;
-                for (int r = view.Y; r <= lastRow; r++)
-                {
-                    if (!WallPointAt(g, r, c, out var p) || p.CellX != front.CellX || p.CellY != front.CellY || p.Position < 0) continue;
-                    bool inArea = obj.Kind == CellObjects.KindSwitch ? g.Clicks.InSwitchArea(p.Texture, p.Row, p.Position)
-                                                                     : g.Clicks.InKeyhole(p.Texture, p.Row, p.Position);
-                    if (inArea) return (r, c + ViewColumn0);
-                }
-            }
-            return (midRow, midCol);
         }
 
         /// <summary>
@@ -333,14 +307,16 @@ namespace DreamForge.Simulation
         /// <summary>
         /// A click at (<paramref name="row"/>, <paramref name="col"/>) of lock texture <paramref name="texture"/> of lock
         /// <paramref name="lk"/>: when the lock is enabled and the click is in the keyhole of its texture
-        /// (<see cref="ClickTables.InKeyhole"/>) the click is used (<paramref name="hit"/> 1). The key opens it: the unlock
-        /// sound, its trigger script, and the lock stays open (enabled flag cleared); a held item that does not fit sets
-        /// the wrong-key story event.
+        /// (<see cref="ClickTables.InKeyhole"/>) the click is used (<paramref name="hit"/> 1). With the thieves' tools on
+        /// the cursor a lock they can pick (<see cref="ClickTables.Pickable"/>) is picked by the party's first thief: a d20
+        /// of at most the thief's level + 3 that is not 20 opens it; a failure, or no thief, breaks the tools on a second
+        /// d20 of 2 or less. Any other item on the cursor opens the lock when it is the key or holds it
+        /// (<see cref="Containers.Holds"/>), else it raises the wrong-key story event. Opening: the unlock sound, the lock's
+        /// trigger script, and the lock stays open (enabled flag cleared).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_lock")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the thieves' tools (the pick, with B081) come with items; the key: a held item fits when it is the key " +
-                                                  "(the original also takes a container holding it, item_container_holds), and with nothing held a key in " +
-                                                  "the shared inventory opens")]
+        [OriginalBug("B081", "the pick opened on a roll of at least the thief's level + 3, so a higher level picked worse (level 1: 80 %, from level 17 never)",
+                     "it opens on a roll of at most level + 3, a 20 always fails (level 1, 5, 10, 15: 20, 40, 65, 90 %)", "src/game/world/interact.c:298-300")]
         public static IEnumerable<Request> ClickLock(GameState g, int row, int col, int texture, CellRecord lk, Out<int> hit)
         {
             hit.Value = 0;
@@ -348,15 +324,64 @@ namespace DreamForge.Simulation
             var t = g.Clicks;
             if (!t.InKeyhole(texture, row, col)) yield break;
             hit.Value = 1;
-            if (g.HeldItem != -1 && g.HeldItem == t.ThievesTools) yield break;
-            bool held = g.HeldItem != -1;
-            if (held ? g.HeldItem == lk.Arg6 : g.SharedItems.Has(lk.Arg6))
+            if (g.HeldItem != -1 && g.HeldItem == t.ThievesTools)
             {
-                g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + t.UnlockSound, 0xff);
-                yield return Request.Call(TriggerScripts.Run(g, lk.Trigger));
-                lk.Flags = (byte)(lk.Flags & ~0x04);
+                if (!t.Pickable(lk.Arg6))
+                {
+                    g.PendingStoryEvent = t.NotPickableEvent;
+                    yield break;
+                }
+                FindThief(g, out int thief, out int skill);
+                bool opened = false;
+                if (thief != -1)
+                {
+                    int roll = Dice.Roll(g.Random, 1, 20, 0, 0);
+                    skill += 3;
+                    opened = roll != 20 && roll <= skill;
+                }
+                if (opened) yield return Request.Call(Unlock(g, lk));
+                else if (Dice.Roll(g.Random, 1, 20, 0, 0) <= 2)
+                {
+                    g.SetHeldItem(-1, 0);
+                    g.PendingStoryEvent = t.ToolsBrokenEvent;
+                }
+                else g.PendingStoryEvent = t.PickFailedEvent;
+                yield break;
             }
-            else if (held) g.PendingStoryEvent = t.WrongKeyEvent;
+            if (g.HeldItem == -1) yield break;
+            if (Containers.Holds(g, g.HeldItem, lk.Arg6)) yield return Request.Call(Unlock(g, lk));
+            else g.PendingStoryEvent = t.WrongKeyEvent;
+        }
+
+        // The lock opens: the unlock sound, its trigger script, the enabled flag cleared.
+        static IEnumerable<Request> Unlock(GameState g, CellRecord lk)
+        {
+            g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + g.Clicks.UnlockSound, 0xff);
+            yield return Request.Call(TriggerScripts.Run(g, lk.Trigger));
+            lk.Flags = (byte)(lk.Flags & ~0x04);
+        }
+
+        /// <summary>
+        /// The first member who can act and has the thief class in one of the three class slots (<paramref name="member"/>)
+        /// and that class's level (<paramref name="level"/>); both -1 when there is none.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "party_find_thief")]
+        public static void FindThief(GameState g, out int member, out int level)
+        {
+            for (int k = 0; k < GameState.PartySize; k++)
+            {
+                var c = g.Party[k];
+                if (c == null || (c.Status & PartyMotion.CannotAct) != 0) continue;
+                for (int slot = 0; slot < 3; slot++)
+                    if (c.ClassIds[slot] == ItemRules.ClassThief)
+                    {
+                        member = k;
+                        level = c.Levels[slot];
+                        return;
+                    }
+            }
+            member = -1;
+            level = -1;
         }
 
         /// <summary>

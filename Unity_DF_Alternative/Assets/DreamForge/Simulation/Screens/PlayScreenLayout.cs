@@ -91,6 +91,27 @@ namespace DreamForge.Simulation
         public int HandY = 1, HandWidth = 16, HandHeight = 32;
         /// <summary>Item types drawn mirrored in the first hand (first, last).</summary>
         public int MirroredFirst = 0x7E, MirroredLast = 0x85;
+        /// <summary>
+        /// The hand button's tints, 256 colours per state (g_status_tint_0_2 and the tables after it): 0 busy, unable to
+        /// act or unusable, 1 a member who cannot use a hand, 2 ready, 5 a magic item while detect magic lasts. Empty = none.
+        /// </summary>
+        public byte[] HandTints = System.Array.Empty<byte>();
+        /// <summary>The frame's colour around the active hand.</summary>
+        public byte ActiveHandColour = 0x43;
+        /// <summary>RES0 entry of the picture over a hand that has just hit (-1: none), the row of the damage under its top, the damage's font.</summary>
+        public int ReadyEntry = -1, ReadyTextY = 12, DamageFont = 0;
+
+        /// <summary>The 256 colours of tint <paramref name="state"/>, null when there is none.</summary>
+        public byte[] HandTint(int state)
+        {
+            if (tints == null)
+            {
+                tints = new byte[HandTints.Length / 256][];
+                for (int s = 0; s < tints.Length; s++) { tints[s] = new byte[256]; System.Array.Copy(HandTints, s * 256, tints[s], 0, 256); }
+            }
+            return state >= 0 && state < tints.Length ? tints[state] : null;
+        }
+        byte[][] tints;
         /// <summary>Status bits: an empty slot, and the limit below which the member is alive (health bar drawn).</summary>
         public int EmptyBit = 0x8000, AliveBelow = 0x4000;
     }

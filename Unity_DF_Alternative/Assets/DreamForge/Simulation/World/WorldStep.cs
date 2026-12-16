@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // One game frame of the world (revenloft-re src/game/monster/monster.c world_step): the figures' timers and action
-// states, the frames of standing figures and of the fixtures. What the figures do (attack, walk, flutter) and what flies
-// (thrown items, missiles) comes with the ports of combat and the figures' movement.
+// states, the frames of standing figures and of the fixtures, the thrown items in flight. What the figures do (attack,
+// walk, flutter) and the missiles come with the ports of combat and the figures' movement.
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -16,13 +16,17 @@ namespace DreamForge.Simulation
         /// stops glowing and acts by its state: 1 attacks (state 2, the type's wait), 2 recovers (state 0, 7), 3 stops
         /// fleeing and acts as 0: a figure that walks or flutters moves, any other steps through its type's frames; then
         /// the type's wait. A slow figure waits three times as long. Every fixture but the secret door steps through its
-        /// type's frames.
+        /// type's frames. Every floor item in flight moves a step (<see cref="ThrownItems.Step"/>); one that is done leaves the list.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the attack (combat_monster_attack), walking (mon_move), fluttering (mon_move_ambient), thrown floor items " +
-                                                  "(thrown_item_step) and missiles (missile_step, missile_hit_party, missile_hit_monsters) come with their ports; the presentation " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the attack (combat_monster_attack), walking (mon_move), fluttering (mon_move_ambient) and missiles " +
+                                                  "(missile_step, missile_hit_party, missile_hit_monsters) come with their ports; the presentation " +
                                                   "still animates the figures and fixtures on its own clock")]
         [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
+        [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items while one flies (FiguresChanged)")]
+        [OriginalBug("DF-E7", "found in the fork's port, not in revenloft-re's list: a flight that ended removed the record at the item's index, also when " +
+                              "a drop into the full list had moved the records, so another record went and the item stayed",
+                     "the item's own record leaves the list wherever it now is", "src/game/monster/monster.c:451-455")]
         public static void Step(GameState g)
         {
             var here = g.Here;
@@ -65,6 +69,22 @@ namespace DreamForge.Simulation
                 int frames = f.Type < g.FixtureFrames.Length ? g.FixtureFrames[f.Type] : 0;
                 if (frames != 0) f.Frame = (f.Frame + 1) % frames;
             }
+            var items = here.FloorItems;
+            bool flew = false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (!items[i].Flying) continue;
+                flew = true;
+                var e = items[i];
+                if (ThrownItems.Step(g, e, true))
+                {
+                    int at = items.IndexOf(e);      // a drop into the full list may have moved it (or pushed it out)
+                    if (at >= 0) items.RemoveAt(at);
+                    else at = 0;                     // pushed out from the front: it was the first
+                    i = at - 1;
+                }
+            }
+            if (flew) g.FiguresChanged++;     // the presentation redraws the floor items
         }
 
         static void Wait(PlacedObject m, int ticks) => m.Timer = (short)((m.Flags & SlowBit) != 0 ? ticks * 3 : ticks);

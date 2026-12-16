@@ -112,7 +112,7 @@ namespace DreamForge.Games
                 Keyboard.Drain(g);
                 m.IntentA = -1;
                 Ticks.FrameMark(g);
-                ExpireHandTimers(g);
+                HandUse.ExpireTimers(g);
                 ExpireEffects(g);
                 ExpireSpellPanels(g);
                 Mouse.TakeTurn(g);
@@ -215,7 +215,7 @@ namespace DreamForge.Games
         static IEnumerable<Request> GameInit(GameState g, int level) => g.EnterLevel(level);
 
         [NotOriginal(NotOriginalKind.Placeholder, "game_exit: the host ends the game")]
-        static void GameExit(GameState g) { }
+        internal static void GameExit(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "save_quick_save: not ported")]
         static void QuickSave(GameState g) { }
@@ -293,9 +293,6 @@ namespace DreamForge.Games
         }
 
         static IEnumerable<Request> TimedScript(GameState g, int script) => g.Here != null ? TriggerScripts.Run(g, script) : Array.Empty<Request>();
-
-        [NotOriginal(NotOriginalKind.Placeholder, "party_expire_hand_timers: not ported")]
-        static void ExpireHandTimers(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "party_expire_effects: not ported")]
         static void ExpireEffects(GameState g) { }

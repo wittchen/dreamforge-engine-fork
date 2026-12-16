@@ -78,13 +78,15 @@ S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checke
 | 0x00 | `char[40]` | name |
 | 0x28 | `u16` | shape base |
 | 0x2A | `u8` | views |
+| 0x2B | `u8` | light the item gives (S: revenloft-re `include/records.h` `struct item_type`) |
 | 0x2D | `u16` | inventory icon: `RES1` entry *(likely)* |
 | 0x2F | `u8` | kind (see [Equipping](#equipping-m)) |
 | 0x30 | `u8` | weight, in half-pounds *(observed)* |
-| 0x31 | `s8` | container number |
+| 0x31 | `s8` | sub: a container's container type; in S also the slot of a charged item's charges (the wands) |
+| 0x32 | `s16` | magic: non-zero for a magic item (S) |
 | 0x34 | `s8` | armour class change when worn *(likely)* |
-| 0x35 | `u8` | hands needed *(likely)*: 2 on the quarterstaff, two-handed sword, halberd, composite bow and javelin of lightning |
-| 0x36 | `u8` | speed *(likely)* |
+| 0x35 | `u8` | grip, bits 0–1: 2 = two-handed *(likely)*: the quarterstaff, two-handed sword, halberd, composite bow and javelin of lightning. In S revenloft-re reads a `u16` here: grip in bits 0–1, speed in bits 2–5 |
+| 0x36 | `u8` | M: speed *(likely)*. S: the high byte of the `u16` at 0x35, 0 for every item |
 | 0x37 | `u8` | magic plus |
 | 0x38–0x3A | `u8` ×3 | damage: dice, sides, bonus |
 | 0x3B–0x3D | `u8` ×3 | the same against large creatures *(the bonus is unconfirmed)* |
@@ -98,6 +100,7 @@ S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checke
 
 The inventory icon is a `RES1` entry, a 16 × 32 picture *(likely)*. 13 of 14 items checked show what their names say: swords (Twinkle glowing blue), armour, helms, shield, bow, potion, the Guenhwyvar figurine.
 - **The mage spell book (item 52)** has icon 0, a sack. The original shows it as `RES2` 11, a gold book *(observed)*.
+- **In S** the icon is the picture on the hand buttons, on the cursor and in the inventory's pack (revenloft-re); the paper doll takes its pictures from the base `INIT` entry 1 names, except the rings (see [images.md](images.md#the-inventory-screen-s)).
 - **Picture on the character's figure:** `RES1` entry *icon* + 360 (see [images.md](images.md#the-character-screen-m-observed)). Armour has two pictures, *icon* + 360 and the next entry, for tall and short figures *(inferred)*.
 - **Weight (+0x30) is in half-pounds** *(observed)*. The original's message bar shows half the value: long sword 8 "WEIGHT:4", mace 20 "10", cloak 2 "1", mage scroll 1 "0.5".
 

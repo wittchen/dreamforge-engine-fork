@@ -12,7 +12,9 @@ namespace DreamForge.World
     /// without an override is drawn as Scale x Scale blocks of its original pixels, so the result matches the
     /// original screen except where an override is. An override is stretched (bilinear) over the original's
     /// rectangle and blended by its alpha; only its share of rows is used when the call drew only the top rows.
-    /// Recoloured pictures always use the original.
+    /// Recoloured, remapped and shaded pictures always use the original, since an RGBA picture has no palette index to
+    /// map; a shaded call keeps to its clip rectangle as the canvas does (with an empty one the canvas draws nothing and
+    /// this the whole picture; no caller passes one).
     /// </summary>
     public sealed class HdComposer
     {
@@ -26,11 +28,18 @@ namespace DreamForge.World
             Px = new Color32[width * Scale * height * Scale];
         }
 
-        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd)
+        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd) => Compose(canvas, palette, hd, 0);
+
+        /// <summary>
+        /// Plays the canvas's calls from <paramref name="from"/> on over what stands already: a layer that only grows
+        /// (the inventory's whole-screen layer gains calls with each click until it closes) is drawn on, not again.
+        /// </summary>
+        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd, int from)
         {
-            OverridesDrawn = 0;
-            foreach (var op in canvas.Ops)
+            if (from <= 0) OverridesDrawn = 0;
+            for (int n = Math.Max(0, from); n < canvas.Ops.Count; n++)
             {
+                var op = canvas.Ops[n];
                 switch (op.What)
                 {
                     case IndexedCanvas.Op.Kind.Fill:
@@ -42,7 +51,8 @@ namespace DreamForge.World
                         break;
                     case IndexedCanvas.Op.Kind.Draw:
                         var p = op.Picture;
-                        var img = op.Recolour == null && p.Res != null ? hd?.Get(p.Res, p.Entry, p.Frame, p.Frames) : null;
+                        bool mapped = op.Recolour != null || op.Remap != null || op.Shade != 0 || Clipped(op);
+                        var img = !mapped && p.Res != null ? hd?.Get(p.Res, p.Entry, p.Frame, p.Frames) : null;
                         if (img != null) { DrawHd(img, p, op); OverridesDrawn++; }
                         else DrawOriginal(p, op, palette);
                         break;
@@ -60,16 +70,22 @@ namespace DreamForge.World
                 for (int xx = Math.Max(0, x); xx < Math.Min(W, x + w); xx++) Px[yy * W + xx] = c;
         }
 
+        /// <summary>Whether the call keeps to a clip rectangle (only DrawShaded records one).</summary>
+        static bool Clipped(IndexedCanvas.Op op) => op.Clip.W != 0 || op.Clip.H != 0;
+
         void DrawOriginal(Picture p, IndexedCanvas.Op op, Palette palette)
         {
             int h = Math.Min(p.Height, op.Rows);
+            bool clipped = Clipped(op);
             for (int py = 0; py < h; py++)
                 for (int px = 0; px < p.Width; px++)
                 {
                     byte k = p.Pixels[p.Start + py * p.Width + px];
                     if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
-                    int sx = op.X + (op.Mirror ? p.Width - 1 - px : px);
-                    FillBlock(sx * Scale, (op.Y + py) * Scale, Scale, Scale, Colour(op.Recolour ?? k, palette));
+                    int sx = op.X + (op.Mirror ? p.Width - 1 - px : px), sy = op.Y + py;
+                    if (clipped && !op.Clip.Contains(sx, sy)) continue;
+                    int colour = op.Recolour ?? (op.Remap != null ? op.Remap[k] : (byte)(k - op.Shade));
+                    FillBlock(sx * Scale, sy * Scale, Scale, Scale, Colour(colour, palette));
                 }
         }
 

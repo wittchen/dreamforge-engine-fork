@@ -24,6 +24,10 @@ namespace DreamForge.Games
         public int WorldSoundEntry;
         /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
         public int HudEntry, PortraitEntry, ViewPictureEntry;
+        /// <summary>The item rules' tables of the program (container types, charges, the rules' lists); null: none.</summary>
+        public ItemTables Items;
+        /// <summary>The inventory screen's layout; null: none.</summary>
+        public InventoryLayout Inventory;
     }
 
     public static class GameWorld
@@ -31,7 +35,7 @@ namespace DreamForge.Games
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
         /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
-        /// (SINTAB), the palette set of each level, the click tables, the game's story rules and what the screens draw from
+        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
@@ -41,6 +45,8 @@ namespace DreamForge.Games
             g.LevelSource = n => n >= 0 && n < levels.Count ? levels.ReadLevel(n, profile.Levels) : null;
             var npcs = NpcTypes.Parse(read("NPCS.DAT"), profile.NpcTypes);
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
+            g.SetItemTables(w.Items);
+            g.InventoryLayout = w.Inventory;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
@@ -58,6 +64,7 @@ namespace DreamForge.Games
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
             g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
             g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
+            g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Story = w.Story(g);
             return g;
         }

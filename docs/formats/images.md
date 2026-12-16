@@ -170,8 +170,9 @@ S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two hal
   - Alive (status below 0x4000): a health bar of 4 × 80 at (48, 37), over the portrait's right four columns, as the code has it. Its height is (hit points + temporary + extra) × 80 / maximum, rounded, shrinking from the top; colour 0x1B above 80 rows, 0x43 above 20, else 0x57.
   - The caster icon, `RES0` 46 + set, at (21, 0): picture 0 mage, 1 priest, 2 both, 3 paladin.
   - Two hand buttons at (4, 1) and (37, 1), 16 × 32, cleared to colour 0: the held item's `RES1` picture (its `OBJECTS.DAT` icon; items 0x7E–0x85 mirrored in the first hand), or a bare hand, `RES0` 60 picture 0 or 1 (1 for the faces in a per-sex mask), mirrored for the second hand.
-  - Not drawn yet (they need game state the engine doesn't have in S): the status tint of portraits and hands, effect and condition frames, damage numbers, the cooldown picture, the selected hand.
-- **Cursors:** `RES0` 62 (HUD base + 0x2F) holds 11 pictures of 16 × 32, transparent colour 187. Picture 0 is the arrow; 1 shows over something in the view to click or talk to, 2 over a hostile monster; while view zone i is held, picture 3 + i (`src/engine/gfx/cursor.c` `cursor_show`, `src/game/ui/pointer.c`). The movement panel keeps the arrow. `RES0` 58 is a stone picture of 80 × 55 in S.
+  - With the game state (`PlayScreen.Compose(…, g)`, `hud_draw_hand_button`) each hand is drawn through its state's tint, a 256-entry colour map (0 busy or unable, 1 no action, 2 ready, 5 a magic item while detect magic lasts; `HandTints` in the profile, also the inventory's status tints); the active hand gets a one-pixel frame in colour 0x43; while a hand's ready time runs, `RES0` 107 lies over it with the last damage in font 0, 12 rows down, centred.
+  - Not drawn yet: the status tint of portraits, effect and condition frames.
+- **Cursors:** `RES0` 62 (HUD base + 0x2F) holds 11 pictures of 16 × 32, transparent colour 187. With an item on the cursor, the arrow shows with the item's `RES1` picture (its icon) over it, both with their top left at the point (`src/engine/gfx/cursor.c` `cursor_show`), unless the pointer is over something to use or a hostile monster. Picture 0 is the arrow; 1 shows over something in the view to click or talk to, 2 over a hostile monster; while view zone i is held, picture 3 + i (`src/engine/gfx/cursor.c` `cursor_show`, `src/game/ui/pointer.c`). The movement panel keeps the arrow. `RES0` 58 is a stone picture of 80 × 55 in S.
 - **Compass** (`src/engine/gfx/misc.c` `view_draw_compass`, `compass_shade`; drawn by `PlayScreen.Compass`):
   - `RES0` 59 (HUD base + 0x2C): 14 rows of 232 × 1, a band of 232 × 14, no transparency, colours 8–189. Column c and c + 192 are the same: 192 columns are a full turn (1.875° each). Labels every 24 columns: SW 19, W 43, NW 67, N 91, NE 115, E 139, SE 163, S 187, SW 211. S and E are read in DOSBox screenshots; the others follow from width and spacing.
   - The band column at the window's centre: `off = 0x8C − (192 × angle + 180) / 360` (whole degrees, rounded), plus 192 when it is 19 or less, minus 192 above 211. So 192 positions, with positions between the directions while turning: angle 0 → 140, 90 → 92, 180 → 44, 270 → 188.
@@ -183,7 +184,7 @@ S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two hal
   |---|---|---|---|
   | 3D view | 32–287 | 4–259 | figures and wall objects (door, switch, lock, picture), otherwise the view zones |
   | hand 0, caster icon, hand 1 of member 0–3 | 4–19, 21–35, 37–52; 57–72, 74–88, 90–105; 215–230, 232–246, 248–263; 268–283, 285–299, 301–316 | 276–307 | use the hand; open or close the spell bar |
-  | portraits | 4–51, 57–104, 215–262, 268–315 | 312–391 | the member's screen |
+  | portraits | 4–51, 57–104, 215–262, 268–315 | 312–391 | the inventory; a double click puts the held item away |
   | spell bars 0, 1 | 52–56, 263–267 | 312–391 | only while open |
   | compass window | 140–179 | 275–289 | step mode on or off |
   | movement panel | 126–195 | 292–391 | its zones |
@@ -201,7 +202,16 @@ S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two hal
     Row 88 belongs to the top row (the first zone wins). The left column starts at 17 because a held pointer may slide over the frame. The original limits the speed by the distance from the view's edge.
   - **Menu:** there is no menu button. When the pointer reaches row 0 the menu bar opens (`src/engine/input/mouse.c`, `src/game/ui/menu.c` `game_menu`).
 - **Text colour:** `text_draw_char` recolours through `g_text_colour` only when it is non-zero. Every caller of `text_set_colour` (inventory, spell book, dialogue, spell panel, use) sets it back to 0 afterwards, so the message line and a member's spoken sentence are drawn with the font's own colours.
-- **Not in the engine yet:** the view picture `RES0` 138, what hands, caster icons and spell bars do (a click says "not built yet"), the speed by distance from the view's edge and the double arrow's faster start.
+- **Not in the engine yet:** the view picture `RES0` 138, what caster icons and spell bars do (a click says "not built yet"), the speed by distance from the view's edge and the double arrow's faster start.
+
+## The inventory screen (S)
+
+From revenloft-re (`src/game/ui/inventory.c`, `inventory_data.c`; documents and the magnifying glass `src/game/items/use.c`). The engine draws it with `Simulation/Screens/InventoryScreen.cs` into the whole-screen layer, every value from `Games/Strahd/StrahdInventoryLayout.cs` (the original's function named at each group).
+
+- **Whole screen:** 320 × 400 instead of the play screen, four columns of 0x50 pixels, one per member (an empty slot shows its own picture). The pieces come from `RES2` (portrait box, buttons, pack grid, paper doll, container lid and box, the description bar, the effects and load pages), the item pictures from `RES1`: the icons (`OBJECTS.DAT` 0x2D), and on the paper doll the item pictures from the base `INIT` entry 1 names (`res_base_item_icons`; the two rings show their icons in their boxes).
+- **A column:** name and portrait with the status tint and health bar, the AC badge and the load icon; below it either the pack side (the paper doll with the open container's window, and the pack grid, 12 slots of 16 × 32 in 3 rows of 4) or the character sheet; the button switches.
+- **Clicks:** in the original's order: the open container's window, the name strip above a portrait (then a click on another column swaps the two members), the portrait, the button, the pack, the paper doll, the load, ailments and effects icons; a right click leaves. The key D (the engine's Delete) drops the held item to the floor as if at screen column 0x80. Each click draws over what is there, so the layer's list of calls grows until the screen closes.
+- **Documents** lie on the page over the play screen: the picture centred at row 0x84, column 0xA0 from `RES9`, a caption in font 3 (4 for captions 2 and 5), the map with a mark per quest flag 0–3. The magnifying glass shows the black page with a tinted second page behind it through a lens of 40 rows by 100 columns (its column rounded down to 4), framed by HUD + 0x4C, until a click.
 
 ## Walls and tiles (`RES4`)
 

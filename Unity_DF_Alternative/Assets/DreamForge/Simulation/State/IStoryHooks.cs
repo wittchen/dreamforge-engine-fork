@@ -81,5 +81,25 @@ namespace DreamForge.Simulation
         /// end of the floor item case of interact_click_sprites, src/game/world/interact.c:891-895).
         /// </summary>
         IEnumerable<Request> ItemPickedUp(int type);
+
+        /// <summary>
+        /// Floor item type <paramref name="type"/> was taken to the cursor: the story event the game raises for it, if any
+        /// (the pending story events at the end of floor_item_take, src/game/world/interact.c:513-522).
+        /// </summary>
+        void ItemTaken(int type);
+
+        /// <summary>
+        /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (the third argument of
+        /// item_use_hand is <paramref name="target"/>): <paramref name="handled"/> gets 1 when the game's own item numbers
+        /// took the use (the story items, documents and the game's special cases of item_use_hand,
+        /// src/game/items/use.c:777), 0 when the general rules go on.
+        /// </summary>
+        IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled);
+
+        /// <summary>
+        /// Item type <paramref name="type"/> was put on the floor of the current level: what the game checks then (the seed
+        /// puzzle at the end of floor_item_drop, src/game/world/interact.c:609).
+        /// </summary>
+        IEnumerable<Request> ItemDropped(int type);
     }
 }

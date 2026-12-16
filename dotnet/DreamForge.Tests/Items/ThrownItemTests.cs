@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Thrown items (revenloft-re src/game/ui/spellpanel.c thrown_item_throw, thrown_item_launch, thrown_item_step and the
+// floor loop of world_step) in the open 12 x 12 test level; the expected values are worked out from the original's code.
+using System.Linq;
+using DreamForge.Simulation;
+using DreamForge.Tests.World;
+using NUnit.Framework;
+using static DreamForge.Tests.Items.ItemWorld;
+
+namespace DreamForge.Tests.Items
+{
+    public class ThrownItemTests
+    {
+        const int Stone = 0x13, Axe = 0x57;
+
+        /// <summary>The party at (row 2.5, column 6.5) facing towards row + 1; the stone and the axe weigh 20 (range (30 - 20) / 2 = 5 steps without a thrower).</summary>
+        static GameState Throwing()
+        {
+            var g = New(Types(new Def(Stone, 0x10, weight: 20), new Def(Axe, ItemClass.Thrown, weight: 20)));
+            g.PartyY = TestWorld.Fx(2, 0x8000);
+            g.PartyX = TestWorld.Fx(6, 0x8000);
+            g.Facing = 0;
+            return g;
+        }
+
+        /// <summary>Member 0's hands and pack full: a returning weapon that comes back is dropped at the party.</summary>
+        static void FullHandsAndPack(GameState g)
+        {
+            for (int k = 0; k < PartyInventory.PackSlots; k++) g.Party[0].Items[k] = Stone;
+            g.Party[0].Items[PartyInventory.SlotHand0] = g.Party[0].Items[PartyInventory.SlotHand1] = Stone;
+        }
+
+        /// <summary>World steps until nothing flies (at most 100).</summary>
+        static void Fly(GameState g)
+        {
+            for (int k = 0; k < 100 && g.Here.FloorItems.Any(i => i.Flying); k++) WorldStep.Step(g);
+        }
+
+        /// <summary>Where an item thrown along the facing is after <paramref name="steps"/> steps (row, column).</summary>
+        static (int, int) After(GameState g, int steps)
+        {
+            PartyMotion.StepVector(g, ThrownItems.StepDistance, g.Facing, out int colStep, out int rowStep);
+            return (g.PartyY + steps * rowStep, g.PartyX + steps * colStep);
+        }
+
+        [Test]
+        public void AThrownItemFliesItsRangeAndLands()
+        {
+            var g = Throwing();
+            ThrownItems.Throw(g, Stone, 1, ThrownItems.StraightAhead, -1);
+            Fly(g);
+            var it = g.Here.FloorItems.Single();
+            Assert.That(((it.Row, it.Col), it.Flying, it.Identified), Is.EqualTo((After(g, 5), false, true)));
+        }
+
+        /// <summary>The wall in row 5: at 4.75 the item touches it and flies on (its own cell is open); at 5.5 it is in the wall and goes back a step.</summary>
+        [Test]
+        public void AWallStopsAThrownItemInFrontOfIt()
+        {
+            var g = Throwing();
+            g.Here.Data.SetWordAt(5 * TestWorld.W + 6, 1);
+            ThrownItems.Throw(g, Stone, 0, ThrownItems.StraightAhead, -1);
+            Fly(g);
+            var it = g.Here.FloorItems.Single();
+            Assert.That((it.Row, it.Col), Is.EqualTo(After(g, 3)));
+        }
+
+        /// <summary>Member 0 throws the returning axe: it flies out (range (5 * 16 + 9) / 18 = 4), turns round, comes back and goes to the empty main hand, still identified.</summary>
+        [Test]
+        public void AReturningWeaponComesBackToTheThrowersHand()
+        {
+            var g = Throwing();
+            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            Fly(g);
+            Assert.That(g.Here.FloorItems, Is.Empty);
+            Assert.That((g.Party[0].Items[PartyInventory.SlotHand0], PartyInventory.SlotIdentified(g, 0, PartyInventory.SlotHand0)), Is.EqualTo((Axe, 1)));
+        }
+
+        /// <summary>
+        /// DF-E7 fixed in the throw: walls in rows 1 and 3 keep the whole flight near the party, so the axe goes out, turns
+        /// round (direction 180), comes back and is dropped at member 0, whose hands and pack are full. The dropped record
+        /// (fresh, direction 0) stays; the original removed it and left the flown one.
+        /// </summary>
+        [Test]
+        public void AReturningWeaponDroppedAtTheThrowerStaysWhenTheThrowEnds()
+        {
+            var g = Throwing();
+            g.Here.Data.SetWordAt(3 * TestWorld.W + 6, 1);
+            g.Here.Data.SetWordAt(1 * TestWorld.W + 6, 1);
+            FullHandsAndPack(g);
+            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            var it = g.Here.FloorItems.Single();
+            Assert.That((it.Type, it.Direction, it.Flying, it.Identified), Is.EqualTo((Axe, 0, false, true)));
+        }
+
+        /// <summary>
+        /// DF-E7 fixed in the world step: with the floor list full, the axe dropped at member 0 pushes the oldest record
+        /// out, which moves the flown axe one place down. The flown axe leaves the list and the dropped one (direction 0)
+        /// stays; the original removed the record at the flown axe's old place, the dropped one.
+        /// </summary>
+        [Test]
+        public void AReturningWeaponDroppedIntoAFullListStays()
+        {
+            var g = Throwing();
+            FullHandsAndPack(g);
+            for (int k = 0; k < FloorItems.Max - 1; k++) g.Here.FloorItems.Add(new PlacedObject { Type = Stone });
+            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            Fly(g);
+            var axes = g.Here.FloorItems.Where(i => i.Type == Axe).ToList();
+            Assert.That((g.Here.FloorItems.Count, axes.Count, axes[0].Direction), Is.EqualTo((FloorItems.Max - 1, 1, 0)));
+        }
+
+        /// <summary>B1102: the returning axe thrown from the cursor has no thrower; it flies like any item and stays where it lands.</summary>
+        [Test]
+        public void AReturningWeaponFromTheCursorStaysWhereItLands()
+        {
+            var g = Throwing();
+            ThrownItems.Throw(g, Axe, 0, ThrownItems.StraightAhead, -1);
+            Fly(g);
+            var it = g.Here.FloorItems.Single();
+            Assert.That(((it.Row, it.Col), it.Flying), Is.EqualTo((After(g, 5), false)));
+            Assert.That(g.Party.Any(c => c.Items.Contains(Axe)), Is.False);
+        }
+    }
+}

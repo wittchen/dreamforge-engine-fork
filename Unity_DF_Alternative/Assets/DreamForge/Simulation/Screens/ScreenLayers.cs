@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the simulation draws over the play screen (docs/architecture.md, "Screens"): a picture over the 3D view (the
-// mirror's flight), the message line under the view, and a page over everything while the world stands (a member's speech bubble, a text page, a picture, a placard).
+// mirror's flight), the message line under the view, a page over everything while the world stands (a member's speech bubble, a text page, a picture, a placard),
+// and a whole screen of its own instead of the play screen (the inventory, a document).
 // The original draws these on its back page and flips back afterwards; here the page is a layer that is cleared again.
+using DreamForge.Core;
+using DreamForge.Formats;
+
 namespace DreamForge.Simulation
 {
     public sealed class ScreenLayers
@@ -26,6 +30,88 @@ namespace DreamForge.Simulation
 
         /// <summary>Whether a page is open.</summary>
         public bool PageOpen;
+
+        /// <summary>
+        /// A whole screen of its own, 320 x 400, instead of the play screen (the inventory, a document): the original
+        /// draws it on the page it shows; empty when none is open.
+        /// </summary>
+        public readonly IndexedCanvas Full = new IndexedCanvas(Width, Height);
+        /// <summary>Whether the whole screen is open (the play screen under it is hidden).</summary>
+        public bool FullOpen;
+
+        /// <summary>Opens the whole screen: empty, instead of the play screen.</summary>
+        public IndexedCanvas OpenFull()
+        {
+            Full.Fill(IndexedCanvas.Clear);
+            FullOpen = true;
+            Version++;
+            return Full;
+        }
+
+        /// <summary>Closes the whole screen: the play screen shows again.</summary>
+        public void CloseFull()
+        {
+            Full.Fill(IndexedCanvas.Clear);
+            FullOpen = false;
+            Version++;
+        }
+
+        Picture blockPicture;
+        int blockRow, blockRows;
+
+        /// <summary>Keeps rows <paramref name="row"/> .. <paramref name="row"/> + <paramref name="rows"/> - 1 of the whole screen to be put back (gfx_get_block).</summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/draw.c", "gfx_get_block")]
+        public void GetBlock(int row, int rows)
+        {
+            blockRow = row;
+            blockRows = rows;
+            var block = new short[rows * Width];
+            System.Array.Copy(Full.Px, row * Width, block, 0, block.Length);
+            blockPicture = BlockPicture(block, Width, rows);
+        }
+
+        /// <summary>
+        /// Puts the rows kept by <see cref="GetBlock"/> back on the whole screen (gfx_put_block). Drawn as a picture of
+        /// those rows, so a presentation that replays the drawing (HD) sees it too.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/draw.c", "gfx_put_block")]
+        [NotOriginal(NotOriginalKind.Addition, "the block becomes a picture drawn over the rows (cleared first), so the replayed drawing keeps it; see-through pixels stay see-through")]
+        public void PutBlock()
+        {
+            if (blockPicture.IsEmpty) return;
+            Full.Erase(0, blockRow, Width, blockRows);
+            Full.Draw(blockPicture, 0, blockRow);
+        }
+
+        /// <summary>
+        /// A picture of <paramref name="rows"/> rows of <paramref name="cols"/> palette indices (row after row), as the
+        /// original's grabbed sprites (gfx_grab_sprite): <see cref="IndexedCanvas.Clear"/> pixels stay see-through (a
+        /// colour below 255 the block does not use becomes the see-through one; 255 in the header means none), the width
+        /// is made a multiple of 8 with see-through pixels on the right.
+        /// </summary>
+        public static Picture BlockPicture(short[] block, int cols, int rows)
+        {
+            int width = (cols + 7) & ~7;
+            var used = new bool[256];
+            bool clear = width != cols;
+            foreach (short k in block) { if (k < 0) clear = true; else used[k] = true; }
+            int transparent = SpriteSheet.NoTransparency;
+            if (clear) for (int k = 0; k < SpriteSheet.NoTransparency; k++) if (!used[k]) { transparent = k; break; }
+            var entry = new byte[5 + SpriteSheet.HeaderSize + width * rows];
+            entry[0] = (byte)'E'; entry[1] = (byte)'H'; entry[2] = SpriteSheet.Type; entry[3] = SpriteSheet.HeaderSize;
+            entry[5] = 1;                                   // one sprite
+            entry[7] = (byte)rows; entry[8] = (byte)(rows >> 8);
+            entry[9] = (byte)(width / 8);
+            entry[10] = (byte)transparent;                  // compression 0: the pixels as they are
+            int o = 5 + SpriteSheet.HeaderSize;
+            for (int r = 0; r < rows; r++)
+                for (int c = 0; c < width; c++)
+                {
+                    short k = c < cols ? block[r * cols + c] : IndexedCanvas.Clear;
+                    entry[o + r * width + c] = k < 0 ? (byte)transparent : (byte)k;
+                }
+            return Picture.Of(SpriteSheet.Decode(entry));
+        }
 
         /// <summary>Opens the page: empty, over the play screen.</summary>
         public IndexedCanvas OpenPage()

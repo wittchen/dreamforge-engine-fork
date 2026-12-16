@@ -23,6 +23,8 @@ namespace DreamForge.Simulation
         public int PortraitBase = -1;
         /// <summary>The RES9 entry of the first picture shown over the 3D view (gd->res_base_view_pics).</summary>
         public int ViewPictureBase = -1;
+        /// <summary>The RES1 entry the paper doll's large item pictures count from (gd->res_base_item_icons); -1: the game has none.</summary>
+        public int ItemPictureBase = -1;
         /// <summary>How a member's portrait is picked: entries per sex and the possessed portraits' offset.</summary>
         public CharacterTextLayout Portraits = new CharacterTextLayout();
         /// <summary>The play screen: the pieces drawn over the 3D view's edges (hud_draw_view_frame).</summary>

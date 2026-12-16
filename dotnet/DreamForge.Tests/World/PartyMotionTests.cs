@@ -387,6 +387,9 @@ namespace DreamForge.Tests.World
             public int PointerTarget(int kind, int index) => 0;
             public IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled) { yield break; }
             public IEnumerable<Request> ItemPickedUp(int type) { yield break; }
+            public void ItemTaken(int type) { }
+            public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) { yield break; }
+            public IEnumerable<Request> ItemDropped(int type) { yield break; }
         }
 
         [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]

@@ -10,8 +10,9 @@ namespace DreamForge.World
 {
     /// <summary>
     /// A plain list of what the player carries, top right. I toggles it; while it is open, [ and ] move the
-    /// selection and G drops the selected item. NOT FROM DATA: the game's own inventory screen (icons at
-    /// OBJECTS.DAT +0x2D) isn't drawn yet; this is a stand-in for play-testing.
+    /// selection and G drops the selected item. A stand-in for play-testing the games whose own inventory screen isn't
+    /// built (M, P). With the simulation (S) the game's own inventory screen opens with a click on a portrait
+    /// (ScreenOverlay) and this list stays away: there is no engine inventory (LevelLoader.Inventory is null).
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class InventoryPanel : MonoBehaviour

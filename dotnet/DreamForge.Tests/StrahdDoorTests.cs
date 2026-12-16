@@ -279,12 +279,10 @@ namespace DreamForge.Tests
         /// <summary>
         /// Level 0x17: the switch at (12, 42) (flag 4, trigger list 0) opens the secret door, fixture 0x54 at (11, 43)
         /// (frame 1). Seen from (11, 42) facing towards x + 1 (angle 270) its lever is at texture rows 26-37, columns
-        /// 28-39 of 0x142, above the middle of the view: a click on it opens the door, and so does the use key, which
-        /// clicks there instead of in the middle of the view (row 132), where the 11.12.2026 test missed.
+        /// 28-39 of 0x142, above the middle of the view: a click on it opens the door.
         /// </summary>
-        [TestCase(true, TestName = "Level23SwitchOpensTheSecretDoor(use key)")]
-        [TestCase(false, TestName = "Level23SwitchOpensTheSecretDoor(click on the lever)")]
-        public void Level23SwitchOpensTheSecretDoor(bool useKey)
+        [Test]
+        public void Level23SwitchOpensTheSecretDoor()
         {
             var levels = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
             var g = GameWorld.Create(Strahd, levels, name => File.ReadAllBytes(GameData.Require(Strahd.Key, name)));
@@ -295,12 +293,8 @@ namespace DreamForge.Tests
             var door = g.Here.Fixtures.Single(f => f.Col >> 16 == 11 && f.Row >> 16 == 43);
             Assert.That((sw.Kind, sw.Flags & 1, door.StateBits >> 6 & 7), Is.EqualTo((CellObjects.KindSwitch, 0, 0)), "switch in position 0, door shut");
 
-            if (useKey) WorldClicks.Use(g);
-            else
-            {
-                Mouse.OnPointer(g, Mouse.ButtonLeft, 166, 80);   // screen column, row: on the lever
-                Mouse.OnPointer(g, 0, 166, 80);
-            }
+            Mouse.OnPointer(g, Mouse.ButtonLeft, 166, 80);   // screen column, row: on the lever
+            Mouse.OnPointer(g, 0, 166, 80);
             DreamForge.Tests.World.TestWorld.RunClicking(g, WorldClicks.Dispatch(g));
 
             Assert.That(sw.Flags & 1, Is.EqualTo(1), "the switch flipped");

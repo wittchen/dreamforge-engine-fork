@@ -203,12 +203,20 @@ namespace DreamForge.World
         bool Busy => menuOpen || (party != null && party.SheetVisible && party.Selected >= 0);
 
         /// <summary>
+        /// The simulation shows a whole screen of its own (the inventory, ScreenOverlay) instead of the play screen: the
+        /// pointer is free and maps onto that screen's pixels, there is no 3D view under it, and the engine's menu
+        /// button stays away.
+        /// </summary>
+        bool SimScreenOpen => loader.Host != null && loader.Host.State != null
+                              && (loader.Host.State.Screen.FullOpen || loader.Host.State.UiScreen == WorldClicks.ScreenInventory);
+
+        /// <summary>
         /// The play screen pixel (320 x 400) under GUI point <paramref name="p"/>. Without the frame the 3D view fills
         /// the window, so a point in it maps onto the viewport's pixels.
         /// </summary>
         public Vector2Int ScreenPoint(Vector2 p)
         {
-            if (frame != null && frame.Showing) return GameFrame.FromGui(p);
+            if (frame != null && frame.Showing || SimScreenOpen) return GameFrame.FromGui(p);
             var v = ViewRect();
             var vp = GameFrame.Viewport;
             return new Vector2Int(vp.x + Mathf.FloorToInt((p.x - v.x) / v.width * vp.width), vp.y + Mathf.FloorToInt((p.y - v.y) / v.height * vp.height));
@@ -236,9 +244,11 @@ namespace DreamForge.World
 
         // ---- input ----
 
-        /// <summary>What a left click at <paramref name="p"/> does (also used to drive it from code). Returns what happened.</summary>
+        /// <summary>What a left click at <paramref name="p"/> does without the simulation (also used to drive it from code).
+        /// Returns what happened. With the simulation the game takes the clicks (SimulationPointer).</summary>
         public string Press(Vector2 p)
         {
+            if (loader.Host != null) return "the game takes the clicks";
             if (menuOpen) return "menu open";
             var c = Controls;
             if (c != null) return PressOn(c, p);
@@ -369,9 +379,9 @@ namespace DreamForge.World
 
             var mouse = Mouse.current;
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
-            // The menu, the sheet and the view from above (Tab) have the mouse: the player's input is off while they show.
+            // The menu, the sheet (M, P), the game's inventory (S) and the view from above (Tab) have the mouse.
             bool captured = loader.Host != null && loader.Host.Captured;   // the game's captured mouse locks the pointer as mouse look does
-            bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, Busy || !player.InputEnabled,
+            bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, Busy || !player.InputEnabled || SimScreenOpen,
                                                kb != null && kb.leftAltKey.isPressed, kb != null && kb.escapeKey.wasPressedThisFrame, clicked);
             player.MouseLook = mouseLook;
             player.PointerLocked = pointer.Locked;
@@ -433,14 +443,15 @@ namespace DreamForge.World
             if (host.State != null) player.MouseTurns = !host.State.StepMovement;
             held = Zone.None;
             bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
-            if (pressed && (frame == null || !frame.Showing) && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
+            bool own = SimScreenOpen;
+            if (pressed && (frame == null || !frame.Showing) && !own && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
             if (pressed) simPressHeld = clickReaches && !Busy;
             int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
             if (buttons == 0) simPressHeld = false;
             var s = ScreenPoint(p);
             s = new Vector2Int(Mathf.Clamp(s.x, 0, GameFrame.Width - 1), Mathf.Clamp(s.y, 0, GameFrame.Height - 1));
             var c = Controls;
-            var area = c != null ? c.AreaAt(s.x, s.y) : default;
+            var area = c != null && !own ? c.AreaAt(s.x, s.y) : default;
             bool inView = area.Action == ScreenAction.View;
             if (inView && player.Eye != null)
             {
@@ -456,7 +467,7 @@ namespace DreamForge.World
                 host.SightKind = sightKind;
                 host.SightIndex = sightIndex;
             }
-            simTarget = host.State != null ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
+            simTarget = host.State != null && !own ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
             simViewZone = buttons != 0 && inView ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
 
@@ -578,7 +589,7 @@ namespace DreamForge.World
         void OnGUI()
         {
             GUI.depth = -100;   // over everything
-            if (frame == null || !frame.Showing)
+            if ((frame == null || !frame.Showing) && !SimScreenOpen)
                 if (GUI.Button(MenuRect(), "Menu") && !menuOpen) OpenMenu();
             if (menuOpen) DrawMenu();
             if (showZoneOutlines && !Busy) DrawZones();
@@ -651,10 +662,10 @@ namespace DreamForge.World
         public int CursorFor(Vector2 p)
         {
             if (Busy) return PointerCursor;
-            // revenloft-re cursor_show: something to use or talk to shows shape 1, a hostile figure shape 2, a held view
-            // zone its arrow, else the pointer (the held item over the pointer comes with items)
+            // revenloft-re cursor_show: something to use or talk to shows shape 1, a hostile figure shape 2, a held item
+            // the pointer with the item over it (DrawCursor), a held view zone its arrow, else the pointer
             if (loader.Host != null)
-                return simTarget == 2 ? 1 : simTarget == 1 ? 2 : simViewZone >= 0 ? 3 + simViewZone : PointerCursor;
+                return simTarget == 2 ? 1 : simTarget == 1 ? 2 : HeldPicture >= 0 || simViewZone < 0 ? PointerCursor : 3 + simViewZone;
             var c = Controls;
             if (c != null)
             {
@@ -694,6 +705,7 @@ namespace DreamForge.World
                 int c = ours ? CursorFor(centre) : PointerCursor;
                 if (c == PointerCursor || c >= cursors.Length) DrawCrosshair(centre);
                 else DrawCursorPicture(c, centre);
+                if (c == PointerCursor) DrawHeldItem(centre);   // the crosshair stands for the pointer's top left
                 return;
             }
             if (!ours) return;
@@ -704,6 +716,72 @@ namespace DreamForge.World
             int k = CursorFor(p);
             if (k >= cursors.Length) k = PointerCursor;   // an entry with fewer cursors
             DrawCursorPicture(k, p);
+            if (k == PointerCursor) DrawHeldItem(p);
+        }
+
+        // ---- the held item on the pointer ----
+
+        ResFile itemRes;
+        ColorsFile itemColors;
+        bool itemFilesMissing;
+        readonly Dictionary<(int entry, int set), (Texture2D picture, Vector2Int size)> itemPictures =
+            new Dictionary<(int, int), (Texture2D, Vector2Int)>();
+
+        /// <summary>The RES1 entry of the item the simulation carries on the cursor (GameState.CursorSprite), or -1.</summary>
+        int HeldPicture => loader.Host?.State != null && !Busy ? loader.Host.State.CursorSprite : -1;
+
+        /// <summary>
+        /// revenloft-re cursor_show: with an item on the cursor its picture (RES1, the entry's first picture) stands over
+        /// the pointer, both with their top left at <paramref name="p"/>; one picture pixel is one play screen pixel.
+        /// </summary>
+        void DrawHeldItem(Vector2 p)
+        {
+            int entry = HeldPicture;
+            if (entry < 0) return;
+            var (t, size) = ItemPicture(entry, loader.Host.State.PaletteSet);
+            if (t == null) return;
+            var s = GameFrame.ScreenRect();
+            GUI.DrawTexture(new Rect(p.x, p.y, size.x * s.width / GameFrame.Width, size.y * s.height / GameFrame.Height), t);
+        }
+
+        /// <summary>RES1 entry <paramref name="entry"/>'s first picture in palette set <paramref name="set"/> (an HD override
+        /// in its place when there is one) and its original size, made once; null when it can't be read.</summary>
+        (Texture2D, Vector2Int) ItemPicture(int entry, int set)
+        {
+            if (itemPictures.TryGetValue((entry, set), out var made)) return made;
+            made = (null, Vector2Int.zero);
+            try
+            {
+                if (itemRes == null && !itemFilesMissing)
+                {
+                    string resPath = DataPaths.Resolve(loader.Game, "RES1", loader.DataFolderOverride, out string e1);
+                    string colorsPath = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string e2);
+                    if (resPath == null || colorsPath == null) { itemFilesMissing = true; Debug.LogWarning($"[MOUSE] {e1 ?? e2}"); }
+                    else { itemRes = ResFile.Open(resPath); itemColors = ColorsFile.Open(colorsPath); }
+                }
+                if (itemRes != null && entry < itemRes.Entries.Count)
+                {
+                    var sheet = SpriteSheet.Decode(itemRes.ReadEntry(itemRes.Entries[entry]));
+                    int w = sheet.Width, h = sheet.Height, row = w * 4;
+                    var t = loader.HdArt?.Texture("RES1", entry, 0, sheet.Count);
+                    if (t == null)
+                    {
+                        byte[] rgba = sheet.ToRgba(0, itemColors.Get(Mathf.Max(0, set))), flipped = new byte[rgba.Length];
+                        for (int y = 0; y < h; y++) Buffer.BlockCopy(rgba, y * row, flipped, (h - 1 - y) * row, row);
+                        t = new Texture2D(w, h, TextureFormat.RGBA32, false)
+                        {
+                            name = $"RES1 entry {entry} (held item)", filterMode = FilterMode.Point,
+                            wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                        };
+                        t.LoadRawTextureData(flipped);
+                        t.Apply(false, true);
+                    }
+                    made = (t, new Vector2Int(w, h));
+                }
+            }
+            catch (Exception ex) { Debug.LogWarning($"[MOUSE] RES1 entry {entry}: {ex.Message}"); }
+            itemPictures[(entry, set)] = made;
+            return made;
         }
 
         /// <summary>Cursor <paramref name="k"/> of the game's cursors, clicking at <paramref name="p"/>.</summary>
@@ -762,6 +840,8 @@ namespace DreamForge.World
         void OnDestroy()
         {
             if (crosshair != null) Destroy(crosshair);
+            foreach (var (t, _) in itemPictures.Values)
+                if (t != null && t.name.EndsWith("(held item)")) Destroy(t);   // HD overrides belong to HdArt
         }
     }
 }

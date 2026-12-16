@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Item types (OBJECTS.DAT), docs/formats/types.md: u32 count, then 0x41-byte records. Name (char[40]) at 0x00,
-// shape base (u16) at 0x28, views (u8) at 0x2A, inventory icon (u16) at 0x2D, kind (u8) at 0x2F.
+// shape base (u16) at 0x28, views (u8) at 0x2A, inventory icon (u16) at 0x2D, kind (u8) at 0x2F; the other fields as
+// revenloft-re include/records.h (struct item_type) names them.
+using DreamForge.Core;
 using System;
 using System.IO;
 using System.Text;
@@ -19,11 +21,30 @@ namespace DreamForge.Formats
         /// <summary>+0x30, u8: weight in half-pounds. OBSERVED: the original's message bar shows half this value
         /// (long sword 8 -> "WEIGHT:4", mace 20 -> 10, mage scroll 1 -> 0.5).</summary>
         public int Weight;
-        /// <summary>+0x35, u8: hands needed (documented as likely); 2 = two-handed (quarterstaff, two-handed sword,
-        /// halberd, composite bow, javelin of lightning).</summary>
+        /// <summary>+0x35, u8: the whole byte of <see cref="Grip"/> (bits 0-1, 2 = two-handed: quarterstaff, two-handed
+        /// sword, halberd, composite bow, javelin of lightning) and <see cref="Speed"/> (bits 2-5).</summary>
         public int Hands;
         /// <summary>+0x38, u8: number of damage dice; non-zero on weapons.</summary>
         public int DamageDice;
+        /// <summary>+0x2B, u8: the light the item gives.</summary>
+        public int Light;
+        /// <summary>+0x31, s8: the container type (class 1) or the charges slot (a charged item).</summary>
+        public int Sub;
+        /// <summary>+0x32, s16: non-zero for a magic item.</summary>
+        public int Magic;
+        /// <summary>Bits 0-1 of the u16 at +0x35: grip, 2 = two-handed (the original reads <see cref="Hands"/>'s low bits).</summary>
+        public int Grip;
+        /// <summary>Bits 2-5 of the u16 at +0x35: speed, ticks between blows / 9.</summary>
+        public int Speed;
+        /// <summary>+0x39, +0x3A: damage sides and add (damage = <see cref="DamageDice"/> d sides + add).</summary>
+        public int DamageSides, DamageAdd;
+        /// <summary>+0x3B..+0x3D: damage against large targets: dice, sides, add.</summary>
+        public int LargeDice, LargeSides, LargeAdd;
+
+        /// <summary>+0x34 as the original names it: the armour class bonus (shown negated).</summary>
+        public int AcBonus => ArmourClass;
+        /// <summary>+0x37 as the original names it: the enchantment.</summary>
+        public int Enchantment => MagicPlus;
     }
 
     public sealed class ItemTypes
@@ -47,6 +68,7 @@ namespace DreamForge.Formats
 
         public static ItemTypes Open(string path) => Parse(File.ReadAllBytes(path));
 
+        [PortedFrom("revenloft-re", "include/records.h", "struct item_type")]
         public static ItemTypes Parse(byte[] b)
         {
             if (b.Length < 4) throw new InvalidDataException("OBJECTS.DAT: too short");
@@ -72,6 +94,16 @@ namespace DreamForge.Formats
                     Weight = b[o + 0x30],
                     Hands = b[o + 0x35],
                     DamageDice = b[o + 0x38],
+                    Light = b[o + 0x2B],
+                    Sub = (sbyte)b[o + 0x31],
+                    Magic = (short)(b[o + 0x32] | b[o + 0x33] << 8),
+                    Grip = b[o + 0x35] & 3,
+                    Speed = b[o + 0x35] >> 2 & 0xF,
+                    DamageSides = b[o + 0x39],
+                    DamageAdd = b[o + 0x3A],
+                    LargeDice = b[o + 0x3B],
+                    LargeSides = b[o + 0x3C],
+                    LargeAdd = b[o + 0x3D],
                 };
             }
             return new ItemTypes(t);

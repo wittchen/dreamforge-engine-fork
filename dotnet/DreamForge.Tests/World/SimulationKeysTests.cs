@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The presentation's input to the simulation that needs no Unity (Runtime/World/SimulationKeys.cs): the key table with
 // the original's scan codes (revenloft-re src/engine/input/keystate_data.c, src/app/code2/main.c), the engine's keys kept
-// out, mouse look's turn in hundredths of a degree and the camera's yaw while the rules haven't taken the turn yet.
+// out, the point a key's click on a portrait goes to, mouse look's turn in hundredths of a degree and the camera's yaw
+// while the rules haven't taken the turn yet.
 using System.Linq;
+using DreamForge.Games;
+using DreamForge.Simulation;
 using DreamForge.World;
 using NUnit.Framework;
 
@@ -16,7 +19,7 @@ namespace DreamForge.Tests.World
         [TestCase("Numpad7", 0x47), TestCase("Numpad9", 0x49), TestCase("Numpad1", 0x4F), TestCase("Numpad3", 0x51), TestCase("Numpad5", 0x4C)]
         [TestCase("W", 0x48), TestCase("S", 0x50), TestCase("A", 0x4B), TestCase("D", 0x4D)]
         [TestCase("T", 0x14), TestCase("R", 0x13), TestCase("Escape", 0x01), TestCase("Space", 0x39), TestCase("LeftShift", 0x2A), TestCase("RightShift", 0x36)]
-        [TestCase("B", 0x19), TestCase("Q", 0x1F)]
+        [TestCase("B", 0x19), TestCase("Q", 0x1F), TestCase("Delete", 0x20)]
         public void KeysGoInAsTheOriginalsScanCodes(string key, int scan) => Assert.That(Scan(key), Is.EqualTo(scan));
 
         [Test]
@@ -24,6 +27,30 @@ namespace DreamForge.Tests.World
         {
             Assert.That(SimulationKeys.Table.Select(e => e.Key), Is.Unique, "each key once");
             Assert.That(SimulationKeys.Table.Select(e => e.Key).Intersect(SimulationKeys.EngineKeys), Is.Empty);
+        }
+
+        /// <summary>Delete goes in as the original's D, whose code the inventory screen takes as its drop key (S).</summary>
+        [Test]
+        public void DeleteIsTheInventorysDropKey() =>
+            Assert.That(DreamForge.Simulation.Keyboard.CodeTable[Scan("Delete")], Is.EqualTo(StrahdInventoryLayout.Layout.DropKey));
+
+        /// <summary>
+        /// A key's click on member k's portrait (C, 1 to 4) reaches the game's click case for that member's portrait,
+        /// the one that opens the inventory (WorldClicks: case 4k + 4, HandUse.ClickMember).
+        /// </summary>
+        [Test]
+        public void PortraitPointIsThatMembersPortraitCase()
+        {
+            var controls = StrahdsPossession.Profile.Screen.Controls;
+            for (int k = 0; k < 4; k++)
+            {
+                var (col, row) = SimulationKeys.PortraitPoint(controls, k);
+                int i = WorldClicks.CaseAt(controls, row, col);
+                Assert.That(controls.Areas[i].Action, Is.EqualTo(ScreenAction.Portrait), $"member {k}");
+                Assert.That((i - 1) / 4, Is.EqualTo(k), $"member {k}");
+                Assert.That((i - 1) % 4, Is.EqualTo(3), $"member {k}: the portrait's case");
+            }
+            Assert.That(SimulationKeys.PortraitPoint(null, 0), Is.EqualTo((-1, -1)));
         }
 
         /// <summary>Whole hundredths go out, the rest waits; turning to the right counts down where angles grow counterclockwise (S).</summary>

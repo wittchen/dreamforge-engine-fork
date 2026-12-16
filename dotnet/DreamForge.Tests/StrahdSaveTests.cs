@@ -2,7 +2,9 @@
 // Strahd's Possession: the quick-start SAVE01/SAVE.DAT read with the game's SaveLayout, and the portraits and T names
 // of its party with the game's CharacterTextLayout. Expected values come from the block list of revenloft-re
 // (include/save_fmt.h, src/res/save_fmt.c, include/records.h; commit 10017b3), counted against the shipped save.
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
@@ -100,6 +102,78 @@ namespace DreamForge.Tests
             Assert.That((g.PartyX, g.PartyY, g.Facing), Is.EqualTo((0x48000, 0x48000, 90)), "cell middle, quarter turn");
             Assert.That((g.Party[0].Caster, g.Party[1].Caster), Is.EqualTo((2, 1)), "caster bits from the classes");
             Assert.That((g.Ambient, g.LightBoost), Is.EqualTo((7, 8)), "boost kept within 0..8");
+        }
+
+        static int[] Capacities()
+        {
+            var c = new int[StrahdItems.Tables.Containers.Length];
+            for (int t = 0; t < c.Length; t++) c[t] = StrahdItems.Tables.Containers[t].Capacity;
+            return c;
+        }
+
+        /// <summary>
+        /// The item blocks of the quick start (revenloft-re src/res/save_fmt.c, src/game/save/save.c): the container block
+        /// between the game clock and the ambient light holds the program's 62 capacities exactly (2 x 438 + 62 = 938
+        /// bytes); its contents and masks are the program's start (inventory_data.c), the charges the start of
+        /// cmbtable.c (12 each), all four containers closed (-1). Written back the way block_code writes them, the
+        /// values give the file's bytes again.
+        /// </summary>
+        [Test]
+        public void QuickStartItemBlocksAreTheProgramsStartAndReadBackToTheBytes()
+        {
+            var bytes = File.ReadAllBytes(GameData.RequireSave(Strahd.Key));
+            var s = SaveGame.Parse(bytes, Strahd.Saves);
+            Assert.That(s.ContainerBlock.Length, Is.EqualTo(938), "container block between clock and ambient light");
+            Assert.That(s.ReadContainers(Capacities()), Is.True, "the capacities fill the block");
+            for (int t = 0; t < 62; t++)
+            {
+                Assert.That(s.ContainerSlots[t], Is.EqualTo(StrahdItems.Tables.Containers[t].StartSlots), $"type {t} contents");
+                Assert.That(s.ContainerMasks[t], Is.EqualTo(StrahdItems.Tables.Containers[t].StartMask), $"type {t} mask");
+            }
+            Assert.That(s.ItemCharges, Is.EqualTo(Enumerable.Repeat(12, 15)), "charges");
+            Assert.That(s.OpenContainers, Is.EqualTo(Enumerable.Repeat(-1, 16)), "open containers");
+
+            var written = new List<byte>();
+            for (int t = 0; t < 62; t++)
+            {
+                foreach (int v in s.ContainerSlots[t]) written.AddRange(System.BitConverter.GetBytes((short)v));
+                written.Add((byte)s.ContainerMasks[t]);
+            }
+            Assert.That(written.ToArray(), Is.EqualTo(bytes.Skip(s.ContainersAt).Take(938).ToArray()), "containers written back");
+            int ambientAt = bytes.Length - Strahd.Saves.AmbientFromEnd;
+            Assert.That(s.ItemCharges.Select(v => (byte)v).ToArray(), Is.EqualTo(bytes.Skip(ambientAt + 8).Take(15).ToArray()), "charges written back");
+            Assert.That(s.OpenContainers.Select(v => (byte)v).ToArray(), Is.EqualTo(bytes.Skip(bytes.Length - 16).ToArray()), "open containers written back");
+        }
+
+        /// <summary>
+        /// save_read takes the item blocks over: a changed copy of the quick start puts item 0x3F into slot 1 of container
+        /// type 0 with mask 2, spends a charge of slot 3 and opens member 1's container (kind 2, type 9, state 3, item
+        /// 0x10C, stored as the signed byte 0x0C). Capacities that do not fill the block take nothing.
+        /// </summary>
+        [Test]
+        public void ReadSaveTakesTheItemBlocks()
+        {
+            var b = File.ReadAllBytes(GameData.RequireSave(Strahd.Key));
+            var first = SaveGame.Parse(b, Strahd.Saves);
+            System.BitConverter.GetBytes((short)0x3F).CopyTo(b, first.ContainersAt + 2);
+            b[first.ContainersAt + 8] = 2;
+            int ambientAt = b.Length - Strahd.Saves.AmbientFromEnd;
+            b[ambientAt + 8 + 3] = 11;
+            int open = b.Length - 16 + 4;
+            b[open] = 2; b[open + 1] = 9; b[open + 2] = 3; b[open + 3] = 0x0C;
+            var g = new GameState();
+            g.SetItemTables(StrahdItems.Tables);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, g.ReadSave(SaveGame.Parse(b, Strahd.Saves)));
+            Assert.That((g.Containers[0].Slots[1], g.Containers[0].Mask), Is.EqualTo((0x3F, 2)), "container type 0");
+            Assert.That(g.Containers[1].Slots, Is.EqualTo(StrahdItems.Tables.Containers[1].StartSlots), "type 1 as saved");
+            Assert.That((g.ItemCharges[3], g.ItemCharges[4]), Is.EqualTo((11, 12)), "charges");
+            var o = g.OpenContainers[1];
+            Assert.That((o.Kind, o.Type, o.State, o.Item), Is.EqualTo((2, 9, 3, 0x0C)), "member 1's open container");
+            Assert.That(g.OpenContainers[0].Kind, Is.EqualTo(-1), "member 0's closed");
+
+            var odd = SaveGame.Parse(b, Strahd.Saves);
+            Assert.That(odd.ReadContainers(new[] { 4, 8 }), Is.False, "two capacities don't fill the block");
+            Assert.That(odd.HasContainers, Is.False);
         }
 
         /// <summary>B151: a missile count past the table rejects the file instead of reading past it.</summary>

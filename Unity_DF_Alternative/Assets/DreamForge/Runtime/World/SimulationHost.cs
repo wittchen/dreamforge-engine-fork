@@ -21,9 +21,10 @@ namespace DreamForge.World
     /// game's main loop through the SequenceRunner; then the presentation takes what the state shows. A new scene
     /// (SceneFrame.Version) moves the camera (gliding there with the switch "in-between frames", SceneInBetween) and the
     /// door leaves; a new level, wall or figure version rebuilds that part
-    /// from the state. The screens the simulation draws (message line, sentences, pages, placards) show through ScreenOverlay;
-    /// events go to the on-screen log; a click on a portrait opens the character sheet. While the menu,
-    /// the character sheet or the view from above is open nothing is pumped, so the clock stands as in the original's menu.
+    /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
+    /// through ScreenOverlay; events go to the on-screen log. A click on a portrait goes to the game, whose rules open its
+    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). While the menu or the
+    /// view from above is open nothing is pumped, so the clock stands as in the original's menu.
     /// The presentation never writes the state.
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
@@ -44,12 +45,12 @@ namespace DreamForge.World
         double tickRest;
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
-        bool useRequested;
-        readonly List<int> drops = new List<int>();
         /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
         SceneInBetween between;
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
         int lookSent;
+        /// <summary>A key's click on a portrait for the next collection (<see cref="OpenInventory"/>); null for none.</summary>
+        Vector2Int? clickNext;
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
@@ -114,12 +115,6 @@ namespace DreamForge.World
             yield return Request.Call(profile.World.Loop(g));
         }
 
-        /// <summary>The engine's use key (E), sent with the next frame's input.</summary>
-        public void Use() => useRequested = true;
-
-        /// <summary>The engine's drop key (G) on item <paramref name="index"/> of the shared inventory, sent with the next frame's input.</summary>
-        public void Drop(int index) => drops.Add(index);
-
         void Update()
         {
             var player = loader.Player;
@@ -131,9 +126,9 @@ namespace DreamForge.World
                 Debug.Log($"[SIM] {(on ? "runs" : "stops")} at raw tick {g.Clock.Ticks}");
                 pumping = on;
                 tickRest = 0;
-                if (on) input.Swallow(Keyboard.current);   // a key that closed the menu or the sheet stays with them
+                if (on) input.Swallow(Keyboard.current);   // a key that closed the menu or the view from above stays with them
             }
-            if (!on) { useRequested = false; drops.Clear(); return; }
+            if (!on) return;
             tickRest += Time.unscaledDeltaTime * TicksPerSecond;
             int ticks = (int)tickRest;
             tickRest -= ticks;
@@ -142,8 +137,8 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, useRequested, drops);
-            useRequested = false;
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
+            clickNext = null;
             foreach (var e in events)
                 if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;
@@ -221,20 +216,30 @@ namespace DreamForge.World
             }
         }
 
-        /// <summary>Click case <paramref name="i"/> (1 to 18, StrahdControls' areas): a portrait opens the sheet; the rest is not built yet.</summary>
+        /// <summary>
+        /// The engine's keys C and 1 to 4 (PartyPanel): a click on member <paramref name="member"/>'s portrait goes to the
+        /// game with the next frame's input, and its rules open the inventory as with the original's click. Only on the
+        /// play screen with the free pointer and no page open, where such a click reaches the portrait, while the game runs
+        /// (no menu, no view from above) and no mouse button is held, which the click would break into; false otherwise.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the engine's keys C and 1 to 4 click a portrait; the original opens the inventory only by the click")]
+        public bool OpenInventory(int member)
+        {
+            if (g == null || runner == null || !pumping || Buttons != 0 || g.UiScreen != WorldClicks.ScreenView
+                || g.Screen.FullOpen || g.Screen.PageOpen || g.Input.PointerMode != 1) return false;
+            var (col, row) = SimulationKeys.PortraitPoint(g.Controls, member);
+            if (col < 0) return false;
+            clickNext = new Vector2Int(col, row);
+            return true;
+        }
+
+        /// <summary>Click case <paramref name="i"/> (StrahdControls' areas) the game hands on: the spell panel buttons and the spell panels, not built yet.</summary>
         void Click(int i)
         {
             var areas = g.Controls?.Areas;
             if (areas == null || i < 0 || i >= areas.Length) return;
             var a = areas[i];
-            if (a.Action == ScreenAction.Portrait)
-            {
-                var party = GetComponent<PartyPanel>();
-                if (party != null && !party.OpenSheet(a.Member)) Log($"portrait {a.Member}: empty");
-                return;
-            }
-            Log(a.Action == ScreenAction.Hand ? $"hand {a.Index} of member {a.Member}: not built yet"
-              : a.Action == ScreenAction.Caster ? $"spell panel of member {a.Member}: not built yet" : $"spell bar {a.Index}: not built yet");
+            Log(a.Action == ScreenAction.Caster ? $"spell panel of member {a.Member}: not built yet" : $"click case {i}: not built yet");
         }
 
         string ItemName(int type) => loader.ItemTypes != null ? loader.ItemTypes.Name(type).ToLowerInvariant() : $"item {type}";
