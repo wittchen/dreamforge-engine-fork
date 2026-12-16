@@ -9,8 +9,11 @@ namespace DreamForge.World
     /// Shows the screens the simulation draws itself (GameState.Screen, Simulation/Screens): the picture over the 3D view
     /// (the mirror's flight), the message line and, while one is open, the page of a spoken sentence, a text, a picture or
     /// a placard, over the play screen in the same
-    /// rectangle as GameFrame. Each layer becomes a texture again only when the layers' version or the palette set
-    /// changes. Only shows; the simulation decides what stands there and when it goes.
+    /// rectangle as GameFrame. While the whole-screen layer is open (the inventory) it stands instead of the play screen,
+    /// on black, also when the frame is hidden, with the page over it. Each layer becomes a texture again only when the
+    /// layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the whole-screen
+    /// layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands (it only grows until
+    /// it closes). Only shows; the simulation decides what stands there and when it goes.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class ScreenOverlay : MonoBehaviour
@@ -25,12 +28,19 @@ namespace DreamForge.World
         /// <summary>The palette set they are drawn in (the state's current one).</summary>
         public int PaletteSet { get; set; }
 
+        [SerializeField, Range(1, 8)] int hdScale = 4;
+
         LevelLoader loader;
         GameFrame frame;
         ColorsFile colors;
-        Texture2D view, message, page;
+        Texture2D view, message, page, full;
         int version = -1, set = -1;
-        bool pageShown, viewShown;
+        bool pageShown, viewShown, fullShown;
+        HdComposer fullHd;
+        // The whole-screen layer as last drawn: its calls, the palette set, and the last call (a list started again
+        // by the next opening tells by a differing call or fewer calls).
+        int fullOps, fullSet = -1;
+        IndexedCanvas.Op fullLast;
 
         void Awake()
         {
@@ -41,7 +51,8 @@ namespace DreamForge.World
         void LateUpdate()
         {
             if (Layers == null) return;
-            if (Layers.Version == version && PaletteSet == set) return;
+            bool fullGrew = Layers.FullOpen && Layers.Full.Ops.Count != fullOps;
+            if (Layers.Version == version && PaletteSet == set && !fullGrew) return;
             if (colors == null)
             {
                 string path = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string error);
@@ -54,9 +65,46 @@ namespace DreamForge.World
             message = Fill(message, Layers.Message, palette);
             pageShown = Layers.PageOpen;
             if (pageShown) page = Fill(page, Layers.Page, palette);
+            bool opened = Layers.FullOpen && !fullShown;
+            fullShown = Layers.FullOpen;
+            if (fullShown) FillFull(palette, opened);
+            else fullOps = 0;
             version = Layers.Version;
             set = PaletteSet;
         }
+
+        /// <summary>Whether any whole-screen art has an HD override file.</summary>
+        bool UsesHd => loader.HdArt != null && (loader.HdArt.HasAny("RES1") || loader.HdArt.HasAny("RES2") || loader.HdArt.HasAny("RES0"));
+
+        void FillFull(Palette palette, bool opened)
+        {
+            var c = Layers.Full;
+            if (!UsesHd)
+            {
+                full = Fill(full, c, palette);
+                fullOps = c.Ops.Count;
+                return;
+            }
+            int w = c.Width * hdScale, h = c.Height * hdScale;
+            if (full != null && full.width != w) { Destroy(full); full = null; }
+            if (full == null)
+                full = new Texture2D(w, h, TextureFormat.RGBA32, false)
+                    { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
+            bool again = opened || PaletteSet != fullSet || c.Ops.Count < fullOps
+                         || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
+            fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps);
+            fullOps = c.Ops.Count;
+            fullLast = c.Ops[fullOps - 1];
+            fullSet = PaletteSet;
+            full.SetPixels32(fullHd.BottomUp());
+            full.Apply(false);
+        }
+
+        static bool Same(IndexedCanvas.Op a, IndexedCanvas.Op b) =>
+            a.What == b.What && a.X == b.X && a.Y == b.Y && a.W == b.W && a.H == b.H && a.Colour == b.Colour
+            && a.Picture.Pixels == b.Picture.Pixels && a.Picture.Start == b.Picture.Start && a.Remap == b.Remap
+            && a.Recolour == b.Recolour && a.Shade == b.Shade;
 
         static Texture2D Fill(Texture2D t, IndexedCanvas c, Palette palette)
         {
@@ -70,9 +118,18 @@ namespace DreamForge.World
 
         void OnGUI()
         {
-            if (Layers == null || frame == null || !frame.Showing || message == null) return;
+            if (Layers == null || frame == null || message == null) return;
             GUI.depth = -5;   // over the play screen and the party panel, under the character sheet and the cursor
             var s = GameFrame.ScreenRect();
+            if (fullShown && full != null)
+            {
+                // Instead of the play screen, the 3D view and the frame, whether the frame shows or not.
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.blackTexture);
+                GUI.DrawTexture(s, full);
+                if (pageShown && page != null) GUI.DrawTexture(s, page);
+                return;
+            }
+            if (!frame.Showing) return;
             if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture with the view frame's pieces over it
             GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
@@ -83,6 +140,7 @@ namespace DreamForge.World
             if (view != null) Destroy(view);
             if (message != null) Destroy(message);
             if (page != null) Destroy(page);
+            if (full != null) Destroy(full);
         }
     }
 }

@@ -203,12 +203,20 @@ namespace DreamForge.World
         bool Busy => menuOpen || (party != null && party.SheetVisible && party.Selected >= 0);
 
         /// <summary>
+        /// The simulation shows a whole screen of its own (the inventory, ScreenOverlay) instead of the play screen: the
+        /// pointer is free and maps onto that screen's pixels, there is no 3D view under it, and the engine's menu
+        /// button stays away.
+        /// </summary>
+        bool SimScreenOpen => loader.Host != null && loader.Host.State != null
+                              && (loader.Host.State.Screen.FullOpen || loader.Host.State.UiScreen == WorldClicks.ScreenInventory);
+
+        /// <summary>
         /// The play screen pixel (320 x 400) under GUI point <paramref name="p"/>. Without the frame the 3D view fills
         /// the window, so a point in it maps onto the viewport's pixels.
         /// </summary>
         public Vector2Int ScreenPoint(Vector2 p)
         {
-            if (frame != null && frame.Showing) return GameFrame.FromGui(p);
+            if (frame != null && frame.Showing || SimScreenOpen) return GameFrame.FromGui(p);
             var v = ViewRect();
             var vp = GameFrame.Viewport;
             return new Vector2Int(vp.x + Mathf.FloorToInt((p.x - v.x) / v.width * vp.width), vp.y + Mathf.FloorToInt((p.y - v.y) / v.height * vp.height));
@@ -371,7 +379,7 @@ namespace DreamForge.World
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
             // The menu, the sheet and the view from above (Tab) have the mouse: the player's input is off while they show.
             bool captured = loader.Host != null && loader.Host.Captured;   // the game's captured mouse locks the pointer as mouse look does
-            bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, Busy || !player.InputEnabled,
+            bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, Busy || !player.InputEnabled || SimScreenOpen,
                                                kb != null && kb.leftAltKey.isPressed, kb != null && kb.escapeKey.wasPressedThisFrame, clicked);
             player.MouseLook = mouseLook;
             player.PointerLocked = pointer.Locked;
@@ -433,14 +441,15 @@ namespace DreamForge.World
             if (host.State != null) player.MouseTurns = !host.State.StepMovement;
             held = Zone.None;
             bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
-            if (pressed && (frame == null || !frame.Showing) && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
+            bool own = SimScreenOpen;
+            if (pressed && (frame == null || !frame.Showing) && !own && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
             if (pressed) simPressHeld = clickReaches && !Busy;
             int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
             if (buttons == 0) simPressHeld = false;
             var s = ScreenPoint(p);
             s = new Vector2Int(Mathf.Clamp(s.x, 0, GameFrame.Width - 1), Mathf.Clamp(s.y, 0, GameFrame.Height - 1));
             var c = Controls;
-            var area = c != null ? c.AreaAt(s.x, s.y) : default;
+            var area = c != null && !own ? c.AreaAt(s.x, s.y) : default;
             bool inView = area.Action == ScreenAction.View;
             if (inView && player.Eye != null)
             {
@@ -456,7 +465,7 @@ namespace DreamForge.World
                 host.SightKind = sightKind;
                 host.SightIndex = sightIndex;
             }
-            simTarget = host.State != null ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
+            simTarget = host.State != null && !own ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
             simViewZone = buttons != 0 && inView ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
 
@@ -578,7 +587,7 @@ namespace DreamForge.World
         void OnGUI()
         {
             GUI.depth = -100;   // over everything
-            if (frame == null || !frame.Showing)
+            if ((frame == null || !frame.Showing) && !SimScreenOpen)
                 if (GUI.Button(MenuRect(), "Menu") && !menuOpen) OpenMenu();
             if (menuOpen) DrawMenu();
             if (showZoneOutlines && !Busy) DrawZones();
