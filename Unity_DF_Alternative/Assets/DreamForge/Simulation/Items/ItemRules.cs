@@ -204,16 +204,25 @@ namespace DreamForge.Simulation
 
         /// <summary>Whether the charged item <paramref name="item"/> has a charge left (the charges slot its sub names).</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_charge_left")]
-        public static bool ChargeLeft(GameState g, int item) => g.ItemCharges[Type(g, item).Sub] != 0;
+        [NotOriginal(NotOriginalKind.Addition, "a sub outside the charges slots has no charge left, where the original reads past them; the game's charged items all name a slot (OBJECTS.DAT of S: subs 0 to 11 of 15)")]
+        public static bool ChargeLeft(GameState g, int item)
+        {
+            int sub = Type(g, item).Sub;
+            return HasChargeSlot(g, sub) && g.ItemCharges[sub] != 0;
+        }
 
         /// <summary>Spends one charge of <paramref name="item"/>; true when it was the last (the item is used up).</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_charge_spend")]
+        [NotOriginal(NotOriginalKind.Addition, "a sub outside the charges slots spends nothing, where the original writes past them; the game's charged items all name a slot (OBJECTS.DAT of S: subs 0 to 11 of 15)")]
         public static bool SpendCharge(GameState g, int item)
         {
             int sub = Type(g, item).Sub;
+            if (!HasChargeSlot(g, sub)) return false;
             g.ItemCharges[sub] = (g.ItemCharges[sub] - 1) & 0xFF;   // an unsigned byte, as stored
             return g.ItemCharges[sub] == 0;
         }
+
+        static bool HasChargeSlot(GameState g, int sub) => sub >= 0 && sub < g.ItemCharges.Length;
 
         /// <summary>Member <paramref name="member"/> uses the detect enemies charge: the effect for 0x708 game ticks, one more detecting member.</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "member_detect_enemies")]

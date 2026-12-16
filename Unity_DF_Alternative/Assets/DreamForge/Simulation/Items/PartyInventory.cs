@@ -216,8 +216,8 @@ namespace DreamForge.Simulation
         static int Bounded(GameState g, int row) => System.Math.Max(0, System.Math.Min(row, g.Items.EncumbranceLimits.GetLength(0) - 1));
 
         /// <summary>
-        /// The heaviest load (pounds) member <paramref name="member"/> carries without being slowed, as the inventory's
-        /// original's "Max:" shows it: from the rolled strength and percentile, while the band uses the current ones (B064:
+        /// The heaviest load (pounds) member <paramref name="member"/> carries without being slowed, as the original's
+        /// heaviest load line in the inventory shows it: from the rolled strength and percentile, while the band uses the current ones (B064:
         /// the display takes <see cref="CurrentMaxCarry"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_max_carry")]
@@ -231,10 +231,10 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The heaviest load as the encumbrance band reads it: from the current strength (refined by the percentile only
-        /// at 18). What the inventory's "Max:" shows (B064).
+        /// at 18). What the inventory's heaviest load line shows (B064).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_encumbrance_level")]
-        [OriginalBug("B064", "\"Max:\" read the rolled strength and percentile while the encumbrance band reads the current ones, so strength spells, potions and gloves changed the band but not \"Max:\"",
+        [OriginalBug("B064", "the inventory's heaviest load line read the rolled strength and percentile while the encumbrance band reads the current ones, so strength spells, potions and gloves changed the band but not the line",
                      "the limit of the band's own row (Thomas, 15.12.2026: fix; the inventory screen shows it)", "src/game/ui/inventory.c:445-455")]
         public static int CurrentMaxCarry(GameState g, int member) => g.Items.EncumbranceLimits[CurrentRow(g, member), 4];
 

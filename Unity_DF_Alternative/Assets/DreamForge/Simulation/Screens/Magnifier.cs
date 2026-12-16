@@ -16,7 +16,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/items/use.c", "ui_magnifier_run")]
         [NotOriginal(NotOriginalKind.Addition, "the page on show is kept as one picture and the page drawn anew from it, the lens and its frame each time the pointer moves, " +
                                                "where the original saved the rectangle around the lens on each of its two display pages and put it back; the screen is the same")]
-        [OriginalBugKept("B210", "built as the original until it is decided (reported to the lead; it changes no saved byte and no balance): the menu request (the pointer reached the top row) is dropped when the lens starts and when it ends",
+        [OriginalBugKept("B210", "kept as the original (Thomas, 16.12.2026: as in the original; it changes no saved byte and no balance): the menu request (the pointer reached the top row) is dropped when the lens starts and when it ends",
                          "src/game/items/use.c:351, 382")]
         public static IEnumerable<Request> Run(GameState g, IndexedCanvas back)
         {
