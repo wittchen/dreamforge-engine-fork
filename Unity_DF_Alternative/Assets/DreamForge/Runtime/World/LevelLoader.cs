@@ -882,10 +882,9 @@ namespace DreamForge.World
             var kb = Keyboard.current;
             if (kb != null && kb.tabKey.wasPressedThisFrame)
                 SetTopDown(!topDown.enabled);
-            if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled)
-            {
-                if (!Simulated) UseFacing();
-            }
+            // E uses what the party faces, the engine's key in M and P; with the simulation (S) it does nothing, the
+            // game's own clicks use things.
+            if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled && !Simulated) UseFacing();
             StepSpriteAnimation();
         }
 

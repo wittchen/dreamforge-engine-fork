@@ -14,7 +14,9 @@ namespace DreamForge.World
 {
     /// <summary>
     /// The party from a save: portraits, names and hit points along the bottom, and a character sheet (C toggles
-    /// it, 1-4 pick the character). Read-only: nothing here changes a character.
+    /// it, 1-4 pick the character). With the simulation (S) C and 1-4 click the first member's or that member's
+    /// portrait instead, which opens the game's inventory (SimulationHost.OpenInventory). Read-only: nothing here
+    /// changes a character.
     ///
     /// Data: SAVE.DAT (docs/formats/saves.md), names and labels from T, portraits from RES1 (in the palette of
     /// the level's palette set; 0 in M), item names from OBJECTS.DAT; where they are comes from the profile's
@@ -254,6 +256,20 @@ namespace DreamForge.World
         {
             FollowPaletteSet();
             var kb = Keyboard.current;
+            var host = loader.Host;
+            if (kb != null && host != null && host.State != null)
+            {
+                // The engine's shortcut: C (the first member there) and 1-4 click a portrait; the game decides what it opens.
+                int member = -1;
+                if (kb.cKey.wasPressedThisFrame) member = Array.FindIndex(host.State.Party, c => c != null && !c.IsEmpty);
+                var keys = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key };
+                for (int i = 0; i < keys.Length; i++)
+                    if (keys[i].wasPressedThisFrame) member = i;
+                if (member >= 0) host.OpenInventory(member);
+                if (kb.pKey.wasPressedThisFrame) panelVisible = !panelVisible;
+                FreeMouseWhileSheetOpen();
+                return;
+            }
             if (kb == null || save == null) return;
             if (kb.cKey.wasPressedThisFrame) sheetVisible = !sheetVisible;
             if (kb.pKey.wasPressedThisFrame) panelVisible = !panelVisible;

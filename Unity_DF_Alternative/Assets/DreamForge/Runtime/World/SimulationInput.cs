@@ -14,8 +14,9 @@ namespace DreamForge.World
     /// Unity's input as the simulation's raw events (docs/architecture.md, "Control flow"): the keys of
     /// <see cref="SimulationKeys.Table"/> going down and up (never repeats, so a held key stays held across frames), the
     /// pointer in the play screen's pixels with its buttons, Unity's hit on a floor item under a click in the view, the
-    /// captured mouse's motion while the game has captured it (Space), mouse look's turn, and the engine's use and drop keys. The host collects nothing while the input is locked (menu,
-    /// character sheet, view from above); a key let go meanwhile goes up at the next collection.
+    /// captured mouse's motion while the game has captured it (Space), mouse look's turn, and a key's click on a portrait
+    /// (SimulationHost.OpenInventory). The host collects nothing while the input is locked (menu, view
+    /// from above); a key let go meanwhile goes up at the next collection.
     /// </summary>
     public sealed class SimulationInput
     {
@@ -54,10 +55,11 @@ namespace DreamForge.World
         /// <paramref name="sightIndex"/>) just before the pointer that presses the button; the pointer at
         /// <paramref name="at"/> (play screen pixels) with <paramref name="newButtons"/> when either changed; the captured mouse's motion <paramref name="captured"/> (screen
         /// pixels, y up) as the driver's counters, one per pixel, rows growing downwards; the turn of <paramref name="lookYaw"/>
-        /// degrees.
+        /// degrees; then, while no button is held, a click at <paramref name="click"/> (a key's click on a portrait; the
+        /// pointer goes there with the main button and back up, and the real pointer is sent again in the next frame).
         /// </summary>
         public List<InputEvent> Collect(Keyboard kb, Vector2Int at, int newButtons, int sightKind, int sightIndex, Vector2 captured,
-                                        float lookYaw, bool clockwise)
+                                        float lookYaw, bool clockwise, Vector2Int? click = null)
         {
             events.Clear();
             now.Clear();
@@ -86,6 +88,12 @@ namespace DreamForge.World
             }
             int hundredths = turn.Add(lookYaw, clockwise);
             if (hundredths != 0) events.Add(InputEvent.Turn(hundredths));
+            if (click is Vector2Int c && buttons == 0)
+            {
+                events.Add(InputEvent.Pointer(1, c.x, c.y));   // Simulation.Mouse.ButtonLeft
+                events.Add(InputEvent.Pointer(0, c.x, c.y));
+                pointer = new Vector2Int(-1, -1);
+            }
             return events;
         }
     }

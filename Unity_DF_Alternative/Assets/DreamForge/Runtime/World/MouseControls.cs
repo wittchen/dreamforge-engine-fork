@@ -244,9 +244,11 @@ namespace DreamForge.World
 
         // ---- input ----
 
-        /// <summary>What a left click at <paramref name="p"/> does (also used to drive it from code). Returns what happened.</summary>
+        /// <summary>What a left click at <paramref name="p"/> does without the simulation (also used to drive it from code).
+        /// Returns what happened. With the simulation the game takes the clicks (SimulationPointer).</summary>
         public string Press(Vector2 p)
         {
+            if (loader.Host != null) return "the game takes the clicks";
             if (menuOpen) return "menu open";
             var c = Controls;
             if (c != null) return PressOn(c, p);
