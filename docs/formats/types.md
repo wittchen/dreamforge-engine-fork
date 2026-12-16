@@ -100,6 +100,7 @@ S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checke
 
 The inventory icon is a `RES1` entry, a 16 × 32 picture *(likely)*. 13 of 14 items checked show what their names say: swords (Twinkle glowing blue), armour, helms, shield, bow, potion, the Guenhwyvar figurine.
 - **The mage spell book (item 52)** has icon 0, a sack. The original shows it as `RES2` 11, a gold book *(observed)*.
+- **In S** the icon is the picture on the hand buttons, on the cursor and in the inventory's pack (revenloft-re); the paper doll takes its pictures from the base `INIT` entry 1 names (see [images.md](images.md#the-inventory-screen-s)).
 - **Picture on the character's figure:** `RES1` entry *icon* + 360 (see [images.md](images.md#the-character-screen-m-observed)). Armour has two pictures, *icon* + 360 and the next entry, for tall and short figures *(inferred)*.
 - **Weight (+0x30) is in half-pounds** *(observed)*. The original's message bar shows half the value: long sword 8 "WEIGHT:4", mace 20 "10", cloak 2 "1", mage scroll 1 "0.5".
 

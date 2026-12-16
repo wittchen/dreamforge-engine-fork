@@ -41,11 +41,14 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 | 0x997 | Missiles in flight: `s32 n`, then `n` records | 4 + n × 0x16 |
 | | State, game time | 8 + 4 |
 | | 62 containers, each `capacity` × `s16` items and 1 byte of slot bits | varies |
-| | State | 4 + 4 + 15 |
+| | State; the charges | 4 + 4 + 15 |
 | end − 16 − 10 × 0x248 | Built-in characters | 10 × 0x248 |
-| end − 16 | State | 16 |
+| end − 16 | State, 4 per member | 16 |
 
 - **Position:** `s32` level at 0x52, then x (the column) at 0x56 before y (the row) at 0x5A, both 16.16 grid units, and the angle in degrees at 0x5E. The quick start holds level 22, (4.5, 4.5) and 270. The angle counts counterclockwise seen from above: 0 is towards y + 1, 90 towards x − 1, 180 towards y − 1, 270 towards x + 1, and turning left raises it (revenloft-re `src/game/party/move.c` `move_step_vector`, `party_motion_update`). The engine's yaw is 360 − angle. Checked in DOSBox: the quick start faces south, and its compass shows S at angle 270.
+- **Containers:** one part per container type in type order, the capacities from the program (`StrahdItems`; 938 bytes in the quick start, ending where the ambient light is). Each slot holds an item number or −1; the byte after a type's slots marks the slots whose items are identified, bit *n* for slot *n*. The quick start holds the program's starting contents and no marks.
+- **Charges:** 15 `u8` counters, one per charged item type's sub (the wands); 12 each in the quick start.
+- **Last 16 bytes:** the fourth byte of each member's four is the container open in its window (`s8`, −1 for none). It keeps only the item number's low byte; the engine takes the full number from hand 1, where the open container always is (DF-E4, `OpenContainer.Restore`).
 - **Built-in characters** are found from the end of the file, as in M: the container capacities are only in the program. In the quick start they start at 9288 − 16 − 10 × 0x248 = 0xD68 (GLORIANNA … FHALKEN).
 
 ## Character record
