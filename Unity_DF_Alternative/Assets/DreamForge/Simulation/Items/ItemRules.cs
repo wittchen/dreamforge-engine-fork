@@ -164,9 +164,9 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The equipment slot an item from the hand goes to when dropped on member <paramref name="member"/>'s paper doll at
-        /// height <paramref name="y"/>: helm the head; armour the body (-1 for a pure mage, and for a thief unless thief
-        /// armour); cloak the body; amulet; gloves; a ring ring 0 at y 0x28 and above, else ring 1; anything else the main
-        /// hand at y 0x28 and above (a key slot item the key slot), else the off hand.
+        /// column <paramref name="y"/> of the doll: helm the head; armour the body (-1 for a pure mage, and for a thief unless thief
+        /// armour); cloak the body; amulet; gloves; a ring ring 0 up to column 0x28, else ring 1; anything else the main
+        /// hand up to column 0x28 (a key slot item the key slot), else the off hand.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/invrules.c", "member_doll_slot_for_item")]
         public static int DollSlotForItem(GameState g, int member, int held, int y)
