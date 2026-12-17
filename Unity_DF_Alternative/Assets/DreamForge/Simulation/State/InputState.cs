@@ -67,6 +67,13 @@ namespace DreamForge.Simulation
         public int ClickDeferRow, ClickDeferCol;
         /// <summary>Ticks within which a second right click makes a double click (g_opt_double_click_speed).</summary>
         public int DoubleClickSpeed = 9;
+        /// <summary>
+        /// The buttons pressed in the one-tick wait between two polls of a wait loop, for the polls after it until the next
+        /// wait (<see cref="Mouse.PollButtons"/>); whether the wait now running is such a wait; whether a poll ran since
+        /// the last wait began.
+        /// </summary>
+        public int PressedBetweenPolls;
+        public bool BetweenPolls, PolledSinceWait;
 
         // clicks
         /// <summary>The click ring (g_click_queue): clicks go in at <see cref="ClickHead"/> and are taken at <see cref="ClickTail"/>.</summary>

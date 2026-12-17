@@ -182,6 +182,87 @@ namespace DreamForge.Tests.State
             Assert.That((g.Input.ClickHead, g.MenuRequest, g.Input.PointerRow, g.Input.PointerCol), Is.EqualTo((2, 1, 0, 50)), "a left click at the top");
         }
 
+        // ---- a click between two polls of a wait (Mouse.PollButtons, NotOriginal: the original polls without pause)
+
+        static readonly InputEvent[] QuickClick = { InputEvent.Pointer(1, 160, 132), InputEvent.Pointer(0, 160, 132) };
+
+        /// <summary>Pressed and let go within the tick between two polls of a sentence: the press is kept, answers it, and the ring is dropped.</summary>
+        [Test]
+        public void AQuickClickBetweenTwoTicksClosesThePage()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(PartySay.Say(g, -1, 0), g);
+            runner.Advance(0, null);
+            Assert.That(runner.Advance(9, null).Kind, Is.EqualTo(RequestKind.Frame), "after the 9 ticks it waits for a click");
+            runner.Advance(0, QuickClick);
+            Assert.That(g.Input.ClickHead - g.Input.ClickTail, Is.EqualTo(1), "the click is queued");
+            Assert.That((runner.Advance(1, null).Kind, runner.Advance(1, null), g.Screen.PageOpen, g.Input.ClickTail),
+                        Is.EqualTo((RequestKind.Frame, Request.Done, false, g.Input.ClickHead)),
+                        "the press counts as held for the tick after it; then the page goes, the click with it");
+        }
+
+        /// <summary>
+        /// After a wait that ended on a press (as the lens's does), a quick click in the frame before a sentence (the click
+        /// that brings it) and one in its first 9 ticks don't close it; the next quick click does.
+        /// </summary>
+        [Test]
+        public void APressBeforeThePageDoesNotCloseIt()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(PressThenFrameThenSay(g), g);
+            runner.Advance(0, null);
+            runner.Advance(0, new[] { InputEvent.Pointer(1, 160, 132) });
+            Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Frame), "the press ended the first wait; the frame runs");
+            runner.Advance(0, new[] { InputEvent.Pointer(0, 160, 132) });
+            runner.Advance(0, QuickClick);
+            runner.Advance(2, null);
+            Assert.That(g.Screen.PageOpen, Is.True, "the sentence is up");
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(9, null).Kind, runner.Advance(2, null).Kind, g.Screen.PageOpen), Is.EqualTo((RequestKind.Frame, RequestKind.Frame, true)),
+                        "neither click closes it");
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(2, null), g.Screen.PageOpen), Is.EqualTo((Request.Done, false)), "the next quick click does");
+        }
+
+        /// <summary>
+        /// A wait that begins with waiting for a press, polled twice in a row as the lens's (Magnifier.Run): a quick click
+        /// in the frame before it does not end it; one within it does, for both polls.
+        /// </summary>
+        [Test]
+        public void AQuickClickEndsALensLikeWaitButNotOneBeforeIt()
+        {
+            var g = new GameState();
+            var ended = new Out<bool>();
+            var runner = new SequenceRunner(FrameThenLens(g, ended), g);
+            runner.Advance(0, null);
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(2, null).Kind, runner.Advance(3, null).Kind, ended.Value), Is.EqualTo((RequestKind.Frame, RequestKind.Frame, false)),
+                        "the click before the wait does not end it");
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(1, null), ended.Value), Is.EqualTo((Request.Done, true)), "the quick click within it does");
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> FrameThenLens(GameState g, Out<bool> ended)
+        {
+            yield return Request.Frame(2);
+            while (Mouse.PollButtons(g) == 0)
+            {
+                while (true)
+                {
+                    yield return Request.Frame(1);
+                    if (Mouse.PollButtons(g) != 0) break;
+                }
+            }
+            ended.Value = true;
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> PressThenFrameThenSay(GameState g)
+        {
+            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            yield return Request.Frame(2);
+            yield return Request.Call(PartySay.Say(g, -1, 0));
+        }
+
         [Test]
         public void TheRunnerOnTheStateWaitsAsTheOriginal()
         {

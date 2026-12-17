@@ -334,7 +334,11 @@ namespace DreamForge.Simulation
         // The runner's hooks: the raw clock and input go into the state as the original's interrupt handlers put them.
         void IRunnerHooks.Tick() => Simulation.Ticks.Tick(this);
         uint IRunnerHooks.Ticks => Clock.Ticks;
-        uint IRunnerHooks.StartWait(int ticks) => Simulation.Ticks.WaitDeadline(this, ticks);
+        uint IRunnerHooks.StartWait(int ticks)
+        {
+            Mouse.WaitStarts(this, ticks);
+            return Simulation.Ticks.WaitDeadline(this, ticks);
+        }
         bool IRunnerHooks.KeyPending() => Keyboard.Pending(this);
         int IRunnerHooks.TakeKey() => Keyboard.NextEvent(this, true);
         int IRunnerHooks.MouseButtons => Input.Buttons;
