@@ -74,6 +74,8 @@ namespace DreamForge.Simulation
         /// </summary>
         public int PressedBetweenPolls;
         public bool BetweenPolls, PolledSinceWait;
+        /// <summary>The key pressed in such a wait, for the peeks after it until the next wait (<see cref="Keyboard.Peek"/>).</summary>
+        public int KeyBetweenPolls;
 
         // clicks
         /// <summary>The click ring (g_click_queue): clicks go in at <see cref="ClickHead"/> and are taken at <see cref="ClickTail"/>.</summary>

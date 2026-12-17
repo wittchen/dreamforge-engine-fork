@@ -263,6 +263,40 @@ namespace DreamForge.Tests.State
             yield return Request.Call(PartySay.Say(g, -1, 0));
         }
 
+        static readonly InputEvent[] QuickKey = { InputEvent.KeyDown(0x1e), InputEvent.KeyUp(0x1e) };
+
+        /// <summary>A key pressed and let go within the tick between two peeks of a picture: it is kept, answers it, and the picture goes.</summary>
+        [Test]
+        public void AQuickKeyBetweenTwoTicksClosesThePicture()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(PicturePage.Show(g, 0), g);
+            Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "waits for a button or a key");
+            runner.Advance(0, QuickKey);
+            Assert.That((runner.Advance(1, null).Kind, runner.Advance(1, null), g.Screen.PageOpen), Is.EqualTo((RequestKind.Frame, Request.Done, false)),
+                        "the key counts as held for the tick after it; then the picture goes");
+        }
+
+        /// <summary>A quick key in the frame before a picture does not close it; the next quick key does.</summary>
+        [Test]
+        public void AKeyBeforeThePictureDoesNotCloseIt()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(FrameThenPicture(g), g);
+            runner.Advance(0, null);
+            runner.Advance(0, QuickKey);
+            Assert.That((runner.Advance(2, null).Kind, runner.Advance(3, null).Kind, g.Screen.PageOpen), Is.EqualTo((RequestKind.Frame, RequestKind.Frame, true)),
+                        "the key before the picture does not close it");
+            runner.Advance(0, QuickKey);
+            Assert.That((runner.Advance(2, null), g.Screen.PageOpen), Is.EqualTo((Request.Done, false)), "the next quick key does");
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> FrameThenPicture(GameState g)
+        {
+            yield return Request.Frame(2);
+            yield return Request.Call(PicturePage.Show(g, 0));
+        }
+
         [Test]
         public void TheRunnerOnTheStateWaitsAsTheOriginal()
         {
