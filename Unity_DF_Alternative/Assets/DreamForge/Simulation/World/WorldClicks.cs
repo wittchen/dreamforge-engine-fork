@@ -2,9 +2,10 @@
 // Clicks while playing (revenloft-re src/game/world/interact.c): the click ring goes to the screen on show; on the play
 // screen the box under a click says what it is (the 3D view, a member's hand, spell panel or portrait, the two spell
 // panels, the step mode button, the movement panel). In the view a click uses the wall object under it, a door, a switch,
-// a lock or a picture, found through the column records of the last cast (RayCast). Figures, fixtures and floor items
-// are picked by the presentation's hit until the original's draw list is ported. Coordinates are the original's: x the
-// screen row, y the screen column.
+// a lock or a picture, found through the column records of the last cast (RayCast). Which figure, fixture or floor item
+// is under a click or the pointer the presentation's hit says (Thomas, 17.12.2026: Unity as today); whether a hostile
+// figure is near enough to attack the last frame's draw list (GameState.DrawList). Coordinates are the original's: x
+// the screen row, y the screen column.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -184,12 +185,17 @@ namespace DreamForge.Simulation
         /// The presentation's hit that came with the click (<paramref name="kind"/>, <paramref name="index"/>): a floor
         /// item clicked with the main button goes to the cursor, "You pick up", its name and, when it is identified, its
         /// +N go to the message line and the game hears of it; with an item already on the cursor the click does nothing
-        /// (DF-E2). A figure or fixture goes to the game's rules. <paramref name="taken"/> gets 1 when the click was used.
+        /// (DF-E2). A hostile figure that is there and near enough (<see cref="DrawList.InAttackReach"/> in the last frame's
+        /// draw list) takes the click: with the main button the active hand attacks it when it is usable and can attack
+        /// (<see cref="HandUse.UseHand"/>), then the next hand becomes active (<see cref="HandUse.SelectNextHand"/>); one
+        /// that is absent or too far is passed over. Other figures and fixtures go to the game's rules.
+        /// <paramref name="taken"/> gets 1 when the click was used.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original picks sprites from its draw list (view_collect_*, view_sprite_screen_box): the front one whose " +
-                                                  "box holds the click, skipping missiles and fixtures that take no clicks, with its errors (B141); until items " +
-                                                  "or combat port it, Unity's hit stands in, so a sprite the game passes over does not give the click to one behind it")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the click, not the draw list's " +
+                                               "click boxes (view_sprite_screen_box); so a sprite the game passes over (a hostile figure absent or too far, a floor item " +
+                                               "clicked with the other button) does not give the click to one behind it, the boxes' errors (B141 a and b) do not arise, " +
+                                               "and no sprite is too small to click (CLICK_MIN_SCALE)")]
         [OriginalBug("DF-E2", "a click on a floor item with an item on the cursor put the floor item on the cursor; the item held before was lost",
                      "the click is not taken while the cursor holds an item: the floor item stays, nothing is lost, the party does not walk",
                      "src/game/world/interact.c:881-882, 507-509")]
@@ -213,6 +219,17 @@ namespace DreamForge.Simulation
                 if (g.Story != null) yield return Request.Call(g.Story.ItemPickedUp(type));
                 taken.Value = 1;
             }
+            else if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile)
+            {
+                // The game's figures to talk to or greet are no hostile types, so the original's order (talk, greet, then
+                // the attack) holds when the attack comes first here.
+                if (g.Here.Monsters[index].Absent || !g.DrawList.InAttackReach(index)) yield break;
+                int member = g.ActiveHand / 2, hand = g.ActiveHand % 2;
+                if ((fl & 1) != 0 && g.Party[member] != null && HandRules.Usable(g, member, hand) && HandRules.CanAttack(g, member, hand))
+                    yield return Request.Call(HandUse.UseHand(g, member, hand, index));
+                HandUse.SelectNextHand(g);
+                taken.Value = 1;
+            }
             else if ((kind == SightFigure || kind == SightFixture) && g.Story != null)
                 yield return Request.Call(g.Story.SpriteClicked(kind, index, fl, taken));
         }
@@ -221,12 +238,17 @@ namespace DreamForge.Simulation
         /// What the pointer is over in the 3D view, for its picture: the presentation's hit (<paramref name="kind"/>,
         /// <paramref name="index"/>) after the game's rules: 2 something to click or talk to, 1 a hostile figure, 0 nothing
         /// (also while a screen other than the view is up, such as a picture; a spoken sentence or a placard is no screen).
+        /// A hostile figure that is not near enough to attack (<see cref="DrawList.InAttackReach"/>) counts as nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original looks through its draw list (skipping hostile figures by a one-sided distance test, B101); Unity's hit stands in")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the pointer, not the draw list's " +
+                                               "click boxes; a hostile figure the original skips does not show one behind it")]
+        [OriginalBugKept("B101", "the lead, 17.12.2026, by the rule Provenance (inventory B.2: keep, mark): a hostile figure smaller than scale 0x39 shows no attack pointer, " +
+                                 "the same bound as ATTACK_MIN_SCALE of the click; only the pointer's picture", "src/game/monster/kinds.c:85-87")]
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (g.UiScreen != ScreenView || g.Story == null) return 0;
+            if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile && !g.DrawList.InAttackReach(index)) return 0;   // B101
             return kind == SightFigure || kind == SightFixture ? g.Story.PointerTarget(kind, index) : 0;
         }
 
@@ -385,11 +407,11 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Step mode on or off; switching it on turns the party to the nearest quarter (<see cref="Facing.SnapToQuarter"/>)
-        /// and centres it on its cell. Posts the message of the new mode.
+        /// Step mode on or off; switching it on turns the party to the nearest quarter (<see cref="Facing.SnapToQuarter"/>),
+        /// centres it on its cell and the hostile figures on theirs (<see cref="Monsters.SnapToGrid"/>). Posts the message
+        /// of the new mode.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_toggle_step_mode")]
-        [NotOriginal(NotOriginalKind.Placeholder, "mon_snap_to_grid: the figures are not centred on their cells; it comes with the figures' movement")]
         public static void ToggleStepMode(GameState g)
         {
             g.StepMovement = !g.StepMovement;
@@ -398,6 +420,7 @@ namespace DreamForge.Simulation
                 g.Facing = Facing.SnapToQuarter(g.Facing);
                 g.PartyX = (g.PartyX & ~0xFFFF) | CellCentre;
                 g.PartyY = (g.PartyY & ~0xFFFF) | CellCentre;
+                Monsters.SnapToGrid(g);
             }
             var t = g.Clicks;
             g.PostMessage(g.StepMovement ? t?.SteppingOn ?? "" : t?.SteppingOff ?? "");

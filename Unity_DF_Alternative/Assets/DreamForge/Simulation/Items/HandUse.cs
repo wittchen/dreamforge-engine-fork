@@ -3,6 +3,7 @@
 // src/game/items/use.c, src/game/party/party.c): which hand is active, the clicks on the hand buttons and portraits,
 // using the item in a hand (the general part; the game's own item numbers are IStoryHooks.UseItem's), the bow, the
 // sling, the healing potions, the hands' busy and ready times.
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -272,13 +273,13 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Member <paramref name="member"/> fires sling <paramref name="slingItem"/>; the stone is a bullet held in hand
         /// <paramref name="slot"/> or the first stone of a sling pouch held there. <see cref="ItemTables.Sling"/> shoots
-        /// straight ahead, the other slings at the nearest figure in view. The stone is used up (the hand emptied or the
-        /// pouch's slot). "No stones" for an empty pouch, "hold a stone" when the hand holds neither.
+        /// straight ahead, the other slings at the nearest figure of the last frame's draw list (<see cref="GameState.DrawList"/>)
+        /// whose type <paramref name="aimsAt"/> takes (the game's figure types), towards its column; with none in view
+        /// nothing flies and the stone stays. The stone is used up (the hand emptied or the pouch's slot). "No stones" for
+        /// an empty pouch, "hold a stone" when the hand holds neither.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_fire_sling")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the aiming slings search the view's draw list for the nearest figure below type 0x22 (the presentation's); " +
-                                                  "here they find none and, as the original then does, shoot nothing and keep the stone")]
-        public static void FireSling(GameState g, int member, int slingItem, int slot)
+        public static void FireSling(GameState g, int member, int slingItem, int slot, Func<int, bool> aimsAt)
         {
             int source = -1, ammo = -1, ammoIdentified = 0, type = -1;
             int held = g.Party[member].Items[PartyInventory.SlotHand0 + slot];
@@ -319,7 +320,12 @@ namespace DreamForge.Simulation
                 return;
             }
             if (slingItem == g.Items.Sling) ThrownItems.Throw(g, ammo, ammoIdentified, ThrownItems.StraightAhead, member);
-            else source = -1;   // no figure in view: nothing thrown
+            else
+            {
+                int at = SlingTarget(g, aimsAt);
+                if (at != -1) ThrownItems.Throw(g, ammo, ammoIdentified, g.DrawList[at].Column, member);
+                else source = -1;   // no figure in view: nothing thrown
+            }
             if (source == AmmoInHand)
             {
                 ClearHand(g, member, slot);
@@ -330,18 +336,38 @@ namespace DreamForge.Simulation
             Containers.SetSlotIdentified(g, type, source, 0);
         }
 
+        // item_fire_sling's search: the draw list's entries from the front (the last drawn) back, the first figure whose type
+        // aimsAt takes; -1 for none. Every entry has its rank here (DrawList.Rank, B631), so the original's read of entry
+        // `count` for a rank without entry does not arise.
+        static int SlingTarget(GameState g, Func<int, bool> aimsAt)
+        {
+            var list = g.DrawList;
+            var monsters = g.Here.Monsters;
+            for (int order = list.Count - 1; order >= 0; order--)
+            {
+                int k;
+                for (k = 0; k < list.Count; k++)
+                    if (list[k].Order == order) break;
+                if (k == list.Count) continue;
+                var e = list[k];
+                if (e.Kind == SpriteKind.Monster && e.Index < monsters.Count && aimsAt != null && aimsAt(monsters[e.Index].Type)) return k;
+            }
+            return -1;
+        }
+
         /// <summary>
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (<paramref name="target"/>: the
         /// attack's direction or target). The clock stands meanwhile; a busy hand does nothing. A thrown or missile item
         /// flies straight ahead, the hand takes the next one of the same kind from the pack and is busy for
-        /// <see cref="ChargedCooldown"/> ticks; weapons and an empty hand attack; everything else is the game's
+        /// <see cref="ChargedCooldown"/> ticks; weapons and an empty hand attack (<see cref="CombatFlow.PartyAttack"/>; with
+        /// <paramref name="target"/> -1 the hand button's choice from the last frame's draw list, <see cref="DrawList.PickTarget"/>,
+        /// none without a list); everything else is the game's
         /// (<see cref="IStoryHooks.UseItem"/>: scrolls, spell items, wands, potions, the bow and slings, documents, story items).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
         [OriginalBug("B520", "a click on a busy hand returned with the clock still stopped (clock_state_push without its clock_state_pop): each such click left one more " +
                              "stopped level on the clock stack, so the clock stood until as many pops elsewhere had run",
                      "the busy hand's return pops the clock state too", "src/game/items/use.c:781")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the attack with a weapon or an empty hand (party_attack) comes with combat: nothing happens")]
         public static IEnumerable<Request> UseHand(GameState g, int member, int hand, int target)
         {
             Ticks.Push(g, 0);
@@ -362,9 +388,7 @@ namespace DreamForge.Simulation
                 SetHandCooldown(g, member, hand, ChargedCooldown);
             }
             else if (cls == ItemClass.Blunt || cls == ItemClass.Edged || cls == ItemClass.Thrown)
-            {
-                // party_attack(member, hand, id, target)
-            }
+                yield return Request.Call(CombatFlow.PartyAttack(g, member, hand, id, target, m => g.DrawList.PickTarget(g.Here.Monsters, m)));
             else if (g.Story != null)
             {
                 var handled = new Out<int>();

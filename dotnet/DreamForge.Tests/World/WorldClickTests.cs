@@ -529,6 +529,48 @@ namespace DreamForge.Tests.World
             Assert.That((g.StepMovement, g.MessageText), Is.EqualTo((true, "Stepping Mode On")), "click.box 19");
         }
 
+        // ---- interact_click_sprites, view_target_at_cursor: a hostile figure Unity's hit names
+
+        /// <summary>
+        /// A main-button click on hostile figure 4 (Unity's hit) with the draw list showing it at size <paramref name="size"/>:
+        /// at scale 0x39 (ATTACK_MIN_SCALE, interact.c:905) or more member 0's empty first hand strikes it (1d2 + 1), the
+        /// next hand (member 0's second) becomes active and the party does not walk; one step smaller the figure is passed
+        /// over, as the original's `continue`, so the click walks. The pointer shows the hostile figure only in reach (B101).
+        /// </summary>
+        [TestCase(0x1c8, true)]
+        [TestCase(0x1c7, false)]
+        public void AClickOnAHostileFigureAttacksItOnlyInReach(int size, bool attacks)
+        {
+            var g = World();
+            g.ItemTypes = DreamForge.Tests.Items.ItemWorld.Types();
+            g.SetItemTables(StrahdItems.Tables);
+            g.Combat = StrahdCombat.Tables;
+            for (int m = 0; m < GameState.PartySize; m++) { g.Party[m] = DreamForge.Tests.Items.ItemWorld.Member(ItemRules.ClassFighter); g.Party[m].Thac0 = 15; }
+            var figure = DreamForge.Tests.Items.HandUseTests.Target(g, 9);
+            DreamForge.Tests.Items.HandUseTests.InView(g, (figure, 0x80, size));
+            Assert.That(WorldClicks.PointerTarget(g, WorldClicks.SightFigure, 4), Is.EqualTo(attacks ? 1 : 0), "B101: the attack pointer only in reach");
+            g.Input.SightKind = WorldClicks.SightFigure;
+            g.Input.SightIndex = 4;
+            Mouse.ClickPush(g, ViewRow, ViewCol, 1);
+            TestWorld.Run(WorldClicks.Dispatch(g));
+            Assert.That((figure.Hp < 50, g.ActiveHand, Walked(g)), Is.EqualTo(attacks ? (true, 1, false) : (false, 0, true)));
+            if (attacks) Assert.That(figure.Hp, Is.InRange(47, 48), "1d2 + 1");
+        }
+
+        /// <summary>interact_toggle_step_mode: switching step mode on centres the hostile figures on their cells (mon_snap_to_grid), facing rounded to 90 degrees.</summary>
+        [Test]
+        public void SteppingModeOnCentresTheFigures()
+        {
+            var g = MonsterTests.World(16, 16);
+            g.Clicks = StrahdsPossession.Profile.Clicks;
+            g.PartyY = TestWorld.Fx(14, 0x1234);
+            g.PartyX = TestWorld.Fx(14, 0x1234);
+            var m = new PlacedObject { Row = TestWorld.Fx(3, 0x1234), Col = TestWorld.Fx(4, 0xF000), Type = 1, Face = 3 };
+            g.Here.Monsters.Add(m);
+            WorldClicks.ToggleStepMode(g);
+            Assert.That((m.Row, m.Col, m.Face), Is.EqualTo((TestWorld.Fx(3, 0x8000), TestWorld.Fx(4, 0x8000), 2)));
+        }
+
         // ---- interact_toggle_step_mode (inter: toggle_step_mode k, facing (k / 2) * 37, party at 0x1234, 0x4321)
 
         [TestCase(0, true, 0, 0x8000, 0x8000, "Stepping Mode On")]

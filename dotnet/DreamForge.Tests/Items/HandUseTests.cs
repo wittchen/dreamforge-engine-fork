@@ -4,6 +4,7 @@
 using System.Linq;
 using DreamForge.Core;
 using DreamForge.Formats;
+using DreamForge.Games;
 using DreamForge.Simulation;
 using DreamForge.Tests.World;
 using NUnit.Framework;
@@ -174,9 +175,102 @@ namespace DreamForge.Tests.Items
                 Containers.StoreSlot(g, PouchType, 1, Stone, 0);
             }
             else SetHand(g, 0, 1, Stone);
-            HandUse.FireSling(g, 0, Sling, 1);
+            HandUse.FireSling(g, 0, Sling, 1, StrahdItemUse.SlingAimsAt);
             Assert.That(g.Here.FloorItems.Single().Type, Is.EqualTo(Stone));
             Assert.That(pouch ? g.Containers[PouchType].Slots[1] : Hand(g, 0, 1), Is.EqualTo(-1));
+        }
+
+        // ---- the draw list's targets (combat_pick_target, item_fire_sling)
+
+        /// <summary>
+        /// Figures for the draw list: each at (column, size) in view, the rest of the level (the test world's four far
+        /// figures) out of it; the list built into <see cref="GameState.DrawList"/> as the main loop builds it each frame.
+        /// </summary>
+        internal static void InView(GameState g, params (PlacedObject figure, int column, int size)[] seen)
+        {
+            g.DrawList.Build(new DrawScene
+            {
+                MonsterTypes = g.MonsterTypes, Monsters = g.Here.Monsters, InView = _ => true,
+                Project = (int row, int col, ref int column, out int size) =>
+                {
+                    size = 0;
+                    foreach (var s in seen)
+                        if (s.figure.Row == row && s.figure.Col == col) { column = s.column; size = s.size; }
+                },
+            });
+        }
+
+        /// <summary>A glowing figure of type 1 (hostile, every blow hits) hunting the party, 50 hit points, at cell (row, 3).</summary>
+        internal static PlacedObject Target(GameState g, int row, int type = 1)
+        {
+            var m = new PlacedObject { Row = TestWorld.Fx(row, 0x8000), Col = TestWorld.Fx(3, 0x8000), Type = type, Hp = 50, Flags = PlacedObject.GlowBit, Ai = 1 };
+            g.Here.Monsters.Add(m);
+            return m;
+        }
+
+        static GameState Fighters()
+        {
+            var g = Party();
+            g.Combat = StrahdCombat.Tables;
+            for (int m = 0; m < GameState.PartySize; m++) g.Party[m].Thac0 = 15;
+            return g;
+        }
+
+        /// <summary>
+        /// item_use_hand -> party_attack -> combat_pick_target: member 0's empty hand strikes the figure the draw list gives
+        /// its left column (column 0x40, scale 0x40 of at least 0x3b) - bare hands 1d2 + 1 for strength 16 - and is busy
+        /// 0x12 ticks; the far figures of the level are not touched.
+        /// </summary>
+        [Test]
+        public void AnEmptyHandStrikesTheDrawListsTarget()
+        {
+            var g = Fighters();
+            g.Clock.GameClock = 1000;
+            var m = Target(g, 4);
+            InView(g, (m, 0x40, 0x200));
+            TestWorld.Run(HandUse.UseHand(g, 0, 0, -1));
+            Assert.That(m.Hp, Is.InRange(47, 48), "1d2 + 1");
+            Assert.That(g.Here.Monsters.Take(4).Select(f => f.Hp), Is.All.EqualTo(0), "the figures out of view");
+            Assert.That(g.Party[0].HandCooldown[0], Is.EqualTo(1000 + 0x12));
+        }
+
+        /// <summary>
+        /// The game's spell items in a hand attack the same way (item_use_hand, use.c:1016-1019 and :834-838): 0x81 (1d8)
+        /// is used up by the blow, 0x85 (1d4 + 4 x 2) stays in the hand.
+        /// </summary>
+        [TestCase(0x81, -1)]
+        [TestCase(0x85, 0x85)]
+        public void ASpellItemInTheHandStrikesTheDrawListsTarget(int item, int left)
+        {
+            var g = Fighters();
+            var m = Target(g, 4);
+            InView(g, (m, 0x40, 0x200));
+            SetHand(g, 0, 0, item);
+            TestWorld.Run(HandUse.UseHand(g, 0, 0, -1));
+            Assert.That((m.Hp < 50, Hand(g, 0, 0)), Is.EqualTo((true, left)));
+        }
+
+        /// <summary>
+        /// item_fire_sling: the aiming sling (0x5b) shoots at the nearest figure of the draw list below type 0x22 - here the
+        /// one at column 0xb0 behind a nearer figure of type 0x30 - so the stone flies 16 degrees right of the facing
+        /// ((0xb0 - 0x80) / 3); with no such figure in view nothing flies and the stone stays.
+        /// </summary>
+        [Test]
+        public void TheAimingSlingShootsAtTheNearestFigureOfTheDrawList()
+        {
+            var g = Party();
+            g.Facing = 90;
+            SetHand(g, 0, 0, 0x5b);
+            SetHand(g, 0, 1, Stone);
+            var talker = Target(g, 4, 0x30);
+            var figure = Target(g, 6);
+            InView(g, (talker, 0x60, 0x300));
+            HandUse.FireSling(g, 0, 0x5b, 1, StrahdItemUse.SlingAimsAt);
+            Assert.That((Hand(g, 0, 1), g.Here.FloorItems.Count), Is.EqualTo((Stone, 0)), "type 0x30 is no target: the stone stays");
+            InView(g, (talker, 0x60, 0x300), (figure, 0xb0, 0x200));
+            HandUse.FireSling(g, 0, 0x5b, 1, StrahdItemUse.SlingAimsAt);
+            var stone = g.Here.FloorItems.Single();
+            Assert.That((stone.Type, stone.Direction, Hand(g, 0, 1)), Is.EqualTo((Stone, 90 - 16, -1)));
         }
 
         /// <summary>hud_click_member: a double click puts a held arrow into the quiver's first free slot, a long sword into the first free pack slot; a full pack refuses it.</summary>
