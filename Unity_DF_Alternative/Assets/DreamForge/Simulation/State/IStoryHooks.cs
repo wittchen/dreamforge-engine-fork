@@ -148,5 +148,22 @@ namespace DreamForge.Simulation
 
         /// <summary>Member <paramref name="member"/> has died of its wounds (combat_member_died, damage.c:47-57: the game's story of a death).</summary>
         void MemberDied(int member);
+
+        /// <summary>
+        /// One frame of the world in the game's own order (world_step_and_render: walls, view, the cells seen, the world
+        /// step, the scene captured), where combat and missiles draw one in the middle of a rule (missile_launch,
+        /// game_over_sequence, a figure that rises again). A sequence, since the world step can start a fight.
+        /// </summary>
+        IEnumerable<Request> WorldStepAndRender();
+
+        // Combat sequences: the game's parts of the party's and the figures' attacks, the deaths and the defeat
+        // (revenloft-re src/game/combat/combat.c, src/game/party/party.c, src/game/spells/cast.c).
+
+        // (end of the combat sequences' members)
+
+        // Figures and missiles: the game's own figure types' behaviour and the items and types the missiles name
+        // (revenloft-re src/game/monster/monster.c, src/game/combat/missile.c).
+
+        // (end of the figures' and missiles' members)
     }
 }

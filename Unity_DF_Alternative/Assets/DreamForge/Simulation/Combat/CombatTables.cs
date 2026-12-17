@@ -28,6 +28,14 @@ namespace DreamForge.Simulation
         public int SparedMinHp;
         /// <summary>The message lines.</summary>
         public CombatTexts Texts = new CombatTexts();
+
+        // The combat sequences' tables (the defeat's pictures and music, the poison and disease lines, the effects' ends).
+
+        // (end of the combat sequences' tables)
+
+        // The figures' and missiles' tables (the missiles' dice, sounds and immunities).
+
+        // (end of the figures' and missiles' tables)
     }
 
     public sealed class CombatTexts

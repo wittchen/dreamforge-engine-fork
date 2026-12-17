@@ -399,6 +399,15 @@ namespace DreamForge.Tests.World
             public int SpellItemDamage(int member, int item, PlacedObject monster, out int sound) { sound = -1; return 0; }
             public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => false;
             public void MemberDied(int member) { }
+            public IEnumerable<Request> WorldStepAndRender() { yield break; }
+
+            // (combat sequences' members)
+
+            // (end of the combat sequences' members)
+
+            // (figures' and missiles' members)
+
+            // (end of the figures' and missiles' members)
         }
 
         [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]

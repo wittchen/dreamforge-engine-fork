@@ -33,6 +33,11 @@ namespace DreamForge.Simulation
         ItemDropped,
         /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (<see cref="PartySay"/>; for the log, the voice comes with the sound).</summary>
         PartySays,
+        /// <summary>
+        /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit). The
+        /// simulation stands from here on; the presentation starts the game again from its start save.
+        /// </summary>
+        Defeat,
     }
 
     public readonly struct GameEvent

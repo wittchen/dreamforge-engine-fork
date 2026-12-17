@@ -154,5 +154,19 @@ namespace DreamForge.Games
         public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => StrahdCombat.WeaponHit(g, weapon, monster, roll, ref damage);
 
         public void MemberDied(int member) => StrahdCombat.MemberDied(g, member);
+
+        public IEnumerable<Request> WorldStepAndRender()
+        {
+            StrahdMainLoop.WorldStepAndRender(g);
+            yield break;
+        }
+
+        // Combat sequences: StrahdCombat.
+
+        // (end of the combat sequences' members)
+
+        // Figures and missiles: StrahdCombat.
+
+        // (end of the figures' and missiles' members)
     }
 }

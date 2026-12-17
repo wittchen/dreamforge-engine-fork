@@ -53,6 +53,14 @@ namespace DreamForge.Games
                 MemberMisses = "{0} swings at {1} and misses.",
                 FigureMisses = "{0} swings and misses.",
             },
+
+            // The combat sequences' values.
+
+            // (end of the combat sequences' values)
+
+            // The figures' and missiles' values.
+
+            // (end of the figures' and missiles' values)
         };
 
         // The figure types the rules name.
@@ -256,5 +264,13 @@ namespace DreamForge.Games
         }
 
         static int Roll(GameState g, int n, int d, int perDie = 0, int bonus = 0) => Dice.Roll(g.Random, n, d, perDie, bonus);
+
+        // ------------------------------------------------------------------ the combat sequences' rules
+
+        // (end of the combat sequences' rules)
+
+        // ------------------------------------------------------------------ the figures' and missiles' rules
+
+        // (end of the figures' and missiles' rules)
     }
 }
