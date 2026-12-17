@@ -267,11 +267,10 @@ namespace DreamForge.Simulation
         /// Teleports the party from cell (<paramref name="fromCol"/>, <paramref name="fromRow"/>) to the middle of cell
         /// (<paramref name="toCol"/>, <paramref name="toRow"/>) of level <paramref name="level"/>, turning it by
         /// <paramref name="turns"/> × 45 degrees; figures of the arrival area of a type the level brings back are moved
-        /// away; then the game's companions who leave there leave, and the teleport sound (effect 7) plays when the
+        /// away (<see cref="CombatRules.RespawnRandomCell"/>); then the game's companions who leave there leave, and the teleport sound (effect 7) plays when the
         /// teleporter was an exit gate or the level stayed.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_teleport")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the figures' respawn on a random cell (mon_respawn_random_cell) comes with the figures' movement: the figures stay")]
         public static IEnumerable<Request> Teleport(GameState g, int fromCol, int fromRow, int toCol, int toRow, int turns, int level)
         {
             bool sound = CellHasExitGate(g, fromCol, fromRow);
@@ -291,7 +290,7 @@ namespace DreamForge.Simulation
                 if (m.Absent) continue;
                 if (!InSquare(g.PartyY, g.PartyX, m.Row, m.Col, g.TypeNumbered(m.Type).Radius * 2)) continue;
                 for (int slot = 0; slot < 3; slot++)
-                    if (m.Type == respawn[slot] && RespawnRandomCell(g, i)) break;
+                    if (m.Type == respawn[slot] && CombatRules.RespawnRandomCell(g, i)) break;
             }
             if (oldLevel == g.Level) sound = true;
             if (g.Story != null) yield return Request.Call(g.Story.Teleported(oldLevel));
@@ -312,9 +311,6 @@ namespace DreamForge.Simulation
         }
 
         const int ExitGateFixture = 0xad;
-
-        [NotOriginal(NotOriginalKind.Placeholder, "mon_respawn_random_cell: not ported; the figure stays")]
-        static bool RespawnRandomCell(GameState g, int monster) => false;
 
         /// <summary>
         /// Moves the party by (<paramref name="dRow"/>, <paramref name="dCol"/>): the full move, else the row alone, else the

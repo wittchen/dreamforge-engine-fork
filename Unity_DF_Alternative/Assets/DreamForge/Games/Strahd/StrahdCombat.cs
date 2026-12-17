@@ -89,6 +89,7 @@ namespace DreamForge.Games
             WalkerEndRow = 7, WalkerEndCol = 0x18,                                               // monster.c:313, 363
             BurstingItem = 0x5A, BurstingDamage = 0x14, BurstingImmunity = 3, UndeadBaneItem = 0x58,   // missile.c:158-168
             HarmlessMissileItems = new[] { 0x57, 0x59 },                                         // missile.c:204
+            OilMissile = 8,                                                                      // spellpanel.c:317
             // (end of the figures' and missiles' values)
         };
 

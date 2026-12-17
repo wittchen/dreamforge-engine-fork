@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The missiles in flight (revenloft-re src/game/combat/missile.c, src/game/ui/spellpanel.c missile_step): launched by
 // figures, traps, items and spells, stepped by the world step, hitting the party and the figures. GameState.Missiles
-// holds them; launching and removing keep GameState.MissileCount equal to its count (the level entry still clears
-// only the count, until it clears the list too). What hurts is a sequence: damage to the party can end
-// the game, damage to a figure can draw frames (CombatFlow).
+// holds them; launching, removing and the level entry keep GameState.MissileCount equal to its count. What hurts is a
+// sequence: damage to the party can end the game, damage to a figure can draw frames (CombatFlow).
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -350,8 +349,11 @@ namespace DreamForge.Simulation
         static int RemoveRecord(GameState g, PlacedObject m, int i)
         {
             int at = g.Missiles.IndexOf(m);
-            // Not reachable today: nested world steps run with the world stopped and remove nothing. Should that change, the
-            // record after this one must be remembered before the step, since the list has moved on and i would skip one.
+            // Not reached as long as the world steps nested in a hit run with the world stopped (a launch's frame, a figure
+            // rising again) or never come back (the defeat). One with the world running could come only from the game's
+            // death scripts (a trigger script's story operation that draws a world step, as Strahd's return does); should a
+            // level's scripts do that, the record after this one must be remembered before the step, since the list has
+            // moved on and i would skip one.
             if (at < 0) return i;
             Remove(g, at);
             return at - 1;

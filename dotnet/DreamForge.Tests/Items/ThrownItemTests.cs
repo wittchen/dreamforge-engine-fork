@@ -121,5 +121,35 @@ namespace DreamForge.Tests.Items
             Assert.That(((it.Row, it.Col), it.Flying), Is.EqualTo((After(g, 5), false)));
             Assert.That(g.Party.Any(c => c.Items.Contains(Axe)), Is.False);
         }
+
+        /// <summary>
+        /// A thrown knife meets a hostile figure in its way during the world step (spellpanel.c:303-308, missile_hit_monsters):
+        /// the figure takes the knife's 1d1 + 3, the knife stops there. Thrown from the cursor (no thrower) the hit breaks
+        /// only the party's Invisibility (DF-E14).
+        /// </summary>
+        [Test]
+        public void AThrownItemHitsAFigureInItsWay()
+        {
+            const int Knife = 0x2E;
+            var g = New(Types(new Def(Knife, ItemClass.Thrown, weight: 20)));
+            g.PartyY = TestWorld.Fx(2, 0x8000);
+            g.PartyX = TestWorld.Fx(6, 0x8000);
+            g.Facing = 0;
+            var knife = g.ItemTypes[Knife];
+            knife.DamageDice = 1;
+            knife.DamageSides = 1;
+            knife.DamageAdd = 3;
+            g.Combat = DreamForge.Games.StrahdCombat.Tables;
+            g.MonsterTypes = Enumerable.Range(0, 0x60).Select(k => new MonsterType { Radius = 0x8000, HitDice = 3, Hostile = DreamForge.Games.StrahdHooks.IsHostileType(k) }).ToArray();
+            var figure = TestWorld.Figure(TestWorld.Fx(5, 0x8000), TestWorld.Fx(6, 0x8000), Combat.CombatFlowTests.Blows);
+            figure.Hp = 50;
+            g.Here.Monsters.Add(figure);
+            g.Party[2].Effects = CombatRules.EffectInvisible;
+            ThrownItems.Throw(g, Knife, 1, ThrownItems.StraightAhead, -1);
+            Fly(g);
+            var it = g.Here.FloorItems.Single();
+            Assert.That((figure.Hp, it.Flying, g.Party[2].Effects), Is.EqualTo((46, false, 0)));
+            Assert.That(it.Row, Is.LessThan(TestWorld.Fx(6, 0)), "it stopped at the figure, short of its range");
+        }
     }
 }

@@ -22,11 +22,6 @@ namespace DreamForge.Simulation
         OpenMenu,
         /// <summary>A click went to screen part <see cref="GameEvent.Value"/> (the original's click cases 1 to 18), member <see cref="GameEvent.Member"/>.</summary>
         Click,
-        /// <summary>
-        /// A trigger script reached operation <see cref="GameEvent.Value"/> whose part is not ported yet (the missile);
-        /// <see cref="GameEvent.Member"/> is its argument. For the log.
-        /// </summary>
-        TriggerOperation,
         /// <summary>The party took a floor item of type <see cref="GameEvent.Value"/> into its items.</summary>
         ItemTaken,
         /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>

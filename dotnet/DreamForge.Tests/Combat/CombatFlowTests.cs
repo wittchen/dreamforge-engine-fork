@@ -17,11 +17,12 @@ namespace DreamForge.Tests.Combat
     public class CombatFlowTests
     {
         const int Figure = 4;                       // the test world holds figures 0 to 3 far away
-        const int Blows = 5, Strahd = StrahdCombat.Strahd;
+        internal const int Blows = 5;
+        const int Strahd = StrahdCombat.Strahd;
         const int MonsterSounds = 100, WorldSounds = 200, UiSounds = 400;
         const int HurtSound = 2, AttackSound = 3;
 
-        static GameState NewWorld()
+        internal static GameState NewWorld()
         {
             var g = ItemWorld.New(ItemWorld.Types());
             g.Combat = StrahdCombat.Tables;
@@ -41,7 +42,7 @@ namespace DreamForge.Tests.Combat
         }
 
         /// <summary>A figure of <paramref name="type"/> on the party's spot, its facing aiming its blow at member 0 (target table entry 1).</summary>
-        static PlacedObject AddFigure(GameState g, int type, int hp = 50)
+        internal static PlacedObject AddFigure(GameState g, int type, int hp = 50)
         {
             var m = new PlacedObject { Row = g.PartyY, Col = g.PartyX, Type = type, Hp = hp, Face = 1 - g.Facing / 45 };
             g.Here.Monsters.Add(m);
@@ -149,6 +150,22 @@ namespace DreamForge.Tests.Combat
             Assert.That(RunFor(CombatFlow.MonsterAttack(g, Figure), 30), Is.False, "the defeat never returns");
             Assert.That(g.Party[0].HitPoints, Is.EqualTo(10), "Vladislav is never brought to 10 or below: no wound");
             Assert.That(DefeatShown(g), Is.True, "the check at the end of the attack starts the defeat");
+        }
+
+        /// <summary>
+        /// The world step carries out the attack of a figure in state 1 whose wait has run out (monster.c:420-425: state 2,
+        /// combat_monster_attack, then the type's wait): the blow's 5 points fall on member 0.
+        /// </summary>
+        [Test]
+        public void TheWorldStepCarriesOutAFiguresAttack()
+        {
+            var g = NewWorld();
+            g.MonsterTypes[Blows].Wait = 6;
+            var m = AddFigure(g, Blows);
+            m.State = 1;
+            g.Clock.Ticks = 5;
+            Run(WorldStep.Step(g));
+            Assert.That((g.Party[0].HitPoints, m.State, (int)m.Timer), Is.EqualTo((5, 2, 6)));
         }
 
         [Test]

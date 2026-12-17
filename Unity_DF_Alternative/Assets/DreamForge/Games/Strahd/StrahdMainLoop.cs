@@ -113,7 +113,7 @@ namespace DreamForge.Games
                 m.IntentA = -1;
                 Ticks.FrameMark(g);
                 HandUse.ExpireTimers(g);
-                ExpireEffects(g);
+                MemberEffects.ExpireEffects(g);
                 ExpireSpellPanels(g);
                 Mouse.TakeTurn(g);
                 if (g.Here != null) yield return Request.Call(PartyMotion.MotionUpdate(g));   // without a level the party stands
@@ -131,7 +131,7 @@ namespace DreamForge.Games
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 MessageLine.Draw(g);
                 MessageLine.Expire(g);
-                GameClock.AdvanceTime(g);
+                yield return Request.Call(GameClock.AdvanceTime(g));
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
                 yield return Request.Call(RunTimedTriggers(g));
                 if (g.Input.MouseToggleRequest != 0 || Keyboard.TakeSpace(g) != 0)
@@ -293,9 +293,6 @@ namespace DreamForge.Games
         }
 
         static IEnumerable<Request> TimedScript(GameState g, int script) => g.Here != null ? TriggerScripts.Run(g, script) : Array.Empty<Request>();
-
-        [NotOriginal(NotOriginalKind.Placeholder, "party_expire_effects: not ported")]
-        static void ExpireEffects(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
         static void ExpireSpellPanels(GameState g) { }

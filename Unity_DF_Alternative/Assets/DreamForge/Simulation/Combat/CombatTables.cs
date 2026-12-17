@@ -82,6 +82,8 @@ namespace DreamForge.Simulation
         public int UndeadBaneItem = -1;
         /// <summary>The thrown items that end their flight at the party without harm (missile_hit_party).</summary>
         public int[] HarmlessMissileItems = Array.Empty<int>();
+        /// <summary>The missile type the fiery oil bursts into where it lands (thrown_item_step); -1 none.</summary>
+        public int OilMissile = -1;
 
         // (end of the figures' and missiles' tables)
     }

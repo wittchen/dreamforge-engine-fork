@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The trigger scripts against revenloft-re src/game/script/trigops.c and trigger.c (tests t_trig1.c): the state part of
-// each operation on the cell it names, the operations whose rest is not ported logged, a cinematic ending the script.
+// each operation on the cell it names, the missile, sounds and music, a cinematic ending the script.
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using NUnit.Framework;
@@ -72,12 +73,26 @@ namespace DreamForge.Tests.World
         }
 
         [Test]
-        public void SoundAndMusicTakeTheTwoArgumentBytesAndTheMissileIsLogged()
+        public void SoundAndMusicTakeTheTwoArgumentBytes()
         {
-            var g = World(null, Op(5, 1, 1, 3, 1), Op(6, 7, 2, 0x12, 0), Op(3, 4, 5, 2, 6));
+            var g = World(null, Op(5, 1, 1, 3, 1), Op(6, 7, 2, 0x12, 0));
             Run(TriggerScripts.Run(g, 4));
             // B180: the original read 0x0706_0103 for the sound (with the next operation's opcode and row) and 0x0403_0012 for the music
-            Assert.That(Events(g), Is.EqualTo(new[] { "Sound(259,255)", "MusicFade(0,-1)", "Music(18,-1)", "TriggerOperation(3,2)" }));
+            Assert.That(Events(g), Is.EqualTo(new[] { "Sound(259,255)", "MusicFade(0,-1)", "Music(18,-1)" }));
+        }
+
+        /// <summary>
+        /// Operation 3 launches a trap's missile (trigger.c:143): the type in the first argument, from the middle of the cell
+        /// (row, column), heading (8 - the second argument) % 8 × 45 degrees, caster 4. Far from the party it does not step.
+        /// </summary>
+        [Test]
+        public void OperationThreeLaunchesATrapsMissile()
+        {
+            var g = World(null, Op(3, 4, 5, 2, 6));
+            for (int k = 0; k < GameState.PartySize; k++) g.Party[k] = new Character();
+            Run(TriggerScripts.Run(g, 4));
+            var m = g.Missiles.Single();
+            Assert.That((m.Type, m.Row, m.Col, m.Direction, m.Owner, g.MissileCount), Is.EqualTo((2, Fx(4, 0x8000), Fx(5, 0x8000), 90, Missiles.CasterTrap, 1)));
         }
 
         [Test]

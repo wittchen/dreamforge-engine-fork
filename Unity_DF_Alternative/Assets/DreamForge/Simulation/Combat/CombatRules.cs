@@ -545,10 +545,11 @@ namespace DreamForge.Simulation
 
         /// <summary>Is every member out of action (gone, dead, paralysed or in state 0x40)?</summary>
         [PortedFrom("revenloft-re", "src/game/combat/damage.c", "combat_party_all_down")]
+        [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) counts as up, so a world without a party never meets its defeat; the original always has its four records")]
         public static bool PartyAllDown(GameState g)
         {
             for (int k = 0; k < GameState.PartySize; k++)
-                if ((g.Party[k].Status & StatusDown) == 0) return false;
+                if (g.Party[k] == null || (g.Party[k].Status & StatusDown) == 0) return false;
             return true;
         }
 

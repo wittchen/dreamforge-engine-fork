@@ -70,6 +70,18 @@ namespace DreamForge.Tests.World
             Assert.That(Sounds(g), Is.EqualTo(heard ? new[] { 2000 + 43 } : new int[0]));
         }
 
+        /// <summary>The world step flies the missiles (monster.c:457-466, missile_step): a flying missile far from the party moves 0.75 cell along its heading.</summary>
+        [Test]
+        public void TheWorldStepFliesTheMissiles()
+        {
+            var g = World();
+            Run(Missiles.Launch(g, 2, 0, Missiles.CasterTrap, Fx(8, 0x8000), Fx(8, 0x8000)));
+            PartyMotion.StepVector(g, Missiles.StepDistance, 0, out int colStep, out int rowStep);
+            Run(WorldStep.Step(g));
+            var m = g.Missiles[0];
+            Assert.That((m.Row, m.Col), Is.EqualTo((Fx(8, 0x8000) + rowStep, Fx(8, 0x8000) + colStep)));
+        }
+
         [Test]
         public void AFlyingMissileEndsInAWallWithItsImpactSoundAndLeavesTheList()
         {

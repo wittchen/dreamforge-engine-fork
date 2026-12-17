@@ -31,16 +31,16 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Runs trigger script <paramref name="script"/> of the current level (-1: none): each operation's state part on
-        /// the cell it names (<see cref="CellObjects.Apply(GameState, TriggerAction)"/>), then what is left: 5 queues sound
-        /// effect, 6 fades the music out and plays a group (the number in the two argument bytes), 7 shows a text page of
+        /// the cell it names (<see cref="CellObjects.Apply(GameState, TriggerAction)"/>), then what is left: 3 launches a
+        /// trap's missile of the type in the first argument byte from the middle of the cell, heading (8 - the second
+        /// argument byte) % 8 × 45 degrees (<see cref="Missiles.Launch"/>), 5 queues sound effect, 6 fades the music out and plays a group (the number in the two argument bytes), 7 shows a text page of
         /// the game's strings and waits for a click (buttons released, pressed, released), 11 is the game's story
-        /// operation, which may end the script (a film). The missile of operation 3 goes to the log as a
-        /// <see cref="GameEventKind.TriggerOperation"/> event; undefined operations do nothing.
+        /// operation, which may end the script (a film); undefined operations do nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "script_run_trigger")]
         [OriginalBug("B180", "the sound and music numbers were read as 4 bytes at op + 4, the high half from the next operation's opcode and row",
                      "they are the two argument bytes", "src/game/script/trigger.c:151")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the missile (3, missile_launch) is logged as an event; the text page goes to the presentation as an event " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the text page goes to the presentation as an event " +
                                                   "and is drawn with the screens (gfx_draw_text_wrapped in ui_draw_stone_frame); the wait for its click is the original's")]
         public static IEnumerable<Request> Run(GameState g, int script)
         {
@@ -52,7 +52,8 @@ namespace DreamForge.Simulation
                 switch (g.Here.Objects.Apply(g, op))
                 {
                     case 3:
-                        g.Events.Post(GameEventKind.TriggerOperation, 3, op.Argument);
+                        yield return Request.Call(Missiles.Launch(g, op.Argument, (8 - op.Argument2) % 8 * 45, Missiles.CasterTrap,
+                                                                  op.Y << 16 | PartyMotion.CellCentre, op.X << 16 | PartyMotion.CellCentre));
                         break;
                     case 11:
                         if (g.Story == null) break;

@@ -33,11 +33,13 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/party/party.c", "party_poison_disease_tick")]
         [OriginalBug("B079", "a slow-poisoned member off its phase ended the whole step (return), so the members after it took nothing",
                      "the step goes on with the next member (continue); that member's poison and disease wait for the phase", "src/game/party/party.c:131")]
+        [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records")]
         public static IEnumerable<Request> PoisonDiseaseTick(GameState g, int tick)
         {
             for (int i = 0; i < GameState.PartySize; i++)
             {
                 var p = g.Party[i];
+                if (p == null) continue;
                 if ((p.Status & (StatusGone | CombatRules.StatusDead)) != 0) continue;
                 if ((p.Status & CombatRules.StatusPoisoned) != 0)
                 {
@@ -61,12 +63,14 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "party_expire_effects")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records")]
         public static void ExpireEffects(GameState g)
         {
             int now = g.Clock.GameClock;
             for (int member = 0; member < GameState.PartySize; member++)
             {
                 var c = g.Party[member];
+                if (c == null) continue;
                 if (c.Status >= CombatRules.StatusDead) continue;
                 if (c.ItemEffects != 0)
                     for (int effect = 0; effect < ItemEffectCount; effect++)

@@ -239,9 +239,9 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
-        /// the caster bits recomputed), the missiles, the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
-        /// then enters the level, schedules story event 9999 and sets the spin of the view. The data is taken at once; the
-        /// returned sequence enters the level and does the rest (the game's rules may say something on entering).
+        /// the caster bits recomputed), the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
+        /// then enters the level, schedules story event 9999, takes the missiles (after the entry, which empties their list) and sets the spin of the view.
+        /// The data is taken at once; the returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "the NPC templates of the save are not taken over yet (conversations); " +
@@ -275,8 +275,6 @@ namespace DreamForge.Simulation
                 if (Array.IndexOf(c.ClassIds, ClassMage) >= 0) c.Caster |= CasterMage;
                 if (Array.IndexOf(c.ClassIds, ClassCleric) >= 0) c.Caster |= CasterPriest;
             }
-            Missiles.Clear();
-            for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
             SpellPanelMember[0] = save.SpellPanelMember[0];
             SpellPanelMember[1] = save.SpellPanelMember[1];
             GameClock.Set(this, save.GameClock);
@@ -314,7 +312,9 @@ namespace DreamForge.Simulation
         {
             yield return Request.Call(EnterLevel(save.Level));
             PendingStoryEvent = LoadStoryEvent;
-            MissileCount = save.MissileCount;
+            Missiles.Clear();       // the level entry empties the list (level_settle); the save's missiles follow it, as save_read sets their count after level_enter
+            for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
+            MissileCount = Missiles.Count;
             UpdateFixtureFlag();
         }
 

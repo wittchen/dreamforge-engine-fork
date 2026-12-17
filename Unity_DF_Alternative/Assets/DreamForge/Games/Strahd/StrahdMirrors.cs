@@ -43,7 +43,7 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_mirror_touch")]
         [OriginalBug("B109", "a hurting mirror put the party back and still counted as free", "it answers 2: blocked, the move ends where the party was put",
                      "src/game/party/move.c:441")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the damage comes with combat (StrahdParty.Damage); the flash picture is the scene's overlay, drawn with the screens")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the flash picture is the scene's overlay, drawn with the screens")]
         public static IEnumerable<Request> Touch(GameState g, int slot, Out<int> result)
         {
             switch (Kind(g, slot))
@@ -67,7 +67,7 @@ namespace DreamForge.Games
                     for (int i = 0; i < 4; i++)
                     {
                         if ((Status(g, i) & 0xFFFF) >= Dead) continue;
-                        Damage(g, i, Dice.Roll(g.Random, 1, 2, 0, 0));
+                        yield return Request.Call(CombatFlow.DamageMember(g, i, Dice.Roll(g.Random, 1, 2, 0, 0)));
                     }
                     g.ViewOverlay = 0;
                     yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));

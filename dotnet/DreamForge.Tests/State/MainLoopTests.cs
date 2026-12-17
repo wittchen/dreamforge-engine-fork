@@ -198,6 +198,23 @@ namespace DreamForge.Tests.State
         }
 
         /// <summary>
+        /// Smoke: a hunting hostile figure at the party, its wait run out, decides to attack in one frame of the main loop
+        /// and strikes in a following one (mon_think, then combat_monster_attack from world_step): the party takes damage.
+        /// </summary>
+        [Test]
+        public void SmokeAHostileFigureAtThePartyAttacksInTheMainLoop()
+        {
+            var g = Combat.CombatFlowTests.NewWorld();
+            var m = Combat.CombatFlowTests.AddFigure(g, Combat.CombatFlowTests.Blows);
+            m.Ai = 1;
+            var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
+            runner.Advance(0, null);
+            int frames = 0;
+            while (g.Party.All(c => c.HitPoints == 10) && ++frames < 100) runner.Advance(2, null);
+            Assert.That(g.Party.Sum(c => c.HitPoints), Is.LessThan(40), $"after {frames} frames");
+        }
+
+        /// <summary>
         /// A frame builds the draw list once, after the world step: a hit two-layer figure in sight takes one coin from the
         /// game's generator per build (view_collect_monsters), so after the first frame the generator is one number further
         /// than in the same frame without the draw list's tables, which builds nothing.

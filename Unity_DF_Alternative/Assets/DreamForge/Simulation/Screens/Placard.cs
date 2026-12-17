@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A placard standing in for what is not built yet (a film, a conversation, the defeat): two centred lines in font 1 in
+// A placard standing in for what is not built yet (a film, a conversation): two centred lines in font 1 in
 // the original's stone frame, until the player clicks. Not in the original.
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -17,7 +17,7 @@ namespace DreamForge.Simulation
         /// A placard with <paramref name="title"/> over "(not built yet)" in a stone frame; the page is shown until the
         /// buttons are released, pressed and released, then the queued clicks are dropped.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "stands in for a film (cine_play), a conversation (dialogue_start) and the defeat (game_over_sequence) until they are ported; " +
+        [NotOriginal(NotOriginalKind.Placeholder, "stands in for a film (cine_play) and a conversation (dialogue_start) until they are ported; " +
                                                   "its frame's tiles come from a generator of its own, so the game's random numbers stay the original's")]
         public static IEnumerable<Request> Show(GameState g, string title)
         {

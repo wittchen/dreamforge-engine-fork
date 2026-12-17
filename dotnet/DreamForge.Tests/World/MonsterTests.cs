@@ -285,6 +285,20 @@ namespace DreamForge.Tests.World
             Assert.That(Monsters.FigureFits(g, walled.Row, walled.Col, 1), Is.True);
         }
 
+        /// <summary>
+        /// The world step walks a hunting figure (monster.c:428-433: ai or erratic, mon_move): the hunter east of the party's
+        /// row steps towards it, then waits the type's wait.
+        /// </summary>
+        [Test]
+        public void TheWorldStepWalksAHuntingFigure()
+        {
+            var (g, m) = Hunter();
+            m.Ai = 1;
+            g.MonsterTypes[1].Wait = 4;
+            TestWorld.Run(WorldStep.Step(g));
+            Assert.That((m.Row >> 16, m.Col > TestWorld.Fx(3, 0x8000), m.Frame, (int)m.Timer), Is.EqualTo((5, true, 1, 4)));
+        }
+
         [Test]
         public void SmokeAFigureHuntsThePartyDownAndAttacks()
         {
