@@ -24,6 +24,7 @@ namespace DreamForge.Tests.World
             var g = WithRelics(0x87, 0x88, 0x74);
             int running = g.Clock.Running;
             var shown = new System.Collections.Generic.List<int>();
+            var captured = new System.Collections.Generic.HashSet<(int, int)>();
             var runner = new SequenceRunner(StrahdSprites.ItemPickedUp(g, 0xe9));
             int waits = 0;
             for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(10, null))
@@ -31,6 +32,7 @@ namespace DreamForge.Tests.World
                 if (++waits > 2000) Assert.Fail("the scene never ends");
                 int now = g.Screen.ShownViewPicture;
                 if (now >= 0 && (shown.Count == 0 || shown[shown.Count - 1] != now)) shown.Add(now);
+                captured.Add((g.Scene.PartyX, g.Scene.PartyY));
                 g.Input.Buttons = waits % 2;
             }
             g.Input.Buttons = 0;
@@ -41,6 +43,7 @@ namespace DreamForge.Tests.World
             Assert.That((g.Clock.Running, g.Clock.Depth), Is.EqualTo((running, 0)), "the clock runs as before");
             Assert.That(shown, Is.EqualTo(System.Linq.Enumerable.Range(StrahdRelics.ClosingPictureMark, StrahdRelics.Pictures)),
                         "the 22 closing pictures stand over the view in turn, where the presentation shows them");
+            Assert.That(captured.Count, Is.GreaterThan(2), "each frame of the walk runs world_step_and_render, so the captured scene follows the party");
         }
 
         [Test]

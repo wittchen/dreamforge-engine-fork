@@ -215,7 +215,7 @@ namespace DreamForge.Games
         /// </summary>
         static IEnumerable<Request> Step(GameState g)
         {
-            StrahdMainLoop.WorldStepAndRender(g);
+            yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
             yield return Request.Frame(0);
         }
 
