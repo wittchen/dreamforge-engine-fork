@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using DreamForge.Core;
 using DreamForge.Simulation;
 using DreamForge.Formats;
 using DreamForge.Games;
@@ -501,7 +502,10 @@ namespace DreamForge.World
             if (Profile.World != null)
             {
                 host = GetComponent<SimulationHost>() ?? gameObject.AddComponent<SimulationHost>();
-                if (!StartSimulation(save, startAtSavedPosition)) Fail("The game could not start on the simulation; see the console.");
+                bool atSave = startAtSavedPosition && save != null;
+                save ??= StartSave(party);
+                if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
+                if (!StartSimulation(save, atSave)) Fail("The game could not start on the simulation; see the console.");
                 return;
             }
             if (startAtSavedPosition && save != null && LoadLevelAt(save.Level, new Vector2((float)save.X, (float)save.Y), SaveAngleToYaw(save.Angle)))
@@ -547,6 +551,30 @@ namespace DreamForge.World
         }
 
         LevelState shownLevelState;
+
+        /// <summary>
+        /// The party for a start without the chosen save (none found in the save folder, or not readable): the first
+        /// readable save of the game folder's SAVEnn folders, the one the game starts from; the developer's start then
+        /// takes its party at its own level and cell. Null when there is none, so the simulation never runs without a party.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the engine's developer start: without the chosen save the party comes from the game's start save; the original never plays without a party")]
+        SaveGame StartSave(PartyPanel party)
+        {
+            foreach (var path in party.ListSaves())
+            {
+                try
+                {
+                    var save = SaveGame.Open(path, Profile.Saves);
+                    Debug.Log($"[SIM] no save chosen: the party of {System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(path))}/SAVE.DAT");
+                    return save;
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[SIM] {path} not readable: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            return null;
+        }
 
         /// <summary>
         /// With the simulation: builds the state's level <paramref name="here"/> (geometry, doors, decals, sprites) in
