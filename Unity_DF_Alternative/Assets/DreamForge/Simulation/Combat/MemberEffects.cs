@@ -104,7 +104,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_effect_expire")]
         [OriginalBug("B1104", "taking back a strength boost or giant strength had no floor: a member drained meanwhile went below 0, and the unsigned byte became 255",
                      "the strength taken back stops at 1", "src/game/spells/cast.c:82, :111")]
-        [OriginalBugKept("DF-E11", "Combat stage, 17.12.2026: the fork's find, kept as the original until Thomas decides - the bit is toggled, not cleared, and party_expire_effects " +
+        [OriginalBugKept("DF-E12", "Combat stage, 17.12.2026: the fork's find, kept as the original until Thomas decides - the bit is toggled, not cleared, and party_expire_effects " +
                                    "tests only the timer, so an effect whose bit was cleared early with its timer left running (Invisibility broken by any member's attack: party_break_invisibility clears the bit on all four and the timers run on) comes back for good when the timer runs out",
                          "src/game/spells/cast.c:63, :151")]
         [NotOriginal(NotOriginalKind.Placeholder, "the Stoneskin counter at +0x1f2 lowered by effect 6 comes with the spells (the member record has no field for it yet); the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]

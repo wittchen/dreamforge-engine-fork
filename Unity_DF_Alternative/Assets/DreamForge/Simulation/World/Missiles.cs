@@ -54,7 +54,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/combat/missile.c", "missile_launch")]
         [OriginalBug("B450", "the audibility compared the raw 16.16 distances with 10, so a missile of a trap or figure out of view was heard only when it started within 10/65536 of the party",
                      "within 10 cells on both axes, as missile_play_sound counts", "src/game/combat/missile.c:58")]
-        [OriginalBug("DF-E12", "found in the fork's port, not in revenloft-re's list: a trap's missile (caster 4) broke Invisibility to Undead of a fifth member, a record behind the party's four, " +
+        [OriginalBug("DF-E13", "found in the fork's port, not in revenloft-re's list: a trap's missile (caster 4) broke Invisibility to Undead of a fifth member, a record behind the party's four, " +
                                "testing and writing the bytes there", "a caster that is not a member is nobody: only the party's Invisibility breaks, as for -1 (B1103); forced, since C# cannot write past the party, and open for Thomas whether a trap's missile should do more", "src/game/combat/missile.c:43")]
         [NotOriginal(NotOriginalKind.Addition, "a missile type the sound table does not hold plays no launch sound; the original read past its table")]
         [NotOriginal(NotOriginalKind.Placeholder, "the member caster's portrait marked for redrawing (portrait_dirty) is the presentation's; the view frame's pieces (hud_draw_view_frame) stand in the screen layers")]
