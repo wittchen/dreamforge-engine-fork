@@ -3,6 +3,7 @@
 // original draws the view only at its scenes, so the party's place and facing jump from one to the next; with the switch
 // on the camera glides between the last two. Needs no Unity, so dotnet/DreamForge.Tests checks it.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 
 namespace DreamForge.World
@@ -15,7 +16,9 @@ namespace DreamForge.World
     /// tick it was drawn at, not from the Unity frame it reached the screen in, so the glide moves the same way in
     /// every frame. The facing glides the same way (<see cref="Turned"/>, <see cref="YawBehind()"/>), the shorter way round,
     /// but only the part the game turned: mouse look's turn shows at once. A turn sharper than <see cref="SharpestTurn"/>
-    /// in one scene (a turn about, a turning field, a quarter turn in step movement) is shown at once.
+    /// in one scene (a turn about, a turning field, a quarter turn in step movement) is shown at once. The figures and
+    /// missiles glide the same way between the same two scenes (<see cref="TakeThings"/>, <see cref="ThingAt"/>): one new
+    /// in the scene, back from being gone, or moved farther than <see cref="FarthestMove"/> stands at once.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "in-between frames: the original shows the party's place and facing only at its scenes")]
     public sealed class SceneInBetween
@@ -95,8 +98,62 @@ namespace DreamForge.World
             any = true;
         }
 
-        /// <summary>Forgets the scenes: the next one is shown at once (a new level).</summary>
-        public void Reset() => any = false;
+        /// <summary>Forgets the scenes and the things in them: the next one is shown at once (a new level).</summary>
+        public void Reset()
+        {
+            any = false;
+            things.Clear();
+        }
+
+        // The figures' and missiles' glides by their caller's key: from where it was shown when the scene came, to the scene's place.
+        readonly Dictionary<long, (double FromX, double FromY, int ToX, int ToY)> things = new Dictionary<long, (double, double, int, int)>();
+        readonly HashSet<long> seen = new HashSet<long>();
+
+        /// <summary>
+        /// The figures and missiles of a new scene, each by a key the caller keeps for it (its kind and number) and its
+        /// place (16.16), on the clock's last whole tick. Call it before <see cref="Take(int, int)"/> for the same scene:
+        /// each glides on from where it is shown now. A key not in <paramref name="now"/> is forgotten.
+        /// </summary>
+        public void TakeThings(IReadOnlyList<(long Key, int X, int Y)> now) => TakeThings(now, ticks / TicksPerSecond);
+
+        /// <summary><see cref="TakeThings(IReadOnlyList{ValueTuple{long, int, int}})"/> at <paramref name="time"/> seconds.</summary>
+        public void TakeThings(IReadOnlyList<(long Key, int X, int Y)> now, double time)
+        {
+            double t = Glided(time);
+            seen.Clear();
+            foreach (var (key, x, y) in now)
+            {
+                seen.Add(key);
+                double fx = x, fy = y;
+                if (things.TryGetValue(key, out var was))
+                {
+                    double atX = was.FromX + (was.ToX - was.FromX) * t, atY = was.FromY + (was.ToY - was.FromY) * t;
+                    if (Math.Abs(x - atX) <= FarthestMove && Math.Abs(y - atY) <= FarthestMove)
+                    {
+                        fx = atX;
+                        fy = atY;
+                    }
+                }
+                things[key] = (fx, fy, x, y);
+            }
+            if (things.Count != seen.Count)
+                foreach (var key in new List<long>(things.Keys))
+                    if (!seen.Contains(key)) things.Remove(key);
+        }
+
+        /// <summary>Where the thing with <paramref name="key"/> stands now on the simulation's clock (16.16); false for a key the last scene did not hold.</summary>
+        public bool ThingAt(long key, out double x, out double y) => ThingAt(key, (ticks + tickRest) / TicksPerSecond, out x, out y);
+
+        /// <summary><see cref="ThingAt(long, out double, out double)"/> at <paramref name="time"/> seconds.</summary>
+        public bool ThingAt(long key, double time, out double x, out double y)
+        {
+            x = y = 0;
+            if (!things.TryGetValue(key, out var g)) return false;
+            double t = Glided(time);
+            x = g.FromX + (g.ToX - g.FromX) * t;
+            y = g.FromY + (g.ToY - g.FromY) * t;
+            return true;
+        }
 
         /// <summary>Where the camera stands at <paramref name="now"/> seconds (16.16).</summary>
         public (double X, double Y) At(double now)

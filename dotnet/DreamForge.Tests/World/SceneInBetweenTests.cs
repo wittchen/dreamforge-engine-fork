@@ -140,5 +140,55 @@ namespace DreamForge.Tests.World
             b.Take(Cell, 0, 0.1);
             Assert.That(b.At(0.1), Is.EqualTo((1.0 * Cell, 0.0)));
         }
+    
+        // ---- figures and missiles ----
+
+        static (long, int, int)[] One(long key, int x, int y) => new[] { (key, x, y) };
+
+        static (double, double) Thing(SceneInBetween b, long key, double time)
+        {
+            Assert.That(b.ThingAt(key, time, out double x, out double y), Is.True);
+            return (x, y);
+        }
+
+        [Test]
+        public void AFigureGlidesBetweenTwoScenesOnTheCamerasClock()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(One(7, 5 * Cell, 5 * Cell), 1.0);
+            b.Take(0, 0, 1.0);
+            Assert.That(Thing(b, 7, 1.05), Is.EqualTo((5.0 * Cell, 5.0 * Cell)), "a new figure stands at once");
+            b.TakeThings(One(7, 6 * Cell, 5 * Cell), 1.1);
+            b.Take(0, 0, 1.1);
+            Assert.That(Thing(b, 7, 1.1), Is.EqualTo((5.0 * Cell, 5.0 * Cell)), "it starts where it was shown");
+            Assert.That(Thing(b, 7, 1.15).Item1, Is.EqualTo(5.5 * Cell).Within(1), "half the scene's time, half the way");
+            Assert.That(Thing(b, 7, 1.3), Is.EqualTo((6.0 * Cell, 5.0 * Cell)), "then it stands at the scene's place");
+        }
+
+        [Test]
+        public void AJumpOrAReturnStandsAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(new[] { (1L, 0, 0), (2L, 0, 0) }, 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(One(1, 3 * Cell, 0), 1.1);     // figure 2 is gone in this scene
+            b.Take(0, 0, 1.1);
+            Assert.That(Thing(b, 1, 1.12), Is.EqualTo((3.0 * Cell, 0.0)), "more than two cells: a jump");
+            Assert.That(b.ThingAt(2, 1.12, out _, out _), Is.False, "a figure the scene does not hold is forgotten");
+            b.TakeThings(new[] { (1L, 3 * Cell, 0), (2L, Cell, 0) }, 1.2);
+            b.Take(0, 0, 1.2);
+            Assert.That(Thing(b, 2, 1.2), Is.EqualTo((1.0 * Cell, 0.0)), "back from being gone: at once");
+        }
+
+        [Test]
+        public void ALongGapStandsTheFiguresAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(One(1, 0, 0), 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(One(1, Cell, 0), 2.0);
+            b.Take(0, 0, 2.0);
+            Assert.That(Thing(b, 1, 2.0), Is.EqualTo((1.0 * Cell, 0.0)));
+        }
     }
 }
