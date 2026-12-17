@@ -56,6 +56,54 @@ namespace DreamForge.Simulation
             return a / 0x2d % 8 / (8 / dirFrames);
         }
 
+        /// <summary>
+        /// What the original adds to a draw list entry's picture for the angle the party sees the object at, in every
+        /// state, and the first picture of its kind (view_pick_sprite_frame). The angle is (middle column - the entry's
+        /// column) / 8 degrees off the view axis, plus the party's facing, minus 180, plus 45 per step of the object's
+        /// facing. Pieces 1 and 2 of a fixture group take the column the group's piece 0 was last drawn at and the facing
+        /// of the group's fixture; piece 0 stores its column in <paramref name="groupColumn"/>, which keeps it from frame
+        /// to frame. A figure in state 1 or 2 adds its view step (the view % 5 % 3, none for the scene's fixed attack type),
+        /// in state 3 nothing; 16 views run in steps of 22.5 degrees (two-layer fixtures count the second half down), 2
+        /// views take the even or odd eighth.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
+        [OriginalBugKept("B103", "kept: types 0 and 1 divide negative numbers (group 0, piece -2 or -1), truncated towards zero as in C", "src/engine/view/sprites.c:99-100")]
+        [NotOriginal(NotOriginalKind.Addition, "a type with 0 or 9 to 15 views divides by 0 in the original; here it counts as one view. A fixture group without a fixture takes the piece's own facing (the original reads fixture 0)")]
+        public static int PickFrame(DrawScene s, short[] groupColumn, SpriteKind kind, int type, PlacedObject obj, int column, int dirFrames)
+        {
+            int k = (int)kind;
+            int group = (type - GroupFirstType) / GroupPieces, piece = (type - GroupFirstType) % GroupPieces;
+            bool inGroup = group >= 0 && group < GroupCount;
+            int angle, add = 0;
+            if (kind == SpriteKind.Fixture && inGroup && piece > 0)
+            {
+                int from = s.GroupFixture[group];
+                int face = from >= 0 && from < s.Fixtures.Count ? s.Fixtures[from].Face : obj.Face;   // no such fixture: its own (the original reads fixture 0)
+                angle = (s.MiddleColumn - groupColumn[group]) / 8 + s.Facing - 0xb4 + face * 0x2d;
+            }
+            else angle = (s.MiddleColumn - (ushort)column) / 8 + s.Facing - 0xb4 + obj.Face * 0x2d;   // the entry's column is read unsigned here, the group's signed
+            if (kind == SpriteKind.Fixture && inGroup && piece == 0) groupColumn[group] = (short)column;
+            if (dirFrames == 16)
+            {
+                angle = Wrap(angle + 0x16 - 16 / dirFrames * 0xb) * 10 / 0xe1 % 16;
+                if (kind == SpriteKind.Fixture && s.Tables.IsTwoLayerFixture(type)) add = angle < 8 ? angle % 8 : 7 - angle % 8;
+                else add = angle % 8;
+            }
+            else if (dirFrames == 2) add = Wrap(angle + 0x16) / 0x2d % 8 % 2;
+            else
+            {
+                int views = dirFrames >= 1 && dirFrames <= 8 ? 8 / dirFrames : 0;
+                angle = Wrap(angle + 0x2c - views * 0x16) / 0x2d % 8;
+                if (views == 0) views = 1;   // 0 or 9 to 15 views: the original divides by 0 (no type of the data has them)
+                if (obj.State == 1 || obj.State == 2)
+                {
+                    if (kind != SpriteKind.Monster || obj.Type != s.Tables.FixedAttackFigure) add = angle / views % 5 % 3;
+                }
+                else if (obj.State == 0) add = angle / views;
+            }
+            return add + s.Tables.SpriteBase[k];
+        }
+
         /// <summary>How many pictures one frame of a sprite with <paramref name="dirFrames"/> views has.</summary>
         public static int PicturesPerFrame(int dirFrames) => dirFrames == 16 ? 8 : Math.Max(1, dirFrames);
 
