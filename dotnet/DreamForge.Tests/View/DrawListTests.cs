@@ -33,12 +33,8 @@ namespace DreamForge.Tests.View
             public int N(int n) => (int)(Next() % (uint)n);
         }
 
-        /// <summary>The figure, mode-row, fixed-attack and flickering types the original's code names, and its glow picture.</summary>
-        static DrawTables OriginalTables() => new DrawTables
-        {
-            TwoLayerFigure = 8, ModeRowFigure = 0x51, FixedAttackFigure = 0x21, FlickeringMissiles = new[] { 0, 3, 4, 7 },
-            GlowPicture = 0x41, TwoLayerFirst = 0x3c, TwoLayerLast = 0x43,
-        };
+        /// <summary>The game's numbers (Strahd's figure types, flickering missiles, glow, two-layer fixtures), as the original's code names them.</summary>
+        static DrawTables OriginalTables() => StrahdDrawList.SetNumbers(new DrawTables());
 
         // ---- projection (vmath.txt, project.fixed*) ----
 
@@ -437,7 +433,7 @@ namespace DreamForge.Tests.View
             Func<string, byte[]> read = name => File.ReadAllBytes(GameData.Require(strahd.Key, name));
             var g = GameWorld.Create(strahd, levels, read);
             World.TestWorld.RunClicking(g, GameWorld.Start(g, SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves)));
-            var t = DrawTables.From(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase);
+            var t = StrahdDrawList.Tables(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase);
             RayCast.Cast(g);
             RayCast.ApplyViewCells(g);
             var list = new DrawList();
