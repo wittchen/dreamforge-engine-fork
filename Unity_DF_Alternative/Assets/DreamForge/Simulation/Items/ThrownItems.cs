@@ -21,15 +21,16 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Member <paramref name="thrower"/> (-1: nobody, the cursor) throws <paramref name="item"/> from the party towards
-        /// view column <paramref name="screenCol"/> (<see cref="StraightAhead"/>: along the facing).
+        /// view column <paramref name="screenCol"/> (<see cref="StraightAhead"/>: along the facing). A sequence
+        /// (<see cref="Launch"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_throw")]
-        public static void Throw(GameState g, int item, int identified, int screenCol, int thrower)
+        public static IEnumerable<Request> Throw(GameState g, int item, int identified, int screenCol, int thrower)
         {
             int angle = g.Facing - (screenCol - StraightAhead) / 3;
             if (angle < 0) angle += 360;
             if (angle >= 360) angle -= 360;
-            Launch(g, item, identified, angle, thrower, g.PartyY, g.PartyX);
+            yield return Request.Call(Launch(g, item, identified, angle, thrower, g.PartyY, g.PartyX));
         }
 
         /// <summary>
@@ -37,7 +38,9 @@ namespace DreamForge.Simulation
         /// <paramref name="angle"/> degrees, thrown by member <paramref name="thrower"/> (-1: nobody): a new floor item in
         /// flight (the oldest goes when the list is full) with its range (<see cref="Range"/>, unlimited for arrows and
         /// bullets) and its picture direction (turned round for <see cref="ItemTables.ReversedInFlight"/> and arrows). It
-        /// steps while it is near the party; an item that ended at once leaves the list. The throw sound plays.
+        /// steps while it is near the party (<see cref="Step"/>, not from a world step: it hits the figures there, not the
+        /// party); an item that ended at once leaves the list. The throw sound plays. A sequence: a hit can draw frames and
+        /// wait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_launch")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items (FiguresChanged)")]
@@ -45,7 +48,7 @@ namespace DreamForge.Simulation
                               "when a returning weapon came back to a thrower with full hands and pack, the weapon dropped at the party was the last record, " +
                               "so it went and the weapon stayed where its flight ended",
                      "the item's own record leaves the list: the weapon lies at the party", "src/game/ui/spellpanel.c:386-388")]
-        public static void Launch(GameState g, int item, int identified, int angle, int thrower, int row, int col)
+        public static IEnumerable<Request> Launch(GameState g, int item, int identified, int angle, int thrower, int row, int col)
         {
             var items = g.Here.FloorItems;
             if (items.Count >= FloorItems.Max) items.RemoveAt(0);
@@ -70,10 +73,12 @@ namespace DreamForge.Simulation
             if (angle >= 360) angle -= 360;
             e.Face = 8 - angle / 45;
             if (Array.IndexOf(t.ReversedInFlight, item) >= 0 || kind == ItemClass.Arrow) e.Face = (e.Face + 4) & 7;
+            var done = new Out<bool>();
             do
             {
                 if (!PartyMotion.PointNearParty(g, e.Row, e.Col)) break;
-                if (LaunchStep(g, e))
+                yield return Request.Call(Step(g, e, false, done));
+                if (done.Value)
                 {
                     items.Remove(e);
                     break;
@@ -154,25 +159,6 @@ namespace DreamForge.Simulation
             else item.Flying = false;
             if (Return(g, item)) result = true;
             done.Value = result;
-        }
-
-        /// <summary>
-        /// A step of <see cref="Step"/> for the first steps of a throw near the party (<see cref="Launch"/>): the same, but
-        /// it hits nothing, so the fiery oil does not burst. True when the item is done.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_step")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the hits of the first steps near the party (missile_hit_monsters with party_break_invisibility, the fiery oil's burst on a hit) " +
-                                                  "come when the throw becomes a sequence, with its callers (WorldClicks, HandUse, StrahdItemUse): until then it hits no figure and flies on past it")]
-        static bool LaunchStep(GameState g, PlacedObject item)
-        {
-            if (item.Count != 0)
-            {
-                Advance(g, item, out int dRow, out int dCol);
-                if (!FloorItems.MissileFits(g, item.Row, item.Col)) StopAtWall(g, item, dRow, dCol);
-                item.Count--;
-            }
-            else item.Flying = false;
-            return Return(g, item);
         }
 
         // The step along the item's direction.

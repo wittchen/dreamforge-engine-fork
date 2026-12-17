@@ -47,7 +47,7 @@ namespace DreamForge.Tests.Items
         public void AThrownItemFliesItsRangeAndLands()
         {
             var g = Throwing();
-            ThrownItems.Throw(g, Stone, 1, ThrownItems.StraightAhead, -1);
+            TestWorld.Run(ThrownItems.Throw(g, Stone, 1, ThrownItems.StraightAhead, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That(((it.Row, it.Col), it.Flying, it.Identified), Is.EqualTo((After(g, 5), false, true)));
@@ -59,7 +59,7 @@ namespace DreamForge.Tests.Items
         {
             var g = Throwing();
             g.Here.Data.SetWordAt(5 * TestWorld.W + 6, 1);
-            ThrownItems.Throw(g, Stone, 0, ThrownItems.StraightAhead, -1);
+            TestWorld.Run(ThrownItems.Throw(g, Stone, 0, ThrownItems.StraightAhead, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That((it.Row, it.Col), Is.EqualTo(After(g, 3)));
@@ -70,7 +70,7 @@ namespace DreamForge.Tests.Items
         public void AReturningWeaponComesBackToTheThrowersHand()
         {
             var g = Throwing();
-            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0));
             Fly(g);
             Assert.That(g.Here.FloorItems, Is.Empty);
             Assert.That((g.Party[0].Items[PartyInventory.SlotHand0], PartyInventory.SlotIdentified(g, 0, PartyInventory.SlotHand0)), Is.EqualTo((Axe, 1)));
@@ -88,7 +88,7 @@ namespace DreamForge.Tests.Items
             g.Here.Data.SetWordAt(3 * TestWorld.W + 6, 1);
             g.Here.Data.SetWordAt(1 * TestWorld.W + 6, 1);
             FullHandsAndPack(g);
-            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0));
             var it = g.Here.FloorItems.Single();
             Assert.That((it.Type, it.Direction, it.Flying, it.Identified), Is.EqualTo((Axe, 0, false, true)));
         }
@@ -104,7 +104,7 @@ namespace DreamForge.Tests.Items
             var g = Throwing();
             FullHandsAndPack(g);
             for (int k = 0; k < FloorItems.Max - 1; k++) g.Here.FloorItems.Add(new PlacedObject { Type = Stone });
-            ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0);
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0));
             Fly(g);
             var axes = g.Here.FloorItems.Where(i => i.Type == Axe).ToList();
             Assert.That((g.Here.FloorItems.Count, axes.Count, axes[0].Direction), Is.EqualTo((FloorItems.Max - 1, 1, 0)));
@@ -115,22 +115,21 @@ namespace DreamForge.Tests.Items
         public void AReturningWeaponFromTheCursorStaysWhereItLands()
         {
             var g = Throwing();
-            ThrownItems.Throw(g, Axe, 0, ThrownItems.StraightAhead, -1);
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 0, ThrownItems.StraightAhead, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That(((it.Row, it.Col), it.Flying), Is.EqualTo((After(g, 5), false)));
             Assert.That(g.Party.Any(c => c.Items.Contains(Axe)), Is.False);
         }
 
+        const int Knife = 0x2E;
+
         /// <summary>
-        /// A thrown knife meets a hostile figure in its way during the world step (spellpanel.c:303-308, missile_hit_monsters):
-        /// the figure takes the knife's 1d1 + 3, the knife stops there. Thrown from the cursor (no thrower) the hit breaks
-        /// only the party's Invisibility (DF-E14).
+        /// A knife (1d1 + 3, weight 20) for the party at (row 2.5, column 6.5) facing towards row + 1, the game's combat
+        /// tables, and a hostile figure with 50 hit points in row <paramref name="row"/>.5 of column 6; member 2 is invisible.
         /// </summary>
-        [Test]
-        public void AThrownItemHitsAFigureInItsWay()
+        static GameState KnifeAndFigure(int row, out PlacedObject figure)
         {
-            const int Knife = 0x2E;
             var g = New(Types(new Def(Knife, ItemClass.Thrown, weight: 20)));
             g.PartyY = TestWorld.Fx(2, 0x8000);
             g.PartyX = TestWorld.Fx(6, 0x8000);
@@ -141,15 +140,42 @@ namespace DreamForge.Tests.Items
             knife.DamageAdd = 3;
             g.Combat = DreamForge.Games.StrahdCombat.Tables;
             g.MonsterTypes = Enumerable.Range(0, 0x60).Select(k => new MonsterType { Radius = 0x8000, HitDice = 3, Hostile = DreamForge.Games.StrahdHooks.IsHostileType(k) }).ToArray();
-            var figure = TestWorld.Figure(TestWorld.Fx(5, 0x8000), TestWorld.Fx(6, 0x8000), Combat.CombatFlowTests.Blows);
+            figure = TestWorld.Figure(TestWorld.Fx(row, 0x8000), TestWorld.Fx(6, 0x8000), Combat.CombatFlowTests.Blows);
             figure.Hp = 50;
             g.Here.Monsters.Add(figure);
             g.Party[2].Effects = CombatRules.EffectInvisible;
-            ThrownItems.Throw(g, Knife, 1, ThrownItems.StraightAhead, -1);
+            return g;
+        }
+
+        /// <summary>
+        /// A thrown knife meets a hostile figure in its way during the world step (spellpanel.c:303-308, missile_hit_monsters):
+        /// the figure takes the knife's 1d1 + 3, the knife stops there. Thrown from the cursor (no thrower) the hit breaks
+        /// only the party's Invisibility (DF-E14).
+        /// </summary>
+        [Test]
+        public void AThrownItemHitsAFigureInItsWay()
+        {
+            var g = KnifeAndFigure(5, out var figure);
+            TestWorld.Run(ThrownItems.Throw(g, Knife, 1, ThrownItems.StraightAhead, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That((figure.Hp, it.Flying, g.Party[2].Effects), Is.EqualTo((46, false, 0)));
             Assert.That(it.Row, Is.LessThan(TestWorld.Fx(6, 0)), "it stopped at the figure, short of its range");
+        }
+
+        /// <summary>
+        /// A figure right in front of the party is hit by the throw itself: thrown_item_launch steps the knife while it is
+        /// near the party with thrown_item_step(entry, 0) (spellpanel.c:383-389), whose first step to row 3.25 meets the
+        /// figure (spellpanel.c:303-308): it takes 1d1 + 3, the party's Invisibility breaks and the knife stops there,
+        /// before any world step.
+        /// </summary>
+        [Test]
+        public void TheThrowHitsAFigureRightInFrontOfTheParty()
+        {
+            var g = KnifeAndFigure(3, out var figure);
+            TestWorld.Run(ThrownItems.Throw(g, Knife, 1, ThrownItems.StraightAhead, -1));
+            var it = g.Here.FloorItems.Single();
+            Assert.That((figure.Hp, it.Flying, g.Party[2].Effects, (it.Row, it.Col)), Is.EqualTo((46, false, 0, After(g, 1))));
         }
     }
 }

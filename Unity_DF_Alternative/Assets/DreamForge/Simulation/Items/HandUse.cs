@@ -244,16 +244,17 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Member <paramref name="member"/> shoots the bow: the first arrow in the quiver (the container in the key slot)
-        /// flies straight ahead with the bow's sound and leaves the quiver. "No quiver" or "no arrows" otherwise.
+        /// flies straight ahead with the bow's sound and leaves the quiver. "No quiver" or "no arrows" otherwise. A sequence:
+        /// the arrow's first steps can hit (<see cref="ThrownItems.Throw"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_shoot_bow")]
-        public static void ShootBow(GameState g, int member)
+        public static IEnumerable<Request> ShootBow(GameState g, int member)
         {
             int quiver = g.Party[member].Items[PartyInventory.SlotKey];
             if (quiver == -1)
             {
                 g.PostMessage(g.Items.Texts.NoQuiver);
-                return;
+                yield break;
             }
             int type = Type(g, quiver).Sub;
             var slots = g.Containers[type].Slots;
@@ -262,7 +263,7 @@ namespace DreamForge.Simulation
                 if (slots[k] != -1)
                 {
                     g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 8, 0xff);
-                    ThrownItems.Throw(g, slots[k], Containers.SlotIdentified(g, type, k), ThrownItems.StraightAhead, member);
+                    yield return Request.Call(ThrownItems.Throw(g, slots[k], Containers.SlotIdentified(g, type, k), ThrownItems.StraightAhead, member));
                     slots[k] = -1;
                     Containers.SetSlotIdentified(g, type, k, 0);
                     break;
@@ -276,17 +277,18 @@ namespace DreamForge.Simulation
         /// straight ahead, the other slings at the nearest figure of the last frame's draw list (<see cref="GameState.DrawList"/>)
         /// whose type <paramref name="aimsAt"/> takes (the game's figure types), towards its column; with none in view
         /// nothing flies and the stone stays. The stone is used up (the hand emptied or the pouch's slot). "No stones" for
-        /// an empty pouch, "hold a stone" when the hand holds neither.
+        /// an empty pouch, "hold a stone" when the hand holds neither. A sequence: the stone's first steps can hit
+        /// (<see cref="ThrownItems.Throw"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_fire_sling")]
-        public static void FireSling(GameState g, int member, int slingItem, int slot, Func<int, bool> aimsAt)
+        public static IEnumerable<Request> FireSling(GameState g, int member, int slingItem, int slot, Func<int, bool> aimsAt)
         {
             int source = -1, ammo = -1, ammoIdentified = 0, type = -1;
             int held = g.Party[member].Items[PartyInventory.SlotHand0 + slot];
             if (held == -1)
             {
                 g.PostMessage(g.Items.Texts.NeedSlingStone);
-                return;
+                yield break;
             }
             bool found = false;
             int cls = ClassOf(g, held);
@@ -317,21 +319,21 @@ namespace DreamForge.Simulation
             if (!found)
             {
                 g.PostMessage(g.Items.Texts.NoStones);
-                return;
+                yield break;
             }
-            if (slingItem == g.Items.Sling) ThrownItems.Throw(g, ammo, ammoIdentified, ThrownItems.StraightAhead, member);
+            if (slingItem == g.Items.Sling) yield return Request.Call(ThrownItems.Throw(g, ammo, ammoIdentified, ThrownItems.StraightAhead, member));
             else
             {
                 int at = SlingTarget(g, aimsAt);
-                if (at != -1) ThrownItems.Throw(g, ammo, ammoIdentified, g.DrawList[at].Column, member);
+                if (at != -1) yield return Request.Call(ThrownItems.Throw(g, ammo, ammoIdentified, g.DrawList[at].Column, member));
                 else source = -1;   // no figure in view: nothing thrown
             }
             if (source == AmmoInHand)
             {
                 ClearHand(g, member, slot);
-                return;
+                yield break;
             }
-            if (source == -1) return;
+            if (source == -1) yield break;
             g.Containers[type].Slots[source] = -1;
             Containers.SetSlotIdentified(g, type, source, 0);
         }
@@ -382,7 +384,7 @@ namespace DreamForge.Simulation
             int cls = id == -1 ? ItemClass.Edged : ClassOf(g, id);
             if (ItemRules.IsThrowable(g, id))
             {
-                ThrownItems.Throw(g, id, PartyInventory.SlotIdentified(g, member, slot), ThrownItems.StraightAhead, member);
+                yield return Request.Call(ThrownItems.Throw(g, id, PartyInventory.SlotIdentified(g, member, slot), ThrownItems.StraightAhead, member));
                 ClearHand(g, member, hand);
                 RearmHand(g, member, hand, id);
                 SetHandCooldown(g, member, hand, ChargedCooldown);

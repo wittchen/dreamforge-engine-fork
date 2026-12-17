@@ -157,7 +157,7 @@ namespace DreamForge.Tests.Items
             g.Party[0].Items[PartyInventory.SlotKey] = Quiver;
             Containers.StoreSlot(g, QuiverType, 2, Arrow, 1);
             Containers.StoreSlot(g, QuiverType, 5, Arrow, 0);
-            HandUse.ShootBow(g, 0);
+            TestWorld.Run(HandUse.ShootBow(g, 0));
             var it = g.Here.FloorItems.Single();
             Assert.That((it.Type, it.Identified, g.Containers[QuiverType].Slots[2], g.Containers[QuiverType].Slots[5]), Is.EqualTo((Arrow, true, -1, Arrow)));
         }
@@ -175,7 +175,7 @@ namespace DreamForge.Tests.Items
                 Containers.StoreSlot(g, PouchType, 1, Stone, 0);
             }
             else SetHand(g, 0, 1, Stone);
-            HandUse.FireSling(g, 0, Sling, 1, StrahdItemUse.SlingAimsAt);
+            TestWorld.Run(HandUse.FireSling(g, 0, Sling, 1, StrahdItemUse.SlingAimsAt));
             Assert.That(g.Here.FloorItems.Single().Type, Is.EqualTo(Stone));
             Assert.That(pouch ? g.Containers[PouchType].Slots[1] : Hand(g, 0, 1), Is.EqualTo(-1));
         }
@@ -265,10 +265,10 @@ namespace DreamForge.Tests.Items
             var talker = Target(g, 4, 0x30);
             var figure = Target(g, 6);
             InView(g, (talker, 0x60, 0x300));
-            HandUse.FireSling(g, 0, 0x5b, 1, StrahdItemUse.SlingAimsAt);
+            TestWorld.Run(HandUse.FireSling(g, 0, 0x5b, 1, StrahdItemUse.SlingAimsAt));
             Assert.That((Hand(g, 0, 1), g.Here.FloorItems.Count), Is.EqualTo((Stone, 0)), "type 0x30 is no target: the stone stays");
             InView(g, (talker, 0x60, 0x300), (figure, 0xb0, 0x200));
-            HandUse.FireSling(g, 0, 0x5b, 1, StrahdItemUse.SlingAimsAt);
+            TestWorld.Run(HandUse.FireSling(g, 0, 0x5b, 1, StrahdItemUse.SlingAimsAt));
             var stone = g.Here.FloorItems.Single();
             Assert.That((stone.Type, stone.Direction, Hand(g, 0, 1)), Is.EqualTo((Stone, 90 - 16, -1)));
         }

@@ -143,7 +143,7 @@ namespace DreamForge.Simulation
                 }
                 if (miss && g.HeldItem != -1)
                 {
-                    ThrownItems.Throw(g, g.HeldItem, g.HeldFlag, y, -1);
+                    yield return Request.Call(ThrownItems.Throw(g, g.HeldItem, g.HeldFlag, y, -1));
                     g.SetHeldItem(-1, 0);
                     walk = false;
                 }

@@ -57,13 +57,13 @@ namespace DreamForge.Games
             int speedCooldown = id != -1 ? (g.ItemTypes?[id]?.Speed ?? 0) * 9 : 0;
             if (id == t.Bow)
             {
-                HandUse.ShootBow(g, member);
+                yield return Request.Call(HandUse.ShootBow(g, member));
                 HandUse.SetHandCooldown(g, member, hand, speedCooldown);
                 yield break;
             }
             if (id == t.Sling || id == 0x5b)
             {
-                HandUse.FireSling(g, member, id, hand ^ 1, SlingAimsAt);
+                yield return Request.Call(HandUse.FireSling(g, member, id, hand ^ 1, SlingAimsAt));
                 HandUse.SetHandCooldown(g, member, hand, speedCooldown);
                 yield break;
             }
