@@ -54,11 +54,13 @@ namespace DreamForge.Simulation
                                                   "and the step after it follows at once")]
         [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) becomes the Defeat event and a sequence that stands for good: the presentation is to start the game again from its start save (not built yet), " +
                                                "where the original's starter cleared the party and started the program again; a wipe step that is the game's last step shows no next picture (the original's table always has one)")]
+        [NotOriginal(NotOriginalKind.Addition, "the last frame of the world and the picture before the wipe stand one frame of the game's main loop (GameState.FrameTicks), " +
+                                               "so the presentation shows them; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Defeat(GameState g)
         {
             var t = g.Combat;
             yield return Request.Call(g.Story.WorldStepAndRender());
-            yield return Request.Frame(0);                                          // gfx_present_page
+            yield return Request.Frame(g.FrameTicks);                               // gfx_present_page
             for (int step = 0; step < t.DefeatFrames.Length; step++)
             {
                 Ticks.FrameMark(g);
@@ -66,7 +68,7 @@ namespace DreamForge.Simulation
                 if (step == 0 && t.DefeatMusic >= 0) g.Events.Post(GameEventKind.Music, t.DefeatMusic);
                 if (step == t.DefeatWipeStep && step + 1 < t.DefeatFrames.Length)
                 {
-                    yield return Request.Frame(0);                                  // gfx_present_page
+                    yield return Request.Frame(g.FrameTicks);                       // gfx_present_page
                     ViewPicture.ShowHud(g, t.DefeatPicture + t.DefeatFrames[step + 1]);
                     if (t.DefeatSound >= 0) g.Events.Post(GameEventKind.Sound, g.UiSoundBase + t.DefeatSound, FullVolume);
                     step++;
@@ -90,6 +92,8 @@ namespace DreamForge.Simulation
         /// the party gets its experience.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_monster")]
+        [NotOriginal(NotOriginalKind.Addition, "the frame of the world before a risen figure's encounter stands one frame of the game's main loop (GameState.FrameTicks), " +
+                                               "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> DamageMonster(GameState g, int index, int damage, int mode)
         {
             var monster = g.Here.Monsters[index];
@@ -102,7 +106,7 @@ namespace DreamForge.Simulation
                 case MonsterDamage.Revived:
                     g.WorldActive = 0;
                     yield return Request.Call(g.Story.WorldStepAndRender());
-                    yield return Request.Frame(0);                                  // gfx_present_page
+                    yield return Request.Frame(g.FrameTicks);                       // gfx_present_page
                     g.WorldActive = 1;
                     yield return Request.Call(g.Story.Revived(monster));          // dialogue_start_encounter
                     yield break;

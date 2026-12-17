@@ -57,6 +57,8 @@ namespace DreamForge.Simulation
                                "testing and writing the bytes there", "a caster that is not a member is nobody: only the party's Invisibility breaks, as for -1 (B1103); forced, since C# cannot write past the party, and open for Thomas whether a trap's missile should do more", "src/game/combat/missile.c:43")]
         [NotOriginal(NotOriginalKind.Addition, "a missile type the sound table does not hold plays no launch sound; the original read past its table")]
         [NotOriginal(NotOriginalKind.Placeholder, "the member caster's portrait marked for redrawing (portrait_dirty) is the presentation's; the view frame's pieces (hud_draw_view_frame) stand in the screen layers")]
+        [NotOriginal(NotOriginalKind.Addition, "the frame drawn after a hit on the way stands one frame of the game's main loop (GameState.FrameTicks), " +
+                                               "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Launch(GameState g, int type, int angle, int caster, int row, int col)
         {
             var t = g.Combat;
@@ -103,7 +105,7 @@ namespace DreamForge.Simulation
                 int worldActive = g.WorldActive;
                 g.WorldActive = 0;
                 if (g.Story != null) yield return Request.Call(g.Story.WorldStepAndRender());
-                yield return Request.Frame(0);      // hud_draw_view_frame, gfx_present_page
+                yield return Request.Frame(g.FrameTicks);      // hud_draw_view_frame, gfx_present_page
                 g.WorldActive = worldActive;
                 Ticks.Pop(g);
             }

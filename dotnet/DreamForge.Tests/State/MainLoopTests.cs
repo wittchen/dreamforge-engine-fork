@@ -3,8 +3,10 @@
 // velocities, the motion values, the spin of the view and the mouse look turn. The cases and their numbers are those of
 // revenloft-re's main1 driver: accel 10 + k, decel 3 + k per axis k, velocity 3 = 2 and velocity 0 = -5 (odd loops) or
 // 4, the key present on the first frame only.
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using DreamForge.Tests.World;
@@ -242,6 +244,61 @@ namespace DreamForge.Tests.State
             Assert.That((built.DrawList.Count, none.DrawList.Count), Is.EqualTo((1, 0)), "the figure in sight is listed");
             none.Random.Next();     // the one coin
             Assert.That(Enumerable.Range(0, 4).Select(_ => built.Random.Next()), Is.EqualTo(Enumerable.Range(0, 4).Select(_ => none.Random.Next())));
+        }
+
+        /// <summary>
+        /// The draw list is built only after the frame's own ray cast (view_render_scene before view_draw_sprites in
+        /// world_step_and_render): a frame that starts without view tables casts nothing and builds nothing, also when the
+        /// tables are back after the world step. Building would draw the coin of the hit two-layer figure, whose cell is
+        /// still marked in view from an earlier cast, from the game's generator.
+        /// </summary>
+        [Test]
+        public void TheDrawListIsBuiltOnlyAfterTheFramesOwnCast()
+        {
+            GameState Frame(bool viewBackInTheStep)
+            {
+                var g = TestWorld.New();
+                var view = g.View;
+                g.View = null;
+                g.MonsterTypes[1].Views = 8;
+                g.MonsterTypes[1].Frames = 4;
+                var hit = TestWorld.Figure(TestWorld.Fx(10, 0x8000), TestWorld.Fx(1, 0x8000), 1);
+                hit.Cell = 10 * TestWorld.W + 1;
+                hit.State = 3;
+                hit.Timer = 100;
+                g.Here.Monsters.Add(hit);
+                g.Here.Data.SetWordAt(hit.Cell, g.Here.Data.WordAt(hit.Cell) | 0x40);     // in view from an earlier cast
+                g.Here.Monsters[0].State = 1;     // attacks in the world step: the game's special strike is asked first
+                g.DrawTables = new DrawTables { TwoLayerFigure = 1 };
+                var hooks = DispatchProxy.Create<IStoryHooks, ViewInTheStep>();
+                ((ViewInTheStep)(object)hooks).Set(g.Story, () => { if (viewBackInTheStep) g.View = view; });
+                g.Story = hooks;
+                TestWorld.Run(g.Story.WorldStepAndRender());
+                Assert.That(g.Here.Monsters[0].State, Is.EqualTo(2), "the figure attacked in the world step");
+                Assert.That(g.View != null, Is.EqualTo(viewBackInTheStep));
+                return g;
+            }
+            GameState back = Frame(true), none = Frame(false);
+            Assert.That(back.Random.Next(), Is.EqualTo(none.Random.Next()), "no coin drawn: no draw list without the frame's cast");
+        }
+
+        /// <summary>The game's story hooks, with an action run when a figure's attack asks for its special strike (in the world step).</summary>
+        public class ViewInTheStep : DispatchProxy
+        {
+            IStoryHooks inner;
+            Action onStrike;
+
+            public void Set(IStoryHooks hooks, Action strike)
+            {
+                inner = hooks;
+                onStrike = strike;
+            }
+
+            protected override object Invoke(MethodInfo method, object[] args)
+            {
+                if (method.Name == nameof(IStoryHooks.SpecialStrike)) onStrike();
+                return method.Invoke(inner, args);
+            }
         }
 
         /// <summary>

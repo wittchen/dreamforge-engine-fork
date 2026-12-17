@@ -30,6 +30,8 @@ namespace DreamForge.Games
         public CombatTables Combat;
         /// <summary>Sets the game's own numbers in the draw list's tables (the figures with frames of their own, the flickering missiles, the glow); null: none.</summary>
         public Func<DrawTables, DrawTables> DrawNumbers;
+        /// <summary>The ticks a frame of the game's main loop waits (<see cref="GameState.FrameTicks"/>); 0: none.</summary>
+        public int FrameTicks;
         /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
         public int HudEntry, PortraitEntry, ViewPictureEntry;
         /// <summary>The item rules' tables of the program (container types, charges, the rules' lists); null: none.</summary>
@@ -80,6 +82,7 @@ namespace DreamForge.Games
             g.MissileShapeBase = Decals.TextureBase(init, w.MissileShapeEntry);
             g.MissileTypes = types.MissileTypes;
             g.Combat = w.Combat ?? new CombatTables();
+            g.FrameTicks = w.FrameTicks;
             g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
             g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
             g.View = ViewTables.Parse(read("SINTAB"));

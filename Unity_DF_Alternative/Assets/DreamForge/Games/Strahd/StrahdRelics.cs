@@ -210,13 +210,16 @@ namespace DreamForge.Games
         static int Centred(int pos) => (pos & ~0xffff) | PartyMotion.CellCentre;
 
         /// <summary>
-        /// One frame of the scene: world_step_and_render and gfx_present_page. The scene's only call of the world step
-        /// (StrahdMainLoop.WorldStepAndRender).
+        /// One frame of the scene: world_step_and_render and gfx_present_page; the frame stands one frame of the main loop
+        /// (<see cref="StrahdMainLoop.FrameTicks"/>). The scene's only call of the world step (StrahdMainLoop.WorldStepAndRender).
         /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "story_gather_relics_scene")]
+        [NotOriginal(NotOriginalKind.Addition, "each frame of the walk, the turns and the hours stands one frame of the main loop (StrahdMainLoop.FrameTicks), " +
+                                               "so the presentation shows it; the original went on as fast as the machine drew")]
         static IEnumerable<Request> Step(GameState g)
         {
             yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
-            yield return Request.Frame(0);
+            yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
         }
 
         /// <summary>

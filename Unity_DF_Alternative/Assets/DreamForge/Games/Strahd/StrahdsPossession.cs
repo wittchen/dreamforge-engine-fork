@@ -329,7 +329,7 @@ namespace DreamForge.Games
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
-                                     DrawNumbers = StrahdDrawList.SetNumbers, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
+                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
         };
 
     }

@@ -46,6 +46,29 @@ namespace DreamForge.Tests.World
             Assert.That(captured.Count, Is.GreaterThan(2), "each frame of the walk runs world_step_and_render, so the captured scene follows the party");
         }
 
+        /// <summary>
+        /// Each frame of the walk, the turns and the hours stands one frame of the main loop: between two captured scenes
+        /// at least a tick passes, so the presentation shows every one (the original went on as fast as the machine drew).
+        /// </summary>
+        [Test]
+        public void EachFrameOfTheSceneStandsATick()
+        {
+            var g = WithRelics(0x87, 0x88, 0x74);
+            var runner = new SequenceRunner(StrahdSprites.ItemPickedUp(g, 0xe9), g);     // with the state: a wait that has ended runs on at once
+            int waits = 0, frames = 0, version = g.Scene.Version;
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(1, null))
+            {
+                if (++waits > 20000) Assert.Fail("the scene never ends");
+                Assert.That(g.Scene.Version - version, Is.LessThanOrEqualTo(1), $"scenes captured in one tick, after {frames} frames");
+                frames += g.Scene.Version - version;
+                version = g.Scene.Version;
+                g.Input.Buttons = waits % 2;
+            }
+            g.Input.Buttons = 0;
+            Assert.That(g.Level, Is.EqualTo(0x17), "the scene ran to its end");
+            Assert.That(frames, Is.GreaterThan(2));
+        }
+
         [Test]
         public void ThreeRelicsDoNothing()
         {

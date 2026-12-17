@@ -44,6 +44,8 @@ namespace DreamForge.Games
         [OriginalBug("B109", "a hurting mirror put the party back and still counted as free", "it answers 2: blocked, the move ends where the party was put",
                      "src/game/party/move.c:441")]
         [NotOriginal(NotOriginalKind.Placeholder, "the flash picture is the scene's overlay, drawn with the screens")]
+        [NotOriginal(NotOriginalKind.Addition, "the three frames of a hurting mirror stand one frame of the main loop each (StrahdMainLoop.FrameTicks), " +
+                                               "so the presentation shows them; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Touch(GameState g, int slot, Out<int> result)
         {
             switch (Kind(g, slot))
@@ -63,7 +65,7 @@ namespace DreamForge.Games
                     g.PartyX = g.Motion.PreviousX;
                     g.PartyY = g.Motion.PreviousY;
                     yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
-                    yield return Request.Frame(0);
+                    yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                     for (int i = 0; i < 4; i++)
                     {
                         if ((Status(g, i) & 0xFFFF) >= Dead) continue;
@@ -71,10 +73,10 @@ namespace DreamForge.Games
                     }
                     g.ViewOverlay = 0;
                     yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
-                    yield return Request.Frame(0);
+                    yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                     g.Facing = (g.Facing + 180) % 360;
                     yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
-                    yield return Request.Frame(0);
+                    yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                     g.ViewOverlay = -1;
                     g.PendingStoryEvent = 0x2e;
                     result.Value = 2;
