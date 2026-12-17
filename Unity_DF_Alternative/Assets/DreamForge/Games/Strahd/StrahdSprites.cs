@@ -16,12 +16,6 @@ namespace DreamForge.Games
         /// <summary>The figure types that greet: each with the party's remark (interact_greet_npc).</summary>
         static readonly Dictionary<int, int> Greetings = new Dictionary<int, int> { { 0x48, 0x34 }, { 0x49, 0x33 }, { 0x4a, 0x31 }, { 0x4d, 0x32 }, { 0x4f, 0x35 } };
 
-        /// <summary>The four relics; the last one picked up while the party holds the other three starts the closing scene.</summary>
-        static readonly int[] Relics = { 0x87, 0x88, 0x74, 0xe9 };
-
-        /// <summary>The placard standing in for the closing scene after the relics.</summary>
-        public const string RelicsPlacard = "The relics";
-
         /// <summary>Fixture types that take a click in the view: those with a picture.</summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "fixture_type_is_clickable")]
         public static bool IsClickableFixture(int type) => FixturePictures.ContainsKey(type);
@@ -111,15 +105,9 @@ namespace DreamForge.Games
         /// 0x62 while the party holds item 0x35 raises story event 0xf.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
-        [NotOriginal(NotOriginalKind.Placeholder, "story_gather_relics_scene (the party walks to the exit, the closing animation, level 0x17) is a placard until it is ported")]
         public static IEnumerable<Request> ItemPickedUp(GameState g, int type)
         {
-            if (System.Array.IndexOf(Relics, type) >= 0)
-            {
-                bool others = true;
-                foreach (int r in Relics) if (r != type && !StrahdParty.HasItem(g, r)) others = false;
-                if (others) yield return Request.Call(Placard.Show(g, RelicsPlacard));
-            }
+            if (StrahdRelics.CompletesRelics(g, type)) yield return Request.Call(StrahdRelics.Scene(g));
             if (g.TestQuestFlag(0x8f) == 0 && type >= 0x61 && type <= 0x62 && StrahdParty.HasItem(g, 0x35)) g.PendingStoryEvent = 0xf;
         }
     }

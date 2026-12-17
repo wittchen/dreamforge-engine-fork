@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Strahd's Possession's closing scene of the relics (revenloft-re src/game/world/interact.c story_gather_relics_scene):
+// when the last of the four relics is picked up the party walks to the exit, night falls, the closing pictures play over
+// the view and the party stands in level 0x17.
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Simulation;
+
+namespace DreamForge.Games
+{
+    public static class StrahdRelics
+    {
+        /// <summary>The four relics: the last one picked up starts the scene.</summary>
+        public static readonly int[] Relics = { 0x87, 0x88, 0x74, 0xe9 };
+        /// <summary>The relics the scene takes away; 0xe9 stays with the party.</summary>
+        public static readonly int[] Taken = { 0x87, 0x88, 0x74 };
+
+        /// <summary>The exit the party walks to (column, row) and the facing it ends on, in degrees.</summary>
+        public const int ExitCol = 0x17, ExitRow = 7, ExitFacing = 0xd5;
+        /// <summary>The hour the scene runs the time of day to.</summary>
+        public const int NightHour = 2;
+        /// <summary>The closing pictures: HUD pictures 0x67 on (RES0), 0x16 of them, 9 ticks each; at picture 0x14 the party arrives.</summary>
+        public const int FirstPicture = 0x67, Pictures = 0x16, PictureTicks = 9, ArrivalPicture = 0x14;
+        /// <summary>Where the party arrives: level 0x17, cell (9, 0x3a), facing 180.</summary>
+        public const int ArrivalLevel = 0x17, ArrivalCol = 9, ArrivalRow = 0x3a, ArrivalFacing = 0xb4;
+        /// <summary>The value the view layer's "picture shown" takes while a closing picture stands: no view picture, so the next scene clears it.</summary>
+        const int ClosingShown = -2;
+
+        /// <summary>
+        /// Is <paramref name="type"/> the last relic, picked up while the party holds the other three? The test of
+        /// interact_click_sprites after a floor item is taken.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
+        public static bool CompletesRelics(GameState g, int type)
+        {
+            if (System.Array.IndexOf(Relics, type) < 0) return false;
+            foreach (int r in Relics) if (r != type && !StrahdParty.HasItem(g, r)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// The closing scene. The clock stops. The party turns 10 degrees a frame to face along the row and walks cell by
+        /// cell to column 0x17, turns along the column and walks to row 7, turns to 213 degrees; a member remarks on it
+        /// (line 7 of condition 0x21, once with flag 2). The hours pass to 2 at night, one a frame. Then the 0x16 closing
+        /// pictures stand over the view, 9 ticks each; at picture 0x14 the party is put into level 0x17, cell (9, 0x3a),
+        /// facing 180. Relics 0x87, 0x88 and 0x74 are taken away and the clock runs as before.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "story_gather_relics_scene")]
+        [OriginalBugKept("B082", "kept as revenloft-re by the lead's order, 17.12.2026: snd_sfx_is_playing is tested without a call, so the closing pictures' sound (UI sound 5) is never queued and no sound event is raised",
+                         "src/game/world/interact.c:827")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the view overlay mode 1 (view_redraw_screen draws HUD picture 0x7b and the view frame) comes with the screen redraw")]
+        public static IEnumerable<Request> Scene(GameState g)
+        {
+            Ticks.Push(g, 0);
+            yield return Request.Call(Step(g));
+            if (g.PartyX >> 16 > ExitCol)
+            {
+                for (;;)
+                {
+                    if (g.Facing == 0x5a) break;
+                    if (g.Facing >= 0x55 && g.Facing <= 0x5f) g.Facing = 0x5a;
+                    else if (g.Facing > 0x5a && g.Facing < 0x10e)
+                    {
+                        if (g.Facing < 0x5a) g.Facing = 0x5f;     // never: the original's test
+                        else g.Facing -= 10;
+                    }
+                    else
+                    {
+                        if (g.Facing > 0x50) g.Facing = 0x5a;
+                        else g.Facing += 10;
+                        if (g.Facing >= 0x168) g.Facing -= 0x168;
+                    }
+                    yield return Request.Call(Step(g));
+                }
+                g.PartyX = Centred(g.PartyX);
+                while (g.PartyX >> 16 != ExitCol)
+                {
+                    g.PartyX -= CellStep;
+                    yield return Request.Call(Step(g));
+                }
+            }
+            else
+            {
+                for (;;)
+                {
+                    if (g.Facing == 0x10e) break;
+                    if (g.Facing >= 0x109 && g.Facing <= 0x113) g.Facing = 0x10e;
+                    else if (g.Facing > 0x10e || g.Facing < 0x5a)
+                    {
+                        if (g.Facing < 0x10e) g.Facing = 0x113;
+                        else g.Facing -= 10;
+                        if (g.Facing < 0) g.Facing += 0x168;
+                    }
+                    else
+                    {
+                        if (g.Facing > 0x109) g.Facing = 0x113;
+                        else g.Facing += 10;
+                    }
+                    yield return Request.Call(Step(g));
+                }
+                g.PartyX = Centred(g.PartyX);
+                while (g.PartyX >> 16 != ExitCol)
+                {
+                    g.PartyX += CellStep;
+                    yield return Request.Call(Step(g));
+                }
+            }
+            if (g.PartyY >> 16 > ExitRow)
+            {
+                for (;;)
+                {
+                    if (g.Facing == 0xb4) break;
+                    if (g.Facing >= 0xaf && g.Facing <= 0xb9) g.Facing = 0xb4;
+                    else if (g.Facing > 0xb4)
+                    {
+                        if (g.Facing < 0xb4) g.Facing = 0xb9;     // never: the original's test
+                        else g.Facing -= 10;
+                    }
+                    else if (g.Facing > 0xaa) g.Facing = 0xb4;
+                    else g.Facing += 10;
+                    yield return Request.Call(Step(g));
+                }
+                g.PartyY = Centred(g.PartyY);
+                while (g.PartyY >> 16 != ExitRow)
+                {
+                    g.PartyY -= CellStep;
+                    yield return Request.Call(Step(g));
+                }
+            }
+            else
+            {
+                for (;;)
+                {
+                    if (g.Facing == 0) break;
+                    if (g.Facing >= 5 && g.Facing <= 0x163)
+                    {
+                        if (g.Facing > 0)
+                        {
+                            if (g.Facing < 10) g.Facing = 0;
+                            else g.Facing -= 10;
+                        }
+                        else
+                        {
+                            if (g.Facing > 0x159) g.Facing = 0;     // never: the facing is above 0 here
+                            else g.Facing += 10;
+                            if (g.Facing >= 0x168) g.Facing = 0;
+                        }
+                    }
+                    else g.Facing = 0;
+                    yield return Request.Call(Step(g));
+                }
+                g.PartyY = Centred(g.PartyY);
+                while (g.PartyY >> 16 != ExitRow)
+                {
+                    g.PartyY += CellStep;
+                    yield return Request.Call(Step(g));
+                }
+            }
+            for (;;)
+            {
+                if (g.Facing == ExitFacing) break;
+                bool snap = true;
+                if (g.Facing < 0xd2 || g.Facing > 0xdc)
+                {
+                    if (g.Facing >= 0xb4 && g.Facing < ExitFacing)
+                    {
+                        g.Facing += 10;
+                        if (g.Facing < 0xd2) snap = false;
+                    }
+                    else
+                    {
+                        g.Facing -= 10;
+                        if (g.Facing < 0) g.Facing += 0x168;
+                        if (g.Facing > 0xdc) snap = false;
+                    }
+                }
+                if (snap) g.Facing = ExitFacing;
+                yield return Request.Call(Step(g));
+            }
+            yield return Request.Call(StrahdStory.Remark(g, 2, 0x21, 7));
+            while (g.Clock.TimeOfDay >> 16 != NightHour)
+            {
+                g.Clock.TimeOfDay += 0x10000;      // the next hour (the hour is the high word)
+                SkyClock.HourlyUpdate(g);
+                yield return Request.Call(Step(g));
+            }
+            for (int i = 0; i < Pictures; i++)
+            {
+                // B082: the sound (UI sound 5) would be queued here; the original never does
+                Ticks.FrameMark(g);
+                ShowClosingPicture(g, i);
+                yield return Request.Frame(PictureTicks);     // gfx_present_page, snd_sfx_flush_queue (nothing queued), clock_wait_ticks(9)
+                if (i == ArrivalPicture)
+                {
+                    g.Facing = ArrivalFacing;
+                    g.PartyY = ArrivalRow << 16 | PartyMotion.CellCentre;
+                    g.PartyX = ArrivalCol << 16 | PartyMotion.CellCentre;
+                    yield return Request.Call(LevelEntry.Enter(g, ArrivalLevel));
+                }
+            }
+            foreach (int r in Taken) PartyInventory.RemoveItem(g, r);
+            Ticks.Pop(g);
+        }
+
+        const int CellStep = 0x10000;
+
+        static int Centred(int pos) => (pos & ~0xffff) | PartyMotion.CellCentre;
+
+        /// <summary>
+        /// One frame of the scene: world_step_and_render and gfx_present_page. The scene's only call of the world step
+        /// (StrahdMainLoop.WorldStepAndRender).
+        /// </summary>
+        static IEnumerable<Request> Step(GameState g)
+        {
+            StrahdMainLoop.WorldStepAndRender(g);
+            yield return Request.Frame(0);
+        }
+
+        /// <summary>
+        /// Closing picture <paramref name="i"/> (HUD picture 0x67 + i of RES0) at the view's corner with the view frame's
+        /// pieces over it (gfx_draw_resource_picture(4, 0x20, hud + 0x67 + i, 0), hud_draw_view_frame); it stays until the
+        /// next scene is captured.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "story_gather_relics_scene")]
+        static void ShowClosingPicture(GameState g, int i)
+        {
+            var layers = g.Screen;
+            int set = System.Math.Max(0, g.PaletteSet);
+            layers.View.Fill(IndexedCanvas.Clear);
+            var art = g.Art;
+            if (art != null && art.HudBase >= 0)
+            {
+                layers.View.Draw(art.Sprite(0, art.HudBase + FirstPicture + i, 0), ViewPicture.Col, ViewPicture.Row);
+                PlayScreen.DrawViewPieces(layers.View, art.Layout, set, art.Sheet);
+            }
+            layers.ShownViewPicture = ClosingShown;
+            layers.ShownViewSet = set;
+            layers.Version++;
+        }
+    }
+}

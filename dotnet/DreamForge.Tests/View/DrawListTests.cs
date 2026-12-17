@@ -564,10 +564,8 @@ namespace DreamForge.Tests.View
         static (GameState g, DrawTables t) QuickStart()
         {
             var strahd = StrahdsPossession.Profile;
-            var levels = LevelsFile.Open(GameData.Require(strahd.Key, "LEVELS.DAT"));
             Func<string, byte[]> read = name => File.ReadAllBytes(GameData.Require(strahd.Key, name));
-            var g = GameWorld.Create(strahd, levels, read);
-            World.TestWorld.RunClicking(g, GameWorld.Start(g, SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves)));
+            var g = World.StrahdRelicsTests.QuickStart();
             return (g, StrahdDrawList.Tables(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
         }
 
