@@ -277,10 +277,10 @@ namespace DreamForge.Games
                                         ObjectTypeRecordSize = 7, ObjectBlockRadiusAt = 2, ObjectLightAt = 6, ObjectStackHeightAt = -1,
                                         ObjectHeightOffsetAt = -1, HasWallSets = false, HasSkySets = true },
             // revenloft-re src/engine/view/sprscale.c, vmath.c, sprites.c; checked in dotnet/DreamForge.Tests/StrahdSpriteTests.cs.
-            // Strahd (NPC type 8) is drawn in two layers by his own code and is absent at the start of the game.
+            // Strahd (NPC type 8) is drawn in two layers at his own scale (the draw list's entry) and is absent at the start of the game.
             Sprites = new SpriteLayout { CanvasHeight = 128, PixelTexels = 7f / 8f, FootTexels = 2, TowardsCamera = 1f / 8f,
                                          Views = SpriteViewRule.Original, EmptyViewShowsNothing = true, Animate = true,
-                                         TwoLayerFirst = 0x3C, TwoLayerLast = 0x43, NpcTypesNotDrawn = new[] { 8 }, StillObjectType = 0x54,
+                                         TwoLayerFirst = 0x3C, TwoLayerLast = 0x43, StillObjectType = 0x54,
                                          FloorItemReplaced = 0x54, FloorItemReplacement = 0x58 },
             // SAVE.DAT: revenloft-re include/save_fmt.h, src/res/save_fmt.c (save_fmt_read); the record: include/records.h
             // (struct party_member), src/res/record_fmt.c. x is the column and is stored before y. Checked in

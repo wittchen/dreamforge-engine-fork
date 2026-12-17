@@ -5,6 +5,7 @@ using DreamForge.Core;
 using DreamForge.Data;
 using DreamForge.Formats;
 using DreamForge.Games;
+using DreamForge.Launcher;
 using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
@@ -170,9 +171,13 @@ namespace DreamForge.World
                     figuresVersion = s.FiguresVersion;
                     between?.Reset();
                 }
-                between?.Take(s.PartyX, s.PartyY);
                 if (s.WallsVersion != wallsVersion) { loader.RebuildWalls(); wallsVersion = s.WallsVersion; }
                 if (s.FiguresVersion != figuresVersion) { loader.RebuildSprites(); figuresVersion = s.FiguresVersion; }
+                // the figures and missiles first: they glide on from where they are shown, over the span the camera's
+                // last glide took (SceneInBetween.TakeThings before Take)
+                var things = loader.TakeFigures();
+                between?.TakeThings(things);
+                between?.Take(s.PartyX, s.PartyY);
                 sceneVersion = s.Version;
             }
             if (shownLevel >= 0)
@@ -186,6 +191,7 @@ namespace DreamForge.World
                     yaw = (float)(((yaw - between.YawBehind()) % 360 + 360) % 360);
                 }
                 loader.PlaceParty(x, y, yaw);
+                loader.PlaceFigures(between);
             }
             screens.PaletteSet = g.PaletteSet;
             while (g.Events.TryTake(out var e)) Take(e);
@@ -207,6 +213,9 @@ namespace DreamForge.World
                 case GameEventKind.ItemDropped:
                     Log($"dropped the {ItemName(e.Value)} (item {e.Value})");
                     break;
+                case GameEventKind.Defeat:
+                    Restart();
+                    break;
                 case GameEventKind.Sound:
                     Log($"sound {e.Value} at volume {e.Member}");
                     break;
@@ -222,6 +231,22 @@ namespace DreamForge.World
         /// play screen with the free pointer and no page open, where such a click reaches the portrait, while the game runs
         /// (no menu, no view from above) and no mouse button is held, which the click would break into; false otherwise.
         /// </summary>
+        /// <summary>
+        /// The defeat's end (CombatFlow.Defeat posts it after the last click): the game starts again from its start save,
+        /// as the scene started it, by loading the game's scene anew (GameStart.Begin), so nothing of this run is kept.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's starter clears the party and starts the program again (game_exit(0xc)); here the game's scene loads anew from the start save")]
+        void Restart()
+        {
+            if (restarting) return;
+            restarting = true;
+            runner = null;   // the defeat's sequence stands for good; nothing is pumped until the scene is gone
+            Log("defeated: the game starts again");
+            GameStart.Begin(loader.Game);
+        }
+
+        bool restarting;
+
         [NotOriginal(NotOriginalKind.Addition, "the engine's keys C and 1 to 4 click a portrait; the original opens the inventory only by the click")]
         public bool OpenInventory(int member)
         {

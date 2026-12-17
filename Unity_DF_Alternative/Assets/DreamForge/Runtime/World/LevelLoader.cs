@@ -439,7 +439,9 @@ namespace DreamForge.World
         SimulationHost host;
         /// <summary>The world runs on the simulation: the level, the party and what lies about come from its state.</summary>
         bool Simulated => host != null && host.State != null;
-        // With the simulation: the figures, fixtures and floor items of the state's level, as sprites (FillFromState).
+        // With the simulation: the fixtures and floor items of the state's level, as sprites (FillFromState); the
+        // figures and missiles are cards that follow the state (FigureCards), simNpcs stays empty.
+        readonly FigureCards figures = new FigureCards();
         readonly List<WorldItem> simItems = new List<WorldItem>();
         readonly List<WorldObject> simObjects = new List<WorldObject>();
         readonly List<WorldNpc> simNpcs = new List<WorldNpc>();
@@ -588,7 +590,29 @@ namespace DreamForge.World
             playerCell = WorldToCell(player.transform.position);
         }
 
-        /// <summary>With the simulation: the figures, fixtures and floor items of the state's level, rebuilt as sprites.</summary>
+        /// <summary>
+        /// With the simulation: the figures and missiles of the state's level now as cards (a card for each new one, the
+        /// others hidden); each one's key and place (16.16) for the in-between frames.
+        /// </summary>
+        public IReadOnlyList<(long Key, int X, int Y)> TakeFigures() =>
+            Simulated && root != null ? figures.Take(host.State, root.transform, FigureMeasures(), spriteCache, spriteQuad)
+                                      : Array.Empty<(long, int, int)>();
+
+        /// <summary>With the simulation: puts the figures' and missiles' cards where they stand now (gliding with <paramref name="between"/>).</summary>
+        public void PlaceFigures(SceneInBetween between) => figures.Place(between);
+
+        SpriteMeasures FigureMeasures()
+        {
+            var sl = Sprites;
+            return new SpriteMeasures
+            {
+                CellSize = cellSize, TexelWidth = cellSize / WallFaceTexels, TexelHeight = rowHeight / WallTexels,
+                PixelTexels = sl.PixelTexels, FootTexels = sl.FootTexels, CanvasRows = sl.CanvasHeight,
+                TowardsCamera = sl.TowardsCamera * cellSize,
+            };
+        }
+
+        /// <summary>With the simulation: the fixtures and floor items of the state's level, rebuilt as sprites; the figures' cards stay.</summary>
         public void RebuildSprites()
         {
             if (root == null) return;
@@ -598,8 +622,9 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The state's figures (not those absent), fixtures and floor items as the sprite lists: positions from 16.16,
-        /// facing from bits 3-5 of the state word; each keeps its number in the state's list, a fixture its frame.
+        /// The state's fixtures and floor items as the sprite lists: positions from 16.16, facing from bits 3-5 of the
+        /// state word; each keeps its number in the state's list, a fixture its frame. The figures are cards of their own
+        /// (<see cref="TakeFigures"/>).
         /// </summary>
         void FillFromState()
         {
@@ -614,11 +639,6 @@ namespace DreamForge.World
             {
                 var o = here.Fixtures[i];
                 simObjects.Add(new WorldObject { Type = o.Type, Position = At(o), Facing = (o.StateBits >> 3) & 7, Index = i, Frame = o.Frame });
-            }
-            for (int i = 0; i < here.Monsters.Count; i++)
-            {
-                var m = here.Monsters[i];
-                if (!m.Absent) simNpcs.Add(new WorldNpc { Type = m.Type, Position = At(m), Facing = (m.StateBits >> 3) & 7, Index = i });
             }
         }
 
@@ -650,7 +670,7 @@ namespace DreamForge.World
                 index = i;
                 found = k;
             }
-            foreach (var n in simNpcs) Try(n.Sprite, WorldClicks.SightFigure, n.Index);
+            foreach (var (card, i) in figures.Clickable()) Try(card, WorldClicks.SightFigure, i);   // a moving or gliding figure where it is shown; the two-layer figure's upper layer too
             foreach (var o in simObjects) Try(o.Sprite, WorldClicks.SightFixture, o.Index);
             foreach (var it in simItems) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
             kind = found;
@@ -1072,6 +1092,7 @@ namespace DreamForge.World
             meshes?.Destroy();
             foreach (var m in doorMeshes) if (m != null) Destroy(m);
             doorMeshes.Clear();
+            figures.Forget();   // its cards go with the root
             if (root != null)
             {
                 root.SetActive(false);   // Destroy waits for the end of the frame; hide its renderers and colliders now
@@ -1461,6 +1482,7 @@ namespace DreamForge.World
             if (OriginalSprites)
             {
                 BuildSpritesOriginal(missing);
+                if (Simulated) TakeFigures();
                 return;
             }
             if (itemTypes != null)

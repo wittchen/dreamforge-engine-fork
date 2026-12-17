@@ -129,7 +129,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// RES3 entry of a standing NPC (state 0) in animation frame <paramref name="frame"/>, picture
         /// <paramref name="offset"/>: the type's sequence picks the picture row when it has one. Not for the type the
-        /// original draws with its own layout (Strahd, see SpriteLayout.NpcTypesNotDrawn).
+        /// original draws in two layers (Strahd: DrawList.FigureImage).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters")]
         public static int NpcPicture(NpcType type, int npcBase, int frame, int offset)
