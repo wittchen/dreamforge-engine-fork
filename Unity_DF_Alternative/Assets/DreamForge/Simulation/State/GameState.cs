@@ -136,6 +136,14 @@ namespace DreamForge.Simulation
         public ClickTables Clicks = new ClickTables();
         /// <summary>The first sound of the world's sounds (INIT entry 11, gd->snd_base_world).</summary>
         public int WorldSoundBase;
+        /// <summary>The first sound of the screens', the figures' and combat's sounds (INIT entries 9, 10, 12: gd->snd_base_ui, _monster, _combat); -1 none.</summary>
+        public int UiSoundBase = -1, MonsterSoundBase = -1, CombatSoundBase = -1;
+        /// <summary>The first picture of the missiles (INIT entry 6, view_sprite_base[3]); -1 none.</summary>
+        public int MissileShapeBase = -1;
+        /// <summary>The missile types (INIT, after the fixture types): shape base, block radius, views, frames, light.</summary>
+        public ObjectType[] MissileTypes = Array.Empty<ObjectType>();
+        /// <summary>The combat rules' tables and texts (g_combat_tables); the game fills them.</summary>
+        public CombatTables Combat = new CombatTables();
         /// <summary>Count the changes the presentation redraws: walls (switch positions, wall types), and figures, fixtures and floor items.</summary>
         public int WallsChanged, FiguresChanged;
 
@@ -250,6 +258,7 @@ namespace DreamForge.Simulation
             DetectEnemies = save.DetectEnemies;
             SeeIllusions = save.SeeIllusions;
             DetectMagic = save.DetectMagic;
+            Clock.RebaseBootTicks(save.Ticks);
             Clock.Ticks = save.Ticks;
             Clock.TimeOfDay = save.TimeOfDay;
             SetHeldItem(save.HeldItem, save.HeldFlag);

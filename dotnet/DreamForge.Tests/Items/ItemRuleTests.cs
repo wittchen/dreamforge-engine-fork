@@ -315,8 +315,9 @@ namespace DreamForge.Tests.Items
             c.Items[PartyInventory.SlotGloves] = -1;
             PartyInventory.GloveItemEffects(g, 0, 0x54, -1);
             Assert.That(c.Ability[0], Is.EqualTo(19), "the gloves off");
-            c.Ability[0] = 0;
-            Assert.That((PartyInventory.AddStrength(g, 0, -1), c.Ability[0]), Is.EqualTo((-1, 255)), "B1104, kept: an unsigned byte");
+            c.Ability[0] = 3;
+            Assert.That((PartyInventory.AddStrength(g, 0, -5), c.Ability[0]), Is.EqualTo((-2, 1)), "B1104 fixed: a loss stops at 1");
+            Assert.That((PartyInventory.AddStrength(g, 0, -1), c.Ability[0]), Is.EqualTo((0, 1)), "B1104 fixed: not below 1");
 
             g.ItemCharges[3] = 1;
             Assert.That((ItemRules.ChargeLeft(g, 0x4D), ItemRules.SpendCharge(g, 0x4D), ItemRules.ChargeLeft(g, 0x4D)), Is.EqualTo((true, true, false)));

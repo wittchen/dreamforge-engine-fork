@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's Possession's own rules where the ported mechanics ask the game (IStoryHooks): the quest flags of entering
 // a level, the fixtures that move the party, which figure types are hostile; the figures' presence, arriving and
-// leaving (StrahdWorld), the story events and films (StrahdStory) and the mirrors (StrahdMirrors).
+// leaving (StrahdWorld), the story events and films (StrahdStory), the mirrors (StrahdMirrors) and combat (StrahdCombat).
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -135,5 +135,24 @@ namespace DreamForge.Games
         {
             if (type == PuzzleMarker) yield return Request.Call(StrahdStoryItems.CheckSeedPuzzle(g));
         }
+
+        // Combat: StrahdCombat.
+        public bool SpecialStrike(PlacedObject monster, out MonsterStrike strike, out int angle) => StrahdCombat.SpecialStrike(monster, out strike, out angle);
+
+        public bool SparedSpecialAttacks(int member) => StrahdCombat.Spared(g, member);
+
+        public bool DrainsStrengthNow(PlacedObject monster) => StrahdCombat.DrainsStrengthNow(monster);
+
+        public bool ResistsParalysis(PlacedObject monster, int member) => StrahdCombat.ResistsParalysis(g, monster, member);
+
+        public int HitPointsAfter(PlacedObject monster, int damage) => StrahdCombat.HitPointsAfter(monster, damage);
+
+        public MonsterDamage MonsterDied(PlacedObject monster) => StrahdCombat.Died(g, monster);
+
+        public int SpellItemDamage(int member, int item, PlacedObject monster, out int sound) => StrahdCombat.SpellItemDamage(g, member, item, monster, out sound);
+
+        public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => StrahdCombat.WeaponHit(g, weapon, monster, roll, ref damage);
+
+        public void MemberDied(int member) => StrahdCombat.MemberDied(g, member);
     }
 }

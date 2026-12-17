@@ -101,5 +101,51 @@ namespace DreamForge.Simulation
         /// puzzle at the end of floor_item_drop, src/game/world/interact.c:609).
         /// </summary>
         IEnumerable<Request> ItemDropped(int type);
+
+        // Combat: the game's rules for its own figure types and people (revenloft-re src/game/combat/combrule.c, damage.c).
+        // None of them shows a picture or waits.
+
+        /// <summary>
+        /// A figure's attack that is not a blow (the first tests of combat_monster_strike, combrule.c:85-90): true with
+        /// <paramref name="strike"/> <see cref="MonsterStrike.Slay"/> (a gaze) or <see cref="MonsterStrike.Shoot"/> and the
+        /// missile's <paramref name="angle"/>; false for a blow.
+        /// </summary>
+        bool SpecialStrike(PlacedObject monster, out MonsterStrike strike, out int angle);
+
+        /// <summary>
+        /// Member <paramref name="member"/> takes no special attacks (level and strength drain, paralysis, poison, disease)
+        /// and a blow never brings it to 10 hit points or below (party_find_npc("VLADISLAV") == target, combrule.c:114).
+        /// </summary>
+        bool SparedSpecialAttacks(int member);
+
+        /// <summary>The strength drain of a figure whose type drains strength works now (combat_monster_afflict, combrule.c:155-158).</summary>
+        bool DrainsStrengthNow(PlacedObject monster);
+
+        /// <summary>Member <paramref name="member"/> is not paralysed by the figure, before any saving throw (combrule.c:159-161: the race, an item in hand, a ring).</summary>
+        bool ResistsParalysis(PlacedObject monster, int member);
+
+        /// <summary>The figure's hit points after <paramref name="damage"/> (combat_monster_take_damage, combrule.c:202-207); the general rule is fewer by the damage.</summary>
+        int HitPointsAfter(PlacedObject monster, int damage);
+
+        /// <summary>
+        /// What the death of figure <paramref name="monster"/> does, its hit points at 0 or below (the switch of
+        /// combat_monster_take_damage, combrule.c:210-239): the game's quest flags, drops, story events and walls.
+        /// </summary>
+        MonsterDamage MonsterDied(PlacedObject monster);
+
+        /// <summary>
+        /// The damage of hand item <paramref name="item"/>, a spell in hand, on <paramref name="monster"/> and its
+        /// <paramref name="sound"/> from the combat sounds, -1 none (spell_item_damage, combrule.c:267-287).
+        /// </summary>
+        int SpellItemDamage(int member, int item, PlacedObject monster, out int sound);
+
+        /// <summary>
+        /// A weapon's own rule on a hit (party_attack_resolve, combrule.c:322-333): true when it set
+        /// <paramref name="damage"/> itself; false when the figure's immunities apply. <paramref name="roll"/> is the d20 shown.
+        /// </summary>
+        bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage);
+
+        /// <summary>Member <paramref name="member"/> has died of its wounds (combat_member_died, damage.c:47-57: the game's story of a death).</summary>
+        void MemberDied(int member);
     }
 }

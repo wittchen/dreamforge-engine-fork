@@ -22,6 +22,12 @@ namespace DreamForge.Games
         public Func<int, bool> IsHostileType;
         /// <summary>The INIT entry the world's sounds count from (gd->snd_base_world).</summary>
         public int WorldSoundEntry;
+        /// <summary>The INIT entries the sounds of the screens, of the figures and of combat count from (gd->snd_base_ui, _monster, _combat); -1 none.</summary>
+        public int UiSoundEntry = -1, MonsterSoundEntry = -1, CombatSoundEntry = -1;
+        /// <summary>The INIT entry the missiles' pictures count from (view_sprite_base[3]); -1 none.</summary>
+        public int MissileShapeEntry = -1;
+        /// <summary>The combat rules' tables and texts of the program; null: none.</summary>
+        public CombatTables Combat;
         /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
         public int HudEntry, PortraitEntry, ViewPictureEntry;
         /// <summary>The item rules' tables of the program (container types, charges, the rules' lists); null: none.</summary>
@@ -52,6 +58,12 @@ namespace DreamForge.Games
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
                 OpensDoors = (npcs[i].MoveBits & 0x40) != 0, Ghost = (npcs[i].MoveBits & 0x80) != 0, Hostile = w.IsHostileType(i),
                 Wait = npcs[i].Wait, Frames = npcs[i].Frames,
+                Name = npcs[i].Name, ImageBase = npcs[i].ShapeBase, Views = npcs[i].Views, Sequence = npcs[i].Sequence,
+                AttackPictures = npcs[i].AttackPictures, Light = npcs[i].Light, Flee = npcs[i].Flee,
+                AttackCount = npcs[i].AttackCount, AttackSides = npcs[i].AttackSides, AttackAdd = npcs[i].AttackAdd,
+                ArmourClass = npcs[i].ArmourClass, ToHit = npcs[i].ToHit, Xp = npcs[i].Xp, Shade = npcs[i].Shade,
+                Steps = (int[])npcs[i].Steps.Clone(), Immunity = npcs[i].Immunity, AttackBits = npcs[i].AttackBits, KindFlags = npcs[i].KindFlags,
+                Growl = npcs[i].Growl, AttackSound = npcs[i].AttackSound, HurtSound = npcs[i].HurtSound, DeathSound = npcs[i].DeathSound,
             }).ToArray();
             var init = read("INIT");
             var types = GameInit.Parse(init, profile.Init);
@@ -60,6 +72,13 @@ namespace DreamForge.Games
             g.SkyObjects = types.SkySets.Select(s => (SkyObject[])s.Objects.Clone()).ToArray();
             g.ViewLayout = profile.View;
             g.WorldSoundBase = Decals.TextureBase(init, w.WorldSoundEntry);      // res_init_read_entry
+            g.UiSoundBase = Decals.TextureBase(init, w.UiSoundEntry);
+            g.MonsterSoundBase = Decals.TextureBase(init, w.MonsterSoundEntry);
+            g.CombatSoundBase = Decals.TextureBase(init, w.CombatSoundEntry);
+            g.MissileShapeBase = Decals.TextureBase(init, w.MissileShapeEntry);
+            g.MissileTypes = types.MissileTypes;
+            g.Combat = w.Combat ?? new CombatTables();
+            g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
             g.View = ViewTables.Parse(read("SINTAB"));
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
             g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };

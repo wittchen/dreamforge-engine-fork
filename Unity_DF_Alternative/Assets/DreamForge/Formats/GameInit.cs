@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// INIT: docs/formats/types.md. Only the fields the level renderer needs are read here. Where they sit differs between
+// INIT: docs/formats/types.md. The fields the level renderer, the draw list and the missiles need are read here. Where they sit differs between
 // the games; the game hands the reader a GameInitLayout (default: M).
 using System;
 using System.Collections.Generic;
@@ -55,6 +55,8 @@ namespace DreamForge.Formats
         public int ObjectShapeBase { get; private set; }
         /// <summary>Object types (they have no names): shape base, views, frames, and the game's other fields.</summary>
         public ObjectType[] ObjectTypes { get; private set; } = Array.Empty<ObjectType>();
+        /// <summary>The missile types (S), records like the object types' (shape base, block radius, views, frames, light); empty where the layout has none.</summary>
+        public ObjectType[] MissileTypes { get; private set; } = Array.Empty<ObjectType>();
         /// <summary>The sky sets (S), indexed by the level header's sky byte; empty where the layout has none.</summary>
         public SkySet[] SkySets { get; private set; } = Array.Empty<SkySet>();
         /// <summary>15 values: the starts of wall sets 0-13, then the end of the last set. Empty where INIT has none (S).</summary>
@@ -100,7 +102,7 @@ namespace DreamForge.Formats
                     }
                 }
             }
-            if (l.HasSkySets) g.SkySets = ReadSkySets(d, l, g.Warnings);
+            if (l.HasSkySets) g.SkySets = ReadSkySets(d, l, g);
             if (!l.HasWallSets) return g;
             g.TileStart = U16(d, TileStartOffset);
             g.WallSetTable = new int[WallSetTableLength];
@@ -125,17 +127,27 @@ namespace DreamForge.Formats
         }
 
         /// <summary>
-        /// Past the object types: the missile types (u16 count, 7-byte records), then a u16 set count and per set a u16
-        /// tile base (RES8), a u16 object count and that many 8-byte objects (s16 picture, angle, width, row).
+        /// Past the object types: the missile types (u16 count, 7-byte records laid out as the object types': shape base
+        /// +0, block radius +2, views +4, frames +5, light +6), then a u16 set count and per set a u16 tile base (RES8), a
+        /// u16 object count and that many 8-byte objects (s16 picture, angle, width, row). Fills <see cref="MissileTypes"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/res/gamedata.c", "res_load_missile_types, res_load_sky_sets")]
-        static SkySet[] ReadSkySets(byte[] d, GameInitLayout l, List<string> warnings)
+        static SkySet[] ReadSkySets(byte[] d, GameInitLayout l, GameInit g)
         {
+            var warnings = g.Warnings;
             int at = l.ObjectTypeCountAt;
             if (at + 2 > d.Length) return Array.Empty<SkySet>();
             at += 2 + U16(d, at) * l.ObjectTypeRecordSize;
             if (at + 2 > d.Length) { warnings.Add("INIT ends before the missile types"); return Array.Empty<SkySet>(); }
-            at += 2 + U16(d, at) * MissileTypeRecordSize;
+            int missiles = U16(d, at);
+            if (at + 2 + missiles * MissileTypeRecordSize > d.Length) { warnings.Add($"{missiles} missile types don't fit in INIT"); return Array.Empty<SkySet>(); }
+            g.MissileTypes = new ObjectType[missiles];
+            for (int i = 0; i < missiles; i++)
+            {
+                int o = at + 2 + i * MissileTypeRecordSize;
+                g.MissileTypes[i] = new ObjectType { Index = i, ShapeBase = U16(d, o), BlockRadius = U16(d, o + 2), Views = d[o + 4], Frames = d[o + 5], Light = d[o + 6] };
+            }
+            at += 2 + missiles * MissileTypeRecordSize;
             if (at + 2 > d.Length) { warnings.Add("INIT ends before the sky sets"); return Array.Empty<SkySet>(); }
             int sets = (short)U16(d, at);
             at += 2;

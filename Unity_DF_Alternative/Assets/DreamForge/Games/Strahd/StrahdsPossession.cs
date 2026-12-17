@@ -263,7 +263,10 @@ namespace DreamForge.Games
             // NPCS.DAT: 0x45-byte records (revenloft-re include/records.h, struct monster_type).
             NpcTypes = new NpcTypeLayout { RecordSize = 0x45, ShapeBaseAt = 0x14, HeightAt = -1, RadiusAt = 0x16, ViewsAt = 0x18,
                                            FramesAt = 0x19, WaitAt = 0x25, SequenceAt = 0x29, FlagsAt = 0x35,
-                                           HitDiceAt = 0x1D, MoveBitsAt = 0x39 },
+                                           HitDiceAt = 0x1D, MoveBitsAt = 0x39,
+                                           AttackPicturesAt = 0x1A, LightAt = 0x1B, FleeAt = 0x1C, AttackDiceAt = 0x1E,
+                                           ArmourClassAt = 0x21, ToHitAt = 0x22, XpAt = 0x23, ShadeAt = 0x27, StepsAt = 0x29,
+                                           ImmunityAt = 0x31, AttackBitsAt = 0x39, KindFlagsAt = 0x3A, GrowlAt = 0x3D, SoundsAt = 0x3F },
             // INIT entries 3-5 and the fixture table after the 18 entries (revenloft-re src/res/gamedata.c).
             Init = new GameInitLayout { NpcShapeBaseAt = 0x06, ObjectShapeBaseAt = 0x08, ItemShapeBaseAt = 0x0A, ObjectTypeCountAt = 0x24,
                                         ObjectTypeRecordSize = 7, ObjectBlockRadiusAt = 2, ObjectLightAt = 6, ObjectStackHeightAt = -1,
@@ -316,9 +319,11 @@ namespace DreamForge.Games
             Clicks = StrahdClicks,
             // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
             // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from
-            // entry 2, the pictures over the view from entry 14 (revenloft-re src/res/gamedata.c, res_load_game_data).
+            // entry 2, the pictures over the view from entry 14, the screens', figures' and combat sounds from entries 9, 10
+            // and 12, the missiles' pictures from entry 6 (revenloft-re src/res/gamedata.c, res_load_game_data).
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
+                                     UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
                                      Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
         };
 
