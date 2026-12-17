@@ -620,11 +620,12 @@ namespace DreamForge.World
 
         /// <summary>
         /// With the simulation: the figures and missiles of the state's level now as cards (a card for each new one, the
-        /// others hidden); each one's key and place (16.16) for the in-between frames.
+        /// others hidden); each one's key, place (16.16) and the scenes its glide there takes for the in-between frames
+        /// (a figure's until its next step, <see cref="SceneInBetween.ScenesToStep(GameState, PlacedObject)"/>).
         /// </summary>
-        public IReadOnlyList<(long Key, int X, int Y)> TakeFigures() =>
+        public IReadOnlyList<(long Key, int X, int Y, int Scenes)> TakeFigures() =>
             Simulated && root != null ? figures.Take(host.State, root.transform, FigureMeasures(), spriteCache, spriteQuad)
-                                      : Array.Empty<(long, int, int)>();
+                                      : Array.Empty<(long, int, int, int)>();
 
         /// <summary>With the simulation: puts the figures' and missiles' cards where they stand now (gliding with <paramref name="between"/>).</summary>
         public void PlaceFigures(SceneInBetween between) => figures.Place(between);

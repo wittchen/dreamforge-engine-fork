@@ -64,7 +64,7 @@ namespace DreamForge.World
         Mesh quad;
         readonly Dictionary<long, Thing> things = new Dictionary<long, Thing>();
         readonly Dictionary<PlacedObject, long> missileKeys = new Dictionary<PlacedObject, long>();
-        readonly List<(long Key, int X, int Y)> taken = new List<(long, int, int)>();
+        readonly List<(long Key, int X, int Y, int Scenes)> taken = new List<(long, int, int, int)>();
         readonly HashSet<long> present = new HashSet<long>();
         readonly HashSet<PlacedObject> stillFlying = new HashSet<PlacedObject>();
         readonly List<PlacedObject> landed = new List<PlacedObject>();
@@ -89,9 +89,10 @@ namespace DreamForge.World
         /// <summary>
         /// A new scene of <paramref name="state"/>: a card for each present figure and each missile under
         /// <paramref name="root"/>, the others hidden, their pictures from <paramref name="sprites"/> on
-        /// <paramref name="spriteQuad"/>. Returns each one's key and place (16.16) for the in-between frames.
+        /// <paramref name="spriteQuad"/>. Returns each one's key, place (16.16) and the scenes its glide there takes for the
+        /// in-between frames: a figure's until its next step (<see cref="SceneInBetween.ScenesToStep(GameState, PlacedObject)"/>), a missile's 1.
         /// </summary>
-        public IReadOnlyList<(long Key, int X, int Y)> Take(GameState state, Transform root, SpriteMeasures measures,
+        public IReadOnlyList<(long Key, int X, int Y, int Scenes)> Take(GameState state, Transform root, SpriteMeasures measures,
                                                             LevelTextureCache sprites, Mesh spriteQuad)
         {
             taken.Clear();
@@ -110,7 +111,7 @@ namespace DreamForge.World
             present.Clear();
             var monsters = state.Here.Monsters;
             for (int i = 0; i < monsters.Count; i++)
-                if (!monsters[i].Absent) Add(i, SpriteKind.Monster, i, monsters[i], 3);
+                if (!monsters[i].Absent) Add(i, SpriteKind.Monster, i, monsters[i], 3, SceneInBetween.ScenesToStep(state, monsters[i]));
             int missiles = System.Math.Min(state.MissileCount, state.Missiles.Count);
             stillFlying.Clear();
             for (int i = 0; i < missiles; i++)
@@ -118,7 +119,7 @@ namespace DreamForge.World
                 var o = state.Missiles[i];
                 stillFlying.Add(o);
                 if (!missileKeys.TryGetValue(o, out long key)) missileKeys[o] = key = (1L << 32) + nextMissile++;
-                Add(key, SpriteKind.Missile, i, o, 1);
+                Add(key, SpriteKind.Missile, i, o, 1, 1);
             }
             landed.Clear();
             foreach (var o in missileKeys.Keys) if (!stillFlying.Contains(o)) landed.Add(o);
@@ -139,7 +140,7 @@ namespace DreamForge.World
             return taken;
         }
 
-        void Add(long key, SpriteKind kind, int index, PlacedObject o, int layers)
+        void Add(long key, SpriteKind kind, int index, PlacedObject o, int layers, int scenes)
         {
             if (!things.TryGetValue(key, out var t))
             {
@@ -159,7 +160,7 @@ namespace DreamForge.World
             t.Index = index;
             t.Target = new Vector2(o.Col / 65536f, o.Row / 65536f);
             present.Add(key);
-            taken.Add((key, o.Col, o.Row));
+            taken.Add((key, o.Col, o.Row, scenes));
         }
 
         /// <summary>Puts every present card where its thing stands now: gliding with <paramref name="between"/>, else at the scene's place.</summary>

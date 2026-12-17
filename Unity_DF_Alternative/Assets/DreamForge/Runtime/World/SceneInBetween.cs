@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Simulation;
 
 namespace DreamForge.World
 {
@@ -17,7 +18,9 @@ namespace DreamForge.World
     /// every frame. The facing glides the same way (<see cref="Turned"/>, <see cref="YawBehind()"/>), the shorter way round,
     /// but only the part the game turned: mouse look's turn shows at once. A turn sharper than <see cref="SharpestTurn"/>
     /// in one scene (a turn about, a turning field, a quarter turn in step movement) is shown at once. The figures and
-    /// missiles glide the same way between the same two scenes (<see cref="TakeThings"/>, <see cref="ThingAt"/>): one new
+    /// missiles glide on the same clock (<see cref="TakeThings"/>, <see cref="ThingAt"/>): a missile over the span the
+    /// scene before took, a figure over as many such spans as scenes pass until its next step (<see cref="ScenesToStep(int, int, int)"/>),
+    /// so it walks without standing between its steps; a later scene with the same place lets the glide run on. One new
     /// in the scene, back from being gone, or moved farther than <see cref="FarthestMove"/> stands at once.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "in-between frames: the original shows the party's place and facing only at its scenes")]
@@ -105,40 +108,72 @@ namespace DreamForge.World
             things.Clear();
         }
 
-        // The figures' and missiles' glides by their caller's key: from where it was shown when the scene came, to the scene's place.
-        readonly Dictionary<long, (double FromX, double FromY, int ToX, int ToY)> things = new Dictionary<long, (double, double, int, int)>();
+        /// <summary>
+        /// The scenes until figure <paramref name="figure"/> of <paramref name="g"/> acts again, the scene just drawn not
+        /// counted: its timer and the figures' pace (<see cref="ScenesToStep(int, int, int)"/>). At least 1.
+        /// </summary>
+        public static int ScenesToStep(GameState g, PlacedObject figure) => ScenesToStep(figure.Timer, g.FigurePace, g.FigurePaceRest);
+
+        /// <summary>
+        /// The scenes (world steps) until a figure with <paramref name="timer"/> acts again, the scene just drawn not
+        /// counted: it acts on its (<paramref name="timer"/> + 1)th figure step, and the figures step in a world step
+        /// whenever the pace's rest (<paramref name="paceRest"/>, after this scene) has grown by <paramref name="pace"/>
+        /// per world step to 100 (WorldStep.FiguresTakeTurn); a pace outside 1 to 99 is the original's, a figure step in every
+        /// world step and no rest counted. At least 1.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "in-between frames: a figure glides over the scenes until its next step, the original shows it only at its scenes")]
+        public static int ScenesToStep(int timer, int pace, int paceRest)
+        {
+            if (pace <= 0 || pace >= 100) return (int)Math.Max(1L, Math.Max(0L, timer) + 1);
+            long owed = (Math.Max(0L, timer) + 1) * 100 - paceRest;
+            return (int)Math.Max(1, (owed + pace - 1) / pace);
+        }
+
+        // The figures' and missiles' glides by their caller's key: from where it was shown when its place changed, to its
+        // place, from Start over Span seconds.
+        readonly Dictionary<long, (double FromX, double FromY, int ToX, int ToY, double Start, double Span)> things =
+            new Dictionary<long, (double, double, int, int, double, double)>();
         readonly HashSet<long> seen = new HashSet<long>();
 
         /// <summary>
-        /// The figures and missiles of a new scene, each by a key the caller keeps for it (its kind and number) and its
-        /// place (16.16), on the clock's last whole tick. Call it before <see cref="Take(int, int)"/> for the same scene:
-        /// each glides on from where it is shown now. A key not in <paramref name="now"/> is forgotten.
+        /// The figures and missiles of a new scene, each by a key the caller keeps for it (its kind and number), its place
+        /// (16.16) and the scenes its glide there takes (<see cref="ScenesToStep(int, int, int)"/> for a figure, 1 for a
+        /// missile), on the clock's last whole tick. Call it before <see cref="Take(int, int)"/> for the same scene: one
+        /// whose place changed glides on from where it is shown now, over that many spans of the scene before; one whose
+        /// place stayed glides on as it did. A key not in <paramref name="now"/> is forgotten.
         /// </summary>
-        public void TakeThings(IReadOnlyList<(long Key, int X, int Y)> now) => TakeThings(now, ticks / TicksPerSecond);
+        public void TakeThings(IReadOnlyList<(long Key, int X, int Y, int Scenes)> now) => TakeThings(now, ticks / TicksPerSecond);
 
-        /// <summary><see cref="TakeThings(IReadOnlyList{ValueTuple{long, int, int}})"/> at <paramref name="time"/> seconds.</summary>
-        public void TakeThings(IReadOnlyList<(long Key, int X, int Y)> now, double time)
+        /// <summary><see cref="TakeThings(IReadOnlyList{ValueTuple{long, int, int, int}})"/> at <paramref name="time"/> seconds.</summary>
+        public void TakeThings(IReadOnlyList<(long Key, int X, int Y, int Scenes)> now, double time)
         {
-            double t = Glided(time);
+            // the span of the scene before, as the camera takes it (Take): none for a first scene or after a long gap
+            double scene = any && time - takenAt <= LongestGap ? time - takenAt : 0;
             seen.Clear();
-            foreach (var (key, x, y) in now)
+            foreach (var (key, x, y, scenes) in now)
             {
                 seen.Add(key);
-                double fx = x, fy = y;
                 if (things.TryGetValue(key, out var was))
                 {
-                    double atX = was.FromX + (was.ToX - was.FromX) * t, atY = was.FromY + (was.ToY - was.FromY) * t;
+                    if (was.ToX == x && was.ToY == y) continue;   // the same place: the glide runs on
+                    var (atX, atY) = Along(was, time);
                     if (Math.Abs(x - atX) <= FarthestMove && Math.Abs(y - atY) <= FarthestMove)
                     {
-                        fx = atX;
-                        fy = atY;
+                        things[key] = (atX, atY, x, y, time, scene * Math.Max(1, scenes));
+                        continue;
                     }
                 }
-                things[key] = (fx, fy, x, y);
+                things[key] = (x, y, x, y, time, 0);
             }
             if (things.Count != seen.Count)
                 foreach (var key in new List<long>(things.Keys))
                     if (!seen.Contains(key)) things.Remove(key);
+        }
+
+        static (double X, double Y) Along((double FromX, double FromY, int ToX, int ToY, double Start, double Span) g, double time)
+        {
+            double t = g.Span <= 0 ? 1 : Math.Min(1, Math.Max(0, (time - g.Start) / g.Span));
+            return (g.FromX + (g.ToX - g.FromX) * t, g.FromY + (g.ToY - g.FromY) * t);
         }
 
         /// <summary>Where the thing with <paramref name="key"/> stands now on the simulation's clock (16.16); false for a key the last scene did not hold.</summary>
@@ -149,9 +184,7 @@ namespace DreamForge.World
         {
             x = y = 0;
             if (!things.TryGetValue(key, out var g)) return false;
-            double t = Glided(time);
-            x = g.FromX + (g.ToX - g.FromX) * t;
-            y = g.FromY + (g.ToY - g.FromY) * t;
+            (x, y) = Along(g, time);
             return true;
         }
 

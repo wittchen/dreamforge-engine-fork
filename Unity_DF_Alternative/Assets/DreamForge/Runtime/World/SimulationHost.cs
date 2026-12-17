@@ -173,8 +173,8 @@ namespace DreamForge.World
                 }
                 if (s.WallsVersion != wallsVersion) { loader.RebuildWalls(); wallsVersion = s.WallsVersion; }
                 if (s.FiguresVersion != figuresVersion) { loader.RebuildSprites(); figuresVersion = s.FiguresVersion; }
-                // the figures and missiles first: they glide on from where they are shown, over the span the camera's
-                // last glide took (SceneInBetween.TakeThings before Take)
+                // the figures and missiles first: they glide on from where they are shown, over the span the scene before
+                // took, a figure over as many as pass until its next step (SceneInBetween.TakeThings before Take)
                 var things = loader.TakeFigures();
                 between?.TakeThings(things);
                 between?.Take(s.PartyX, s.PartyY);
