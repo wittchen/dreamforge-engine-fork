@@ -258,12 +258,12 @@ namespace DreamForge.Games
             SteppingOff = "Stepping Mode Off",
         };
 
-        /// <summary>The figures take their turn in every second world step (WorldRules.FigurePace, GameState.FigurePace).</summary>
-        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace")]
-        public const int FigurePace = 50;
-        /// <summary>A hand's busy time lasts twice the original's (WorldRules.HandPace, GameState.HandPace).</summary>
-        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace")]
-        public const int HandPace = 50;
+        /// <summary>The figures take their turn in three of four world steps (WorldRules.FigurePace, GameState.FigurePace).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt'")]
+        public const int FigurePace = 75;
+        /// <summary>A hand's busy time lasts a third longer than the original's (WorldRules.HandPace, GameState.HandPace).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt'")]
+        public const int HandPace = 75;
 
         public static readonly GameProfile Profile = new GameProfile
         {

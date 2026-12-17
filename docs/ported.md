@@ -709,8 +709,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdStory.SceneEffect` | Placeholder | scenes 2 to 7 wait for the music to fade and stop it (snd_music_wait_fade, snd_music_stop): comes with the sound |
 | `DreamForge.Games.StrahdStory.StrahdReturns` | Placeholder | the conversation is a placard (and an event for the log) |
 | `DreamForge.Games.StrahdWorld.PossessedSpeaks` | Placeholder | the voice (0x32 + the same number) comes with the sound |
-| `DreamForge.Games.StrahdsPossession.FigurePace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace |
-| `DreamForge.Games.StrahdsPossession.HandPace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace |
+| `DreamForge.Games.StrahdsPossession.FigurePace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt' |
+| `DreamForge.Games.StrahdsPossession.HandPace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt' |
 | `DreamForge.Games.WorldRules.FigurePace` | Addition | the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 | `DreamForge.Games.WorldRules.HandPace` | Addition | the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 
