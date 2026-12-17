@@ -76,6 +76,18 @@ namespace DreamForge.Simulation
         public int[] BareHandMask = { 0, 0 };
         /// <summary>Positions relative to (column, <see cref="Top"/>).</summary>
         public (int X, int Y) EmptyAt = (2, 0), BackgroundAt = (1, 35), PortraitAt = (4, 37), CasterAt = (21, 0);
+        /// <summary>The portrait's size, for its frames and the hurt picture's damage.</summary>
+        public int PortraitWidth, PortraitHeight;
+        /// <summary>
+        /// The frame's colour around the portrait while an effect lasts, and inside it (one pixel in) while a status bit of
+        /// <see cref="ConditionBits"/> is set; -1 = no frame.
+        /// </summary>
+        public int EffectsFrameColour = -1, ConditionFrameColour = -1, ConditionBits;
+        /// <summary>
+        /// RES0 entry of the picture over the portrait of a member who has just been hurt (-1: none), and the row of the
+        /// damage under the portrait's top, centred over its width in font <see cref="DamageFont"/>.
+        /// </summary>
+        public int HurtEntry = -1, HurtTextY;
         /// <summary>The health bar: top left, width and full height in rows.</summary>
         public (int X, int Y) BarAt = (48, 37);
         public int BarWidth = 4, BarHeight = 80;
@@ -94,6 +106,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The hand button's tints, 256 colours per state (g_status_tint_0_2 and the tables after it): 0 busy, unable to
         /// act or unusable, 1 a member who cannot use a hand, 2 ready, 5 a magic item while detect magic lasts. Empty = none.
+        /// The portrait takes the same tables by the member's status (<see cref="InventoryScreen.StatusTint"/>).
         /// </summary>
         public byte[] HandTints = System.Array.Empty<byte>();
         /// <summary>The frame's colour around the active hand.</summary>

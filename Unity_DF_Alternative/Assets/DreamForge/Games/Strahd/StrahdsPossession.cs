@@ -159,6 +159,11 @@ namespace DreamForge.Games
                 BareHandMask = new[] { 0x88000, 0x80100 },
                 // hud_draw_hand_button: the tints, the frame around the active hand, HUD base + 0x5C over a hand that has just hit, the damage in font 0
                 HandTints = HandTints, ActiveHandColour = 0x43, ReadyEntry = 107, ReadyTextY = 12, DamageFont = 0,
+                // hud_draw_party_panels: the portrait 48 x 80 with a frame in 0x43 while an effect lasts and one inside it
+                // in 0x53 for status 0x1E00 (include/codes.h: held, diseased, poisoned, paralysed); HUD base + 0x5B
+                // over a member who has just been hurt, the damage 36 rows down
+                PortraitWidth = 48, PortraitHeight = 80,
+                EffectsFrameColour = 0x43, ConditionFrameColour = 0x53, ConditionBits = 0x1E00, HurtEntry = 106, HurtTextY = 36,
             },
             CursorEntry = 62,
             // HUD base + 0x2C: a 232 x 14 band, 192 columns = 360 degrees (src/engine/gfx/misc.c view_draw_compass,
