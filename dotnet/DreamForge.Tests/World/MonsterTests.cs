@@ -205,17 +205,25 @@ namespace DreamForge.Tests.World
             }
         }
 
-        [TestCase(0x18, 6, 0x19, 409)]
-        [TestCase(0x18, 7, 0x18, 0)]
-        [TestCase(0x18, 8, 0x19, 537)]
-        [TestCase(0x17, 7, 0x18, 472)]
-        public void TheWalkerStepsAlongItsRowUntilTheEndCellWithoutTheMap(int col, int row, int colAfter, int cellAfter)
+        // mon1.txt's walker lines (starting at fraction 0x1234), with the walker's step of 17.12.2026 (Monsters.Move): its
+        // type's step of frame 1 (0x5000 here) and frame 2, where the original stepped a whole cell (columns 0x19, 0x18,
+        // 0x19, 0x18 after, cells 409, 0, 537, 472) and kept frame 1; on the end cell's row it goes no further than that
+        // cell's middle and stays there. Off its row it walks on as in the original.
+        [TestCase(0x18, 6, 0x1234, 0x18 << 16 | 0x6234, 408, 2)]
+        [TestCase(0x18, 7, 0x1234, 0x18 << 16 | 0x6234, 472, 2)]
+        [TestCase(0x18, 8, 0x1234, 0x18 << 16 | 0x6234, 536, 2)]
+        [TestCase(0x17, 7, 0x1234, 0x17 << 16 | 0x6234, 471, 2)]
+        [TestCase(0x18, 7, 0x7000, 0x18 << 16 | 0x8000, 472, 2)]
+        [TestCase(0x18, 7, 0x8000, 0x18 << 16 | 0x8000, 0, 1)]
+        [TestCase(0x18, 7, 0x9234, 0x18 << 16 | 0x9234, 0, 1)]
+        public void TheWalkerStepsAlongItsRowUntilTheEndCellWithoutTheMap(int col, int row, int fraction, int colAfter, int cellAfter, int frameAfter)
         {
             var g = World(64, 48);
-            var m = new PlacedObject { Col = col << 16 | 0x1234, Row = row << 16 | 0x4321, Type = 9, Flags = PlacedObject.ErraticBit, Hp = 2, StateBits = 1 << 6 };
+            g.MonsterTypes[9].Steps = new[] { 0x1000, 0x5000, 0x9000, 0xD000 };
+            var m = new PlacedObject { Col = col << 16 | fraction, Row = row << 16 | 0x4321, Type = 9, Flags = PlacedObject.ErraticBit, Hp = 2, StateBits = 1 << 6 };
             g.Here.Monsters.Add(m);
             Monsters.Move(g, m, g.TypeNumbered(9), 0);
-            Assert.That((m.Row, m.Col, m.Cell, m.Hp, m.StateBits), Is.EqualTo((row << 16 | 0x4321, colAfter << 16 | 0x1234, cellAfter, 1, 0x0040)));
+            Assert.That((m.Row, m.Col, m.Cell, m.Hp, m.Frame), Is.EqualTo((row << 16 | 0x4321, colAfter, cellAfter, 1, frameAfter)));
         }
 
         // ------------------------------------------------------------------ what the template fakes away

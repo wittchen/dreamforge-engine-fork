@@ -22,7 +22,7 @@ namespace DreamForge.Simulation
         Stalker,
         /// <summary>Thinks only while its cell is in view (<see cref="Monsters.ThinkStatic"/>): now and then an attack, else the next frame.</summary>
         Gazer,
-        /// <summary>Walks its row cell by cell to the end cell of the tables without the map and turns at once.</summary>
+        /// <summary>Walks its row with a plain figure's steps to the end cell of the tables without the map and turns at once.</summary>
         Walker,
         /// <summary>Never turns and never walks.</summary>
         Wall,
@@ -358,10 +358,13 @@ namespace DreamForge.Simulation
         /// steps, counted in the hit point field, have run out), then takes the step of its frame along its heading (in step
         /// mode only on even frames, a cell at a time) while its move is pending. A blocked step puts the stalker in mode 3;
         /// any other figure thinks again with the next best heading, up to three times, then stops fleeing. The walker
-        /// walks its row to the end cell without the map.
+        /// walks its row eastwards to the end cell without the map, each step as long as a plain figure's of its frame and
+        /// on its end cell's row no further than that cell's middle, and takes its next frame; the original's walker stepped
+        /// a whole cell, stopped anywhere in the end cell and kept its frame.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_move")]
-        [OriginalBugKept("B074", "Thomas, 17.12.2026: kept - the walker steps a whole cell along its row to the end cell and never asks the map", "src/game/monster/monster.c:362-366")]
+        [OriginalBugKept("B074", "Thomas, 17.12.2026: kept - the walker walks along its row to the end cell and never asks the map; its step changed, see the walker's step", "src/game/monster/monster.c:362-366")]
+        [NotOriginal(NotOriginalKind.Addition, "the walker's step, Thomas, 17.12.2026 ('die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'): its type's step of its frame as a plain figure walks, up to the end cell's middle, and the next frame; the original stepped a whole cell, stopped anywhere in the end cell and kept its frame")]
         [NotOriginal(NotOriginalKind.Addition, "a type without frames keeps its frame (the original divides by 0), as in WorldStep.Step")]
         public static void Move(GameState g, PlacedObject m, MonsterType type, int index)
         {
@@ -382,10 +385,17 @@ namespace DreamForge.Simulation
             {
                 if (role == FigureRole.Walker)
                 {
-                    if (m.Col >> 16 != t.WalkerEndCol || m.Row >> 16 != t.WalkerEndRow)
+                    // The original stepped a whole cell until it stood in the end cell; the walker's step since 17.12.2026
+                    // goes on to the end cell's middle and no further.
+                    int end = t.WalkerEndCol << 16 | PartyMotion.CellCentre;
+                    bool onEndRow = m.Row >> 16 == t.WalkerEndRow;
+                    if (!onEndRow || m.Col >> 16 != t.WalkerEndCol || m.Col < end)
                     {
-                        m.Col += 0x10000;
+                        int step = StepOf(type, m.Frame);
+                        if (onEndRow && m.Col < end) step = Math.Min(step, end - m.Col);
+                        m.Col += step;
                         m.Cell = (m.Row >> 16) * g.Here.Data.Width + (m.Col >> 16);
+                        if (type.Frames != 0) m.Frame = (m.Frame + 1) % type.Frames;
                     }
                 }
                 else

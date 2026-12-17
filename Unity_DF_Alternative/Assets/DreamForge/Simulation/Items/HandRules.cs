@@ -22,11 +22,27 @@ namespace DreamForge.Simulation
             PartyInventory.SetSlotIdentified(g, who, PartyInventory.SlotHand0 + hand, 0);
         }
 
-        /// <summary>Hand <paramref name="hand"/> of member <paramref name="member"/> cannot be used for <paramref name="duration"/> game ticks (nothing for 0).</summary>
+        /// <summary>
+        /// Hand <paramref name="hand"/> of member <paramref name="member"/> cannot be used for <paramref name="duration"/>
+        /// game ticks (nothing for 0), stretched by the hands' pace (<see cref="Paced"/>).
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/hands.c", "member_hand_cooldown")]
+        [NotOriginal(NotOriginalKind.Addition, "the busy time stretched by the hands' pace (GameState.HandPace, Paced); the original's at its pace")]
         public static void Cooldown(GameState g, int member, int hand, int duration)
         {
-            if (duration != 0) g.Party[member].HandCooldown[hand] = duration + g.Clock.GameClock;
+            if (duration != 0) g.Party[member].HandCooldown[hand] = Paced(g, duration) + g.Clock.GameClock;
+        }
+
+        /// <summary>
+        /// <paramref name="ticks"/> at the hands' pace (<see cref="GameState.HandPace"/>): times 100 / pace, rounded up, for
+        /// a pace of 1 to 99 (50 doubles them); unchanged at any other pace.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'")]
+        public static int Paced(GameState g, int ticks)
+        {
+            int pace = g.HandPace;
+            if (pace <= 0 || pace >= 100 || ticks <= 0) return ticks;
+            return (ticks * 100 + pace - 1) / pace;
         }
 
         /// <summary>Does member <paramref name="member"/> need healing (hit points other than the maximum)?</summary>

@@ -559,8 +559,13 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.GameCheck` | Addition | the check before the game list; the original starts each game with its own program |
 | `DreamForge.Simulation.GameClock.AdvanceTime` | Placeholder | the paladin's priest spell renewed at midnight comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
 | `DreamForge.Simulation.GameClock.AdvanceTime` | Addition | a party slot without a member (no save read) is skipped; the original always has its four records |
+| `DreamForge.Simulation.GameState.FigurePace` | Addition | the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100 |
+| `DreamForge.Simulation.GameState.FigurePaceRest` | Addition | what is left of a figure turn at the figures' pace (FigurePace) |
+| `DreamForge.Simulation.GameState.HandPace` | Addition | the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100 |
 | `DreamForge.Simulation.GameState.ReadSave` | Placeholder | the NPC templates of the save are not taken over yet (conversations); the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed |
 | `DreamForge.Simulation.GameState.SetItemTables` | Addition | the original's tables are initialised data of the program; the port copies the changing part into the state |
+| `DreamForge.Simulation.HandRules.Cooldown` | Addition | the busy time stretched by the hands' pace (GameState.HandPace, Paced); the original's at its pace |
+| `DreamForge.Simulation.HandRules.Paced` | Addition | the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 | `DreamForge.Simulation.HandUse.ClearHand` | Placeholder | redrawing the hand button is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
 | `DreamForge.Simulation.HandUse.ClickHand` | Placeholder | redrawing both hand buttons is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
 | `DreamForge.Simulation.HandUse.ClickMember` | Placeholder | the spell panels (spellpanel_click with a panel open over the member) come with the spells: no panel is open here |
@@ -603,6 +608,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Missiles.Launch` | Addition | the frame drawn after a hit on the way stands one frame of the game's main loop (GameState.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew |
 | `DreamForge.Simulation.Missiles.WorldStep` | Addition | a missile that is done leaves the list by its own record, wherever it now is (the original removed the record at its index, which a nested world step during a hit could have moved); a missile type without frames keeps its frame (the original divides by 0) |
 | `DreamForge.Simulation.Monsters.InView` | Addition | a cell off the map is not in view (the original read past its map) |
+| `DreamForge.Simulation.Monsters.Move` | Addition | the walker's step, Thomas, 17.12.2026 ('die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'): its type's step of its frame as a plain figure walks, up to the end cell's middle, and the next frame; the original stepped a whole cell, stopped anywhere in the end cell and kept its frame |
 | `DreamForge.Simulation.Monsters.Move` | Addition | a type without frames keeps its frame (the original divides by 0), as in WorldStep.Step |
 | `DreamForge.Simulation.Monsters.PickHeading` | Addition | the ranks go to the caller's array instead of the global rank table, which nothing else reads |
 | `DreamForge.Simulation.Monsters.ThinkStatic` | Addition | a type without frames keeps its frame (the original divides by 0), as in WorldStep.Step |
@@ -658,7 +664,9 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.WorldClicks.Flush` | Placeholder | the cursor's busy flag (g_cursor_busy) is the presentation's |
 | `DreamForge.Simulation.WorldClicks.PointerTarget` | Addition | Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the pointer, not the draw list's click boxes; a hostile figure the original skips does not show one behind it. The box the sprite pass gives from PointerMinScale on is Unity's hit; the boxes a click writes from CLICK_MIN_SCALE on, which the original's pointer reads until the next frame, are not ported |
 | `DreamForge.Simulation.WorldClicks.Sprites` | Addition | Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the click, not the draw list's click boxes (view_sprite_screen_box); so a sprite the game passes over (a hostile figure absent or too far, a floor item clicked with the other button) does not give the click to one behind it, the boxes' errors (B141 a and b) do not arise, and the click's box (from CLICK_MIN_SCALE on) is Unity's hit; the scale level is the draw list's |
+| `DreamForge.Simulation.WorldStep.FiguresTakeTurn` | Addition | the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 | `DreamForge.Simulation.WorldStep.Step` | Addition | a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps |
+| `DreamForge.Simulation.WorldStep.Step` | Addition | the figures take their turn at the game's figure pace (GameState.FigurePace, FiguresTakeTurn); at the original's pace in every world step |
 | `DreamForge.Simulation.WorldStep.Step` | Addition | the presentation redraws the figures and floor items after a figure attacked, walked or fluttered, while an item flies or a missile is in the list (FiguresChanged) |
 | `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
@@ -701,6 +709,10 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdStory.SceneEffect` | Placeholder | scenes 2 to 7 wait for the music to fade and stop it (snd_music_wait_fade, snd_music_stop): comes with the sound |
 | `DreamForge.Games.StrahdStory.StrahdReturns` | Placeholder | the conversation is a placard (and an event for the log) |
 | `DreamForge.Games.StrahdWorld.PossessedSpeaks` | Placeholder | the voice (0x32 + the same number) comes with the sound |
+| `DreamForge.Games.StrahdsPossession.FigurePace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace |
+| `DreamForge.Games.StrahdsPossession.HandPace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace |
+| `DreamForge.Games.WorldRules.FigurePace` | Addition | the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
+| `DreamForge.Games.WorldRules.HandPace` | Addition | the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 
 ## Original bugs fixed
 
@@ -804,7 +816,7 @@ Known bugs of the original that the port keeps on purpose, for now.
 | B056 | `DreamForge.Simulation.CombatRules.SavingThrowSpell` | Thomas, 17.12.2026: kept - a member of several classes saves by its first class and level only | `src/game/combat/combat.c:259-264` |
 | B210 | `DreamForge.Simulation.Magnifier.Run` | kept as the original (Thomas, 16.12.2026: as in the original; it changes no saved byte and no balance): the menu request (the pointer reached the top row) is dropped when the lens starts and when it ends | `src/game/items/use.c:351, 382` |
 | B104 | `DreamForge.Simulation.Monsters.CannotSeeParty` | Thomas, 17.12.2026: kept - with nobody living the party counts as hidden, and the hit dice are compared as an unsigned byte; the data count shows no undead type with 0x80 hit dice or more, so it changes nothing | `src/game/monster/monster.c:234-249` |
-| B074 | `DreamForge.Simulation.Monsters.Move` | Thomas, 17.12.2026: kept - the walker steps a whole cell along its row to the end cell and never asks the map | `src/game/monster/monster.c:362-366` |
+| B074 | `DreamForge.Simulation.Monsters.Move` | Thomas, 17.12.2026: kept - the walker walks along its row to the end cell and never asks the map; its step changed, see the walker's step | `src/game/monster/monster.c:362-366` |
 | B1104 | `DreamForge.Simulation.PartyInventory.AddStrength` | Items stage, 15.12.2026: kept as the original until Thomas decides (not in the stage's plan); the current strength is an unsigned byte, so a strength drained below 0 becomes 255 | `src/game/ui/inventory.c:1093-1094` |
 | B110 | `DreamForge.Simulation.PartyMotion.CanStandAt` | Thomas, 10.12.2026: kept as the original, to be reviewed later (count over the 32 levels in docs/formats/levels.md); a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call | `src/game/party/move.c:418` |
 | B107 | `DreamForge.Simulation.PartyMotion.MotionUpdate` | Thomas, 10.12.2026: first as the original, check later; a sidestep overwrites the forward value with the strafe's size and walks the back branch at angle + 180 with 0x64, so a positive strafe walks at facing - 90 and forward walks 1.5 times as far | `src/game/party/move.c:680` |

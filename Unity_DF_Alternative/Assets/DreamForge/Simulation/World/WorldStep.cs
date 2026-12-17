@@ -21,9 +21,12 @@ namespace DreamForge.Simulation
         /// secret door steps through its type's frames. Every floor item in flight moves a step
         /// (<see cref="ThrownItems.Step"/>); one that is done leaves the list. Then the missiles
         /// (<see cref="Missiles.WorldStep"/>). A sequence: an attack, a thrown item's or a missile's hit draw frames and wait.
+        /// At a figure pace below the original's the figures take their turn only in a share of the world steps
+        /// (<see cref="FiguresTakeTurn"/>); the fixtures, the items in flight and the missiles step every time.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
         [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
+        [NotOriginal(NotOriginalKind.Addition, "the figures take their turn at the game's figure pace (GameState.FigurePace, FiguresTakeTurn); at the original's pace in every world step")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the figures and floor items after a figure attacked, walked or fluttered, while an item flies or a missile is in the list (FiguresChanged)")]
         [OriginalBug("DF-E7", "found in the fork's port, not in revenloft-re's list: a flight that ended removed the record at the item's index, also when " +
                               "a drop into the full list had moved the records, so another record went and the item stayed",
@@ -33,7 +36,7 @@ namespace DreamForge.Simulation
             var here = g.Here;
             if (here == null) yield break;
             bool acted = false;
-            if (g.WorldActive != 0)
+            if (g.WorldActive != 0 && FiguresTakeTurn(g))
             {
                 var monsters = here.Monsters;
                 for (int i = 0; i < monsters.Count; i++)
@@ -104,6 +107,23 @@ namespace DreamForge.Simulation
             if (g.Missiles.Count != 0) acted = true;
             yield return Request.Call(Missiles.WorldStep(g));
             if (flew || acted) g.FiguresChanged++;     // the presentation redraws the figures and floor items
+        }
+
+        /// <summary>
+        /// Do the figures take their turn in this world step? At the original's pace (<see cref="GameState.FigurePace"/>
+        /// outside 1 to 99) always, and nothing is counted. Else the pace is added to <see cref="GameState.FigurePaceRest"/>;
+        /// from 100 on they do and 100 comes off. Pace 50 gives a turn every second world step, 40 two in five, without
+        /// chance. The world steps until the next turn: (100 - rest + pace - 1) / pace.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'")]
+        public static bool FiguresTakeTurn(GameState g)
+        {
+            int pace = g.FigurePace;
+            if (pace <= 0 || pace >= 100) return true;
+            g.FigurePaceRest += pace;
+            if (g.FigurePaceRest < 100) return false;
+            g.FigurePaceRest -= 100;
+            return true;
         }
 
         static void Wait(PlacedObject m, int ticks) => m.Timer = (short)((m.Flags & SlowBit) != 0 ? ticks * 3 : ticks);

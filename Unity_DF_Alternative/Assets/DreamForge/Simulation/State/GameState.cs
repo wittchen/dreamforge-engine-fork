@@ -83,6 +83,28 @@ namespace DreamForge.Simulation
         /// without a wait) wait as long, so the presentation shows it; 0 without a game: such a frame goes on at once.
         /// </summary>
         public int FrameTicks;
+        /// <summary>
+        /// The figures' pace in percent of the original's (WorldRules.FigurePace): a world step lets the figures count
+        /// their timers, think, walk and attack only in that share of the world steps (<see cref="WorldStep.FiguresTakeTurn"/>).
+        /// 1 to 99 slow them down; any other value is the original's pace, a turn in every world step (the pace never
+        /// gives more than one turn per world step).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100")]
+        public int FigurePace = 100;
+        /// <summary>
+        /// The world steps' share of a figure turn carried over, 0 to 99 (<see cref="WorldStep.FiguresTakeTurn"/>): each
+        /// world step adds <see cref="FigurePace"/>; at 100 or more the figures take their turn and 100 comes off. Stays 0
+        /// at the original's pace.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "what is left of a figure turn at the figures' pace (FigurePace)")]
+        public int FigurePaceRest;
+        /// <summary>
+        /// The hands' pace in percent of the original's (WorldRules.HandPace): a hand's busy time after a blow or a use is
+        /// stretched to its ticks times 100 / pace, rounded up (<see cref="HandRules.Paced"/>). 1 to 99 slow the hands
+        /// down; any other value is the original's busy time.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100")]
+        public int HandPace = 100;
         /// <summary>The message line: its text, the tick it expires, and whether it waits to be drawn (gh->msg_text, g_msg_expire_tick, pnl->msg_pending).</summary>
         public string MessageText = "";
         public uint MessageExpires = unchecked((uint)-1);

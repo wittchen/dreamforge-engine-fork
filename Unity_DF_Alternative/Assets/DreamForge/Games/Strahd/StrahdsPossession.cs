@@ -258,6 +258,13 @@ namespace DreamForge.Games
             SteppingOff = "Stepping Mode Off",
         };
 
+        /// <summary>The figures take their turn in every second world step (WorldRules.FigurePace, GameState.FigurePace).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace")]
+        public const int FigurePace = 50;
+        /// <summary>A hand's busy time lasts twice the original's (WorldRules.HandPace, GameState.HandPace).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; for now half the original's pace")]
+        public const int HandPace = 50;
+
         public static readonly GameProfile Profile = new GameProfile
         {
             Key = "strahd",
@@ -329,7 +336,8 @@ namespace DreamForge.Games
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
-                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
+                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
+                                     FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
         };
 
     }
