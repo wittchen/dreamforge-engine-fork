@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's rules for what is clicked or pointed at in the 3D view once the sprite is found: which figures talk, greet or
 // fight, which fixtures show a picture, and what picking up the relics and the pieces starts (revenloft-re
-// src/game/monster/kinds.c, src/game/world/interact.c). The sprite itself is Unity's hit until the draw list ports.
+// src/game/monster/kinds.c, src/game/world/interact.c). The sprite itself is Unity's hit (Thomas, 17.12.2026: Unity as today).
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
@@ -55,14 +55,12 @@ namespace DreamForge.Games
         /// <summary>
         /// A click on figure (<paramref name="kind"/> 1) or fixture (2) <paramref name="index"/>: with the main button one
         /// to talk to starts its conversation (type 0x52 conversation 0x25, otherwise the type less 0x22), a bystander
-        /// greets with the party's remark; a hostile figure that is there takes the click; a fixture with a picture shows
-        /// it. <paramref name="handled"/> gets 1 when the click was taken.
+        /// greets with the party's remark; a fixture with a picture shows it. A hostile figure never comes here: the attack
+        /// is WorldClicks.Sprites'. <paramref name="handled"/> gets 1 when the click was taken.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_talk_npc")]
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_greet_npc")]
-        [NotOriginal(NotOriginalKind.Placeholder, "a hostile figure: the attack with the active hand (item_use_hand) and party_select_next_hand come with combat " +
-                                                  "and items, the size check (ATTACK_MIN_SCALE) with the draw list; the click is taken")]
         public static IEnumerable<Request> SpriteClicked(GameState g, int kind, int index, int fl, Out<int> handled)
         {
             handled.Value = 0;
@@ -87,8 +85,6 @@ namespace DreamForge.Games
                 handled.Value = 1;
                 yield break;
             }
-            if (!StrahdHooks.IsHostileType(m.Type) || m.Absent) yield break;
-            handled.Value = 1;
         }
 
         /// <summary>A fixture's picture: 0x52 picture 1, 0x71 picture 2, 0x6e picture 8 (and quest flag 0x53), 0x91 picture 9.</summary>

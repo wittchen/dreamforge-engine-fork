@@ -674,7 +674,6 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdParty.Leave` | Placeholder | npc_store_template and the 0xff fill of the record come with the conversations: the slot keeps its record, marked gone, with its items cleared |
 | `DreamForge.Games.StrahdParty.Status` | Addition | before a save is read the party has no records: an empty slot reads as gone |
 | `DreamForge.Games.StrahdRelics.Scene` | Placeholder | the view overlay mode 1 (view_redraw_screen draws HUD picture 0x7b and the view frame) comes with the screen redraw |
-| `DreamForge.Games.StrahdSprites.SpriteClicked` | Placeholder | a hostile figure: the attack with the active hand (item_use_hand) and party_select_next_hand come with combat and items, the size check (ATTACK_MIN_SCALE) with the draw list; the click is taken |
 | `DreamForge.Games.StrahdStory.Conversation` | Placeholder | dialogue_start: the conversation is a placard until it is ported |
 | `DreamForge.Games.StrahdStory.Dispatch` | Addition | event 51 without Irmgarde in the party says nothing (the original reads the record before the party's first) |
 | `DreamForge.Games.StrahdStory.PlayScene` | Placeholder | the film is a placard (and a scene event for the log); the clock held during the film (clock_state_push/pop), the music kept, faded and brought back, and the credits after the endings (cine_story_closed) come with the films |

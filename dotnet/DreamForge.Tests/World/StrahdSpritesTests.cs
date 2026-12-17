@@ -90,11 +90,12 @@ namespace DreamForge.Tests.World
             Assert.That(Click(g, WorldClicks.SightFigure, Last(g), 0), Is.EqualTo(0));
         }
 
-        [TestCase(0x10, false, 1)]
-        [TestCase(0x50, false, 1)]
+        /// <summary>The attack on a hostile figure is WorldClicks.Sprites'; the game's rules leave such a click alone.</summary>
+        [TestCase(0x10, false, 0)]
+        [TestCase(0x50, false, 0)]
         [TestCase(0x10, true, 0)]
         [TestCase(0x47, false, 0)]
-        public void AHostileFigureThatIsThereTakesTheClick(int type, bool absent, int handled)
+        public void AHostileFigureIsLeftToTheAttack(int type, bool absent, int handled)
         {
             var g = WithFigure(type, absent);
             Assert.That(Click(g, WorldClicks.SightFigure, Last(g), 1), Is.EqualTo(handled));
