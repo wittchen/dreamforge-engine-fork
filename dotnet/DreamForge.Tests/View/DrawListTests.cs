@@ -537,17 +537,46 @@ namespace DreamForge.Tests.View
             Assert.That(list.PickTarget(figures, 1), Is.EqualTo(2), "the right column's member takes the right half's figure");
         }
 
-        // ---- smoke test: the quick start ----
+        // ---- the camera of the cast ----
 
         [Test]
-        public void TheQuickStartsDrawListHoldsTheAssassin()
+        public void TheListProjectsWithTheCameraOfTheCast()
+        {
+            var (g, t) = QuickStart();
+            RayCast.Cast(g);
+            RayCast.ApplyViewCells(g);
+            int assassin = g.Here.Monsters.FindIndex(m => m.Type == 9);
+            (int, int) Where()
+            {
+                var list = new DrawList();
+                list.Build(DrawScene.Of(g, t));
+                var e = Enumerable.Range(0, list.Count).Select(i => list[i]).Single(x => x.Kind == SpriteKind.Monster && x.Index == assassin);
+                return (e.Column, e.Distance);
+            }
+            var atCast = Where();
+            g.PartyY -= 0x20000;     // the world step moves the party after the cast
+            g.PartyX += 0x8000;
+            Assert.That(Where(), Is.EqualTo(atCast), "the sprites stand where the cast's eye sees them");
+            RayCast.Cast(g);
+            Assert.That(Where(), Is.Not.EqualTo(atCast), "the next cast moves the eye");
+        }
+
+        static (GameState g, DrawTables t) QuickStart()
         {
             var strahd = StrahdsPossession.Profile;
             var levels = LevelsFile.Open(GameData.Require(strahd.Key, "LEVELS.DAT"));
             Func<string, byte[]> read = name => File.ReadAllBytes(GameData.Require(strahd.Key, name));
             var g = GameWorld.Create(strahd, levels, read);
             World.TestWorld.RunClicking(g, GameWorld.Start(g, SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves)));
-            var t = StrahdDrawList.Tables(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase);
+            return (g, StrahdDrawList.Tables(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
+        }
+
+        // ---- smoke test: the quick start ----
+
+        [Test]
+        public void TheQuickStartsDrawListHoldsTheAssassin()
+        {
+            var (g, t) = QuickStart();
             RayCast.Cast(g);
             RayCast.ApplyViewCells(g);
             var list = new DrawList();

@@ -97,12 +97,15 @@ namespace DreamForge.Simulation
         public OriginalRandom Random = new OriginalRandom();
         public Func<uint> Ticks = () => 0;
 
-        /// <summary>The scene of the current level as the state holds it, projected from the party's place and facing.</summary>
+        /// <summary>
+        /// The scene of the current level as the state holds it, projected with the camera of the last ray cast
+        /// (<see cref="RayCastState.Camera"/>); the pictures' views take the party's facing now, as the original's do.
+        /// </summary>
         public static DrawScene Of(GameState g, DrawTables tables)
         {
             var here = g.Here;
             var map = here.Data;
-            var camera = ViewCamera.Of(g);
+            var camera = g.Rays.Camera;     // the eye of the last cast (g_ray_origin_x/y, g_view_sin/cos), set before the world step
             return new DrawScene
             {
                 Tables = tables,
@@ -151,17 +154,6 @@ namespace DreamForge.Simulation
             MiddleColumn = middleColumn;
             FocalColumns = focalColumns;
             WallScale = wallScale;
-        }
-
-        /// <summary>The camera of the state's view: the eye the view tables' distance behind the party, as the ray cast places it.</summary>
-        [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "view_cast")]
-        public static ViewCamera Of(GameState g)
-        {
-            var t = g.View;
-            int sin = t.Sine[g.Facing], cos = t.Sine[g.Facing + 90];
-            int originY = (int)((uint)g.PartyY - (uint)FixedMath.MulTrig(t.EyeBehind, cos));
-            int originX = (int)((uint)g.PartyX + (uint)FixedMath.MulTrig(t.EyeBehind, sin));
-            return new ViewCamera(originX, originY, sin, cos, t.MiddleColumn, t.FocalColumns, t.WallScale);
         }
 
         /// <summary>
