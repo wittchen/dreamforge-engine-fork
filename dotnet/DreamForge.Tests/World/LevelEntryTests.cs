@@ -122,6 +122,21 @@ namespace DreamForge.Tests.World
             Assert.That((g.Missiles.Count, g.MissileCount), Is.EqualTo((0, 0)));
         }
 
+        /// <summary>
+        /// The last frame's draw list is emptied with the level change (the lead, 17.12.2026): figure 4 of the old level near
+        /// enough to attack and to click no longer counts for figure 4 of the new level until the next frame builds the list.
+        /// </summary>
+        [Test]
+        public void TheOldLevelsDrawListIsGone()
+        {
+            var g = New();
+            g.Here.Monsters.Add(Figure(Fx(3, 0), Fx(3, 0), 1));
+            AllInSight(g);
+            Assert.That((g.DrawList.ScaleOf(SpriteKind.Monster, 4), g.DrawList.InAttackReach(4)), Is.EqualTo((0x40, true)));
+            RunClicking(g, LevelEntry.Enter(g, 7));
+            Assert.That((g.DrawList.Count, g.DrawList.ScaleOf(SpriteKind.Monster, 4), g.DrawList.InAttackReach(4)), Is.EqualTo((0, -1, false)));
+        }
+
         /// <summary>save_read: the saved missiles are there after the saved level is entered (the original sets their count after level_enter).</summary>
         [Test]
         public void ALoadedGameKeepsItsMissiles()

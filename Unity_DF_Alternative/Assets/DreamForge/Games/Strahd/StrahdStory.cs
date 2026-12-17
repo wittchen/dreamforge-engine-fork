@@ -341,7 +341,8 @@ namespace DreamForge.Games
         public const string ScenePlacard = "Scene ", ConversationPlacard = "Conversation ";
 
         /// <summary>Conversation <paramref name="number"/>: an event for the log and a placard until conversations are ported.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "dialogue_start: the conversation is a placard until it is ported")]
+        [NotOriginal(NotOriginalKind.Placeholder, "dialogue_start: the conversation is a placard until it is ported; the world step and frame at its end " +
+                                                  "(view_redraw_screen ends with world_step_and_render, dialogue.c:945) are missing; they come with the screen redraw")]
         public static IEnumerable<Request> Conversation(GameState g, int number)
         {
             g.Events.Post(GameEventKind.Conversation, number);

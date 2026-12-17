@@ -223,6 +223,28 @@ namespace DreamForge.Tests.Combat
             Assert.That(new[] { c, d, e }.Select(x => (x.Effects, x.EffectTimer[MemberEffects.EffectGiantStrength], x.EffectTimer[MemberEffects.EffectStrength])), Has.All.EqualTo((0, 0, 0)), "the effects ended");
         }
 
+        /// <summary>
+        /// DF-E12 (Thomas, 17.12.2026: fix): member 1's attack breaks the Invisibility of all four (party_break_invisibility
+        /// clears the bit, the timers run on); when member 0's timer runs out the effect ends and its bit stays clear. The
+        /// original toggles the bit (cast.c:63), so the member became invisible again for good. Member 0 also has Bless
+        /// running, so party_expire_effects looks at its timers (cast.c:150).
+        /// </summary>
+        [Test]
+        public void InvisibilityBrokenByAnAttackStaysBrokenWhenItsTimerRunsOut()
+        {
+            var g = NewWorld();
+            var c = g.Party[0];
+            const int invisible = 5, bless = 8;
+            c.Effects = CombatRules.EffectInvisible | CombatRules.EffectBless;
+            c.EffectTimer[invisible] = 400;
+            c.EffectTimer[bless] = 99999;
+            CombatRules.AttackResolve(g, 1, -1, -1, new MemberBlow());
+            Assert.That(c.Effects, Is.EqualTo(CombatRules.EffectBless), "the attack breaks it");
+            g.Clock.GameClock = 500;
+            MemberEffects.ExpireEffects(g);
+            Assert.That((c.Effects, c.EffectTimer[invisible]), Is.EqualTo((CombatRules.EffectBless, 0)), "still visible, the timer done");
+        }
+
         [Test]
         public void DeathDispelsTheMembersEffects()
         {

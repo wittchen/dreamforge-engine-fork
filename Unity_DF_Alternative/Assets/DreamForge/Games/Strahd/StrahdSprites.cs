@@ -36,7 +36,8 @@ namespace DreamForge.Games
 
         /// <summary>
         /// What the pointer over figure (<paramref name="kind"/> 1) or fixture (2) <paramref name="index"/> shows: 2 for
-        /// one to talk to, a bystander or a fixture with a picture, 1 for a hostile figure, else 0.
+        /// one to talk to, a bystander or a fixture with a picture, 1 for a hostile figure, else 0. Whether the sprite is near
+        /// enough for the pointer is WorldClicks.PointerTarget's.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
         public static int PointerTarget(GameState g, int kind, int index)
@@ -56,7 +57,8 @@ namespace DreamForge.Games
         /// A click on figure (<paramref name="kind"/> 1) or fixture (2) <paramref name="index"/>: with the main button one
         /// to talk to starts its conversation (type 0x52 conversation 0x25, otherwise the type less 0x22), a bystander
         /// greets with the party's remark; a fixture with a picture shows it. A hostile figure never comes here: the attack
-        /// is WorldClicks.Sprites'. <paramref name="handled"/> gets 1 when the click was taken.
+        /// is WorldClicks.Sprites', and so is the test that the sprite is near enough to click (CLICK_MIN_SCALE): a sprite
+        /// too far never comes here. <paramref name="handled"/> gets 1 when the click was taken.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_talk_npc")]

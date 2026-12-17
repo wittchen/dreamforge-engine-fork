@@ -3,9 +3,9 @@
 // screen the box under a click says what it is (the 3D view, a member's hand, spell panel or portrait, the two spell
 // panels, the step mode button, the movement panel). In the view a click uses the wall object under it, a door, a switch,
 // a lock or a picture, found through the column records of the last cast (RayCast). Which figure, fixture or floor item
-// is under a click or the pointer the presentation's hit says (Thomas, 17.12.2026: Unity as today); whether a hostile
-// figure is near enough to attack the last frame's draw list (GameState.DrawList). Coordinates are the original's: x
-// the screen row, y the screen column.
+// is under a click or the pointer the presentation's hit says (Thomas, 17.12.2026: Unity as today); whether it is near
+// enough to click, and a hostile figure to attack, the last frame's draw list (GameState.DrawList). Coordinates are the
+// original's: x the screen row, y the screen column.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -29,6 +29,13 @@ namespace DreamForge.Simulation
         public const int NearWall = 0x2d;
         /// <summary>A 16.16 position's fraction at the middle of its cell (CELL_CENTRE).</summary>
         const int CellCentre = 0x8000;
+        /// <summary>
+        /// The pointer finds a sprite only in the screen box the sprite pass gave it, and the pass gives boxes from this
+        /// scale level (size / 8) on; below it the box stays empty. A click computes its own boxes from
+        /// <see cref="DrawList.ClickMinScale"/> on.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters, view_collect_fixtures, view_collect_floor_items")]
+        public const int PointerMinScale = 0x28;
 
         /// <summary>Whether a click waits in the ring (ui_click_dispatch has something to do besides sys_poll_quit).</summary>
         public static bool Pending(GameState g) => g.Input.ClickTail != g.Input.ClickHead;
@@ -47,7 +54,8 @@ namespace DreamForge.Simulation
         /// inventory's to <see cref="InventoryScreen.Click"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "ui_click_dispatch")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the automap (automap_click) takes no clicks yet; the cursor's saved rectangle is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the automap (automap_click) takes no clicks yet, so the world step on leaving it (view_redraw_screen ends with " +
+                                                  "world_step_and_render, automap.c:1123) is missing too; the cursor's saved rectangle is the presentation's")]
         public static IEnumerable<Request> Dispatch(GameState g)
         {
             var s = g.Input;
@@ -185,8 +193,9 @@ namespace DreamForge.Simulation
         /// The presentation's hit that came with the click (<paramref name="kind"/>, <paramref name="index"/>): a floor
         /// item clicked with the main button goes to the cursor, "You pick up", its name and, when it is identified, its
         /// +N go to the message line and the game hears of it; with an item already on the cursor the click does nothing
-        /// (DF-E2). A hostile figure that is there and near enough (<see cref="DrawList.InAttackReach"/> in the last frame's
-        /// draw list) takes the click: with the main button the active hand attacks it when it is usable and can attack
+        /// (DF-E2). A sprite the last frame's draw list does not show at <see cref="DrawList.ClickMinScale"/> or more (too far,
+        /// or not drawn) does not take the click, whatever it is. A hostile figure that is there and near enough to attack
+        /// (<see cref="DrawList.InAttackReach"/>) takes the click: with the main button the active hand attacks it when it is usable and can attack
         /// (<see cref="HandUse.UseHand"/>), then the next hand becomes active (<see cref="HandUse.SelectNextHand"/>); one
         /// that is absent or too far is passed over. Other figures and fixtures go to the game's rules.
         /// <paramref name="taken"/> gets 1 when the click was used.
@@ -195,13 +204,14 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the click, not the draw list's " +
                                                "click boxes (view_sprite_screen_box); so a sprite the game passes over (a hostile figure absent or too far, a floor item " +
                                                "clicked with the other button) does not give the click to one behind it, the boxes' errors (B141 a and b) do not arise, " +
-                                               "and no sprite is too small to click (CLICK_MIN_SCALE)")]
+                                               "and the click's box (from CLICK_MIN_SCALE on) is Unity's hit; the scale level is the draw list's")]
         [OriginalBug("DF-E2", "a click on a floor item with an item on the cursor put the floor item on the cursor; the item held before was lost",
                      "the click is not taken while the cursor holds an item: the floor item stays, nothing is lost, the party does not walk",
                      "src/game/world/interact.c:881-882, 507-509")]
         public static IEnumerable<Request> Sprites(GameState g, int fl, int kind, int index, Out<int> taken)
         {
             taken.Value = 0;
+            if (kind < SightFigure || kind > SightFloorItem || !InReach(g, kind, index, DrawList.ClickMinScale)) yield break;   // view_sprite_screen_box
             if (kind == SightFloorItem)
             {
                 if ((fl & 1) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
@@ -238,11 +248,14 @@ namespace DreamForge.Simulation
         /// What the pointer is over in the 3D view, for its picture: the presentation's hit (<paramref name="kind"/>,
         /// <paramref name="index"/>) after the game's rules: 2 something to click or talk to, 1 a hostile figure, 0 nothing
         /// (also while a screen other than the view is up, such as a picture; a spoken sentence or a placard is no screen).
-        /// A hostile figure that is not near enough to attack (<see cref="DrawList.InAttackReach"/>) counts as nothing.
+        /// A figure or fixture the last frame's draw list does not show at <see cref="PointerMinScale"/> or more (too far, or
+        /// not drawn) counts as nothing, and so does a hostile figure not near enough to attack (<see cref="DrawList.InAttackReach"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the pointer, not the draw list's " +
-                                               "click boxes; a hostile figure the original skips does not show one behind it")]
+                                               "click boxes; a hostile figure the original skips does not show one behind it. " +
+                                               "The box the sprite pass gives from PointerMinScale on is Unity's hit; the boxes a click writes from CLICK_MIN_SCALE on, " +
+                                               "which the original's pointer reads until the next frame, are not ported")]
         [OriginalBugKept("B101", "the lead, 17.12.2026, by the rule Provenance (inventory B.2: keep, mark). revenloft-re records as likely: the skip of hostile figures " +
                                  "is a one-sided distance window, a lower bound of scale only ((distance - 0x7d00) >> 3 < 0x39, no upper bound), so every hostile figure " +
                                  "smaller than scale 0x39 is passed over by the pointer. Kept: such a figure shows no attack pointer, the same one-sided bound as the " +
@@ -250,8 +263,20 @@ namespace DreamForge.Simulation
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (g.UiScreen != ScreenView || g.Story == null) return 0;
+            if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, PointerMinScale)) return 0;   // the box the sprite pass gave
             if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile && !g.DrawList.InAttackReach(index)) return 0;   // B101
             return kind == SightFigure || kind == SightFixture ? g.Story.PointerTarget(kind, index) : 0;
+        }
+
+        /// <summary>
+        /// The last frame's draw list shows the sprite of the presentation's hit (<paramref name="kind"/> 1 to 3,
+        /// <paramref name="index"/>) at scale level <paramref name="minScale"/> or more; one it does not hold (not drawn) is not.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprbox.c", "view_sprite_screen_box")]
+        static bool InReach(GameState g, int kind, int index, int minScale)
+        {
+            var drawKind = kind == SightFigure ? SpriteKind.Monster : kind == SightFixture ? SpriteKind.Fixture : SpriteKind.FloorItem;
+            return g.DrawList.ScaleOf(drawKind, index) >= minScale;
         }
 
         /// <summary>

@@ -175,6 +175,7 @@ namespace DreamForge.Tests.World
         static void Pressed(GameState g, int x, int y, int fl, int hit)
         {
             if (hit >= 0) { g.Input.SightKind = WorldClicks.SightFloorItem; g.Input.SightIndex = hit; }
+            TestWorld.AllInSight(g);
             Mouse.ClickPush(g, x, y, fl);
             TestWorld.Run(WorldClicks.Dispatch(g));
         }

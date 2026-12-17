@@ -53,6 +53,20 @@ namespace DreamForge.Tests.World
             return g;
         }
 
+        /// <summary>
+        /// The last frame's draw list with every figure, fixture and floor item of the level in sight at size
+        /// <paramref name="size"/> (scale level size / 8; the default is near enough for every click and the pointer).
+        /// </summary>
+        public static void AllInSight(GameState g, int size = 0x200)
+        {
+            g.DrawList.Build(new DrawScene
+            {
+                MonsterTypes = g.MonsterTypes, Monsters = g.Here.Monsters, Fixtures = g.Here.Fixtures, FloorItems = g.Here.FloorItems,
+                InView = _ => true,
+                Project = (int row, int col, ref int column, out int s) => { column = 0x80; s = size; },
+            });
+        }
+
         public static PlacedObject Figure(int row, int col, int type, bool absent = false) =>
             new PlacedObject { Row = row, Col = col, Type = (ushort)type, Flags = absent ? 0x02000000 : 0 };
 

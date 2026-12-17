@@ -19,7 +19,7 @@ namespace DreamForge.Simulation
         /// first time is read through <see cref="GameState.LevelSource"/> and its figures, fixtures and floor items placed,
         /// one met before is taken as it was left; then the game decides which of its figures are present, and in step
         /// movement they snap to the grid (<see cref="Monsters.SnapToGrid"/>). The clock stands while the level is read; the
-        /// missiles of the old level are gone. After the palette set the game's arrival rules run; at the end a party that is
+        /// missiles of the old level are gone, and so is the last frame's draw list. After the palette set the game's arrival rules run; at the end a party that is
         /// down meets its defeat (<see cref="CombatFlow.CheckAllDown"/>). What the game's rules say on the way is said where
         /// they say it: the entry is a sequence.
         /// </summary>
@@ -30,6 +30,9 @@ namespace DreamForge.Simulation
                                                   "comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
                                                   "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
                                                   "(hit dice from the game's generator), not read from the save's work file")]
+        [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026: the last frame's draw list is emptied with the level change, so until the next frame no entry " +
+                                               "of the old level counts for the new level's sprite of the same number (a click's reach, the pointer, a hand's target); " +
+                                               "the original keeps the old level's list until its next frame")]
         // B153 (the fixture count of a work file) does not arise while no work files are read
         public static IEnumerable<Request> Enter(GameState g, int level)
         {
@@ -50,6 +53,7 @@ namespace DreamForge.Simulation
                 }
             }
             g.Here = here;
+            g.DrawList.Build(new DrawScene());      // empty: the old level's entries are gone
             if (here != null && g.Story != null) yield return Request.Call(g.Story.SetPresence());     // level_read, after the figures are read or taken back
             if (here != null && g.StepMovement) Monsters.SnapToGrid(g);                                 // level_read
             SkyClock.EnterLevel(g, level);

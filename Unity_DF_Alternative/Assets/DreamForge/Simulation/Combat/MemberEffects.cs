@@ -98,7 +98,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Timed effect <paramref name="effect"/> (its bit number) of member <paramref name="member"/> ends: its bit is
-        /// toggled off, the game's line of an ended effect (<see cref="CombatTables.EffectWearsOff"/>, with the member's
+        /// cleared, the game's line of an ended effect (<see cref="CombatTables.EffectWearsOff"/>, with the member's
         /// name and the effect's) is posted, its timer cleared, and what it did is
         /// undone: the light boost set again (effects 1, 10), the second absorption pool emptied (11), the strength and
         /// dexterity boosts taken back (12, 13), the party's counters of see illusions, detect undead, detect magic and
@@ -108,15 +108,16 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_effect_expire")]
         [OriginalBug("B1104", "taking back a strength boost or giant strength had no floor: a member drained meanwhile went below 0, and the unsigned byte became 255",
                      "the strength taken back stops at 1", "src/game/spells/cast.c:82, :111")]
-        [OriginalBugKept("DF-E12", "Combat stage, 17.12.2026: the fork's find, kept as the original until Thomas decides - the bit is toggled, not cleared, and party_expire_effects " +
-                                   "tests only the timer, so an effect whose bit was cleared early with its timer left running (Invisibility broken by any member's attack: party_break_invisibility clears the bit on all four and the timers run on) comes back for good when the timer runs out",
-                         "src/game/spells/cast.c:63, :151")]
+        [OriginalBug("DF-E12", "the bit is toggled, not cleared, and party_expire_effects tests only the timer, so an effect whose bit was cleared early with its timer " +
+                               "left running (Invisibility broken by any member's attack: party_break_invisibility clears the bit on all four and the timers run on) came back for good when the timer ran out",
+                     "the bit is cleared: an effect ended early stays ended when its timer runs out (Thomas, 17.12.2026: fix)",
+                     "src/game/spells/cast.c:63, :151")]
         [NotOriginal(NotOriginalKind.Placeholder, "the Stoneskin counter at +0x1f2 lowered by effect 6 comes with the spells (the member record has no field for it yet); the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void EffectExpire(GameState g, int member, int effect)
         {
             var c = g.Party[member];
             var t = g.Combat;
-            c.Effects ^= 1 << effect;
+            c.Effects &= ~(1 << effect);   // DF-E12: the original toggles
             string name = t.EffectNames >= 0 && g.Art != null ? g.Art.Text(t.EffectNames + effect) : "";
             g.PostMessage(string.Format(t.EffectWearsOff, c.Name, name));
             c.EffectTimer[effect] = 0;
