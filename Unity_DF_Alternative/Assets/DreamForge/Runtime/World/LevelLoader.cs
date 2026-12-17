@@ -612,13 +612,40 @@ namespace DreamForge.World
             };
         }
 
-        /// <summary>With the simulation: the fixtures and floor items of the state's level, rebuilt as sprites; the figures' cards stay.</summary>
+        /// <summary>
+        /// With the simulation: the fixtures and floor items of the state's level, rebuilt as sprites when what they show
+        /// changed (a figure that walks or a missile that flies changes nothing of them); the figures' cards stay.
+        /// </summary>
         public void RebuildSprites()
         {
             if (root == null) return;
+            if (Simulated && host.State?.Here != null && !SpritesChanged(host.State.Here)) return;
             foreach (var go in new[] { spritesParent, blockersParent })
                 if (go != null) { go.SetActive(false); Destroy(go); }
             BuildSprites();
+        }
+
+        // what the sprites were last built from (FillFromState)
+        readonly List<(int Type, int Col, int Row, int Facing)> builtSprites = new List<(int, int, int, int)>();
+        readonly List<(int Type, int Col, int Row, int Facing)> nowSprites = new List<(int, int, int, int)>();
+
+        /// <summary>
+        /// Everything <see cref="FillFromState"/> takes from <paramref name="here"/> but the fixtures' frames (the sprites
+        /// step those themselves): the floor items' types and places, then the fixtures' types, places and facings.
+        /// </summary>
+        static void SpritesFrom(LevelState here, List<(int Type, int Col, int Row, int Facing)> into)
+        {
+            into.Clear();
+            foreach (var o in here.FloorItems) into.Add((o.Type, o.Col, o.Row, -1));
+            foreach (var o in here.Fixtures) into.Add((o.Type, o.Col, o.Row, (o.StateBits >> 3) & 7));
+        }
+
+        bool SpritesChanged(LevelState here)
+        {
+            SpritesFrom(here, nowSprites);
+            if (nowSprites.Count != builtSprites.Count) return true;
+            for (int i = 0; i < nowSprites.Count; i++) if (nowSprites[i] != builtSprites[i]) return true;
+            return false;
         }
 
         /// <summary>
@@ -629,6 +656,7 @@ namespace DreamForge.World
         void FillFromState()
         {
             var here = host.State.Here;
+            SpritesFrom(here, builtSprites);
             Vector2 At(PlacedObject o) => new Vector2(o.Col / 65536f, o.Row / 65536f);
             simItems.Clear();
             simObjects.Clear();

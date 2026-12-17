@@ -23,7 +23,6 @@ namespace DreamForge.Simulation
         /// (<see cref="Missiles.WorldStep"/>). A sequence: an attack, a thrown item's or a missile's hit draw frames and wait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the presentation still animates the figures and fixtures on its own clock (SpriteFrames.StepIdle) until it draws from the draw list")]
         [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the figures and floor items after a figure attacked, walked or fluttered, while an item flies or a missile is in the list (FiguresChanged)")]
         [OriginalBug("DF-E7", "found in the fork's port, not in revenloft-re's list: a flight that ended removed the record at the item's index, also when " +

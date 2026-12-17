@@ -214,7 +214,7 @@ namespace DreamForge.Simulation
         /// Returns true when the frame changed.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        [NotOriginal(NotOriginalKind.Placeholder, "walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn")]
+        [NotOriginal(NotOriginalKind.Addition, "for the level viewer without the simulation (games M and P): walking and fluttering are the simulation's (WorldStep), so here such NPCs stay on frame 0 at their spawn")]
         public static bool StepIdle(ref IdleState s, NpcType type)
         {
             if (s.Timer != 0)
