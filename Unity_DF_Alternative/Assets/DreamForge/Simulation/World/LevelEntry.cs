@@ -2,8 +2,9 @@
 // Entering a level (revenloft-re src/game/level/load.c): the quest flags the level sets, the old level kept in memory
 // (the original writes it to its work file), the level read the first time through the game's level source with its
 // figures, fixtures and floor items placed in life records, or taken as it was left; then the light and the sky
-// (SkyClock), the fog limit, the palette set and the timed scripts' phase. Which figures are present and what arriving
-// starts are the game's (IStoryHooks). The music and the end of the game when the party is down come with their ports.
+// (SkyClock), the fog limit, the palette set and the timed scripts' phase; in step movement the figures snap to the grid,
+// and a party that is down meets its defeat (CombatFlow). Which figures are present and what arriving starts are the
+// game's (IStoryHooks). The music comes with its port.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -16,17 +17,22 @@ namespace DreamForge.Simulation
         /// Enters level <paramref name="level"/>: its entry flags (the game's, also when it is the current one); nothing
         /// else when it is the current one. The current level stays in <see cref="GameState.Levels"/>; a level met for the
         /// first time is read through <see cref="GameState.LevelSource"/> and its figures, fixtures and floor items placed,
-        /// one met before is taken as it was left; then the game decides which of its figures are present. The clock stands
-        /// while the level is read. After the palette set the game's arrival rules run. What the game's rules say on the
-        /// way is said where they say it: the entry is a sequence.
+        /// one met before is taken as it was left; then the game decides which of its figures are present, and in step
+        /// movement they snap to the grid (<see cref="Monsters.SnapToGrid"/>). The clock stands while the level is read; the
+        /// missiles of the old level are gone, and so is the last frame's draw list. After the palette set the game's arrival rules run; at the end a party that is
+        /// down meets its defeat (<see cref="CombatFlow.CheckAllDown"/>). What the game's rules say on the way is said where
+        /// they say it: the entry is a sequence.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music, " +
-                                                  "the snap to the grid in step movement (mon_snap_to_grid), the portraits' redraw and party_check_all_down come with their ports; " +
+        [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music " +
+                                                  "comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
                                                   "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
                                                   "(hit dice from the game's generator), not read from the save's work file")]
+        [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026: the last frame's draw list is emptied with the level change, so until the next frame no entry " +
+                                               "of the old level counts for the new level's sprite of the same number (a click's reach, the pointer, a hand's target); " +
+                                               "the original keeps the old level's list until its next frame")]
         // B153 (the fixture count of a work file) does not arise while no work files are read
         public static IEnumerable<Request> Enter(GameState g, int level)
         {
@@ -47,7 +53,9 @@ namespace DreamForge.Simulation
                 }
             }
             g.Here = here;
+            g.DrawList.Build(new DrawScene());      // empty: the old level's entries are gone
             if (here != null && g.Story != null) yield return Request.Call(g.Story.SetPresence());     // level_read, after the figures are read or taken back
+            if (here != null && g.StepMovement) Monsters.SnapToGrid(g);                                 // level_read
             SkyClock.EnterLevel(g, level);
             if (here != null) Settle(g, here);
             else Ticks.Pop(g);
@@ -58,6 +66,7 @@ namespace DreamForge.Simulation
             if (here != null && g.Story != null) yield return Request.Call(g.Story.Arrive(level, old));  // level_arrival_events, the story part of level_enter, level_arrival_quests
             g.TimedScriptPhase = 0;
             g.TimedScriptMark = 0;
+            yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
 
         /// <summary>The life records of a level read for the first time: its figures, fixtures and floor items.</summary>
@@ -107,13 +116,14 @@ namespace DreamForge.Simulation
         };
 
         /// <summary>
-        /// After the level is read: the clock runs again, no missiles, the fog range at least 1 and the fog limit from it
+        /// After the level is read: the clock runs again, no missiles (the list and its count), the fog range at least 1 and the fog limit from it
         /// and the Distancing option.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_settle")]
         static void Settle(GameState g, LevelState here)
         {
             Ticks.Pop(g);
+            g.Missiles.Clear();
             g.MissileCount = 0;
             var header = here.Data.Header;
             if (header.FogRange == 0) header.FogRange = 1;

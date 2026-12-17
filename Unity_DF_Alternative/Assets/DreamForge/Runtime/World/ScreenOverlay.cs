@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using UnityEngine;
@@ -22,9 +23,18 @@ namespace DreamForge.World
         public ScreenLayers Layers
         {
             get => layers;
-            set { layers = value; version = -1; }   // a new game's layers count their versions from 0 again
+            set
+            {
+                layers = value;
+                version = -1;   // a new game's layers count their versions from 0 again
+                wipesSeen = value?.Wipes ?? 0;
+                wiping = false;
+                viewRaw = null;
+            }
         }
         ScreenLayers layers;
+        /// <summary>The game's clock in ticks (SimulationHost sets it every frame it pumps): the defeat's wipe plays on it.</summary>
+        public double Clock { get; set; }
         /// <summary>The palette set they are drawn in (the state's current one).</summary>
         public int PaletteSet { get; set; }
 
@@ -41,6 +51,13 @@ namespace DreamForge.World
         // by the next opening tells by a differing call or fewer calls).
         int fullOps, fullSet = -1;
         IndexedCanvas.Op fullLast;
+        // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
+        // how long it has played; the view layer as last drawn (bottom row first).
+        byte[] viewRaw, wipeFrom, wipeTo, wipeMix;
+        ushort[] wipePass;
+        int wipesSeen, wipePasses;
+        double wipeStart;
+        bool wiping;
 
         void Awake()
         {
@@ -51,6 +68,12 @@ namespace DreamForge.World
         void LateUpdate()
         {
             if (Layers == null) return;
+            Refresh();
+            if (wiping && Layers != null) StepWipe();
+        }
+
+        void Refresh()
+        {
             bool fullGrew = Layers.FullOpen && Layers.Full.Ops.Count != fullOps;
             if (Layers.Version == version && PaletteSet == set && !fullGrew) return;
             if (colors == null)
@@ -61,7 +84,8 @@ namespace DreamForge.World
             }
             var palette = colors.Get(Mathf.Max(0, PaletteSet));
             viewShown = Layers.ShownViewPicture >= 0;
-            if (viewShown) view = Fill(view, Layers.View, palette);
+            if (viewShown) FillView(palette);
+            else viewRaw = null;
             message = Fill(message, Layers.Message, palette);
             pageShown = Layers.PageOpen;
             if (pageShown) page = Fill(page, Layers.Page, palette);
@@ -71,6 +95,67 @@ namespace DreamForge.World
             else fullOps = 0;
             version = Layers.Version;
             set = PaletteSet;
+        }
+
+        /// <summary>
+        /// The view layer anew; when a wipe ran since, it plays from the picture shown before (<see cref="StepWipe"/>).
+        /// </summary>
+        void FillView(Palette palette)
+        {
+            var raw = Layers.View.ToRgba(palette, true);
+            bool wiped = Layers.Wipes != wipesSeen;
+            wipesSeen = Layers.Wipes;
+            wiping = wiped && viewRaw != null && viewRaw.Length == raw.Length && Layers.View.Height == ScreenLayers.WipeStrips;
+            if (wiping)
+            {
+                wipeFrom = viewRaw;
+                wipeTo = raw;
+                wipeMix = wipeMix != null && wipeMix.Length == raw.Length ? wipeMix : new byte[raw.Length];
+                wipePass = (ushort[])Layers.WipePass.Clone();
+                wipePasses = Layers.WipePasses;
+                wipeStart = Clock;
+            }
+            viewRaw = raw;
+            view = Load(view, Layers.View.Width, Layers.View.Height, wiping ? wipeFrom : raw);
+        }
+
+        /// <summary>
+        /// One frame of the defeat's wipe: each strip (a screen row) shows the picture after the wipe from the left edge
+        /// to the steps whose pass has come, over <see cref="ScreenLayers.WipeTicks"/> of the game's ticks (<see cref="Clock"/>:
+        /// it stands while the game stands).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's wipe copies its strips at the machine's pace; here the kept passes play over the 18 ticks the picture behind it stands")]
+        void StepWipe()
+        {
+            double t = (Clock - wipeStart) / ScreenLayers.WipeTicks;
+            int width = Layers.View.Width, height = Layers.View.Height;
+            if (t >= 1)
+            {
+                wiping = false;
+                view = Load(view, width, height, wipeTo);
+                return;
+            }
+            double reached = t * wipePasses;
+            System.Buffer.BlockCopy(wipeFrom, 0, wipeMix, 0, wipeMix.Length);
+            for (int k = 0; k < ScreenLayers.WipeStrips; k++)
+            {
+                int steps = 0;
+                while (steps < ScreenLayers.WipeSteps && wipePass[k * ScreenLayers.WipeSteps + steps] < reached) steps++;
+                if (steps == 0) continue;
+                int at = (height - 1 - k) * width * 4;   // bottom row first
+                System.Buffer.BlockCopy(wipeTo, at, wipeMix, at, System.Math.Min(steps * 4, width) * 4);
+            }
+            view = Load(view, width, height, wipeMix);
+        }
+
+        static Texture2D Load(Texture2D t, int width, int height, byte[] rgba)
+        {
+            if (t == null)
+                t = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                    { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            t.LoadRawTextureData(rgba);
+            t.Apply(false);
+            return t;
         }
 
         /// <summary>Whether any whole-screen art has an HD override file.</summary>

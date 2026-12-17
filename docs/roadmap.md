@@ -90,11 +90,20 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Inventory screen:** a click on a portrait opens it (C and 1–4 too, an engine shortcut): the four members' columns with sheet, paper doll, pack and the open container's window; a right click closes it, Delete drops the held item. Documents and the magnifying glass show on the page.
     - **In Unity:** the held item rides on the pointer, the hand buttons show their state, thrown items fly as sprites. The engine's own inventory (I, G, E and the shared items) is gone in S; M and P keep it.
     - **Checked** without Unity: the rules against revenloft-re in `dotnet/DreamForge.Tests` (items, containers, hands, throws, the inventory screen's clicks and pictures).
-    - **Not yet:** hits of thrown items and arrows, attacks and spells cast from items (combat and spells); the throw and bow sounds (no sound output yet).
+    - **Not yet:** spells cast from items (spells); the throw and bow sounds (no sound output yet). Hits of thrown items and arrows came with combat (item 39).
+39. S's combat, on the simulation (stage 3 of the Strahd order; see architecture.md, "Simulation", combat):
+    - **The party** attacks with its hand buttons or by a click on a hostile figure in reach; thrown items, arrows, stones and burning oil hit. Hits, damage, immunities, loot and experience follow the original's rules.
+    - **Figures** walk, attack, flee, shoot and die by the original's rules, Strahd included; poison and timed effects run and end; a defeat plays its scene, and a click starts again from the game's start save.
+    - **First level:** the assassin's four pieces, once picked up, run the closing scene and lead on to level 0x17.
+    - **In Unity:** figures and missiles show the picture of their state and view; portraits show the hit, the status tint and the frames.
+    - **Own choices** (owner, 17.12.2026): figures and hands run at three quarters of the original's pace (`StrahdsPossession.FigurePace`, `HandPace`), and the assassin walks at a fast figure's step instead of one cell per step. With in-between frames on, a figure glides until its next step. Sprites beyond the fog limit stay visible; the original leaves them out. A pointer outside the window no longer opens the menu.
+    - **Bugs** of the original fixed or kept are marked in the code and listed in ported.md.
+    - **Checked:** the rules against revenloft-re in `dotnet/DreamForge.Tests`; in play the assassin's fight and its pace; in pictures from Unity Strahd, his fireball and burning oil; by a scripted click test the pieces, the closing scene, level 0x17 and the defeat.
+    - **Not yet:** wands and the other items that cast (spells); sounds.
 
 ## Next
 
-- **Strahd, stage order** (decided 10.12.2026, after the inventory of what a playthrough needs): 1 the world runs on the simulation (done), 2 items and inventory (item 38), then combat, dialogue and story, spells and rest; save games once everything they store is built; title, menus and character creation late; automap; sound last, sound effects before music. One pull request `fundament` → `main` per stage. Spells and rest and the automap are planned, not yet confirmed by the owner.
+- **Strahd, stage order** (decided 10.12.2026, after the inventory of what a playthrough needs): 1 the world runs on the simulation (done), 2 items and inventory (done, item 38), 3 combat (done, item 39), then dialogue and story, spells and rest; save games once everything they store is built; title, menus and character creation late; automap; sound last, sound effects before music. One pull request `fundament` → `main` per stage. Spells and rest and the automap are planned, not yet confirmed by the owner.
 - **Kind 0 records ("decals").** 173 in M, all face 0, position 0, flags 0x10, with the high byte of 0x08 on a wall texture. Not wall pictures; meaning unknown.
 - **Overlay half.** Which half of the face an even overlay position is on is not settled (`WallOverlays.EvenPositionHalf`); check level 1's pictures in the game.
 - **Sky (M).** Levels with ceiling tile −1 show the background colour and no ceiling; sky art is not drawn yet (S's is, roadmap item 35).

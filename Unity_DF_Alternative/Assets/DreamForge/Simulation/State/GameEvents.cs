@@ -22,17 +22,17 @@ namespace DreamForge.Simulation
         OpenMenu,
         /// <summary>A click went to screen part <see cref="GameEvent.Value"/> (the original's click cases 1 to 18), member <see cref="GameEvent.Member"/>.</summary>
         Click,
-        /// <summary>
-        /// A trigger script reached operation <see cref="GameEvent.Value"/> whose part is not ported yet (the missile);
-        /// <see cref="GameEvent.Member"/> is its argument. For the log.
-        /// </summary>
-        TriggerOperation,
         /// <summary>The party took a floor item of type <see cref="GameEvent.Value"/> into its items.</summary>
         ItemTaken,
         /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>
         ItemDropped,
         /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (<see cref="PartySay"/>; for the log, the voice comes with the sound).</summary>
         PartySays,
+        /// <summary>
+        /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit). The
+        /// simulation stands from here on; the presentation starts the game again from its start save.
+        /// </summary>
+        Defeat,
     }
 
     public readonly struct GameEvent

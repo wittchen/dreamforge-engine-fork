@@ -159,6 +159,11 @@ namespace DreamForge.Games
                 BareHandMask = new[] { 0x88000, 0x80100 },
                 // hud_draw_hand_button: the tints, the frame around the active hand, HUD base + 0x5C over a hand that has just hit, the damage in font 0
                 HandTints = HandTints, ActiveHandColour = 0x43, ReadyEntry = 107, ReadyTextY = 12, DamageFont = 0,
+                // hud_draw_party_panels: the portrait 48 x 80 with a frame in 0x43 while an effect lasts and one inside it
+                // in 0x53 for status 0x1E00 (include/codes.h: held, diseased, poisoned, paralysed); HUD base + 0x5B
+                // over a member who has just been hurt, the damage 36 rows down
+                PortraitWidth = 48, PortraitHeight = 80,
+                EffectsFrameColour = 0x43, ConditionFrameColour = 0x53, ConditionBits = 0x1E00, HurtEntry = 106, HurtTextY = 36,
             },
             CursorEntry = 62,
             // HUD base + 0x2C: a 232 x 14 band, 192 columns = 360 degrees (src/engine/gfx/misc.c view_draw_compass,
@@ -253,6 +258,13 @@ namespace DreamForge.Games
             SteppingOff = "Stepping Mode Off",
         };
 
+        /// <summary>The figures take their turn in three of four world steps (WorldRules.FigurePace, GameState.FigurePace).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt'")]
+        public const int FigurePace = 75;
+        /// <summary>A hand's busy time lasts a third longer than the original's (WorldRules.HandPace, GameState.HandPace).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt'")]
+        public const int HandPace = 75;
+
         public static readonly GameProfile Profile = new GameProfile
         {
             Key = "strahd",
@@ -263,16 +275,19 @@ namespace DreamForge.Games
             // NPCS.DAT: 0x45-byte records (revenloft-re include/records.h, struct monster_type).
             NpcTypes = new NpcTypeLayout { RecordSize = 0x45, ShapeBaseAt = 0x14, HeightAt = -1, RadiusAt = 0x16, ViewsAt = 0x18,
                                            FramesAt = 0x19, WaitAt = 0x25, SequenceAt = 0x29, FlagsAt = 0x35,
-                                           HitDiceAt = 0x1D, MoveBitsAt = 0x39 },
+                                           HitDiceAt = 0x1D, MoveBitsAt = 0x39,
+                                           AttackPicturesAt = 0x1A, LightAt = 0x1B, FleeAt = 0x1C, AttackDiceAt = 0x1E,
+                                           ArmourClassAt = 0x21, ToHitAt = 0x22, XpAt = 0x23, ShadeAt = 0x27, StepsAt = 0x29,
+                                           ImmunityAt = 0x31, AttackBitsAt = 0x39, KindFlagsAt = 0x3A, GrowlAt = 0x3D, SoundsAt = 0x3F },
             // INIT entries 3-5 and the fixture table after the 18 entries (revenloft-re src/res/gamedata.c).
             Init = new GameInitLayout { NpcShapeBaseAt = 0x06, ObjectShapeBaseAt = 0x08, ItemShapeBaseAt = 0x0A, ObjectTypeCountAt = 0x24,
                                         ObjectTypeRecordSize = 7, ObjectBlockRadiusAt = 2, ObjectLightAt = 6, ObjectStackHeightAt = -1,
                                         ObjectHeightOffsetAt = -1, HasWallSets = false, HasSkySets = true },
             // revenloft-re src/engine/view/sprscale.c, vmath.c, sprites.c; checked in dotnet/DreamForge.Tests/StrahdSpriteTests.cs.
-            // Strahd (NPC type 8) is drawn in two layers by his own code and is absent at the start of the game.
+            // Strahd (NPC type 8) is drawn in two layers at his own scale (the draw list's entry) and is absent at the start of the game.
             Sprites = new SpriteLayout { CanvasHeight = 128, PixelTexels = 7f / 8f, FootTexels = 2, TowardsCamera = 1f / 8f,
                                          Views = SpriteViewRule.Original, EmptyViewShowsNothing = true, Animate = true,
-                                         TwoLayerFirst = 0x3C, TwoLayerLast = 0x43, NpcTypesNotDrawn = new[] { 8 }, StillObjectType = 0x54,
+                                         TwoLayerFirst = 0x3C, TwoLayerLast = 0x43, StillObjectType = 0x54,
                                          FloorItemReplaced = 0x54, FloorItemReplacement = 0x58 },
             // SAVE.DAT: revenloft-re include/save_fmt.h, src/res/save_fmt.c (save_fmt_read); the record: include/records.h
             // (struct party_member), src/res/record_fmt.c. x is the column and is stored before y. Checked in
@@ -316,10 +331,13 @@ namespace DreamForge.Games
             Clicks = StrahdClicks,
             // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
             // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from
-            // entry 2, the pictures over the view from entry 14 (revenloft-re src/res/gamedata.c, res_load_game_data).
+            // entry 2, the pictures over the view from entry 14, the screens', figures' and combat sounds from entries 9, 10
+            // and 12, the missiles' pictures from entry 6 (revenloft-re src/res/gamedata.c, res_load_game_data).
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
-                                     Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
+                                     UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
+                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
+                                     FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
         };
 
     }

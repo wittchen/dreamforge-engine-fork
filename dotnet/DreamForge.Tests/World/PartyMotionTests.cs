@@ -390,6 +390,29 @@ namespace DreamForge.Tests.World
             public void ItemTaken(int type) { }
             public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) { yield break; }
             public IEnumerable<Request> ItemDropped(int type) { yield break; }
+            public bool SpecialStrike(PlacedObject monster, out MonsterStrike strike, out int angle) { strike = MonsterStrike.None; angle = 0; return false; }
+            public bool SparedSpecialAttacks(int member) => false;
+            public bool DrainsStrengthNow(PlacedObject monster) => true;
+            public bool ResistsParalysis(PlacedObject monster, int member) => false;
+            public int HitPointsAfter(PlacedObject monster, int damage) => monster.Hp - damage;
+            public MonsterDamage MonsterDied(PlacedObject monster) => MonsterDamage.Dead;
+            public int SpellItemDamage(int member, int item, PlacedObject monster, out int sound) { sound = -1; return 0; }
+            public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => false;
+            public void MemberDied(int member) { }
+            public IEnumerable<Request> WorldStepAndRender() { yield break; }
+
+            // (combat sequences' members)
+            public IEnumerable<Request> Revived(PlacedObject monster) { yield break; }
+            public IEnumerable<Request> DeathScripts(PlacedObject monster) { yield break; }
+
+            // (end of the combat sequences' members)
+
+            // (figures' and missiles' members)
+            public FigureRole FigureRole(int type) => DreamForge.Simulation.FigureRole.Plain;
+            public int FigureWakeSound(int type) => -1;
+            public bool MissileSpares(int member) => false;
+            public bool MissileWarded(int member, int missileType) => false;
+            // (end of the figures' and missiles' members)
         }
 
         [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]

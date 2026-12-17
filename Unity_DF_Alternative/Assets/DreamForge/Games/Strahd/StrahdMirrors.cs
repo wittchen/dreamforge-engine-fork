@@ -43,7 +43,9 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_mirror_touch")]
         [OriginalBug("B109", "a hurting mirror put the party back and still counted as free", "it answers 2: blocked, the move ends where the party was put",
                      "src/game/party/move.c:441")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the damage comes with combat (StrahdParty.Damage); the flash picture is the scene's overlay, drawn with the screens")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the flash picture is the scene's overlay, drawn with the screens")]
+        [NotOriginal(NotOriginalKind.Addition, "the three frames of a hurting mirror stand one frame of the main loop each (StrahdMainLoop.FrameTicks), " +
+                                               "so the presentation shows them; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Touch(GameState g, int slot, Out<int> result)
         {
             switch (Kind(g, slot))
@@ -62,19 +64,19 @@ namespace DreamForge.Games
                 case Hurt:
                     g.PartyX = g.Motion.PreviousX;
                     g.PartyY = g.Motion.PreviousY;
-                    StrahdMainLoop.WorldStepAndRender(g);
-                    yield return Request.Frame(0);
+                    yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                    yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                     for (int i = 0; i < 4; i++)
                     {
                         if ((Status(g, i) & 0xFFFF) >= Dead) continue;
-                        Damage(g, i, Dice.Roll(g.Random, 1, 2, 0, 0));
+                        yield return Request.Call(CombatFlow.DamageMember(g, i, Dice.Roll(g.Random, 1, 2, 0, 0)));
                     }
                     g.ViewOverlay = 0;
-                    StrahdMainLoop.WorldStepAndRender(g);
-                    yield return Request.Frame(0);
+                    yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                    yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                     g.Facing = (g.Facing + 180) % 360;
-                    StrahdMainLoop.WorldStepAndRender(g);
-                    yield return Request.Frame(0);
+                    yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                    yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                     g.ViewOverlay = -1;
                     g.PendingStoryEvent = 0x2e;
                     result.Value = 2;
@@ -100,7 +102,7 @@ namespace DreamForge.Games
             for (i = 0; i < FlightPictures; i++)
             {
                 g.ViewOverlay = i;
-                if (i < 0xb || i > 0x44) StrahdMainLoop.WorldStepAndRender(g);
+                if (i < 0xb || i > 0x44) yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                 else g.Scene.Capture(g);
                 yield return Request.Frame(6);
                 if (Keyboard.Peek(g) == EscapeKey) break;

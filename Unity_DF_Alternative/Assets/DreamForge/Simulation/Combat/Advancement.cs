@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Levels of the party's members (revenloft-re src/game/party/advance.c): the most hit points a member can have, the
+// level drain of undead touches and its hit points, THAC0 from the highest level, the hit points of a level gained.
+// The class rules (hit die, constitution bonus, THAC0 steps) are GameState.Combat's; the experience table GameState.Items'.
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    public static class Advancement
+    {
+        const int Constitution = 2;
+
+        /// <summary>The constitution bonus to the hit points of a level of <paramref name="classCode"/> (warriors their own row).</summary>
+        static int ConBonus(GameState g, Character c, int classCode) => g.Combat.ConHpBonus[classCode / 3, c.Ability[Constitution] - 1];
+
+        /// <summary>
+        /// The hit points a level <paramref name="level"/> of class <paramref name="classCode"/> brings, with <paramref name="roll"/>
+        /// the hit die rolled: the die and the constitution bonus, or the bonus and a fixed gain past the class's die levels
+        /// (+3 fighters, paladins, rangers after 9; +2 clerics after 9; +1 mages after 10; +2 thieves after 10).
+        /// </summary>
+        static int LevelHp(int classCode, int level, int roll, int conBonus, int otherwise)
+        {
+            switch (classCode)
+            {
+                case ItemRules.ClassFighter: case ItemRules.ClassPaladin: case ItemRules.ClassRanger: return level < 10 ? roll + conBonus : conBonus + 3;
+                case ItemRules.ClassMage: return level < 11 ? roll + conBonus : conBonus + 1;
+                case ItemRules.ClassCleric: return level < 10 ? roll + conBonus : conBonus + 2;
+                case ItemRules.ClassThief: return level < 11 ? roll + conBonus : conBonus + 2;
+                default: return otherwise;
+            }
+        }
+
+        /// <summary>
+        /// The most hit points member <paramref name="member"/> can have: per class slot the hit die and constitution bonus
+        /// of each of its levels, divided by the number of classes. Only the cap after a level drain.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_max_hp")]
+        [OriginalBugKept("B054", "Thomas, 17.12.2026: kept - the switch tests the class slot (0 to 2), not the class, so every class gets the fighter's rule", "src/game/party/advance.c:44-49")]
+        public static int MaxHp(GameState g, int member)
+        {
+            var c = g.Party[member];
+            int total = 0, k;
+            for (k = 0; k != 3; k++)
+            {
+                int classCode = c.ClassIds[k];
+                if (classCode == ItemRules.ClassNone) break;
+                int hitDie = g.Combat.ClassHitDie[classCode];
+                int conBonus = ConBonus(g, c, classCode);
+                for (int lv = 1; lv <= c.Levels[k]; lv++)
+                    total += lv < 10 ? hitDie + conBonus : conBonus + 3;     // B054: the rule of slot 0-2, the fighter's
+            }
+            return total / k;
+        }
+
+        /// <summary>
+        /// Level drain, hit points: member <paramref name="member"/> loses the hit points of level <paramref name="oldLevel"/>
+        /// of class <paramref name="classCode"/> (a roll of the hit die and the constitution bonus, or the fixed gain; at
+        /// least 1). The maximum drops by that (not below 1, not above <see cref="MaxHp"/>), the hit points to the maximum.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_drain_level_hp")]
+        public static void DrainLevelHp(GameState g, int member, int classCode, int oldLevel)
+        {
+            var c = g.Party[member];
+            int limit = MaxHp(g, member);
+            int roll = Dice.Roll(g.Random, 1, g.Combat.ClassHitDie[classCode], 0, 0);
+            int loss = LevelHp(classCode, oldLevel, roll, ConBonus(g, c, classCode), 0);
+            if (loss < 1) loss = 1;
+            c.MaxHitPoints -= loss;
+            if (c.MaxHitPoints < 1) c.MaxHitPoints = 1;
+            if (c.MaxHitPoints > limit) c.MaxHitPoints = limit;
+            if (c.HitPoints > c.MaxHitPoints) c.HitPoints = c.MaxHitPoints;
+        }
+
+        /// <summary>
+        /// Level drain on member <paramref name="member"/>: the class of the highest level loses one (a random one among
+        /// equals), its experience goes to the middle of the new level's range, the message, the lost level's hit points
+        /// (<see cref="DrainLevelHp"/>). A member at level 1 dies instead (hit points 0, level 0, dead, ailments cleared).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_drain_level")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell books fitted to the new level (spellbook_fit_priest_slots, spellbook_fit_mage_slots) and the member's spell panel refreshed or closed " +
+                                                  "(pnl->spellpanel_open, portrait_dirty) come with the spells and the spell panels")]
+        public static void DrainLevel(GameState g, int member)
+        {
+            var c = g.Party[member];
+            int slot;
+            if (c.ClassIds[1] == ItemRules.ClassNone) slot = 0;
+            else if (c.ClassIds[2] == ItemRules.ClassNone)
+            {
+                slot = g.Random.Next() * 2 >> 15;
+                if (c.Levels[1] > c.Levels[0]) slot = 1;
+                if (c.Levels[0] > c.Levels[1]) slot = 0;
+            }
+            else
+            {
+                slot = g.Random.Next() * 3 >> 15;
+                if (c.Levels[2] > c.Levels[0] && c.Levels[2] > c.Levels[1]) slot = 2;
+                if (c.Levels[1] > c.Levels[0] && c.Levels[1] > c.Levels[2]) slot = 1;
+                if (c.Levels[0] > c.Levels[1] && c.Levels[0] > c.Levels[2]) slot = 0;
+            }
+            int oldLevel = c.Levels[slot];
+            if (oldLevel > 1)
+            {
+                int level = --c.Levels[slot];
+                int cls = c.ClassIds[slot];
+                var table = g.Items.XpTable;
+                // the table holds the least experience of level L + 1 at [L]: the new level's range is [level - 1] .. [level]
+                c.Experience[slot] = (uint)(table[cls, level - 1] * 1000 + (table[cls, level] - table[cls, level - 1]) * 1000 / 2);
+                g.PostMessage(string.Format(g.Combat.Texts.LosesLevel, c.Name));
+                DrainLevelHp(g, member, cls, oldLevel);
+                return;
+            }
+            if (oldLevel == 1)
+            {
+                c.HitPoints = 0;
+                c.Levels[slot] = 0;
+                c.Status |= CombatRules.StatusDead;
+                c.Status &= ~(CombatRules.StatusDiseased | CombatRules.StatusPoisoned | CombatRules.StatusParalysed);
+            }
+        }
+
+        /// <summary>THAC0 of member <paramref name="member"/> from its highest class level: 20 less (level / the class's levels per step) times its points per step.</summary>
+        [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_thac0")]
+        [OriginalBugKept("B1061", "as revenloft-re: a member with class slot 1 empty and slot 2 filled may read the THAC0 steps at class -1, the hit dice of the mage and thief (no member of the game has such slots)",
+                         "src/game/party/advance.c:143-155")]
+        public static int Thac0(GameState g, int member)
+        {
+            var c = g.Party[member];
+            int classCount = 1;
+            if (c.ClassIds[1] != -1) classCount = 2;
+            if (c.ClassIds[2] != -1) classCount++;
+            int best = 0, bestSlot = 0;
+            for (int k = 0; k < classCount; k++)
+                if (c.Levels[k] > best) { best = c.Levels[k]; bestSlot = k; }
+            int cls = c.ClassIds[bestSlot];
+            // B1061: thac0[-1] is the last two bytes of class_hit_die in the original's table
+            int points = cls >= 0 ? g.Combat.Thac0Points[cls] : g.Combat.ClassHitDie[4];
+            int levels = cls >= 0 ? g.Combat.Thac0Levels[cls] : g.Combat.ClassHitDie[5];
+            return 20 - best / levels * points;
+        }
+
+        /// <summary>
+        /// The hit points of a level gained by member <paramref name="member"/> in class slot <paramref name="slot"/> (new
+        /// level <paramref name="level"/>): the hit die (at least 1) and the constitution bonus, or the fixed gain; at least
+        /// 1; half for two classes, a third for three. Added to the maximum and the hit points.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_gain_level_hp")]
+        [OriginalBugKept("B1063", "as revenloft-re: a slot without class gains what the original's register held, the new level", "src/game/party/advance.c:176")]
+        [OriginalBugKept("B1062", "as revenloft-re: a slot without class rolls the hit die at class -1, the byte ahead of the table (2)", "src/game/party/advance.c:166-168")]
+        public static void GainLevelHp(GameState g, int member, int slot, int level)
+        {
+            var c = g.Party[member];
+            int cls = c.ClassIds[slot];
+            // B1062: without a class the original reads class_hit_die[-1], the last byte of the constitution table's second row
+            int roll = Dice.Roll(g.Random, 1, cls >= 0 ? g.Combat.ClassHitDie[cls] : g.Combat.ConHpBonus[1, 18], 0, 0);
+            int conBonus = g.Combat.ConHpBonus[cls / 3, c.Ability[Constitution] - 1];
+            if (roll < 1) roll = 1;
+            int gain = LevelHp(cls, level, roll, conBonus, level);
+            if (gain < 1) gain = 1;
+            if (c.ClassIds[1] != ItemRules.ClassNone) gain /= c.ClassIds[2] != ItemRules.ClassNone ? 3 : 2;
+            c.MaxHitPoints += gain;
+            c.HitPoints += gain;
+        }
+    }
+}

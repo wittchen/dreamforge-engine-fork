@@ -125,12 +125,14 @@ namespace DreamForge.Simulation
             Picture.Of(sheet(group, entry), 0, "RES" + group, entry);
 
         /// <summary>
-        /// One member's column: an empty slot's picture, or the portrait background, the portrait, the health bar
-        /// (alive only), the caster icon and both hand buttons. No status tint of the portrait (a healthy party's tint
-        /// leaves the colours as they are), no effect or condition frames; the hand buttons' state only with the game state.
+        /// One member's column: an empty slot's picture, or the portrait background, the portrait in the tint of the
+        /// member's status (<see cref="InventoryScreen.StatusTint"/>), the health bar (alive only), a frame around the
+        /// portrait while an effect lasts and one inside it with a condition, the caster icon and both hand buttons. With
+        /// the game state the hand buttons show their state, and a member who has just been hurt has the hurt picture
+        /// with the damage over the portrait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
-        [NotOriginal(NotOriginalKind.Placeholder, "party strip: no status tint of the portrait, no effect or condition frames; without game state the hand buttons have no state either")]
+        [NotOriginal(NotOriginalKind.Placeholder, "party strip: without game state neither the hand buttons' state nor the hurt picture over the portrait; an open spell panel hiding its portraits comes with the spell panels")]
         static void DrawMember(IndexedCanvas canvas, PartyStripLayout s, int set, int k, Character c,
                                Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, CharacterTextLayout text, GameState g)
         {
@@ -142,7 +144,8 @@ namespace DreamForge.Simulation
             }
             canvas.Draw(Picture.Of(sheet(0, s.BackgroundEntry + set), 0, "RES0", s.BackgroundEntry + set), col + s.BackgroundAt.X, top + s.BackgroundAt.Y);
             int portrait = CharacterText.PortraitResEntry(c, text);
-            if (portrait >= 0) canvas.Draw(Picture.Of(sheet(1, portrait), 0, "RES1", portrait), col + s.PortraitAt.X, top + s.PortraitAt.Y);
+            int px = col + s.PortraitAt.X, py = top + s.PortraitAt.Y;
+            if (portrait >= 0) canvas.Draw(Picture.Of(sheet(1, portrait), 0, "RES1", portrait), px, py, remap: s.HandTint(InventoryScreen.StatusTint(c)));
             if (c.Status < s.AliveBelow && c.MaxHitPoints > 0)
             {
                 int effective = c.HitPoints + c.TempHitPoints + c.AbsorbExtra;
@@ -150,6 +153,16 @@ namespace DreamForge.Simulation
                 int x = col + s.BarAt.X, y = top + s.BarAt.Y;
                 if (rows > s.BarHeight) canvas.Rect(x, y, s.BarWidth, s.BarHeight, s.BarFullColour);
                 else canvas.Rect(x, y + s.BarHeight - rows, s.BarWidth, rows, rows > s.BarLowRows ? s.BarColour : s.BarLowColour);
+            }
+            if (c.Effects != 0 && s.EffectsFrameColour >= 0)
+                Outline(canvas, px, py, s.PortraitWidth, s.PortraitHeight, (byte)s.EffectsFrameColour);
+            if ((c.Status & s.ConditionBits) != 0 && s.ConditionFrameColour >= 0)
+                Outline(canvas, px + 1, py + 1, s.PortraitWidth - 2, s.PortraitHeight - 2, (byte)s.ConditionFrameColour);
+            // The original tests only that the time is set; party_expire_hand_timers clears it in the state (HandUse.ExpireTimers).
+            if (g != null && c.HandReady[2] != 0 && s.HurtEntry >= 0)
+            {
+                canvas.Draw(Picture.Of(sheet(0, s.HurtEntry), 0, "RES0", s.HurtEntry), px, py);
+                TextCentred(canvas, g.Art?.Font(s.DamageFont), c.LastDamage[2].ToString(), px, s.PortraitWidth, py + s.HurtTextY);
             }
             DrawCasterIcon(canvas, s, set, col, c, sheet);
             for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, k, h, c, sheet, itemIcon, g);
@@ -193,26 +206,33 @@ namespace DreamForge.Simulation
                 canvas.Draw(Picture.Of(sheet(0, s.BareHandEntry), glyph, "RES0", s.BareHandEntry), x, y, h == 1, remap: tint);
             }
             if (g == null) return;
-            if (g.ActiveHand / 2 == k && g.ActiveHand % 2 == h)
-            {
-                canvas.Rect(x, y, 1, s.HandHeight, s.ActiveHandColour);
-                canvas.Rect(x + s.HandWidth - 1, y, 1, s.HandHeight, s.ActiveHandColour);
-                canvas.Rect(x + 1, y, s.HandWidth - 2, 1, s.ActiveHandColour);
-                canvas.Rect(x + 1, y + s.HandHeight - 1, s.HandWidth - 2, 1, s.ActiveHandColour);
-            }
+            if (g.ActiveHand / 2 == k && g.ActiveHand % 2 == h) Outline(canvas, x, y, s.HandWidth, s.HandHeight, s.ActiveHandColour);
             // The original clears a passed ready time here; party_expire_hand_timers does it in the state (HandUse.ExpireTimers).
             if (c.HandReady[h] != 0 && (uint)g.Clock.GameClock <= (uint)c.HandReady[h] && s.ReadyEntry >= 0)
             {
                 canvas.Draw(Picture.Of(sheet(0, s.ReadyEntry), 0, "RES0", s.ReadyEntry), x, y);
-                var font = g.Art?.Font(s.DamageFont);
-                if (font != null)
-                {
-                    string damage = c.LastDamage[h].ToString();
-                    int width = 0;
-                    foreach (char ch in damage) width += font.Advance(ch);
-                    canvas.Text(font, damage, x + ((s.HandWidth - width) >> 1), y + s.ReadyTextY);
-                }
+                TextCentred(canvas, g.Art?.Font(s.DamageFont), c.LastDamage[h].ToString(), x, s.HandWidth, y + s.ReadyTextY);
             }
+        }
+
+        /// <summary>A one-pixel frame of <paramref name="w"/> x <paramref name="h"/> with its top left at (x, y).</summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/picture.c", "gfx_draw_frame")]
+        static void Outline(IndexedCanvas canvas, int x, int y, int w, int h, byte colour)
+        {
+            canvas.Rect(x, y, 1, h, colour);
+            canvas.Rect(x + w - 1, y, 1, h, colour);
+            canvas.Rect(x + 1, y, w - 2, 1, colour);
+            canvas.Rect(x + 1, y + h - 1, w - 2, 1, colour);
+        }
+
+        /// <summary><paramref name="text"/> in <paramref name="font"/> on row <paramref name="y"/>, centred over the <paramref name="span"/> columns from <paramref name="left"/>; nothing without the font.</summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/text.c", "text_draw_centred")]
+        static void TextCentred(IndexedCanvas canvas, GameFont font, string text, int left, int span, int y)
+        {
+            if (font == null) return;
+            int width = 0;
+            foreach (char ch in text) width += font.Advance(ch);
+            canvas.Text(font, text, left + ((span - width) >> 1), y);
         }
 
         /// <summary>

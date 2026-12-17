@@ -101,5 +101,99 @@ namespace DreamForge.Simulation
         /// puzzle at the end of floor_item_drop, src/game/world/interact.c:609).
         /// </summary>
         IEnumerable<Request> ItemDropped(int type);
+
+        // Combat: the game's rules for its own figure types and people (revenloft-re src/game/combat/combrule.c, damage.c).
+        // None of them shows a picture or waits.
+
+        /// <summary>
+        /// A figure's attack that is not a blow (the first tests of combat_monster_strike, combrule.c:85-90): true with
+        /// <paramref name="strike"/> <see cref="MonsterStrike.Slay"/> (a gaze) or <see cref="MonsterStrike.Shoot"/> and the
+        /// missile's <paramref name="angle"/>; false for a blow.
+        /// </summary>
+        bool SpecialStrike(PlacedObject monster, out MonsterStrike strike, out int angle);
+
+        /// <summary>
+        /// Member <paramref name="member"/> takes no special attacks (level and strength drain, paralysis, poison, disease)
+        /// and a blow never brings it to <see cref="CombatTables.SparedMinHp"/> hit points or below (the game's spared
+        /// companion, combrule.c:114 and :173).
+        /// </summary>
+        bool SparedSpecialAttacks(int member);
+
+        /// <summary>The strength drain of a figure whose type drains strength works now (combat_monster_afflict, combrule.c:155-158).</summary>
+        bool DrainsStrengthNow(PlacedObject monster);
+
+        /// <summary>Member <paramref name="member"/> is not paralysed by the figure, before any saving throw (combrule.c:159-161: the race, an item in hand, a ring).</summary>
+        bool ResistsParalysis(PlacedObject monster, int member);
+
+        /// <summary>The figure's hit points after <paramref name="damage"/> (combat_monster_take_damage, combrule.c:202-207); the general rule is fewer by the damage.</summary>
+        int HitPointsAfter(PlacedObject monster, int damage);
+
+        /// <summary>
+        /// What the death of figure <paramref name="monster"/> does, its hit points at 0 or below (the switch of
+        /// combat_monster_take_damage, combrule.c:210-239): the game's quest flags, drops, story events and walls.
+        /// </summary>
+        MonsterDamage MonsterDied(PlacedObject monster);
+
+        /// <summary>
+        /// The damage of hand item <paramref name="item"/>, a spell in hand, on <paramref name="monster"/> and its
+        /// <paramref name="sound"/> from the combat sounds, -1 none (spell_item_damage, combrule.c:267-287).
+        /// </summary>
+        int SpellItemDamage(int member, int item, PlacedObject monster, out int sound);
+
+        /// <summary>
+        /// A weapon's own rule on a hit (party_attack_resolve, combrule.c:322-333): true when it set
+        /// <paramref name="damage"/> itself; false when the figure's immunities apply. <paramref name="roll"/> is the d20 shown.
+        /// </summary>
+        bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage);
+
+        /// <summary>Member <paramref name="member"/> has died of its wounds (combat_member_died, damage.c:47-57: the game's story of a death).</summary>
+        void MemberDied(int member);
+
+        /// <summary>
+        /// One frame of the world in the game's own order (world_step_and_render: walls, view, the cells seen, the world
+        /// step, the scene captured), where combat and missiles draw one in the middle of a rule (missile_launch,
+        /// game_over_sequence, a figure that rises again). A sequence, since the world step can start a fight.
+        /// </summary>
+        IEnumerable<Request> WorldStepAndRender();
+
+        // Combat sequences: the game's parts of the party's and the figures' attacks, the deaths and the defeat
+        // (revenloft-re src/game/combat/combat.c, src/game/party/party.c, src/game/spells/cast.c).
+
+        /// <summary>
+        /// Figure <paramref name="monster"/> has risen again (<see cref="MonsterDamage.Revived"/>) and its frame was drawn:
+        /// what the game starts then (the encounter of combat_damage_monster, combat.c:536).
+        /// </summary>
+        IEnumerable<Request> Revived(PlacedObject monster);
+
+        /// <summary>
+        /// Figure <paramref name="monster"/> died with the game's scripts (<see cref="MonsterDamage.DeadWithScripts"/>): the
+        /// scripts and music changes of its death, before the death sound and the experience (combat_damage_monster, combat.c:538-543).
+        /// </summary>
+        IEnumerable<Request> DeathScripts(PlacedObject monster);
+
+        // (end of the combat sequences' members)
+
+        // Figures and missiles: the game's own figure types' behaviour and the items and types the missiles name
+        // (revenloft-re src/game/monster/monster.c, src/game/combat/missile.c).
+
+        /// <summary>
+        /// How figure type <paramref name="type"/> thinks and walks where the original names the type (mon_think, mon_move,
+        /// mon_move_ambient): the game's stalker, gazer, walker, wall and perched flutterer; all others are plain.
+        /// </summary>
+        FigureRole FigureRole(int type);
+
+        /// <summary>The sound a fluttering figure of type <paramref name="type"/> makes as it wakes (mon_move_ambient, monster.c:199-200); -1 none.</summary>
+        int FigureWakeSound(int type);
+
+        /// <summary>Member <paramref name="member"/> is never hurt by a missile (missile_hit_party, missile.c:216: the game's spared companion).</summary>
+        bool MissileSpares(int member);
+
+        /// <summary>
+        /// Member <paramref name="member"/> is warded against missile type <paramref name="missileType"/> (missile_hit_party,
+        /// missile.c:221-231: a ring or an effect against fire, an item in hand against the other): a weaker die and +2 on the save.
+        /// </summary>
+        bool MissileWarded(int member, int missileType);
+
+        // (end of the figures' and missiles' members)
     }
 }

@@ -182,6 +182,198 @@ namespace DreamForge.Tests.State
             Assert.That((g.Input.ClickHead, g.MenuRequest, g.Input.PointerRow, g.Input.PointerCol), Is.EqualTo((2, 1, 0, 50)), "a left click at the top");
         }
 
+        // ---- the host's pointer outside the window (Mouse.OutsideWindow, NotOriginal: the original's mouse never leaves the screen)
+
+        /// <summary>
+        /// The host as the presentation's is (MouseControls, SimulationInput): the point held at the screen's edges, outside
+        /// the window through Mouse.OutsideWindow, sent only when it or the buttons change.
+        /// </summary>
+        sealed class Host
+        {
+            readonly GameState g;
+            int col = -1, row = -1, buttons = -1;
+
+            public Host(GameState g) { this.g = g; }
+
+            public void Give(int buttons, int col, int row, bool outside = false)
+            {
+                if (outside) Mouse.OutsideWindow(g, buttons, ref col, ref row);
+                if (col == this.col && row == this.row && buttons == this.buttons) return;
+                Mouse.OnPointer(g, buttons, col, row);
+                (this.col, this.row, this.buttons) = (col, row, buttons);
+            }
+        }
+
+        /// <summary>Above, beside or below the window the game keeps its place and asks for no menu; back in, the pointer follows again.</summary>
+        [TestCase(50, 0, TestName = "above")]
+        [TestCase(80, 0, TestName = "above, moved along")]
+        [TestCase(319, 120, TestName = "right")]
+        [TestCase(0, 120, TestName = "left")]
+        [TestCase(160, 399, TestName = "below")]
+        public void OutsideTheWindowTheGameKeepsItsPlace(int col, int row)
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(0, 50, 100);
+            host.Give(0, col, row, outside: true);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 50, 100)), "outside");
+            host.Give(0, 60, 120);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 60, 120)), "back in");
+        }
+
+        /// <summary>
+        /// Row 0 in the window asks for the menu as in the original. Left above the window after the menu closed (Esc), the
+        /// pointer moving along there asks for no new one; back in at row 0 it asks again.
+        /// </summary>
+        [Test]
+        public void RowZeroInTheWindowAsksOnceNotAgainFromAbove()
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(0, 50, 0);
+            Assert.That(g.MenuRequest, Is.EqualTo(1), "row 0 in the window");
+            g.MenuRequest = 0;   // the main loop opens the menu (StrahdMainLoop.GameMenu); Esc closes it
+            host.Give(0, 80, 0, outside: true);
+            host.Give(0, 140, 0, outside: true);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 50, 0)), "above the window");
+            host.Give(0, 90, 0);
+            Assert.That(g.MenuRequest, Is.EqualTo(1), "back in at row 0");
+        }
+
+        /// <summary>
+        /// A press in a view zone dragged out above the window goes on (the zone keeps the pointer in the view) and ends
+        /// when it is let go out there, at the game's pointer: no menu.
+        /// </summary>
+        [Test]
+        public void APressDraggedOutEndsWhereItsZoneKeptIt()
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(1, 100, 150);
+            g.Input.ViewZoneActive = 1;   // the main loop took the press as a view zone (MovePanel.ClickMove)
+            host.Give(1, 100, 0, outside: true);
+            Assert.That((g.Input.ViewZoneActive, g.Input.PointerCol, g.Input.PointerRow, g.MenuRequest),
+                        Is.EqualTo((1, 100, MovePanel.ViewRow0, 0)), "held outside: the pointer follows within the view");
+            host.Give(0, 100, 0, outside: true);
+            Assert.That((g.Input.ViewZoneActive, g.Input.PointerCol, g.Input.PointerRow, g.MenuRequest),
+                        Is.EqualTo((0, 100, MovePanel.ViewRow0, 0)), "let go outside");
+        }
+
+        // ---- a click between two polls of a wait (Mouse.PollButtons, NotOriginal: the original polls without pause)
+
+        static readonly InputEvent[] QuickClick = { InputEvent.Pointer(1, 160, 132), InputEvent.Pointer(0, 160, 132) };
+
+        /// <summary>Pressed and let go within the tick between two polls of a sentence: the press is kept, answers it, and the ring is dropped.</summary>
+        [Test]
+        public void AQuickClickBetweenTwoTicksClosesThePage()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(PartySay.Say(g, -1, 0), g);
+            runner.Advance(0, null);
+            Assert.That(runner.Advance(9, null).Kind, Is.EqualTo(RequestKind.Frame), "after the 9 ticks it waits for a click");
+            runner.Advance(0, QuickClick);
+            Assert.That(g.Input.ClickHead - g.Input.ClickTail, Is.EqualTo(1), "the click is queued");
+            Assert.That((runner.Advance(1, null).Kind, runner.Advance(1, null), g.Screen.PageOpen, g.Input.ClickTail),
+                        Is.EqualTo((RequestKind.Frame, Request.Done, false, g.Input.ClickHead)),
+                        "the press counts as held for the tick after it; then the page goes, the click with it");
+        }
+
+        /// <summary>
+        /// After a wait that ended on a press (as the lens's does), a quick click in the frame before a sentence (the click
+        /// that brings it) and one in its first 9 ticks don't close it; the next quick click does.
+        /// </summary>
+        [Test]
+        public void APressBeforeThePageDoesNotCloseIt()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(PressThenFrameThenSay(g), g);
+            runner.Advance(0, null);
+            runner.Advance(0, new[] { InputEvent.Pointer(1, 160, 132) });
+            Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Frame), "the press ended the first wait; the frame runs");
+            runner.Advance(0, new[] { InputEvent.Pointer(0, 160, 132) });
+            runner.Advance(0, QuickClick);
+            runner.Advance(2, null);
+            Assert.That(g.Screen.PageOpen, Is.True, "the sentence is up");
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(9, null).Kind, runner.Advance(2, null).Kind, g.Screen.PageOpen), Is.EqualTo((RequestKind.Frame, RequestKind.Frame, true)),
+                        "neither click closes it");
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(2, null), g.Screen.PageOpen), Is.EqualTo((Request.Done, false)), "the next quick click does");
+        }
+
+        /// <summary>
+        /// A wait that begins with waiting for a press, polled twice in a row as the lens's (Magnifier.Run): a quick click
+        /// in the frame before it does not end it; one within it does, for both polls.
+        /// </summary>
+        [Test]
+        public void AQuickClickEndsALensLikeWaitButNotOneBeforeIt()
+        {
+            var g = new GameState();
+            var ended = new Out<bool>();
+            var runner = new SequenceRunner(FrameThenLens(g, ended), g);
+            runner.Advance(0, null);
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(2, null).Kind, runner.Advance(3, null).Kind, ended.Value), Is.EqualTo((RequestKind.Frame, RequestKind.Frame, false)),
+                        "the click before the wait does not end it");
+            runner.Advance(0, QuickClick);
+            Assert.That((runner.Advance(1, null), ended.Value), Is.EqualTo((Request.Done, true)), "the quick click within it does");
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> FrameThenLens(GameState g, Out<bool> ended)
+        {
+            yield return Request.Frame(2);
+            while (Mouse.PollButtons(g) == 0)
+            {
+                while (true)
+                {
+                    yield return Request.Frame(1);
+                    if (Mouse.PollButtons(g) != 0) break;
+                }
+            }
+            ended.Value = true;
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> PressThenFrameThenSay(GameState g)
+        {
+            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            yield return Request.Frame(2);
+            yield return Request.Call(PartySay.Say(g, -1, 0));
+        }
+
+        static readonly InputEvent[] QuickKey = { InputEvent.KeyDown(0x1e), InputEvent.KeyUp(0x1e) };
+
+        /// <summary>A key pressed and let go within the tick between two peeks of a picture: it is kept, answers it, and the picture goes.</summary>
+        [Test]
+        public void AQuickKeyBetweenTwoTicksClosesThePicture()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(PicturePage.Show(g, 0), g);
+            Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "waits for a button or a key");
+            runner.Advance(0, QuickKey);
+            Assert.That((runner.Advance(1, null).Kind, runner.Advance(1, null), g.Screen.PageOpen), Is.EqualTo((RequestKind.Frame, Request.Done, false)),
+                        "the key counts as held for the tick after it; then the picture goes");
+        }
+
+        /// <summary>A quick key in the frame before a picture does not close it; the next quick key does.</summary>
+        [Test]
+        public void AKeyBeforeThePictureDoesNotCloseIt()
+        {
+            var g = new GameState();
+            var runner = new SequenceRunner(FrameThenPicture(g), g);
+            runner.Advance(0, null);
+            runner.Advance(0, QuickKey);
+            Assert.That((runner.Advance(2, null).Kind, runner.Advance(3, null).Kind, g.Screen.PageOpen), Is.EqualTo((RequestKind.Frame, RequestKind.Frame, true)),
+                        "the key before the picture does not close it");
+            runner.Advance(0, QuickKey);
+            Assert.That((runner.Advance(2, null), g.Screen.PageOpen), Is.EqualTo((Request.Done, false)), "the next quick key does");
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> FrameThenPicture(GameState g)
+        {
+            yield return Request.Frame(2);
+            yield return Request.Call(PicturePage.Show(g, 0));
+        }
+
         [Test]
         public void TheRunnerOnTheStateWaitsAsTheOriginal()
         {

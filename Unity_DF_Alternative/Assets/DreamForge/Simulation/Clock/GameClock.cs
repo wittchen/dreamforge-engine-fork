@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game clock's hours (revenloft-re src/game/clock/clock.c): every 0x438 ticks of the game clock the time of day goes
 // on one hour and the sky follows it, at midnight the living members heal one point, a member wearing the ring of
-// regeneration heals one point every hour; every half hour the poison and disease step runs.
+// regeneration heals one point every hour; every half hour the poison and disease step runs (MemberEffects).
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -31,14 +32,15 @@ namespace DreamForge.Simulation
         /// since the hour mark the time of day goes on one hour and the sky follows (<see cref="SkyClock.HourlyUpdate"/>);
         /// at midnight every living member below full health heals one point; then every living member wearing the ring of
         /// regeneration below full health heals one point. When more than half an hour has passed since the effect mark
-        /// the poison and disease step runs with the phase, which then goes on modulo 4.
+        /// the poison and disease step runs with the phase (<see cref="MemberEffects.PoisonDiseaseTick"/>), which then goes
+        /// on modulo 4. A sequence: the poison's damage can end the game.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/clock/clock.c", "clock_advance_time")]
         [OriginalBug("B077", "`alive || not an elf` let dead members (and empty slots) heal with the ring of regeneration",
                      "only living members heal with the ring", "src/game/clock/clock.c:68")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the paladin's priest spell renewed at midnight, the portraits' redraw and party_poison_disease_tick come with their ports")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the paladin's priest spell renewed at midnight comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped; the original always has its four records")]
-        public static void AdvanceTime(GameState g)
+        public static IEnumerable<Request> AdvanceTime(GameState g)
         {
             var c = g.Clock;
             if (c.EffectPhase == -1)
@@ -72,7 +74,7 @@ namespace DreamForge.Simulation
             if (c.GameClock - c.EffectMark > TicksPerHalfHour)
             {
                 c.EffectMark = c.GameClock;
-                // party_poison_disease_tick(c.EffectPhase): comes with the effects' port
+                yield return Request.Call(MemberEffects.PoisonDiseaseTick(g, c.EffectPhase));
                 c.EffectPhase = (c.EffectPhase + 1) % 4;
             }
         }

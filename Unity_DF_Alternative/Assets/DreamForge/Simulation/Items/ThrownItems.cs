@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Thrown items (revenloft-re src/game/ui/spellpanel.c): a thrown item is a floor item in flight. It moves 0.75 cells a
-// step until its range is used up or it meets something it cannot pass, and a returning weapon turns round and comes
-// back to the thrower's hands. What a thrown item hits (the party, the figures, the fiery oil's burst) comes with combat.
+// step until its range is used up or it meets something it cannot pass, where it hits the party and the figures
+// (Missiles) and the fiery oil bursts; a returning weapon turns round and comes back to the thrower's hands.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -20,15 +21,16 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Member <paramref name="thrower"/> (-1: nobody, the cursor) throws <paramref name="item"/> from the party towards
-        /// view column <paramref name="screenCol"/> (<see cref="StraightAhead"/>: along the facing).
+        /// view column <paramref name="screenCol"/> (<see cref="StraightAhead"/>: along the facing). A sequence
+        /// (<see cref="Launch"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_throw")]
-        public static void Throw(GameState g, int item, int identified, int screenCol, int thrower)
+        public static IEnumerable<Request> Throw(GameState g, int item, int identified, int screenCol, int thrower)
         {
             int angle = g.Facing - (screenCol - StraightAhead) / 3;
             if (angle < 0) angle += 360;
             if (angle >= 360) angle -= 360;
-            Launch(g, item, identified, angle, thrower, g.PartyY, g.PartyX);
+            yield return Request.Call(Launch(g, item, identified, angle, thrower, g.PartyY, g.PartyX));
         }
 
         /// <summary>
@@ -36,7 +38,9 @@ namespace DreamForge.Simulation
         /// <paramref name="angle"/> degrees, thrown by member <paramref name="thrower"/> (-1: nobody): a new floor item in
         /// flight (the oldest goes when the list is full) with its range (<see cref="Range"/>, unlimited for arrows and
         /// bullets) and its picture direction (turned round for <see cref="ItemTables.ReversedInFlight"/> and arrows). It
-        /// steps while it is near the party; an item that ended at once leaves the list. The throw sound plays.
+        /// steps while it is near the party (<see cref="Step"/>, not from a world step: it hits the figures there, not the
+        /// party); an item that ended at once leaves the list. The throw sound plays. A sequence: a hit can draw frames and
+        /// wait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_launch")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the floor items (FiguresChanged)")]
@@ -44,7 +48,7 @@ namespace DreamForge.Simulation
                               "when a returning weapon came back to a thrower with full hands and pack, the weapon dropped at the party was the last record, " +
                               "so it went and the weapon stayed where its flight ended",
                      "the item's own record leaves the list: the weapon lies at the party", "src/game/ui/spellpanel.c:386-388")]
-        public static void Launch(GameState g, int item, int identified, int angle, int thrower, int row, int col)
+        public static IEnumerable<Request> Launch(GameState g, int item, int identified, int angle, int thrower, int row, int col)
         {
             var items = g.Here.FloorItems;
             if (items.Count >= FloorItems.Max) items.RemoveAt(0);
@@ -69,10 +73,12 @@ namespace DreamForge.Simulation
             if (angle >= 360) angle -= 360;
             e.Face = 8 - angle / 45;
             if (Array.IndexOf(t.ReversedInFlight, item) >= 0 || kind == ItemClass.Arrow) e.Face = (e.Face + 4) & 7;
+            var done = new Out<bool>();
             do
             {
                 if (!PartyMotion.PointNearParty(g, e.Row, e.Col)) break;
-                if (Step(g, e, false))
+                yield return Request.Call(Step(g, e, false, done));
+                if (done.Value)
                 {
                     items.Remove(e);
                     break;
@@ -98,74 +104,109 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Thrown item <paramref name="item"/> moves one step (<see cref="StepDistance"/>) along its direction, using up one
-        /// step of range; out of range it stops flying. Where a missile cannot be it hits what is there (combat): a wall
-        /// stops it in front of the wall; the fiery oil bursts in a world step (<paramref name="fromWorldStep"/>). A
-        /// returning weapon that stopped on its way out turns round with a new range and flies back; on its way back it
-        /// goes to the thrower's hands (<see cref="PartyInventory.MemberGive"/>). True when the item is done and leaves
-        /// the floor list.
+        /// step of range; out of range it stops flying. Where a missile cannot be it hits what is there: from a world step
+        /// (<paramref name="fromWorldStep"/>) the party unless it is a returning weapon (<see cref="Missiles.HitParty"/>);
+        /// while it still flies the figures (<see cref="Missiles.HitMonsters"/>), and a hit breaks the thrower's
+        /// Invisibility and ends its flight; a wall stops it in front of the wall; the fiery oil bursts into the game's
+        /// <see cref="CombatTables.OilMissile"/> in a world step or on a hit. A returning weapon that stopped on its way
+        /// out turns round with a new range and flies back; on its way back it goes to the thrower's hands
+        /// (<see cref="PartyInventory.MemberGive"/>). <paramref name="done"/> gets true when the item is done and leaves the
+        /// floor list. A sequence: a hit can draw frames and wait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "thrown_item_step")]
         [OriginalBug("B1102", "a returning weapon thrown from the cursor (no thrower, stored as 7) took its range back from the strength of a member 7 " +
                               "behind the four and was given to that member at the end, writing into other data",
                      "a returning weapon without a thrower flies like any item, does not come back and stays where it lands; thrown from a hand it " +
                      "comes back to the thrower", "src/game/ui/spellpanel.c:331-343")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what a thrown item hits comes with combat: missile_hit_party, missile_hit_monsters (with party_break_invisibility) " +
-                                                  "and the fiery oil's burst (missile_launch 8); it hurts nobody and hits no figure, and the oil just ends")]
+        [OriginalBug("DF-E14", "found in the fork's port, not in revenloft-re's list: an item thrown from the cursor (no thrower, stored as 7) that hit a figure broke " +
+                               "Invisibility to Undead of a member 7 behind the party's four, testing and writing the bytes there",
+                     "a thrower that is not a member is nobody: only the party's Invisibility breaks, as for -1 (B1103); forced, since C# cannot write past the party",
+                     "src/game/ui/spellpanel.c:303")]
         [NotOriginal(NotOriginalKind.Placeholder, "the thrower's portrait marked for redrawing (portrait_dirty) is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
-        public static bool Step(GameState g, PlacedObject item, bool fromWorldStep)
+        public static IEnumerable<Request> Step(GameState g, PlacedObject item, bool fromWorldStep, Out<bool> done)
         {
             var t = g.Items;
             bool result = false;
             if (item.Count != 0)
             {
-                PartyMotion.StepVector(g, StepDistance, item.Direction, out int dCol, out int dRow);
-                item.Row += dRow;
-                item.Col += dCol;
-                item.Cell = CellOf(g, item.Row, item.Col);
+                Advance(g, item, out int dRow, out int dCol);
                 if (!FloorItems.MissileFits(g, item.Row, item.Col))
                 {
-                    bool hit = false;       // missile_hit_party (from a world step, not a returning weapon); missile_hit_monsters
-                    if (Wall(g, item.Cell))
+                    bool hit = false;
+                    if (fromWorldStep && Array.IndexOf(t.ReturningWeapons, item.Type) < 0) yield return Request.Call(Missiles.HitParty(g, item, false));
+                    if (item.Flying)
                     {
-                        item.Row -= dRow;
-                        item.Col -= dCol;
-                        item.Flying = false;
-                        item.Cell = CellOf(g, item.Row, item.Col);
+                        var missed = new Out<int>();
+                        yield return Request.Call(Missiles.HitMonsters(g, item, false, missed));
+                        hit = missed.Value == 0;
+                        if (hit)
+                        {
+                            CombatRules.BreakInvisibility(g, item.Owner < GameState.PartySize ? item.Owner : -1);
+                            item.Flying = false;
+                        }
                     }
+                    StopAtWall(g, item, dRow, dCol);
                     if ((fromWorldStep || hit) && item.Type == t.FieryOil)
                     {
                         result = true;
-                        item.Flying = false;   // missile_launch(8, 0, -1, row, col)
+                        item.Flying = false;
+                        if (g.Combat.OilMissile >= 0) yield return Request.Call(Missiles.Launch(g, g.Combat.OilMissile, 0, -1, item.Row, item.Col));
                     }
-                    if (Array.IndexOf(t.HitEndsFlight, item.Type) >= 0 && hit && item.Top == 1)
-                    {
-                        result = true;
-                        item.Top = 0;
-                    }
+                    if (EndsOnHit(g, item, hit)) result = true;
                 }
                 item.Count--;
             }
             else item.Flying = false;
-            if (Array.IndexOf(t.ReturningWeapons, item.Type) >= 0 && !item.Flying && item.Owner < GameState.PartySize)
+            if (Return(g, item)) result = true;
+            done.Value = result;
+        }
+
+        // The step along the item's direction.
+        static void Advance(GameState g, PlacedObject item, out int dRow, out int dCol)
+        {
+            PartyMotion.StepVector(g, StepDistance, item.Direction, out dCol, out dRow);
+            item.Row += dRow;
+            item.Col += dCol;
+            item.Cell = CellOf(g, item.Row, item.Col);
+        }
+
+        // A wall in the item's cell: it goes back in front of the wall and stops flying.
+        static void StopAtWall(GameState g, PlacedObject item, int dRow, int dCol)
+        {
+            if (!Wall(g, item.Cell)) return;
+            item.Row -= dRow;
+            item.Col -= dCol;
+            item.Flying = false;
+            item.Cell = CellOf(g, item.Row, item.Col);
+        }
+
+        // The game's items that are done when they hit something on their way out (spellpanel.c:319-322).
+        static bool EndsOnHit(GameState g, PlacedObject item, bool hit)
+        {
+            if (Array.IndexOf(g.Items.HitEndsFlight, item.Type) < 0 || !hit || item.Top != 1) return false;
+            item.Top = 0;
+            return true;
+        }
+
+        // A returning weapon of a member that stopped: on its way out it turns round with a new range and flies back, on
+        // its way back it goes to the thrower's hands (true: done).
+        static bool Return(GameState g, PlacedObject item)
+        {
+            if (Array.IndexOf(g.Items.ReturningWeapons, item.Type) < 0 || item.Flying || item.Owner >= GameState.PartySize) return false;
+            if (item.Top != 0)
             {
-                if (item.Top != 0)
-                {
-                    int facing = (item.Direction + 180) % 360;
-                    item.Direction = facing;
-                    item.Top = 0;
-                    facing += HalfSector;
-                    if (facing >= 360) facing -= 360;
-                    item.Face = 8 - facing / 45;
-                    item.Count = Range(g, item.Type, item.Owner);
-                    item.Flying = true;
-                }
-                else
-                {
-                    PartyInventory.MemberGive(g, item.Type, item.Identified ? 1 : 0, item.Owner);
-                    result = true;
-                }
+                int facing = (item.Direction + 180) % 360;
+                item.Direction = facing;
+                item.Top = 0;
+                facing += HalfSector;
+                if (facing >= 360) facing -= 360;
+                item.Face = 8 - facing / 45;
+                item.Count = Range(g, item.Type, item.Owner);
+                item.Flying = true;
+                return false;
             }
-            return result;
+            PartyInventory.MemberGive(g, item.Type, item.Identified ? 1 : 0, item.Owner);
+            return true;
         }
 
         static int CellOf(GameState g, int row, int col) => (row >> 16) * g.Here.Data.Width + (col >> 16);

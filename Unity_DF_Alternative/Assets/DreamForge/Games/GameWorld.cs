@@ -22,6 +22,22 @@ namespace DreamForge.Games
         public Func<int, bool> IsHostileType;
         /// <summary>The INIT entry the world's sounds count from (gd->snd_base_world).</summary>
         public int WorldSoundEntry;
+        /// <summary>The INIT entries the sounds of the screens, of the figures and of combat count from (gd->snd_base_ui, _monster, _combat); -1 none.</summary>
+        public int UiSoundEntry = -1, MonsterSoundEntry = -1, CombatSoundEntry = -1;
+        /// <summary>The INIT entry the missiles' pictures count from (view_sprite_base[3]); -1 none.</summary>
+        public int MissileShapeEntry = -1;
+        /// <summary>The combat rules' tables and texts of the program; null: none.</summary>
+        public CombatTables Combat;
+        /// <summary>Sets the game's own numbers in the draw list's tables (the figures with frames of their own, the flickering missiles, the glow); null: none.</summary>
+        public Func<DrawTables, DrawTables> DrawNumbers;
+        /// <summary>The ticks a frame of the game's main loop waits (<see cref="GameState.FrameTicks"/>); 0: none.</summary>
+        public int FrameTicks;
+        /// <summary>
+        /// The figures' and the hands' pace in percent of the original's (<see cref="GameState.FigurePace"/>,
+        /// <see cref="GameState.HandPace"/>): 1 to 99 slow them down; 0 (not set) and 100 or more are the original's.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'")]
+        public int FigurePace, HandPace;
         /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
         public int HudEntry, PortraitEntry, ViewPictureEntry;
         /// <summary>The item rules' tables of the program (container types, charges, the rules' lists); null: none.</summary>
@@ -35,7 +51,7 @@ namespace DreamForge.Games
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
         /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
-        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the game's story rules and what the screens draw from
+        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the draw list's tables, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
@@ -52,6 +68,12 @@ namespace DreamForge.Games
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
                 OpensDoors = (npcs[i].MoveBits & 0x40) != 0, Ghost = (npcs[i].MoveBits & 0x80) != 0, Hostile = w.IsHostileType(i),
                 Wait = npcs[i].Wait, Frames = npcs[i].Frames,
+                Name = npcs[i].Name, ImageBase = npcs[i].ShapeBase, Views = npcs[i].Views, Sequence = npcs[i].Sequence,
+                AttackPictures = npcs[i].AttackPictures, Light = npcs[i].Light, Flee = npcs[i].Flee,
+                AttackCount = npcs[i].AttackCount, AttackSides = npcs[i].AttackSides, AttackAdd = npcs[i].AttackAdd,
+                ArmourClass = npcs[i].ArmourClass, ToHit = npcs[i].ToHit, Xp = npcs[i].Xp, Shade = npcs[i].Shade,
+                Steps = (int[])npcs[i].Steps.Clone(), Immunity = npcs[i].Immunity, AttackBits = npcs[i].AttackBits, KindFlags = npcs[i].KindFlags,
+                Growl = npcs[i].Growl, AttackSound = npcs[i].AttackSound, HurtSound = npcs[i].HurtSound, DeathSound = npcs[i].DeathSound,
             }).ToArray();
             var init = read("INIT");
             var types = GameInit.Parse(init, profile.Init);
@@ -60,6 +82,17 @@ namespace DreamForge.Games
             g.SkyObjects = types.SkySets.Select(s => (SkyObject[])s.Objects.Clone()).ToArray();
             g.ViewLayout = profile.View;
             g.WorldSoundBase = Decals.TextureBase(init, w.WorldSoundEntry);      // res_init_read_entry
+            g.UiSoundBase = Decals.TextureBase(init, w.UiSoundEntry);
+            g.MonsterSoundBase = Decals.TextureBase(init, w.MonsterSoundEntry);
+            g.CombatSoundBase = Decals.TextureBase(init, w.CombatSoundEntry);
+            g.MissileShapeBase = Decals.TextureBase(init, w.MissileShapeEntry);
+            g.MissileTypes = types.MissileTypes;
+            g.Combat = w.Combat ?? new CombatTables();
+            g.FrameTicks = w.FrameTicks;
+            g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
+            g.HandPace = w.HandPace > 0 ? w.HandPace : 100;
+            g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
+            g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
             g.View = ViewTables.Parse(read("SINTAB"));
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
             g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };

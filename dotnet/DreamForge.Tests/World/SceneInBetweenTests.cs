@@ -140,5 +140,153 @@ namespace DreamForge.Tests.World
             b.Take(Cell, 0, 0.1);
             Assert.That(b.At(0.1), Is.EqualTo((1.0 * Cell, 0.0)));
         }
+
+        // ---- figures and missiles ----
+
+        static (long, int, int, int)[] One(long key, int x, int y) => new[] { (key, x, y, 1) };
+
+        static (double, double) Thing(SceneInBetween b, long key, double time)
+        {
+            Assert.That(b.ThingAt(key, time, out double x, out double y), Is.True);
+            return (x, y);
+        }
+
+        [Test]
+        public void AFigureGlidesBetweenTwoScenesOnTheCamerasClock()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(One(7, 5 * Cell, 5 * Cell), 1.0);
+            b.Take(0, 0, 1.0);
+            Assert.That(Thing(b, 7, 1.05), Is.EqualTo((5.0 * Cell, 5.0 * Cell)), "a new figure stands at once");
+            b.TakeThings(One(7, 6 * Cell, 5 * Cell), 1.1);
+            b.Take(0, 0, 1.1);
+            Assert.That(Thing(b, 7, 1.1), Is.EqualTo((5.0 * Cell, 5.0 * Cell)), "it starts where it was shown");
+            Assert.That(Thing(b, 7, 1.15).Item1, Is.EqualTo(5.5 * Cell).Within(1), "half the scene's time, half the way");
+            Assert.That(Thing(b, 7, 1.3), Is.EqualTo((6.0 * Cell, 5.0 * Cell)), "then it stands at the scene's place");
+        }
+
+        [Test]
+        public void AJumpOrAReturnStandsAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(new[] { (1L, 0, 0, 1), (2L, 0, 0, 1) }, 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(One(1, 3 * Cell, 0), 1.1);     // figure 2 is gone in this scene
+            b.Take(0, 0, 1.1);
+            Assert.That(Thing(b, 1, 1.12), Is.EqualTo((3.0 * Cell, 0.0)), "more than two cells: a jump");
+            Assert.That(b.ThingAt(2, 1.12, out _, out _), Is.False, "a figure the scene does not hold is forgotten");
+            b.TakeThings(new[] { (1L, 3 * Cell, 0, 1), (2L, Cell, 0, 1) }, 1.2);
+            b.Take(0, 0, 1.2);
+            Assert.That(Thing(b, 2, 1.2), Is.EqualTo((1.0 * Cell, 0.0)), "back from being gone: at once");
+        }
+
+        [Test]
+        public void AFigureMovedAgainMidGlideGlidesOnFromWhereItIsShown()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(One(1, 0, 0), 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(One(1, 2 * Cell, 0), 1.1);
+            b.Take(0, 0, 1.1);
+            b.TakeThings(One(1, 2 * Cell, 2 * Cell), 1.15);   // halfway through the glide to (2, 0)
+            b.Take(0, 0, 1.15);
+            Assert.That(Thing(b, 1, 1.15).Item1, Is.EqualTo(1.0 * Cell).Within(1), "it starts where it is shown");
+            var (x, y) = Thing(b, 1, 1.175);
+            Assert.That(x, Is.EqualTo(1.5 * Cell).Within(1), "and takes the 0.05 s the scene before took");
+            Assert.That(y, Is.EqualTo(1.0 * Cell).Within(1));
+        }
+
+        [Test]
+        public void ALongGapStandsTheFiguresAtOnce()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(One(1, 0, 0), 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(One(1, Cell, 0), 2.0);
+            b.Take(0, 0, 2.0);
+            Assert.That(Thing(b, 1, 2.0), Is.EqualTo((1.0 * Cell, 0.0)));
+        }
+
+        [Test]
+        public void AFigureWhosePlaceStaysGlidesOnAsItDid()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(new[] { (1L, 0, 0, 1) }, 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(new[] { (1L, Cell, 0, 2) }, 1.1);    // a step, the next in two scenes: over 0.2 s
+            b.Take(0, 0, 1.1);
+            b.TakeThings(new[] { (1L, Cell, 0, 1) }, 1.15);   // a scene sooner than the one before, the same place
+            b.Take(0, 0, 1.15);
+            Assert.That(Thing(b, 1, 1.2).Item1, Is.EqualTo(0.5 * Cell).Within(1), "the glide is not begun anew");
+            Assert.That(Thing(b, 1, 1.35), Is.EqualTo((1.0 * Cell, 0.0)), "then it stands at its place");
+        }
+
+        [TestCase(0, 100, 0, 1)]
+        [TestCase(1, 100, 0, 2)]
+        [TestCase(0, 50, 0, 2)]
+        [TestCase(1, 50, 0, 4)]
+        [TestCase(1, 50, 50, 3)]
+        [TestCase(21, 100, 0, 22)]
+        [TestCase(0, 0, 0, 1)]
+        [TestCase(2, 0, 0, 3)]        // outside 1 to 99 the figures step in every world step (WorldStep.FiguresTakeTurn)
+        [TestCase(1, 150, 80, 2)]     // and no rest counts
+        public void AFigureActsAgainAfterItsTimerAtItsPace(int timer, int pace, int rest, int scenes)
+        {
+            Assert.That(SceneInBetween.ScenesToStep(timer, pace, rest), Is.EqualTo(scenes));
+        }
+
+        // As SimulationHost pumps (a scene every 2 ticks, StrahdMainLoop.FrameTicks): in each scene's world step the pace's
+        // rest grows by the pace, at 100 the figures step, and a figure whose timer is 0 walks a step and waits its type's
+        // wait, else counts its timer down. Shown in every frame of the second second it glides evenly, never standing.
+        [TestCase(0, 100, 60)]
+        [TestCase(1, 100, 60)]
+        [TestCase(0, 50, 60)]
+        [TestCase(1, 50, 60)]
+        [TestCase(1, 50, 30)]
+        public void AFigureGlidesUntilItsNextStepWithoutStanding(int wait, int pace, int framesPerSecond)
+        {
+            const int step = Cell / 2;
+            var b = new SceneInBetween();
+            double rest = 0;
+            long ticks = 0, due = 2;
+            int x = 0, timer = wait, paceRest = 0;
+            b.TakeThings(new[] { (1L, x, 0, 1) });
+            b.Take(0, 0);
+            var places = new System.Collections.Generic.List<double>();
+            for (int frame = 0; frame < 2 * framesPerSecond; frame++)
+            {
+                rest += SceneInBetween.TicksPerSecond / framesPerSecond;
+                int passed = (int)rest;
+                rest -= passed;
+                ticks += passed;
+                b.Pass(passed, rest);
+                if (ticks >= due)
+                {
+                    due = ticks + 2;
+                    paceRest += pace;
+                    if (paceRest >= 100)
+                    {
+                        paceRest -= 100;
+                        if (timer != 0) timer--;
+                        else
+                        {
+                            x += step;
+                            timer = wait;
+                        }
+                    }
+                    b.TakeThings(new[] { (1L, x, 0, SceneInBetween.ScenesToStep(timer, pace, paceRest)) });
+                    b.Take(0, 0);
+                }
+                if (frame >= framesPerSecond)
+                {
+                    Assert.That(b.ThingAt(1, out double at, out _), Is.True);
+                    places.Add(at);
+                }
+            }
+            double scenesPerStep = (wait + 1) * 100.0 / pace;
+            double even = step / (scenesPerStep * 2) * SceneInBetween.TicksPerSecond / framesPerSecond;
+            for (int i = 1; i < places.Count; i++)
+                Assert.That(places[i] - places[i - 1], Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing figure, no jolt");
+        }
     }
 }

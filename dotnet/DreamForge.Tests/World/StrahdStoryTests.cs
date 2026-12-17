@@ -223,7 +223,6 @@ namespace DreamForge.Tests.World
         [TestCase(2, 0, 0x00, 0, 0, 7, Description = "state 2 to 0, seven ticks")]
         [TestCase(0, 0, 0x00, 0, 1, 5, Description = "standing: the next frame")]
         [TestCase(0, 2, 0x80, 0, 0, 15, Description = "slow: three times the wait; frame 2 of 3 wraps")]
-        [TestCase(0, 0, 0x30000000, 0, 0, 5, Description = "a walking figure keeps its frame (mon_move not ported)")]
         public void TheWorldStepTurnsTheFigures(int state, int frame, int flags, int newState, int newFrame, int timer)
         {
             var g = New();
@@ -235,9 +234,9 @@ namespace DreamForge.Tests.World
             m.State = state;
             m.Frame = frame;
             g.Here.Monsters.Add(m);
-            WorldStep.Step(g);
+            Run(WorldStep.Step(g));
             Assert.That((m.State, m.Frame, (int)m.Timer, m.Flags & 0x08), Is.EqualTo((newState, newFrame, timer, 0)));
-            WorldStep.Step(g);
+            Run(WorldStep.Step(g));
             Assert.That((int)m.Timer, Is.EqualTo(timer - 1), "a running wait counts down");
         }
 
@@ -250,7 +249,7 @@ namespace DreamForge.Tests.World
             var turning = Fixture(Fx(5, 0), Fx(5, 0), 2, 3);
             var door = Fixture(Fx(6, 0), Fx(6, 0), 0x54, 1);
             g.Here.Fixtures.AddRange(new[] { turning, door });
-            WorldStep.Step(g);
+            Run(WorldStep.Step(g));
             Assert.That((turning.Frame, door.Frame), Is.EqualTo((0, 1)));
         }
 
@@ -452,6 +451,7 @@ namespace DreamForge.Tests.World
         static GameState WithMirror(int level, bool flag3e)
         {
             var g = WithParty();
+            foreach (var c in g.Party) c.HitPoints = c.MaxHitPoints = 10;
             var tables = new short[1][];
             tables[0] = new short[0x40];
             tables[0][MirrorSlot] = 0x244;
@@ -483,6 +483,7 @@ namespace DreamForge.Tests.World
             FlowPump.Run(new SequenceRunner(PartyMotion.CanStandAt(g, Fx(8, 0x8000), Fx(2, 0x8000), PartyMotion.MoverParty, result), g), log);
             Assert.That((result.Value, g.PartyTeleported, g.PartyX, g.PartyY, g.Facing, g.ViewOverlay, g.PendingStoryEvent),
                         Is.EqualTo((0, true, Fx(1, 0x8000), Fx(8, 0x8000), 190, -1, 0x2e)), "B109 fixed: the move ends where the mirror put the party");
+            Assert.That(g.Party.Select(c => (int)c.HitPoints), Is.All.InRange(8, 9), "move.c:285: each living member takes 1d2 (combat_damage_member)");
         }
 
         [Test]

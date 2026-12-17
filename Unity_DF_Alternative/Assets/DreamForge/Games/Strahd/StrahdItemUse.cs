@@ -28,15 +28,21 @@ namespace DreamForge.Games
         /// <summary>The three special scrolls and the quest flag each passes to the story.</summary>
         static readonly Dictionary<int, int> SpecialScrolls = new Dictionary<int, int> { [0x114] = 0x32, [0x115] = 0x33, [0x128] = 0x34 };
 
+        /// <summary>The figure types the aiming slings shoot at: those below 0x22 (the hostile types but 0x50).</summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_fire_sling")]
+        public static bool SlingAimsAt(int type) => type < 0x22;
+
         /// <summary>
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/>, a scroll or an item that is no
         /// weapon (the rest of item_use_hand after the thrown items and weapons). <paramref name="handled"/> gets 1.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
-        [NotOriginal(NotOriginalKind.Placeholder, "come with combat and the spells, nothing happens and nothing is used up: casting from scrolls (spell_cast_from_scroll), " +
-                                                  "the spell items' attacks (party_attack), the wands and the staff (spell_pick_direction, spell_pick_monster, missile_launch, " +
+        [NotOriginal(NotOriginalKind.Placeholder, "come with the spells, nothing happens and nothing is used up: casting from scrolls (spell_cast_from_scroll), " +
+                                                  "the wands and the staff (spell_pick_direction, spell_pick_monster, missile_launch, " +
                                                   "item_staff_hold), the fan of rays (spell_ray_fan) and keoghtom's ointment (spell_apply_cure)")]
         [NotOriginal(NotOriginalKind.Placeholder, "the map after detect enemies (automap_screen) comes with the map screen; the sound queue's flush before the ending film is the presentation's")]
+        [NotOriginal(NotOriginalKind.Addition, "the ending's last frame of the world before the film stands one frame of the main loop (StrahdMainLoop.FrameTicks), " +
+                                               "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Use(GameState g, int member, int hand, int target, Out<int> handled)
         {
             handled.Value = 1;
@@ -53,21 +59,25 @@ namespace DreamForge.Games
             int speedCooldown = id != -1 ? (g.ItemTypes?[id]?.Speed ?? 0) * 9 : 0;
             if (id == t.Bow)
             {
-                HandUse.ShootBow(g, member);
+                yield return Request.Call(HandUse.ShootBow(g, member));
                 HandUse.SetHandCooldown(g, member, hand, speedCooldown);
                 yield break;
             }
             if (id == t.Sling || id == 0x5b)
             {
-                HandUse.FireSling(g, member, id, hand ^ 1);
+                yield return Request.Call(HandUse.FireSling(g, member, id, hand ^ 1, SlingAimsAt));
                 HandUse.SetHandCooldown(g, member, hand, speedCooldown);
                 yield break;
             }
             switch (id)
             {
                 case 0x7f: case 0x81: case 0x82: case 0x83: case 0x84:   // spell items used up by one attack
+                    yield return Request.Call(CombatFlow.PartyAttack(g, member, hand, id, target, m => g.DrawList.PickTarget(g.Here.Monsters, m)));
+                    HandUse.ClearHand(g, member, hand);
+                    break;
                 case 0x7e: case 0x80: case 0x85: case 0x86:              // spell items that survive it
-                    break;                                               // party_attack(member, hand, id, target)
+                    yield return Request.Call(CombatFlow.PartyAttack(g, member, hand, id, target, m => g.DrawList.PickTarget(g.Here.Monsters, m)));
+                    break;
                 case 0x4c: case 0x14a: case 0x14b: case 0x14c: case 0x14d: case 0x4e: case 0x4d: case 0x14e: case 0x14f:
                 case 0x4f:
                 case 0x73:
@@ -95,7 +105,8 @@ namespace DreamForge.Games
                     if (StrahdItems.RelicsComplete(g))
                     {
                         g.WorldActive = 0;   // story_end_game, in line in the original
-                        StrahdMainLoop.WorldStepAndRender(g);
+                        yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                        yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                         yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
                         StrahdMainLoop.GameExit(g);
                     }

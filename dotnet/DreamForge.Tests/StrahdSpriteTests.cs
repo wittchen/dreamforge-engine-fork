@@ -15,6 +15,7 @@ namespace DreamForge.Tests
     public class StrahdSpriteTests
     {
         static readonly GameProfile Strahd = StrahdsPossession.Profile;
+        static readonly int TwoLayerFigure = StrahdDrawList.SetNumbers(new DrawTables()).TwoLayerFigure;
 
         // ---- 1. type tables ----
 
@@ -276,7 +277,8 @@ namespace DreamForge.Tests
                 var objects = lv.ObjectSpawns.Select(s => (int)s.Type).ToArray();
                 SpriteFrames.ObjectGroups(objects, out int[] positionFrom, out int[] facingFrom);
                 Assert.That(positionFrom.Concat(facingFrom).All(i => i >= 0 && i < objects.Length), "group indices");
-                var idle = lv.NpcSpawns.Where(s => !Strahd.Sprites.NpcTypesNotDrawn.Contains(s.Type))
+                // the two-layer figure's pictures come from its mode and state (DrawList.FigureImage), not from an idle animation
+                var idle = lv.NpcSpawns.Where(s => s.Type != TwoLayerFigure)
                                        .Select(s => (type: npcs[s.Type], state: new IdleState())).ToArray();
                 var frames = new int[objects.Length];
                 for (int step = 0; step < 200; step++)

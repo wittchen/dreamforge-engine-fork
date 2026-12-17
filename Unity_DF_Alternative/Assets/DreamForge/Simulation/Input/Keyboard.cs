@@ -120,11 +120,18 @@ namespace DreamForge.Simulation
             return pending;
         }
 
-        /// <summary>The code of the current key, which stays (0: none); then the handler's requests are applied.</summary>
+        /// <summary>
+        /// The code of the current key, which stays (0: none), or else of the key pressed in the one-tick wait right after
+        /// a poll (<see cref="Mouse.WaitStarts"/>); then the handler's requests are applied.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/keyread.c", "pf_key_peek")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's wait loops peek at the key without pause (ui_show_picture, the documents), the " +
+                                               "simulation's once a tick; so a key pressed in the one-tick wait right after a poll and let go within it " +
+                                               "counts for the peeks after it until the next wait (Mouse.WaitStarts), as a quick click does. " +
+                                               "A key pressed before the wait began does not count")]
         public static int Peek(GameState g)
         {
-            int code = Code(g.Input.Key);
+            int code = Code(g.Input.Key != 0 ? g.Input.Key : g.Input.KeyBetweenPolls);
             Drain(g);
             return code;
         }
@@ -179,6 +186,7 @@ namespace DreamForge.Simulation
         public static void OnKey(GameState g, int scan)
         {
             var s = g.Input;
+            bool keySet = false;
             if (scan > 0x80)
             {
                 scan &= 0x7f;
@@ -204,6 +212,7 @@ namespace DreamForge.Simulation
                         s.LastMoveKey = scan;
                     }
                     s.Key = scan;
+                    keySet = true;
                 }
             }
             if (s.Key == ScanQ && (s.Shift & ShiftAlt) != 0)
@@ -214,6 +223,7 @@ namespace DreamForge.Simulation
             else if (s.Key == ScanF9) s.Key = 0;
             else if (s.Key == ScanSpace) s.QueueFlags |= QueueSpace;    // input_post_space
             else if (s.Key == ScanP) s.QueueFlags |= QueueKey;          // kbd_hot_key: input_post_pause
+            if (keySet && s.BetweenPolls && s.Key != 0) s.KeyBetweenPolls = s.Key;     // for the peeks after it (Peek)
         }
 
         /// <summary>

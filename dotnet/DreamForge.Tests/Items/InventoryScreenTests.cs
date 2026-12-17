@@ -23,7 +23,7 @@ namespace DreamForge.Tests.Items
         // ---- made-up pictures, no game data
 
         // A RES file of the given entries (an empty array: an entry no picture comes from).
-        static byte[] Res(params byte[][] entries)
+        internal static byte[] Res(params byte[][] entries)
         {
             var b = new List<byte>();
             b.AddRange(BitConverter.GetBytes(entries.Length));
@@ -34,7 +34,7 @@ namespace DreamForge.Tests.Items
         }
 
         // A sprite entry of count sprites, 8 columns and rows rows each; widths given: a font with those advances.
-        static byte[] Sprites(int count, int rows, byte[] widths = null)
+        internal static byte[] Sprites(int count, int rows, byte[] widths = null)
         {
             var e = new List<byte> { (byte)'E', (byte)'H', (byte)(widths == null ? SpriteSheet.Type : SpriteSheet.TableType) };
             int headerLength = (widths?.Length ?? 0) + SpriteSheet.HeaderSize;

@@ -59,7 +59,7 @@ namespace DreamForge.Tests.State
             c.GameClock = 0x10000 + gap;
             c.HourMark = c.EffectMark = phase0 == -1 ? 3 : 0x10000;
             c.TimeOfDay = timeOfDay;
-            GameClock.AdvanceTime(g);
+            TestWorld.Run(GameClock.AdvanceTime(g));
             Assert.That((c.EffectPhase, c.HourMark, c.EffectMark, c.TimeOfDay), Is.EqualTo((phase, hourMark, effectMark, timeAfter)));
         }
 
@@ -87,11 +87,29 @@ namespace DreamForge.Tests.State
             g.Clock.EffectPhase = 0;
             g.Clock.TimeOfDay = 23 << 16;
             g.Clock.GameClock = ClockState.TicksPerHour;
-            GameClock.AdvanceTime(g);
+            TestWorld.Run(GameClock.AdvanceTime(g));
             Assert.That(g.Party.Select(p => p.HitPoints), Is.EqualTo(new[] { 6, 7, 5, 10 }), "midnight");
             g.Clock.GameClock += ClockState.TicksPerHour;
-            GameClock.AdvanceTime(g);
+            TestWorld.Run(GameClock.AdvanceTime(g));
             Assert.That(g.Party.Select(p => p.HitPoints), Is.EqualTo(new[] { 6, 8, 5, 10 }), "1:00, only the ring");
+        }
+
+        /// <summary>
+        /// More than half an hour since the effect mark runs the poison and disease step (clock.c: party_poison_disease_tick
+        /// before the phase goes on): the poisoned member takes 1 point, the diseased one 3 (party.c), the others nothing.
+        /// </summary>
+        [Test]
+        public void HalfAnHourRunsThePoisonAndDiseaseStep()
+        {
+            var g = new GameState();
+            for (int k = 0; k < GameState.PartySize; k++) g.Party[k] = Member(0, 1, 10, 10, ring: false);
+            g.Party[1].Status = CombatRules.StatusPoisoned;
+            g.Party[2].Status = CombatRules.StatusDiseased;
+            g.Clock.EffectPhase = 0;
+            g.Clock.GameClock = GameClock.TicksPerHalfHour + 1;
+            TestWorld.Run(GameClock.AdvanceTime(g));
+            Assert.That(g.Party.Select(p => (int)p.HitPoints), Is.EqualTo(new[] { 10, 9, 7, 10 }));
+            Assert.That(g.Clock.EffectPhase, Is.EqualTo(1));
         }
 
         /// <summary>A state on a level with sky set 0, whose object 0 is the sun at angle 0 and object 1 a mountain.</summary>
@@ -108,7 +126,7 @@ namespace DreamForge.Tests.State
         static void NextHour(GameState g)
         {
             g.Clock.GameClock += ClockState.TicksPerHour;
-            GameClock.AdvanceTime(g);
+            TestWorld.Run(GameClock.AdvanceTime(g));
         }
 
         /// <summary>
@@ -139,12 +157,12 @@ namespace DreamForge.Tests.State
             Assert.That(g.Random.Next(), Is.Not.EqualTo(seeded.Next()), "no new seed");
 
             g.Clock.GameClock += 13 * ClockState.TicksPerHour;
-            GameClock.AdvanceTime(g);
+            TestWorld.Run(GameClock.AdvanceTime(g));
             Assert.That((o[0].Picture, o[0].Angle, o[0].Row), Is.EqualTo(((short)0x18, (short)View.HourSunAngle[14], (short)View.HourSunRow[14])), "14:00: the sun");
             Assert.That((g.Ambient, g.SkyNightPicture), Is.EqualTo((View.HourDarkness[14], -1)));
 
             g.Clock.GameClock += 10 * ClockState.TicksPerHour;
-            GameClock.AdvanceTime(g);
+            TestWorld.Run(GameClock.AdvanceTime(g));
             Assert.That((g.Clock.TimeOfDay >> 16, o[0].Picture, g.SkyNextNightPicture), Is.EqualTo((0, (short)1, 2)), "the next night's picture");
         }
 

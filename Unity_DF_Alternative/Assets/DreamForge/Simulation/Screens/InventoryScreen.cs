@@ -129,6 +129,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_panel_click")]
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_redraw_screen")]
         [NotOriginal(NotOriginalKind.Addition, "view_redraw_screen's drawing of the play screen is the presentation's; the simulation closes the whole-screen layer")]
+        [NotOriginal(NotOriginalKind.Placeholder, "view_redraw_screen ends with world_step_and_render (main.c:156): the world step and frame on leaving the inventory " +
+                                                  "(inventory.c:1411) are missing; they come with the screen redraw")]
         static void Leave(GameState g)
         {
             g.Screen.CloseFull();

@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The tables and texts the combat rules read that stand in the original program, not in a data file (revenloft-re
+// src/game/combat/cmbtable.c, g_combat_tables; src/game/combat/combat_data.c): the hit point bonus of constitution,
+// the hit die and THAC0 steps of each class, the strength adjustments, the member a figure's blow aims at by its facing,
+// the saving throws, the item numbers the rules name, and the message lines. The game fills them (docs/architecture.md,
+// "Games"); the empty tables here let the rules run without a game.
+using System;
+
+namespace DreamForge.Simulation
+{
+    public sealed class CombatTables
+    {
+        /// <summary>Hit points per level from constitution 1-19 (con_hp_bonus): row 0 the warrior classes (class / 3 = 0), row 1 the others.</summary>
+        public int[,] ConHpBonus = new int[2, 19];
+        /// <summary>The hit die of each class (class_hit_die), by class code.</summary>
+        public int[] ClassHitDie = Array.Empty<int>();
+        /// <summary>THAC0 falls by <see cref="Thac0Points"/> every <see cref="Thac0Levels"/> levels, by class code (cmbt->thac0).</summary>
+        public int[] Thac0Points = Array.Empty<int>(), Thac0Levels = Array.Empty<int>();
+        /// <summary>The to-hit and the damage adjustment of strength 1-25 (str_hit_adj, str_dmg_adj), index strength - 1.</summary>
+        public int[] StrengthHit = new int[25], StrengthDamage = new int[25];
+        /// <summary>The member a figure's blow aims at, by (party facing / 45 + figure facing) &amp; 7; 4 and 6 pick member 1 or 2, 5 and 7 member 0 or 1 at random.</summary>
+        public int[] TargetByDirection = new int[8];
+        /// <summary>The saving throws against death (paralysis, poison, drain) and against spells, by class code and level (save_death, save_spell).</summary>
+        public int[,] SaveDeath = new int[0, 23], SaveSpell = new int[0, 23];
+        /// <summary>The item whose hit gives the member its damage as temporary hit points (a life drain spell in hand); -1 none.</summary>
+        public int TempHitPointItem = -1;
+        /// <summary>The hit points a blow never brings a spared member (<see cref="IStoryHooks.SparedSpecialAttacks"/>) to, or below.</summary>
+        public int SparedMinHp;
+        /// <summary>The message lines.</summary>
+        public CombatTexts Texts = new CombatTexts();
+
+        // The combat sequences' tables (the defeat's pictures and music, the poison and disease lines, the effects' ends).
+
+        /// <summary>The defeat's first picture, counted from the play screen's pictures (ScreenArt.HudBase); -1 none.</summary>
+        public int DefeatPicture = -1;
+        /// <summary>The defeat's steps: each the picture after <see cref="DefeatPicture"/> it shows (game_over_sequence's frame table).</summary>
+        public int[] DefeatFrames = Array.Empty<int>();
+        /// <summary>The step after which the next picture comes at once with the wipe; -1 none.</summary>
+        public int DefeatWipeStep = -1;
+        /// <summary>The music group the defeat plays at its first step; -1 none.</summary>
+        public int DefeatMusic = -1;
+        /// <summary>The sound of the wipe, from the interface sound base (GameState.UiSoundBase); -1 none.</summary>
+        public int DefeatSound = -1;
+        /// <summary>The sound of a miss, a member's or a figure's, from the world sound base (GameState.WorldSoundBase); -1 none.</summary>
+        public int MissSound = -1;
+        /// <summary>The missile type a figure's shot launches (<see cref="MonsterStrike.Shoot"/>).</summary>
+        public int ShotMissile;
+        /// <summary>The line of a member hurt by poison and by disease: {0} the member's name (g_msg_poison, g_msg_disease).</summary>
+        public string PoisonFeels = "{0}", DiseaseFeels = "{0}";
+        /// <summary>The line of an effect that ends: {0} the member's name, {1} the effect's name (g_effect_possessive_fmt, g_effect_wears_off).</summary>
+        public string EffectWearsOff = "{0} {1}";
+        /// <summary>The game string of effect 0's name; effect n's is this + n; -1 none.</summary>
+        public int EffectNames = -1;
+        /// <summary>The spells in hand by their item effect 0 to 8 (g_spell_item_ids): the item an effect's end takes out of the hand.</summary>
+        public int[] SpellItems = Array.Empty<int>();
+
+        // (end of the combat sequences' tables)
+
+        // The figures' and missiles' tables (the missiles' dice, sounds and immunities).
+
+        /// <summary>The dice of each missile type (g_missile_dice), by type.</summary>
+        public MissileDie[] MissileDice = Array.Empty<MissileDie>();
+        /// <summary>The launch sound of each missile type (missile_launch's sfx_by_type), from the combat sound base.</summary>
+        public int[] MissileSounds = Array.Empty<int>();
+        /// <summary>The impact sound of each missile type (missile_play_sound), from the combat sound base; -1 silent.</summary>
+        public int[] MissileImpactSounds = Array.Empty<int>();
+        /// <summary>The immunity bits that spare a figure from each missile type (missile_hit_monsters); 0 spares none.</summary>
+        public int[] MissileImmunities = Array.Empty<int>();
+        /// <summary>The missile type that stands where it was launched for a life of <see cref="TimedMissileLife"/> plus a random part below <see cref="TimedMissileSpread"/> frames, hitting only in frame 0; -1 none.</summary>
+        public int TimedMissile = -1, TimedMissileLife, TimedMissileSpread;
+        /// <summary>Missile types from this one on stand still and hit while their place is blocked; the types below fly.</summary>
+        public int FirstStandingMissile = int.MaxValue;
+        /// <summary>The multiplier of a missile's dice for a trap's or figure's missile (caster 4) and for nobody's (caster -1).</summary>
+        public int TrapMultiplier = 1, NobodyMultiplier = 1;
+        /// <summary>The area the stalker wanders in its mode 3 (mon_wander_next_target): rows from <see cref="WanderRow"/>, <see cref="WanderRows"/> of them; columns likewise.</summary>
+        public int WanderRow, WanderRows, WanderCol, WanderCols;
+        /// <summary>The cell where the walker's way along its row ends (mon_move, mon_think).</summary>
+        public int WalkerEndRow = -1, WalkerEndCol = -1;
+        /// <summary>The thrown item that bursts on a figure: its dice and, unless the figure has <see cref="BurstingImmunity"/>, <see cref="BurstingDamage"/> more; -1 none.</summary>
+        public int BurstingItem = -1, BurstingDamage, BurstingImmunity;
+        /// <summary>The thrown item that slays an undead figure; -1 none.</summary>
+        public int UndeadBaneItem = -1;
+        /// <summary>The thrown items that end their flight at the party without harm (missile_hit_party).</summary>
+        public int[] HarmlessMissileItems = Array.Empty<int>();
+        /// <summary>The missile type the fiery oil bursts into where it lands (thrown_item_step); -1 none.</summary>
+        public int OilMissile = -1;
+
+        // (end of the figures' and missiles' tables)
+    }
+
+    public sealed class CombatTexts
+    {
+        /// <summary>A member loses a level (g_fmt_loses_level), gains one (g_fmt_gains_level).</summary>
+        public string LosesLevel = "{0}", GainsLevel = "{0}";
+        /// <summary>A member's blow misses a figure (g_fmt_member_misses: {0} the member, {1} the figure type).</summary>
+        public string MemberMisses = "{0} {1}";
+        /// <summary>A figure's blow misses: {0} the figure type's name (g_fmt_monster_misses).</summary>
+        public string FigureMisses = "{0}";
+    }
+
+    /// <summary>What a figure's attack comes to (combat_monster_strike, MSTRIKE_*).</summary>
+    public enum MonsterStrike
+    {
+        /// <summary>Out of reach: nothing happens.</summary>
+        None,
+        /// <summary>The figure's gaze slays each member that fails a saving throw (<see cref="CombatRules.MonsterSlays"/>).</summary>
+        Slay,
+        /// <summary>The figure shoots a missile in the direction the blow gives.</summary>
+        Shoot,
+        /// <summary>No member can be attacked: the miss sound.</summary>
+        Nobody,
+        /// <summary>The attack roll failed: the message and the miss sound.</summary>
+        Missed,
+        /// <summary>A hit: the drain, <see cref="CombatRules.MonsterAfflicts"/>, the damage.</summary>
+        Hit,
+        /// <summary>Missed: the target's Stoneskin took the blow and is used up by the caller, then as <see cref="Missed"/>.</summary>
+        Stoneskin,
+    }
+
+    /// <summary>The attack roll of a figure (combat_monster_hit_roll, MHIT_*).</summary>
+    public enum MonsterHit { Miss, Hit, Stoneskin }
+
+    /// <summary>What damage did to a figure (combat_monster_take_damage, MDMG_*).</summary>
+    public enum MonsterDamage
+    {
+        /// <summary>Hit points left: the pain sound.</summary>
+        Hurt,
+        /// <summary>Dead: the death sound, <see cref="CombatRules.RemoveMonster"/>, the experience.</summary>
+        Dead,
+        /// <summary>It rises again: the view redrawn, encounter 1.</summary>
+        Revived,
+        /// <summary>Dead, and the game's scripts and music for it follow, then as <see cref="Dead"/>.</summary>
+        DeadWithScripts,
+    }
+
+    /// <summary>A figure's blow on the party (struct monster_blow).</summary>
+    public sealed class MonsterBlow
+    {
+        /// <summary>The member attacked (not set for <see cref="MonsterStrike.Nobody"/>).</summary>
+        public int Target = -1;
+        /// <summary><see cref="MonsterStrike.Shoot"/>: the missile's direction in degrees.</summary>
+        public int Angle;
+        /// <summary>The target takes no special attacks and is never brought to <see cref="CombatTables.SparedMinHp"/> hit points or below.</summary>
+        public bool Spared;
+        /// <summary><see cref="MonsterStrike.Hit"/>: the damage roll.</summary>
+        public int Damage;
+        /// <summary>The target's ward strikes back.</summary>
+        public bool Retaliate;
+        /// <summary>The target loses a level (<see cref="Advancement.DrainLevel"/>).</summary>
+        public bool Drain;
+        /// <summary>The damage is applied.</summary>
+        public bool Wound;
+    }
+
+    /// <summary>A member's blow on a figure (struct member_blow).</summary>
+    public sealed class MemberBlow
+    {
+        /// <summary>The figure attacked, -1 none in reach.</summary>
+        public int Monster = -1;
+        /// <summary>The attack roll's result: hit or not.</summary>
+        public bool Hit;
+        /// <summary>The d20 the attack roll showed, before its roll bonus; 0 when no roll was made (a glowing figure is always hit).</summary>
+        public int Roll;
+        /// <summary>A hit: the damage dealt.</summary>
+        public int Damage;
+        /// <summary>A hit: the spell item's sound (from the combat sound base), -1 none.</summary>
+        public int Sound = -1;
+    }
+}

@@ -156,7 +156,7 @@ namespace DreamForge.Games
                 g.ClearQuestFlag(0xc);
                 Leave(g, slot);
             }
-            yield return Request.Call(CheckAllDown(g));
+            yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
 
         /// <summary>Irmgarde, when she is in the party and alive, drops her pack and leaves (story event 0x49); quest flag 9 is cleared.</summary>
@@ -171,7 +171,7 @@ namespace DreamForge.Games
                 g.ClearQuestFlag(9);
                 Leave(g, slot);
             }
-            yield return Request.Call(CheckAllDown(g));
+            yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
 
         /// <summary>
@@ -217,7 +217,7 @@ namespace DreamForge.Games
                     g.Party[i].Status = Gone;
                 }
             }
-            yield return Request.Call(CheckAllDown(g));
+            yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
     }
 }

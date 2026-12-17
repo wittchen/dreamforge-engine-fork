@@ -77,6 +77,34 @@ namespace DreamForge.Simulation
         public int UiScreen;
         /// <summary>The world steps (g_world_active); the timed scripts' phase and mark (g_timed_script_phase, _mark).</summary>
         public int WorldActive = 1, TimedScriptPhase, TimedScriptMark;
+        /// <summary>
+        /// The ticks a frame of the game's main loop waits (clock_wait_ticks of its loop); the game's world rules set it
+        /// (WorldRules.FrameTicks). The sequences that show a frame of the world between the loop's frames (gfx_present_page
+        /// without a wait) wait as long, so the presentation shows it; 0 without a game: such a frame goes on at once.
+        /// </summary>
+        public int FrameTicks;
+        /// <summary>
+        /// The figures' pace in percent of the original's (WorldRules.FigurePace): a world step lets the figures count
+        /// their timers, think, walk and attack only in that share of the world steps (<see cref="WorldStep.FiguresTakeTurn"/>).
+        /// 1 to 99 slow them down; any other value is the original's pace, a turn in every world step (the pace never
+        /// gives more than one turn per world step).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100")]
+        public int FigurePace = 100;
+        /// <summary>
+        /// The world steps' share of a figure turn carried over, 0 to 99 (<see cref="WorldStep.FiguresTakeTurn"/>): each
+        /// world step adds <see cref="FigurePace"/>; at 100 or more the figures take their turn and 100 comes off. Stays 0
+        /// at the original's pace.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "what is left of a figure turn at the figures' pace (FigurePace)")]
+        public int FigurePaceRest;
+        /// <summary>
+        /// The hands' pace in percent of the original's (WorldRules.HandPace): a hand's busy time after a blow or a use is
+        /// stretched to its ticks times 100 / pace, rounded up (<see cref="HandRules.Paced"/>). 1 to 99 slow the hands
+        /// down; any other value is the original's busy time.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100")]
+        public int HandPace = 100;
         /// <summary>The message line: its text, the tick it expires, and whether it waits to be drawn (gh->msg_text, g_msg_expire_tick, pnl->msg_pending).</summary>
         public string MessageText = "";
         public uint MessageExpires = unchecked((uint)-1);
@@ -136,6 +164,18 @@ namespace DreamForge.Simulation
         public ClickTables Clicks = new ClickTables();
         /// <summary>The first sound of the world's sounds (INIT entry 11, gd->snd_base_world).</summary>
         public int WorldSoundBase;
+        /// <summary>The first sound of the screens', the figures' and combat's sounds (INIT entries 9, 10, 12: gd->snd_base_ui, _monster, _combat); -1 none.</summary>
+        public int UiSoundBase = -1, MonsterSoundBase = -1, CombatSoundBase = -1;
+        /// <summary>The first picture of the missiles (INIT entry 6, view_sprite_base[3]); -1 none.</summary>
+        public int MissileShapeBase = -1;
+        /// <summary>The missile types (INIT, after the fixture types): shape base, block radius, views, frames, light.</summary>
+        public ObjectType[] MissileTypes = Array.Empty<ObjectType>();
+        /// <summary>The combat rules' tables and texts (g_combat_tables); the game fills them.</summary>
+        public CombatTables Combat = new CombatTables();
+        /// <summary>The draw list's tables the state doesn't hold (sprite bases, object, item and missile types, the game's figure numbers); null: no draw list is built.</summary>
+        public DrawTables DrawTables;
+        /// <summary>The sprites of the last frame's view (view_draw_sprites), built once per frame after the world step; the combat rules read it.</summary>
+        public readonly DrawList DrawList = new DrawList();
         /// <summary>Count the changes the presentation redraws: walls (switch positions, wall types), and figures, fixtures and floor items.</summary>
         public int WallsChanged, FiguresChanged;
 
@@ -227,9 +267,9 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
-        /// the caster bits recomputed), the missiles, the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
-        /// then enters the level, schedules story event 9999 and sets the spin of the view. The data is taken at once; the
-        /// returned sequence enters the level and does the rest (the game's rules may say something on entering).
+        /// the caster bits recomputed), the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
+        /// then enters the level, schedules story event 9999, takes the missiles (after the entry, which empties their list) and sets the spin of the view.
+        /// The data is taken at once; the returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "the NPC templates of the save are not taken over yet (conversations); " +
@@ -250,6 +290,7 @@ namespace DreamForge.Simulation
             DetectEnemies = save.DetectEnemies;
             SeeIllusions = save.SeeIllusions;
             DetectMagic = save.DetectMagic;
+            Clock.RebaseBootTicks(save.Ticks);
             Clock.Ticks = save.Ticks;
             Clock.TimeOfDay = save.TimeOfDay;
             SetHeldItem(save.HeldItem, save.HeldFlag);
@@ -262,8 +303,6 @@ namespace DreamForge.Simulation
                 if (Array.IndexOf(c.ClassIds, ClassMage) >= 0) c.Caster |= CasterMage;
                 if (Array.IndexOf(c.ClassIds, ClassCleric) >= 0) c.Caster |= CasterPriest;
             }
-            Missiles.Clear();
-            for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
             SpellPanelMember[0] = save.SpellPanelMember[0];
             SpellPanelMember[1] = save.SpellPanelMember[1];
             GameClock.Set(this, save.GameClock);
@@ -301,7 +340,9 @@ namespace DreamForge.Simulation
         {
             yield return Request.Call(EnterLevel(save.Level));
             PendingStoryEvent = LoadStoryEvent;
-            MissileCount = save.MissileCount;
+            Missiles.Clear();       // the level entry empties the list (level_settle); the save's missiles follow it, as save_read sets their count after level_enter
+            for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
+            MissileCount = Missiles.Count;
             UpdateFixtureFlag();
         }
 
@@ -315,7 +356,11 @@ namespace DreamForge.Simulation
         // The runner's hooks: the raw clock and input go into the state as the original's interrupt handlers put them.
         void IRunnerHooks.Tick() => Simulation.Ticks.Tick(this);
         uint IRunnerHooks.Ticks => Clock.Ticks;
-        uint IRunnerHooks.StartWait(int ticks) => Simulation.Ticks.WaitDeadline(this, ticks);
+        uint IRunnerHooks.StartWait(int ticks)
+        {
+            Mouse.WaitStarts(this, ticks);
+            return Simulation.Ticks.WaitDeadline(this, ticks);
+        }
         bool IRunnerHooks.KeyPending() => Keyboard.Pending(this);
         int IRunnerHooks.TakeKey() => Keyboard.NextEvent(this, true);
         int IRunnerHooks.MouseButtons => Input.Buttons;

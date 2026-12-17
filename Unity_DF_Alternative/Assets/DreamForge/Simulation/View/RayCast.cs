@@ -36,6 +36,12 @@ namespace DreamForge.Simulation
         public uint[] Cells = Array.Empty<uint>();
         /// <summary>The smallest wall height of the cast, 0 when a ray met a 0x93 texture, 0x800 when no wall was met (g_ray_max_depth).</summary>
         public int MaxDepth;
+        /// <summary>
+        /// The eye and the view direction of the last cast (g_ray_origin_x, g_ray_origin_y, g_view_sin, g_view_cos) with the
+        /// view tables' projection: the sprites of the frame are projected with it, as in the original, even when the world
+        /// step moves or turns the party after the cast.
+        /// </summary>
+        public ViewCamera Camera;
     }
 
     /// <summary>The wall under a click (view_pick_wall_point).</summary>
@@ -164,6 +170,7 @@ namespace DreamForge.Simulation
                 originX = (int)((uint)g.PartyX + (uint)d);
                 fracX = originX & 0xFFFF;
                 fracXNeg = (int)(0u - (uint)fracX);
+                s.Camera = new ViewCamera(originX, originY, viewSin, viewCos, t.MiddleColumn, t.FocalColumns, t.WallScale);
                 originRow = Hi(originY);
                 originCol = Hi(originX);
                 s.MaxDepth = NoDepth;

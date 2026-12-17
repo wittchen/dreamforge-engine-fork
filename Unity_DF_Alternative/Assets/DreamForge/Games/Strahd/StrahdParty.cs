@@ -102,24 +102,6 @@ namespace DreamForge.Games
         /// <summary>Member <paramref name="member"/> says line <paramref name="line"/> of the game's strings and the game waits for a click (<see cref="PartySay.Say"/>).</summary>
         public static IEnumerable<Request> Say(GameState g, int member, int line) => PartySay.Say(g, member, line);
 
-        /// <summary>The game ends when every member is gone, dead, paralysed or in state 0x40: a placard stands in for the defeat.</summary>
-        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_check_all_down")]
-        [NotOriginal(NotOriginalKind.Placeholder, "game_over_sequence comes with combat: a placard stands in for it and the game goes on")]
-        public static IEnumerable<Request> CheckAllDown(GameState g)
-        {
-            for (int i = 0; i < Size; i++)
-                if ((Status(g, i) & Down) == 0) yield break;
-            yield return Request.Call(Placard.Show(g, DefeatPlacard));
-        }
-
-        /// <summary>The placard of the defeat.</summary>
-        public const string DefeatPlacard = "Defeat";
-
-        /// <summary>Member <paramref name="member"/> takes <paramref name="damage"/> points.</summary>
-        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_member")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the damage comes with combat (combat_member_absorb_damage): the hit points stay")]
-        public static void Damage(GameState g, int member, int damage) { }
-
         /// <summary>Does the party hold an item of type <paramref name="type"/> (in the hand, a slot or a container)?</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_has_item")]
         public static bool HasItem(GameState g, int type) => PartyInventory.HasItem(g, type);

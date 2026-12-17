@@ -3,7 +3,8 @@
 // halves, view pieces, party strip) and the cursors it names. Expected counts and hashes come from an independent
 // composition after revenloft-re (src/app/code2/main.c view_redraw_screen, src/game/ui/hud.c; commit 10017b3) on the
 // shipped data; the hashes assume the same drawing order (halves, pieces, then per member background, portrait,
-// bar, caster icon, hands).
+// bar, caster icon, hands). The portraits' status tint, condition frame and hurt picture are checked with made-up
+// pictures against hud.c, party.c and damage.c.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +12,7 @@ using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
+using DreamForge.Tests.Items;
 using NUnit.Framework;
 
 namespace DreamForge.Tests
@@ -165,6 +167,79 @@ namespace DreamForge.Tests
             var res0 = ResFile.Open(GameData.Require(Strahd.Key, "RES0"));
             var s = SpriteSheet.Decode(res0.ReadEntry(res0.Entries[Strahd.Screen.CursorEntry]));
             Assert.That((s.Count, s.Width, s.Height, s.Transparent), Is.EqualTo((11, 16, 32, 187)), "(pictures, width, height, transparent colour)");
+        }
+
+        // ---- the portraits with made-up pictures, no game data
+
+        // Every RES entry the same small sheet; font 0 (the damage's) 6 columns a character.
+        static readonly SpriteSheet MadeUp = SpriteSheet.Decode(InventoryScreenTests.Sprites(4, 8));
+
+        static IndexedCanvas ComposeMadeUp(IReadOnlyList<Character> party, GameState g = null) =>
+            PlayScreen.Compose(Strahd.Screen, 4, (group, entry) => MadeUp, party, type => -1, Strahd.Text, g);
+
+        static GameState StripWorld()
+        {
+            var g = ItemWorld.New(ItemWorld.Types());
+            var res0 = InventoryScreenTests.Res(InventoryScreenTests.Sprites(GameFont.Characters, 8, Enumerable.Repeat((byte)6, GameFont.Characters).ToArray()));
+            g.Art = new ScreenArt(name => name == "RES0" ? res0 : throw new FileNotFoundException(name));
+            return g;
+        }
+
+        // Member k's hurt picture (RES0 entry, column, row) and the damage's glyphs on its row (column of the first, text).
+        static (int entry, int x, int y, int textX, string text)? Hurt(IndexedCanvas c, int k)
+        {
+            int x = Strahd.Screen.Strip.Columns[k] + 4;
+            var draws = c.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw).ToList();
+            var picture = draws.Where(o => o.Picture.Res == "RES0" && o.X == x && o.Y == 312).ToList();
+            var glyphs = draws.Where(o => o.Picture.Res == "RES0" && o.Picture.Entry == 0 && o.Y == 348 && o.X >= x && o.X < x + 48).ToList();
+            if (picture.Count == 0) return null;
+            return (picture[0].Picture.Entry, picture[0].X, picture[0].Y, glyphs.Count > 0 ? glyphs[0].X : -1,
+                    new string(glyphs.Select(o => (char)o.Picture.Frame).ToArray()));
+        }
+
+        /// <summary>
+        /// hud_draw_party_panels (hud.c:263-266): member 1 (column 53) hurt for 7 at game clock 1000 (damage.c: last damage
+        /// [2] = 7, ready [2] = 1000 + 0x36) gets HUD base 15 + 0x5B = 106 over the portrait at (57, 312) and the 7 in font
+        /// 0 at row 0x138 + 0x24 = 348, centred over 48 columns: 57 + (48 - 6) / 2 = 78. party_expire_hand_timers
+        /// (party.c:110) keeps the time until clock 1053 and clears it at 1054, so the picture is gone then.
+        /// </summary>
+        [Test]
+        public void AHurtMemberShowsTheDamageOverThePortraitWhileTheTimeRuns()
+        {
+            var g = StripWorld();
+            g.Clock.GameClock = 1000;
+            CombatRules.MemberAbsorbDamage(g, 1, 7, g.Clock.GameClock);
+            Assert.That(Hurt(ComposeMadeUp(g.Party, g), 1), Is.EqualTo((106, 57, 312, 78, "7")), "just hurt");
+            Assert.That(Hurt(ComposeMadeUp(g.Party, g), 0), Is.Null, "member 0 is not hurt");
+            g.Clock.GameClock = 1053;
+            HandUse.ExpireTimers(g);
+            Assert.That(Hurt(ComposeMadeUp(g.Party, g), 1), Is.EqualTo((106, 57, 312, 78, "7")), "one tick before the end");
+            g.Clock.GameClock = 1054;
+            HandUse.ExpireTimers(g);
+            Assert.That(Hurt(ComposeMadeUp(g.Party, g), 1), Is.Null, "the time has ended");
+        }
+
+        /// <summary>
+        /// The portrait's tint is g_status_tint_0_2 + r x 0x100 with r from party_status_icon (party.c:155-164): dead 0
+        /// before paralysed (0x1000) 4 before 0x40 1 before poisoned (0x800) 3 before diseased (0x400) 5, else 2; the inner
+        /// frame in 0x53 with any of 0x1E00 (hud.c:262).
+        /// </summary>
+        [TestCase(0x4000 | 0x1000 | 0x40 | 0x800 | 0x400, 0, true)]
+        [TestCase(0x1000 | 0x40 | 0x800 | 0x400, 4, true)]
+        [TestCase(0x40 | 0x800 | 0x400, 1, true)]
+        [TestCase(0x800 | 0x400, 3, true)]
+        [TestCase(0x400, 5, true)]
+        [TestCase(0x200, 2, true)]
+        [TestCase(0x40, 1, false)]
+        [TestCase(0, 2, false)]
+        public void ThePortraitsTintFollowsTheStatus(int status, int tint, bool conditionFrame)
+        {
+            var party = Enumerable.Range(0, 4).Select(k => ItemWorld.Member(ItemRules.ClassFighter)).ToArray();
+            party[2].Status = status;
+            var c = ComposeMadeUp(party);
+            var portrait = c.Ops.Single(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Res == "RES1" && o.X == 211 + 4);
+            Assert.That(portrait.Remap, Is.EqualTo(Strahd.Screen.Strip.HandTint(tint)), "tint");
+            Assert.That(c.Ops.Count(o => o.What == IndexedCanvas.Op.Kind.Rect && o.Colour == 0x53 && o.X >= 215 && o.X < 263), Is.EqualTo(conditionFrame ? 4 : 0), "condition frame");
         }
     }
 }

@@ -56,6 +56,64 @@ namespace DreamForge.Simulation
             return a / 0x2d % 8 / (8 / dirFrames);
         }
 
+        /// <summary>
+        /// What the original adds to a draw list entry's picture for the angle the party sees the object at, in every
+        /// state, and the first picture of its kind (view_pick_sprite_frame). The angle is (middle column - the entry's
+        /// column) / 8 degrees off the view axis, plus the party's facing, minus 180, plus 45 per step of the object's
+        /// facing. Pieces 1 and 2 of a fixture group take the column the group's piece 0 was last drawn at and the facing
+        /// of the group's fixture; piece 0 stores its column in <paramref name="groupColumn"/>, which keeps it from frame
+        /// to frame. 16 views run in steps of 22.5 degrees (two-layer fixtures count the second half down) and 2 views take
+        /// the even or odd eighth, in every state. With 1, 4 or 8 views a figure in state 1 or 2 adds its view step instead
+        /// (the view % 5 % 3, none for the scene's fixed attack type), in state 3 nothing.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
+        [OriginalBugKept("B103", "as revenloft-re: types 0 and 1 divide negative numbers (group 0, piece -2 or -1), truncated towards zero as in C", "src/engine/view/sprites.c:99-100")]
+        [NotOriginal(NotOriginalKind.Addition, "a type with 0 or 9 to 15 views divides by 0 in the original; here it counts as one view. A fixture group without a fixture takes the piece's own facing (the original reads fixture 0)")]
+        public static int PickFrame(DrawScene s, short[] groupColumn, SpriteKind kind, int type, PlacedObject obj, int column, int dirFrames)
+        {
+            int group = (type - GroupFirstType) / GroupPieces, piece = (type - GroupFirstType) % GroupPieces;
+            bool inGroup = group >= 0 && group < GroupCount;
+            int angle;
+            if (kind == SpriteKind.Fixture && inGroup && piece > 0)
+            {
+                int from = s.GroupFixture[group];
+                int face = from >= 0 && from < s.Fixtures.Count ? s.Fixtures[from].Face : obj.Face;   // no such fixture: its own (the original reads fixture 0)
+                angle = (s.MiddleColumn - groupColumn[group]) / 8 + s.Facing - 0xb4 + face * 0x2d;
+            }
+            else angle = (s.MiddleColumn - (ushort)column) / 8 + s.Facing - 0xb4 + obj.Face * 0x2d;   // the entry's column is read unsigned here, the group's signed
+            if (kind == SpriteKind.Fixture && inGroup && piece == 0) groupColumn[group] = (short)column;
+            return AddForAngle(s.Tables, kind, type, obj, angle, dirFrames);
+        }
+
+        /// <summary>
+        /// The second half of <see cref="PickFrame"/>: what the original adds to a picture for <paramref name="angle"/>
+        /// (degrees, any range: the direction from the eye to the object, minus 180, plus 45 per step of the object's facing),
+        /// and the first picture of its kind.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
+        public static int AddForAngle(DrawTables t, SpriteKind kind, int type, PlacedObject obj, int angle, int dirFrames)
+        {
+            int k = (int)kind, add = 0;
+            if (dirFrames == 16)
+            {
+                angle = Wrap(angle + 0x16 - 16 / dirFrames * 0xb) * 10 / 0xe1 % 16;
+                if (kind == SpriteKind.Fixture && t.IsTwoLayerFixture(type)) add = angle < 8 ? angle % 8 : 7 - angle % 8;
+                else add = angle % 8;
+            }
+            else if (dirFrames == 2) add = Wrap(angle + 0x16) / 0x2d % 8 % 2;
+            else
+            {
+                int views = dirFrames >= 1 && dirFrames <= 8 ? 8 / dirFrames : 8;   // 0 or 9 to 15 views: the original divides by 0 (no type of the data has them); one view here
+                angle = Wrap(angle + 0x2c - views * 0x16) / 0x2d % 8;
+                if (obj.State == 1 || obj.State == 2)
+                {
+                    if (kind != SpriteKind.Monster || obj.Type != t.FixedAttackFigure) add = angle / views % 5 % 3;
+                }
+                else if (obj.State == 0) add = angle / views;
+            }
+            return add + t.SpriteBase[k];
+        }
+
         /// <summary>How many pictures one frame of a sprite with <paramref name="dirFrames"/> views has.</summary>
         public static int PicturesPerFrame(int dirFrames) => dirFrames == 16 ? 8 : Math.Max(1, dirFrames);
 
@@ -71,7 +129,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// RES3 entry of a standing NPC (state 0) in animation frame <paramref name="frame"/>, picture
         /// <paramref name="offset"/>: the type's sequence picks the picture row when it has one. Not for the type the
-        /// original draws with its own layout (Strahd, see SpriteLayout.NpcTypesNotDrawn).
+        /// original draws in two layers (Strahd: DrawList.FigureImage).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters")]
         public static int NpcPicture(NpcType type, int npcBase, int frame, int offset)
@@ -156,7 +214,7 @@ namespace DreamForge.Simulation
         /// Returns true when the frame changed.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        [NotOriginal(NotOriginalKind.Placeholder, "walking (mon_move) and fluttering (mon_move_ambient) are not ported: such NPCs stay on frame 0 at their spawn")]
+        [NotOriginal(NotOriginalKind.Addition, "for the level viewer without the simulation (games M and P): walking and fluttering are the simulation's (WorldStep), so here such NPCs stay on frame 0 at their spawn")]
         public static bool StepIdle(ref IdleState s, NpcType type)
         {
             if (s.Timer != 0)

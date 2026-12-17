@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's rules for what is clicked or pointed at in the 3D view once the sprite is found: which figures talk, greet or
 // fight, which fixtures show a picture, and what picking up the relics and the pieces starts (revenloft-re
-// src/game/monster/kinds.c, src/game/world/interact.c). The sprite itself is Unity's hit until the draw list ports.
+// src/game/monster/kinds.c, src/game/world/interact.c). The sprite itself is Unity's hit (Thomas, 17.12.2026: Unity as today).
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
@@ -15,12 +15,6 @@ namespace DreamForge.Games
 
         /// <summary>The figure types that greet: each with the party's remark (interact_greet_npc).</summary>
         static readonly Dictionary<int, int> Greetings = new Dictionary<int, int> { { 0x48, 0x34 }, { 0x49, 0x33 }, { 0x4a, 0x31 }, { 0x4d, 0x32 }, { 0x4f, 0x35 } };
-
-        /// <summary>The four relics; the last one picked up while the party holds the other three starts the closing scene.</summary>
-        static readonly int[] Relics = { 0x87, 0x88, 0x74, 0xe9 };
-
-        /// <summary>The placard standing in for the closing scene after the relics.</summary>
-        public const string RelicsPlacard = "The relics";
 
         /// <summary>Fixture types that take a click in the view: those with a picture.</summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "fixture_type_is_clickable")]
@@ -42,7 +36,8 @@ namespace DreamForge.Games
 
         /// <summary>
         /// What the pointer over figure (<paramref name="kind"/> 1) or fixture (2) <paramref name="index"/> shows: 2 for
-        /// one to talk to, a bystander or a fixture with a picture, 1 for a hostile figure, else 0.
+        /// one to talk to, a bystander or a fixture with a picture, 1 for a hostile figure, else 0. Whether the sprite is near
+        /// enough for the pointer is WorldClicks.PointerTarget's.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
         public static int PointerTarget(GameState g, int kind, int index)
@@ -61,14 +56,13 @@ namespace DreamForge.Games
         /// <summary>
         /// A click on figure (<paramref name="kind"/> 1) or fixture (2) <paramref name="index"/>: with the main button one
         /// to talk to starts its conversation (type 0x52 conversation 0x25, otherwise the type less 0x22), a bystander
-        /// greets with the party's remark; a hostile figure that is there takes the click; a fixture with a picture shows
-        /// it. <paramref name="handled"/> gets 1 when the click was taken.
+        /// greets with the party's remark; a fixture with a picture shows it. A hostile figure never comes here: the attack
+        /// is WorldClicks.Sprites', and so is the test that the sprite is near enough to click (CLICK_MIN_SCALE): a sprite
+        /// too far never comes here. <paramref name="handled"/> gets 1 when the click was taken.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_talk_npc")]
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_greet_npc")]
-        [NotOriginal(NotOriginalKind.Placeholder, "a hostile figure: the attack with the active hand (item_use_hand) and party_select_next_hand come with combat " +
-                                                  "and items, the size check (ATTACK_MIN_SCALE) with the draw list; the click is taken")]
         public static IEnumerable<Request> SpriteClicked(GameState g, int kind, int index, int fl, Out<int> handled)
         {
             handled.Value = 0;
@@ -93,8 +87,6 @@ namespace DreamForge.Games
                 handled.Value = 1;
                 yield break;
             }
-            if (!StrahdHooks.IsHostileType(m.Type) || m.Absent) yield break;
-            handled.Value = 1;
         }
 
         /// <summary>A fixture's picture: 0x52 picture 1, 0x71 picture 2, 0x6e picture 8 (and quest flag 0x53), 0x91 picture 9.</summary>
@@ -111,15 +103,9 @@ namespace DreamForge.Games
         /// 0x62 while the party holds item 0x35 raises story event 0xf.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
-        [NotOriginal(NotOriginalKind.Placeholder, "story_gather_relics_scene (the party walks to the exit, the closing animation, level 0x17) is a placard until it is ported")]
         public static IEnumerable<Request> ItemPickedUp(GameState g, int type)
         {
-            if (System.Array.IndexOf(Relics, type) >= 0)
-            {
-                bool others = true;
-                foreach (int r in Relics) if (r != type && !StrahdParty.HasItem(g, r)) others = false;
-                if (others) yield return Request.Call(Placard.Show(g, RelicsPlacard));
-            }
+            if (StrahdRelics.CompletesRelics(g, type)) yield return Request.Call(StrahdRelics.Scene(g));
             if (g.TestQuestFlag(0x8f) == 0 && type >= 0x61 && type <= 0x62 && StrahdParty.HasItem(g, 0x35)) g.PendingStoryEvent = 0xf;
         }
     }

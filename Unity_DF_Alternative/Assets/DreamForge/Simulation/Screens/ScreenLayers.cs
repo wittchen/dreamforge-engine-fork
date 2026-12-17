@@ -16,8 +16,72 @@ namespace DreamForge.Simulation
         public readonly IndexedCanvas View = new IndexedCanvas(Width, Height);
         /// <summary>The view picture standing in <see cref="View"/>, -1 for none.</summary>
         public int ShownViewPicture = -1;
+        /// <summary>The RES file it comes from: <see cref="ViewPicture.Group"/> or <see cref="ViewPicture.HudGroup"/>.</summary>
+        public int ShownViewGroup = ViewPicture.Group;
         /// <summary>The palette set the view frame's pieces over it were drawn in.</summary>
         public int ShownViewSet = -1;
+
+        /// <summary>The strips of the defeat's wipe: one per screen row.</summary>
+        public const int WipeStrips = 400;
+        /// <summary>The 4-pixel steps a strip of the wipe takes across the screen.</summary>
+        public const int WipeSteps = Width / 4;
+
+        /// <summary>
+        /// Ticks the presentation plays a wipe's strips over: as long as the picture behind it stands
+        /// (CombatFlow.Defeat's step).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's wipe runs at the machine's pace and takes no clock ticks; the presentation plays its strips over the 18 ticks the picture behind it stands")]
+        public const int WipeTicks = CombatFlow.DefeatStepTicks;
+
+        /// <summary>How many wipes ran on these layers (0 in a new game): the presentation plays each new one.</summary>
+        public int Wipes;
+        /// <summary>The passes the last wipe took.</summary>
+        public int WipePasses;
+        /// <summary>
+        /// The last wipe's pass of each step: entry strip x <see cref="WipeSteps"/> + step is the pass (0 ..
+        /// <see cref="WipePasses"/> - 1) in which strip (screen row) strip was uncovered from column step x 4 to
+        /// step x 4 + 3. Only for the presentation; not in the save.
+        /// </summary>
+        public readonly ushort[] WipePass = new ushort[WipeStrips * WipeSteps];
+
+        /// <summary>
+        /// The defeat's wipe: 400 strips, one per row, each uncovered from the left edge to column 320 in steps of 4
+        /// pixels, a strip waiting 10 to 24 passes before its first step and 0 to 4 passes after each; it ends when every
+        /// strip is done. The waits are drawn from <paramref name="random"/> as the original draws them (one per strip, then
+        /// one per step: 32400 in all), so the game's random numbers go on as after the original's wipe. Each step's pass
+        /// is kept (<see cref="WipePass"/>) for the presentation to play.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/wipe.c", "gfx_wipe_random_rows")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the steps' copies from the hidden page are the presentation's: the picture behind the wipe stands at once in the view layer, " +
+                                                  "and the pass of each step is kept for the presentation to play the strips")]
+        public void WipeRandomRows(Core.OriginalRandom random)
+        {
+            var x = new int[WipeStrips];
+            var delay = new int[WipeStrips];
+            var done = new bool[WipeStrips];
+            for (int k = 0; k < WipeStrips; k++) delay[k] = ((random.Next() * 15) >> 15) + 10;
+            int finished = 0, pass = 0;
+            do
+            {
+                for (int k = 0; k < WipeStrips; k++)
+                {
+                    if (done[k]) continue;
+                    if (delay[k] == 0)
+                    {
+                        delay[k] = (random.Next() * 5) >> 15;
+                        WipePass[k * WipeSteps + x[k] / 4] = (ushort)pass;
+                        x[k] += 4;                                 // gfx_rect_copy(page ^ 1, k, x, k, x, 1, 4)
+                        if (x[k] >= Width) { finished++; done[k] = true; }
+                    }
+                    else delay[k]--;
+                }
+                pass++;
+            } while (finished != WipeStrips);
+            WipePasses = pass;
+            Wipes++;
+            Version++;
+        }
+
         /// <summary>The message line (hud_msg_draw); stays until it is restored.</summary>
         public readonly IndexedCanvas Message = new IndexedCanvas(Width, Height);
         /// <summary>The page shown while a screen waits for a click; empty when none is open.</summary>

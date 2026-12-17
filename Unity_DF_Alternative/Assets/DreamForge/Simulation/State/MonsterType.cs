@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the rules read of a figure type (revenloft-re include/records.h, struct monster_type): its radius, hit dice,
 // the flag word a new figure starts with, whether it opens doors, whether it passes through doors and fixtures (a
-// ghost), whether it is hostile, its wait between actions and its frames. The game fills them from its type file (NPCS.DAT).
+// ghost), whether it is hostile, its wait between actions and its frames; its pictures, combat values, immunities,
+// special attacks and sounds. The game fills them from its type file (NPCS.DAT).
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -27,5 +28,41 @@ namespace DreamForge.Simulation
         public int Wait;
         /// <summary>Frames of its standing animation (+0x19, frames).</summary>
         public int Frames;
+
+        /// <summary>Its name (+0x00), for the message line.</summary>
+        public string Name = "";
+        /// <summary>The first picture (+0x14, image_base) and the pictures per direction (+0x18, dir_frames).</summary>
+        public int ImageBase, Views;
+        /// <summary>The idle frame sequence (+0x29) when the flag word says it has one, else null.</summary>
+        public byte[] Sequence;
+        /// <summary>Pictures of the attack states (+0x1a), light it gives the view columns (+0x1b).</summary>
+        public int AttackPictures, Light;
+        /// <summary>The flee threshold (+0x1c): non-zero puts a hit figure in state 3 (also the pictures of state 3).</summary>
+        public int Flee;
+        /// <summary>The attack dice (+0x1e to +0x20): count d sides + add.</summary>
+        public int AttackCount, AttackSides, AttackAdd;
+        /// <summary>Armour class (+0x21, signed), to-hit value (+0x22), experience for its death (+0x23).</summary>
+        public int ArmourClass, ToHit, Xp;
+        /// <summary>Added to the shade index of its picture (+0x27).</summary>
+        public int Shade;
+        /// <summary>The step length per frame (+0x29, four values).</summary>
+        public int[] Steps = new int[4];
+        /// <summary>The immunity word (the dword at +0x31, MTYPE_WORD_31): <see cref="ImmuneBlunt"/>, <see cref="ImmuneEdged"/>, <see cref="ImmuneMagicLow"/>, <see cref="ImmuneMagicHigh"/>.</summary>
+        public int Immunity;
+        /// <summary>The attack word (the dword at +0x39, MTYPE_WORD_39): <see cref="AttackPoisons"/>, <see cref="AttackParalyses"/>.</summary>
+        public int AttackBits;
+        /// <summary>The kind flags (+0x3a): <see cref="DrainsLevel"/>, <see cref="DrainsStrength"/>, <see cref="Diseases"/>, <see cref="Undead"/>.</summary>
+        public int KindFlags;
+        /// <summary>Its sounds: growl (+0x3d), attack, hurt (from the monster sound base) and death (+0x3f to +0x43, from the world sound base; 0 none).</summary>
+        public int Growl, AttackSound, HurtSound, DeathSound;
+
+        // Bits of the immunity word, the attack word and the kind flags (revenloft-re src/game/combat/combat.c,
+        // combrule.c; include/records.h).
+        public const int ImmuneEdged = 0x4000, ImmuneBlunt = 0x8000, ImmuneMagicLow = 0x20000, ImmuneMagicHigh = 0x40000;
+        public const int AttackPoisons = 0x01, AttackParalyses = 0x20;
+        public const int DrainsLevel = 0x02, DrainsStrength = 0x04, Diseases = 0x10, Undead = 0x20;
+
+        /// <summary>The kind flags say the type is undead (MTYPE_UNDEAD).</summary>
+        public bool IsUndead => (KindFlags & Undead) != 0;
     }
 }

@@ -35,6 +35,7 @@ namespace DreamForge.Tests.World
         static int Click(GameState g, int kind, int index, int fl)
         {
             var handled = new Out<int>();
+            if (g.DrawList.Count == 0) AllInSight(g);
             RunClicking(g, WorldClicks.Sprites(g, fl, kind, index, handled));
             return handled.Value;
         }
@@ -90,11 +91,12 @@ namespace DreamForge.Tests.World
             Assert.That(Click(g, WorldClicks.SightFigure, Last(g), 0), Is.EqualTo(0));
         }
 
-        [TestCase(0x10, false, 1)]
-        [TestCase(0x50, false, 1)]
+        /// <summary>The attack on a hostile figure is WorldClicks.Sprites'; the game's rules leave such a click alone.</summary>
+        [TestCase(0x10, false, 0)]
+        [TestCase(0x50, false, 0)]
         [TestCase(0x10, true, 0)]
         [TestCase(0x47, false, 0)]
-        public void AHostileFigureThatIsThereTakesTheClick(int type, bool absent, int handled)
+        public void AHostileFigureIsLeftToTheAttack(int type, bool absent, int handled)
         {
             var g = WithFigure(type, absent);
             Assert.That(Click(g, WorldClicks.SightFigure, Last(g), 1), Is.EqualTo(handled));
@@ -108,6 +110,7 @@ namespace DreamForge.Tests.World
         {
             var g = New();
             g.Here.Fixtures.Add(Fixture(Fx(3, 0), Fx(3, 0), type, 0));
+            AllInSight(g);
             var handled = new Out<int>();
             var runner = new SequenceRunner(WorldClicks.Sprites(g, 1, WorldClicks.SightFixture, g.Here.Fixtures.Count - 1, handled));
             runner.Advance(0, null);
@@ -140,9 +143,53 @@ namespace DreamForge.Tests.World
             var g = WithFigure(type);
             g.Here.Fixtures.Add(Fixture(Fx(3, 0), Fx(3, 0), type, 0));
             int index = kind == WorldClicks.SightFigure ? Last(g) : g.Here.Fixtures.Count - 1;
+            AllInSight(g);
             Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(target));
             g.UiScreen = PicturePage.ScreenPicture;
             Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(0), "a picture over the view hides what is under it");
+        }
+
+        /// <summary>
+        /// The same sprite just in and just out of a click's reach: interact_click_sprites passes over a sprite whose
+        /// screen box view_sprite_screen_box does not give below CLICK_MIN_SCALE 0x1e (interact.c:878, sprbox.c:20: level
+        /// >= min_scale), whatever it is; the scale level is the drawn size / 8, so size 0xf0 is in and 0xef out.
+        /// </summary>
+        [TestCase(WorldClicks.SightFigure, 0x2c, 0xf0, 1, Description = "one to talk to")]
+        [TestCase(WorldClicks.SightFigure, 0x2c, 0xef, 0)]
+        [TestCase(WorldClicks.SightFigure, 0x48, 0xf0, 1, Description = "a bystander")]
+        [TestCase(WorldClicks.SightFigure, 0x48, 0xef, 0)]
+        [TestCase(WorldClicks.SightFixture, 0x91, 0xf0, 1, Description = "a fixture with a picture")]
+        [TestCase(WorldClicks.SightFixture, 0x91, 0xef, 0)]
+        [TestCase(WorldClicks.SightFloorItem, 2, 0xf0, 1, Description = "a floor item")]
+        [TestCase(WorldClicks.SightFloorItem, 2, 0xef, 0)]
+        public void ASpriteTooSmallIsNotClicked(int kind, int type, int size, int taken)
+        {
+            var g = WithFigure(type);
+            g.Clicks = StrahdsPossession.Profile.Clicks;
+            g.Here.Fixtures.Add(Fixture(Fx(3, 0), Fx(3, 0), type, 0));
+            g.Here.FloorItems.Add(new PlacedObject { Type = type, Row = Fx(3, 0), Col = Fx(3, 0) });
+            AllInSight(g, size);
+            int index = kind == WorldClicks.SightFigure ? Last(g) : kind == WorldClicks.SightFixture ? g.Here.Fixtures.Count - 1 : g.Here.FloorItems.Count - 1;
+            Assert.That(Click(g, kind, index, 1), Is.EqualTo(taken));
+            Assert.That(g.Here.FloorItems.Count, Is.EqualTo(kind == WorldClicks.SightFloorItem && taken == 1 ? 0 : 1), "only a floor item in reach is picked up");
+        }
+
+        /// <summary>
+        /// The pointer finds a sprite only in the screen box the sprite pass gave it (view_target_at_cursor, kinds.c:90),
+        /// which the pass gives from scale level 0x28 on (sprites.c:220, :254: view_sprite_screen_box(entry, 0x28)): size
+        /// 0x140 shows the sprite, 0x13f nothing.
+        /// </summary>
+        [TestCase(WorldClicks.SightFigure, 0x2c, 0x140, 2)]
+        [TestCase(WorldClicks.SightFigure, 0x2c, 0x13f, 0)]
+        [TestCase(WorldClicks.SightFixture, 0x91, 0x140, 2)]
+        [TestCase(WorldClicks.SightFixture, 0x91, 0x13f, 0)]
+        public void ThePointerFindsASpriteFromThePassesBoxOn(int kind, int type, int size, int target)
+        {
+            var g = WithFigure(type);
+            g.Here.Fixtures.Add(Fixture(Fx(3, 0), Fx(3, 0), type, 0));
+            AllInSight(g, size);
+            int index = kind == WorldClicks.SightFigure ? Last(g) : g.Here.Fixtures.Count - 1;
+            Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(target));
         }
 
         [Test]

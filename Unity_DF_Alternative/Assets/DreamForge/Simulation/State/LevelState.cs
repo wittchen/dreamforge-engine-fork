@@ -44,6 +44,27 @@ namespace DreamForge.Simulation
         /// <summary>Bit 1 of byte +0x0b of the flag word (MONSTER_ABSENT_0B).</summary>
         public const int AbsentBit = 0x02000000;
 
+        // The other bits of a figure's flag word (revenloft-re include/records.h, struct monster; src/game/combat/combat.c,
+        // combrule.c). Byte +8: glow, the party's attack roll always hits (0x08); the figure flees (0x10); slow, the party hits it
+        // 4 more easily and it hits 4 less easily (0x80). Byte +0x0b: it wanders (ambient, bit 2), its behaviour (bits 4-5), it moves erratically (bit 6).
+        public const int GlowBit = 0x08, FleesBit = 0x10, SlowBit = 0x80;
+        public const int AmbientBit = 0x04000000, ErraticBit = 0x40000000;
+        const int AiShift = 28;
+
+        /// <summary>A figure's behaviour, bits 4-5 of byte +0x0b: 1 aggressive (a hostile figure that was hit); odd values are targets for the party.</summary>
+        public int Ai
+        {
+            get => (Direction >> AiShift) & 3;
+            set => Direction = (Direction & ~(3 << AiShift)) | (value & 3) << AiShift;
+        }
+
+        /// <summary>A figure's move is pending, bit 0 of the state word.</summary>
+        public bool MovePending
+        {
+            get => (StateBits & 1) != 0;
+            set => StateBits = value ? StateBits | 1 : StateBits & ~1;
+        }
+
         /// <summary>A figure's hit points: the short at +0x12.</summary>
         public int Hp { get => Count; set => Count = value; }
 

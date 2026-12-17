@@ -34,10 +34,27 @@ namespace DreamForge.Simulation
         {
             var s = g.Input;
             int mask = EventMask(s.Buttons, buttons, row != s.DriverRow || col != s.DriverCol);
+            if (s.BetweenPolls) s.PressedBetweenPolls |= buttons & ~s.Buttons & 3;     // for the polls after it (PollButtons)
             s.Buttons = buttons;
             s.DriverRow = row;
             s.DriverCol = col;
             OnEvent(g, mask, buttons, row, col);
+        }
+
+        /// <summary>
+        /// The point the host gives the game while its pointer lies outside the window, <paramref name="col"/> and
+        /// <paramref name="row"/> held at the screen's edges. With no button held the game keeps its own pointer, so
+        /// nothing changes and no event reaches it: held at the edge, a pointer above the window would be row 0 and ask
+        /// for the menu at every move. A press dragged out goes on at the held point and is let go at the game's
+        /// pointer, where a held zone kept it.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026 (Thomas: ignore the outside): the original's mouse never leaves the screen; " +
+                                               "a pointer outside the window keeps the game's place and asks for no menu")]
+        public static void OutsideWindow(GameState g, int buttons, ref int col, ref int row)
+        {
+            if (buttons != 0) return;
+            col = g.Input.PointerCol;
+            row = g.Input.PointerRow;
         }
 
         /// <summary>
@@ -137,13 +154,39 @@ namespace DreamForge.Simulation
             return clamped;
         }
 
-        /// <summary>The buttons the driver reports now, kept as the pointer's buttons; returns the left and right bits.</summary>
+        /// <summary>
+        /// The buttons the driver reports now, kept as the pointer's buttons; returns the left and right bits. A button
+        /// pressed in the one-tick wait right after a poll counts as pressed even when it was let go again, for every poll
+        /// until the next wait begins (<see cref="WaitStarts"/>).
+        /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_poll_buttons")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's wait loops poll the buttons without pause (while (mouse_poll_buttons()), hud.c:139-141), " +
+                                               "the simulation's once a tick; so a press let go within the tick between two polls is kept for the polls " +
+                                               "after it and a quick click answers the wait. Only a press in a one-tick wait right after a poll counts: " +
+                                               "a press before the wait began does not end it")]
         public static int PollButtons(GameState g)
         {
             Keyboard.Drain(g);      // sys_poll_quit
-            g.Input.PointerButtons = g.Input.Buttons;
-            return g.Input.Buttons & 3;
+            var s = g.Input;
+            s.PointerButtons = s.Buttons;
+            s.PolledSinceWait = true;
+            return (s.Buttons | s.PressedBetweenPolls) & 3;
+        }
+
+        /// <summary>
+        /// A wait of <paramref name="ticks"/> begins (the runner's StartWait): it lies between two polls of a wait loop when
+        /// it is one tick long and a poll ran since the last wait began; only then does a press of a button or a key in it
+        /// count for the polls and peeks after it (<see cref="PollButtons"/>, <see cref="Keyboard.Peek"/>). The presses
+        /// kept from before are dropped.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the press of a button or a key kept between two polls (PollButtons, Keyboard.Peek); the original polls without pause")]
+        public static void WaitStarts(GameState g, int ticks)
+        {
+            var s = g.Input;
+            s.BetweenPolls = s.PolledSinceWait && ticks == 1;
+            s.PolledSinceWait = false;
+            s.PressedBetweenPolls = 0;
+            s.KeyBetweenPolls = 0;
         }
 
         /// <summary>The captured mouse's motion since the last read, rows and columns; the counters start again.</summary>

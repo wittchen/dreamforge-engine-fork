@@ -12,7 +12,10 @@ namespace DreamForge.Games
 {
     public static class StrahdMainLoop
     {
-        /// <summary>The ticks the loop waits per frame from the frame mark (clock_wait_ticks(2, 0)).</summary>
+        /// <summary>
+        /// The ticks the loop waits per frame from the frame mark (clock_wait_ticks(2, 0)); the world rules put them into
+        /// <see cref="GameState.FrameTicks"/>, and the game's frames in between wait as long.
+        /// </summary>
         public const int FrameTicks = 2;
 
         /// <summary>
@@ -113,12 +116,12 @@ namespace DreamForge.Games
                 m.IntentA = -1;
                 Ticks.FrameMark(g);
                 HandUse.ExpireTimers(g);
-                ExpireEffects(g);
+                MemberEffects.ExpireEffects(g);
                 ExpireSpellPanels(g);
                 Mouse.TakeTurn(g);
                 if (g.Here != null) yield return Request.Call(PartyMotion.MotionUpdate(g));   // without a level the party stands
                 g.Here?.Doors.Step();
-                WorldStepAndRender(g);
+                yield return Request.Call(WorldStepAndRender(g));
                 // gfx_page_show and the page flip: the presentation shows the frame the runner hands it
                 DrawPartyPanels(g);
                 FlushSounds(g);
@@ -131,7 +134,7 @@ namespace DreamForge.Games
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 MessageLine.Draw(g);
                 MessageLine.Expire(g);
-                GameClock.AdvanceTime(g);
+                yield return Request.Call(GameClock.AdvanceTime(g));
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
                 yield return Request.Call(RunTimedTriggers(g));
                 if (g.Input.MouseToggleRequest != 0 || Keyboard.TakeSpace(g) != 0)
@@ -294,25 +297,30 @@ namespace DreamForge.Games
 
         static IEnumerable<Request> TimedScript(GameState g, int script) => g.Here != null ? TriggerScripts.Run(g, script) : Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "party_expire_effects: not ported")]
-        static void ExpireEffects(GameState g) { }
-
         [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
         static void ExpireSpellPanels(GameState g) { }
 
+        /// <summary>
+        /// One frame of the world: the view cast and its cells marked in view, the world step, the frame's draw list
+        /// (<see cref="GameState.DrawList"/>, built exactly once, as building draws random numbers, and only after this
+        /// frame's cast, whose camera it projects with), then the scene frame.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/frame.c", "world_step_and_render")]
         [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; " +
-                                                  "the scene frame is captured where the original draws")]
-        [NotOriginal(NotOriginalKind.Addition, "without a level or view tables the cast is skipped; the original always has both")]
-        internal static void WorldStepAndRender(GameState g)
+                                                  "view_draw_sprites builds the draw list without drawing; the scene frame is captured where the original draws")]
+        [NotOriginal(NotOriginalKind.Addition, "without a level or view tables when the frame starts the cast is skipped and with it the draw list; without the draw list's tables " +
+                                               "or a level and view tables after the world step the list is not built either; the original always has all three")]
+        internal static IEnumerable<Request> WorldStepAndRender(GameState g)
         {
-            if (g.Here != null && g.View != null)
+            bool cast = g.Here != null && g.View != null;
+            if (cast)
             {
                 RayCast.Cast(g);
                 SeedAfterSky(g);
                 RayCast.ApplyViewCells(g);
             }
-            WorldStep.Step(g);
+            yield return Request.Call(WorldStep.Step(g));
+            if (cast && g.Here != null && g.View != null && g.DrawTables != null) g.DrawList.Build(DrawScene.Of(g, g.DrawTables));     // view_draw_sprites, after this frame's cast
             g.Scene.Capture(g);
         }
 
@@ -349,7 +357,8 @@ namespace DreamForge.Games
         /// <summary>The pending story event runs (story_event_dispatch, StrahdStory.Dispatch through the story hooks).</summary>
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event")]
+        [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event; the world step and frame on leaving it (view_redraw_screen ends " +
+                                                  "with world_step_and_render, menu.c:460-524) are missing; they come with the screen redraw")]
         static void GameMenu(GameState g)
         {
             g.Events.Post(GameEventKind.OpenMenu);
