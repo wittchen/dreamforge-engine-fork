@@ -1,0 +1,38 @@
+<!-- Compiles Unity_DF_Alternative/Assets/DreamForge/Runtime/ (with Dev/) without the Unity editor, against
+     Unity's player assemblies. `dotnet test` doesn't compile Runtime/; this shows its compile errors.
+     It only proves that the code builds. See tools/README.md.
+
+     Wt            source tree to check (default: this checkout; pass a worktree or an export)
+     UnityLibrary  Unity's Library folder with ScriptAssemblies/ and PackageCache/ (default: this checkout's;
+                   only a checkout where the editor has compiled once has one)
+     UnityEditor   the editor install (default: the Unity Hub folder of the version in ProjectVersion.txt)
+
+     Build dotnet/ first: the Unity-free assemblies come from dotnet/DreamForge.Games/bin of $(Wt). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0649;CS0414;CS0169</NoWarn>
+    <AssemblyName>RuntimeCheck</AssemblyName>
+    <Nullable>disable</Nullable>
+    <Wt Condition="'$(Wt)' == ''">$(MSBuildThisFileDirectory)../../</Wt>
+    <Root>$([MSBuild]::EnsureTrailingSlash('$(Wt)'))</Root>
+    <UnityLibrary Condition="'$(UnityLibrary)' == ''">$(MSBuildThisFileDirectory)../../Unity_DF_Alternative/Library</UnityLibrary>
+    <UnityVersion Condition="'$(UnityVersion)' == ''">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(Root)Unity_DF_Alternative/ProjectSettings/ProjectVersion.txt')), 'm_EditorVersion: (\S+)').Groups[1].Value)</UnityVersion>
+    <UnityEditor Condition="'$(UnityEditor)' == ''">/Applications/Unity/Hub/Editor/$(UnityVersion)</UnityEditor>
+    <Src>$(Root)Unity_DF_Alternative/Assets/DreamForge/</Src>
+    <Managed>$(UnityEditor)/PlaybackEngines/LinuxStandaloneSupport/Variations/mono/Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Steam and Diagnostics are assemblies of their own, as in the player. -->
+    <Compile Include="$(Src)Runtime/**/*.cs" Exclude="$(Src)Runtime/Steam/**;$(Src)Runtime/Diagnostics/**" />
+    <Compile Include="$(Src)Dev/**/*.cs" />
+    <Reference Include="$(Managed)/UnityEngine*.dll" />
+    <Reference Include="$(UnityLibrary)/ScriptAssemblies/Unity.InputSystem.dll" />
+    <Reference Include="$(UnityLibrary)/ScriptAssemblies/DreamForge.Steam.dll" />
+    <Reference Include="$(UnityLibrary)/ScriptAssemblies/com.rlabrecque.steamworks.net.dll" />
+    <Reference Include="$(UnityLibrary)/PackageCache/com.unity.nuget.newtonsoft-json@*/Runtime/Newtonsoft.Json.dll" />
+    <Reference Include="$(Root)dotnet/DreamForge.Games/bin/Debug/netstandard2.1/DreamForge.*.dll" />
+  </ItemGroup>
+</Project>

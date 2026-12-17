@@ -420,3 +420,8 @@ gog.game
 /dotnet/**/obj/
 /dotnet/**/TestResults/
 /dotnet/**/goldens.local.json
+
+# --- Compile check of Runtime/ without Unity (tools/runtime_check/) ---
+!/tools/runtime_check/RuntimeCheck.csproj
+/tools/runtime_check/bin/
+/tools/runtime_check/obj/
