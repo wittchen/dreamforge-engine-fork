@@ -432,7 +432,8 @@ namespace DreamForge.World
 
         /// <summary>
         /// With the simulation (S): the pointer goes to the game in the play screen's pixels (320 x 400, held at its
-        /// edges as the original's mouse is), with the buttons of a press that reached the game. In the 3D view the
+        /// edges as the original's mouse is), with the buttons of a press that reached the game. Outside the window no
+        /// press starts and, with no press held, the game keeps its place (Simulation.Mouse.OutsideWindow). In the 3D view the
         /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
         /// there sends Unity's hit on a figure, fixture or floor item first, and what the pointer is over picks its
         /// shape. The game's own rules then walk, use, open the menu (top row) and switch step mode. Without the frame
@@ -444,8 +445,10 @@ namespace DreamForge.World
             held = Zone.None;
             bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
             bool own = SimScreenOpen;
+            // outside the window (the locked pointer stands at the view's centre) no press starts and the game keeps its place
+            bool outside = p.x < 0 || p.y < 0 || p.x > Screen.width || p.y > Screen.height;
             if (pressed && (frame == null || !frame.Showing) && !own && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
-            if (pressed) simPressHeld = clickReaches && !Busy;
+            if (pressed && !outside) simPressHeld = clickReaches && !Busy;   // outside a press neither starts nor ends one
             int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
             if (buttons == 0) simPressHeld = false;
             var s = ScreenPoint(p);
@@ -457,6 +460,12 @@ namespace DreamForge.World
             {
                 int rows = Mathf.RoundToInt((float)ViewShift.Rows(player.Pitch, player.Eye.projectionMatrix.m11));
                 s.y = Mathf.Clamp(s.y + rows, area.Box.Y, area.Box.Y + area.Box.H - 1);
+            }
+            if (outside && host.State != null)
+            {
+                int col = s.x, row = s.y;
+                DreamForge.Simulation.Mouse.OutsideWindow(host.State, buttons, ref col, ref row);
+                s = new Vector2Int(col, row);
             }
             host.Pointer = s;
             host.Buttons = buttons;

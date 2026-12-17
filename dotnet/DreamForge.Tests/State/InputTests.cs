@@ -182,6 +182,83 @@ namespace DreamForge.Tests.State
             Assert.That((g.Input.ClickHead, g.MenuRequest, g.Input.PointerRow, g.Input.PointerCol), Is.EqualTo((2, 1, 0, 50)), "a left click at the top");
         }
 
+        // ---- the host's pointer outside the window (Mouse.OutsideWindow, NotOriginal: the original's mouse never leaves the screen)
+
+        /// <summary>
+        /// The host as the presentation's is (MouseControls, SimulationInput): the point held at the screen's edges, outside
+        /// the window through Mouse.OutsideWindow, sent only when it or the buttons change.
+        /// </summary>
+        sealed class Host
+        {
+            readonly GameState g;
+            int col = -1, row = -1, buttons = -1;
+
+            public Host(GameState g) { this.g = g; }
+
+            public void Give(int buttons, int col, int row, bool outside = false)
+            {
+                if (outside) Mouse.OutsideWindow(g, buttons, ref col, ref row);
+                if (col == this.col && row == this.row && buttons == this.buttons) return;
+                Mouse.OnPointer(g, buttons, col, row);
+                (this.col, this.row, this.buttons) = (col, row, buttons);
+            }
+        }
+
+        /// <summary>Above, beside or below the window the game keeps its place and asks for no menu; back in, the pointer follows again.</summary>
+        [TestCase(50, 0, TestName = "above")]
+        [TestCase(80, 0, TestName = "above, moved along")]
+        [TestCase(319, 120, TestName = "right")]
+        [TestCase(0, 120, TestName = "left")]
+        [TestCase(160, 399, TestName = "below")]
+        public void OutsideTheWindowTheGameKeepsItsPlace(int col, int row)
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(0, 50, 100);
+            host.Give(0, col, row, outside: true);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 50, 100)), "outside");
+            host.Give(0, 60, 120);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 60, 120)), "back in");
+        }
+
+        /// <summary>
+        /// Row 0 in the window asks for the menu as in the original. Left above the window after the menu closed (Esc), the
+        /// pointer moving along there asks for no new one; back in at row 0 it asks again.
+        /// </summary>
+        [Test]
+        public void RowZeroInTheWindowAsksOnceNotAgainFromAbove()
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(0, 50, 0);
+            Assert.That(g.MenuRequest, Is.EqualTo(1), "row 0 in the window");
+            g.MenuRequest = 0;   // the main loop opens the menu (StrahdMainLoop.GameMenu); Esc closes it
+            host.Give(0, 80, 0, outside: true);
+            host.Give(0, 140, 0, outside: true);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 50, 0)), "above the window");
+            host.Give(0, 90, 0);
+            Assert.That(g.MenuRequest, Is.EqualTo(1), "back in at row 0");
+        }
+
+        /// <summary>
+        /// A press in a view zone dragged out above the window goes on (the zone keeps the pointer in the view) and ends
+        /// when it is let go out there, at the game's pointer: no menu.
+        /// </summary>
+        [Test]
+        public void APressDraggedOutEndsWhereItsZoneKeptIt()
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(1, 100, 150);
+            g.Input.ViewZoneActive = 1;   // the main loop took the press as a view zone (MovePanel.ClickMove)
+            host.Give(1, 100, 0, outside: true);
+            Assert.That((g.Input.ViewZoneActive, g.Input.PointerCol, g.Input.PointerRow, g.MenuRequest),
+                        Is.EqualTo((1, 100, MovePanel.ViewRow0, 0)), "held outside: the pointer follows within the view");
+            host.Give(0, 100, 0, outside: true);
+            Assert.That((g.Input.ViewZoneActive, g.Input.PointerCol, g.Input.PointerRow, g.MenuRequest),
+                        Is.EqualTo((0, 100, MovePanel.ViewRow0, 0)), "let go outside");
+        }
+
         // ---- a click between two polls of a wait (Mouse.PollButtons, NotOriginal: the original polls without pause)
 
         static readonly InputEvent[] QuickClick = { InputEvent.Pointer(1, 160, 132), InputEvent.Pointer(0, 160, 132) };

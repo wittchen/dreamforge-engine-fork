@@ -42,6 +42,22 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
+        /// The point the host gives the game while its pointer lies outside the window, <paramref name="col"/> and
+        /// <paramref name="row"/> held at the screen's edges. With no button held the game keeps its own pointer, so
+        /// nothing changes and no event reaches it: held at the edge, a pointer above the window would be row 0 and ask
+        /// for the menu at every move. A press dragged out goes on at the held point and is let go at the game's
+        /// pointer, where a held zone kept it.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026 (Thomas: ignore the outside): the original's mouse never leaves the screen; " +
+                                               "a pointer outside the window keeps the game's place and asks for no menu")]
+        public static void OutsideWindow(GameState g, int buttons, ref int col, ref int row)
+        {
+            if (buttons != 0) return;
+            col = g.Input.PointerCol;
+            row = g.Input.PointerRow;
+        }
+
+        /// <summary>
         /// The mouse callback at screen row <paramref name="row"/> (0..399), column <paramref name="col"/> (0..319). With no
         /// button held the held zones end; a right click below the party panels' top waits for a second one (a double
         /// click); a click goes into the ring; the pointer follows (kept in a held zone) and the top row asks for the menu.
