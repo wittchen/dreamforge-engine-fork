@@ -530,11 +530,11 @@ namespace DreamForge.Tests.View
         }
 
         [Test]
-        public void AFigureLeftOfTheWindowCountsAsTheRightHalf()
+        public void AFigureLeftOfTheWindowCountsAsTheLeftHalf()
         {
-            var (list, figures) = Targets((0x40, 0x200, true), (-10, 0x500, true));
-            Assert.That(list.PickTarget(figures, 1), Is.EqualTo(1), "DF-E11: the column -10 is read as 0xfff6");
-            Assert.That(list.PickTarget(figures, 0), Is.EqualTo(0));
+            var (list, figures) = Targets((0x40, 0x200, true), (-10, 0x500, true), (0xc0, 0x300, true));
+            Assert.That(list.PickTarget(figures, 0), Is.EqualTo(1), "DF-E11 fixed: the column -10 is the left half, and that figure is the nearest there");
+            Assert.That(list.PickTarget(figures, 1), Is.EqualTo(2), "the right column's member takes the right half's figure");
         }
 
         // ---- smoke test: the quick start ----

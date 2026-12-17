@@ -355,7 +355,7 @@ namespace DreamForge.Simulation
         /// tried from the last drawn down. -1 for none.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_find_target_on_side")]
-        [OriginalBugKept("DF-E11", "the session's decision, 17.12.2026, until the lead decides: kept as the original - the column is read unsigned, so a figure whose middle lies left of the window counts as the right half", "src/game/combat/combat.c:354-355")]
+        [OriginalBug("DF-E11", "the column is read unsigned, so a figure whose middle lies left of the window counts as the right half", "the column is read signed: such a figure counts as the left half (Thomas, 17.12.2026)", "src/game/combat/combat.c:354-355")]
         public int FindTargetOnSide(IReadOnlyList<PlacedObject> monsters, int side)
         {
             for (int order = Count - 1; order >= 0; order--)
@@ -369,8 +369,8 @@ namespace DreamForge.Simulation
                 if (d.Index >= monsters.Count) continue;
                 var m = monsters[d.Index];
                 if (m.Absent) continue;
-                if (side == 0 && (ushort)d.Column > 0x80) continue;
-                if (side == 1 && (ushort)d.Column <= 0x80) continue;
+                if (side == 0 && (short)d.Column > 0x80) continue;    // DF-E11: signed
+                if (side == 1 && (short)d.Column <= 0x80) continue;
                 if (Scale(d) < HandTargetMinScale) continue;
                 if ((m.Ai & 1) != 0) return d.Index;
             }
