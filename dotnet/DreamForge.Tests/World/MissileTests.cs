@@ -3,9 +3,9 @@
 // missile_step and the missiles' part of world_step (src/game/monster/monster.c:457-486), in MonsterTests' free world
 // with Strahd's tables: the launch with its count and sound, the flight out of the party and into a wall, the timed
 // missile's life, and the caster's multiplier against a figure (B043, B221, DF-E10, B450). No game data.
-// The hits on a figure go through CombatFlow.DamageMonster: green only with combat's sequences in place.
 using DreamForge.Core;
 using DreamForge.Formats;
+using DreamForge.Games;
 using DreamForge.Simulation;
 using NUnit.Framework;
 using static DreamForge.Tests.World.TestWorld;
@@ -142,6 +142,61 @@ namespace DreamForge.Tests.World
         {
             var (damage, roll) = Hit(Missiles.CasterTrap);
             Assert.That(damage, Is.EqualTo(3 * roll));
+        }
+
+        // A party of four with 200 hit points each, on the missile's spot.
+        static GameState PartyWorld()
+        {
+            var g = World();
+            for (int i = 0; i < GameState.PartySize; i++) { g.Party[i].HitPoints = 200; g.Party[i].Levels[0] = 1; }
+            return g;
+        }
+
+        [Test]
+        public void AShockAtThePartyHitsEachMemberTheWardedOneWithASmallerDieAndABetterSave()
+        {
+            // spl2.txt mhitparty.s2 (missile.c:205-238): type 1 of a mage; per member the dice times the mage level, the
+            // warded member a second roll two sides smaller (times the level) and +2 on the save, a saved throw halves.
+            const int Shock = 1, Level = 2;
+            void Setup(GameState w)
+            {
+                w.Party[0].ClassIds[1] = ItemRules.ClassMage;
+                w.Party[0].Levels[1] = Level;
+                w.Party[0].Items[PartyInventory.SlotHand0] = StrahdCombat.ShockWardItem;
+            }
+            var g = PartyWorld();
+            Setup(g);
+            var missile = new PlacedObject { Row = g.PartyY, Col = g.PartyX, Type = Shock };
+            missile.Owner = 0;
+            g.Random.Seed(91);
+            Run(Missiles.HitParty(g, missile, true));
+
+            var e = PartyWorld();
+            Setup(e);
+            e.Random.Seed(91);
+            var die = e.Combat.MissileDice[Shock];
+            Assert.That(die.Multiply, Is.True, "the template's member 1: 1 rolled, times 8, halved = 4");
+            var expected = new int[GameState.PartySize];
+            for (int m = 0; m < GameState.PartySize; m++)
+            {
+                int damage = Level * Dice.Roll(e.Random, die.Count, die.Sides, die.Add, 0);
+                int bonus = 0;
+                if (m == 0) { damage = Level * Dice.Roll(e.Random, die.Count, die.Sides - 2, die.Add, 0); bonus = 2; }
+                if (CombatRules.SavingThrowSpell(e, m, bonus)) damage /= 2;
+                expected[m] = 200 - damage;
+            }
+            Assert.That(System.Array.ConvertAll(g.Party, c => c.HitPoints), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void AHarmlessThrownItemEndsItsFlightAtThePartyWithoutHarm()
+        {
+            // spl2.txt mhitparty.s3, .s6 (missile.c:206-209): the flight ends before the hit radius is asked, nobody is hurt.
+            var g = PartyWorld();
+            var item = new PlacedObject { Row = g.PartyY, Col = g.PartyX, Type = g.Combat.HarmlessMissileItems[0], Flying = true };
+            Run(Missiles.HitParty(g, item, false));
+            Assert.That(item.Flying, Is.False);
+            Assert.That(System.Array.ConvertAll(g.Party, c => c.HitPoints), Has.All.EqualTo(200));
         }
     }
 }

@@ -41,6 +41,8 @@ namespace DreamForge.Simulation
         public int DefeatMusic = -1;
         /// <summary>The sound of the wipe, from the interface sound base (GameState.UiSoundBase); -1 none.</summary>
         public int DefeatSound = -1;
+        /// <summary>The sound of a miss, a member's or a figure's, from the world sound base (GameState.WorldSoundBase); -1 none.</summary>
+        public int MissSound = -1;
         /// <summary>The missile type a figure's shot launches (<see cref="MonsterStrike.Shoot"/>).</summary>
         public int ShotMissile;
         /// <summary>The line of a member hurt by poison and by disease: {0} the member's name (g_msg_poison, g_msg_disease).</summary>

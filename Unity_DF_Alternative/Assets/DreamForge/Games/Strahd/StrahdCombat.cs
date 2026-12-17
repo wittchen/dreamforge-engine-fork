@@ -61,6 +61,7 @@ namespace DreamForge.Games
             DefeatWipeStep = 6,
             DefeatMusic = 0x11,
             DefeatSound = 1,
+            MissSound = 9,
             ShotMissile = 0,
             PoisonFeels = "{0} FEELS THE EFFECT OF POISON.",
             DiseaseFeels = "{0} FEELS THE EFFECT OF DISEASE.",
@@ -329,7 +330,7 @@ namespace DreamForge.Games
         public const int PerchedType = 0x51, WakingBat = 0x4B, WakingRat = 0x4C;
         const int BatWakeSound = 0x2E, RatWakeSound = 0x30;
         /// <summary>The ring and the effect bit that ward against missile type 0 (fire), the item in hand against type 1.</summary>
-        const int FireWardRing = 0x44, FireResistEffect = 0x80000, ShockWardItem = 0x67;
+        public const int FireWardRing = 0x44, FireResistEffect = 0x80000, ShockWardItem = 0x67;
         const int FireMissile = 0, ShockMissile = 1;
 
         /// <summary>

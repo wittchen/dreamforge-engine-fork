@@ -25,13 +25,14 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The half-hourly step of the ailments at phase <paramref name="tick"/> (0 to 3): every member neither dead nor gone
-        /// takes 1 point when poisoned (with Slow Poison only when the phase is 0) and 3 when diseased, each with its line
+        /// takes 1 point when poisoned and 3 when diseased, each with its line; a member with Slow Poison takes nothing at all
+        /// unless the phase is 0, neither poison nor disease
         /// (<see cref="CombatTables.PoisonFeels"/>, <see cref="CombatTables.DiseaseFeels"/>). A sequence: the damage can end
         /// the game (<see cref="CombatFlow.DamageMember"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/party.c", "party_poison_disease_tick")]
-        [OriginalBug("B079", "a slow-poisoned member off its phase ended the whole step (return), so the members after it and its own disease took nothing",
-                     "only that member's poison waits; the step goes on (continue)", "src/game/party/party.c:131")]
+        [OriginalBug("B079", "a slow-poisoned member off its phase ended the whole step (return), so the members after it took nothing",
+                     "the step goes on with the next member (continue); that member's poison and disease wait for the phase", "src/game/party/party.c:131")]
         public static IEnumerable<Request> PoisonDiseaseTick(GameState g, int tick)
         {
             for (int i = 0; i < GameState.PartySize; i++)
@@ -93,7 +94,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Timed effect <paramref name="effect"/> (its bit number) of member <paramref name="member"/> ends: its bit is
-        /// toggled off, the line "<i>name</i>'s <i>effect</i> wears off." is posted, its timer cleared, and what it did is
+        /// toggled off, the game's line of an ended effect (<see cref="CombatTables.EffectWearsOff"/>, with the member's
+        /// name and the effect's) is posted, its timer cleared, and what it did is
         /// undone: the light boost set again (effects 1, 10), the second absorption pool emptied (11), the strength and
         /// dexterity boosts taken back (12, 13), the party's counters of see illusions, detect undead, detect magic and
         /// detect enemies lowered (17, 18, 20, 25), the party-wide bit cleared on all four (21), giant strength taken
@@ -103,8 +105,8 @@ namespace DreamForge.Simulation
         [OriginalBug("B1104", "taking back a strength boost or giant strength had no floor: a member drained meanwhile went below 0, and the unsigned byte became 255",
                      "the strength taken back stops at 1", "src/game/spells/cast.c:82, :111")]
         [OriginalBugKept("DF-E11", "Combat stage, 17.12.2026: the fork's find, kept as the original until Thomas decides - the bit is toggled, not cleared, and party_expire_effects " +
-                                   "tests only the timer, so an effect whose bit was cleared early with its timer left running (Invisibility broken by an attack on another member) comes back for good when the timer runs out",
-                         "src/game/spells/cast.c:63, :152")]
+                                   "tests only the timer, so an effect whose bit was cleared early with its timer left running (Invisibility broken by any member's attack: party_break_invisibility clears the bit on all four and the timers run on) comes back for good when the timer runs out",
+                         "src/game/spells/cast.c:63, :151")]
         [NotOriginal(NotOriginalKind.Placeholder, "the Stoneskin counter at +0x1f2 lowered by effect 6 comes with the spells (the member record has no field for it yet); the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]
         public static void EffectExpire(GameState g, int member, int effect)
         {

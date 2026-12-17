@@ -154,7 +154,6 @@ namespace DreamForge.Tests.Combat
         [Test]
         public void StrahdInModeTwoShootsInsteadOfStriking()
         {
-            // Needs Missiles.Launch (figures and missiles): runs after both are merged.
             var g = NewWorld();
             var m = new PlacedObject { Row = g.PartyY, Col = g.PartyX + (3 << 16), Type = Strahd, Hp = 50, Face = 6, Top = 2 };
             g.Here.Monsters.Add(m);
@@ -170,15 +169,16 @@ namespace DreamForge.Tests.Combat
         public void PoisonGoesOnPastASlowPoisonedMemberOffItsPhase()
         {
             var g = NewWorld();
-            g.Party[1].Status = CombatRules.StatusPoisoned;
+            g.Party[1].Status = CombatRules.StatusPoisoned | CombatRules.StatusDiseased;
             g.Party[1].Effects = MemberEffects.EffectSlowPoison;
             g.Party[2].Status = CombatRules.StatusPoisoned;
             Run(MemberEffects.PoisonDiseaseTick(g, 1));
-            // story1.txt "poison phase=1 slow=1": the slow-poisoned member takes nothing; B079 fixed: the member after it does.
+            // story1.txt "poison phase=1 slow=1": the slow-poisoned member takes nothing, its disease neither (party.c:131 leaves
+            // the member's whole step); B079 fixed: the member after it does.
             Assert.That((g.Party[1].HitPoints, g.Party[2].HitPoints), Is.EqualTo((10, 9)));
             Assert.That(g.MessageText, Is.EqualTo("M2 FEELS THE EFFECT OF POISON."));
             Run(MemberEffects.PoisonDiseaseTick(g, 0));
-            Assert.That((g.Party[1].HitPoints, g.Party[2].HitPoints), Is.EqualTo((9, 8)), "story1.txt poison phase=0: damage(1,1)");
+            Assert.That((g.Party[1].HitPoints, g.Party[2].HitPoints), Is.EqualTo((6, 8)), "story1.txt poison phase=0: damage(1,1); the disease's 3 with it (party.c:139-146)");
         }
 
         [Test]

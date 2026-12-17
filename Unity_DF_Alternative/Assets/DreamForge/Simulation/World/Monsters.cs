@@ -437,7 +437,8 @@ namespace DreamForge.Simulation
         /// cycle of frames and is gone at mode 3. A blocked step makes it vanish.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_move_ambient")]
-        [NotOriginal(NotOriginalKind.Addition, "B075: a type without frames keeps its frame (the original divides by 0), as in WorldStep.Step; the data count shows no fluttering type without frames")]
+        [OriginalBug("B075", "the frame step divided by the type's frame count without a guard, so a type without frames stopped the program",
+                     "a type without frames keeps its frame, as in WorldStep.Step; the data count shows no fluttering type without frames", "src/game/monster/monster.c:216")]
         public static void MoveAmbient(GameState g, PlacedObject m, MonsterType type, int index)
         {
             if (!m.MovePending)

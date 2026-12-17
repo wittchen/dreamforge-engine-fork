@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The missiles in flight (revenloft-re src/game/combat/missile.c, src/game/ui/spellpanel.c missile_step): launched by
 // figures, traps, items and spells, stepped by the world step, hitting the party and the figures. GameState.Missiles
-// holds them; GameState.MissileCount is kept equal to its count. What hurts is a sequence: damage to the party can end
+// holds them; launching and removing keep GameState.MissileCount equal to its count (the level entry still clears
+// only the count, until it clears the list too). What hurts is a sequence: damage to the party can end
 // the game, damage to a figure can draw frames (CombatFlow).
 using System;
 using System.Collections.Generic;
@@ -54,7 +55,7 @@ namespace DreamForge.Simulation
         [OriginalBug("B450", "the audibility compared the raw 16.16 distances with 10, so a missile of a trap or figure out of view was heard only when it started within 10/65536 of the party",
                      "within 10 cells on both axes, as missile_play_sound counts", "src/game/combat/missile.c:58")]
         [OriginalBug("DF-E12", "found in the fork's port, not in revenloft-re's list: a trap's missile (caster 4) broke Invisibility to Undead of a fifth member, a record behind the party's four, " +
-                               "testing and writing the bytes there", "a caster that is not a member is nobody: only the party's Invisibility breaks, as for -1 (B1103)", "src/game/combat/missile.c:43")]
+                               "testing and writing the bytes there", "a caster that is not a member is nobody: only the party's Invisibility breaks, as for -1 (B1103); forced, since C# cannot write past the party, and open for Thomas whether a trap's missile should do more", "src/game/combat/missile.c:43")]
         [NotOriginal(NotOriginalKind.Addition, "a missile type the sound table does not hold plays no launch sound; the original read past its table")]
         [NotOriginal(NotOriginalKind.Placeholder, "the member caster's portrait marked for redrawing (portrait_dirty) is the presentation's; the view frame's pieces (hud_draw_view_frame) stand in the screen layers")]
         public static IEnumerable<Request> Launch(GameState g, int type, int angle, int caster, int row, int col)
@@ -232,7 +233,8 @@ namespace DreamForge.Simulation
         /// items end their flight at once without harm.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/missile.c", "missile_hit_party")]
-        [OriginalBug("B221", "the multiplier of a member caster without a mage class stayed unset (a leftover value)", "the multiplier is 1", "src/game/combat/missile.c:195-203")]
+        [OriginalBug("B043", "the multiplier of a member caster without a mage class stayed unset (a leftover value)", "the multiplier is 1", "src/game/combat/missile.c:199-203")]
+        [OriginalBug("B221", "the unset multiplier of B043, pinned: the original's value is whatever the register held, which C# cannot keep", "the multiplier is 1", "src/game/combat/missile.c:195-203")]
         [NotOriginal(NotOriginalKind.Addition, "a missile type the dice table does not hold hurts nobody; the original read past its table. Owners 5 and 6, which nothing launches, count as members without a mage class")]
         public static IEnumerable<Request> HitParty(GameState g, PlacedObject missile, bool isSpell)
         {
@@ -348,6 +350,8 @@ namespace DreamForge.Simulation
         static int RemoveRecord(GameState g, PlacedObject m, int i)
         {
             int at = g.Missiles.IndexOf(m);
+            // Not reachable today: nested world steps run with the world stopped and remove nothing. Should that change, the
+            // record after this one must be remembered before the step, since the list has moved on and i would skip one.
             if (at < 0) return i;
             Remove(g, at);
             return at - 1;

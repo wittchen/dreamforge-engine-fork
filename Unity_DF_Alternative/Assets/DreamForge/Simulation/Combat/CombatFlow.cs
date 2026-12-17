@@ -14,8 +14,6 @@ namespace DreamForge.Simulation
     {
         /// <summary>The ticks each step of the defeat stands.</summary>
         public const int DefeatStepTicks = 0x12;
-        /// <summary>The miss sound, from the world sound base.</summary>
-        public const int MissSound = 9;
         const int FullVolume = 0xff;
 
         /// <summary>
@@ -47,15 +45,15 @@ namespace DreamForge.Simulation
         /// standing <see cref="DefeatStepTicks"/> ticks, the music at the first; after step
         /// <see cref="CombatTables.DefeatWipeStep"/> the next picture comes at once with a sound and the wipe. Then it
         /// waits for the buttons to be released and pressed, posts <see cref="GameEventKind.Defeat"/> and never returns:
-        /// the presentation starts the game again.
+        /// the presentation is to start the game again (not built yet).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "game_over_sequence")]
         [NotOriginal(NotOriginalKind.Placeholder, "the party panels drawn twice, the sound queue flushed and the pages shown (hud_draw_party_panels, snd_sfx_flush_queue, gfx_page_show_back) " +
                                                   "and the pointer hidden over the wipe (cursor_hide, cursor_show) are the presentation's")]
         [NotOriginal(NotOriginalKind.Placeholder, "the picture behind the wipe stands one step long (18 ticks): the original's wipe takes no clock ticks, only the machine's time, " +
                                                   "and the step after it follows at once")]
-        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) becomes the Defeat event and a sequence that stands for good: the presentation starts the game again from its start save, " +
-                                               "where the original's starter cleared the party and started the program again")]
+        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) becomes the Defeat event and a sequence that stands for good: the presentation is to start the game again from its start save (not built yet), " +
+                                               "where the original's starter cleared the party and started the program again; a wipe step that is the game's last step shows no next picture (the original's table always has one)")]
         public static IEnumerable<Request> Defeat(GameState g)
         {
             var t = g.Combat;
@@ -65,12 +63,12 @@ namespace DreamForge.Simulation
             {
                 Ticks.FrameMark(g);
                 ViewPicture.ShowHud(g, t.DefeatPicture + t.DefeatFrames[step]);    // gfx_draw_resource_picture(4, 0x20, hud + picture + frame, 0), hud_draw_view_frame
-                if (step == 0) g.Events.Post(GameEventKind.Music, t.DefeatMusic);
+                if (step == 0 && t.DefeatMusic >= 0) g.Events.Post(GameEventKind.Music, t.DefeatMusic);
                 if (step == t.DefeatWipeStep && step + 1 < t.DefeatFrames.Length)
                 {
                     yield return Request.Frame(0);                                  // gfx_present_page
                     ViewPicture.ShowHud(g, t.DefeatPicture + t.DefeatFrames[step + 1]);
-                    g.Events.Post(GameEventKind.Sound, g.UiSoundBase + t.DefeatSound, FullVolume);
+                    if (t.DefeatSound >= 0) g.Events.Post(GameEventKind.Sound, g.UiSoundBase + t.DefeatSound, FullVolume);
                     step++;
                     g.Screen.WipeRandomRows(g.Random);
                     yield return Request.Frame(DefeatStepTicks);                    // the wipe's own time (see NotOriginal)
@@ -151,7 +149,7 @@ namespace DreamForge.Simulation
                     g.PostMessage(string.Format(g.Combat.Texts.FigureMisses, g.TypeNumbered(monster.Type).Name));
                     goto case MonsterStrike.Nobody;
                 case MonsterStrike.Nobody:
-                    g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + MissSound, FullVolume);
+                    if (g.Combat.MissSound >= 0) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + g.Combat.MissSound, FullVolume);
                     yield break;
             }
             if (blow.Drain) Advancement.DrainLevel(g, blow.Target);
@@ -188,7 +186,7 @@ namespace DreamForge.Simulation
             {
                 if (blow.Monster != -1)
                     g.PostMessage(string.Format(g.Combat.Texts.MemberMisses, g.Party[member].Name, g.TypeNumbered(g.Here.Monsters[blow.Monster].Type).Name));
-                g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + MissSound, FullVolume);
+                if (g.Combat.MissSound >= 0) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + g.Combat.MissSound, FullVolume);
             }
             HandUse.SetHandCooldown(g, member, hand, CombatRules.AttackRecovery(g, member, hand, weapon, blow));
             if (hit != null) hit.Value = blow.Hit ? 1 : 0;
