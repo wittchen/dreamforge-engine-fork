@@ -31,6 +31,8 @@ namespace DreamForge.Simulation
         public const int NoSky = 0xFF;
         /// <summary>The ticks a member shows the hurt portrait after damage.</summary>
         public const int HurtTicks = 0x36;
+        /// <summary>The least strength a drain leaves (B1104).</summary>
+        public const int MinStrength = 1;
         const int StrengthExceptional = 18, StrengthIndex = 0;
         const int ItemClassBlunt = 9, ItemClassEdged = 10, ItemClassEnchanted = 11, GripTwoHanded = 2;
         const int RespawnTries = 3, RespawnMinDistance = 15;
@@ -146,18 +148,20 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Strength drain of member <paramref name="target"/>: 1 point, back after 2d4 times ten hours, unless the ward
         /// stops it (the figure is struck back) or the saving throw succeeds. The dice come before the clock, as in the
-        /// original's code.
+        /// original's code. A member at strength 1 loses nothing and starts no recovery; the dice still fall.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "strength_drain")]
+        [OriginalBug("B1104", "the drain took a point at any strength; the strength is an unsigned byte, so below 0 it became 255 and the attack read the tables far behind their end",
+                     "a drain stops at strength 1 (other changes of strength as before)", "src/game/combat/combrule.c:139")]
         public static void StrengthDrain(GameState g, int target, MonsterBlow blow)
         {
             var c = Member(g, target);
             if ((c.Effects & EffectWard) != 0) blow.Retaliate = true;
             else if (!SavingThrow(g, target))
             {
-                PartyInventory.AddStrength(g, target, -1);
+                bool lost = PartyInventory.BaseStrength(g, target) > MinStrength && PartyInventory.AddStrength(g, target, -1) != 0;
                 int recovery = Roll(g, 2, 4) * TicksPerTenHours;
-                c.StrengthDrainTick = g.Clock.GameClock + recovery;
+                if (lost) c.StrengthDrainTick = g.Clock.GameClock + recovery;
             }
         }
 
@@ -165,7 +169,8 @@ namespace DreamForge.Simulation
         /// The second part of a hit (after the level drain): unless the game spares the target, the type's special
         /// attacks - strength drain (when the game says it works now), paralysis (unless the game says the member resists,
         /// or the saving throw succeeds), poison and disease (not a paladin), each against a saving throw. Then
-        /// <see cref="MonsterBlow.Wound"/>: the damage is applied, except that a spared member is never brought to 10 hit points or below.
+        /// <see cref="MonsterBlow.Wound"/>: the damage is applied, except that a spared member is never brought to
+        /// <see cref="CombatTables.SparedMinHp"/> hit points or below.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "combat_monster_afflict")]
         [NotOriginal(NotOriginalKind.Placeholder, "the paralysed member's open spell panel closed (pnl->spellpanel_open, portrait_dirty) comes with the spell panels")]
@@ -182,7 +187,7 @@ namespace DreamForge.Simulation
                 if ((type.KindFlags & MonsterType.Diseases) != 0 && c.ClassIds[0] != ItemRules.ClassPaladin && !SavingThrow(g, target))
                     c.Status |= StatusDiseased;
             }
-            blow.Wound = !blow.Spared || c.HitPoints - blow.Damage > 10;
+            blow.Wound = !blow.Spared || c.HitPoints - blow.Damage > g.Combat.SparedMinHp;
         }
 
         /// <summary>The ward strikes back: 2d6 points of damage to the figure.</summary>
@@ -500,6 +505,7 @@ namespace DreamForge.Simulation
         /// member dies (hit points 0, dead, disease, poison and paralysis cleared): true.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/damage.c", "combat_member_absorb_damage")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the member's portrait marked for redraw (pnl->portrait_dirty) comes with the portraits' own redraw")]
         public static bool MemberAbsorbDamage(GameState g, int member, int damage, int now)
         {
             var c = Member(g, member);
@@ -575,8 +581,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_award_xp")]
         [OriginalBug("B058", "with no member able to act it divided by zero", "nobody gets experience", "src/game/combat/combat.c:396")]
-        [OriginalBugKept("B1062", "as revenloft-re: a member with class slot 1 empty and slot 2 filled reads the experience table at class -1 (no member of the game has such slots); the bytes ahead of the table cannot be rebuilt, here the read throws",
-                         "src/game/combat/combat.c:405-412")]
+        [NotOriginal(NotOriginalKind.Addition, "a member with class slot 1 empty and slot 2 filled (no member of the game has such slots) makes the experience table read at class -1 throw; the original read the bytes ahead of the table (combat.c:405-412), which cannot be rebuilt")]
         [NotOriginal(NotOriginalKind.Placeholder, "the spell book of a paladin or cleric that gains a level (spellbook_init_paladin, spellbook_init_cleric) comes with the spells")]
         public static void AwardXp(GameState g, int xp)
         {

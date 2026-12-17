@@ -114,7 +114,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Member <paramref name="member"/> takes no special attacks (level and strength drain, paralysis, poison, disease)
-        /// and a blow never brings it to 10 hit points or below (party_find_npc("VLADISLAV") == target, combrule.c:114).
+        /// and a blow never brings it to <see cref="CombatTables.SparedMinHp"/> hit points or below (the game's spared
+        /// companion, combrule.c:114 and :173).
         /// </summary>
         bool SparedSpecialAttacks(int member);
 

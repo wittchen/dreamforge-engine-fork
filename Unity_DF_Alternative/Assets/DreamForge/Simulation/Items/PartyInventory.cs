@@ -4,7 +4,6 @@
 // member_slot_store, member_equipment_changed; src/game/script/dialogue.c: party_give_item, party_drop_pack,
 // party_has_all_item_pieces; src/game/ui/spellpanel.c: member_give_item; src/game/party/order.c: party_members_swap).
 // The game's own item numbers (given only once, kept when dropping, the pieces) stay with the game.
-using System;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -21,8 +20,6 @@ namespace DreamForge.Simulation
         public const int Strength = 0, Dexterity = 1;
         /// <summary>The highest strength an item or a spell gives.</summary>
         public const int MaxStrength = 0x14;
-        /// <summary>The least strength a loss leaves (B1104).</summary>
-        public const int MinStrength = 1;
         /// <summary>Races (include/chars.h RACE_*) the paper doll draws small.</summary>
         public const int RaceHalfling = 2, RaceGnome = 3, RaceDwarf = 4;
 
@@ -262,31 +259,24 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Adds <paramref name="amount"/> to the current strength (at most 20, a loss down to 1 at least) and returns the
-        /// change made; with the strength gloves worn the change goes to the saved strength.
+        /// Adds <paramref name="amount"/> to the current strength (at most 20) and returns the change made; with the
+        /// strength gloves worn the change goes to the saved strength.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "member_add_strength")]
-        [OriginalBug("B1104", "the current strength is an unsigned byte, so a strength drained below 0 became 255 and the attack read the tables far behind their end",
-                     "a loss stops at strength 1", "src/game/ui/inventory.c:1093-1094")]
+        [OriginalBugKept("B1104", "Items stage, 15.12.2026: kept as the original until Thomas decides (not in the stage's plan); the current strength is an " +
+                                  "unsigned byte, so a strength drained below 0 becomes 255",
+                         "src/game/ui/inventory.c:1093-1094")]
         public static int AddStrength(GameState g, int member, int amount)
         {
             var c = g.Party[member];
             if (c.Items[SlotGloves] == g.Items.StrengthGloves && c.Items[SlotGloves] != -1)
             {
-                amount = Limit(c.ItemStrengthSaved[0], amount);
+                if (c.ItemStrengthSaved[0] + amount > MaxStrength) amount = MaxStrength - c.ItemStrengthSaved[0];
                 c.ItemStrengthSaved[0] += amount;
                 return amount;
             }
-            amount = Limit(c.Ability[Strength], amount);
-            c.Ability[Strength] = (c.Ability[Strength] + amount) & 0xFF;   // an unsigned byte, as stored
-            return amount;
-        }
-
-        /// <summary>The change <paramref name="amount"/> to <paramref name="strength"/> that keeps it at most 20 and, for a loss, at least 1.</summary>
-        static int Limit(int strength, int amount)
-        {
-            if (strength + amount > MaxStrength) amount = MaxStrength - strength;
-            if (amount < 0 && strength + amount < MinStrength) amount = Math.Min(0, MinStrength - strength);
+            if (c.Ability[Strength] + amount > MaxStrength) amount = MaxStrength - c.Ability[Strength];
+            c.Ability[Strength] = (c.Ability[Strength] + amount) & 0xFF;   // B1104: an unsigned byte, as stored
             return amount;
         }
 

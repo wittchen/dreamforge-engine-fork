@@ -88,7 +88,7 @@ S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checke
 | 0x34 | `s8` | armour class change when worn *(likely)* |
 | 0x35 | `u8` | grip, bits 0–1: 2 = two-handed *(likely)*: the quarterstaff, two-handed sword, halberd, composite bow and javelin of lightning. In S revenloft-re reads a `u16` here: grip in bits 0–1, speed in bits 2–5 |
 | 0x36 | `u8` | M: speed *(likely)*. S: the high byte of the `u16` at 0x35, 0 for every item |
-| 0x37 | `u8` | magic plus |
+| 0x37 | `u8` | magic plus (enchantment); S has none from 0x80 on, so the combat rules take it as positive (DF-E9, B055) |
 | 0x38–0x3A | `u8` ×3 | damage: dice, sides, bonus |
 | 0x3B–0x3D | `u8` ×3 | the same against large creatures *(the bonus is unconfirmed)* |
 

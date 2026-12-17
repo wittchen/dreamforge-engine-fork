@@ -50,6 +50,20 @@ namespace DreamForge.Tests.Combat
             Assert.That(g.MissileTypes.Length, Is.EqualTo(12), "INIT has 12 missile types");
             Assert.That(new[] { g.CombatSoundBase, g.MonsterSoundBase, g.UiSoundBase, g.MissileShapeBase }, Has.All.Positive);
             Assert.That(g.Combat, Is.SameAs(StrahdCombat.Tables));
+            Assert.That(Enumerable.Range(0, g.ItemTypes.Count).Where(k => g.ItemTypes[k].Enchantment >= 0x80), Is.Empty, "no cursed byte: the enchantment counts as positive (DF-E9, B055)");
+        }
+
+        [Test]
+        public void ASaveLoadedLeavesTheBiosCounterRunningOn()
+        {
+            var strahd = StrahdsPossession.Profile;
+            var save = SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves);
+            var g = new GameState();
+            g.Clock.BootTicksAtZero = 5000;
+            g.Clock.Ticks = 100;
+            uint before = g.Clock.BootTicks;
+            RunClicking(g, g.ReadSave(save));
+            Assert.That(g.Clock.BootTicks - before, Is.EqualTo(g.Clock.Ticks - save.Ticks), "only the ticks since the load");
         }
 
         [Test]
@@ -228,6 +242,55 @@ namespace DreamForge.Tests.Combat
             Assert.That((back.Col >> 16) - 1, Is.GreaterThanOrEqualTo(15), "15 cells from the party's column");
             Assert.That(Math.Abs((back.Row >> 16) - 9), Is.GreaterThanOrEqualTo(15), "and from its row");
             Assert.That(back.Hp, Is.InRange(2, 12));
+        }
+
+        [Test]
+        public void ADrainStopsAtStrengthOne()
+        {
+            var g = World();
+            var c = g.Party[0];
+            uint seed = 0;
+            do g.Random.Seed(++seed); while (CombatRules.SavingThrow(g, 0));
+            foreach (int strength in new[] { 3, 1 })
+            {
+                c.Ability[0] = strength;
+                c.StrengthDrainTick = 0;
+                g.Random.Seed(seed);
+                CombatRules.StrengthDrain(g, 0, new MonsterBlow { Target = 0 });
+                if (strength == 3)
+                {
+                    Assert.That(c.Ability[0], Is.EqualTo(2));
+                    Assert.That(c.StrengthDrainTick, Is.GreaterThan(g.Clock.GameClock), "the recovery started");
+                }
+                else Assert.That((c.Ability[0], c.StrengthDrainTick), Is.EqualTo((1, 0)), "B1104 fixed: nothing lost, no recovery started");
+            }
+        }
+
+        [Test]
+        public void AFigureComingBackOnAZeroTickWordTakesTheBiosCounter()
+        {
+            (int, int, int) Respawn(uint ticks, uint bootAtZero)
+            {
+                var g = New(null, 40, 40);
+                g.MonsterTypes = Enumerable.Range(0, 8).Select(k => new MonsterType { HitDice = 2, Flags = 0x10000000 }).ToArray();
+                g.Here.Data.Header.RespawnTypes[1] = 3;
+                g.Clock.Ticks = ticks;
+                g.Clock.BootTicksAtZero = bootAtZero;
+                var m = g.Here.Monsters[3];
+                m.Hp = -2;
+                CombatRules.RemoveMonster(g, 3);
+                return (m.Col, m.Row, m.Hp);
+            }
+            Assert.That(Respawn(0x10000, 1234), Is.EqualTo(Respawn(1234, 0)), "the low tick word 0 seeds from the BIOS counter's");
+        }
+
+        [Test]
+        public void BreakingInvisibilityForNobodyOnlyEndsThePartysInvisibility()
+        {
+            var g = World();
+            foreach (var c in g.Party) c.Effects = CombatRules.EffectInvisible | CombatRules.EffectInvisibleToUndead;
+            Assert.DoesNotThrow(() => CombatRules.BreakInvisibility(g, -1), "B1103 fixed: -1 is nobody");
+            Assert.That(g.Party.Select(c => c.Effects), Has.All.EqualTo(CombatRules.EffectInvisibleToUndead));
         }
 
         [TestCase(false, 2, 0, Description = "with sky the rear row reaches")]

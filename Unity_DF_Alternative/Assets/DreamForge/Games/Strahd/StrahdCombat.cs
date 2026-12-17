@@ -45,6 +45,7 @@ namespace DreamForge.Games
                 { 15, 15, 15, 15, 13, 13, 13, 13, 11, 11, 11, 11, 9, 9, 9, 9, 7, 7, 7, 7, 5, 5, 5 },
             },
             TempHitPointItem = VampiricTouch,
+            SparedMinHp = 10,
             Texts = new CombatTexts
             {
                 LosesLevel = "{0} loses a level.",
@@ -60,8 +61,8 @@ namespace DreamForge.Games
         // The items the rules name: the Rod of Smiting, the spells in hand (Vampiric Touch, the paralysis ward), the free action ring.
         public const int RodOfSmiting = 0x4A, VampiricTouch = 0x7F, ParalysisWardItem = 0x86, FreeActionRing = 0x45;
         const int RaceElf = 5, RisingLevel = 0x19;
-        /// <summary>Strahd's mode (the figure's top bits): 1 drains strength, 2 shoots, 3 can be brought below 10 hit points.</summary>
-        const int StrahdDrains = 1, StrahdShoots = 2, StrahdVulnerable = 3;
+        /// <summary>Strahd's mode (the figure's top bits): 1 drains strength, 2 shoots, 3 takes no harm from weapons.</summary>
+        const int StrahdDrains = 1, StrahdShoots = 2, StrahdUntouchable = 3;
 
         /// <summary>Type 0xf slays with its gaze; Strahd in mode 2 shoots in the direction he faces.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "combat_monster_strike")]
@@ -98,14 +99,17 @@ namespace DreamForge.Games
             return GameClock.WearsRing(c, FreeActionRing);
         }
 
-        /// <summary>Strahd keeps 10 hit points or more unless in mode 3 and only loses them above 10; type 0xf takes no damage.</summary>
+        /// <summary>
+        /// Strahd takes no harm in mode 3; in the others he only loses hit points while above 10 and is put back to 10
+        /// when they would drop to 0 or below (only a strike spell, outside this rule, brings him lower). Type 0xf takes no damage.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "combat_monster_take_damage")]
         public static int HitPointsAfter(PlacedObject m, int damage)
         {
             if (m.Type == Strahd)
             {
                 int hp = m.Hp;
-                if (m.Top != StrahdVulnerable && hp > 10)
+                if (m.Top != StrahdUntouchable && hp > 10)
                 {
                     hp -= damage;
                     if (hp <= 0) hp = 10;
@@ -214,7 +218,8 @@ namespace DreamForge.Games
         /// <summary>
         /// The Rod of Smiting: against types 0x17 and 0x1f a rolled 20 with a charge left slays (the figure's hit points as
         /// damage, one charge spent), any other roll does 2d8+6; against other figures a rolled 20 with a charge left
-        /// triples the damage for one charge. Its hits take no immunities. Other weapons: false.
+        /// triples the damage for one charge. Its hits take no immunities. A held or glowing figure is hit without a roll
+        /// (<see cref="CombatRules.MemberAttackRoll"/>), so there the rod never slays or triples. Other weapons: false.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "party_attack_resolve")]
         [OriginalBug("B057", "the rod's tests compared the attack roll's result (0 or 1) with 20, so it never slew or tripled and spent no charge; against types 0x17 and 0x1f it always did 2d8+6",

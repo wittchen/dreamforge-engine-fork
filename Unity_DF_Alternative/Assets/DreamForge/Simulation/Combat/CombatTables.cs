@@ -22,8 +22,10 @@ namespace DreamForge.Simulation
         public int[] TargetByDirection = new int[8];
         /// <summary>The saving throws against death (paralysis, poison, drain) and against spells, by class code and level (save_death, save_spell).</summary>
         public int[,] SaveDeath = new int[0, 23], SaveSpell = new int[0, 23];
-        /// <summary>The item whose hit gives the member its damage as temporary hit points (Vampiric Touch); -1 none.</summary>
+        /// <summary>The item whose hit gives the member its damage as temporary hit points (a life drain spell in hand); -1 none.</summary>
         public int TempHitPointItem = -1;
+        /// <summary>The hit points a blow never brings a spared member (<see cref="IStoryHooks.SparedSpecialAttacks"/>) to, or below.</summary>
+        public int SparedMinHp;
         /// <summary>The message lines.</summary>
         public CombatTexts Texts = new CombatTexts();
     }
@@ -80,7 +82,7 @@ namespace DreamForge.Simulation
         public int Target = -1;
         /// <summary><see cref="MonsterStrike.Shoot"/>: the missile's direction in degrees.</summary>
         public int Angle;
-        /// <summary>The target takes no special attacks and is never brought to 10 hit points or below.</summary>
+        /// <summary>The target takes no special attacks and is never brought to <see cref="CombatTables.SparedMinHp"/> hit points or below.</summary>
         public bool Spared;
         /// <summary><see cref="MonsterStrike.Hit"/>: the damage roll.</summary>
         public int Damage;

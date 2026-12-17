@@ -41,7 +41,7 @@ namespace DreamForge.Formats
         public int StepsAt = -1;
         /// <summary>u32: the immunity word (MTYPE_WORD_31: blunt 0x8000, edged 0x4000, magic 0x20000 and 0x40000).</summary>
         public int ImmunityAt = -1;
-        /// <summary>u32: the attack word (MTYPE_WORD_39: bit 0 poison, bit 5 paralysis; bits 30 and 31 the door and ghost bits).</summary>
+        /// <summary>u32: the attack word (MTYPE_WORD_39: bit 0 poison, bit 5 paralysis; bits 6 and 7 (0x40, 0x80) the door and ghost bits).</summary>
         public int AttackBitsAt = -1;
         /// <summary>u32: the kind flags (flags: 2 level drain, 4 strength drain, 0x10 disease, 0x20 undead).</summary>
         public int KindFlagsAt = -1;
