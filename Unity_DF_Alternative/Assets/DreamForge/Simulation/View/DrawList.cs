@@ -313,7 +313,7 @@ namespace DreamForge.Simulation
                 PlacedObject monster = e.Kind == SpriteKind.Monster && e.Index < s.Monsters.Count ? s.Monsters[e.Index] : null;
                 if (monster != null && monster.Type == t.TwoLayerFigure)
                 {
-                    e.Size = (e.Distance * 0x78 + 0x6c) / 0xd8;
+                    e.Size = (e.Distance * TwoLayerScaleNum + TwoLayerScaleRound) / TwoLayerScaleDen;
                     e.UpperImage = e.Image + TwoLayerFigureUpper;
                 }
                 else if (e.Kind == SpriteKind.Fixture && e.Index < s.Fixtures.Count && t.IsTwoLayerFixture(s.Fixtures[e.Index].Type))
@@ -330,6 +330,10 @@ namespace DreamForge.Simulation
         /// <summary>The upper layer's picture, counted from the lower one: the two-layer figure's and a two-layer fixture's.</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public const int TwoLayerFigureUpper = 0x12, TwoLayerFixtureUpper = 8;
+
+        /// <summary>The two-layer figure's size against its distance: (distance x 0x78 + 0x6c) / 0xd8.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        public const int TwoLayerScaleNum = 0x78, TwoLayerScaleRound = 0x6c, TwoLayerScaleDen = 0xd8;
 
         // ---- reading the list ----
 

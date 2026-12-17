@@ -41,8 +41,6 @@ namespace DreamForge.Formats
         public bool Animate = false;
         /// <summary>Object types drawn in two layers: the picture 8 on, lifted (two-layer types; first, last; none when first > last).</summary>
         public int TwoLayerFirst = 0, TwoLayerLast = -1;
-        /// <summary>NPC types left undrawn (drawn by code not ported yet).</summary>
-        public int[] NpcTypesNotDrawn = Array.Empty<int>();
         /// <summary>An object type that keeps its frame when objects animate (a trigger sets it; -1: none).</summary>
         public int StillObjectType = -1;
         /// <summary>An item type that lies on the floor as another type (-1: none).</summary>

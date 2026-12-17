@@ -67,6 +67,14 @@ namespace DreamForge.Tests.View
             Assert.That(p.Scale, Is.LessThan(0.6));
         }
 
+        [TestCase(0, 1, 0)]
+        [TestCase(-1, 0, 90)]
+        [TestCase(0, -1, 180)]
+        [TestCase(1, 0, 270)]
+        [TestCase(-1, 1, 45)]
+        public void TheDirectionCountsAsTheFacing(int dx, int dy, int degrees) =>
+            Assert.That(SightPictures.Direction(5 << 16, 5 << 16, (5 + dx) << 16, (5 + dy) << 16), Is.EqualTo(degrees));
+
         [Test]
         public void AnAbsentFigureShowsNothing()
         {

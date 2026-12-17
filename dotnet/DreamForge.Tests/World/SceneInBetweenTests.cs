@@ -140,7 +140,7 @@ namespace DreamForge.Tests.World
             b.Take(Cell, 0, 0.1);
             Assert.That(b.At(0.1), Is.EqualTo((1.0 * Cell, 0.0)));
         }
-    
+
         // ---- figures and missiles ----
 
         static (long, int, int)[] One(long key, int x, int y) => new[] { (key, x, y) };
@@ -178,6 +178,22 @@ namespace DreamForge.Tests.World
             b.TakeThings(new[] { (1L, 3 * Cell, 0), (2L, Cell, 0) }, 1.2);
             b.Take(0, 0, 1.2);
             Assert.That(Thing(b, 2, 1.2), Is.EqualTo((1.0 * Cell, 0.0)), "back from being gone: at once");
+        }
+
+        [Test]
+        public void AFigureMovedAgainMidGlideGlidesOnFromWhereItIsShown()
+        {
+            var b = new SceneInBetween();
+            b.TakeThings(One(1, 0, 0), 1.0);
+            b.Take(0, 0, 1.0);
+            b.TakeThings(One(1, 2 * Cell, 0), 1.1);
+            b.Take(0, 0, 1.1);
+            b.TakeThings(One(1, 2 * Cell, 2 * Cell), 1.15);   // halfway through the glide to (2, 0)
+            b.Take(0, 0, 1.15);
+            Assert.That(Thing(b, 1, 1.15).Item1, Is.EqualTo(1.0 * Cell).Within(1), "it starts where it is shown");
+            var (x, y) = Thing(b, 1, 1.175);
+            Assert.That(x, Is.EqualTo(1.5 * Cell).Within(1), "and takes the 0.05 s the scene before took");
+            Assert.That(y, Is.EqualTo(1.0 * Cell).Within(1));
         }
 
         [Test]

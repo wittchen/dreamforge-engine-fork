@@ -26,9 +26,6 @@ namespace DreamForge.Simulation
 
     public static class SightPictures
     {
-        /// <summary>The two-layer figure's size against its distance, without the rounding term (view_draw_sprites).</summary>
-        public const int TwoLayerScaleNum = 0x78, TwoLayerScaleDen = 0xd8;
-
         /// <summary>
         /// The direction from (<paramref name="fromX"/>, <paramref name="fromY"/>) to (<paramref name="toX"/>,
         /// <paramref name="toY"/>) (16.16) in whole degrees 0-359, counted as the party's facing counts: 0 towards y+1,
@@ -52,6 +49,7 @@ namespace DreamForge.Simulation
         public static SpritePicture Figure(GameState g, int index, int eyeX, int eyeY) => Figure(g, g.DrawList, index, eyeX, eyeY);
 
         /// <summary><see cref="Figure(GameState, int, int, int)"/> with the draw list <paramref name="list"/> (null: none).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "a figure the draw list does not hold, which the original never draws: the list's rules seen from the camera, a hit figure with its first hit picture")]
         public static SpritePicture Figure(GameState g, DrawList list, int index, int eyeX, int eyeY)
         {
             var none = new SpritePicture { Image = -1, UpperImage = -1, HaloImage = -1, Scale = 1 };
@@ -68,7 +66,7 @@ namespace DreamForge.Simulation
             if (m.Type == t.TwoLayerFigure)
             {
                 p.UpperImage = p.Image + DrawList.TwoLayerFigureUpper;
-                p.Scale = (double)TwoLayerScaleNum / TwoLayerScaleDen;
+                p.Scale = (double)DrawList.TwoLayerScaleNum / DrawList.TwoLayerScaleDen;
             }
             if ((m.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0) p.HaloImage = t.SpriteBase[(int)SpriteKind.Missile] + t.GlowPicture;
             return p;
@@ -81,6 +79,7 @@ namespace DreamForge.Simulation
         public static SpritePicture Missile(GameState g, int index, int eyeX, int eyeY) => Missile(g, g.DrawList, index, eyeX, eyeY);
 
         /// <summary><see cref="Missile(GameState, int, int, int)"/> with the draw list <paramref name="list"/> (null: none).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "a missile the draw list does not hold, which the original never draws: its frame seen from the camera, without the flicker")]
         public static SpritePicture Missile(GameState g, DrawList list, int index, int eyeX, int eyeY)
         {
             var none = new SpritePicture { Image = -1, UpperImage = -1, HaloImage = -1, Scale = 1 };

@@ -31,7 +31,7 @@ namespace DreamForge.Simulation
         /// (CombatFlow.Defeat's step).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the original's wipe runs at the machine's pace and takes no clock ticks; the presentation plays its strips over the 18 ticks the picture behind it stands")]
-        public const int WipeTicks = 18;
+        public const int WipeTicks = CombatFlow.DefeatStepTicks;
 
         /// <summary>How many wipes ran on these layers (0 in a new game): the presentation plays each new one.</summary>
         public int Wipes;

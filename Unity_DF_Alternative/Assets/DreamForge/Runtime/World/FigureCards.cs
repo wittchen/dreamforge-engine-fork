@@ -32,19 +32,32 @@ namespace DreamForge.World
         public const int Picture = 0, Upper = 1, Halo = 2;
 
         /// <summary>
-        /// The horizon's row on the canvas as a part of its height from the top (view_draw_scaled_sprite: the picture's
-        /// top at 0x80 - rows x 5/16 for <c>rows</c> screen rows), the point a smaller drawn picture shrinks towards.
+        /// The horizon's row on the canvas as a part of its height from the top, the point a smaller drawn picture shrinks
+        /// towards. view_draw_scaled_sprite draws a picture of size s with t = (s >> 3) - (s >> 3) / 8 tiles over
+        /// rows = 4t screen rows, its top at 0x80 - (s >> 3) x 17/16: 17/16 of 3.5 parts, so 17/56 of its height
+        /// above the horizon.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprscale.c", "view_draw_scaled_sprite")]
-        public const float HorizonFromTop = 5f / 16f;
+        public const float HorizonFromTop = 17f / 56f;
 
-        sealed class Thing
+        /// <summary>
+        /// Cells each layer is set nearer the camera than the one drawn before it, so the layers overlap in the
+        /// original's order (view_draw_sprites: the upper layer, the picture, the glow) and not by the depth buffer's chance.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original draws a figure's layers one after the other; here they are cards a hair apart towards the camera")]
+        public const float LayerStep = 0.001f;
+
+        internal sealed class Thing
         {
             public SpriteKind Kind;
             public int Index;
             public FigureCard[] Cards;
             public Vector2 Target;   // cells, the scene's place
             public bool Present;
+            // the pictures for one camera in one Unity frame, which its layers share
+            public int PictureFrame = -1;
+            public Camera PictureCamera;
+            public SpritePicture Picture;
         }
 
         LevelTextureCache cache;
@@ -53,6 +66,9 @@ namespace DreamForge.World
         readonly Dictionary<PlacedObject, long> missileKeys = new Dictionary<PlacedObject, long>();
         readonly List<(long Key, int X, int Y)> taken = new List<(long, int, int)>();
         readonly HashSet<long> present = new HashSet<long>();
+        readonly HashSet<PlacedObject> stillFlying = new HashSet<PlacedObject>();
+        readonly List<PlacedObject> landed = new List<PlacedObject>();
+        readonly List<long> gone = new List<long>();
         long nextMissile;
         GameObject parent;
         GameState g;
@@ -61,13 +77,13 @@ namespace DreamForge.World
 
         /// <summary>
         /// Forgets the cards (their parent went with the level's objects): the next <see cref="Take"/> builds them anew.
+        /// The missiles keep their keys, so one in flight glides on.
         /// </summary>
         public void Forget()
         {
             if (parent != null) Object.Destroy(parent);
             parent = null;
             things.Clear();
-            missileKeys.Clear();
         }
 
         /// <summary>
@@ -96,7 +112,7 @@ namespace DreamForge.World
             for (int i = 0; i < monsters.Count; i++)
                 if (!monsters[i].Absent) Add(i, SpriteKind.Monster, i, monsters[i], 3);
             int missiles = System.Math.Min(state.MissileCount, state.Missiles.Count);
-            var stillFlying = new HashSet<PlacedObject>();
+            stillFlying.Clear();
             for (int i = 0; i < missiles; i++)
             {
                 var o = state.Missiles[i];
@@ -104,13 +120,21 @@ namespace DreamForge.World
                 if (!missileKeys.TryGetValue(o, out long key)) missileKeys[o] = key = (1L << 32) + nextMissile++;
                 Add(key, SpriteKind.Missile, i, o, 1);
             }
-            foreach (var o in new List<PlacedObject>(missileKeys.Keys))
-                if (!stillFlying.Contains(o)) missileKeys.Remove(o);
+            landed.Clear();
+            foreach (var o in missileKeys.Keys) if (!stillFlying.Contains(o)) landed.Add(o);
+            foreach (var o in landed) missileKeys.Remove(o);
+            gone.Clear();
             foreach (var kv in things)
             {
                 bool on = present.Contains(kv.Key);
+                if (!on && kv.Value.Kind == SpriteKind.Missile) { gone.Add(kv.Key); continue; }   // a missile's key never comes back
                 kv.Value.Present = on;
                 foreach (var c in kv.Value.Cards) if (c != null && c.gameObject.activeSelf != on) c.gameObject.SetActive(on);
+            }
+            foreach (var key in gone)
+            {
+                foreach (var c in things[key].Cards) if (c != null) Object.Destroy(c.gameObject);
+                things.Remove(key);
             }
             return taken;
         }
@@ -128,13 +152,12 @@ namespace DreamForge.World
                     var r = go.AddComponent<MeshRenderer>();
                     r.enabled = false;
                     t.Cards[layer] = go.AddComponent<FigureCard>();
-                    t.Cards[layer].Init(this, kind, layer, r);
+                    t.Cards[layer].Init(this, t, layer, r);
                 }
                 things[key] = t;
             }
             t.Index = index;
             t.Target = new Vector2(o.Col / 65536f, o.Row / 65536f);
-            foreach (var c in t.Cards) c.Index = index;
             present.Add(key);
             taken.Add((key, o.Col, o.Row));
         }
@@ -164,11 +187,18 @@ namespace DreamForge.World
             }
         }
 
-        /// <summary>The pictures of a card's thing seen from <paramref name="eyeLocal"/> (the level's local space).</summary>
-        internal SpritePicture PictureOf(FigureCard card, SpriteKind kind, Vector3 eyeLocal)
+        /// <summary>
+        /// The pictures of <paramref name="t"/> seen by <paramref name="cam"/> from <paramref name="eyeLocal"/> (the
+        /// level's local space), once per camera and Unity frame for all its layers.
+        /// </summary>
+        internal SpritePicture PictureOf(Thing t, Camera cam, Vector3 eyeLocal)
         {
+            if (t.PictureFrame == Time.frameCount && t.PictureCamera == cam) return t.Picture;
             int eyeX = (int)(eyeLocal.x / m.CellSize * 65536), eyeY = (int)(eyeLocal.z / m.CellSize * 65536);
-            return kind == SpriteKind.Missile ? SightPictures.Missile(g, card.Index, eyeX, eyeY) : SightPictures.Figure(g, card.Index, eyeX, eyeY);
+            t.Picture = t.Kind == SpriteKind.Missile ? SightPictures.Missile(g, t.Index, eyeX, eyeY) : SightPictures.Figure(g, t.Index, eyeX, eyeY);
+            t.PictureFrame = Time.frameCount;
+            t.PictureCamera = cam;
+            return t.Picture;
         }
 
         internal bool Drawn(int entry) => entry >= 0 && cache.IsDrawn(entry);
@@ -198,6 +228,7 @@ namespace DreamForge.World
 
         internal int UpperLift => upperLift;
         internal float TowardsCamera => m.TowardsCamera;
+        internal float CellSize => m.CellSize;
     }
 
     /// <summary>
@@ -207,12 +238,12 @@ namespace DreamForge.World
     public sealed class FigureCard : MonoBehaviour, ICameraFacing
     {
         FigureCards owner;
+        FigureCards.Thing thing;
         int layer;
         MeshRenderer meshRenderer;
-        SpriteKind kind;
 
         /// <summary>The thing's number in the state's list (figures) or missiles.</summary>
-        public int Index;
+        public int Index => thing != null ? thing.Index : -1;
         /// <summary>Where the thing stands, in the level's local space (x, z).</summary>
         public Vector2 Anchor;
         /// <summary>The picture shown for the last camera; false when it showed nothing.</summary>
@@ -220,10 +251,10 @@ namespace DreamForge.World
         /// <summary>The RES3 picture shown for the last camera, -1 for none.</summary>
         public int Entry { get; private set; } = -1;
 
-        internal void Init(FigureCards cards, SpriteKind cardKind, int cardLayer, MeshRenderer renderer)
+        internal void Init(FigureCards cards, FigureCards.Thing cardThing, int cardLayer, MeshRenderer renderer)
         {
             owner = cards;
-            kind = cardKind;
+            thing = cardThing;
             layer = cardLayer;
             meshRenderer = renderer;
         }
@@ -236,7 +267,7 @@ namespace DreamForge.World
             if (this == null || owner == null) return;
             var parent = transform.parent;
             Vector3 eye = parent != null ? parent.InverseTransformPoint(cam.transform.position) : cam.transform.position;
-            var p = owner.PictureOf(this, kind, eye);
+            var p = owner.PictureOf(thing, cam, eye);
             int entry = layer == FigureCards.Picture ? p.Image : layer == FigureCards.Upper ? p.UpperImage : p.HaloImage;
             Entry = owner.Drawn(entry) ? entry : -1;
             if (Entry < 0)
@@ -256,7 +287,9 @@ namespace DreamForge.World
             if (faced) transform.rotation = r;
             Vector3 f = cam.transform.forward;
             f.y = 0;
-            transform.position = faced ? at - f.normalized * owner.TowardsCamera : at;
+            // the layers in the original's order: the upper layer, then the picture, then the glow over them
+            float order = layer == FigureCards.Upper ? 0 : layer == FigureCards.Picture ? 1 : 2;
+            transform.position = faced ? at - f.normalized * (owner.TowardsCamera + order * FigureCards.LayerStep * owner.CellSize) : at;
         }
     }
 }

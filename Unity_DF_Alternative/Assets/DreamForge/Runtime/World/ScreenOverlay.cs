@@ -33,6 +33,8 @@ namespace DreamForge.World
             }
         }
         ScreenLayers layers;
+        /// <summary>The game's clock in ticks (SimulationHost sets it every frame it pumps): the defeat's wipe plays on it.</summary>
+        public double Clock { get; set; }
         /// <summary>The palette set they are drawn in (the state's current one).</summary>
         public int PaletteSet { get; set; }
 
@@ -54,7 +56,7 @@ namespace DreamForge.World
         byte[] viewRaw, wipeFrom, wipeTo, wipeMix;
         ushort[] wipePass;
         int wipesSeen, wipePasses;
-        float wipeTime;
+        double wipeStart;
         bool wiping;
 
         void Awake()
@@ -111,7 +113,7 @@ namespace DreamForge.World
                 wipeMix = wipeMix != null && wipeMix.Length == raw.Length ? wipeMix : new byte[raw.Length];
                 wipePass = (ushort[])Layers.WipePass.Clone();
                 wipePasses = Layers.WipePasses;
-                wipeTime = 0;
+                wipeStart = Clock;
             }
             viewRaw = raw;
             view = Load(view, Layers.View.Width, Layers.View.Height, wiping ? wipeFrom : raw);
@@ -119,14 +121,13 @@ namespace DreamForge.World
 
         /// <summary>
         /// One frame of the defeat's wipe: each strip (a screen row) shows the picture after the wipe from the left edge
-        /// to the steps whose pass has come, over <see cref="ScreenLayers.WipeTicks"/> of the game's ticks.
+        /// to the steps whose pass has come, over <see cref="ScreenLayers.WipeTicks"/> of the game's ticks (<see cref="Clock"/>:
+        /// it stands while the game stands).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the original's wipe copies its strips at the machine's pace; here the kept passes play over the 18 ticks the picture behind it stands")]
         void StepWipe()
         {
-            const double TicksPerSecond = 1193182.0 / 65536;
-            wipeTime += Time.unscaledDeltaTime;
-            double t = wipeTime * TicksPerSecond / ScreenLayers.WipeTicks;
+            double t = (Clock - wipeStart) / ScreenLayers.WipeTicks;
             int width = Layers.View.Width, height = Layers.View.Height;
             if (t >= 1)
             {

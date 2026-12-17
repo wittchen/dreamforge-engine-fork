@@ -45,14 +45,14 @@ namespace DreamForge.Simulation
         /// standing <see cref="DefeatStepTicks"/> ticks, the music at the first; after step
         /// <see cref="CombatTables.DefeatWipeStep"/> the next picture comes at once with a sound and the wipe. Then it
         /// waits for the buttons to be released and pressed, posts <see cref="GameEventKind.Defeat"/> and never returns:
-        /// the presentation is to start the game again (not built yet).
+        /// the presentation starts the game again (SimulationHost loads the game's scene anew).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "game_over_sequence")]
         [NotOriginal(NotOriginalKind.Placeholder, "the party panels drawn twice, the sound queue flushed and the pages shown (hud_draw_party_panels, snd_sfx_flush_queue, gfx_page_show_back) " +
                                                   "and the pointer hidden over the wipe (cursor_hide, cursor_show) are the presentation's")]
         [NotOriginal(NotOriginalKind.Placeholder, "the picture behind the wipe stands one step long (18 ticks): the original's wipe takes no clock ticks, only the machine's time, " +
                                                   "and the step after it follows at once")]
-        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) becomes the Defeat event and a sequence that stands for good: the presentation is to start the game again from its start save (not built yet), " +
+        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) becomes the Defeat event and a sequence that stands for good: the presentation starts the game again from its start save, " +
                                                "where the original's starter cleared the party and started the program again; a wipe step that is the game's last step shows no next picture (the original's table always has one)")]
         [NotOriginal(NotOriginalKind.Addition, "the last frame of the world and the picture before the wipe stand one frame of the game's main loop (GameState.FrameTicks), " +
                                                "so the presentation shows them; the original went on as fast as the machine drew")]

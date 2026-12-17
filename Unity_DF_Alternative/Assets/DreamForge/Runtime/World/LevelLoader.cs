@@ -135,7 +135,8 @@ namespace DreamForge.World
         /// Writes the ORIGINAL RES3 sprite pictures the current level draws (items, objects, NPCs; every view of
         /// a multi-view sprite) as PNGs with transparency to "HD folder\originals\RES3\&lt;entry&gt;.png", with a list
         /// (level NN sprites.txt) saying which thing and view each is. Upscaled files go in "HD folder\RES3\".
-        /// Returns the list's path.
+        /// Returns the list's path. With the simulation the figures and missiles are not listed: their cards
+        /// (FigureCards) show whatever picture the game gives at the moment.
         /// </summary>
         [ContextMenu("Export this level's sprites for HD")]
         public string ExportLevelSprites()
@@ -440,14 +441,13 @@ namespace DreamForge.World
         /// <summary>The world runs on the simulation: the level, the party and what lies about come from its state.</summary>
         bool Simulated => host != null && host.State != null;
         // With the simulation: the fixtures and floor items of the state's level, as sprites (FillFromState); the
-        // figures and missiles are cards that follow the state (FigureCards), simNpcs stays empty.
+        // figures and missiles are cards that follow the state (FigureCards), so no NPC is built as a sprite.
         readonly FigureCards figures = new FigureCards();
         readonly List<WorldItem> simItems = new List<WorldItem>();
         readonly List<WorldObject> simObjects = new List<WorldObject>();
-        readonly List<WorldNpc> simNpcs = new List<WorldNpc>();
         IReadOnlyList<WorldItem> Items => Simulated ? simItems : play.Items;
         IReadOnlyList<WorldObject> Objects => Simulated ? simObjects : play.Objects;
-        IReadOnlyList<WorldNpc> Npcs => Simulated ? simNpcs : play.Npcs;
+        IReadOnlyList<WorldNpc> Npcs => Simulated ? Array.Empty<WorldNpc>() : play.Npcs;
         public FirstPersonController Player => player;
         /// <summary>The level now loaded (exits change it; the serialized start level stays as it is).</summary>
         public int CurrentLevel => currentLevel;
@@ -632,7 +632,6 @@ namespace DreamForge.World
             Vector2 At(PlacedObject o) => new Vector2(o.Col / 65536f, o.Row / 65536f);
             simItems.Clear();
             simObjects.Clear();
-            simNpcs.Clear();
             for (int i = 0; i < here.FloorItems.Count; i++)
                 simItems.Add(new WorldItem { Type = here.FloorItems[i].Type, Position = At(here.FloorItems[i]), Index = i });
             for (int i = 0; i < here.Fixtures.Count; i++)
@@ -1052,14 +1051,12 @@ namespace DreamForge.World
             if (animatedSprites.Count == 0) return;
             if (Simulated && host.State != null)
             {
-                // With the simulation its world step counts the frames (world_step); the sprites show the state's.
-                var here = host.State.Here;
+                // With the simulation its world step counts the frames (world_step); the fixtures show the state's (the
+                // figures are FigureCards).
+                var fixtures = host.State.Here.Fixtures;
                 foreach (var sv in animatedSprites)
-                {
-                    if (sv == null) continue;
-                    var list = sv.StateKind == WorldClicks.SightFigure ? here.Monsters : sv.StateKind == WorldClicks.SightFixture ? here.Fixtures : null;
-                    if (list != null && sv.StateIndex >= 0 && sv.StateIndex < list.Count) sv.ShowFrame(list[sv.StateIndex].Frame);
-                }
+                    if (sv != null && sv.StateKind == WorldClicks.SightFixture && sv.StateIndex >= 0 && sv.StateIndex < fixtures.Count)
+                        sv.ShowFrame(fixtures[sv.StateIndex].Frame);
                 return;
             }
             worldStepClock += Time.deltaTime;
@@ -1368,7 +1365,7 @@ namespace DreamForge.World
         void BuildSpritesOriginal(List<string> missing)
         {
             var sl = Sprites;
-            int items = 0, objects = 0, npcs = 0, noBody = 0, notDrawn = 0;
+            int items = 0, objects = 0, npcs = 0, noBody = 0;
             if (itemTypes != null)
                 foreach (var it in Items)
                 {
@@ -1422,7 +1419,6 @@ namespace DreamForge.World
                 {
                     var type = npcTypes[n.Type];
                     if (type == null) { missing.Add($"npc {n.Type}"); continue; }
-                    if (Array.IndexOf(sl.NpcTypesNotDrawn, n.Type) >= 0) { notDrawn++; continue; }
                     if (type.Views == 0 || type.Radius == 0) { noBody++; continue; }   // as for M: script characters
                     bool animated = sl.Animate && SpriteFrames.Classify(type) == IdleKind.Animated;
                     int frames = !animated ? 1 : type.Sequence != null ? Math.Min(type.Frames, type.Sequence.Length) : type.Frames;
@@ -1438,7 +1434,7 @@ namespace DreamForge.World
                     npcs++;
                 }
             SpritesMissing = missing.Count;
-            SpriteStats = $"sprites: {items} items, {objects} objects, {npcs} NPCs ({noBody} with no body, {notDrawn} not drawn); " +
+            SpriteStats = $"sprites: {items} items, {objects} objects, {npcs} NPCs ({noBody} with no body); " +
                           $"animated {animatedSprites.Count}; missing shapes {missing.Count}; blockers {blockersParent.transform.childCount}";
             if (missing.Count > 0)
                 Debug.LogWarning($"[WALK] level {currentLevel}: no drawable shape for {string.Join(", ", missing.Distinct())}");
