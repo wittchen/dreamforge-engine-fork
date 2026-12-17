@@ -235,9 +235,9 @@ namespace DreamForge.Tests.World
             m.State = state;
             m.Frame = frame;
             g.Here.Monsters.Add(m);
-            WorldStep.Step(g);
+            Run(WorldStep.Step(g));
             Assert.That((m.State, m.Frame, (int)m.Timer, m.Flags & 0x08), Is.EqualTo((newState, newFrame, timer, 0)));
-            WorldStep.Step(g);
+            Run(WorldStep.Step(g));
             Assert.That((int)m.Timer, Is.EqualTo(timer - 1), "a running wait counts down");
         }
 
@@ -250,7 +250,7 @@ namespace DreamForge.Tests.World
             var turning = Fixture(Fx(5, 0), Fx(5, 0), 2, 3);
             var door = Fixture(Fx(6, 0), Fx(6, 0), 0x54, 1);
             g.Here.Fixtures.AddRange(new[] { turning, door });
-            WorldStep.Step(g);
+            Run(WorldStep.Step(g));
             Assert.That((turning.Frame, door.Frame), Is.EqualTo((0, 1)));
         }
 

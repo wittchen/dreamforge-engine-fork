@@ -4,8 +4,10 @@
 // revenloft-re's main1 driver: accel 10 + k, decel 3 + k per axis k, velocity 3 = 2 and velocity 0 = -5 (odd loops) or
 // 4, the key present on the first frame only.
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Games;
 using DreamForge.Simulation;
+using DreamForge.Tests.World;
 using NUnit.Framework;
 
 namespace DreamForge.Tests.State
@@ -175,6 +177,54 @@ namespace DreamForge.Tests.State
                 foreach (var v in g.Motion.Velocity) sum = sum * 31 + v;
             }
             return $"{sum}:{g.Clock.Ticks}:{g.Clock.GameClock}:{g.Facing}:{g.Input.HeldCount}:{g.Random.Next()}";
+        }
+
+        // ---- world step and draw list (world_step_and_render) ------------------------------------------------------------
+
+        /// <summary>
+        /// A frame steps the world, from the main loop and from the story hook the game's sequences call: a figure whose
+        /// wait has run out in state 1 attacks and turns to state 2 (world_step).
+        /// </summary>
+        [TestCase(true, Description = "the main loop's frame")]
+        [TestCase(false, Description = "IStoryHooks.WorldStepAndRender")]
+        public void AFrameStepsTheWorld(bool mainLoop)
+        {
+            var g = TestWorld.New();
+            var m = g.Here.Monsters[0];
+            m.State = 1;
+            if (mainLoop) Assert.That(new SequenceRunner(StrahdMainLoop.Loop(g), g).Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame));
+            else TestWorld.Run(g.Story.WorldStepAndRender());
+            Assert.That(m.State, Is.EqualTo(2));
+        }
+
+        /// <summary>
+        /// A frame builds the draw list once, after the world step: a hit two-layer figure in sight takes one coin from the
+        /// game's generator per build (view_collect_monsters), so after the first frame the generator is one number further
+        /// than in the same frame without the draw list's tables, which builds nothing.
+        /// </summary>
+        [Test]
+        public void AFrameBuildsTheDrawListOnce()
+        {
+            GameState FirstFrame(bool tables)
+            {
+                var g = TestWorld.New();
+                g.MonsterTypes[1].Views = 8;
+                g.MonsterTypes[1].Frames = 4;
+                g.Facing = 0;     // along the rows: the cell ahead of the party's (9, 1) is (10, 1)
+                var hit = TestWorld.Figure(TestWorld.Fx(10, 0x8000), TestWorld.Fx(1, 0x8000), 1);
+                hit.Cell = 10 * TestWorld.W + 1;
+                hit.State = 3;
+                hit.Timer = 100;
+                g.Here.Monsters.Add(hit);
+                if (tables) g.DrawTables = new DrawTables { TwoLayerFigure = 1 };
+                Assert.That(new SequenceRunner(StrahdMainLoop.Loop(g), g).Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame));
+                Assert.That(hit.State, Is.EqualTo(3), "the figure is still hit");
+                return g;
+            }
+            GameState built = FirstFrame(true), none = FirstFrame(false);
+            Assert.That((built.DrawList.Count, none.DrawList.Count), Is.EqualTo((1, 0)), "the figure in sight is listed");
+            none.Random.Next();     // the one coin
+            Assert.That(Enumerable.Range(0, 4).Select(_ => built.Random.Next()), Is.EqualTo(Enumerable.Range(0, 4).Select(_ => none.Random.Next())));
         }
 
         /// <summary>

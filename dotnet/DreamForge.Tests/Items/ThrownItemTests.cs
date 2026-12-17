@@ -33,7 +33,7 @@ namespace DreamForge.Tests.Items
         /// <summary>World steps until nothing flies (at most 100).</summary>
         static void Fly(GameState g)
         {
-            for (int k = 0; k < 100 && g.Here.FloorItems.Any(i => i.Flying); k++) WorldStep.Step(g);
+            for (int k = 0; k < 100 && g.Here.FloorItems.Any(i => i.Flying); k++) TestWorld.Run(WorldStep.Step(g));
         }
 
         /// <summary>Where an item thrown along the facing is after <paramref name="steps"/> steps (row, column).</summary>

@@ -2,6 +2,7 @@
 // One game frame of the world (revenloft-re src/game/monster/monster.c world_step): the figures' timers and action
 // states, the frames of standing figures and of the fixtures, the thrown items in flight. What the figures do (attack,
 // walk, flutter) and the missiles come with the ports of combat and the figures' movement.
+using System.Collections.Generic;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -17,6 +18,7 @@ namespace DreamForge.Simulation
         /// fleeing and acts as 0: a figure that walks or flutters moves, any other steps through its type's frames; then
         /// the type's wait. A slow figure waits three times as long. Every fixture but the secret door steps through its
         /// type's frames. Every floor item in flight moves a step (<see cref="ThrownItems.Step"/>); one that is done leaves the list.
+        /// A sequence: the figures' attacks it is to start draw frames and wait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
         [NotOriginal(NotOriginalKind.Placeholder, "the attack (combat_monster_attack), walking (mon_move), fluttering (mon_move_ambient) and missiles " +
@@ -27,10 +29,10 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E7", "found in the fork's port, not in revenloft-re's list: a flight that ended removed the record at the item's index, also when " +
                               "a drop into the full list had moved the records, so another record went and the item stayed",
                      "the item's own record leaves the list wherever it now is", "src/game/monster/monster.c:451-455")]
-        public static void Step(GameState g)
+        public static IEnumerable<Request> Step(GameState g)
         {
             var here = g.Here;
-            if (here == null) return;
+            if (here == null) yield break;
             if (g.WorldActive != 0)
             {
                 foreach (var m in here.Monsters)

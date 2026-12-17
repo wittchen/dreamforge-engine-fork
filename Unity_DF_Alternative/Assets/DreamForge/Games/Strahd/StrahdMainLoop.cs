@@ -118,7 +118,7 @@ namespace DreamForge.Games
                 Mouse.TakeTurn(g);
                 if (g.Here != null) yield return Request.Call(PartyMotion.MotionUpdate(g));   // without a level the party stands
                 g.Here?.Doors.Step();
-                WorldStepAndRender(g);
+                yield return Request.Call(WorldStepAndRender(g));
                 // gfx_page_show and the page flip: the presentation shows the frame the runner hands it
                 DrawPartyPanels(g);
                 FlushSounds(g);
@@ -300,11 +300,15 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
         static void ExpireSpellPanels(GameState g) { }
 
+        /// <summary>
+        /// One frame of the world: the view cast and its cells marked in view, the world step, the frame's draw list
+        /// (<see cref="GameState.DrawList"/>, built exactly once, as building draws random numbers), then the scene frame.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/frame.c", "world_step_and_render")]
         [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; " +
-                                                  "the scene frame is captured where the original draws")]
-        [NotOriginal(NotOriginalKind.Addition, "without a level or view tables the cast is skipped; the original always has both")]
-        internal static void WorldStepAndRender(GameState g)
+                                                  "view_draw_sprites builds the draw list without drawing; the scene frame is captured where the original draws")]
+        [NotOriginal(NotOriginalKind.Addition, "without a level or view tables the cast is skipped, and without the draw list's tables too the list is not built; the original always has all three")]
+        internal static IEnumerable<Request> WorldStepAndRender(GameState g)
         {
             if (g.Here != null && g.View != null)
             {
@@ -312,7 +316,8 @@ namespace DreamForge.Games
                 SeedAfterSky(g);
                 RayCast.ApplyViewCells(g);
             }
-            WorldStep.Step(g);
+            yield return Request.Call(WorldStep.Step(g));
+            if (g.Here != null && g.View != null && g.DrawTables != null) g.DrawList.Build(DrawScene.Of(g, g.DrawTables));
             g.Scene.Capture(g);
         }
 

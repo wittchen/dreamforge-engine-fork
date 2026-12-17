@@ -281,7 +281,7 @@ namespace DreamForge.Games
             foreach (var m in g.Here.Monsters)
                 if (m.Type == 8) m.Absent = false;
             g.FiguresChanged++;
-            StrahdMainLoop.WorldStepAndRender(g);
+            yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
         }
 
         /// <summary>

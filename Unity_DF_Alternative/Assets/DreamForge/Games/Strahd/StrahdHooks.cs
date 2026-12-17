@@ -157,8 +157,7 @@ namespace DreamForge.Games
 
         public IEnumerable<Request> WorldStepAndRender()
         {
-            StrahdMainLoop.WorldStepAndRender(g);
-            yield break;
+            yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
         }
 
         // Combat sequences: StrahdCombat.

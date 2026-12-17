@@ -144,6 +144,10 @@ namespace DreamForge.Simulation
         public ObjectType[] MissileTypes = Array.Empty<ObjectType>();
         /// <summary>The combat rules' tables and texts (g_combat_tables); the game fills them.</summary>
         public CombatTables Combat = new CombatTables();
+        /// <summary>The draw list's tables the state doesn't hold (sprite bases, object, item and missile types, the game's figure numbers); null: no draw list is built.</summary>
+        public DrawTables DrawTables;
+        /// <summary>The sprites of the last frame's view (view_draw_sprites), built once per frame after the world step; the combat rules read it.</summary>
+        public readonly DrawList DrawList = new DrawList();
         /// <summary>Count the changes the presentation redraws: walls (switch positions, wall types), and figures, fixtures and floor items.</summary>
         public int WallsChanged, FiguresChanged;
 

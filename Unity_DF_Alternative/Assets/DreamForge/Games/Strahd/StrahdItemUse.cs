@@ -95,7 +95,7 @@ namespace DreamForge.Games
                     if (StrahdItems.RelicsComplete(g))
                     {
                         g.WorldActive = 0;   // story_end_game, in line in the original
-                        StrahdMainLoop.WorldStepAndRender(g);
+                        yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                         yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
                         StrahdMainLoop.GameExit(g);
                     }

@@ -62,7 +62,7 @@ namespace DreamForge.Games
                 case Hurt:
                     g.PartyX = g.Motion.PreviousX;
                     g.PartyY = g.Motion.PreviousY;
-                    StrahdMainLoop.WorldStepAndRender(g);
+                    yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                     yield return Request.Frame(0);
                     for (int i = 0; i < 4; i++)
                     {
@@ -70,10 +70,10 @@ namespace DreamForge.Games
                         Damage(g, i, Dice.Roll(g.Random, 1, 2, 0, 0));
                     }
                     g.ViewOverlay = 0;
-                    StrahdMainLoop.WorldStepAndRender(g);
+                    yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                     yield return Request.Frame(0);
                     g.Facing = (g.Facing + 180) % 360;
-                    StrahdMainLoop.WorldStepAndRender(g);
+                    yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                     yield return Request.Frame(0);
                     g.ViewOverlay = -1;
                     g.PendingStoryEvent = 0x2e;
@@ -100,7 +100,7 @@ namespace DreamForge.Games
             for (i = 0; i < FlightPictures; i++)
             {
                 g.ViewOverlay = i;
-                if (i < 0xb || i > 0x44) StrahdMainLoop.WorldStepAndRender(g);
+                if (i < 0xb || i > 0x44) yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                 else g.Scene.Capture(g);
                 yield return Request.Frame(6);
                 if (Keyboard.Peek(g) == EscapeKey) break;

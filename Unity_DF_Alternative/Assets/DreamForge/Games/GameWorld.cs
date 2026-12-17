@@ -28,6 +28,8 @@ namespace DreamForge.Games
         public int MissileShapeEntry = -1;
         /// <summary>The combat rules' tables and texts of the program; null: none.</summary>
         public CombatTables Combat;
+        /// <summary>Sets the game's own numbers in the draw list's tables (the figures with frames of their own, the flickering missiles, the glow); null: none.</summary>
+        public Func<DrawTables, DrawTables> DrawNumbers;
         /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
         public int HudEntry, PortraitEntry, ViewPictureEntry;
         /// <summary>The item rules' tables of the program (container types, charges, the rules' lists); null: none.</summary>
@@ -41,7 +43,7 @@ namespace DreamForge.Games
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
         /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
-        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the game's story rules and what the screens draw from
+        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the draw list's tables, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
@@ -78,6 +80,7 @@ namespace DreamForge.Games
             g.MissileShapeBase = Decals.TextureBase(init, w.MissileShapeEntry);
             g.MissileTypes = types.MissileTypes;
             g.Combat = w.Combat ?? new CombatTables();
+            g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
             g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
             g.View = ViewTables.Parse(read("SINTAB"));
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();

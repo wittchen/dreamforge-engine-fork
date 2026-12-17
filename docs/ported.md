@@ -667,8 +667,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdMainLoop.QuitRequested` | Placeholder | sys_poll_quit in clock_wait_ticks: the quit prompt is not ported; Alt+Q ends the loop |
 | `DreamForge.Games.StrahdMainLoop.RunTimedTriggers` | Addition | without a current level no script runs; the original always has one |
 | `DreamForge.Games.StrahdMainLoop.UpdateAmbient` | Placeholder | snd_update_ambient: not ported |
-| `DreamForge.Games.StrahdMainLoop.WorldStepAndRender` | Placeholder | wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; the scene frame is captured where the original draws |
-| `DreamForge.Games.StrahdMainLoop.WorldStepAndRender` | Addition | without a level or view tables the cast is skipped; the original always has both |
+| `DreamForge.Games.StrahdMainLoop.WorldStepAndRender` | Placeholder | wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; view_draw_sprites builds the draw list without drawing; the scene frame is captured where the original draws |
+| `DreamForge.Games.StrahdMainLoop.WorldStepAndRender` | Addition | without a level or view tables the cast is skipped, and without the draw list's tables too the list is not built; the original always has all three |
 | `DreamForge.Games.StrahdMirrors.FlyToGate` | Placeholder | the view overlay mode 2 (view_redraw_screen draws view picture 0x14 and the view frame) comes with the screen redraw |
 | `DreamForge.Games.StrahdMirrors.Kind` | Addition | a level without texture tables has no mirrors; every Strahd level has them |
 | `DreamForge.Games.StrahdMirrors.Touch` | Placeholder | the damage comes with combat (StrahdParty.Damage); the flash picture is the scene's overlay, drawn with the screens |

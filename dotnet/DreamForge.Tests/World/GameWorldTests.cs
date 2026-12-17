@@ -29,6 +29,7 @@ namespace DreamForge.Tests.World
             Assert.That(g.WorldSoundBase, Is.Positive);
             Assert.That(g.PaletteSetByLevel.Length, Is.EqualTo(levels.Count));
             Assert.That(g.Story, Is.Not.Null);
+            Assert.That(g.DrawTables?.TwoLayerFigure, Is.EqualTo(StrahdDrawList.SetNumbers(new DrawTables()).TwoLayerFigure), "the draw list's tables with the game's numbers");
 
             var runner = new SequenceRunner(Strahd.World.Loop(g), g);
             uint ticks = g.Clock.Ticks;
