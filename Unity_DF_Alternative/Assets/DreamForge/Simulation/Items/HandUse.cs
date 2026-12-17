@@ -281,6 +281,9 @@ namespace DreamForge.Simulation
         /// (<see cref="ThrownItems.Throw"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_fire_sling")]
+        [OriginalBug("DF-E15", "found in the fork's port, not in revenloft-re's list: the target's column is read unsigned (draw_entry col), so for a figure whose middle lies left of the window " +
+                               "thrown_item_throw's angle ends far below 0 (its one +360 does not lift it) and the stone flies in a direction outside 0 to 7",
+                     "the column is read signed, as the hand button's target (DF-E11): the stone flies to the left of the facing (the lead, 17.12.2026)", "src/game/items/use.c:546")]
         public static IEnumerable<Request> FireSling(GameState g, int member, int slingItem, int slot, Func<int, bool> aimsAt)
         {
             int source = -1, ammo = -1, ammoIdentified = 0, type = -1;
@@ -339,8 +342,9 @@ namespace DreamForge.Simulation
         }
 
         // item_fire_sling's search: the draw list's entries from the front (the last drawn) back, the first figure whose type
-        // aimsAt takes; -1 for none. Every entry has its rank here (DrawList.Rank, B631), so the original's read of entry
-        // `count` for a rank without entry does not arise.
+        // aimsAt takes; -1 for none. The ranks stop where DrawList.Rank stops them (B631): a rank without a drawn entry is
+        // skipped, so the original's read of entry `count` does not arise, and an entry not drawn (its order from an
+        // earlier build) is never taken.
         static int SlingTarget(GameState g, Func<int, bool> aimsAt)
         {
             var list = g.DrawList;
@@ -349,13 +353,16 @@ namespace DreamForge.Simulation
             {
                 int k;
                 for (k = 0; k < list.Count; k++)
-                    if (list[k].Order == order) break;
-                if (k == list.Count) continue;
+                    if (list[k].Order == order && IsDrawn(list, list[k])) break;
+                if (k == list.Count) continue;   // B631: no drawn entry of this rank
                 var e = list[k];
                 if (e.Kind == SpriteKind.Monster && e.Index < monsters.Count && aimsAt != null && aimsAt(monsters[e.Index].Type)) return k;
             }
             return -1;
         }
+
+        // An entry the last draw pass ranked: the list gives a scale only for those (DrawList.ScaleOf; one entry per figure, fixture, item or missile).
+        static bool IsDrawn(DrawList list, DrawEntry e) => list.ScaleOf(e.Kind, e.Index) >= 0;
 
         /// <summary>
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (<paramref name="target"/>: the

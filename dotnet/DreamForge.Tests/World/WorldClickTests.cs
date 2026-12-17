@@ -557,6 +557,31 @@ namespace DreamForge.Tests.World
             if (attacks) Assert.That(figure.Hp, Is.InRange(47, 48), "1d2 + 1");
         }
 
+        /// <summary>
+        /// The same click in reach while the active hand is busy: member_hand_usable says no for a hand with a busy time
+        /// (use.c:279-280), so interact_click_sprites calls no item_use_hand, makes the next hand active and takes the
+        /// click (interact.c:906-909). So no strike, the party does not walk, member 0's second hand is active and the
+        /// clock stack is as before (item_use_hand's push, and B520's missing pop, are not reached).
+        /// </summary>
+        [Test]
+        public void AClickOnAHostileFigureWithTheActiveHandBusyStrikesNothing()
+        {
+            var g = World();
+            g.ItemTypes = DreamForge.Tests.Items.ItemWorld.Types();
+            g.SetItemTables(StrahdItems.Tables);
+            g.Combat = StrahdCombat.Tables;
+            for (int m = 0; m < GameState.PartySize; m++) { g.Party[m] = DreamForge.Tests.Items.ItemWorld.Member(ItemRules.ClassFighter); g.Party[m].Thac0 = 15; }
+            g.Party[0].HandCooldown[0] = g.Clock.GameClock + 100;
+            var figure = DreamForge.Tests.Items.HandUseTests.Target(g, 9);
+            DreamForge.Tests.Items.HandUseTests.InView(g, (figure, 0x80, 0x1c8));
+            int running = g.Clock.Running;
+            g.Input.SightKind = WorldClicks.SightFigure;
+            g.Input.SightIndex = 4;
+            Mouse.ClickPush(g, ViewRow, ViewCol, 1);
+            TestWorld.Run(WorldClicks.Dispatch(g));
+            Assert.That((figure.Hp, g.ActiveHand, Walked(g), g.Clock.Depth, g.Clock.Running), Is.EqualTo((50, 1, false, 0, running)));
+        }
+
         /// <summary>interact_toggle_step_mode: switching step mode on centres the hostile figures on their cells (mon_snap_to_grid), facing rounded to 90 degrees.</summary>
         [Test]
         public void SteppingModeOnCentresTheFigures()

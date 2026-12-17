@@ -78,8 +78,8 @@ namespace DreamForge.Simulation
         /// <summary>The world steps (g_world_active); the timed scripts' phase and mark (g_timed_script_phase, _mark).</summary>
         public int WorldActive = 1, TimedScriptPhase, TimedScriptMark;
         /// <summary>
-        /// The ticks a frame of the game's main loop waits (Strahd: clock_wait_ticks(2, 0), StrahdMainLoop.FrameTicks); the
-        /// game's world rules set it (WorldRules.FrameTicks). The sequences that show a frame of the world between the loop's frames (gfx_present_page
+        /// The ticks a frame of the game's main loop waits (clock_wait_ticks of its loop); the game's world rules set it
+        /// (WorldRules.FrameTicks). The sequences that show a frame of the world between the loop's frames (gfx_present_page
         /// without a wait) wait as long, so the presentation shows it; 0 without a game: such a frame goes on at once.
         /// </summary>
         public int FrameTicks;

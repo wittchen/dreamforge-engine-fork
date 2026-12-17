@@ -353,7 +353,7 @@ namespace DreamForge.Simulation
             int at = g.Missiles.IndexOf(m);
             // Not reached as long as the world steps nested in a hit run with the world stopped (a launch's frame, a figure
             // rising again) or never come back (the defeat). One with the world running could come only from the game's
-            // death scripts (a trigger script's story operation that draws a world step, as Strahd's return does); should a
+            // death scripts (a trigger script's story operation that draws a world step, as a game's story operation may); should a
             // level's scripts do that, the record after this one must be remembered before the step, since the list has
             // moved on and i would skip one.
             if (at < 0) return i;

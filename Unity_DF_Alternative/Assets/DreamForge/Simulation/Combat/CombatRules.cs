@@ -473,7 +473,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_break_invisibility")]
         [OriginalBug("B1103", "with no attacker (-1) it tested and wrote the record before the party's first member",
                      "-1 is nobody: only the party's Invisibility breaks", "src/game/combat/combat.c:557-567")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void BreakInvisibility(GameState g, int member)
         {
             for (int k = 0; k < GameState.PartySize; k++) g.Party[k].Effects &= ~EffectInvisible;
@@ -505,7 +505,7 @@ namespace DreamForge.Simulation
         /// member dies (hit points 0, dead, disease, poison and paralysis cleared): true.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/damage.c", "combat_member_absorb_damage")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the member's portrait marked for redraw (pnl->portrait_dirty) comes with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the member's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static bool MemberAbsorbDamage(GameState g, int member, int damage, int now)
         {
             var c = Member(g, member);

@@ -27,7 +27,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music " +
-                                                  "and the portraits' redraw come with their ports; " +
+                                                  "comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
                                                   "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
                                                   "(hit dice from the game's generator), not read from the save's work file")]
         // B153 (the fixture count of a work file) does not arise while no work files are read

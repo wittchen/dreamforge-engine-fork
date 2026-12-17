@@ -41,6 +41,8 @@ namespace DreamForge.Games
                                                   "the wands and the staff (spell_pick_direction, spell_pick_monster, missile_launch, " +
                                                   "item_staff_hold), the fan of rays (spell_ray_fan) and keoghtom's ointment (spell_apply_cure)")]
         [NotOriginal(NotOriginalKind.Placeholder, "the map after detect enemies (automap_screen) comes with the map screen; the sound queue's flush before the ending film is the presentation's")]
+        [NotOriginal(NotOriginalKind.Addition, "the ending's last frame of the world before the film stands one frame of the main loop (StrahdMainLoop.FrameTicks), " +
+                                               "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Use(GameState g, int member, int hand, int target, Out<int> handled)
         {
             handled.Value = 1;
@@ -104,6 +106,7 @@ namespace DreamForge.Games
                     {
                         g.WorldActive = 0;   // story_end_game, in line in the original
                         yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                        yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                         yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
                         StrahdMainLoop.GameExit(g);
                     }

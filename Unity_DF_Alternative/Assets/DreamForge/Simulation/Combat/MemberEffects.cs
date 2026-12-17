@@ -62,7 +62,7 @@ namespace DreamForge.Simulation
         /// every timed effect whose end has passed ends (<see cref="EffectExpire"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "party_expire_effects")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records")]
         public static void ExpireEffects(GameState g)
         {
@@ -111,7 +111,7 @@ namespace DreamForge.Simulation
         [OriginalBugKept("DF-E12", "Combat stage, 17.12.2026: the fork's find, kept as the original until Thomas decides - the bit is toggled, not cleared, and party_expire_effects " +
                                    "tests only the timer, so an effect whose bit was cleared early with its timer left running (Invisibility broken by any member's attack: party_break_invisibility clears the bit on all four and the timers run on) comes back for good when the timer runs out",
                          "src/game/spells/cast.c:63, :151")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the Stoneskin counter at +0x1f2 lowered by effect 6 comes with the spells (the member record has no field for it yet); the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the Stoneskin counter at +0x1f2 lowered by effect 6 comes with the spells (the member record has no field for it yet); the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void EffectExpire(GameState g, int member, int effect)
         {
             var c = g.Party[member];
@@ -188,7 +188,7 @@ namespace DreamForge.Simulation
         /// A member's death runs it on that member.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_dispel_magic")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redraw (pnl->portrait_dirty) come with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void DispelMagic(GameState g, int who)
         {
             int first = who == -1 ? 0 : who, end = who == -1 ? GameState.PartySize : who + 1;

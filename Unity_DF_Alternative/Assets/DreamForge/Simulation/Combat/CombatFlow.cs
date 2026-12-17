@@ -128,7 +128,7 @@ namespace DreamForge.Simulation
         /// ward striking back (2d6 to the figure, the ward spent), the attack sound, then the party-down check.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_monster_attack")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the target's portrait marked for redraw (pnl->portrait_dirty) comes with the portraits' own redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the target's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static IEnumerable<Request> MonsterAttack(GameState g, int index)
         {
             var monster = g.Here.Monsters[index];

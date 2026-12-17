@@ -243,8 +243,10 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the pointer, not the draw list's " +
                                                "click boxes; a hostile figure the original skips does not show one behind it")]
-        [OriginalBugKept("B101", "the lead, 17.12.2026, by the rule Provenance (inventory B.2: keep, mark): a hostile figure smaller than scale 0x39 shows no attack pointer, " +
-                                 "the same bound as ATTACK_MIN_SCALE of the click; only the pointer's picture", "src/game/monster/kinds.c:85-87")]
+        [OriginalBugKept("B101", "the lead, 17.12.2026, by the rule Provenance (inventory B.2: keep, mark). revenloft-re records as likely: the skip of hostile figures " +
+                                 "is a one-sided distance window, a lower bound of scale only ((distance - 0x7d00) >> 3 < 0x39, no upper bound), so every hostile figure " +
+                                 "smaller than scale 0x39 is passed over by the pointer. Kept: such a figure shows no attack pointer, the same one-sided bound as the " +
+                                 "click's ATTACK_MIN_SCALE (interact.c:905); only the pointer's picture", "src/game/monster/kinds.c:85-87")]
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (g.UiScreen != ScreenView || g.Story == null) return 0;

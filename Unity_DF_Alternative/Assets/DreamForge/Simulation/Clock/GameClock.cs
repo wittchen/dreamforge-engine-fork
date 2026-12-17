@@ -38,7 +38,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/clock/clock.c", "clock_advance_time")]
         [OriginalBug("B077", "`alive || not an elf` let dead members (and empty slots) heal with the ring of regeneration",
                      "only living members heal with the ring", "src/game/clock/clock.c:68")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the paladin's priest spell renewed at midnight and the portraits' redraw come with their ports")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the paladin's priest spell renewed at midnight comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped; the original always has its four records")]
         public static IEnumerable<Request> AdvanceTime(GameState g)
         {
