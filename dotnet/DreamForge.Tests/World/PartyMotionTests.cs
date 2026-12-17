@@ -406,7 +406,10 @@ namespace DreamForge.Tests.World
             // (end of the combat sequences' members)
 
             // (figures' and missiles' members)
-
+            public FigureRole FigureRole(int type) => DreamForge.Simulation.FigureRole.Plain;
+            public int FigureWakeSound(int type) => -1;
+            public bool MissileSpares(int member) => false;
+            public bool MissileWarded(int member, int missileType) => false;
             // (end of the figures' and missiles' members)
         }
 

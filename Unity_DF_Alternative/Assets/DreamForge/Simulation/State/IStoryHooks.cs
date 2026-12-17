@@ -164,6 +164,24 @@ namespace DreamForge.Simulation
         // Figures and missiles: the game's own figure types' behaviour and the items and types the missiles name
         // (revenloft-re src/game/monster/monster.c, src/game/combat/missile.c).
 
+        /// <summary>
+        /// How figure type <paramref name="type"/> thinks and walks where the original names the type (mon_think, mon_move,
+        /// mon_move_ambient): the game's stalker, gazer, walker, wall and perched flutterer; all others are plain.
+        /// </summary>
+        FigureRole FigureRole(int type);
+
+        /// <summary>The sound a fluttering figure of type <paramref name="type"/> makes as it wakes (mon_move_ambient, monster.c:199-200); -1 none.</summary>
+        int FigureWakeSound(int type);
+
+        /// <summary>Member <paramref name="member"/> is never hurt by a missile (missile_hit_party, missile.c:216: the game's spared companion).</summary>
+        bool MissileSpares(int member);
+
+        /// <summary>
+        /// Member <paramref name="member"/> is warded against missile type <paramref name="missileType"/> (missile_hit_party,
+        /// missile.c:221-231: a ring or an effect against fire, an item in hand against the other): a weaker die and +2 on the save.
+        /// </summary>
+        bool MissileWarded(int member, int missileType);
+
         // (end of the figures' and missiles' members)
     }
 }

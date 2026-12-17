@@ -35,6 +35,31 @@ namespace DreamForge.Simulation
 
         // The figures' and missiles' tables (the missiles' dice, sounds and immunities).
 
+        /// <summary>The dice of each missile type (g_missile_dice), by type.</summary>
+        public MissileDie[] MissileDice = Array.Empty<MissileDie>();
+        /// <summary>The launch sound of each missile type (missile_launch's sfx_by_type), from the combat sound base.</summary>
+        public int[] MissileSounds = Array.Empty<int>();
+        /// <summary>The impact sound of each missile type (missile_play_sound), from the combat sound base; -1 silent.</summary>
+        public int[] MissileImpactSounds = Array.Empty<int>();
+        /// <summary>The immunity bits that spare a figure from each missile type (missile_hit_monsters); 0 spares none.</summary>
+        public int[] MissileImmunities = Array.Empty<int>();
+        /// <summary>The missile type that stands where it was launched for a life of <see cref="TimedMissileLife"/> plus a random part below <see cref="TimedMissileSpread"/> frames, hitting only in frame 0; -1 none.</summary>
+        public int TimedMissile = -1, TimedMissileLife, TimedMissileSpread;
+        /// <summary>Missile types from this one on stand still and hit while their place is blocked; the types below fly.</summary>
+        public int FirstStandingMissile = int.MaxValue;
+        /// <summary>The multiplier of a missile's dice for a trap's or figure's missile (caster 4) and for nobody's (caster -1).</summary>
+        public int TrapMultiplier = 1, NobodyMultiplier = 1;
+        /// <summary>The area the stalker wanders in its mode 3 (mon_wander_next_target): rows from <see cref="WanderRow"/>, <see cref="WanderRows"/> of them; columns likewise.</summary>
+        public int WanderRow, WanderRows, WanderCol, WanderCols;
+        /// <summary>The cell where the walker's way along its row ends (mon_move, mon_think).</summary>
+        public int WalkerEndRow = -1, WalkerEndCol = -1;
+        /// <summary>The thrown item that bursts on a figure: its dice and, unless the figure has <see cref="BurstingImmunity"/>, <see cref="BurstingDamage"/> more; -1 none.</summary>
+        public int BurstingItem = -1, BurstingDamage, BurstingImmunity;
+        /// <summary>The thrown item that slays an undead figure; -1 none.</summary>
+        public int UndeadBaneItem = -1;
+        /// <summary>The thrown items that end their flight at the party without harm (missile_hit_party).</summary>
+        public int[] HarmlessMissileItems = Array.Empty<int>();
+
         // (end of the figures' and missiles' tables)
     }
 

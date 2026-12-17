@@ -166,6 +166,13 @@ namespace DreamForge.Games
         // (end of the combat sequences' members)
 
         // Figures and missiles: StrahdCombat.
+        public FigureRole FigureRole(int type) => StrahdCombat.Role(type);
+
+        public int FigureWakeSound(int type) => StrahdCombat.WakeSound(type);
+
+        public bool MissileSpares(int member) => StrahdCombat.Spared(g, member);
+
+        public bool MissileWarded(int member, int missileType) => StrahdCombat.MissileWarded(g, member, missileType);
 
         // (end of the figures' and missiles' members)
     }

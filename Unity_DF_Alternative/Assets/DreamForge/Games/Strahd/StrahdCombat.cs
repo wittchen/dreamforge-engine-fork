@@ -59,7 +59,23 @@ namespace DreamForge.Games
             // (end of the combat sequences' values)
 
             // The figures' and missiles' values.
-
+            // g_missile_dice (revenloft-re src/game/spells/cast_data.c:41): count, sides, add per die, times the caster's level.
+            MissileDice = new[]
+            {
+                new MissileDie(1, 6, 0, true), new MissileDie(1, 6, 0, true), new MissileDie(2, 4, 0, false), new MissileDie(1, 4, 1, true),
+                new MissileDie(4, 6, 0, false), new MissileDie(1, 4, 0, true), new MissileDie(1, 4, 0, true), new MissileDie(1, 4, 0, true),
+                new MissileDie(1, 2, 0, false),
+            },
+            MissileSounds = new[] { 27, 54, 43, 13, 29, 58, 56, 56, 27 },                       // missile.c:42
+            MissileImpactSounds = new[] { 0x1C, 0x37, -1, -1, 0x1E, -1, 0x39, -1, -1 },         // missile.c:255-260
+            MissileImmunities = new[] { 0x21, 3, 9, 9, 0x21, 1, 1, 0, 0 },                      // missile.c:141-148
+            TimedMissile = 8, TimedMissileLife = 0x14, TimedMissileSpread = 10,                  // missile.c:55, monster.c:476-483
+            FirstStandingMissile = 8,                                                            // monster.c:460
+            TrapMultiplier = 3, NobodyMultiplier = 5,                                            // missile.c:120, 197-198
+            WanderRow = 0x2D, WanderRows = 14, WanderCol = 0x42, WanderCols = 12,                // monster.c:98-101
+            WalkerEndRow = 7, WalkerEndCol = 0x18,                                               // monster.c:313, 363
+            BurstingItem = 0x5A, BurstingDamage = 0x14, BurstingImmunity = 3, UndeadBaneItem = 0x58,   // missile.c:158-168
+            HarmlessMissileItems = new[] { 0x57, 0x59 },                                         // missile.c:204
             // (end of the figures' and missiles' values)
         };
 
@@ -270,6 +286,47 @@ namespace DreamForge.Games
         // (end of the combat sequences' rules)
 
         // ------------------------------------------------------------------ the figures' and missiles' rules
+
+        /// <summary>The perched crow, the two flutterers that make a sound as they wake.</summary>
+        public const int PerchedType = 0x51, WakingBat = 0x4B, WakingRat = 0x4C;
+        const int BatWakeSound = 0x2E, RatWakeSound = 0x30;
+        /// <summary>The ring and the effect bit that ward against missile type 0 (fire), the item in hand against type 1.</summary>
+        const int FireWardRing = 0x44, FireResistEffect = 0x80000, ShockWardItem = 0x67;
+        const int FireMissile = 0, ShockMissile = 1;
+
+        /// <summary>
+        /// Strahd (type 8) stalks, type 0xf only gazes, the Assassin (type 9) walks his row, the Living Wall (0x21) never moves,
+        /// the crow (0x51) sits.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_think")]
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_move")]
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_move_ambient")]
+        public static FigureRole Role(int type)
+        {
+            switch (type)
+            {
+                case Strahd: return FigureRole.Stalker;
+                case GazeType: return FigureRole.Gazer;
+                case Assassin: return FigureRole.Walker;
+                case LivingWall: return FigureRole.Wall;
+                case PerchedType: return FigureRole.Perched;
+                default: return FigureRole.Plain;
+            }
+        }
+
+        /// <summary>The rat wakes with sound 0x30, the bat with 0x2e.</summary>
+        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_move_ambient")]
+        public static int WakeSound(int type) => type == WakingRat ? RatWakeSound : type == WakingBat ? BatWakeSound : -1;
+
+        /// <summary>Against fire (type 0) the ring 0x44 or the fire resistance effect wards, against type 1 item 0x67 in a hand.</summary>
+        [PortedFrom("revenloft-re", "src/game/combat/missile.c", "missile_hit_party")]
+        public static bool MissileWarded(GameState g, int member, int missileType)
+        {
+            var c = g.Party[member];
+            if (missileType == FireMissile) return GameClock.WearsRing(c, FireWardRing) || (c.Effects & FireResistEffect) != 0;
+            if (missileType == ShockMissile) return c.Items[PartyInventory.SlotHand0] == ShockWardItem || c.Items[PartyInventory.SlotHand1] == ShockWardItem;
+            return false;
+        }
 
         // (end of the figures' and missiles' rules)
     }
