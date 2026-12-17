@@ -129,35 +129,20 @@ namespace DreamForge.Simulation
                 ref var e = ref entries[count];
                 var type = s.MonsterTypeOf(m.Type);
                 if (!s.InView(m.Cell)) continue;
-                int image = type.ImageBase;
+                // the hit picture's coin, drawn where the original draws it: the two-layer figure's straight from the
+                // generator, the others' after seeding it with the figure's number, which is seeded from the ticks again after
+                int coin = 0;
                 if (m.Type == t.TwoLayerFigure)
                 {
-                    if (m.Top == 3) image += m.Frame + 0xc;
-                    else switch (m.State)
-                    {
-                        case 3: image += Coin(s.Random) + 0xa; break;
-                        case 1:
-                        case 2: image += m.Top * 2 + 4 + (m.State - 1); break;
-                        default: image += m.Frame; break;
-                    }
+                    if (m.Top != 3 && m.State == 3) coin = Coin(s.Random);
                 }
                 else if (m.State == 3)
                 {
-                    image += type.Frames * type.Views;
                     s.Random.Seed((uint)i);
-                    image += Coin(s.Random) * (type.AttackPictures + 1);
-                    image += type.AttackPictures;
-                    image += t.SpriteBase[(int)SpriteKind.Monster];
+                    coin = Coin(s.Random);
                     s.Random.Seed(s.Ticks());
                 }
-                else if (m.State != 0)
-                {
-                    image += type.Frames * type.Views;
-                    image += (type.AttackPictures + type.Flee) * (m.State - 1);
-                }
-                else if ((m.Flags & SequenceBit) != 0) image += (type.Sequence != null ? type.Sequence[m.Frame] : 0) * type.Views;
-                else if ((m.Flags & PlacedObject.AmbientBit) != 0 && m.Type == t.ModeRowFigure) image += type.Frames * m.Top + m.Frame;
-                else image += type.Views * m.Frame;
+                int image = FigureImage(t, type, m, coin);
                 int column = e.Column;
                 s.Project(m.Row, m.Col, ref column, out int size);
                 e.Column = column;
@@ -177,6 +162,45 @@ namespace DreamForge.Simulation
                 }
             }
             return count;
+        }
+
+        /// <summary>
+        /// The picture of figure <paramref name="m"/> before its view (view_collect_monsters): the two-layer figure by its
+        /// mode and state, a hit figure one of its two hit pictures by <paramref name="coin"/> (0 or 1, the first picture of
+        /// the kind added), an attacking one its state's attack pictures, a standing one its frame (through its sequence or,
+        /// for the mode-row figure in ambient mode, its mode's row).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters")]
+        public static int FigureImage(DrawTables t, MonsterType type, PlacedObject m, int coin)
+        {
+            int image = type.ImageBase;
+            if (m.Type == t.TwoLayerFigure)
+            {
+                if (m.Top == 3) image += m.Frame + 0xc;
+                else switch (m.State)
+                {
+                    case 3: image += coin + 0xa; break;
+                    case 1:
+                    case 2: image += m.Top * 2 + 4 + (m.State - 1); break;
+                    default: image += m.Frame; break;
+                }
+            }
+            else if (m.State == 3)
+            {
+                image += type.Frames * type.Views;
+                image += coin * (type.AttackPictures + 1);
+                image += type.AttackPictures;
+                image += t.SpriteBase[(int)SpriteKind.Monster];
+            }
+            else if (m.State != 0)
+            {
+                image += type.Frames * type.Views;
+                image += (type.AttackPictures + type.Flee) * (m.State - 1);
+            }
+            else if ((m.Flags & SequenceBit) != 0) image += (type.Sequence != null ? type.Sequence[m.Frame] : 0) * type.Views;
+            else if ((m.Flags & PlacedObject.AmbientBit) != 0 && m.Type == t.ModeRowFigure) image += type.Frames * m.Top + m.Frame;
+            else image += type.Views * m.Frame;
+            return image;
         }
 
         /// <summary>Adds the fixtures on a cell in view whose size is above the fog limit; the picture is the type's base plus frame times views, then the view.</summary>
@@ -318,6 +342,14 @@ namespace DreamForge.Simulation
         {
             for (int j = 0; j < Count; j++)
                 if (entries[j].Kind == kind && entries[j].Index == index && drawn[j]) return Scale(entries[j]);
+            return -1;
+        }
+
+        /// <summary>Where the entry of <paramref name="kind"/> number <paramref name="index"/> stands in the list (0 .. Count - 1); -1 when it is not in it.</summary>
+        public int Find(SpriteKind kind, int index)
+        {
+            for (int j = 0; j < Count; j++)
+                if (entries[j].Kind == kind && entries[j].Index == index) return j;
             return -1;
         }
 

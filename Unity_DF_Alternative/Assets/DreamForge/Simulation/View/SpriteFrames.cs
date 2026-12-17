@@ -71,10 +71,9 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "a type with 0 or 9 to 15 views divides by 0 in the original; here it counts as one view. A fixture group without a fixture takes the piece's own facing (the original reads fixture 0)")]
         public static int PickFrame(DrawScene s, short[] groupColumn, SpriteKind kind, int type, PlacedObject obj, int column, int dirFrames)
         {
-            int k = (int)kind;
             int group = (type - GroupFirstType) / GroupPieces, piece = (type - GroupFirstType) % GroupPieces;
             bool inGroup = group >= 0 && group < GroupCount;
-            int angle, add = 0;
+            int angle;
             if (kind == SpriteKind.Fixture && inGroup && piece > 0)
             {
                 int from = s.GroupFixture[group];
@@ -83,10 +82,22 @@ namespace DreamForge.Simulation
             }
             else angle = (s.MiddleColumn - (ushort)column) / 8 + s.Facing - 0xb4 + obj.Face * 0x2d;   // the entry's column is read unsigned here, the group's signed
             if (kind == SpriteKind.Fixture && inGroup && piece == 0) groupColumn[group] = (short)column;
+            return AddForAngle(s.Tables, kind, type, obj, angle, dirFrames);
+        }
+
+        /// <summary>
+        /// The second half of <see cref="PickFrame"/>: what the original adds to a picture for <paramref name="angle"/>
+        /// (degrees, any range: the direction from the eye to the object, minus 180, plus 45 per step of the object's facing),
+        /// and the first picture of its kind.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
+        public static int AddForAngle(DrawTables t, SpriteKind kind, int type, PlacedObject obj, int angle, int dirFrames)
+        {
+            int k = (int)kind, add = 0;
             if (dirFrames == 16)
             {
                 angle = Wrap(angle + 0x16 - 16 / dirFrames * 0xb) * 10 / 0xe1 % 16;
-                if (kind == SpriteKind.Fixture && s.Tables.IsTwoLayerFixture(type)) add = angle < 8 ? angle % 8 : 7 - angle % 8;
+                if (kind == SpriteKind.Fixture && t.IsTwoLayerFixture(type)) add = angle < 8 ? angle % 8 : 7 - angle % 8;
                 else add = angle % 8;
             }
             else if (dirFrames == 2) add = Wrap(angle + 0x16) / 0x2d % 8 % 2;
@@ -96,11 +107,11 @@ namespace DreamForge.Simulation
                 angle = Wrap(angle + 0x2c - views * 0x16) / 0x2d % 8;
                 if (obj.State == 1 || obj.State == 2)
                 {
-                    if (kind != SpriteKind.Monster || obj.Type != s.Tables.FixedAttackFigure) add = angle / views % 5 % 3;
+                    if (kind != SpriteKind.Monster || obj.Type != t.FixedAttackFigure) add = angle / views % 5 % 3;
                 }
                 else if (obj.State == 0) add = angle / views;
             }
-            return add + s.Tables.SpriteBase[k];
+            return add + t.SpriteBase[k];
         }
 
         /// <summary>How many pictures one frame of a sprite with <paramref name="dirFrames"/> views has.</summary>
