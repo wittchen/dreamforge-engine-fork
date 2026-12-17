@@ -16,8 +16,45 @@ namespace DreamForge.Simulation
         public readonly IndexedCanvas View = new IndexedCanvas(Width, Height);
         /// <summary>The view picture standing in <see cref="View"/>, -1 for none.</summary>
         public int ShownViewPicture = -1;
+        /// <summary>The RES file it comes from: <see cref="ViewPicture.Group"/> or <see cref="ViewPicture.HudGroup"/>.</summary>
+        public int ShownViewGroup = ViewPicture.Group;
         /// <summary>The palette set the view frame's pieces over it were drawn in.</summary>
         public int ShownViewSet = -1;
+
+        /// <summary>The strips of the defeat's wipe: one per screen row.</summary>
+        public const int WipeStrips = 400;
+
+        /// <summary>
+        /// The defeat's wipe: 400 strips, one per row, each uncovered from the left edge to column 320 in steps of 4
+        /// pixels, a strip waiting 10 to 24 passes before its first step and 0 to 4 passes after each; it ends when every
+        /// strip is done. The waits are drawn from <paramref name="random"/> as the original draws them (one per strip, then
+        /// one per step: 32400 in all), so the game's random numbers go on as after the original's wipe.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/wipe.c", "gfx_wipe_random_rows")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the steps' copies from the hidden page are pixel work, and the original's wipe takes no clock ticks (it runs at the machine's pace): " +
+                                                  "the picture behind it stands at once in the view layer; a presentation may play the strips")]
+        public void WipeRandomRows(Core.OriginalRandom random)
+        {
+            var x = new int[WipeStrips];
+            var delay = new int[WipeStrips];
+            var done = new bool[WipeStrips];
+            for (int k = 0; k < WipeStrips; k++) delay[k] = ((random.Next() * 15) >> 15) + 10;
+            int finished = 0;
+            do
+            {
+                for (int k = 0; k < WipeStrips; k++)
+                {
+                    if (done[k]) continue;
+                    if (delay[k] == 0)
+                    {
+                        delay[k] = (random.Next() * 5) >> 15;
+                        x[k] += 4;                                 // gfx_rect_copy(page ^ 1, k, x, k, x, 1, 4)
+                        if (x[k] >= Width) { finished++; done[k] = true; }
+                    }
+                    else delay[k]--;
+                }
+            } while (finished != WipeStrips);
+        }
         /// <summary>The message line (hud_msg_draw); stays until it is restored.</summary>
         public readonly IndexedCanvas Message = new IndexedCanvas(Width, Height);
         /// <summary>The page shown while a screen waits for a click; empty when none is open.</summary>

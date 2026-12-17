@@ -402,6 +402,8 @@ namespace DreamForge.Tests.World
             public IEnumerable<Request> WorldStepAndRender() { yield break; }
 
             // (combat sequences' members)
+            public IEnumerable<Request> Revived(PlacedObject monster) { yield break; }
+            public IEnumerable<Request> DeathScripts(PlacedObject monster) { yield break; }
 
             // (end of the combat sequences' members)
 

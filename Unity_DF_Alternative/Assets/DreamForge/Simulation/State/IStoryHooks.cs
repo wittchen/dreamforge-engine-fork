@@ -159,6 +159,18 @@ namespace DreamForge.Simulation
         // Combat sequences: the game's parts of the party's and the figures' attacks, the deaths and the defeat
         // (revenloft-re src/game/combat/combat.c, src/game/party/party.c, src/game/spells/cast.c).
 
+        /// <summary>
+        /// Figure <paramref name="monster"/> has risen again (<see cref="MonsterDamage.Revived"/>) and its frame was drawn:
+        /// what the game starts then (the encounter of combat_damage_monster, combat.c:536).
+        /// </summary>
+        IEnumerable<Request> Revived(PlacedObject monster);
+
+        /// <summary>
+        /// Figure <paramref name="monster"/> died with the game's scripts (<see cref="MonsterDamage.DeadWithScripts"/>): the
+        /// scripts and music changes of its death, before the death sound and the experience (combat_damage_monster, combat.c:538-543).
+        /// </summary>
+        IEnumerable<Request> DeathScripts(PlacedObject monster);
+
         // (end of the combat sequences' members)
 
         // Figures and missiles: the game's own figure types' behaviour and the items and types the missiles name

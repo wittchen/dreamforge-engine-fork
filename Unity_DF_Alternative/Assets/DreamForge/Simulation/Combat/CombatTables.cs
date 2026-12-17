@@ -31,6 +31,27 @@ namespace DreamForge.Simulation
 
         // The combat sequences' tables (the defeat's pictures and music, the poison and disease lines, the effects' ends).
 
+        /// <summary>The defeat's first picture, counted from the play screen's pictures (ScreenArt.HudBase); -1 none.</summary>
+        public int DefeatPicture = -1;
+        /// <summary>The defeat's steps: each the picture after <see cref="DefeatPicture"/> it shows (game_over_sequence's frame table).</summary>
+        public int[] DefeatFrames = Array.Empty<int>();
+        /// <summary>The step after which the next picture comes at once with the wipe; -1 none.</summary>
+        public int DefeatWipeStep = -1;
+        /// <summary>The music group the defeat plays at its first step; -1 none.</summary>
+        public int DefeatMusic = -1;
+        /// <summary>The sound of the wipe, from the interface sound base (GameState.UiSoundBase); -1 none.</summary>
+        public int DefeatSound = -1;
+        /// <summary>The missile type a figure's shot launches (<see cref="MonsterStrike.Shoot"/>).</summary>
+        public int ShotMissile;
+        /// <summary>The line of a member hurt by poison and by disease: {0} the member's name (g_msg_poison, g_msg_disease).</summary>
+        public string PoisonFeels = "{0}", DiseaseFeels = "{0}";
+        /// <summary>The line of an effect that ends: {0} the member's name, {1} the effect's name (g_effect_possessive_fmt, g_effect_wears_off).</summary>
+        public string EffectWearsOff = "{0} {1}";
+        /// <summary>The game string of effect 0's name; effect n's is this + n; -1 none.</summary>
+        public int EffectNames = -1;
+        /// <summary>The spells in hand by their item effect 0 to 8 (g_spell_item_ids): the item an effect's end takes out of the hand.</summary>
+        public int[] SpellItems = Array.Empty<int>();
+
         // (end of the combat sequences' tables)
 
         // The figures' and missiles' tables (the missiles' dice, sounds and immunities).

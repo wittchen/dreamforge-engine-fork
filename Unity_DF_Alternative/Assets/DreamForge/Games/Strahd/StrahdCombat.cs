@@ -56,6 +56,18 @@ namespace DreamForge.Games
 
             // The combat sequences' values.
 
+            DefeatPicture = 0x5D,
+            DefeatFrames = new[] { 0, 1, 0, 1, 0, 2, 3, 4, 5 },
+            DefeatWipeStep = 6,
+            DefeatMusic = 0x11,
+            DefeatSound = 1,
+            ShotMissile = 0,
+            PoisonFeels = "{0} FEELS THE EFFECT OF POISON.",
+            DiseaseFeels = "{0} FEELS THE EFFECT OF DISEASE.",
+            EffectWearsOff = "{0}'s {1} wears off.",
+            EffectNames = 0x24C,
+            SpellItems = new[] { 0x7E, 0x7F, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86 },
+
             // (end of the combat sequences' values)
 
             // The figures' and missiles' values.
@@ -282,6 +294,32 @@ namespace DreamForge.Games
         static int Roll(GameState g, int n, int d, int perDie = 0, int bonus = 0) => Dice.Roll(g.Random, n, d, perDie, bonus);
 
         // ------------------------------------------------------------------ the combat sequences' rules
+
+        /// <summary>The encounter type 0x18 starts when it rises again.</summary>
+        public const int RisingEncounter = 1;
+        /// <summary>The trigger scripts Strahd's death runs, first and last.</summary>
+        public const int StrahdDeathScriptFirst = 0x1F, StrahdDeathScriptLast = 0x21;
+
+        /// <summary>Type 0x18 has risen again (its frame drawn): encounter 1 starts (a placard until conversations are ported).</summary>
+        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_monster")]
+        public static System.Collections.Generic.IEnumerable<Request> Revived(GameState g, PlacedObject m)
+        {
+            yield return Request.Call(StrahdStory.Conversation(g, RisingEncounter));    // dialogue_start_encounter(1)
+        }
+
+        /// <summary>
+        /// Strahd is dead: trigger scripts 0x1f, 0x20 and 0x21 run, the music fades out and the level's music fades in
+        /// again; then the death goes on as any other.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_monster")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the fades' 0x9c4 and the wait for the fade out (snd_music_wait_fade) come with the sound stage: the music changes are events")]
+        public static System.Collections.Generic.IEnumerable<Request> DeathScripts(GameState g, PlacedObject m)
+        {
+            for (int script = StrahdDeathScriptFirst; script <= StrahdDeathScriptLast; script++)
+                yield return Request.Call(TriggerScripts.Run(g, script));                  // script_run_trigger
+            g.Events.Post(GameEventKind.MusicFade);                                         // snd_music_fade_out(0x9c4), snd_music_wait_fade
+            g.Events.Post(GameEventKind.Music, g.Here.Data.Header.Music);                   // snd_music_play_fade(level music, 1, 0x9c4)
+        }
 
         // (end of the combat sequences' rules)
 

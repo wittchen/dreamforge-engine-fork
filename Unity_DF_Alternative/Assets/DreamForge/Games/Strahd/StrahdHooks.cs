@@ -162,6 +162,9 @@ namespace DreamForge.Games
         }
 
         // Combat sequences: StrahdCombat.
+        public IEnumerable<Request> Revived(PlacedObject monster) => StrahdCombat.Revived(g, monster);
+
+        public IEnumerable<Request> DeathScripts(PlacedObject monster) => StrahdCombat.DeathScripts(g, monster);
 
         // (end of the combat sequences' members)
 

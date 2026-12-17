@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The picture over the 3D view (GameState.ViewOverlay): the mirror's flight and the flash of a mirror that hurts, drawn
-// where the view stands with the view frame's pieces over it again (revenloft-re src/game/party/move.c).
+// where the view stands with the view frame's pieces over it again (revenloft-re src/game/party/move.c); and the
+// defeat's pictures from the play screen's pictures (src/game/combat/combat.c, game_over_sequence).
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -9,6 +10,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>The RES file of the view pictures.</summary>
         public const int Group = 9;
+        /// <summary>The RES file of the play screen's pictures (gd->res_base_hud).</summary>
+        public const int HudGroup = 0;
         /// <summary>Where the picture stands: the view's top left corner.</summary>
         public const int Row = 4, Col = 0x20;
 
@@ -19,19 +22,31 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_mirror_flight")]
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_mirror_touch")]
-        public static void Show(GameState g, int picture)
+        public static void Show(GameState g, int picture) => Draw(g, Group, picture);
+
+        /// <summary>
+        /// Draws play screen picture <paramref name="picture"/> (counted from INIT's play screen base, RES0) where the view
+        /// stands and the view frame's pieces over it, as the defeat does (gfx_draw_resource_picture(4, 0x20, base + i, 0),
+        /// hud_draw_view_frame); nothing when it already stands there in the current palette set.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "game_over_sequence")]
+        public static void ShowHud(GameState g, int picture) => Draw(g, HudGroup, picture);
+
+        static void Draw(GameState g, int group, int picture)
         {
             var layers = g.Screen;
             int set = System.Math.Max(0, g.PaletteSet);
-            if (picture == layers.ShownViewPicture && (picture < 0 || set == layers.ShownViewSet)) return;
+            if (picture == layers.ShownViewPicture && (picture < 0 || group == layers.ShownViewGroup && set == layers.ShownViewSet)) return;
             layers.ShownViewPicture = picture;
+            layers.ShownViewGroup = group;
             layers.ShownViewSet = set;
             layers.View.Fill(IndexedCanvas.Clear);
             var art = g.Art;
-            if (picture >= 0 && art != null && art.ViewPictureBase >= 0)
+            int pictureBase = art == null ? -1 : group == HudGroup ? art.HudBase : art.ViewPictureBase;
+            if (picture >= 0 && pictureBase >= 0)
             {
-                layers.View.Draw(art.Sprite(Group, art.ViewPictureBase + picture, 0), Col, Row);   // gfx_draw_resource_picture(4, 0x20, base + i, 9)
-                PlayScreen.DrawViewPieces(layers.View, art.Layout, set, art.Sheet);              // hud_draw_view_frame
+                layers.View.Draw(art.Sprite(group, pictureBase + picture, 0), Col, Row);   // gfx_draw_resource_picture(4, 0x20, base + i, group)
+                PlayScreen.DrawViewPieces(layers.View, art.Layout, set, art.Sheet);       // hud_draw_view_frame
             }
             layers.Version++;
         }
