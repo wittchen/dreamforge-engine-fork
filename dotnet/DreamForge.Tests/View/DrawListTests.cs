@@ -565,7 +565,7 @@ namespace DreamForge.Tests.View
         {
             var strahd = StrahdsPossession.Profile;
             Func<string, byte[]> read = name => File.ReadAllBytes(GameData.Require(strahd.Key, name));
-            var g = World.StrahdRelicsTests.QuickStart();
+            var g = World.TestWorld.QuickStart();
             return (g, StrahdDrawList.Tables(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
         }
 

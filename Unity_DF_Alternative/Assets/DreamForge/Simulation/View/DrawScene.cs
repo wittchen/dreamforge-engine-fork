@@ -99,7 +99,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The scene of the current level as the state holds it, projected with the camera of the last ray cast
-        /// (<see cref="RayCastState.Camera"/>); the pictures' views take the party's facing now, as the original's do.
+        /// (<see cref="RayCastState.Camera"/>); the pictures' views take the party's facing now, as the original's do. Needs a
+        /// ray cast of the state before: without one the camera is empty and nothing is in sight.
         /// </summary>
         public static DrawScene Of(GameState g, DrawTables tables)
         {

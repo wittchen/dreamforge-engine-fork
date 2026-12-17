@@ -76,6 +76,17 @@ namespace DreamForge.Tests.World
 
         public static int Word(GameState g, int row, int col) => g.Here.Data.WordAt(row * W + col);
 
+        /// <summary>Strahd's real quick start: the game data's world entered from the quick start save.</summary>
+        internal static GameState QuickStart()
+        {
+            var strahd = StrahdsPossession.Profile;
+            var levels = LevelsFile.Open(GameData.Require(strahd.Key, "LEVELS.DAT"));
+            System.Func<string, byte[]> read = name => System.IO.File.ReadAllBytes(GameData.Require(strahd.Key, name));
+            var g = GameWorld.Create(strahd, levels, read);
+            RunClicking(g, GameWorld.Start(g, SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves)));
+            return g;
+        }
+
         /// <summary>Runs a sequence to its end; it must not wait for a frame or for input.</summary>
         public static void Run(IEnumerable<Request> sequence)
         {

@@ -23,8 +23,11 @@ namespace DreamForge.Games
         public const int FirstPicture = 0x67, Pictures = 0x16, PictureTicks = 9, ArrivalPicture = 0x14;
         /// <summary>Where the party arrives: level 0x17, cell (9, 0x3a), facing 180.</summary>
         public const int ArrivalLevel = 0x17, ArrivalCol = 9, ArrivalRow = 0x3a, ArrivalFacing = 0xb4;
-        /// <summary>The value the view layer's "picture shown" takes while a closing picture stands: no view picture, so the next scene clears it.</summary>
-        const int ClosingShown = -2;
+        /// <summary>
+        /// The view layer's "picture shown" for closing picture i is this plus i: at least 0, so the presentation shows the
+        /// view layer, and no view picture's number, so the next scene captured clears it.
+        /// </summary>
+        public const int ClosingPictureMark = 0x10000;
 
         /// <summary>
         /// Is <paramref name="type"/> the last relic, picked up while the party holds the other three? The test of
@@ -233,7 +236,7 @@ namespace DreamForge.Games
                 layers.View.Draw(art.Sprite(0, art.HudBase + FirstPicture + i, 0), ViewPicture.Col, ViewPicture.Row);
                 PlayScreen.DrawViewPieces(layers.View, art.Layout, set, art.Sheet);
             }
-            layers.ShownViewPicture = ClosingShown;
+            layers.ShownViewPicture = ClosingPictureMark + i;
             layers.ShownViewSet = set;
             layers.Version++;
         }
