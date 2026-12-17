@@ -26,8 +26,11 @@ namespace DreamForge.Simulation
         public int Index;
         /// <summary>When it is drawn: 0 the farthest, Count - 1 the nearest (the draw pass's rank).</summary>
         public int Order;
-        /// <summary>The figure type's vertical offset (type +0x27); 0 for the other kinds.</summary>
-        public int Lift;
+        /// <summary>
+        /// What the figure type adds to the shade index its picture is drawn with (type +0x27, shade_add of
+        /// view_draw_scaled_sprite); 0 for the other kinds. revenloft-re's records.h calls it a vertical offset, wrongly.
+        /// </summary>
+        public int Shade;
         /// <summary>The size its picture is drawn at: its distance, smaller for the two-layer figure.</summary>
         public int Size;
         /// <summary>The cut its picture is drawn with: 0, or <see cref="SpriteFrames.FlyingItemCut"/> for a floor item in flight.</summary>
@@ -46,25 +49,31 @@ namespace DreamForge.Simulation
     }
 
     /// <summary>
-    /// The draw list of one scene. Build it after the world step, where the original runs its sprite pass; the list
+    /// The draw list of one scene. Build it exactly once per frame, after the world step, where the original runs its
+    /// sprite pass (world_step_and_render), and never only to read it: building draws the game's random numbers. The list
     /// last built is the one on screen, which the hand buttons and the clicks read. Keep one list for the game: it also
     /// holds the column each fixture group's first piece was last drawn at.
     /// </summary>
     public sealed class DrawList
     {
         /// <summary>Entries of one page (DRAW_LIST_MAX).</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "DRAW_LIST_MAX")]
         public const int Max = 400;
         /// <summary>The bias the original adds to an entry's distance once it is drawn (DIST_DRAWN).</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public const int DrawnBias = 0x7d00;
         /// <summary>
         /// Scale levels (size / 8): a sprite smaller than <see cref="ClickMinScale"/> cannot be clicked, a figure smaller
         /// than <see cref="AttackMinScale"/> cannot be attacked by a click (B101, the hostile pointer too), and a hand
         /// button only finds targets of at least <see cref="HandTargetMinScale"/>.
         /// </summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "CLICK_MIN_SCALE, ATTACK_MIN_SCALE")]
+        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_find_target_on_side")]
         public const int ClickMinScale = 0x1e, AttackMinScale = 0x39, HandTargetMinScale = 0x3b;
 
-        // One more than a page: at the cap the collectors write the next entry and do not count it, as the original writes
-        // it behind its page (over g_view_group_dir); here it lands in this spare entry.
+        // One more than a page: at the cap the collectors write the next entry and do not count it. The original writes it
+        // behind its page: on page 0 over entry 0 of page 1, on page 1 over g_view_group_dir and the first word of
+        // g_view_group_fixture. Here it lands in this spare entry (marked at Build).
         readonly DrawEntry[] entries = new DrawEntry[Max + 1];
         readonly bool[] drawn = new bool[Max + 1];
 
@@ -84,7 +93,10 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         [OriginalBug("B630", "the list's page is cleared over 200 of its 400 entries, so a missile keeps an older frame's click box", "the list is written whole and keeps no click boxes", "src/engine/view/sprites.c:371")]
         [OriginalBug("B091", "only 0x1130 bytes of the page are cleared", "the list is written whole", "src/engine/view/sprites.c:371")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the Detect Undead and Detect Enemies labels above figures are not listed; the walls are drawn by the presentation")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the Detect Undead and Detect Enemies labels above figures are not listed; the walls are drawn by the presentation; " +
+                                                  "the lights are listed, not added to the view columns (view_add_light_source); no click boxes (view_sprite_screen_box), Unity's hit stands in")]
+        [NotOriginal(NotOriginalKind.Addition, "at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. " +
+                                               "Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0")]
         public void Build(DrawScene s)
         {
             Count = 0;
@@ -153,7 +165,7 @@ namespace DreamForge.Simulation
                 e.Image = (ushort)image;
                 if (size > s.FogLimit)
                 {
-                    e.Lift = type.Shade;
+                    e.Shade = type.Shade;
                     if (size != 0)
                     {
                         if (count != Max) count++;
@@ -204,7 +216,7 @@ namespace DreamForge.Simulation
         {
             var t = s.Tables;
             int missileBase = t.SpriteBase[(int)SpriteKind.Missile];
-            for (int i = 0; i < s.MissileCount; i++)
+            for (int i = 0; i < System.Math.Min(s.MissileCount, s.Missiles.Count); i++)
             {
                 var m = s.Missiles[i];
                 if (!s.InView(m.Cell)) continue;
@@ -227,7 +239,7 @@ namespace DreamForge.Simulation
         {
             ref var e = ref entries[count];
             e.Image = (ushort)(type.Views * o.Frame + type.ShapeBase);
-            e.Lift = 0;
+            e.Shade = 0;
             int column = e.Column;
             s.Project(o.Row, o.Col, ref column, out int size);
             e.Column = column;
@@ -292,6 +304,7 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>The upper layer's picture, counted from the lower one: the two-layer figure's and a two-layer fixture's.</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public const int TwoLayerFigureUpper = 0x12, TwoLayerFixtureUpper = 8;
 
         // ---- reading the list ----
@@ -309,6 +322,7 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>A figure of the list is near enough for a click to attack it (ATTACK_MIN_SCALE).</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_sprites")]
         public bool InAttackReach(int monster) => ScaleOf(SpriteKind.Monster, monster) >= AttackMinScale;
 
         // (distance + bias) as 16 bits, minus the bias, in eighths
@@ -341,8 +355,7 @@ namespace DreamForge.Simulation
         /// tried from the last drawn down. -1 for none.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_find_target_on_side")]
-        [OriginalBugKept("DF-E11", "found by the fork, kept until decided: the column is read unsigned, so a figure whose middle lies left of the window counts as the right half", "src/game/combat/combat.c:351-352")]
-        [NotOriginal(NotOriginalKind.Addition, "a figure number the level no longer holds is skipped")]
+        [OriginalBugKept("DF-E11", "the session's decision, 17.12.2026, until the lead decides: kept as the original - the column is read unsigned, so a figure whose middle lies left of the window counts as the right half", "src/game/combat/combat.c:354-355")]
         public int FindTargetOnSide(IReadOnlyList<PlacedObject> monsters, int side)
         {
             for (int order = Count - 1; order >= 0; order--)

@@ -170,7 +170,7 @@ namespace DreamForge.Simulation
         /// (a 64-bit product and a truncating division, 16 bits kept) and size = wall scale / (d >> 8).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/vmath.c", "view_project_point, muldiv64")]
-        [OriginalBugKept("B030", "kept: the column stays as it was when the point is not in front; nothing reads it then, the size is 0", "src/engine/view/vmath.c:67")]
+        [OriginalBugKept("B030", "as revenloft-re: the column stays as it was when the point is not in front; nothing reads it then, the size is 0", "src/engine/view/vmath.c:67")]
         [OriginalBug("B116", "the assembler's routine returns its entry eax instead of a result", "no result", "src/engine/view/vmath.c:62")]
         public void Project(int row, int col, ref int column, out int size)
         {

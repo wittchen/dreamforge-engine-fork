@@ -62,12 +62,12 @@ namespace DreamForge.Simulation
         /// column) / 8 degrees off the view axis, plus the party's facing, minus 180, plus 45 per step of the object's
         /// facing. Pieces 1 and 2 of a fixture group take the column the group's piece 0 was last drawn at and the facing
         /// of the group's fixture; piece 0 stores its column in <paramref name="groupColumn"/>, which keeps it from frame
-        /// to frame. A figure in state 1 or 2 adds its view step (the view % 5 % 3, none for the scene's fixed attack type),
-        /// in state 3 nothing; 16 views run in steps of 22.5 degrees (two-layer fixtures count the second half down), 2
-        /// views take the even or odd eighth.
+        /// to frame. 16 views run in steps of 22.5 degrees (two-layer fixtures count the second half down) and 2 views take
+        /// the even or odd eighth, in every state. With 1, 4 or 8 views a figure in state 1 or 2 adds its view step instead
+        /// (the view % 5 % 3, none for the scene's fixed attack type), in state 3 nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
-        [OriginalBugKept("B103", "kept: types 0 and 1 divide negative numbers (group 0, piece -2 or -1), truncated towards zero as in C", "src/engine/view/sprites.c:99-100")]
+        [OriginalBugKept("B103", "as revenloft-re: types 0 and 1 divide negative numbers (group 0, piece -2 or -1), truncated towards zero as in C", "src/engine/view/sprites.c:99-100")]
         [NotOriginal(NotOriginalKind.Addition, "a type with 0 or 9 to 15 views divides by 0 in the original; here it counts as one view. A fixture group without a fixture takes the piece's own facing (the original reads fixture 0)")]
         public static int PickFrame(DrawScene s, short[] groupColumn, SpriteKind kind, int type, PlacedObject obj, int column, int dirFrames)
         {
@@ -92,9 +92,8 @@ namespace DreamForge.Simulation
             else if (dirFrames == 2) add = Wrap(angle + 0x16) / 0x2d % 8 % 2;
             else
             {
-                int views = dirFrames >= 1 && dirFrames <= 8 ? 8 / dirFrames : 0;
+                int views = dirFrames >= 1 && dirFrames <= 8 ? 8 / dirFrames : 8;   // 0 or 9 to 15 views: the original divides by 0 (no type of the data has them); one view here
                 angle = Wrap(angle + 0x2c - views * 0x16) / 0x2d % 8;
-                if (views == 0) views = 1;   // 0 or 9 to 15 views: the original divides by 0 (no type of the data has them)
                 if (obj.State == 1 || obj.State == 2)
                 {
                     if (kind != SpriteKind.Monster || obj.Type != s.Tables.FixedAttackFigure) add = angle / views % 5 % 3;

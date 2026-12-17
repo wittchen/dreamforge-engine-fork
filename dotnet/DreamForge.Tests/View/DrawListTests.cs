@@ -34,7 +34,27 @@ namespace DreamForge.Tests.View
         }
 
         /// <summary>The game's numbers (Strahd's figure types, flickering missiles, glow, two-layer fixtures), as the original's code names them.</summary>
-        static DrawTables OriginalTables() => StrahdDrawList.SetNumbers(new DrawTables());
+        static DrawTables OriginalTables()
+        {
+            var t = StrahdDrawList.SetNumbers(new DrawTables());
+            t.TwoLayerFirst = StrahdsPossession.Profile.Sprites.TwoLayerFirst;
+            t.TwoLayerLast = StrahdsPossession.Profile.Sprites.TwoLayerLast;
+            return t;
+        }
+
+        /// <summary>The drivers' CRC (revenloft-re tests/t.c: t_crc, t_crc_long), the common CRC-32.</summary>
+        static uint Crc(uint c, byte[] b)
+        {
+            c = ~c;
+            foreach (byte x in b)
+            {
+                c ^= x;
+                for (int j = 0; j < 8; j++) c = (c & 1) != 0 ? c >> 1 ^ 0xedb88320u : c >> 1;
+            }
+            return ~c;
+        }
+
+        static uint CrcLong(uint c, int v) => Crc(c, BitConverter.GetBytes(v));
 
         // ---- projection (vmath.txt, project.fixed*) ----
 
@@ -55,6 +75,28 @@ namespace DreamForge.Tests.View
             int col = 0x1111;
             camera.Project(0x200000 + da, 0x100000 + db, ref col, out int got);
             Assert.That(((ushort)col, got), Is.EqualTo((column, size)));
+        }
+
+        [Test]
+        public void ARandomCameraProjectsAsTheOriginal()
+        {
+            // project.random3000: origins, a turned camera (sine and cosine as sign and magnitude), focal length, middle and scale at random
+            var r = new TRand(99);
+            uint Trig() { uint m = (uint)r.N(0x10000); return m | (r.N(2) != 0 ? 0x80000000u : 0); }
+            uint crc = 0;
+            int seen = 0;
+            for (int k = 0; k < 3000; k++)
+            {
+                int ox = r.N(0x400000), oy = r.N(0x400000);
+                int cos = (int)Trig(), sin = (int)Trig();
+                int focal = r.N(400), middle = r.N(320), scale = r.N(0x400000);
+                int a = oy + r.N(0x100000) - 0x80000, b = ox + r.N(0x100000) - 0x80000;
+                int col = 0x1111;
+                new ViewCamera(ox, oy, sin, cos, middle, focal, scale).Project(a, b, ref col, out int size);
+                crc = CrcLong(CrcLong(crc, (short)col), (ushort)size);
+                if (size != 0) seen++;
+            }
+            Assert.That((crc.ToString("x8"), seen), Is.EqualTo(("2ac0c902", 227 + 1136)), "vmath.txt: project.random3000 crc, visible-lo + visible-hi");
         }
 
         // ---- the collectors' random numbers (vcol.txt) ----
@@ -230,7 +272,7 @@ namespace DreamForge.Tests.View
         };
 
         /// <summary>One case of the driver's loop: the group state, the fixtures and the record from seed 7000 + s.</summary>
-        static string PickCase(int s, DrawScene scene, short[] groupColumn)
+        static string PickCase(int s, DrawScene scene, short[] groupColumn, out int h)
         {
             int[] nfs = { 1, 2, 4, 8, 16 };
             var r = new TRand((uint)(7000 + s));
@@ -249,7 +291,7 @@ namespace DreamForge.Tests.View
             int column = r.N(360), image = r.N(100);
             scene.MiddleColumn = r.N(2900);
             scene.Facing = r.N(360);
-            int h = image + SpriteFrames.PickFrame(scene, groupColumn, (SpriteKind)k, t, o, column, nf);
+            h = image + SpriteFrames.PickFrame(scene, groupColumn, (SpriteKind)k, t, o, column, nf);
             return $"pick.s{s} k={k} t={t} nf={nf} st={st} face={face} type={ty:x} facing={scene.Facing} param3={scene.MiddleColumn} f0={column} -> h={h}";
         }
 
@@ -259,12 +301,15 @@ namespace DreamForge.Tests.View
             var scene = new DrawScene { Tables = OriginalTables() };
             var groupColumn = new short[10];
             var got = new List<string>();
+            uint crc = 0;
             for (int s = 0; s < 6000; s++)
             {
-                string line = PickCase(s, scene, groupColumn);
+                string line = PickCase(s, scene, groupColumn, out int h);
                 if (s < 24 || s % 700 == 0) got.Add(line);
+                crc = Crc(CrcLong(crc, h), groupColumn.SelectMany(BitConverter.GetBytes).ToArray());
             }
             Assert.That(got, Is.EqualTo(Picks));
+            Assert.That(crc.ToString("x8"), Is.EqualTo("37fc17ff"), "pick.crc: every case's picture and the group columns after it");
             // the sprite base is added last (pick.base): type 5, column 100, picture 3, the group state of the last case
             var bases = new List<int>();
             for (int k = 0; k < 2; k++)
@@ -276,6 +321,29 @@ namespace DreamForge.Tests.View
                 scene.Tables.SpriteBase[k] = 0;
             }
             Assert.That(bases, Is.EqualTo(new[] { 1010, 1009 }));
+        }
+
+        [Test]
+        public void TwoLayerFixturesCountTheSecondHalfOfTheirViewsDown()
+        {
+            // pick.layer: fixture types 0x3c to 0x43 with 16 views
+            var scene = new DrawScene { Tables = OriginalTables() };
+            var groupColumn = new short[10];
+            uint crc = 0;
+            int nonzero = 0;
+            for (int s = 0; s < 400; s++)
+            {
+                var r = new TRand((uint)(8800 + s));
+                int type = 0x3c + s % 8;
+                var o = new PlacedObject { Type = type, Face = r.N(8) };
+                int column = r.N(360);
+                scene.MiddleColumn = r.N(2900);
+                scene.Facing = r.N(360);
+                int h = SpriteFrames.PickFrame(scene, groupColumn, SpriteKind.Fixture, type, o, column, 16);
+                if (h != 0) nonzero++;
+                crc = CrcLong(crc, h);
+            }
+            Assert.That((crc.ToString("x8"), nonzero), Is.EqualTo(("1ece17d1", 352)));
         }
 
         // ---- pictures per state (sprites.c:170-201) ----
@@ -317,9 +385,8 @@ namespace DreamForge.Tests.View
             var seq = Zombie();
             seq.Sequence = new byte[] { 3, 2, 1, 0, 0, 0, 0, 0 };
             Assert.That(Picture(OneFigure(seq, 0, new PlacedObject { Face = 4, Frame = 1, Flags = 0x08000000 })), Is.EqualTo(16), "frame 1 of the sequence shows row 2");
-            var crow = Zombie();
-            Assert.That(Picture(OneFigure(crow, 0x51, new PlacedObject { Face = 4, Frame = 1, Top = 2, Flags = PlacedObject.AmbientBit })), Is.EqualTo(9),
-                "the mode-row figure: frames * mode + frame, without a view");
+            Assert.That(Picture(OneFigure(Zombie(), 0x51, new PlacedObject { Face = 6, Frame = 1, Top = 2, Flags = PlacedObject.AmbientBit })), Is.EqualTo(4 * 2 + 1 + 2),
+                "the mode-row figure: frames * mode + frame, plus the view (face 6: step 2)");
         }
 
         [Test]
@@ -346,6 +413,53 @@ namespace DreamForge.Tests.View
             Assert.That(list[0].Image, Is.EqualTo(279 + 10 + coin), "hit: 10 + a coin from the running generator, not reseeded");
             Assert.That(s.Random.Next(), Is.EqualTo(Second(99)), "one number drawn");
             Assert.That((list[0].Size, list[0].UpperImage), Is.EqualTo(((0x200 * 0x78 + 0x6c) / 0xd8, 279 + 10 + coin + 0x12)));
+        }
+
+        [Test]
+        public void EachHitFigureDrawsFromItsOwnNumber()
+        {
+            var types = new MonsterType[1];
+            types[0] = Zombie();
+            var figures = Enumerable.Range(0, 3).Select(_ => new PlacedObject { Face = 4, State = 3 }).ToList();
+            var s = new DrawScene
+            {
+                Tables = OriginalTables(), MonsterTypes = types, Monsters = figures, InView = _ => true, Ticks = () => 1234,
+                Project = (int row, int col, ref int column, out int size) => { column = 0x80; size = 0x200; },
+            };
+            var list = new DrawList();
+            list.Build(s);
+            var want = Enumerable.Range(0, 3).Select(i => 32 + (int)((uint)new OriginalRandom((uint)i).Next() * 2 >> 15) * 4 + 3);
+            Assert.That(Enumerable.Range(0, 3).Select(i => list[i].Image), Is.EqualTo(want), "figure i: the coin of the generator seeded with i");
+            Assert.That(want.Distinct().Count(), Is.GreaterThan(1), "the seeds give both pictures");
+        }
+
+        [Test]
+        public void AFlameMissileFlickers()
+        {
+            // missile type 0 (a flame) on frame 4 of one view: a number 0 to 9; above 5 picture 8 or 9 by a coin
+            var t = OriginalTables();
+            t.SpriteBase[(int)SpriteKind.Missile] = 4158;
+            t.MissileTypes = new[] { new ObjectType { Views = 1, ShapeBase = 20 } };
+            int Shown(uint seed)
+            {
+                var s = new DrawScene
+                {
+                    Tables = t, InView = _ => true, Missiles = new[] { new PlacedObject { Type = 0, Frame = 4 } }, MissileCount = 1,
+                    Project = (int row, int col, ref int column, out int size) => { column = 0x80; size = 0x200; },
+                };
+                s.Random.Seed(seed);
+                var list = new DrawList();
+                list.Build(s);
+                return list[0].Image - 4158 - 20;
+            }
+            var shown = Enumerable.Range(0, 40).Select(seed =>
+            {
+                var r = new OriginalRandom((uint)seed);
+                int n = (int)((uint)r.Next() * 10 >> 15);
+                return (Shown((uint)seed), n > 5 ? 8 + (int)((uint)r.Next() * 2 >> 15) : 4);
+            }).ToList();
+            Assert.That(shown.Select(x => x.Item1), Is.EqualTo(shown.Select(x => x.Item2)));
+            Assert.That(shown.Select(x => x.Item1).Distinct().OrderBy(x => x), Is.EqualTo(new[] { 4, 8, 9 }), "all three pictures occur");
         }
 
         static int Second(uint seed)
@@ -381,7 +495,7 @@ namespace DreamForge.Tests.View
                 { (SpriteKind.Fixture, 0), (SpriteKind.Fixture, 1), (SpriteKind.FloorItem, 0), (SpriteKind.Monster, 0) }), "farthest first, equals in list order");
             Assert.That((byOrder[0].UpperImage, byOrder[1].UpperImage), Is.EqualTo((byOrder[0].Image + 8, -1)), "a two-layer fixture's upper picture");
             Assert.That(byOrder[2].Cut, Is.EqualTo(SpriteFrames.FlyingItemCut), "a floor item in flight is lifted");
-            Assert.That((byOrder[3].HaloImage, byOrder[3].Lift, byOrder[3].Size), Is.EqualTo((4158 + 0x41, 7, 0x300)), "a glowing figure's halo, its lift and size");
+            Assert.That((byOrder[3].HaloImage, byOrder[3].Shade, byOrder[3].Size), Is.EqualTo((4158 + 0x41, 7, 0x300)), "a glowing figure's halo, its shade and size");
         }
 
         // ---- the hand buttons' target (combat.c:344-375) ----

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's Possession's numbers in the draw list of the view (revenloft-re src/engine/view/sprites.c): the figure
-// types with pictures of their own, the flickering missiles, the glow's picture and the two-layer fixtures.
+// types with pictures of their own, the flickering missiles and the glow's picture.
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -12,9 +12,9 @@ namespace DreamForge.Games
         /// <summary>
         /// Sets the game's numbers in <paramref name="t"/>: Strahd (type 8) with frames of his own and two layers, the crow
         /// (type 0x51) whose mode picks its row, type 0x21 whose attack states take no view step, the flickering missile
-        /// types 0, 3, 4 and 7, the glow's halo (missile picture 0x41) and the two-layer fixtures 0x3c to 0x43.
+        /// types 0, 3, 4 and 7 and the glow's halo (missile picture 0x41). The two-layer fixtures come from the sprite layout.
         /// </summary>
-        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters, view_collect_missiles, view_pick_sprite_frame, view_draw_sprites, fixture_type_is_two_layer")]
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_collect_monsters, view_collect_missiles, view_pick_sprite_frame, view_draw_sprites")]
         public static DrawTables SetNumbers(DrawTables t)
         {
             t.TwoLayerFigure = 8;
@@ -22,8 +22,6 @@ namespace DreamForge.Games
             t.FixedAttackFigure = 0x21;
             t.FlickeringMissiles = new[] { 0, 3, 4, 7 };
             t.GlowPicture = 0x41;
-            t.TwoLayerFirst = 0x3c;
-            t.TwoLayerLast = 0x43;
             return t;
         }
 
