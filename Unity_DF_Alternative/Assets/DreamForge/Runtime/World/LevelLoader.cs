@@ -1467,7 +1467,10 @@ namespace DreamForge.World
                 o.Sprite = sv.gameObject;
                 sv.FollowState(WorldClicks.SightFixture, o.Index);
                 sv.ShowFrame(o.Frame);
+                // With the simulation a sprite with more than one picture follows the state's frame (StepSpriteAnimation),
+                // also the secret door, whose frame no rebuild looks at.
                 if (typeFrames > 1) { sv.AnimateObject(o.Type, type, sl); animatedSprites.Add(sv); }
+                else if (Simulated && frames > 1) animatedSprites.Add(sv);
                 if (twoLayer)
                 {
                     var upper = PlaceOriginal($"Object {o.Type} upper layer",
@@ -1476,6 +1479,7 @@ namespace DreamForge.World
                     upper?.FollowState(WorldClicks.SightFixture, o.Index);
                     upper?.ShowFrame(o.Frame);
                     if (upper != null && typeFrames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
+                    else if (upper != null && Simulated && frames > 1) animatedSprites.Add(upper);
                 }
                 // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
                 // 1 or less blocks nothing. A layout without that field keeps the drawn width.
