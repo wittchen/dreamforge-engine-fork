@@ -367,6 +367,31 @@ namespace DreamForge.Tests.World
         }
 
         [Test]
+        public void TheEndingItemPlaysFilm10ThenEndsTheGameAndStands()
+        {
+            var g = WithParty();
+            var c = g.Party[0];
+            for (int k = 0; k < StrahdItems.EndingRelics.Length; k++) c.Items[k] = StrahdItems.EndingRelics[k];
+            c.Items[PartyInventory.SlotHand0] = 0x79;
+            var runner = new SequenceRunner(StrahdItemUse.Use(g, 0, 0, -1, new Out<int>()));
+            var events = new List<GameEvent>();
+            var r = runner.Advance(0, null);
+            for (int n = 0; r.Kind != RequestKind.Done && n < 2000 && !events.Any(e => e.Kind == GameEventKind.GameEnd); n++)
+            {
+                g.Input.Buttons = n % 2;                       // clicks through the film's placard
+                r = runner.Advance(10, null);
+                events.AddRange(Taken(g));
+            }
+            g.Input.Buttons = 0;
+            Assert.That(events.Where(e => e.Kind == GameEventKind.Scene).Select(e => e.Value), Is.EqualTo(new[] { 10 }), "film 10, the ending");
+            Assert.That(events.Count(e => e.Kind == GameEventKind.GameEnd), Is.EqualTo(1), "the film ends the game with the event");
+            Assert.That(g.WorldActive, Is.EqualTo(0));
+            for (int n = 0; n < 50; n++) r = runner.Advance(r.WaitTicks + 1, null);
+            Assert.That(r.Kind, Is.EqualTo(RequestKind.Frame), "it never returns to the main loop");
+            Assert.That(Taken(g), Is.Empty, "and posts nothing more");
+        }
+
+        [Test]
         public void VladislavLeavesWhenThePartyLeavesLevel5()
         {
             var g = WithParty();

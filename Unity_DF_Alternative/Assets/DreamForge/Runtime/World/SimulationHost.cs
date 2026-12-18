@@ -212,7 +212,10 @@ namespace DreamForge.World
                     Log($"dropped the {ItemName(e.Value)} (item {e.Value})");
                     break;
                 case GameEventKind.Defeat:
-                    Restart();
+                    Restart("defeated");
+                    break;
+                case GameEventKind.GameEnd:
+                    Restart("the game is won");
                     break;
                 case GameEventKind.Sound:
                     Log($"sound {e.Value} at volume {e.Member}");
@@ -224,16 +227,17 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The defeat's end (CombatFlow.Defeat posts it after the last click): the game starts again from its start save,
-        /// as the scene started it, by loading the game's scene anew (GameStart.Begin), so nothing of this run is kept.
+        /// The end of the defeat (CombatFlow.Defeat posts it after the last click) or of the game's ending (GameEnd, after
+        /// its film): the game starts again from its start save, as the scene started it, by loading the game's scene anew
+        /// (GameStart.Begin), so nothing of this run is kept. <paramref name="why"/> goes to the log.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the original's starter clears the party and starts the program again (game_exit(0xc)); here the game's scene loads anew from the start save")]
-        void Restart()
+        void Restart(string why)
         {
             if (restarting) return;
             restarting = true;
-            runner = null;   // the defeat's sequence stands for good; nothing is pumped until the scene is gone
-            Log("defeated: the game starts again");
+            runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
+            Log($"{why}: the game starts again");
             GameStart.Begin(loader.Game);
         }
 

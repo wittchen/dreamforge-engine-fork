@@ -39,6 +39,11 @@ namespace DreamForge.Simulation
         /// simulation stands from here on; the presentation starts the game again from its start save.
         /// </summary>
         Defeat,
+        /// <summary>
+        /// The game's ending is over: its film was shown (the game_exit after it). The simulation stands from here on; the
+        /// presentation starts the game again from its start save, as after the <see cref="Defeat"/>.
+        /// </summary>
+        GameEnd,
     }
 
     public readonly struct GameEvent

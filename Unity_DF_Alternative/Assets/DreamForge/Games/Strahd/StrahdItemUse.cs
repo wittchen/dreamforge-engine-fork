@@ -33,6 +33,19 @@ namespace DreamForge.Games
         public static bool SlingAimsAt(int type) => type < 0x22;
 
         /// <summary>
+        /// The leaving after the ending's film (game_exit(0xc)): posts <see cref="GameEventKind.GameEnd"/> and never returns,
+        /// as the defeat does (<see cref="CombatFlow.Defeat"/>), so the main loop does not go on.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_exit")]
+        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) after the ending becomes the GameEnd event and a sequence that stands for good: the presentation starts the game again from its start save, " +
+                                               "as after the defeat, where the original left the program to its starter")]
+        internal static IEnumerable<Request> ExitAfterEnding(GameState g)
+        {
+            g.Events.Post(GameEventKind.GameEnd);
+            for (;;) yield return Request.Frame(StrahdMainLoop.FrameTicks);
+        }
+
+        /// <summary>
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/>, a scroll or an item that is no
         /// weapon (the rest of item_use_hand after the thrown items and weapons). <paramref name="handled"/> gets 1.
         /// </summary>
@@ -108,7 +121,7 @@ namespace DreamForge.Games
                         yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                         yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                         yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
-                        StrahdMainLoop.GameExit(g);
+                        yield return Request.Call(ExitAfterEnding(g));                 // game_exit(0xc)
                     }
                     break;
                 case 0x113:
