@@ -346,8 +346,28 @@ namespace DreamForge.Games
 
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (begin) ====
 
+        /// <summary>
+        /// The spell book screens and the game menu: their pictures past the HUD base and palettes (book.c
+        /// spellbook_screen_priest, _mage, spellbook_draw_list; menu.c game_menu, MENU_ROW_HEIGHT), the lists' places and
+        /// the words (menu_data.c).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/menu_data.c", "g_spellbook_list_pos, g_done, g_spell_level_fmt, g_spell_max_fmt, g_menu_entries")]
+        [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_screen_priest, spellbook_screen_mage, spellbook_draw_list (the pictures and palettes)")]
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu (the strip's picture and places)")]
         static void Area4(SpellTables t)
         {
+            t.Book = new SpellBookLayout
+            {
+                PriestPicture = 0x30, MagePicture = 0x32, Buttons = 0x4a, PriestPalette = 0xa, MagePalette = 0xb,
+                ListRows = new[] { 0xf, 0xf, 0xf, 0xe1, 0xe1, 0xe1 },
+                ListCols = new[] { 8, 0x6e, 0xd4, 8, 0x6e, 0xd4 },
+                Done = "done", LevelFormat = "LEVEL {0}", MaxFormat = "({0} MAX)", Font = 1,
+            };
+            t.Menu = new GameMenuLayout
+            {
+                Picture = 0x49, EntryCols = 0x28, StripRows = 0x40, TextRow = 0x1b, Font = 1,
+                Entries = new[] { "rest", "pray", "memorize", "automap", "load", "save", "quit", "options" },
+            };
         }
 
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (end) ====

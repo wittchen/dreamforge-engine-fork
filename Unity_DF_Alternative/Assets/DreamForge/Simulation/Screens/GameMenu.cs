@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The game menu (revenloft-re src/game/ui/menu.c, game_menu): a strip of eight entries along the top of the screen,
+// open while the pointer stays in it, the game clock standing. The entry under the pointer is lit; a click runs it: the
+// rest, the priests' and the mages' spell book screens, the saves (the presentation's list); the automap, saving,
+// quitting and the options are not built yet and show a placard. The strip is drawn on the page over the play screen.
+using System;
+using System.Collections.Generic;
+using DreamForge.Core;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>The game menu's pictures, places and words (menu.c, menu_data.c); the game brings them (SpellTables.Menu).</summary>
+    public sealed class GameMenuLayout
+    {
+        /// <summary>The RES0 entry past the HUD base of an entry's picture: picture 0 up, 1 under the pointer, 2 pressed.</summary>
+        public int Picture;
+        /// <summary>The columns of one entry (MENU_ROW_HEIGHT), the strip's rows (the menu stays while the pointer is above them), the words' row, their font.</summary>
+        public int EntryCols = 1, StripRows, TextRow, Font;
+        /// <summary>The entries' words, in the order of the entries (g_menu_entries).</summary>
+        public string[] Entries = Array.Empty<string>();
+    }
+
+    public static class GameMenu
+    {
+        /// <summary>The entries (MENU_REST .. MENU_OPTIONS).</summary>
+        public const int Rest = 0, Pray = 1, Memorize = 2, Automap = 3, Load = 4, Save = 5, Quit = 6, Options = 7;
+        /// <summary>The screen on show while the menu runs (g_ui_screen = 3).</summary>
+        public const int Screen = 3;
+        /// <summary>An entry's pictures: up, under the pointer, pressed.</summary>
+        public const int Up = 0, Lit = 1, Pressed = 2;
+
+        /// <summary>
+        /// The game menu, when the pointer is in the strip (else only the request is cleared): the clock stands, the
+        /// entries are drawn with the one under the pointer lit, which follows the pointer; a click presses the entry under
+        /// the pointer and runs it. Rest: the rest (<see cref="Simulation.Rest.Party"/>), then the buttons polled until let
+        /// go. Pray, memorize: the held item put away, the priest or mage screen (<see cref="SpellBookScreen"/>), and when
+        /// it was shown the view drawn again and the level's palette faded in. Load: the presentation's list of saves.
+        /// Automap, save, quit, options: a placard. The menu ends when the pointer leaves the strip: the strip goes, the
+        /// queued clicks are dropped, the screen and the clock are as before.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
+        [NotOriginal(NotOriginalKind.Addition, "the strip is drawn on the page over the play screen (ScreenLayers.OpenPage) and the page closes on leaving it; " +
+                                               "a question or screen that takes the page (the rest's questions, a placard, the spell book screens, the saves) leaves the strip to be drawn again (after the rest, when it took it); " +
+                                               "the original grabbed the screen under the strip and put it back")]
+        [NotOriginal(NotOriginalKind.Addition, "the original polls without pause; each pass with no button held waits a tick, and a pray or memorize click with no caster too (the original spun while the button stayed held)")]
+        [NotOriginal(NotOriginalKind.Addition, "the menu is open for the presentation (GameState.MenuOpen) while it runs")]
+        [NotOriginal(NotOriginalKind.Addition, "without the game's menu layout (SpellTables.Menu) there is no menu: only the request is cleared")]
+        [NotOriginal(NotOriginalKind.Placeholder, "load: the presentation's list of saves (GameState.LoadRequested) stands in for the save screen (save_screen_load); a load that fails is said there, not on the message panel (ui_msg_panel)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "automap, save, quit and options show a placard with the entry's word (automap_screen, save_screen_save, the quit question, options_screen are not ported); " +
+                                                  "the level is not stored before saving (level_save_work) and the level saving is not inhibited, as nothing saves levels yet")]
+        public static IEnumerable<Request> Run(GameState g)
+        {
+            var l = g.Spells.Menu;
+            if (l == null || g.Input.PointerRow >= l.StripRows)
+            {
+                g.MenuRequest = 0;
+                yield break;
+            }
+            Ticks.Push(g, 0);
+            int savedScreen = g.UiScreen;
+            g.UiScreen = Screen;
+            g.MenuOpen = true;
+            bool redraw = true;
+            int highlighted = 0;
+            while (g.Input.PointerRow < l.StripRows)
+            {
+                if (redraw)
+                {
+                    if (!g.Screen.PageOpen) g.Screen.OpenPage();
+                    highlighted = EntryAt(g, l);
+                    for (int entry = 0; entry < l.Entries.Length; entry++) DrawEntry(g, l, entry, highlighted == entry ? Lit : Up);
+                    redraw = false;
+                }
+                while (Mouse.PollButtons(g) == 0 && g.Input.PointerRow < l.StripRows)
+                {
+                    int hover = EntryAt(g, l);
+                    if (hover != highlighted)
+                    {
+                        int previous = highlighted;
+                        highlighted = hover;
+                        DrawEntry(g, l, previous, Up);
+                        DrawEntry(g, l, hover, Lit);
+                    }
+                    yield return Request.Frame(1);
+                }
+                if (Mouse.PollButtons(g) == 0) continue;
+                int before = highlighted;
+                highlighted = EntryAt(g, l);
+                DrawEntry(g, l, before, Up);
+                DrawEntry(g, l, highlighted, Pressed);
+                switch (EntryAt(g, l))
+                {
+                    case Rest:
+                        yield return Request.Call(Simulation.Rest.Party(g));
+                        while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                        if (!g.Screen.PageOpen) redraw = true;          // a question of the rest took the page
+                        break;
+                    case Pray:
+                    case Memorize:
+                    {
+                        g.SpellBook.Bright = false;
+                        int heldItem = g.HeldItem, heldFlag = g.HeldFlag;
+                        g.SetHeldItem(-1, 0);
+                        var shown = new Out<int>();
+                        if (highlighted == Pray) yield return Request.Call(SpellBookScreen.ScreenPriest(g, shown));
+                        else yield return Request.Call(SpellBookScreen.ScreenMage(g, shown));
+                        if (shown.Value != 0)
+                        {
+                            yield return Request.Call(ViewRedraw.Redraw(g));
+                            g.ScreenPalette = SpellBookScreen.NoPalette;    // pal_load(g_palette_set)
+                            g.PaletteFadesIn++;
+                            redraw = true;
+                            yield return Request.Frame(SpellBookScreen.FadeTicks);
+                        }
+                        else yield return Request.Frame(1);
+                        g.SetHeldItem(heldItem, heldFlag);
+                        break;
+                    }
+                    case Load:
+                        g.Screen.ClosePage();
+                        g.LoadRequested = true;
+                        while (g.LoadRequested) yield return Request.Frame(1);
+                        yield return Request.Call(ViewRedraw.Redraw(g));
+                        redraw = true;
+                        break;
+                    case Automap:
+                    case Save:
+                    case Quit:
+                    case Options:
+                    {
+                        int entry = highlighted;
+                        yield return Request.Call(Placard.Show(g, entry < l.Entries.Length ? l.Entries[entry] : ""));
+                        if (entry != Automap) yield return Request.Call(ViewRedraw.Redraw(g));
+                        redraw = true;
+                        break;
+                    }
+                }
+            }
+            g.Screen.ClosePage();
+            WorldClicks.Flush(g);                                       // ui_click_flush
+            g.MenuRequest = 0;
+            g.UiScreen = savedScreen;
+            Ticks.Pop(g);
+            g.PauseRequested = 0;
+            g.MenuOpen = false;
+        }
+
+        // The entry under the pointer.
+        static int EntryAt(GameState g, GameMenuLayout l) => g.Input.PointerCol / l.EntryCols;
+
+        // gfx_draw_res(picture, 0, entry * MENU_ROW_HEIGHT, HUD base + Picture, 0) and the entry's word centred over it.
+        static void DrawEntry(GameState g, GameMenuLayout l, int entry, int picture)
+        {
+            if (entry < 0 || entry >= l.Entries.Length) return;
+            var page = g.Screen.Page;
+            var art = g.Art;
+            if (art != null && art.HudBase >= 0) page.Draw(art.Sprite(0, art.HudBase + l.Picture, picture), entry * l.EntryCols, 0);
+            var font = art?.Font(l.Font);
+            string word = l.Entries[entry];
+            if (font != null) page.Text(font, word, entry * l.EntryCols + ((l.EntryCols - TextWrap.Measure(font, word)) >> 1), l.TextRow);
+            g.Screen.Version++;
+        }
+    }
+}

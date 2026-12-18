@@ -116,6 +116,12 @@ namespace DreamForge.Simulation
         // ==== Stage "spells and rest", area 3: rest (fields end) ====
 
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (fields begin) ====
+
+        /// <summary>The spell book screens' pictures, palettes, lists and words (SpellBookScreen); null: the game has none (no screen is shown).</summary>
+        public SpellBookLayout Book;
+        /// <summary>The game menu's pictures, places and words (GameMenu); null: the game has none (no menu opens).</summary>
+        public GameMenuLayout Menu;
+
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (fields end) ====
     }
 

@@ -129,7 +129,7 @@ namespace DreamForge.Games
                 yield return Request.Frame(FrameTicks);
                 if (QuitRequested(g)) yield break;
                 if (g.PendingStoryEvent != 0) yield return Request.Call(DispatchStoryEvent(g));
-                if (g.MenuRequest != 0) GameMenu(g);
+                if (g.MenuRequest != 0) yield return Request.Call(GameMenu(g));
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 MessageLine.Draw(g);
@@ -371,13 +371,12 @@ namespace DreamForge.Games
         /// <summary>The pending story event runs (story_event_dispatch, StrahdStory.Dispatch through the story hooks).</summary>
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event; the screen redraw with its world step on leaving it " +
-                                                  "(ViewRedraw.Redraw, menu.c:460-524) comes with the menu")]
-        static void GameMenu(GameState g)
-        {
-            g.Events.Post(GameEventKind.OpenMenu);
-            g.MenuRequest = 0;
-        }
+        // ==== Stage "spells and rest", area 4: the game menu (begin) ====
+
+        /// <summary>The game menu (<see cref="Simulation.GameMenu.Run"/>): the strip of rest, pray, memorize and the rest along the top.</summary>
+        static IEnumerable<Request> GameMenu(GameState g) => Simulation.GameMenu.Run(g);
+
+        // ==== Stage "spells and rest", area 4: the game menu (end) ====
 
     }
 }

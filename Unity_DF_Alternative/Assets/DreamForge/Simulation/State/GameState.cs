@@ -84,6 +84,32 @@ namespace DreamForge.Simulation
         /// put a cast of their own here.
         /// </summary>
         public Func<GameState, int, int, Out<int>, IEnumerable<Request>> CastSpell = SpellCast.Spell;
+
+        // ==== Stage "spells and rest", area 4: spell book screens, menu (begin) ====
+        /// <summary>
+        /// The COLORS entry the whole-screen layer is shown in instead of the level's palette set
+        /// (<see cref="SpellBookScreen.NoPalette"/>: the palette set); a spell book screen sets its own (g_palette after
+        /// pal_load). Only for the presentation.
+        /// </summary>
+        public int ScreenPalette = SpellBookScreen.NoPalette;
+        /// <summary>The screen palette's entries 0 to <see cref="SpellBookScreen.DimmedEntries"/> - 1 at 6/8 towards black (pal_blend_toward); false: bright.</summary>
+        public bool ScreenPaletteDimmed;
+        /// <summary>
+        /// How many palette fades out and in ran (pal_fade_out, pal_fade_in), each over
+        /// <see cref="SpellBookScreen.FadeTicks"/>: the presentation plays each new one; after a fade out the screen stays
+        /// black until the next fade in.
+        /// </summary>
+        public int PaletteFadesOut, PaletteFadesIn;
+        /// <summary>What the spell book screens keep while they run (their lists' columns, the bright palette, the colour map).</summary>
+        public readonly SpellBookState SpellBook = new SpellBookState();
+        /// <summary>The game menu runs (<see cref="GameMenu.Run"/>): its strip stands on the page. Only for the presentation.</summary>
+        public bool MenuOpen;
+        /// <summary>
+        /// The menu's load asks the presentation for its list of saves and waits while this is set: the presentation
+        /// clears it when the list closes without a load; a load starts the game anew from the save.
+        /// </summary>
+        public bool LoadRequested;
+        // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
         /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
         public int Ambient, LightBoost;
         /// <summary>The hour the sky was last updated for, -1 for none; the night picture shown (-1 by day) and the next one (g_sky_last_hour, g_sky_night_picture, g_sky_next_night_picture).</summary>
