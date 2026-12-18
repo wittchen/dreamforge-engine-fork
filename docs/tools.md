@@ -35,8 +35,10 @@ Tools for analysing the original games, checking the engine against them and pre
 | | [ymfm](https://github.com/aaronsgiles/ymfm), [Nuked-OPL3](https://github.com/nukeykt/Nuked-OPL3), [NukedOpl (C#)](https://github.com/SaxxonPike/NukedOpl) | OPL emulation for the engine |
 | | [ScummVM Miles drivers](https://github.com/scummvm/scummvm/blob/master/audio/miles_adlib.cpp), [XMI format](https://moddingwiki.shikadi.net/wiki/XMI_Format) | How others play Miles music |
 | | [Munt](https://github.com/munt/munt), [MeltySynth](https://github.com/sinshu/meltysynth) | MT-32 emulation; SoundFont synth in C# |
-| Upscale sprites and textures | [chaiNNer](https://github.com/chaiNNer-org/chaiNNer) + [OpenModelDB](https://openmodeldb.info/) | Batch upscaling with alpha-aware models, Apple Silicon (MPS) and AMD (ROCm, NCNN) |
-| | [Upscayl](https://github.com/upscayl/upscayl), [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | Simpler alternatives |
+| Upscale sprites and textures | [chaiNNer](https://github.com/chaiNNer-org/chaiNNer) + [OpenModelDB](https://openmodeldb.info/) | Batch upscaling with alpha-aware models, Apple Silicon (MPS) and AMD (ROCm, NCNN). On AMD, NCNN runs but gives some non-NVIDIA users black pictures; PyTorch with ROCm only by manual setup |
+| | `tools/hd_upscale.py` with PyTorch's ROCm build | AMD route for the repository's own upscaler: PyTorch for ROCm keeps the `torch.cuda` interface; written and run on CUDA, not measured on AMD yet. See [hd-textures.md](hd-textures.md#amd-gpus-rocm) |
+| | [Upscayl](https://github.com/upscayl/upscayl), [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | Simpler alternatives; Upscayl and Real-ESRGAN-ncnn-vulkan have four built-in models, others need an NCNN conversion |
+| Redraw with an image model | [ComfyUI](https://github.com/Comfy-Org/ComfyUI) on ROCm | SDXL + Tile ControlNet, SeedVR2; batches over HTTP. See [hd-textures.md](hd-textures.md#redrawing-with-an-image-model-comfyui) |
 | | xBRZ (in DOSBox-X) | Non-AI baseline |
 | Compare pictures | [odiff](https://github.com/dmtrKovalenko/odiff), [pixelmatch](https://github.com/mapbox/pixelmatch) | Original frame against engine frame |
 | Unity | [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@latest), [Unity-MCP](https://github.com/CoplayDev/unity-mcp) | Tests; let an agent drive the editor |
@@ -61,4 +63,4 @@ Tools for analysing the original games, checking the engine against them and pre
 
 - Does retrokit's LE loader handle `CODE.1` and `CODE.2` as they ship, bound to DOS/4GW?
 - Does the BinDiff export work with the current Ghidra 12 release?
-- Which upscaling model works best on the games' sprites and textures? Needs a trial.
+- Which upscaling model works best on the games' sprites and textures? Needs a trial; candidates and the trial run are in [hd-textures.md](hd-textures.md#choosing-a-model).

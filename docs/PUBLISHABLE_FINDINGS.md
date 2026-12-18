@@ -5,7 +5,7 @@ A curated, living summary of what static analysis of the DOS release (GOG editio
 - **Method:** static analysis only (Ghidra, plus Python parsers run over the shipped data files). **Nothing here has been tested by running the game**; items that need that are marked 🎮.
 - **No game content is included.** This document describes formats and behaviour. You need your own copy of the game to use any of it.
 - **Public edition.** Story spoilers, an instruction listing and a few quoted strings in the working notes are replaced by descriptions; `F-` numbers are unchanged. Byte-level formats: [`formats/`](formats/README.md).
-- **Last updated:** 2026-11-25. See the [changelog](#changelog).
+- **Last updated:** 2026-12-18. See the [changelog](#changelog).
 
 ### Status labels
 | Label | Meaning |
@@ -92,6 +92,29 @@ This proves shared library code between those two games. The rest of the engine 
 - **Per game:** spells, items, story events and AI are hard-coded each time.
 
 Strahd's shipped `CODE.2` is dated March 1995, a year after the game, so this compares a rebuild.
+
+**Other games of the studio.** A desk search of public sources (2026-12-10; no other game's files were looked at) found **no fourth game on this first-person 3D engine**. The only shared piece found is the `.DFA` video format ([F-21](#f-21-dfa-cutscenes)). Per candidate:
+
+| Game | Year, developer / publisher | Verdict | Evidence |
+|---|---|---|---|
+| *Anvil of Dawn* | 1995, DreamForge / New World Computing | related by the `.DFA` format only; a different engine | Pre-rendered 3D surroundings with "movement nodes" and mini-cinematics, no real-time ray casting ([Wikipedia](https://en.wikipedia.org/wiki/Anvil_of_Dawn)); an "interpolated flip-screen cRPG" with sprites ([blog](https://lilura1.blogspot.com/2022/04/Anvil-of-Dawn-IBM-PC-MS-DOS-DreamForge-Intertainment-1995.html)); listed with DFA videos at [multimedia.cx](https://wiki.multimedia.cx/index.php?title=DFA) |
+| *Chronomaster* | 1995 or 1996 (sources differ), DreamForge | related by the `.DFA` format; engine unknown | FFmpeg's demuxer is named after it ([dfa.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dfa.c)); an older [note](https://multimedia.cx/1hit-formats.txt) lists its `.dfa` files |
+| *Dungeon Hack* | 1993, DreamForge (then Event Horizon) / SSI | not this engine: AESOP/16, as *Eye of the Beholder III* | [Wikipedia on EotB III](https://en.wikipedia.org/wiki/Eye_of_the_Beholder_III:_Assault_on_Myth_Drannor) says its AESOP engine was later used for Dungeon Hack; [Thirdeye](https://mindwerks.net/projects/thirdeye/), a reimplementation of AESOP (by John Miles), plays exactly those two games; a [CRPG Addict](https://crpgaddict.blogspot.com/2024/04/game-510-dungeon-hack-1993.html) comment names the same pair; [Hardcore Gaming 101](https://www.hardcoregaming101.net/dungeon-hack/): "built on the same engine used for the Eye of the Beholder series" |
+| *DarkSpyre*, *Dusk of the Gods* | 1990 / 1991, Event Horizon / SSI | not this engine: forerunners of a 2D line | Top-down or isometric; *The Summoning*'s interface is "slightly modified" from *Dusk of the Gods*, itself derived from *DarkSpyre* ([CRPG Addict](https://crpgaddict.blogspot.com/2020/08/game-376-summoning-1992.html), [Wikipedia](https://en.wikipedia.org/wiki/DarkSpyre)) |
+| *The Summoning* | 1992, Event Horizon / SSI | not this engine: the same 2D line | Isometric, interface from *DarkSpyre*/*Dusk of the Gods* ([Wikipedia](https://en.wikipedia.org/wiki/The_Summoning_(video_game))) |
+| *Veil of Darkness* | 1993, Event Horizon / SSI | not this engine: the same 2D line | Isometric, a variant of that interface and *The Summoning*'s dialogue system ([CRPG Addict](https://crpgaddict.blogspot.com/2021/09/brief-veil-of-darkness-1993.html), [Wikipedia](https://en.wikipedia.org/wiki/Veil_of_Darkness)) |
+| *TNN Outdoors Pro Hunter* | 1998, DreamForge / ASC Games | not this engine: Unreal Engine 1 | [Wikipedia](https://en.wikipedia.org/wiki/TNN_Outdoors_Pro_Hunter) infobox |
+| *War Wind*, *War Wind II* | 1996 / 1997, DreamForge / SSI | unknown | Real-time strategy on DirectX 2.0; no source names the engine's origin ([Wikipedia](https://en.wikipedia.org/wiki/War_Wind)) |
+| *Sanitarium* | 1998, DreamForge / ASC Games | unknown | The developers' [postmortem](https://gamedeveloper.com/design/postmortem-dreamforge-s-i-sanitarium-i-) describes "a new engine, re-using existing source code wherever possible", without naming which; isometric 2D, cutscenes in Smacker, not DFA ([Wikipedia](https://en.wikipedia.org/wiki/Sanitarium_(video_game))) |
+| *101 Dalmatians: Escape from DeVil Manor*, *Warhammer 40,000: Rites of War* | 1997 / 1999, DreamForge | not checked | Only in the [studio's title list](https://en.wikipedia.org/wiki/DreamForge_Intertainment) |
+| Cancelled projects (*Kehl: Fury Unbound*, *Legend of the Sun*, *Myst IV*, *Werewolf: The Apocalypse*) | DreamForge | unknown | Titles only in the studio's list; a fan archive page (not read) names Unreal for *Werewolf* |
+
+- **The engine has no known name.** Wikipedia calls it only a "proprietary game engine" ([Stone Prophet](https://en.wikipedia.org/wiki/Ravenloft:_Stone_Prophet)) or "identical" ([Strahd's Possession](https://en.wikipedia.org/wiki/Ravenloft:_Strahd's_Possession)). No interview, postmortem or manual text about the engine or its reuse was found for the three games; searches for interviews with Holmes, Straka and Wuenschell found only biographies. The only developer statement on engine reuse at the studio is the *Sanitarium* postmortem above.
+- **Programmers per the credits** (Wikipedia infoboxes, a secondary source; MobyGames could not be read): *Strahd's Possession* Don Wuenschell; *Menzoberranzan* Don Wuenschell ([Wikipedia](https://en.wikipedia.org/wiki/Menzoberranzan_(video_game))); *Stone Prophet* Mike Breitkreutz, Thomas J. Holmes, Don Wuenschell. Wuenschell is also credited on *Chronomaster* (with Breitkreutz and Rip Jaffurs, [Wikipedia](https://en.wikipedia.org/wiki/Chronomaster)) and *War Wind*; Holmes, a co-founder, programmed *DarkSpyre*, *The Summoning*, *Veil of Darkness*, *Dungeon Hack* and *Anvil of Dawn*, and appears on this engine's credits only with *Stone Prophet*. *Sanitarium*'s lead programmer was Chad Freeman. Shared people are a hint, not evidence of a shared engine.
+- **The studio** was founded as Event Horizon Software in 1990 (Holmes, Straka, Namestka) and renamed in 1993 ([Wikipedia](https://en.wikipedia.org/wiki/DreamForge_Intertainment)).
+- **The file names `RES0`…`RESn`, `LEVELS.DAT`, `COLORS` and `SINTAB` turn up in no source for any other game.** ModdingWiki, ScummVM and DOSBox wikis have no page on these three games. The Strahd decompilation [RLOFT](https://github.com/Hyperbog/RLOFT) mentions no other game.
+- **Open, and where to settle it:** whether the ray caster or script machine is in *Anvil of Dawn* or *Chronomaster*. Look at the file list and archive formats of a GOG install (`RES*` pattern, `COLORS`, `LEVELS.DAT`) and compare them with [`formats/`](formats/README.md). *Anvil of Dawn* is the best candidate (same DFA format, same studio, 1995), *Chronomaster* second. For the engine's name: the games' manuals or programmer interviews. For *War Wind*, *Sanitarium*, *101 Dalmatians* and *Rites of War*: their file lists and postmortems.
+- **Sources:** Wikipedia's "identical engine" sentences are secondary, without footnotes in the parts read; for the three games the format analysis above carries the claim. MobyGames, RPG Codex, Vogons, Giant Bomb and StrategyWiki returned 403; what they say is known only from search snippets and is not counted as evidence.
 
 ### F-34: Carrying one game's analysis into the next
 ✅ Confirmed (method and checks) · names marked "propagated" are only as good as the match
@@ -188,6 +211,8 @@ Cross-checks: every one of 6,842 spawns has a valid type and lies inside its map
 ✅ Confirmed: all 61 files decode to the last byte, and all 5,192 frames match FFmpeg pixel for pixel
 
 **Prior art:** FFmpeg already decodes this format, under the name "Chronomaster DFA". What follows was derived independently from the game's player code and agrees with it.
+
+**A DreamForge format, not an engine marker.** *Chronomaster* and *Anvil of Dawn*, two other DreamForge games, use DFA too: FFmpeg's demuxer ([dfa.c](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/dfa.c), `DFIA`) is named after *Chronomaster*, and [multimedia.cx](https://wiki.multimedia.cx/index.php?title=DFA) describes DFA as an "FMV format used in PC games developed by DreamForge", listing both. Their engines are different (*Anvil of Dawn*: pre-rendered flip-screen surroundings) or unknown (*Chronomaster*); see [F-29](#f-29-one-engine-three-generations).
 
 - **Header (128 bytes):** `DFIA`, `u8 0`, `u8 1` (planar), `u16 frames, width, height`, `u32 milliseconds per frame`, `u32 first chunk offset`.
 - **Chunks:** four-character name, `u32 size`, `u32 type`, data. The player uses only the type.
@@ -564,3 +589,4 @@ How it was checked, and what was *not* checked.
 | 2026-11-24 | F-45 to F-48 added (*Strahd*: names and records, the negative weapon plus, leftovers). F-14 and F-28 point to them. Q17 and Q18 added |
 | 2026-11-24 | F-49 to F-52 added (*Strahd*: story machinery, early script set, flag slips, lost handlers). Q13 lead, Q19 added |
 | 2026-11-25 | Public edition: spoilers, an instruction listing and quoted strings replaced by descriptions |
+| 2026-12-18 | F-29: other games of the studio, from a search of public sources (2026-12-10). F-21: DFA is also in *Chronomaster* and *Anvil of Dawn* |
