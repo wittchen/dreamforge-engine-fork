@@ -324,5 +324,18 @@ namespace DreamForge.Tests.Items
             Assert.That(StrahdItems.RelicsComplete(g), Is.False);
             Assert.That(g.PendingStoryEvent, Is.EqualTo(0x35), "a relic missing");
         }
+
+        /// <summary>DF-E52: a second potion of giant strength while the first works keeps the first's boost; the end takes all of it back.</summary>
+        [Test]
+        public void ASecondGiantStrengthPotionEndsWithTheStrengthFromBefore()
+        {
+            var g = New(Weapons());
+            var c = g.Party[0];
+            StrahdItems.PotionDrink(g, 0, StrahdItems.PotionGiantStrength);
+            StrahdItems.PotionDrink(g, 0, StrahdItems.PotionGiantStrength);
+            Assert.That((c.Ability[PartyInventory.Strength], c.GiantStrengthSaved), Is.EqualTo((20, 4)), "16 + 4 = 20; the second adds nothing and keeps the 4");
+            MemberEffects.EffectExpire(g, 0, MemberEffects.EffectGiantStrength);
+            Assert.That(c.Ability[PartyInventory.Strength], Is.EqualTo(16), "the effect ends with the strength from before");
+        }
     }
 }

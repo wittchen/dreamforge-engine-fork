@@ -264,10 +264,14 @@ namespace DreamForge.Games
 
         /// <summary>
         /// Member <paramref name="member"/> drinks <paramref name="item"/>: fire resistance, giant strength (strength up by
-        /// at most 20 points, the change saved to be taken back) or speed, each for 1d4+4 times ten hours. The dice are
+        /// at most 20 points, the change saved to be taken back; a second potion adds to it) or speed, each for 1d4+4 times ten hours. The dice are
         /// rolled before the clock is read, as in the original.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_potion_drink")]
+        [OriginalBug("DF-E52", "the fork's find (review N8): a second potion of giant strength while the first works saves the strength it adds, 0 at the top, " +
+                               "in place of the first's boost, so the strength gained stays for good when the effect ends",
+                     "the second potion keeps the first's boost and adds what it adds; the effect ends with the strength from before (Thomas, 18.12.2026: fix)",
+                     "src/game/items/itemrule.c:71")]
         public static void PotionDrink(GameState g, int member, int item)
         {
             var c = g.Party[member];
@@ -278,10 +282,14 @@ namespace DreamForge.Games
                     c.EffectTimer[19] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
                     break;
                 case PotionGiantStrength:
-                    c.GiantStrengthSaved = PartyInventory.AddStrength(g, member, 0x14);
+                {
+                    int added = PartyInventory.AddStrength(g, member, 0x14);
+                    // DF-E52: a second potion while the first works keeps the first's boost and adds what it adds (0 at the top)
+                    c.GiantStrengthSaved = (c.Effects & PartyInventory.EffectGiantStrength) != 0 ? c.GiantStrengthSaved + added : added;
                     c.Effects |= PartyInventory.EffectGiantStrength;
                     c.EffectTimer[23] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
                     break;
+                }
                 case PotionSpeed:
                     c.Effects |= SpeedEffect;
                     c.EffectTimer[24] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
