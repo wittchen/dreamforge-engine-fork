@@ -47,7 +47,9 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "without the game's menu layout (SpellTables.Menu) there is no menu: only the request is cleared")]
         [NotOriginal(NotOriginalKind.Placeholder, "load: the presentation's list of saves (GameState.LoadRequested) stands in for the save screen (save_screen_load); a load that fails is said there, not on the message panel (ui_msg_panel)")]
         [NotOriginal(NotOriginalKind.Placeholder, "automap, save, quit and options show a placard with the entry's word (automap_screen, save_screen_save, the quit question, options_screen are not ported); " +
-                                                  "the level is not stored before saving (level_save_work) and the level saving is not inhibited, as nothing saves levels yet")]
+                                                  "the level is not stored before saving (level_save_work) and the level saving is not inhibited, as nothing saves levels yet; " +
+                                                  "the original's automap, quit question and options draw their stone tiles from the game's random numbers (automap_screen, ui_confirm_dialogue, options_draw_background), " +
+                                                  "the placard from its own (ScreenLayers.PlacardTiles), so after them the game's random numbers run otherwise than the original's")]
         public static IEnumerable<Request> Run(GameState g)
         {
             var l = g.Spells.Menu;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game menu (Simulation/Screens/GameMenu, revenloft-re src/game/ui/menu.c game_menu; Thomas, 18.12.2026: the
-// original's menu strip): each hook runs what only it runs (the rest, the mage's spell book screen, the placard, the
-// presentation's saves), and the main loop opens the menu on its request.
+// original's menu strip): each hook runs what only it runs (the rest, the priest's and the mage's spell book screens,
+// the placard, the presentation's saves), and the main loop opens the menu on its request.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -68,24 +68,51 @@ namespace DreamForge.Tests.Screens
             Assert.That((g.MenuOpen, g.MenuRequest, g.Clock.Running, g.Screen.PageOpen, g.UiScreen), Is.EqualTo((false, 0, 1, false, 0)), "the menu ended");
         }
 
-        /// <summary>Memorize shows the mage's screen in its own palette, dimmed, without the menu's strip over it, until "done"; then the view is redrawn and the level's palette fades in.</summary>
-        [Test]
-        public void MemorizeShowsTheMagesScreen()
+        // Clicks the book entry `entry`, then on the screen "done", then leaves the strip; `atWait` sees the state at each wait.
+        static void RunBookEntry(GameState g, System.Action<Request> atWait)
         {
-            var g = World(GameMenu.Memorize);
-            bool seen = false, pressed = false;
+            bool pressed = false;
             RunMenu(g, (w, r) =>
             {
+                atWait(r);
                 if (g.Screen.FullOpen)
                 {
-                    seen |= g.ScreenPalette == T.Book.MagePalette && g.ScreenPaletteDimmed && !g.Screen.PageOpen;
                     if (r.WaitTicks == 1) (g.Input.Buttons, g.Input.PointerRow, g.Input.PointerCol) = (g.Input.Buttons ^ 1, 5, 5 + 0x42 * 4 + 1);
                 }
                 else if (!pressed) { g.Input.Buttons = 1; pressed = true; }
                 else { g.Input.Buttons = 0; g.Input.PointerRow = 100; }
             });
-            Assert.That(seen, Is.True, "the mage's screen stood");
+        }
+
+        /// <summary>
+        /// Memorize shows the mage's screen, pray the priest's (member 2 a cleric), in its own palette, dimmed, without the
+        /// menu's strip over it, until "done"; then the view is redrawn and the level's palette fades in.
+        /// </summary>
+        [TestCase(GameMenu.Memorize)]
+        [TestCase(GameMenu.Pray)]
+        public void TheBookEntriesShowTheirScreens(int entry)
+        {
+            var g = World(entry);
+            g.Party[2].ClassIds[0] = ItemRules.ClassCleric;
+            int palette = entry == GameMenu.Pray ? T.Book.PriestPalette : T.Book.MagePalette;
+            bool seen = false;
+            RunBookEntry(g, r => seen |= g.Screen.FullOpen && g.ScreenPalette == palette && g.ScreenPaletteDimmed && !g.Screen.PageOpen);
+            Assert.That(seen, Is.True, "the entry's screen stood");
             Assert.That((g.Screen.FullOpen, g.ScreenPalette, g.PaletteFadesIn - g.PaletteFadesOut, g.MenuOpen), Is.EqualTo((false, SpellBookScreen.NoPalette, 0, false)), "back to the play screen, faded in");
+        }
+
+        /// <summary>The menu's strip stays while the play screen fades out for the spell book screen (book.c spellbook_draw_list: pal_fade_out before the list is shown); it goes when the list is shown.</summary>
+        [Test]
+        public void TheStripStaysWhileThePlayScreenFadesOut()
+        {
+            var g = World(GameMenu.Memorize);
+            bool? stripInFade = null;
+            RunBookEntry(g, r =>
+            {
+                if (stripInFade == null && g.Screen.FullOpen && g.ScreenPalette == SpellBookScreen.NoPalette && r.WaitTicks == SpellBookScreen.FadeTicks)
+                    stripInFade = g.Screen.PageOpen;
+            });
+            Assert.That(stripInFade, Is.True, "the strip stood during the fade out");
         }
 
         /// <summary>Automap shows a placard (its frame draws the placards' own random numbers).</summary>

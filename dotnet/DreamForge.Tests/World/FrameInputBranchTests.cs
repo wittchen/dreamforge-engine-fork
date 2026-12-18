@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // One Unity frame's keys and pointer as raw events (Runtime/World/SimulationKeys.cs, SimulationFrameInput), the cases
-// besides a plain tap: a held key or button let go and pressed again within the frame, a tap of one button while the
-// other is held, a held key let go and tapped, two Unity keys with one scan code, a tap where the pointer moved.
+// besides a plain tap: a held key or button let go and pressed again within the frame, a held button let go and tapped,
+// a tap of one button while the other is held, a held key let go and tapped, two Unity keys with one scan code, a tap where the pointer moved.
 using System.Collections.Generic;
 using DreamForge.Simulation;
 using DreamForge.World;
@@ -57,6 +57,22 @@ namespace DreamForge.Tests.World
             var last = (150, 100, 0);
             SimulationFrameInput.Pointer(events, ref last, 150, 100, 1, 0, 0, -1, repressed: 1);
             Assert.That(events, Is.EqualTo(new[] { InputEvent.Pointer(1, 150, 100), InputEvent.Pointer(0, 150, 100), InputEvent.Pointer(1, 150, 100) }));
+        }
+
+        /// <summary>A held button let go, pressed and let go again within the frame (isPressed false, pressed this frame): its release, the second press with the hit and that one's release reach the game.</summary>
+        [Test]
+        public void AHeldButtonLetGoAndTappedIsASecondClick()
+        {
+            var events = new List<InputEvent>();
+            var last = (150, 100, 1);
+            SimulationFrameInput.Pointer(events, ref last, 150, 100, 0, 1, WorldClicks.SightFigure, 2);
+            Assert.That(events, Is.EqualTo(new[]
+            {
+                InputEvent.Pointer(0, 150, 100),
+                InputEvent.SightHit(WorldClicks.SightFigure, 2), InputEvent.Pointer(1, 150, 100),
+                InputEvent.Pointer(0, 150, 100),
+            }), "let go, pressed with the hit, let go");
+            Assert.That(last, Is.EqualTo((150, 100, 0)));
         }
 
         /// <summary>A tap of the right button while the left is held: both, then the left alone; the left stays held.</summary>

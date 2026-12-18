@@ -92,7 +92,7 @@ namespace DreamForge.Simulation
         /// <paramref name="shown"/> gets 1 when the screen was shown, 0 when no member casts priest spells.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_screen_priest")]
-        [NotOriginal(NotOriginalKind.Addition, "the screen closes the page over the play screen (the menu's strip), opens the whole-screen layer (ScreenLayers.Pages) and closes it at the end; " +
+        [NotOriginal(NotOriginalKind.Addition, "the screen opens the whole-screen layer (ScreenLayers.Pages) over the play screen and closes it at the end; the page over the play screen (the menu's strip) closes when the list is shown (DrawList); " +
                                                "the original drew on its pages and left the book under the black palette until the view was redrawn")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's book layout (SpellTables.Book) no screen is shown")]
         public static IEnumerable<Request> ScreenPriest(GameState g, Out<int> shown) => Screen(g, SpellBooks.Priest, shown);
@@ -103,7 +103,7 @@ namespace DreamForge.Simulation
         /// (<c>g.SpellSlots[2] &lt;&lt;= 1</c>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_screen_mage")]
-        [NotOriginal(NotOriginalKind.Addition, "the screen closes the page over the play screen (the menu's strip), opens the whole-screen layer (ScreenLayers.Pages) and closes it at the end; " +
+        [NotOriginal(NotOriginalKind.Addition, "the screen opens the whole-screen layer (ScreenLayers.Pages) over the play screen and closes it at the end; the page over the play screen (the menu's strip) closes when the list is shown (DrawList); " +
                                                "the original drew on its pages and left the book under the black palette until the view was redrawn")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's ring of spell slots (ItemTables.SpellSlotRing -1) no slots are doubled; the empty ring slots would match it")]
         public static IEnumerable<Request> ScreenMage(GameState g, Out<int> shown) => Screen(g, SpellBooks.Mage, shown);
@@ -122,7 +122,6 @@ namespace DreamForge.Simulation
                 if (classRow >= 0) break;
             }
             if (classRow < 0) yield break;
-            g.Screen.ClosePage();                       // the page over the play screen (the menu's strip) would lie over the screen
             g.Screen.Pages.Open();
             int hud = g.Art?.HudBase ?? 0;
             while (member != DoneButton)
@@ -204,7 +203,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_draw_list")]
         [NotOriginal(NotOriginalKind.Addition, "the palette's fades are the presentation's (GameState.PaletteFadesOut, PaletteFadesIn); each waits FadeTicks, as long as the original's fade took; " +
-                                               "the whole-screen layer lies over the play screen until the list is shown (so the play screen fades out), then instead of it")]
+                                               "the whole-screen layer lies over the play screen until the list is shown (so the play screen and the page over it, the menu's strip, fade out), then instead of it, the page closed")]
         [NotOriginal(NotOriginalKind.Placeholder, "the pointer's pictures remapped to the colours the dimming leaves (gfx_image_remap of the cursor shapes) are the presentation's; the colour map is kept for the texts drawn later")]
         public static IEnumerable<Request> DrawList(GameState g, int kind, int selected, int picture, int palette, byte[] cells, byte[] points, int nameBase)
         {
@@ -278,6 +277,7 @@ namespace DreamForge.Simulation
             b.ColourMap[0x59] = 0xed;
             b.ColourMap[0xd] = 0xee;
             b.ColourMap[0xc] = 0xef;
+            g.Screen.ClosePage();                               // the page over the play screen (the menu's strip) faded out with it and would lie over the list
             pages.ShowWithItem(pages.DrawPage);
             pages.DrawPage ^= 1;
             g.Screen.FullOverPlay = false;                      // the screen covers the play screen, which faded out under the open layer
@@ -305,6 +305,7 @@ namespace DreamForge.Simulation
         /// <paramref name="picture"/> drawn on the hidden page and shown.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "spellbook_palette_peek")]
+        [NotOriginal(NotOriginalKind.Addition, "the palette loaded and set is the presentation's (GameState.ScreenPalette, ScreenPaletteDimmed)")]
         public static void PalettePeek(GameState g, int picture, int palette)
         {
             var b = g.SpellBook;
@@ -321,6 +322,7 @@ namespace DreamForge.Simulation
 
         /// <summary>The counterpart of <see cref="PalettePeek"/>: when the bright palette shows, palette <paramref name="palette"/> dimmed and the page with the list shown.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "spellbook_palette_dim")]
+        [NotOriginal(NotOriginalKind.Addition, "the palette loaded, dimmed and set is the presentation's (GameState.ScreenPalette, ScreenPaletteDimmed)")]
         public static void PaletteDim(GameState g, int palette)
         {
             var b = g.SpellBook;

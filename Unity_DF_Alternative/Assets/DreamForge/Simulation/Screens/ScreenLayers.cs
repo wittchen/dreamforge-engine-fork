@@ -104,7 +104,7 @@ namespace DreamForge.Simulation
         /// <summary>Counts every change of the layers, so the presentation redraws them once per change.</summary>
         public int Version;
 
-        /// <summary>The placards' own tiles (<see cref="Placard"/>): the game's random generator stays as the original's would be.</summary>
+        /// <summary>The placards' own tiles (<see cref="Placard"/>): for a film the game's random generator stays as the original's would be; for the game menu's placards it does not (GameMenu.Run).</summary>
         public readonly Core.OriginalRandom PlacardTiles = new Core.OriginalRandom(1);
 
         /// <summary>Whether a page is open.</summary>

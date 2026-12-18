@@ -76,8 +76,9 @@ namespace DreamForge.World
     /// since the frame before, and what was pressed and let go within the frame. Unity only reports the state at the end
     /// of a frame (30 a second in the editor), while the original's interrupt handlers see every press; a press let go
     /// within the frame (a tap on the trackpad, a quick key) goes in as a press and its release, so the simulation keeps it
-    /// as it keeps a quick click (Simulation.Mouse.WaitStarts), and a held key or button let go and pressed again within
-    /// the frame (the second click of a quick double click) as its release and a press.
+    /// as it keeps a quick click (Simulation.Mouse.WaitStarts), a held key or button let go and pressed again within
+    /// the frame (the second click of a quick double click) as its release and a press, and one let go, pressed and let
+    /// go again as its release, a press and its release.
     /// </summary>
     public static class SimulationFrameInput
     {
@@ -119,8 +120,9 @@ namespace DreamForge.World
         /// <summary>
         /// The pointer's events at (<paramref name="col"/>, <paramref name="row"/>, play screen pixels): first, for the
         /// buttons of <paramref name="held"/> also in <paramref name="repressed"/> (let go and pressed again within the
-        /// frame), the pointer with them pressed (when they were not held before) and then let go; then, when the point or
-        /// the buttons changed since the last one (<paramref name="last"/>; buttons -1 before the first), the pointer with
+        /// frame), the pointer with them pressed (when they were not held before) and then let go; then, for the buttons of
+        /// <paramref name="tapped"/> held before (let go, pressed and let go again within the frame), the pointer with them
+        /// let go; then, when the point or the buttons changed since the last one (<paramref name="last"/>; buttons -1 before the first), the pointer with
         /// <paramref name="held"/> and <paramref name="tapped"/> (pressed and let go within the frame); then, for a tap, the
         /// pointer again with <paramref name="held"/> alone. Unity's sight hit (<paramref name="sightKind"/>, 0 for none,
         /// and <paramref name="sightIndex"/>) goes just before each pointer that presses a button. Updates
@@ -137,6 +139,8 @@ namespace DreamForge.World
                 Send(events, ref last, col, row, before | repressed, sightKind, sightIndex);
                 Send(events, ref last, col, row, before & ~repressed, sightKind, sightIndex);
             }
+            int retapped = tapped & Math.Max(last.Buttons, 0);   // held before, let go, pressed and let go again: its release first
+            if (retapped != 0) Send(events, ref last, col, row, last.Buttons & held, sightKind, sightIndex);
             Send(events, ref last, col, row, held | tapped, sightKind, sightIndex);
             if (tapped != 0) events.Add(InputEvent.Pointer(held, col, row));
             last = (col, row, held);
