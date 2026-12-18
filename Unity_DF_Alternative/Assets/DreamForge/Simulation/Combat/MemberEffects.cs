@@ -128,7 +128,7 @@ namespace DreamForge.Simulation
                     SkyClock.SetBoost(g, g.LightBoost);                  // shade_set_boost(g_light_boost)
                     break;
                 case EffectStoneskin:
-                    c.StoneskinCount--;
+                    c.StoneskinCount = 0;          // DF-E22: every end clears the counter (the original took one off)
                     break;
                 case EffectAbsorb:
                     c.AbsorbExtra = 0;
@@ -163,12 +163,13 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Member <paramref name="member"/>'s Stoneskin takes a figure's blow: one blow fewer is left of the counter the cast
         /// rolled (<see cref="Character.StoneskinCount"/>); the last one ends the effect (<see cref="EffectExpire"/>, which
-        /// takes it off the counter).
+        /// sets the counter to 0, as every end of the effect does).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_monster_attack (Stoneskin's part)")]
         [OriginalBug("DF-E22", "found in the fork's reading, not in revenloft-re's list: the first blow on Stoneskin ended the effect (spell_effect_expire), although the cast rolls the blows it " +
                                "takes (1d4 + half the mage level, +0x1f2) and nothing read them",
-                     "each blow takes one off the counter, the effect ends with the last (Thomas, 18.12.2026: fix)", "src/game/combat/combat.c:318")]
+                     "each blow takes one off the counter, the effect ends with the last (Thomas, 18.12.2026: fix); every end of the effect (the last blow, its time, Dispel Magic) " +
+                     "sets the counter to 0, where the original took one off and left the rest for the next cast (Thomas, 18.12.2026: set to 0)", "src/game/combat/combat.c:318, src/game/spells/cast.c:76")]
         public static void StoneskinBlow(GameState g, int member)
         {
             var c = g.Party[member];

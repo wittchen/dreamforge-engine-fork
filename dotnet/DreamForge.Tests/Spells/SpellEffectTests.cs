@@ -302,6 +302,18 @@ namespace DreamForge.Tests.Spells
             Assert.That((c.Effects & CombatRules.EffectStoneskin, c.StoneskinCount), Is.EqualTo((0, 0)), "the last one ends it");
         }
 
+        /// <summary>DF-E22 (Thomas, 18.12.2026: set to 0): Stoneskin ended by Dispel Magic with 3 blows left leaves no rest; the original took one off (2 stayed for the next cast).</summary>
+        [Test]
+        public void DfE22EveryEndOfStoneskinClearsTheCounter()
+        {
+            var g = CombatFlowTests.NewWorld();
+            var c = g.Party[0];
+            c.Effects |= CombatRules.EffectStoneskin;
+            c.StoneskinCount = 3;
+            MemberEffects.DispelMagic(g, 0);
+            Assert.That((c.Effects & CombatRules.EffectStoneskin, c.StoneskinCount), Is.EqualTo((0, 0)), "DF-E22");
+        }
+
         /// <summary>DF-E55: the wand's detection twice by one member counts the member once; the end takes it back.</summary>
         [Test]
         public void DfE55TheWandsDetectionCountsAMemberOnce()
