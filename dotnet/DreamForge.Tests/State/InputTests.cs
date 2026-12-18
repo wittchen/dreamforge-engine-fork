@@ -273,6 +273,35 @@ namespace DreamForge.Tests.State
                         Is.EqualTo((0, 100, MovePanel.ViewRow0, 0)), "let go outside");
         }
 
+        /// <summary>
+        /// Thomas, 18.12.2026 (the outside counts as the edge): while a spell book's list stands, the pointer leaving right
+        /// of or below the window shows the bright picture, as at the screen's right column or bottom row; left of or
+        /// above the window the game keeps its place and the list stays dimmed. Back in, the list is dimmed again. With no
+        /// list the outside keeps the game's place (<see cref="OutsideTheWindowTheGameKeepsItsPlace"/>).
+        /// </summary>
+        [TestCase(319, 120, false, TestName = "book: right is bright")]
+        [TestCase(160, 399, false, TestName = "book: below is bright")]
+        [TestCase(319, 0, false, TestName = "book: above right is bright, no menu")]
+        [TestCase(0, 120, true, TestName = "book: left stays dimmed")]
+        [TestCase(160, 0, true, TestName = "book: above stays dimmed")]
+        public void OnASpellBookTheOutsideRightOrBelowIsTheEdge(int col, int row, bool dimmed)
+        {
+            var g = new GameState { Spells = StrahdSpells.Tables };
+            for (int i = 0; i < GameState.PartySize; i++) g.Party[i] = new DreamForge.Formats.Character();   // no casters: "done" only
+            var host = new Host(g);
+            host.Give(0, 100, 100);
+            var runner = new SequenceRunner(SpellBookScreen.Menu(g, SpellBooks.Mage, 1, 4, 11, new byte[80], new byte[8], 0x42, new Out<int>()), g);
+            var r = runner.Advance(0, null);
+            while (r.WaitTicks != 1) r = runner.Advance(r.WaitTicks, null);   // the fades
+            Assert.That(g.ScreenPaletteDimmed, Is.True, "in the window: dimmed");
+            host.Give(0, col, row, outside: true);
+            r = runner.Advance(1, null);
+            Assert.That((g.ScreenPaletteDimmed, g.MenuRequest), Is.EqualTo((dimmed, 0)), "outside");
+            host.Give(0, 100, 100);
+            r = runner.Advance(1, null);
+            Assert.That(g.ScreenPaletteDimmed, Is.True, "back in: dimmed");
+        }
+
         // ---- a click between two polls of a wait (Mouse.PollButtons, NotOriginal: the original polls without pause)
 
         static readonly InputEvent[] QuickClick = { InputEvent.Pointer(1, 160, 132), InputEvent.Pointer(0, 160, 132) };

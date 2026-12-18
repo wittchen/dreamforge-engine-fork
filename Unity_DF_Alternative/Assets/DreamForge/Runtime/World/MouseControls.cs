@@ -454,7 +454,8 @@ namespace DreamForge.World
         /// <summary>
         /// With the simulation (S): the pointer goes to the game in the play screen's pixels (320 x 400, held at its
         /// edges as the original's mouse is), with the buttons of a press that reached the game. Outside the window no
-        /// press starts and, with no press held, the game keeps its place (Simulation.Mouse.OutsideWindow). In the 3D view the
+        /// press starts and, with no press held, the game keeps its place, on a spell book's list right of and below the
+        /// window count as its edge (Simulation.Mouse.OutsideWindow). In the 3D view the
         /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
         /// there sends Unity's hit on a figure, fixture or floor item first, and what the pointer is over picks its
         /// shape. The game's own rules then walk, use, open the menu (top row) and switch step mode. Without the frame
