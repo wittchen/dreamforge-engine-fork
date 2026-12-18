@@ -357,8 +357,8 @@ namespace DreamForge.Games
         /// <summary>The pending story event runs (story_event_dispatch, StrahdStory.Dispatch through the story hooks).</summary>
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event; the world step and frame on leaving it (view_redraw_screen ends " +
-                                                  "with world_step_and_render, menu.c:460-524) are missing; they come with the screen redraw")]
+        [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event; the screen redraw with its world step on leaving it " +
+                                                  "(ViewRedraw.Redraw, menu.c:460-524) comes with the menu")]
         static void GameMenu(GameState g)
         {
             g.Events.Post(GameEventKind.OpenMenu);

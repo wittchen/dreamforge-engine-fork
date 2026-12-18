@@ -28,6 +28,12 @@ namespace DreamForge.Simulation
         ItemDropped,
         /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (<see cref="PartySay"/>; for the log, the voice comes with the sound).</summary>
         PartySays,
+        /// <summary>Play voice sample <see cref="GameEvent.Value"/> (a RES10 entry: the voice base of the conversations plus the script's numbers) with a line of a conversation.</summary>
+        Voice,
+        /// <summary>The figure of the conversation says line <see cref="GameEvent.Value"/> of the game's strings (for the log; the voice comes as <see cref="Voice"/>).</summary>
+        FigureSays,
+        /// <summary>Bring back the music that played before the conversation began, with its volume and tempo (the presentation keeps it from the conversation's <see cref="MusicFade"/>; the simulation keeps no music).</summary>
+        MusicResume,
         /// <summary>
         /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit). The
         /// simulation stands from here on; the presentation starts the game again from its start save.

@@ -40,6 +40,8 @@ namespace DreamForge.Simulation
         public ItemTables Items = new ItemTables();
         /// <summary>The inventory screen's layout of the game (pictures, boxes); null without one.</summary>
         public InventoryLayout InventoryLayout;
+        /// <summary>The conversation screen's layout; null: none.</summary>
+        public DialogueLayout DialogueLayout;
         /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();
         /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>
@@ -69,6 +71,12 @@ namespace DreamForge.Simulation
         public int PendingStoryEvent;
         /// <summary>The picture drawn over the view (from the base of the view pictures), -1 for none: the mirror's flight and flash.</summary>
         public int ViewOverlay = -1;
+        /// <summary>
+        /// The picture the screen redraw puts over the view while a story scene runs (g_view_overlay_mode, its picture
+        /// from the game): the RES file (<see cref="ViewPicture.HudGroup"/> or <see cref="ViewPicture.Group"/>, -1 none)
+        /// and the picture (<see cref="ViewRedraw.Redraw"/>).
+        /// </summary>
+        public int RedrawOverlayGroup = -1, RedrawOverlayPicture;
         /// <summary>The view turns by itself each frame: the party stands on an active spinner (g_view_spin).</summary>
         public int ViewSpin;
         /// <summary>Requests the main loop answers: the pause screen, the game menu (g_pause_requested, g_menu_request).</summary>
@@ -120,6 +128,8 @@ namespace DreamForge.Simulation
         public LevelState Here;
         public readonly GameEvents Events = new GameEvents();
         public readonly SceneFrame Scene = new SceneFrame();
+        /// <summary>The conversation's state: script, answers, timers, bases, speaker (g_dialogue_*).</summary>
+        public readonly DialogueState Dialogue = new DialogueState();
 
         /// <summary>The game's controls: the movement zones of the panel and the view (from the profile).</summary>
         public PlayScreenControls Controls;
@@ -130,6 +140,13 @@ namespace DreamForge.Simulation
         public readonly ScreenLayers Screen = new ScreenLayers();
         /// <summary>Reads a level's records from the game's files by number (null: no such level).</summary>
         public Func<int, Level> LevelSource;
+        /// <summary>Reads RES9 entry n as a conversation script's words (null: none; res_script_load).</summary>
+        public Func<int, ushort[]> DialogueSource;
+        /// <summary>
+        /// The built-in characters who join as companions, by number (g_npc_member_templates): taken from the save, written
+        /// back when a companion leaves (<see cref="Companions.StoreTemplate"/>).
+        /// </summary>
+        public Character[] NpcTemplates = Array.Empty<Character>();
 
         // The world the rules read (gw->monster_types, gw->fixture_types, the view tables).
         /// <summary>The figure types by type number; the game fills them from its type file.</summary>
@@ -268,11 +285,13 @@ namespace DreamForge.Simulation
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
         /// the caster bits recomputed), the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
+        /// and the companions' templates (copies of the save's built-in characters);
         /// then enters the level, schedules story event 9999, takes the missiles (after the entry, which empties their list) and sets the spin of the view.
         /// The data is taken at once; the returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the NPC templates of the save are not taken over yet (conversations); " +
+        [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
+                                                  "the templates are the records the layout finds from the end of the file; " +
                                                   "the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
         public IEnumerable<Request> ReadSave(SaveGame save)
         {
@@ -309,6 +328,7 @@ namespace DreamForge.Simulation
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
             TakeItemBlocks(save);
+            NpcTemplates = save.BuiltIn == null ? Array.Empty<Character>() : Array.ConvertAll(save.BuiltIn, c => c?.Copy());
             Level = -1;
             return EnterSavedLevel(save);
         }

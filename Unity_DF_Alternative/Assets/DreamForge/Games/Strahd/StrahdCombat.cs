@@ -302,7 +302,7 @@ namespace DreamForge.Games
         /// <summary>The trigger scripts Strahd's death runs, first and last.</summary>
         public const int StrahdDeathScriptFirst = 0x1F, StrahdDeathScriptLast = 0x21;
 
-        /// <summary>Type 0x18 has risen again (its frame drawn): encounter 1 starts (a placard until conversations are ported).</summary>
+        /// <summary>Type 0x18 has risen again (its frame drawn): conversation 1 starts.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_monster")]
         public static System.Collections.Generic.IEnumerable<Request> Revived(GameState g, PlacedObject m)
         {

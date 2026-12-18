@@ -11,10 +11,13 @@ namespace DreamForge.World
     /// (the mirror's flight), the message line and, while one is open, the page of a spoken sentence, a text, a picture or
     /// a placard, over the play screen in the same
     /// rectangle as GameFrame. While the whole-screen layer is open (the inventory) it stands instead of the play screen,
-    /// on black, also when the frame is hidden, with the page over it. Each layer becomes a texture again only when the
-    /// layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the whole-screen
-    /// layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands (it only grows until
-    /// it closes). Only shows; the simulation decides what stands there and when it goes.
+    /// on black, also when the frame is hidden, with the page over it; the conversation's pages (ScreenLayers.FullOverPlay)
+    /// lie over the standing play screen with its view picture and message line instead, with the window around the
+    /// screen black when the frame is hidden. Each layer becomes a texture again
+    /// only when the layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the
+    /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
+    /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
+    /// Only shows; the simulation decides what stands there and when it goes.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class ScreenOverlay : MonoBehaviour
@@ -47,9 +50,9 @@ namespace DreamForge.World
         int version = -1, set = -1;
         bool pageShown, viewShown, fullShown;
         HdComposer fullHd;
-        // The whole-screen layer as last drawn: its calls, the palette set, and the last call (a list started again
-        // by the next opening tells by a differing call or fewer calls).
-        int fullOps, fullSet = -1;
+        // The whole-screen layer as last drawn: its calls, the palette set, its count of replaced lists, and the last call
+        // (a list started again tells by a differing call, fewer calls or a changed count).
+        int fullOps, fullSet = -1, fullResets = -1;
         IndexedCanvas.Op fullLast;
         // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
         // how long it has played; the view layer as last drawn (bottom row first).
@@ -176,8 +179,9 @@ namespace DreamForge.World
                 full = new Texture2D(w, h, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
-            bool again = opened || PaletteSet != fullSet || c.Ops.Count < fullOps
+            bool again = opened || PaletteSet != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
                          || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
+            fullResets = c.Resets;
             fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps);
             fullOps = c.Ops.Count;
             fullLast = c.Ops[fullOps - 1];
@@ -208,11 +212,25 @@ namespace DreamForge.World
             var s = GameFrame.ScreenRect();
             if (fullShown && full != null)
             {
-                // Instead of the play screen, the 3D view and the frame, whether the frame shows or not.
-                var colour = GUI.color;
-                GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-                GUI.color = colour;
+                // Instead of the play screen, the 3D view and the frame, whether the frame shows or not; the conversation's
+                // pages lie over the standing play screen instead, as the original's pages hold it until one is shown.
+                if (!Layers.FullOverPlay) Black(new Rect(0, 0, Screen.width, Screen.height));
+                else if (frame.Showing)
+                {
+                    if (viewShown && view != null) GUI.DrawTexture(s, view);   // the play screen's own layers under the pages
+                    GUI.DrawTexture(s, message);
+                }
+                else
+                {
+                    // Frame not showing (hidden with H, or the top-down view): the window around the 4:3 screen goes
+                    // black as with the inventory, covering what is drawn there below this depth (the party strip, the
+                    // on-screen log) (Thomas, 18.12.2026); the screen itself keeps the full-window 3D view under the
+                    // pages' clear parts (a sentence's box before the first page is shown).
+                    Black(new Rect(0, 0, s.x, Screen.height));
+                    Black(new Rect(s.xMax, 0, Screen.width - s.xMax, Screen.height));
+                    Black(new Rect(s.x, 0, s.width, s.y));
+                    Black(new Rect(s.x, s.yMax, s.width, Screen.height - s.yMax));
+                }
                 GUI.DrawTexture(s, full);
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;
@@ -221,6 +239,15 @@ namespace DreamForge.World
             if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture with the view frame's pieces over it
             GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
+        }
+
+        static void Black(Rect r)
+        {
+            if (r.width <= 0 || r.height <= 0) return;
+            var colour = GUI.color;
+            GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = colour;
         }
 
         void OnDestroy()

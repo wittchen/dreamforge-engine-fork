@@ -17,13 +17,15 @@ namespace DreamForge.Simulation
         /// rows lower; <paramref name="centred"/> centres each line on the 320 columns of the screen instead. A line ends
         /// before the word that would pass the width, the spaces after it are skipped; a byte 1 ends a line like the end
         /// of the text (B067). Returns the number of lines. Without a canvas or font it only counts (a font of width 0
-        /// per character never wraps).
+        /// per character never wraps). The glyphs go through <paramref name="colour"/> when it is given, the text colour
+        /// the original's text_draw_at and text_draw_centred draw with (text_set_colour).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/gfx/textwrap.c", "gfx_draw_text_wrapped")]
         [PortedFrom("revenloft-re", "src/engine/gfx/text.c", "text_draw_centred")]
         [NotOriginal(NotOriginalKind.Addition, "a word wider than the line is printed with the rest of the text and ends the wrapping; " +
                                                "the original prints it again on every next line without end (no text of the game has such a word)")]
-        public static int Draw(IndexedCanvas canvas, GameFont font, bool centred, int row, int col, int lineStep, int maxWidth, string text)
+        public static int Draw(IndexedCanvas canvas, GameFont font, bool centred, int row, int col, int lineStep, int maxWidth, string text,
+                               byte[] colour = null)
         {
             int lines = 0;
             if (string.IsNullOrEmpty(text)) return 0;
@@ -36,12 +38,12 @@ namespace DreamForge.Simulation
                 {
                     if (lineEnd < start)
                     {
-                        Print(canvas, font, centred, row, col, Rest(buf, start));
+                        Print(canvas, font, centred, row, col, Rest(buf, start), colour);
                         lines++;
                         break;
                     }
                     char saved = buf[lineEnd];
-                    Print(canvas, font, centred, row, col, new string(buf, start, lineEnd - start));
+                    Print(canvas, font, centred, row, col, new string(buf, start, lineEnd - start), colour);
                     lines++;
                     if (saved == '\0') break;
                     row += lineStep;
@@ -89,11 +91,11 @@ namespace DreamForge.Simulation
         }
 
         // text_draw_centred (row, 0, 0x140) or text_draw_at (row, col).
-        static void Print(IndexedCanvas canvas, GameFont font, bool centred, int row, int col, string line)
+        static void Print(IndexedCanvas canvas, GameFont font, bool centred, int row, int col, string line, byte[] colour)
         {
             if (canvas == null || font == null) return;
             if (centred) col = (ScreenWidth - Measure(font, line)) >> 1;
-            canvas.Text(font, line, col, row);
+            canvas.Text(font, line, col, row, colour);
         }
     }
 }

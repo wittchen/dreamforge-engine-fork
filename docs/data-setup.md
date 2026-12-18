@@ -18,6 +18,10 @@ python3 -I tools/iso_extract.py "/path/to/game.gog" "/path/to/extracted_cd"
 | *Strahd's Possession* | `game.gog` | `RES9` to `RES12`, `.ANM` cutscenes |
 | *Stone Prophet* | `gog.game` | `COLORS`, `INIT`, `LEVELS.DAT`, `NPCS.DAT`, `OBJECTS.DAT`, `LEVINFO`, `TABLES`, `SINTAB`, `RES10`, cutscenes (`CINE/`) |
 
+### From Steam
+
+On macOS, `tools/steam-holen.sh <steam user>` downloads the Windows versions you own with SteamCMD to `~/Spiele/dreamforge/` (`ravenloft/` for *Strahd's Possession* and *Stone Prophet*, `menzo/` for *Menzoberranzan*). SteamCMD gets a home folder of its own there (`.steamcmd-home`), because with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Details: [tools/README.md](../tools/README.md#getting-the-games-from-steam).
+
 ## 2. Write `data-path.txt`
 
 Plain UTF-8 text, one `key = path` per line. Leave out the games you don't have. Lines starting with `#` are comments, and paths are used as written (no quotes, spaces are fine).
@@ -91,6 +95,7 @@ What happens:
 - When the editor loads, Steamworks.NET writes `Unity_DF_Alternative/steam_appid.txt` with 480 (Valve's test app). In the editor the module overwrites it with the game's app id before it starts Steam, because Valve lets this file override what Steam provides. In player builds the module only sets environment variables.
 - The file is in `.gitignore`. Never commit it and never put it next to a build you pass on.
 - `ProjectSettings/SteamworksNETSettings.json` stops Steamworks.NET from adding its define to `ProjectSettings.asset`; the module doesn't need it.
+- A newer Unity may move the working directory on macOS: an open Steamworks.NET issue reports `steam_appid.txt` not found from Unity 6000.5 on (section 7).
 
 Builds that contain the Steam module are for your own use only for now: whether they may be passed on under the GPL is open (see [NOTICE](../NOTICE)). To build without Steam, delete `Assets/DreamForge/Runtime/Steam/` and the `com.rlabrecque.steamworks.net` line in `Packages/manifest.json`.
 
@@ -103,10 +108,12 @@ A player build is the engine as a program of its own, without the Unity editor. 
 <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.MacOS -logFile -
 ```
 
+- The editor version is 6000.3.29f1; why, and what a newer one would change: section 7.
 - Linux needs the Unity module *Linux Build Support (Mono)* (Unity Hub > Installs > Add modules); without it the build stops with that message and exit code 1.
 - Output: `Unity_DF_Alternative/Builds/Linux64/DreamForge.x86_64` or `Unity_DF_Alternative/Builds/macOS/DreamForge.app` (ignored by git); `-buildOutput <path>` puts it elsewhere. On Linux copy the whole folder: the program needs `DreamForge_Data/` and `UnityPlayer.so` next to it.
 - A player build rewrites settings files in the project: `Assets/Settings/PC_RPAsset.asset` (the `m_Prefilter*` fields), `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset` (the `m_RuntimeSettings` list), `ProjectSettings/ProjectSettings.asset` (`preloadedAssets`, `m_BuildTargetBatching`) and sometimes `ProjectSettings/UnityConnectSettings.asset` (`m_Enabled`, which turns Unity's online services on). They are build by-products, not settings to commit; check `git status` after a build and restore them.
 - The build holds the game list (`Launcher.unity`) and the *Strahd* scene (`LevelWalkStrahd.unity`). It opens with the game list; Play on a tile starts that game. `-game strahd`, `-game menzo` or `-game prophet` on the player's command line skips the list and starts the game; a bad value shows the list with the error on top. Every game plays in the *Strahd* scene with that scene's other settings (start level, start where the save is). One start of the program plays one game; to choose another, start the program again.
+- `-level <n> -cell <column>,<row>` starts a game whose world runs on the simulation (*Strahd*) in level `n` at that cell, with the save's party, instead of where the save is (an engine addition for checks: `-game strahd -level 9 -cell 22,66` stands beside a figure to talk to). Without `-cell` the engine picks an open cell (the one with the most open neighbours, nearest the middle of the map); a cell that is no open floor becomes the nearest one; a level the game doesn't have stops the start with a message. A bad value is reported in the log (`[SIM] -level needs …`) and the game starts as the scene says; a good one is logged as `[SIM] start given on the command line`.
 - The player looks for `data-path.txt` as in section 2: `DREAMFORGE_DATA_PATH`, or `persistentDataPath`, which is `~/.config/unity3d/wittchen/DreamForge/` on Linux and `~/Library/Application Support/wittchen/DreamForge/` on macOS (company `wittchen`, product `DreamForge`, bundle id `com.github.wittchen.dreamforge`; before December 2026 the folder was `DefaultCompany/Unity_DF_Alternative/`, so move a `data-path.txt` from there). The log (`Player.log`) is in the same folder on Linux and in `~/Library/Logs/wittchen/DreamForge/` on macOS.
 - The engine's settings (`settings.json`, so far only mouse look) are in the same `persistentDataPath` folder, also when you play in the editor (on macOS `~/Library/Application Support/wittchen/DreamForge/`). The game list's settings row writes the file; without it the engine behaves as the original. What it holds: [architecture.md](architecture.md#settings-and-data).
 - To start a macOS build with environment variables, run the program inside the app: `DREAMFORGE_STEAM_APPID=1904560 Unity_DF_Alternative/Builds/macOS/DreamForge.app/Contents/MacOS/DreamForge`.
@@ -133,6 +140,86 @@ In Steam: **Library**, right-click the collection, **Properties > General > Laun
 - Launch options belong to the collection, not to one of its games: both of its launch choices (*Strahd's Possession* and *Stone Prophet*) start the engine the same way. Without `-game` both open the game list, so both games stay reachable from Steam.
 - Not checked yet: whether Steam counts the play time for a program started this way, and whether the engine runs inside Steam's Linux runtime container when Steam wraps the command in it. Look at `Player.log` (section 5) if the engine doesn't appear.
 - Steam Cloud keeps syncing the original's saves before and after a run. The engine never writes to the game's folders (section 3), so it doesn't touch them.
+
+## 7. Unity version
+
+The project is on **Unity 6000.3.29f1** (6.3 LTS, `ProjectSettings/ProjectVersion.txt`), for all three games. The original project's author set it on 25 November 2026, when 6.7 was still in beta and 6.3 was the latest LTS; the fork has never changed it. That the choice was made deliberately against 6.7 is not documented. Research as of 10 December 2026; some pages were read through a summarising tool, so quoted phrases are not all checked word for word.
+
+### Versions
+
+| Version | Kind | Released | Supported until |
+|---|---|---|---|
+| 6.0 | LTS | 29 April 2024 | October 2026; Enterprise/Industry one year more |
+| **6.3** | LTS | 4 December 2025 | **December 2027**; Enterprise/Industry one year more ([endoflife.date](https://endoflife.date/unity): 4 December 2028 extended) |
+| 6.4 | Update | 18 March 2026 (endoflife.date) | ended 17 June 2026 (endoflife.date) |
+| 6.5 | Update | 15 June 2026 (endoflife.date) | ended 31 August 2026 (endoflife.date) |
+| 6.6 | Update | 1 September 2026 | until 6.7 arrives ([forum](https://discussions.unity.com/t/unity-6-6-is-now-available/1735357)) |
+| 6.7 | LTS | dates differ: [forum announcement](https://discussions.unity.com/t/unity-6-7-lts-is-now-available/1743329) 4 December 2026, [release notes of 6000.7.0f1](https://unity.com/releases/editor/whats-new/6000.7.0f1) 9 December 2026 | "two-year LTS", Enterprise/Industry one year more; no date given (about the end of 2028 is our own arithmetic, not Unity's) |
+| 7.0 | Alpha | announced in the forum; release "planned for early 2027" per [80.lv](https://80.lv/articles/unity-6-7-lts-is-out-now-with-real-time-bounce-lighting-without-baking) | – |
+
+Sources: [Unity 6 releases](https://unity.com/releases/unity-6), [support page](https://unity.com/releases/unity-6/support), [6.3 LTS blog](https://unity.com/blog/unity-6-3-lts-is-now-available).
+
+- **Newest 6.3 patch:** 6000.3.30f1 of 3 December 2026 ([release notes](https://unity.com/releases/editor/whats-new/6000.3.30)): Package Manager fixes, a particle prewarm fix and two Android issues. Whether later 6.3 patches came out is not confirmed.
+- **Unity's advice** (support page): LTS for live games and for teams that want to fix a production version; update releases are "the preferred choice for new and mid-cycle productions". The 6.3 blog also recommends 6.3 LTS for teams that settle on one version.
+- **6.4 to 6.6 are no sensible target:** their support has ended or ends with 6.7. Unity calls 6.7 the run-up to Unity 7.
+
+### What a move to 6.7 would bring
+
+Only what touches this project (URP, own shaders, IMGUI, macOS and Linux, Steam):
+- **Shorter shader builds (6.7):** URP uses dynamic branching for more keyword sets instead of one variant per combination; Unity names 30–70 % shorter clean builds "depending on the project", plus a new "Fast Build" setting for compatible shaders ([what's new in 6.7](https://docs.unity.com/en-us/engine/6000.7/manual/whats-new/unity67.md)). Whether it helps the engine's own shaders with `shader_feature_local` is unclear.
+- **Steam build profile (6.7):** profiles for Steam on top of Windows, macOS or Linux; saves only the hand work of setting up profiles.
+- **Shader constants per build profile (6.5):** a value per platform without shader variants; useful only if platform differences are solved by keywords.
+- **Longer support:** about the end of 2028 instead of December 2027 (own arithmetic).
+- **Nothing found** for IMGUI (no additions or removals in the upgrade guides 6.4–6.7 or what's new 6.6/6.7), the Linux player or the Apple Silicon editor. Intel macOS is deprecated from 6.5 on (no effect on Apple Silicon). Bug fixes in the 6.4–6.7 release notes were not evaluated.
+
+### Risks
+
+**System requirements** ([6.3](https://docs.unity.com/en-us/engine/6000.3/manual/get-started/install-and-upgrade/getting-started-installing-unity/system-requirements), [6.7](https://docs.unity.com/en-us/engine/6000.7/manual/get-started/install-and-upgrade/getting-started-installing-unity/system-requirements.md)): the editor needs macOS Ventura 13 or later, the Linux player Ubuntu 22.04 or 24.04, both the same in 6.3 and 6.7. The Linux editor moves from Ubuntu 22.04/24.04 (6.3) to 24.04/26.04 (6.7); that matters only when working in the editor on Linux.
+
+**Documented changes from 6.3 to 6.7 that may touch the project** (upgrade guides [6.4](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-guide-unity64.md), [6.5](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-guide-unity65.md), [6.6](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-guide-unity66.md), [6.7](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-guide-unity67.md); [what's new in 6.6](https://docs.unity.com/en-us/engine/6000.7/manual/whats-new/unity66.md)). None of them has been checked against the code:
+- 6.4: URP's Compatibility Mode for custom render passes is gone (`URP_COMPATIBILITY_MODE` dropped), Render Graph is required. Matters only for own `ScriptableRenderPass` classes.
+- 6.4: `Object.Destroy` now calls `OnDisable` on all descendants, not just the object and its direct children; workarounds in code lead to double calls. The engine has `OnDisable` methods (for example `Billboard`, `FigureCards`, `SpriteViews`, `MouseControls`).
+- 6.4: the asset database reimports dependants only when a dependency's result changes; custom importers or postprocessors may need explicit dependencies.
+- 6.5: the `InstanceID` APIs are obsolete and `EntityId` is 8 bytes: code using `GetInstanceID()` as an `int` no longer compiles. MCP for Unity fixed this in v9.6.8.
+- 6.5: Unity ships `System.Text.Json` and others itself; own copies are dropped (Newtonsoft is not mentioned).
+- 6.5: the built-in render pipeline is deprecated (the project uses URP); Render Pipeline Core no longer depends on uGUI (`com.unity.ugui` is in the manifest anyway).
+- 6.6: dynamic batching is obsolete; `UNITY_64` and `DEVELOPMENT_BUILD` are deprecated (warning in 6.6, compile error in 6.8); release builds no longer carry SRP debug shader variants; surface shader code generation uses the "caching preprocessor" (the engine's own shaders are probably HLSL for URP, not checked).
+- 6.6: YAML format: line wrapping in YAML files is off and the "Reduce Version Control Noise" option is gone. Unity warns that YAML files may change without edits and recommends `ForceReserializeAssets`. For the fork that means large diffs in scenes and assets against the original project.
+- 6.7: a new `ProjectSettings/PackageManager.policy` appears on first open ("Commit this file"); diagnostic data is on by default for projects linked to Unity Cloud (profiles that used the project default are set to "Enabled"); diagnostics settings move into build profiles.
+- Unity advises upgrading "sequentially from one major version to the next", with version control as the backup, and checking package compatibility ([upgrade page](https://docs.unity.com/en-us/engine/6000.7/manual/upgrade-guides/upgrade-project.md)). Users in the 6.7 LTS forum thread report a hanging Project Auditor, uGUI changes, many assets needing a resave and slower script compilation (about 24 s instead of 10 s): user reports, not Unity statements.
+- Which other files a version change rewrites (`ProjectVersion.txt`, `packages-lock.json`, the rest of `ProjectSettings`) no guide says; the test would be upgrading a copy of the project.
+
+**Packages:**
+- **MCP for Unity** ([CoplayDev/unity-mcp](https://github.com/CoplayDev/unity-mcp)): the project follows its branch `#main`, not a tag (`Packages/manifest.json`), so it moves with the branch. The README names "Unity 2021.3 LTS → 6.x", not 6.7. The last release, v10.3.0 (4 October 2026), fixes an `InstanceIDToObjectCompat` error in 6000.6; no release note mentions 6000.7. The first page of open issues has nothing on 6.4–6.7 (later pages not read). Behaviour on 6.7 unverified.
+- **Steamworks.NET** 2025.165.0 ([rlabrecque/Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET)): the README names no Unity versions; it builds against the Steamworks SDK 1.65 for Windows, macOS and Linux. Open issues: [#791](https://github.com/rlabrecque/Steamworks.NET/issues/791) "steam_appid.txt not found in Unity 6000.5 on macOS" (10 July 2026, unanswered; claims that from 6000.5 on the working directory is inside the `.app` bundle instead of next to it; a single report, not confirmed by Unity; would affect the editor's `steam_appid.txt` handling in section 4 on a macOS build); #804 "UNITY_64 removal" (24 November 2026, state and content not readable; fits the `UNITY_64` removal in 6.8); #802 "Warnings on unity 7"; PR #800 "Refactor STEAMWORKS defines for Unity 7000 or newer" (merged 27 October 2026).
+- **The other packages** (URP, Input System, uGUI, Test Framework, AI Inference) come with the editor; Unity advises updating them on upgrade, no compatibility list found. The 6.7 docs link the Input System as "inputsystem@6.7" (the project has 1.20.1); whether the numbering changes is not cleared up.
+
+**Licence (Unity Personal):**
+- The runtime fee for games was cancelled "effective immediately" on 12 September 2024 ([blog](https://unity.com/blog/unity-is-canceling-the-runtime-fee)); the [Personal page](https://unity.com/products/unity-personal) names none.
+- Personal is for less than 200,000 USD revenue and funding in the last 12 months; the splash screen is optional since Unity 6.
+- Unity 6 requires accepting the Editor Software Terms of 10 October 2024 ([terms update](https://unity.com/blog/terms-update-runtime-fee-cancellation)). No change between 6.3 and 6.7 was found, but the current full terms were not read: that is not a statement that there is none.
+- Apart from cost: 6.7 collects diagnostic data by default for projects linked to Unity Cloud. Whether this project is linked is unknown.
+
+### The options
+
+- **A. Stay on 6000.3.29f1.** The fork stays identical to the original project, nothing is rewritten, 6.3 is supported until December 2027. Risk: one patch behind. Effort: none.
+- **B. 6000.3.30f1** (newest 6.3 patch, or a later one). Patch fixes in the same minor version. Risk: the update may rewrite version files (probably only `ProjectVersion.txt`, unconfirmed); the original project stays on .29. Effort: editor download in Unity Hub, a short trial build on macOS and Linux.
+- **C. 6.7 LTS** (also the newest version). Maybe shorter shader builds, Steam profiles, support until about the end of 2028; Unity recommends 6.7 ahead of Unity 7. Risk: very new, user reports on compile and import times, MCP for Unity and Steamworks.NET unverified, the fork drifts from the original project (YAML diffs, `PackageManager.policy`, updated packages). Effort: one jump across 6.4–6.7 (Unity advises going step by step); check compile errors and warnings, compare shaders and the URP look, retest the macOS and Linux builds, check the MCP package, check Steam's working directory on macOS (#791).
+- **D. An update release (6.4–6.6).** No benefit: 6.4 and 6.5 are out of support, 6.6 only until 6.7. Not a sensible option.
+
+**Assessment of the research:** A is the cleanest (at most B): 6.3 is supported until December 2027, the fork stays identical to the original project, and 6.7 was only days old with no documented need and unverified packages. That is a judgement, not a decision. If shader build times or Steam profiles later argue for it, C is the way, as a step of its own, tried on a copy of the project first. Watch Unity 7.0 (alpha, release expected early 2027).
+
+### Open
+
+- The release date of 6.7 LTS (4 or 9 December 2026); check in Unity Hub or the download archive.
+- 6.3 patches after 6000.3.30f1.
+- Whether the code relies on `GetInstanceID`, `UNITY_64`, `DEVELOPMENT_BUILD`, own render passes or `OnDisable` in hierarchies (not checked).
+- How MCP for Unity (`#main`) and Steamworks.NET 2025.165.0 behave on 6.7; content of Steamworks.NET #804.
+- Whether "Fast Build" and the variant reduction work on the engine's own shaders with `shader_feature_local`.
+- Which files a version change rewrites beyond what the guides say.
+- Whether the project is linked to Unity Cloud.
+- The current full Unity terms and Personal support dates.
+- The Input System's package numbering in 6.7.
 
 ## Without the engine
 

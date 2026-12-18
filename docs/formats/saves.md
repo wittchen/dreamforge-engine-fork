@@ -49,7 +49,7 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 - **Containers:** one part per container type in type order, the capacities from the program (`StrahdItems`; 938 bytes in the quick start, ending where the ambient light is). Each slot holds an item number or −1; the byte after a type's slots marks the slots whose items are identified, bit *n* for slot *n*. The quick start holds the program's starting contents and no marks.
 - **Charges:** 15 `u8` counters, one per charged item type's sub (the wands, the staff that holds a figure, the item that detects enemies); 12 each in the quick start.
 - **Last 16 bytes:** the fourth byte of each member's four is the container open in its window (`s8`, −1 for none). It keeps only the item number's low byte; the engine takes the full number from hand 1, where the open container always is (DF-E4, `OpenContainer.Restore`).
-- **Built-in characters** are found from the end of the file, as in M: the container capacities are only in the program. In the quick start they start at 9288 − 16 − 10 × 0x248 = 0xD68 (GLORIANNA … FHALKEN).
+- **Built-in characters** are found from the end of the file, as in M: the container capacities are only in the program. In the quick start they start at 9288 − 16 − 10 × 0x248 = 0xD68 (GLORIANNA … FHALKEN). They are the templates of the ten companions who join in conversations, in the order of the program's farewell table; loading a save takes them into the game state (`GameState.NpcTemplates`), and a companion who leaves is written back into its template with its items cleared. The original keeps its program's start values for a template whose block it could not read whole; the fork does not support saves without the block.
 
 ## Character record
 

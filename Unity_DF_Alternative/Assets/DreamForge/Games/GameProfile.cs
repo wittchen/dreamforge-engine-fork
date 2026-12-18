@@ -78,6 +78,42 @@ namespace DreamForge.Games
         /// <summary>The command-line option that picks the game in a player build: <c>-game strahd</c>.</summary>
         public const string GameOption = "-game";
 
+        /// <summary>The command-line options of a start somewhere else than the save: <c>-level 9 -cell 22,66</c> (level number, cell column and row).</summary>
+        public const string LevelOption = "-level", CellOption = "-cell";
+
+        /// <summary>
+        /// The start given with <see cref="LevelOption"/> and <see cref="CellOption"/> on the command line: level
+        /// <paramref name="level"/>, cell (<paramref name="x"/>, <paramref name="y"/>); without <see cref="CellOption"/>
+        /// the cell is (-1, -1), and the engine picks one (LevelLoader: the open cell with the most open neighbours). False without <see cref="LevelOption"/>, and also with an
+        /// <paramref name="error"/> when a value is missing or no number; a negative number is no value. The first
+        /// occurrence counts.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "a start of the player build at a level and cell for the owner's checks (Thomas, 17.12.2026: Startangabe für die App); the original starts from a save")]
+        public static bool StartFromArguments(string[] args, out int level, out int x, out int y, out string error)
+        {
+            level = -1; x = -1; y = -1; error = null;
+            if (args == null) return false;
+            int at = Array.FindIndex(args, a => string.Equals(a, LevelOption, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) return false;
+            string value = at + 1 < args.Length ? args[at + 1]?.Trim() : null;
+            if (!int.TryParse(value, out level) || level < 0)
+            {
+                level = -1;
+                error = $"{LevelOption} needs a level number (0 or more)";
+                return false;
+            }
+            int cell = Array.FindIndex(args, a => string.Equals(a, CellOption, StringComparison.OrdinalIgnoreCase));
+            if (cell < 0) return true;
+            var parts = (cell + 1 < args.Length ? args[cell + 1] ?? "" : "").Split(',');
+            if (parts.Length != 2 || !int.TryParse(parts[0].Trim(), out x) || !int.TryParse(parts[1].Trim(), out y) || x < 0 || y < 0)
+            {
+                level = -1; x = -1; y = -1;
+                error = $"{CellOption} needs a cell as column,row (for example 22,66)";
+                return false;
+            }
+            return true;
+        }
+
         /// <summary>
         /// The game key given with <see cref="GameOption"/> on the command line, normalised as <see cref="ForKey"/>
         /// takes it. Null without the option. Null and an <paramref name="error"/> when the option has no value or

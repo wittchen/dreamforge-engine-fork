@@ -13,8 +13,10 @@ usage: hd_upscale.py HD_FOLDER --models DIR [--force] [--pre FILE] [--model FILE
   --no-pre   skip the clean-up pass
   --force    redo files whose output already exists (default: skip them, so runs are resumable)
 
-NOT standard library only, unlike the other tools: needs PyTorch with CUDA (an NVIDIA GPU), spandrel,
-numpy and Pillow (pip install torch spandrel numpy pillow; pick the torch build for your CUDA version).
+NOT standard library only, unlike the other tools: needs PyTorch with GPU support, spandrel, numpy and
+Pillow (pip install torch spandrel numpy pillow; pick the torch build for your GPU). Written and run with
+the CUDA build on an NVIDIA GPU. On AMD, PyTorch's ROCm build keeps the torch.cuda interface this tool
+uses; that is the documented route, not measured yet (docs/hd-textures.md, "AMD GPUs (ROCm)").
 
 Per image (opaque and transparent alike):
   1. transparent pixels' RGB := nearest opaque colour, so the model doesn't pull black into the edges
@@ -60,7 +62,7 @@ class Upscaler:
         from spandrel import ModelLoader
         self.np, self.torch, self.Image, self.ImageFilter = np, torch, Image, ImageFilter
         if not torch.cuda.is_available():
-            raise SystemExit('error: no CUDA GPU found by PyTorch (this tool needs an NVIDIA GPU)')
+            raise SystemExit('error: PyTorch found no GPU (needs the CUDA build with an NVIDIA GPU, or the ROCm build with an AMD GPU; ROCm is not measured)')
 
         def load(name):
             path = os.path.join(models_dir, name)

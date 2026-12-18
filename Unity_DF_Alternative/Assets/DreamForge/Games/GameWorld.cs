@@ -26,6 +26,12 @@ namespace DreamForge.Games
         public int UiSoundEntry = -1, MonsterSoundEntry = -1, CombatSoundEntry = -1;
         /// <summary>The INIT entry the missiles' pictures count from (view_sprite_base[3]); -1 none.</summary>
         public int MissileShapeEntry = -1;
+        /// <summary>
+        /// The INIT entries of the conversations: the script sounds (gd->snd_base_script), the conversation screen's pictures
+        /// in RES9 (gd->res_base_dialogue), the voices in RES10 (gd->snd_base_dialogue) and the scripts' offset behind the
+        /// pictures (g_dialogue_script_base); -1 none.
+        /// </summary>
+        public int ScriptSoundEntry = -1, DialogueEntry = -1, VoiceSoundEntry = -1, DialogueScriptEntry = -1;
         /// <summary>The combat rules' tables and texts of the program; null: none.</summary>
         public CombatTables Combat;
         /// <summary>Sets the game's own numbers in the draw list's tables (the figures with frames of their own, the flickering missiles, the glow); null: none.</summary>
@@ -44,6 +50,8 @@ namespace DreamForge.Games
         public ItemTables Items;
         /// <summary>The inventory screen's layout; null: none.</summary>
         public InventoryLayout Inventory;
+        /// <summary>The conversation screen's layout; null: none.</summary>
+        public DialogueLayout Dialogue;
     }
 
     public static class GameWorld
@@ -54,6 +62,7 @@ namespace DreamForge.Games
         /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the draw list's tables, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
+        [OriginalBugKept("B700", "as revenloft-re: the scripts' offset is read as the INIT entry's 16 bits; the original stored only the low half of an int whose high half stays 0", "src/res/gamedata.c:131")]
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
         {
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));
@@ -63,6 +72,7 @@ namespace DreamForge.Games
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.SetItemTables(w.Items);
             g.InventoryLayout = w.Inventory;
+            g.DialogueLayout = w.Dialogue;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
@@ -87,6 +97,11 @@ namespace DreamForge.Games
             g.CombatSoundBase = Decals.TextureBase(init, w.CombatSoundEntry);
             g.MissileShapeBase = Decals.TextureBase(init, w.MissileShapeEntry);
             g.MissileTypes = types.MissileTypes;
+            g.Dialogue.ScriptSoundBase = Decals.TextureBase(init, w.ScriptSoundEntry);
+            g.Dialogue.ResBase = Decals.TextureBase(init, w.DialogueEntry);
+            g.Dialogue.VoiceSoundBase = Decals.TextureBase(init, w.VoiceSoundEntry);
+            g.Dialogue.ScriptBase = Math.Max(0, Decals.TextureBase(init, w.DialogueScriptEntry));    // B700: 16 bits, as the original reads it
+            g.DialogueSource = DialogueScripts(read);
             g.Combat = w.Combat ?? new CombatTables();
             g.FrameTicks = w.FrameTicks;
             g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
@@ -100,6 +115,21 @@ namespace DreamForge.Games
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Story = w.Story(g);
             return g;
+        }
+
+        // RES9 entry n as a script's words (res_script_load), RES9 read when first needed; null when the file or entry is missing.
+        static Func<int, ushort[]> DialogueScripts(Func<string, byte[]> read)
+        {
+            ResFile res9 = null;
+            return n =>
+            {
+                try
+                {
+                    res9 ??= ResFile.Parse(read("RES9"), "RES9");
+                    return n >= 0 && n < res9.Entries.Count ? DialogueScript.Read(res9.ReadEntry(res9.Entries[n])) : null;
+                }
+                catch (Exception) { return null; }
+            };
         }
 
         /// <summary>

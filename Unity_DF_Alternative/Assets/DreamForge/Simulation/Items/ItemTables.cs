@@ -112,6 +112,8 @@ namespace DreamForge.Simulation
         public int AnyContainerItem = -1, AnyContainerType = -1;
         /// <summary>The quest item that takes the pieces <see cref="QuestPieceFirst"/> .. <see cref="QuestPieceLast"/>, piece n setting quest flag n - first (member_insert_quest_piece).</summary>
         public int QuestBook = -1, QuestPieceFirst = -1, QuestPieceLast = -2;
+        /// <summary>The item a mage companion gets in pack slot 0 when it joins, which a pack dropped or handed over never passes on (party_load_npc_template, party_drop_pack, party_receive_handed_items).</summary>
+        public int MageItem = -1;
         /// <summary>The six daggers (item_is_dagger).</summary>
         public int[] Daggers = Array.Empty<int>();
         /// <summary>The thrown items by number; items of the arrow and bullet classes count too (item_is_throwable).</summary>

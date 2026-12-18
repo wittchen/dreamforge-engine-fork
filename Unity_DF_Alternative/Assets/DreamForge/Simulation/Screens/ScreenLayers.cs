@@ -100,14 +100,22 @@ namespace DreamForge.Simulation
         /// draws it on the page it shows; empty when none is open.
         /// </summary>
         public readonly IndexedCanvas Full = new IndexedCanvas(Width, Height);
-        /// <summary>Whether the whole screen is open (the play screen under it is hidden).</summary>
+        /// <summary>Whether the whole screen is open (the play screen under it is hidden, unless <see cref="FullOverPlay"/>).</summary>
         public bool FullOpen;
+        /// <summary>The whole screen lies over the standing play screen instead of hiding it: its see-through pixels show the play screen (the conversation's pages).</summary>
+        public bool FullOverPlay;
+
+        /// <summary>The original's two video pages for a screen that draws hidden and shows later (the conversation); the page shown stands in <see cref="Full"/>.</summary>
+        public readonly ScreenPages Pages;
+
+        public ScreenLayers() { Pages = new ScreenPages(this); }
 
         /// <summary>Opens the whole screen: empty, instead of the play screen.</summary>
         public IndexedCanvas OpenFull()
         {
             Full.Fill(IndexedCanvas.Clear);
             FullOpen = true;
+            FullOverPlay = false;
             Version++;
             return Full;
         }
@@ -117,6 +125,7 @@ namespace DreamForge.Simulation
         {
             Full.Fill(IndexedCanvas.Clear);
             FullOpen = false;
+            FullOverPlay = false;
             Version++;
         }
 

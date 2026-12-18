@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's Possession's story items used from the hand (revenloft-re src/game/items/use.c) and the seed puzzle
-// (src/game/world/interact.c). Conversations and films stand as placards until they are ported (StrahdStory).
+// (src/game/world/interact.c). Films stand as placards (StrahdStory.PlayScene); conversations run (StrahdStory.Conversation).
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;

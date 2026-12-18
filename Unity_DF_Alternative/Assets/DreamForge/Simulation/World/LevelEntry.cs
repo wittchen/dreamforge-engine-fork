@@ -61,7 +61,7 @@ namespace DreamForge.Simulation
             else Ticks.Pop(g);
             int set = level >= 0 && level < g.PaletteSetByLevel.Length ? g.PaletteSetByLevel[level] : 0;
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
-            SetPaletteSet(g, set);
+            yield return Request.Call(SetPaletteSet(g, set));
             g.WorldActive = savedWorldActive;
             if (here != null && g.Story != null) yield return Request.Call(g.Story.Arrive(level, old));  // level_arrival_events, the story part of level_enter, level_arrival_quests
             g.TimedScriptPhase = 0;
@@ -130,8 +130,17 @@ namespace DreamForge.Simulation
             g.FogLimit = 0x80 - ((0x80 - header.FogRange) * g.Distancing + 0x40) / 0x80;
         }
 
-        /// <summary>Shows palette set <paramref name="set"/> (the presentation redraws the screen when it changed).</summary>
+        /// <summary>
+        /// Shows palette set <paramref name="set"/>: when it changes, the play screen is drawn again
+        /// (<see cref="ViewRedraw.Redraw"/>, while the level entry has the world stopped).
+        /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_set_palette_set")]
-        static void SetPaletteSet(GameState g, int set) => g.PaletteSet = set;
+        [NotOriginal(NotOriginalKind.Addition, "the frame strips marked for recapture (g_frame_recapture) are the presentation's")]
+        static IEnumerable<Request> SetPaletteSet(GameState g, int set)
+        {
+            if (g.PaletteSet == set) yield break;
+            g.PaletteSet = set;
+            yield return Request.Call(ViewRedraw.Redraw(g));
+        }
     }
 }

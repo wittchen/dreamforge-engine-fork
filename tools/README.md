@@ -19,6 +19,20 @@ Python 3, standard library only. Run them with `python3 -I`. They read your own 
 | `save_dump.py SAVE.DAT [--all]` | *Menzoberranzan* party and built-in characters (fields only) |
 | `level_cross.py GAME=DIR ...` | Check `LEVELS.DAT` of any of the games |
 | `script_cross.py check\|table GAME=RES9 ...` | Check the dialogue scripts' structure (no text) |
-| `hd_upscale.py HD_FOLDER --models DIR [--force]` | Upscale the engine's HD export 4× with transparency kept (fonts skipped). **Not stdlib-only:** needs PyTorch + CUDA, spandrel, numpy, Pillow, and model files you download. See [../docs/hd-textures.md](../docs/hd-textures.md#upscaling-the-exports) |
+| `hd_upscale.py HD_FOLDER --models DIR [--force]` | Upscale the engine's HD export 4× with transparency kept (fonts skipped). **Not stdlib-only:** needs PyTorch with GPU support (written and run with CUDA on NVIDIA; on AMD the ROCm build is the documented route, not measured yet), spandrel, numpy, Pillow, and model files you download. See [../docs/hd-textures.md](../docs/hd-textures.md#upscaling-the-exports) |
 
 `GAME` is `strahd`, `menzo` or `prophet`. Formats are described in [../docs/formats/](../docs/formats/README.md).
+
+## Getting the games from Steam
+
+`steam-holen.sh STEAM_USER` (macOS, zsh, needs SteamCMD, e.g. `brew install steamcmd`) downloads the Windows versions of the games you own on Steam to `~/Spiele/dreamforge/`: the main app 1904560 (*Ravenloft Series*: *Strahd's Possession* and *Stone Prophet*) to `ravenloft/`, the main app 1904530 (*Menzoberranzan*) to `menzo/`. Only the main apps can be installed; their depots bring the DLCs you own. The first login asks for the password and a confirmation in the Steam app; after that SteamCMD uses the saved login. SteamCMD runs with a home folder of its own, `~/Spiele/dreamforge/.steamcmd-home`: with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Then point `data-path.txt` at the folders ([../docs/data-setup.md](../docs/data-setup.md#2-write-data-pathtxt)).
+
+## Development helpers
+
+These don't read game files.
+
+| Tool | Purpose |
+|---|---|
+| `runtime_check/RuntimeCheck.csproj` | Compiles `Runtime/` (with `Dev/`) without the editor, against Unity's player assemblies; `dotnet test` doesn't. Build `dotnet/` first. It uses the `Library/` of its own checkout (only one where the editor has compiled has one), so for a worktree or an export pass that tree as `Wt`: `dotnet build -m:1 tools/runtime_check -p:Wt=<worktree>`. `UnityLibrary` and `UnityEditor` override the other paths |
+| `dotnet_lock.sh COMMAND...` | Runs the command under one lock shared by all checkouts on this computer, so builds and test runs go one after another: `tools/dotnet_lock.sh dotnet test -m:1 dotnet/DreamForge.Tests`. Passes the exit code on; after `kill -9` remove the lock with `rmdir "${TMPDIR:-/tmp}/dreamforge-dotnet.lock"` |
+| `word_merge.py FILE` | Merges conflict blocks word by word, for files with one paragraph per line such as `docs/architecture.md`. Needs the base in the blocks: `git checkout --conflict=diff3 -- FILE` first (discards hand edits in that file). Exit 0: merged and written; 1: the same word changed on both sides, file untouched, blocks listed by line; 2: blocks without base or broken markers |

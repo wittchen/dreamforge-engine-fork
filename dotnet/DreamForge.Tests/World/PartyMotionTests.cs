@@ -413,6 +413,20 @@ namespace DreamForge.Tests.World
             public bool MissileSpares(int member) => false;
             public bool MissileWarded(int member, int missileType) => false;
             // (end of the figures' and missiles' members)
+
+            // (conversations' members)
+            public bool HasAllItemPieces() => false;
+            public void HideFigures(int word) { }
+            public void GiveItem(int type) { }
+            public bool ScriptSoundPlays(int sound) => true;
+            public IEnumerable<Request> CompanionFarewell(int slot) { yield break; }
+            public bool ConversationKeepsMusic(int conversation) => false;
+            public bool ConversationSkipsMusic(int conversation) => false;
+            public bool StaysInConversation(int conversation, int member) => false;
+            public IEnumerable<Request> ConversationPlayed(int conversation) { yield break; }
+            public IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack) { musicBack.Value = 1; yield break; }
+            public IEnumerable<Request> PlayScene(int scene) { yield break; }
+            // (end of the conversations' members)
         }
 
         [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's story events (revenloft-re src/game/story/events.c, src/game/script/trigger.c, src/game/story/cine_story.c):
 // the party's remarks on places, the elf's vision, Strahd's return, the possession, Irmgarde breaking the wall, and what
-// a film does to the game. Lines are said where the rules say them; conversations and films are placards until ported.
+// a film does to the game. Lines are said where the rules say them; films are placards (Thomas, 17.12.2026); conversations run through Simulation.Conversation.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
@@ -236,7 +236,7 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "story_possess_member")]
         [OriginalBug("B202", "with no member to possess the bit was set in a fifth record (the bytes behind the party)", "no member is possessed", "src/game/script/trigger.c:98")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the conversation is a placard (and an event for the log); the portraits are redrawn with the screens")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits are redrawn with the screens")]
         public static IEnumerable<Request> PossessMember(GameState g)
         {
             if (Q(g, 0x3d)) yield break;
@@ -273,7 +273,6 @@ namespace DreamForge.Games
         /// view drawn with a world step.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "story_strahd_returns")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the conversation is a placard (and an event for the log)")]
         public static IEnumerable<Request> StrahdReturns(GameState g)
         {
             yield return Request.Call(Conversation(g, 0x1c));
@@ -313,7 +312,8 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play")]
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_begin")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log); the clock held during the film (clock_state_push/pop), the music kept, faded and " +
+        [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_end")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log), Thomas, 17.12.2026: films stay placards; the music kept, faded and " +
                                                   "brought back, and the credits after the endings (cine_story_closed) come with the films")]
         public static IEnumerable<Request> PlayScene(GameState g, int scene)
         {
@@ -333,21 +333,22 @@ namespace DreamForge.Games
                 if (n == 0) scene = 11;
             }
             g.Events.Post(GameEventKind.Scene, scene);
+            Ticks.Push(g, 0);                                                                                       // cine_begin: the clock held
             yield return Request.Call(Placard.Show(g, ScenePlacard + scene));
             yield return Request.Call(SceneEffect(g, scene));
+            if (scene != IntroScene && scene != PrologueScene) yield return Request.Call(ViewRedraw.Redraw(g));     // cine_end: the play screen drawn again
+            Ticks.Pop(g);
         }
 
-        /// <summary>The first words of the placards of a film and a conversation, before their number.</summary>
-        public const string ScenePlacard = "Scene ", ConversationPlacard = "Conversation ";
+        /// <summary>The films after which cine_end does not draw the play screen again (CINE_SCENE_INTRO, CINE_SCENE_PROLOGUE).</summary>
+        public const int IntroScene = 0, PrologueScene = 12;
 
-        /// <summary>Conversation <paramref name="number"/>: an event for the log and a placard until conversations are ported.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "dialogue_start: the conversation is a placard until it is ported; the world step and frame at its end " +
-                                                  "(view_redraw_screen ends with world_step_and_render, dialogue.c:945) are missing; they come with the screen redraw")]
-        public static IEnumerable<Request> Conversation(GameState g, int number)
-        {
-            g.Events.Post(GameEventKind.Conversation, number);
-            yield return Request.Call(Placard.Show(g, ConversationPlacard + number));
-        }
+        /// <summary>The first words of a film's placard, before its number.</summary>
+        public const string ScenePlacard = "Scene ";
+
+        /// <summary>Conversation <paramref name="number"/> (<see cref="Simulation.Conversation.Start"/>, with an event for the log).</summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_start_encounter")]
+        public static IEnumerable<Request> Conversation(GameState g, int number) => Simulation.Conversation.Start(g, number);
 
         /// <summary>
         /// What a film does to the game: 1 quest flag 0x2b; 2-5 the party to level 0xc (cell 0x16, 0xd, facing 0); 6 to

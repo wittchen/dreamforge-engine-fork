@@ -58,6 +58,26 @@ namespace DreamForge.Formats
         /// <summary>Status 0x8000: an empty slot (in M and P also a dead character).</summary>
         public bool IsEmpty => (Status & StatusEmpty) != 0;
 
+        /// <summary>A copy of every field, its arrays and its record bytes included (the original copies the whole record with memmove).</summary>
+        public Character Copy()
+        {
+            var c = (Character)MemberwiseClone();
+            c.ClassIds = (int[])ClassIds.Clone();
+            c.Levels = (int[])Levels.Clone();
+            c.Experience = (uint[])Experience.Clone();
+            c.BaseAbility = (int[])BaseAbility.Clone();
+            c.Ability = (int[])Ability.Clone();
+            c.Items = (int[])Items.Clone();
+            c.HandCooldown = (int[])HandCooldown.Clone();
+            c.EffectTimer = (int[])EffectTimer.Clone();
+            c.HandReady = (int[])HandReady.Clone();
+            c.LastDamage = (int[])LastDamage.Clone();
+            c.ItemStrengthSaved = (int[])ItemStrengthSaved.Clone();
+            c.ItemTimer = (int[])ItemTimer.Clone();
+            c.Record = (byte[])Record?.Clone();
+            return c;
+        }
+
         /// <summary>Slot names, in record order from 0x40 (backpack 12, rings 2 (likely), hands 2, body (armour,
         /// cloak or robe: observed sharing one slot), head, neck (likely), shoulder (quiver), wrists).</summary>
         public static readonly string[] SlotNames =

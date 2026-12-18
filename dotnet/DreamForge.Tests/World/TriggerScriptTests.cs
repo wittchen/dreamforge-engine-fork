@@ -116,7 +116,7 @@ namespace DreamForge.Tests.World
         {
             var g = World(null, Op(11, 0, 0, 11), Op(8, 0, 0, 0x30));
             g.Here.Monsters.Add(Figure(Fx(5, 0), Fx(5, 0), 8, absent: true));
-            RunClicking(g, TriggerScripts.Run(g, 4));          // the conversation's placard waits for a click
+            RunClicking(g, TriggerScripts.Run(g, 4));          // the conversation waits for its clicks
             Assert.That((Events(g)[0], g.TestQuestFlag(0x3a), g.Here.Monsters[4].Absent, g.TestQuestFlag(0x30)), Is.EqualTo(("Conversation(28,-1)", 1, false, 1)));
         }
 

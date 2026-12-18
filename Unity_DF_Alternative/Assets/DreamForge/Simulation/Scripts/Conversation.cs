@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A conversation from start to end (revenloft-re src/game/script/dialogue.c): one script instruction (script_step, with
+// the rule part DialogueRules.RuleOp and what is shown, played, asked or loaded), the timers, the play of the loaded
+// script with its answer menu (dialogue_play), a companion joining (party_npc_join) and the whole encounter with its
+// start, consequences and the play screen drawn again (dialogue_start_encounter). The screen is DialogueScreen's; the
+// game's own numbers come through IStoryHooks.
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    public static class Conversation
+    {
+        /// <summary>The screen number of a conversation (g_ui_screen 2).</summary>
+        public const int ScreenConversation = 2;
+        // The sound effects' volume (snd_sfx_play: full).
+        const int FullVolume = 0xff;
+
+        /// <summary>The screen's calls back into the interpreter: the timers and a branch run to its stop code.</summary>
+        public static DialogueCalls Calls { get; } = new DialogueCalls { RunTimers = RunTimers, RunToStop = RunToStop };
+
+        /// <summary>
+        /// One instruction at the program counter: the end when the conversation is broken off; else the rule part
+        /// (<see cref="DialogueRules.RuleOp"/>), or what is shown, played or asked: 2 the figure's line, 5 a companion
+        /// joins, 6 an item given, 40 one taken, 4 an answer's text, 19 and 26 an answer added, 20 one removed, 16, 35, 37
+        /// and 38 pictures (35 one of several from the game's random numbers), 17 the picture field shown (in a sub-script
+        /// then 4 ticks waited and the frame marked), 18 a sub-script run to its stop code, 28 a sound, 29 music, 36 a
+        /// film that ends the conversation. <paramref name="step"/> gets <see cref="DialogueState.StepContinue"/> or the
+        /// stop code; an unknown opcode does nothing.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
+        [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the answer of op 4 was not checked and wrote behind the four slots",
+                     "an answer outside 0 to 3 changes nothing", "src/game/script/dialogue.c:602-606")]
+        [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: op 28's sound and op 29's music go to the events (Sound, MusicFade, Music) without their tempo and volume; " +
+                                                  "op 36's film is the game's placard with its effect; the busy pointer while op 38 draws is the presentation's")]
+        public static IEnumerable<Request> Step(GameState g, Out<int> step)
+        {
+            var d = g.Dialogue;
+            if (d.Abort)
+            {
+                step.Value = DialogueState.StepEnd;
+                yield break;
+            }
+            int op = DialogueRules.Next(g);
+            yield return Request.Call(DialogueRules.RuleOp(g, op, step));
+            if (step.Value != DialogueState.ScriptOpUi) yield break;
+            step.Value = DialogueState.StepContinue;
+            int word, k;
+            switch (op)
+            {
+                case DialogueScript.SayLine:
+                    yield return Request.Call(DialogueScreen.SayLine(g, Calls));
+                    break;
+                case DialogueScript.NpcJoin:
+                    yield return Request.Call(NpcJoin(g));
+                    break;
+                case DialogueScript.GiveItem:
+                    word = DialogueRules.Next(g);
+                    g.Story?.GiveItem(word);
+                    break;
+                case DialogueScript.RemoveItem:
+                    PartyInventory.RemoveItem(g, DialogueRules.Next(g));
+                    break;
+                case DialogueScript.SetAnswerText:
+                    word = DialogueRules.Next(g);
+                    k = DialogueRules.Next(g);
+                    if (k >= 0 && k < DialogueState.AnswerSlots) d.Answers[k].TextId = word;      // DF-E19
+                    DialogueRules.LoadAnswers(g);
+                    break;
+                case DialogueScript.AddAnswer: DialogueRules.AddAnswer(g, first: false); break;
+                case DialogueScript.AddAnswerFirst: DialogueRules.AddAnswer(g, first: true); break;
+                case DialogueScript.RemoveAnswer: DialogueRules.RemoveAnswer(g); break;
+                case DialogueScript.DrawPicture:
+                    DialogueScreen.DrawPicture(g, DialogueRules.Word(g, d.Pc), DialogueRules.Word(g, d.Pc + 1), DialogueRules.Word(g, d.Pc + 2));
+                    d.Pc += 3;
+                    break;
+                case DialogueScript.DrawPictureStrips:
+                    DialogueScreen.DrawPictureClipped(g, DialogueRules.Word(g, d.Pc), DialogueRules.Word(g, d.Pc + 1), DialogueRules.Word(g, d.Pc + 2));
+                    d.Pc += 3;
+                    break;
+                case DialogueScript.DrawPictureMirror:
+                    DialogueScreen.DrawPictureMirrored(g, DialogueRules.Word(g, d.Pc), DialogueRules.Word(g, d.Pc + 1), DialogueRules.Word(g, d.Pc + 2));
+                    d.Pc += 3;
+                    break;
+                case DialogueScript.DrawPictureRandom:
+                    int variant = (int)((uint)(DialogueRules.Word(g, d.Pc + 1) * g.Random.Next()) >> 15);      // RND(n)
+                    DialogueScreen.DrawPicture(g, DialogueRules.Word(g, d.Pc) + variant, DialogueRules.Word(g, d.Pc + 2), DialogueRules.Word(g, d.Pc + 3));
+                    d.Pc += 4;
+                    break;
+                case DialogueScript.ShowFrame:
+                    DialogueScreen.ShowFrame(g);
+                    if (d.InCall)
+                    {
+
+                        g.Clock.FrameMark = d.FrameMark;       // the original's mark, which the polls between did not clear
+                        yield return Request.Frame(4);         // clock_wait_ticks(4, 0): 4 ticks from the mark
+                        Ticks.FrameMark(g);
+                        d.FrameMark = g.Clock.FrameMark;
+                    }
+                    break;
+                case DialogueScript.Call:
+                    d.InCall = true;
+                    k = DialogueRules.Next(g);
+                    int returnPc = d.Pc;
+                    d.Pc = k;
+                    yield return Request.Call(RunToStop(g));
+                    d.InCall = false;
+                    d.Pc = returnPc;
+                    break;
+                case DialogueScript.PlaySound:
+                    word = DialogueRules.Next(g);
+                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) g.Events.Post(GameEventKind.Sound, d.ScriptSoundBase + word, FullVolume);
+                    break;
+                case DialogueScript.PlayMusic:
+                    if (g.Story == null || !g.Story.ConversationSkipsMusic(d.Id))
+                    {
+                        g.Events.Post(GameEventKind.Music, DialogueRules.Next(g));     // snd_music_wait_fade (a fade running), then the group faded in
+                    }
+                    else d.Pc++;
+                    break;
+                case DialogueScript.PlayCine:
+                    word = DialogueRules.Next(g);
+                    g.Screen.Pages.Close();          // cine_begin and cine_end clear both pages: the conversation screen is gone
+                    if (g.Story != null) yield return Request.Call(g.Story.PlayScene(word));
+                    d.Done = true;
+                    step.Value = DialogueState.StepEnd;
+                    break;
+            }
+        }
+
+        /// <summary>Runs instructions until one returns a stop code (while (!script_step())).</summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_answer_menu")]
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_run_timers")]
+        public static IEnumerable<Request> RunToStop(GameState g)
+        {
+            var step = new Out<int>();
+            do yield return Request.Call(Step(g, step));
+            while (step.Value == DialogueState.StepContinue);
+        }
+
+        /// <summary>
+        /// Every timer whose due tick has passed runs its script to a stop code, the program counter kept, and is due
+        /// its period after now.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_run_timers")]
+        public static IEnumerable<Request> RunTimers(GameState g)
+        {
+            var d = g.Dialogue;
+            for (int k = 0; k < DialogueState.TimerCount; k++)
+            {
+                if (d.Timers[k].Script == -1 || g.Clock.Ticks <= unchecked((uint)d.Timers[k].Due)) continue;
+                int saved = d.Pc;
+                d.Pc = d.Timers[k].Script;
+                yield return Request.Call(RunToStop(g));
+                d.Pc = saved;
+                d.Timers[k].Due = unchecked((int)g.Clock.Ticks + d.Timers[k].Period);
+            }
+        }
+
+        /// <summary>
+        /// Plays the loaded script from word 0 to the menu (op 14) or the end; at the menu the picture field's corners
+        /// and the answer menu, then the rest of the script from behind op 14 to the end (a further op 14 is passed over);
+        /// last what the game does after it (<see cref="IStoryHooks.ConversationPlayed"/>).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_play")]
+        public static IEnumerable<Request> Play(GameState g)
+        {
+            var d = g.Dialogue;
+            var step = new Out<int>();
+            d.Pc = 0;
+            do yield return Request.Call(Step(g, step));
+            while (step.Value != DialogueState.StepMenu && step.Value != DialogueState.StepEnd);
+            if (step.Value != DialogueState.StepEnd)
+            {
+                int saved = d.Pc;
+                DialogueScreen.DrawFrameCorners(g);
+                yield return Request.Call(DialogueScreen.AnswerMenu(g, Calls));
+                d.Pc = saved;
+                do yield return Request.Call(Step(g, step));
+                while (step.Value != DialogueState.StepEnd);
+            }
+            if (g.Story != null) yield return Request.Call(g.Story.ConversationPlayed(d.Id));
+        }
+
+        /// <summary>
+        /// Script op 5: the companion of the next script word joins in the first empty slot; with the party full the player
+        /// chooses whom it replaces (<see cref="DialogueScreen.ChooseMemberToDrop"/>, which hands the chosen member's items
+        /// over), and the companion takes that slot. With nobody to choose the companion does not join and its word is
+        /// passed over (DF-E16).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_join")]
+        [OriginalBug("DF-E16", "found in the fork's port, not in revenloft-re's list: with the party full and nobody to choose (only living members of the party, the possessed or state 0x40) the choice waited for ever",
+                     "Thomas, 17.12.2026: the companion does not join; its template word is passed over and the conversation goes on", "src/game/script/dialogue.c:366-380")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell panel of the replaced member is closed with the spell panels (pnl->spellpanel_open, portrait_dirty)")]
+        public static IEnumerable<Request> NpcJoin(GameState g)
+        {
+            if (Companions.JoinFreeSlot(g)) yield break;
+            var chosen = new Out<int>();
+            yield return Request.Call(DialogueScreen.ChooseMemberToDrop(g, chosen));
+            if (chosen.Value < 0)
+            {
+                g.Dialogue.Pc++;      // DF-E16: the template word
+                yield break;
+            }
+            yield return Request.Call(Companions.Replace(g, chosen.Value));
+        }
+
+        /// <summary>
+        /// Conversation <paramref name="encounter"/>: the music faded out (not for the game's conversations that keep it),
+        /// the world stopped and the game clock held; the run's state reset (flags, picture and voice bases, menu, call,
+        /// local flags, timers, the highlight colour map, the answers; the text base, the answer count and the speaker are
+        /// not, DF-E17, DF-E18); the conversation screen opened with its background and party panel, the script loaded and
+        /// played (<see cref="Play"/>); then the game's consequences (<see cref="IStoryHooks.ConversationEnded"/>), the music
+        /// back, the screen closed and the play screen drawn again while the world still stands, the clicks dropped, the
+        /// world, the screen and the clock as before.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_start_encounter")]
+        [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: the music's group, song, volume and tempo are not kept; the fade and its return go to the events (MusicFade, MusicResume)")]
+        [NotOriginal(NotOriginalKind.Addition, "the conversation screen closes when its script has run, before the consequences, so a level entry's redraw and the redraw at the end show the play screen; " +
+                                               "the Conversation event for the log")]
+        public static IEnumerable<Request> Start(GameState g, int encounter)
+        {
+            var d = g.Dialogue;
+            bool keepsMusic = g.Story != null && g.Story.ConversationKeepsMusic(encounter);
+            g.Events.Post(GameEventKind.Conversation, encounter);
+            if (!keepsMusic) g.Events.Post(GameEventKind.MusicFade);
+            int savedWorld = g.WorldActive;
+            g.WorldActive = 0;
+            var flagsAtStart = (uint[])g.QuestFlags.Clone();
+            Ticks.Push(g, 0);
+            d.Done = false;
+            d.PictureBase = 0;
+            d.VoiceBase = 0;
+            d.MenuActive = false;
+            d.LocalFlags = 0;
+            d.Abort = false;
+            d.InCall = false;
+            int savedScreen = g.UiScreen;
+            g.UiScreen = ScreenConversation;
+            g.Input.MovePanelActive = 0;
+            g.Input.ViewZoneActive = 0;
+            for (int k = 0; k < DialogueState.TimerCount; k++) d.Timers[k].Script = -1;
+            for (int k = 0; k < d.TextRemap.Length; k++) d.TextRemap[k] = (byte)k;
+            d.TextRemap[DialogueState.TextRemapHighlight] = DialogueState.HighlightColour;
+            for (int k = 0; k < DialogueState.AnswerSlots; k++) d.Answers[k].TextId = DialogueState.AnswerEmpty;
+            d.FrameMark = g.Clock.FrameMark;
+            d.Id = encounter;
+            DialogueRules.LoadScript(g, encounter);
+            g.Screen.Pages.Open();
+            if (g.DialogueLayout != null) DialogueScreen.DrawBackground(g);
+            yield return Request.Call(Play(g));
+            g.Screen.Pages.Close();       // what follows draws the play screen over the pages (a level entry's redraw, the redraw below)
+            var musicBack = new Out<int> { Value = 1 };
+            if (g.Story != null) yield return Request.Call(g.Story.ConversationEnded(encounter, flagsAtStart, musicBack));
+            if (!keepsMusic && musicBack.Value != 0) g.Events.Post(GameEventKind.MusicResume, -1);
+            yield return Request.Call(ViewRedraw.Redraw(g));      // still with the world stopped (dialogue.c:945 before :947)
+            WorldClicks.Flush(g);
+            g.WorldActive = savedWorld;
+            g.UiScreen = savedScreen;
+            Ticks.Pop(g);
+        }
+    }
+}
