@@ -147,7 +147,7 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 - A bug of the original that the fork finds itself, not in revenloft-re's list, gets the next free id `DF-E<n>` (find the highest with `grep -rhoE "DF-E[0-9]+"` over `Unity_DF_Alternative/Assets`, `docs` and `dotnet`) and is marked the same way; its attribute text says that the find is the fork's. The owner decides it like the known bugs.
 - Fixing a known bug of the original that changes save-game bytes or the game's balance, or where it is unclear whether it is a bug or intent, is decided by the owner per stage before it is built; the stage's bug list shows each with what the original does and what a fix changes. Clear fixes go in without asking; bugs kept for a later review carry `[OriginalBugKept]`.
 - A test lists every attributed member and compares the list with `docs/ported.md`; it fails when the file is stale. A system's original variant is complete when no `NotOriginal` is left in it other than `Addition`, which marks engine additions the original never had (Steam presence, choosing the game at start).
-- Attribute texts go into the tables of `docs/ported.md` as they are, so they must not contain `|` (write ‘the size of the strafe’, not `|strafe|`).
+- Attribute texts go into the tables of `docs/ported.md`; the generator escapes a `|` in them (`\|`), so a text may hold one, but plain words read better (write ‘the size of the strafe’, not `|strafe|`).
 
 ## Settings and data
 

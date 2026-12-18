@@ -27,6 +27,24 @@ namespace DreamForge.Tests.Architecture
             Assert.Fail("docs/ported.md was out of date and has been rewritten; check and commit it");
         }
 
+        /// <summary>Every table row of the list has as many cells as its header: a "|" in an attribute's text is escaped, not a cell border.</summary>
+        [Test]
+        public void EveryRowHasTheCellsOfItsHeader()
+        {
+            int cells = 0;
+            foreach (string line in Build().Split('\n'))
+            {
+                if (!line.StartsWith("|")) { cells = 0; continue; }
+                int borders = System.Text.RegularExpressions.Regex.Matches(line, @"(?<!\\)\|").Count;
+                if (cells == 0) cells = borders;
+                Assert.That(borders, Is.EqualTo(cells), line);
+            }
+            Assert.That(Cell("[a|b]"), Is.EqualTo(@"[a\|b]"));
+        }
+
+        /// <summary>A table cell's text with "|" escaped (GitHub's tables, also inside code spans).</summary>
+        internal static string Cell(string text) => text?.Replace("|", @"\|");
+
         static string Build()
         {
             var ported = new StringBuilder();
@@ -38,13 +56,13 @@ namespace DreamForge.Tests.Architecture
                 foreach (var (name, member) in Members(Assembly.Load(layer)))
                 {
                     foreach (var p in member.GetCustomAttributes<PortedFromAttribute>(false))
-                        ported.Append($"| `{name}` | {p.Source} | {(p.File == null ? "" : "`" + p.File + "` ")}`{p.Symbol}` |\n");
+                        ported.Append($"| `{Cell(name)}` | {Cell(p.Source)} | {(p.File == null ? "" : "`" + Cell(p.File) + "` ")}`{Cell(p.Symbol)}` |\n");
                     foreach (var n in member.GetCustomAttributes<NotOriginalAttribute>(false))
-                        notOriginal.Append($"| `{name}` | {n.Kind} | {n.Reason} |\n");
+                        notOriginal.Append($"| `{Cell(name)}` | {n.Kind} | {Cell(n.Reason)} |\n");
                     foreach (var b in member.GetCustomAttributes<OriginalBugAttribute>(false))
-                        bugsFixed.Append($"| {b.Id} | `{name}` | {b.Original} | {b.Now} | `{b.Where}` |\n");
+                        bugsFixed.Append($"| {Cell(b.Id)} | `{Cell(name)}` | {Cell(b.Original)} | {Cell(b.Now)} | `{Cell(b.Where)}` |\n");
                     foreach (var k in member.GetCustomAttributes<OriginalBugKeptAttribute>(false))
-                        bugsKept.Append($"| {k.Id} | `{name}` | {k.Decision} | `{k.Where}` |\n");
+                        bugsKept.Append($"| {Cell(k.Id)} | `{Cell(name)}` | {Cell(k.Decision)} | `{Cell(k.Where)}` |\n");
                 }
             }
             return "# Ported and not original\n\n"
