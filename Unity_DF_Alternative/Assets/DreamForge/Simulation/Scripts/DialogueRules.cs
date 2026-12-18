@@ -144,7 +144,7 @@ namespace DreamForge.Simulation
         /// fourth dropping out; then the texts are loaded again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_add_answer")]
-        [OriginalBugKept("DF-E21", "found in the fork's port, not in revenloft-re's list; built as the original until the owner decides: op 19 with all four slots used reads neither of its two operands, " +
+        [OriginalBugKept("DF-E21", "found in the fork's port, not in revenloft-re's list; kept as the original, the owner's decision of 18 December 2026: op 19 with all four slots used reads neither of its two operands, " +
                                    "so they run as the next instructions (the scripts never fill four slots before an op 19)", "src/game/script/dialogue.c:481-487")]
         public static void AddAnswer(GameState g, bool first)
         {
