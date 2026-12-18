@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Resting (revenloft-re src/game/party/rest.c): where the party may rest, the wandering monster that ends a rest, and the
 // rest itself, a sequence that runs the steps of RestRules in the original's order, asks the player (ConfirmDialog),
-// deals poison and disease, lets the casters heal and announces the spells relearned. The rest's entry (the game menu's
-// "rest", stage "spells and rest", area 4) is the game's: it is to run Rest.Party with yield return Request.Call while the
-// game clock stands, as game_menu does.
+// deals poison and disease, lets the casters heal and announces the spells relearned. The rest's entry is the game menu's
+// "rest" (GameMenu): it runs Rest.Party with yield return Request.Call while the game clock stands, as game_menu does.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
