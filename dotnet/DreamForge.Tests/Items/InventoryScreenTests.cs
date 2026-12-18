@@ -149,6 +149,25 @@ namespace DreamForge.Tests.Items
                         "DF-E4: 0 - 10 (the bag 0x9c) + 16 <= 2 x 4, the sword goes into the window's first slot");
         }
 
+        /// <summary>DF-E57 (review N16): after the drop key laid the held item on the floor, the description bar shows what it showed on entering (the kept rows), not the item.</summary>
+        [Test]
+        public void DfE57TheDropKeyClearsTheBar()
+        {
+            var g = ClickWorld();
+            var runner = new SequenceRunner(InventoryScreen.Run(g));
+            runner.Advance(0, null);
+            var l = StrahdInventoryLayout.Layout;
+            byte[] Bar() => Enumerable.Range(l.BarRow * g.Screen.Full.Width, l.BarRows * g.Screen.Full.Width).Select(i => (byte)g.Screen.Full.Px[i]).ToArray();
+            var entered = Bar();
+            g.Party[1].Items[5] = Sword;
+            Click(g, 331, 0x50 + 23, InventoryScreen.ClickLeft);
+            Assert.That((g.HeldItem, Bar()), Is.Not.EqualTo((-1, entered)), "the sword on the cursor, described");
+            int scan = Array.IndexOf(Keyboard.CodeTable, l.DropKey);
+            Keyboard.OnKey(g, scan);
+            runner.Advance(1, null);
+            Assert.That((g.HeldItem, Bar()), Is.EqualTo((-1, entered)), "DF-E57: dropped, the bar cleared");
+        }
+
         // ---- the screen from the game's files
 
         /// <summary>

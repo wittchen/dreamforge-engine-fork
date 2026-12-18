@@ -30,6 +30,8 @@ namespace DreamForge.Simulation
         /// <summary>The inventory screen's loop: shows it, takes its clicks and keys until the player leaves it.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_loop")]
         [NotOriginal(NotOriginalKind.Addition, "the original's loop spins; here each pass that leaves the screen open waits one frame")]
+        [OriginalBug("DF-E57", "found by the review of 18.12.2026 (N16), not in revenloft-re's list: after the drop key laid the held item on the floor the description bar kept naming it",
+                     "Thomas, 18.12.2026: fixed - the bar describes the cursor again (empty) after the drop", "src/game/ui/inventory.c:1451-1452")]
         public static IEnumerable<Request> Run(GameState g)
         {
             var l = L(g);
@@ -41,7 +43,11 @@ namespace DreamForge.Simulation
             while (g.UiScreen == WorldClicks.ScreenInventory)
             {
                 if (Keyboard.NextEvent(g, false) == l.DropKey && g.HeldItem != -1)
+                {
                     yield return Request.Call(FloorItems.DropChecked(g, l.DropColumn, g.HeldItem, g.HeldFlag, g.PartyX, g.PartyY, true, true));
+                    Describe(g, g.HeldItem, g.HeldFlag);     // DF-E57
+                    g.Screen.Version++;
+                }
                 if (g.DescMessage != 0 && g.Clock.Ticks > g.DescMessageUntil)
                 {
                     g.DescMessageUntil = 0;
