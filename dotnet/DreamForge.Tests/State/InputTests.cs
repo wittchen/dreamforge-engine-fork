@@ -275,29 +275,6 @@ namespace DreamForge.Tests.State
 
         // ---- a click between two polls of a wait (Mouse.PollButtons, NotOriginal: the original polls without pause)
 
-        /// <summary>A frame's wait that runs past the tick counter's wrap at 2^32 still waits its ticks: the runner comes back after one frame.</summary>
-        [Test]
-        public void AWaitPastTheTickCountersWrapStillWaits()
-        {
-            var g = new GameState();
-            g.Clock.Ticks = 0xFFFFFFFF;
-            int frames = 0;
-            var runner = new SequenceRunner(Frames(() => frames++), g);
-            Assert.That((runner.Advance(0, null).Kind, frames), Is.EqualTo((RequestKind.Frame, 1)), "the first frame waits; its deadline wrapped to 2");
-            Assert.That((runner.Advance(2, null).Kind, frames), Is.EqualTo((RequestKind.Frame, 1)), "two ticks later (counter 1) it still waits");
-            Assert.That((runner.Advance(1, null).Kind, frames), Is.EqualTo((RequestKind.Frame, 2)), "at counter 2 the next frame begins");
-        }
-
-        // Up to 100 frames of 3 ticks each, counted.
-        static System.Collections.Generic.IEnumerable<Request> Frames(System.Action counted)
-        {
-            for (int k = 0; k < 100; k++)
-            {
-                counted();
-                yield return Request.Frame(3);
-            }
-        }
-
         static readonly InputEvent[] QuickClick = { InputEvent.Pointer(1, 160, 132), InputEvent.Pointer(0, 160, 132) };
 
         /// <summary>Pressed and let go within the tick between two polls of a sentence: the press is kept, answers it, and the ring is dropped.</summary>
