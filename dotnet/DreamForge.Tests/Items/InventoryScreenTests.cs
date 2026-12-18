@@ -81,7 +81,7 @@ namespace DreamForge.Tests.Items
 
         // Fighters with the original's doll boxes of the off hand; one container type (kind 1, four slots) in item 0x9c,
         // whose number is above 0x7F (DF-E4).
-        static GameState ClickWorld(int bagWeight = 2, int swordWeight = 8, int maxWeight = 0x7f)
+        internal static GameState ClickWorld(int bagWeight = 2, int swordWeight = 8, int maxWeight = 0x7f)
         {
             var tables = new ItemTables
             {
@@ -98,9 +98,9 @@ namespace DreamForge.Tests.Items
         }
 
         // Opens the screen: its loop up to its first frame.
-        static void Open(GameState g) => Assert.That(new SequenceRunner(InventoryScreen.Run(g)).Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done));
+        internal static void Open(GameState g) => Assert.That(new SequenceRunner(InventoryScreen.Run(g)).Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done));
 
-        static void Click(GameState g, int row, int col, int mode) => TestWorld.RunClicking(g, InventoryScreen.Click(g, row, col, mode));
+        internal static void Click(GameState g, int row, int col, int mode) => TestWorld.RunClicking(g, InventoryScreen.Click(g, row, col, mode));
 
         [Test]
         public void ThePackGridTakesTheSlotUnderTheClick()

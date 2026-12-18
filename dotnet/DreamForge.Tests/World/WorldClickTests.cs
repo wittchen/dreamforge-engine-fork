@@ -518,12 +518,10 @@ namespace DreamForge.Tests.World
             Assert.That(Events(g), Is.Empty, "click.none");
             Click(g, 0x123, 0x0b, 1);      // box 1: member 0's first hand (hud_click_hand: the empty hand's attack comes with combat)
             Click(g, 0x15f, 0x1b, 9);      // box 4: member 0's portrait (hud_click_member: the inventory screen)
-            Click(g, 0x123, 0x124, 1);     // box 14: member 3's spell panel button
-            Click(g, 0x15f, 0x36, 1);      // box 17: the first spell panel
-            Assert.That(Events(g).Select(e => (e.Kind, e.Value, e.Member)), Is.EqualTo(new[]
-            {
-                (GameEventKind.Click, 14, 3), (GameEventKind.Click, 17, -1),
-            }), "hands and portraits are the simulation's, the spell panels the presentation's");
+            Click(g, 0x123, 0x124, 1);     // box 14: member 3's spell panel button (spellpanel_toggle: member 3 casts nothing)
+            Click(g, 0x15f, 0x36, 1);      // box 17: the first spell panel (closed: nothing)
+            Assert.That(Events(g), Is.Empty, "hands, portraits and the spell panels are the simulation's (SpellPanelTests)");
+            Assert.That((g.SpellPanelOpen[0], g.SpellPanelOpen[1]), Is.EqualTo((0, 0)), "click.box 14, 17");
             Click(g, 0x155, 0xa0, 1);      // box 20: the movement panel
             Assert.That(g.Input.MovePanelActive, Is.EqualTo(1), "click.box 20: mouse_click_move");
             Click(g, 0x11a, 0x9f, 1);      // box 19: step mode

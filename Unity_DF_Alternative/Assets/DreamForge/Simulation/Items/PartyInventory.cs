@@ -309,14 +309,23 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// After a change of member <paramref name="member"/>'s equipment: the game's hand item in either hand sets its
-        /// effect bit (cleared otherwise); taking off the spell slot ring refits a mage's spell slots (with the spells).
+        /// After a change of member <paramref name="member"/>'s equipment: taking off the spell slot ring (worn before,
+        /// <paramref name="hadRing"/> 1) fits the mage book to the slots of the mage level (<see cref="SpellBooks.FitMageSlots"/>),
+        /// as the original only for a mage class outside the first class slot; then the game's hand item in either hand sets
+        /// its effect bit (cleared otherwise).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/invrules.c", "member_equipment_changed")]
-        [NotOriginal(NotOriginalKind.Placeholder, "taking off the spell slot ring (had_ring) refits the mage spell slots with spellbook_fit_mage_slots, which comes with the spells")]
+        [OriginalBug("DF-E27", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a member without a mage class (-1) was fitted with the level before " +
+                               "the levels (the maximum hit points) as its mage level; such a member's mage cells are unknown or 0 / 0, which no fit changes",
+                     "a member without a mage class is not fitted (the same book as the original's)", "src/game/items/invrules.c:40-41")]
+        [OriginalBugKept("DF-E28", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a mage in the first class slot (slot 0) keeps the level 3 " +
+                                   "spells the ring's doubled slots let it memorise after taking the ring off; built as the original until the owner decides", "src/game/items/invrules.c:40-41")]
         public static void EquipmentChanged(GameState g, int member, int hadRing)
         {
             var c = g.Party[member];
+            int mageSlot = SpellBooks.CasterSlot(g, SpellBooks.Mage, member);
+            if (!GameClock.WearsRing(c, g.Items.SpellSlotRing) && hadRing == 1 && mageSlot != 0)     // DF-E28: slot 0 counts as false
+                if (mageSlot >= 0) SpellBooks.FitMageSlots(g, member, c.Levels[mageSlot]);         // DF-E27: no level before the levels
             int item = g.Items.HandEffectItem;
             if (item != -1 && (c.Items[SlotHand0] == item || c.Items[SlotHand1] == item)) c.Effects |= g.Items.HandItemEffect;
             else c.Effects &= ~g.Items.HandItemEffect;

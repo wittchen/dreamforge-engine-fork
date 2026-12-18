@@ -168,12 +168,11 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The second part of a hit (after the level drain): unless the game spares the target, the type's special
         /// attacks - strength drain (when the game says it works now), paralysis (unless the game says the member resists,
-        /// or the saving throw succeeds), poison and disease (not a paladin), each against a saving throw. Then
+        /// or the saving throw succeeds; its open spell panel closes), poison and disease (not a paladin), each against a saving throw. Then
         /// <see cref="MonsterBlow.Wound"/>: the damage is applied, except that a spared member is never brought to
         /// <see cref="CombatTables.SparedMinHp"/> hit points or below.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "combat_monster_afflict")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the paralysed member's open spell panel closed (pnl->spellpanel_open, portrait_dirty) comes with the spell panels")]
         public static void MonsterAfflicts(GameState g, PlacedObject monster, MonsterType type, MonsterBlow blow)
         {
             int target = blow.Target;
@@ -182,7 +181,10 @@ namespace DreamForge.Simulation
             {
                 if ((type.KindFlags & MonsterType.DrainsStrength) != 0 && g.Story.DrainsStrengthNow(monster)) StrengthDrain(g, target, blow);
                 if ((type.AttackBits & MonsterType.AttackParalyses) != 0 && !g.Story.ResistsParalysis(monster, target) && !SavingThrow(g, target))
+                {
                     c.Status |= StatusParalysed;
+                    SpellPanels.CloseFor(g, target);
+                }
                 if ((type.AttackBits & MonsterType.AttackPoisons) != 0 && !SavingThrow(g, target)) c.Status |= StatusPoisoned;
                 if ((type.KindFlags & MonsterType.Diseases) != 0 && c.ClassIds[0] != ItemRules.ClassPaladin && !SavingThrow(g, target))
                     c.Status |= StatusDiseased;
@@ -538,10 +540,13 @@ namespace DreamForge.Simulation
             return true;
         }
 
-        /// <summary>After the death of member <paramref name="member"/> (its magic dispelled): the game's story of the death.</summary>
+        /// <summary>After the death of member <paramref name="member"/> (its magic dispelled): its open spell panel closes, then the game's story of the death.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/damage.c", "combat_member_died")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the dead member's open spell panel closed (pnl->spellpanel_open, portrait_dirty) comes with the spell panels")]
-        public static void MemberDied(GameState g, int member) => g.Story.MemberDied(member);
+        public static void MemberDied(GameState g, int member)
+        {
+            SpellPanels.CloseFor(g, member);
+            g.Story.MemberDied(member);
+        }
 
         /// <summary>Is every member out of action (gone, dead, paralysed or in state 0x40)?</summary>
         [PortedFrom("revenloft-re", "src/game/combat/damage.c", "combat_party_all_down")]
@@ -578,12 +583,15 @@ namespace DreamForge.Simulation
         /// <summary>
         /// <paramref name="xp"/> shared among the members who can act (rounded, at least 1 each), and within a member among
         /// its classes; a class whose experience (in thousands) passes the table gains the levels, with the message and
-        /// the hit points (<see cref="Advancement.GainLevelHp"/>). Then each member's THAC0. Nobody can act: nobody gets any.
+        /// the hit points (<see cref="Advancement.GainLevelHp"/>); a member who casts priest spells first has its priest book opened
+        /// for the new level (a paladin's or a cleric's, <see cref="SpellBooks.InitPaladin"/>, <see cref="SpellBooks.InitCleric"/>).
+        /// Then each member's THAC0. Nobody can act: nobody gets any.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_award_xp")]
         [OriginalBug("B058", "with no member able to act it divided by zero", "nobody gets experience", "src/game/combat/combat.c:396")]
         [NotOriginal(NotOriginalKind.Addition, "a member with class slot 1 empty and slot 2 filled (no member of the game has such slots) makes the experience table read at class -1 throw; the original read the bytes ahead of the table (combat.c:405-412), which cannot be rebuilt")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell book of a paladin or cleric that gains a level (spellbook_init_paladin, spellbook_init_cleric) comes with the spells")]
+        [OriginalBugKept("DF-E29", "found in the fork's port, not in revenloft-re's list: the priest book is opened with the new level of whichever class rose, not with the cleric's own level, " +
+                                   "so a fighter / cleric's fighter level can open or close prayer levels; built as the original until the owner decides", "src/game/combat/combat.c:412-415")]
         public static void AwardXp(GameState g, int xp)
         {
             int count = 0;
@@ -610,6 +618,11 @@ namespace DreamForge.Simulation
                     if (c.Levels[slot] != level)
                     {
                         c.Levels[slot] = level;
+                        if (SpellBooks.CasterSlot(g, SpellBooks.Priest, member) >= 0)
+                        {
+                            if (c.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.InitPaladin(g, member, level);
+                            else SpellBooks.InitCleric(g, member, level);
+                        }
                         g.PostMessage(string.Format(g.Combat.Texts.GainsLevel, c.Name));
                         Advancement.GainLevelHp(g, member, slot, level);
                     }

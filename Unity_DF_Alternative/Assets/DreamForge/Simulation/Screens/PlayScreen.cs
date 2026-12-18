@@ -36,8 +36,13 @@ namespace DreamForge.Simulation
             if (l.SecondHalfEntry >= 0) canvas.Draw(Whole(sheet, l.Group, l.SecondHalfEntry + step), 0, l.SecondHalfY);
             DrawViewPieces(canvas, l, set, sheet);
             if (l.Strip != null && party != null)
+            {
                 for (int k = 0; k < party.Count && k < l.Strip.Columns.Length; k++)
                     DrawMember(canvas, l.Strip, set, k, party[k], sheet, itemIcon, text, g);
+                if (g != null)
+                    for (int panel = 0; panel < 2; panel++)
+                        if (g.SpellPanelOpen[panel] != SpellPanels.Closed) SpellPanels.Draw(canvas, g, panel, set, sheet, l.Strip.HandTint);
+            }
             return canvas;
         }
 
@@ -132,16 +137,31 @@ namespace DreamForge.Simulation
         /// with the damage over the portrait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
-        [NotOriginal(NotOriginalKind.Placeholder, "party strip: without game state neither the hand buttons' state nor the hurt picture over the portrait; an open spell panel hiding its portraits comes with the spell panels")]
+        [NotOriginal(NotOriginalKind.Placeholder, "party strip: without game state neither the hand buttons' state, the hurt picture over the portrait nor the spell panels")]
         static void DrawMember(IndexedCanvas canvas, PartyStripLayout s, int set, int k, Character c,
                                Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, CharacterTextLayout text, GameState g)
         {
             int col = s.Columns[k], top = s.Top;
+            bool visible = g == null || !SpellPanels.OpenOver(g, k);     // an open spell panel hides its pair's portraits
             if ((c.Status & s.EmptyBit) != 0)
             {
-                canvas.Draw(Picture.Of(sheet(0, s.EmptyEntry + set), 0, "RES0", s.EmptyEntry + set), col + s.EmptyAt.X, top + s.EmptyAt.Y);
+                canvas.Draw(Picture.Of(sheet(0, s.EmptyEntry + set), 0, "RES0", s.EmptyEntry + set), col + s.EmptyAt.X, top + s.EmptyAt.Y,
+                            rows: visible ? int.MaxValue : g.Spells.Panel?.EmptyRowsShown ?? 0);
                 return;
             }
+            if (visible) DrawPortrait(canvas, s, set, k, c, sheet, text, g);
+            int tint = g != null && g.SpellPanelOpen[k / 2] != SpellPanels.Closed && g.SpellPanelMember[k / 2] == k
+                ? g.Spells.Panel?.OwnerTint ?? -1 : g != null ? InventoryScreen.StatusTint(c) : -1;
+            DrawCasterIcon(canvas, s, set, col, c, sheet, tint);
+            for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, k, h, c, sheet, itemIcon, g);
+        }
+
+        // The portrait part of a member's column: background, the portrait in its status tint, the health bar, the frames, the hurt picture.
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
+        static void DrawPortrait(IndexedCanvas canvas, PartyStripLayout s, int set, int k, Character c,
+                                 Func<int, int, SpriteSheet> sheet, CharacterTextLayout text, GameState g)
+        {
+            int col = s.Columns[k], top = s.Top;
             canvas.Draw(Picture.Of(sheet(0, s.BackgroundEntry + set), 0, "RES0", s.BackgroundEntry + set), col + s.BackgroundAt.X, top + s.BackgroundAt.Y);
             int portrait = CharacterText.PortraitResEntry(c, text);
             int px = col + s.PortraitAt.X, py = top + s.PortraitAt.Y;
@@ -164,16 +184,20 @@ namespace DreamForge.Simulation
                 canvas.Draw(Picture.Of(sheet(0, s.HurtEntry), 0, "RES0", s.HurtEntry), px, py);
                 TextCentred(canvas, g.Art?.Font(s.DamageFont), c.LastDamage[2].ToString(), px, s.PortraitWidth, py + s.HurtTextY);
             }
-            DrawCasterIcon(canvas, s, set, col, c, sheet);
-            for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, k, h, c, sheet, itemIcon, g);
         }
 
+        /// <summary>
+        /// The caster icon of member <paramref name="c"/> (its caster kind's picture, none for a member without spells), in
+        /// status tint row <paramref name="tint"/>: the member's status, or the highlight for the member whose spell panel is
+        /// open; -1 (no game state) draws it untinted.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "hud_draw_caster_icon")]
-        static void DrawCasterIcon(IndexedCanvas canvas, PartyStripLayout s, int set, int col, Character c, Func<int, int, SpriteSheet> sheet)
+        static void DrawCasterIcon(IndexedCanvas canvas, PartyStripLayout s, int set, int col, Character c, Func<int, int, SpriteSheet> sheet, int tint)
         {
             int icon = c.Caster >= 0 && c.Caster < s.CasterIcons.Length ? s.CasterIcons[c.Caster] : -1;
             if (icon < 0) return;
-            canvas.Draw(Picture.Of(sheet(0, s.CasterEntry + set), icon, "RES0", s.CasterEntry + set), col + s.CasterAt.X, s.Top + s.CasterAt.Y);
+            canvas.Draw(Picture.Of(sheet(0, s.CasterEntry + set), icon, "RES0", s.CasterEntry + set), col + s.CasterAt.X, s.Top + s.CasterAt.Y,
+                        remap: tint >= 0 ? s.HandTint(tint) : null);
         }
 
         /// <summary>

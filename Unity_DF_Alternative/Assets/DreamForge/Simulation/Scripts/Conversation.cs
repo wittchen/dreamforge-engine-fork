@@ -187,13 +187,12 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Script op 5: the companion of the next script word joins in the first empty slot; with the party full the player
         /// chooses whom it replaces (<see cref="DialogueScreen.ChooseMemberToDrop"/>, which hands the chosen member's items
-        /// over), and the companion takes that slot. With nobody to choose the companion does not join and its word is
+        /// over), the companion takes that slot, and the replaced member's open spell panel closes. With nobody to choose the companion does not join and its word is
         /// passed over (DF-E16).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_join")]
         [OriginalBug("DF-E16", "found in the fork's port, not in revenloft-re's list: with the party full and nobody to choose (only living members of the party, the possessed or state 0x40) the choice waited for ever",
                      "Thomas, 17.12.2026: the companion does not join; its template word is passed over and the conversation goes on", "src/game/script/dialogue.c:366-380")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell panel of the replaced member is closed with the spell panels (pnl->spellpanel_open, portrait_dirty)")]
         public static IEnumerable<Request> NpcJoin(GameState g)
         {
             if (Companions.JoinFreeSlot(g)) yield break;
@@ -205,6 +204,7 @@ namespace DreamForge.Simulation
                 yield break;
             }
             yield return Request.Call(Companions.Replace(g, chosen.Value));
+            SpellPanels.CloseFor(g, chosen.Value);
         }
 
         /// <summary>

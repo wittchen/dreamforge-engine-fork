@@ -202,9 +202,6 @@ namespace DreamForge.World
         {
             switch (e.Kind)
             {
-                case GameEventKind.Click:
-                    Click(e.Value);
-                    break;
                 case GameEventKind.OpenMenu:
                     GetComponent<MouseControls>()?.OpenMenu();
                     break;
@@ -257,15 +254,6 @@ namespace DreamForge.World
             if (col < 0) return false;
             clickNext = new Vector2Int(col, row);
             return true;
-        }
-
-        /// <summary>Click case <paramref name="i"/> (StrahdControls' areas) the game hands on: the spell panel buttons and the spell panels, not built yet.</summary>
-        void Click(int i)
-        {
-            var areas = g.Controls?.Areas;
-            if (areas == null || i < 0 || i >= areas.Length) return;
-            var a = areas[i];
-            Log(a.Action == ScreenAction.Caster ? $"spell panel of member {a.Member}: not built yet" : $"click case {i}: not built yet");
         }
 
         string ItemName(int type) => loader.ItemTypes != null ? loader.ItemTypes.Name(type).ToLowerInvariant() : $"item {type}";

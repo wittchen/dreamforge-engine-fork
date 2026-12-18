@@ -297,8 +297,25 @@ namespace DreamForge.Games
 
         static IEnumerable<Request> TimedScript(GameState g, int script) => g.Here != null ? TriggerScripts.Run(g, script) : Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
-        static void ExpireSpellPanels(GameState g) { }
+        // ==== Stage "spells and rest", area 1: spell panels (begin) ====
+
+        /// <summary>The spell panels' busy times run out (<see cref="SpellPanels.ExpireBusy"/>).</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_expire_spell_panels")]
+        static void ExpireSpellPanels(GameState g) => SpellPanels.ExpireBusy(g);
+
+        /// <summary>
+        /// The party panels drawn: the presentation composes the party strip from the state (PlayScreen.Compose), so only the
+        /// state of hud_draw_party_panels is kept here, an open panel to be drawn again marked drawn.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits, the hands and the spell panels are drawn by the presentation from the state")]
+        static void DrawPartyPanels(GameState g)
+        {
+            for (int panel = 0; panel < 2; panel++)
+                if (g.SpellPanelOpen[panel] == SpellPanels.Redraw) g.SpellPanelOpen[panel] = SpellPanels.Drawn;     // spellpanel_draw
+        }
+
+        // ==== Stage "spells and rest", area 1: spell panels (end) ====
 
         /// <summary>
         /// One frame of the world: the view cast and its cells marked in view, the world step, the frame's draw list
@@ -337,9 +354,6 @@ namespace DreamForge.Games
             if (h.Sky == 0xFF || h.CeilingColour == 0x2C || !g.SkyOption) return;      // frame.c:86-89
             g.Random.Seed(g.Clock.Ticks);                                              // sky.c:41 rng_seed(pf_ticks())
         }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_draw_party_panels: drawn by the presentation")]
-        static void DrawPartyPanels(GameState g) { }
 
         [NotOriginal(NotOriginalKind.Placeholder, "snd_sfx_flush_queue: not ported")]
         static void FlushSounds(GameState g) { }

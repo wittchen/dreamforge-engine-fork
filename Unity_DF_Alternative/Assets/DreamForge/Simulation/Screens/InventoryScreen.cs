@@ -236,10 +236,10 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Exchanges the held item with slot <paramref name="slot"/> of member <paramref name="member"/>, or with
         /// <paramref name="mode"/> puts it into the container in that slot. The spell items never leave their slot; the
-        /// spell book takes a mage scroll; a quest item takes its pieces. Redraws the slot or the doll, the badge, the bar.
+        /// spell book takes a mage scroll (<see cref="ScribeScroll"/>: a scribed scroll leaves the cursor) and never leaves its
+        /// slot; a quest item takes its pieces. Redraws the slot or the doll, the badge, the bar.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_swap_hand_slot")]
-        [NotOriginal(NotOriginalKind.Placeholder, "a mage scroll on the spell book (member_scribe_scroll) comes with the spells: the scroll stays on the cursor")]
         static void SwapHandSlot(GameState g, int member, int slot, int mode)
         {
             var l = L(g);
@@ -248,7 +248,16 @@ namespace DreamForge.Simulation
             int held = g.HeldItem, heldId = g.HeldFlag;
             if (ItemRules.IsHandSpell(g, slotItem)) return;
             int hadRing = WearsRing(g, member, g.Items.SpellSlotRing) ? 1 : 0;
-            if (slotItem != -1 && slotItem == l.SpellBookItem) return;
+            if (slotItem != -1 && slotItem == l.SpellBookItem)
+            {
+                if (held >= g.Spells.MageScrollFirst && held <= g.Spells.MageScrollLast && held != -1 && ScribeScroll(g, member, held))
+                {
+                    g.SetHeldItem(-1, 0);
+                    Describe(g, -1, 0);
+                }
+                g.Screen.Version++;
+                return;
+            }
             if (ItemRules.InsertQuestPiece(g, slotItem, held))
             {
                 g.SetHeldItem(-1, 0);
@@ -315,11 +324,45 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
+        /// Member <paramref name="member"/> reads mage scroll <paramref name="scroll"/> on the spell book: the scribe quest
+        /// flag is set; when the spell can be learned (<see cref="SpellBooks.ScribeCheck"/>) its name and " SPELL SCRIBED."
+        /// stay in the description bar for the scribe message's ticks and the spell is learned (true); otherwise the bar says
+        /// that the spell is not understood or already in the book (false). Only a mage scribes (DF-E26).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "member_scribe_scroll")]
+        [OriginalBug("DF-E26", "found in the fork's port, not in revenloft-re's list: every member carrying the spell book could scribe a mage scroll; the scroll was used up, " +
+                               "and a member without a mage class can never cast the spell",
+                     "Thomas, 18.12.2026: only a mage scribes; any other member gets the not-understood message and keeps the scroll (the quest flag is set as in the original)",
+                     "src/game/ui/inventory.c:953-958, src/game/spells/scribe.c:18-35")]
+        static bool ScribeScroll(GameState g, int member, int scroll)
+        {
+            var t = g.Spells;
+            g.SetQuestFlag(t.ScribeQuestFlag);
+            int level = 0, index = 0;
+            int outcome = SpellBooks.IsMage(g, member) ? SpellBooks.ScribeCheck(g, member, scroll, out level, out index) : SpellBooks.ScribeNotUnderstood;
+            if (outcome == SpellBooks.ScribeNotUnderstood) g.DescMessageText = t.NotUnderstood;
+            else if (outcome == SpellBooks.ScribeNew)
+            {
+                g.DescMessageText = SpellBooks.Name(g, level * g.Party[member].SpellsPerLevel + index) + t.Scribed;
+                g.DescMessage = 1;
+                g.DescMessageUntil = g.Clock.Ticks + (uint)t.ScribeMessageTicks;
+                Describe(g, g.HeldItem, g.HeldFlag);
+                SpellBooks.LearnSpell(g, member, level, index);
+                return true;
+            }
+            else g.DescMessageText = t.AlreadyKnown;
+            g.DescMessage = 1;
+            g.DescMessageUntil = g.Clock.Ticks + (uint)t.ScribeMessageTicks;
+            Describe(g, g.HeldItem, g.HeldFlag);
+            return false;
+        }
+
+        /// <summary>
         /// Picks member <paramref name="member"/> for a swap: its column is framed until the next click, whose column is
-        /// the other member; the two change places with their column modes and container windows. The same column cancels.
+        /// the other member; both spell panels close and the two change places with their column modes and container
+        /// windows. The same column cancels.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_swap_members")]
-        [NotOriginal(NotOriginalKind.Placeholder, "closing both spell panels (pnl->spellpanel_open) comes with the spell panels")]
         static IEnumerable<Request> SwapMembers(GameState g, int member)
         {
             var l = L(g);
@@ -333,6 +376,7 @@ namespace DreamForge.Simulation
             if (other == member) RedrawMember(g, member);
             else
             {
+                g.SpellPanelOpen[0] = g.SpellPanelOpen[1] = SpellPanels.Closed;
                 PartyInventory.SwapMembers(g, member, other);
                 (g.SheetMode[member], g.SheetMode[other]) = (g.SheetMode[other], g.SheetMode[member]);
                 (g.OpenContainers[member], g.OpenContainers[other]) = (g.OpenContainers[other], g.OpenContainers[member]);
@@ -754,18 +798,21 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Describes item <paramref name="item"/> in the bar: name (" +n" when identified and enchanted), the damage of a
         /// weapon or the class of an armour piece, the weight (a container with its contents), a container's limit or the
-        /// charges of an identified charged item. The rows kept on entering come back first; a pending message shows
-        /// instead; -1 leaves the bar empty.
+        /// charges of an identified charged item. The rows kept on entering come back first; a pending message (the scribe's,
+        /// <see cref="GameState.DescMessageText"/>) shows instead; -1 leaves the bar empty.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_describe_item")]
         [NotOriginal(NotOriginalKind.Addition, "the charges are shown only for a charge number inside the charges table, where the original showed a byte beside it")]
         [OriginalBug("B062", "a string was read into a local buffer that was never used", "not read", "src/game/ui/inventory.c:367")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the pending message (the spell book's scribe result) comes with the spells: a message bar shows nothing yet")]
         static void Describe(GameState g, int item, int identified)
         {
             var l = L(g);
             g.Screen.PutBlock();
-            if (g.DescMessage != 0) return;
+            if (g.DescMessage != 0)
+            {
+                DrawTitleBar(g, g.DescMessageText);
+                return;
+            }
             if (item == -1) return;
             var it = Type(g, item);
             if (it == null) return;
