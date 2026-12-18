@@ -1987,16 +1987,22 @@ namespace DreamForge.World
             return true;
         }
 
-        /// <summary>Whether <paramref name="ray"/> meets a drawn (not transparent) pixel of a sprite card.</summary>
+        /// <summary>
+        /// Whether <paramref name="ray"/> meets a drawn (not transparent) pixel of a sprite card. A sprite that shows
+        /// nothing (inactive, or its renderer off: the original draws nothing from this side) takes no click, as the
+        /// original makes click boxes only for what it draws.
+        /// </summary>
         static bool SpriteHit(Transform t, Ray ray, out float dist)
         {
             dist = 0;
+            var renderer = t.GetComponent<Renderer>();
+            if (!t.gameObject.activeInHierarchy || renderer == null || !renderer.enabled) return false;
             var plane = new Plane(t.forward, t.position);
             if (!plane.Raycast(ray, out dist)) return false;
             var local = t.InverseTransformPoint(ray.GetPoint(dist));   // the quad is x -0.5..0.5, y -1..0
             float u = local.x + 0.5f, v = local.y + 1f;
             if (u < 0 || u > 1 || v < 0 || v > 1) return false;
-            var tex = t.GetComponent<Renderer>()?.sharedMaterial?.mainTexture as Texture2D;
+            var tex = renderer.sharedMaterial?.mainTexture as Texture2D;
             if (tex == null || !tex.isReadable) return true;
             return tex.GetPixel((int)(u * tex.width), (int)(v * tex.height)).a > 0.1f;
         }
