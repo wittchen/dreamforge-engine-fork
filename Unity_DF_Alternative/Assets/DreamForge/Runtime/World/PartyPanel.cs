@@ -148,13 +148,32 @@ namespace DreamForge.World
             return null;
         }
 
+        readonly Character[] portraitOf = new Character[SaveGame.PartySize];   // the member each portrait was made for
+
+        /// <summary>
+        /// The members the panel shows: with the simulation its party, which joins and replacements change (the same rule
+        /// as the frame's strip, GameFrame.StripState), else the save's.
+        /// </summary>
+        Character[] Members
+        {
+            get
+            {
+                var g = loader.Host != null ? loader.Host.State : null;
+                return g != null && Array.TrueForAll(g.Party, c => c != null) ? g.Party : save.Party;
+            }
+        }
+
         void MakePortraits()
         {
-            for (int i = 0; i < portraits.Length; i++)
-            {
-                if (portraits[i] != null && !HdArt.IsOverride(portraits[i])) Destroy(portraits[i]);
-                portraits[i] = save.Party[i].IsEmpty ? null : MakePortrait(save.Party[i]);
-            }
+            var members = Members;
+            for (int i = 0; i < portraits.Length; i++) MakePortraitFor(i, members[i]);
+        }
+
+        void MakePortraitFor(int slot, Character c)
+        {
+            if (portraits[slot] != null && !HdArt.IsOverride(portraits[slot])) Destroy(portraits[slot]);
+            portraits[slot] = c == null || c.IsEmpty ? null : MakePortrait(c);
+            portraitOf[slot] = c;
         }
 
         Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c, TextLayout), $"portrait {c.Portrait} of {c.Name}");
@@ -421,9 +440,11 @@ namespace DreamForge.World
         {
             float ph = Mathf.Round(Screen.height * 0.16f), pw = Mathf.Round(ph * 48f / 80f);
             float slotW = pw + 8 + Mathf.Max(110f, Screen.width * 0.09f), x0 = 10, y = Screen.height - ph - 34;
+            var members = Members;
             for (int i = 0; i < SaveGame.PartySize; i++)
             {
-                var c = save.Party[i];
+                var c = members[i];
+                if (c != portraitOf[i]) MakePortraitFor(i, c);   // a companion joined or replaced a member
                 float x = x0 + i * (slotW + 8);
                 Box(new Rect(x - 3, y - 3, slotW + 6, ph + 30), i == selected && sheetVisible ? new Color(0.55f, 0.45f, 0.2f, 0.85f) : new Color(0, 0, 0, 0.55f));
                 if (c.IsEmpty) { Draw(new Rect(x, y, slotW, 24), $"{i + 1}  (empty)", Color.gray, small); continue; }
