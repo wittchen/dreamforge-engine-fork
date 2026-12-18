@@ -310,23 +310,24 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// After a change of member <paramref name="member"/>'s equipment: taking off the spell slot ring (worn before,
-        /// <paramref name="hadRing"/> 1) fits the mage book to the slots of the mage level (<see cref="SpellBooks.FitMageSlots"/>),
-        /// as the original only for a mage class outside the first class slot; then the game's hand item in either hand sets
-        /// its effect bit (cleared otherwise).
+        /// <paramref name="hadRing"/> 1) fits a mage's book to the slots of its mage level (<see cref="SpellBooks.FitMageSlots"/>),
+        /// whichever class slot the mage class is in (a mage who cannot act is not fitted); then the game's hand item in either
+        /// hand sets its effect bit (cleared otherwise).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/invrules.c", "member_equipment_changed")]
         [OriginalBug("DF-E27", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a member for whom it is -1 was fitted with the field before " +
                                "the levels (the maximum hit points) as its mage level: without a mage class its cells are unknown or 0 / 0 and nothing changed, but a mage who cannot act " +
                                "(dead, paralysed) had its book cut to the slots of a row picked by its hit points",
                      "a member without a caster slot is not fitted (its book stays)", "src/game/items/invrules.c:40-41")]
-        [OriginalBugKept("DF-E28", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a mage in the first class slot (slot 0) keeps the level 3 " +
-                                   "spells the ring's doubled slots let it memorise after taking the ring off; built as the original until the owner decides", "src/game/items/invrules.c:40-41")]
+        [OriginalBug("DF-E28", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a mage in the first class slot (slot 0) kept the level 3 " +
+                               "spells the ring's doubled slots let it memorise after taking the ring off",
+                     "Thomas, 18.12.2026: fixed - every mage's book is fitted, the mage class in any class slot", "src/game/items/invrules.c:40-41")]
         public static void EquipmentChanged(GameState g, int member, int hadRing)
         {
             var c = g.Party[member];
-            int mageSlot = SpellBooks.CasterSlot(g, SpellBooks.Mage, member);
-            if (!GameClock.WearsRing(c, g.Items.SpellSlotRing) && hadRing == 1 && mageSlot != 0)     // DF-E28: slot 0 counts as false
-                if (mageSlot >= 0) SpellBooks.FitMageSlots(g, member, c.Levels[mageSlot]);         // DF-E27: no level before the levels
+            int mageSlot = SpellBooks.CasterSlot(g, SpellBooks.Mage, member);      // DF-E28: any class slot; DF-E27: no caster slot, no fit
+            if (!GameClock.WearsRing(c, g.Items.SpellSlotRing) && hadRing == 1 && mageSlot >= 0)
+                SpellBooks.FitMageSlots(g, member, c.Levels[mageSlot]);
             int item = g.Items.HandEffectItem;
             if (item != -1 && (c.Items[SlotHand0] == item || c.Items[SlotHand1] == item)) c.Effects |= g.Items.HandItemEffect;
             else c.Effects &= ~g.Items.HandItemEffect;

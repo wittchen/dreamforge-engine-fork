@@ -317,6 +317,15 @@ namespace DreamForge.Tests.Spells
 
         static int LevelThree(Character c) => SpellBooks.Memorised(c.MageSpells[SpellBooks.At(c, 2, 0)]) + SpellBooks.Memorised(c.MageSpells[SpellBooks.At(c, 2, 1)]);
 
+        /// <summary>DF-E28 (fixed, Thomas 18.12.2026): a mage in the first class slot takes the ring off and keeps only the level 3 spells its slots allow; the original kept both.</summary>
+        [Test]
+        public void DfE28APureMageLosesTheRingsSpells()
+        {
+            var g = RingWorld(new[] { ItemRules.ClassMage }, 0, out var c);
+            PartyInventory.EquipmentChanged(g, 0, 1);
+            Assert.That(LevelThree(c), Is.EqualTo(1), "DF-E28");
+        }
+
         /// <summary>
         /// DF-E29 (fixed, Thomas 18.12.2026): a fighter / cleric whose fighter class rises to level 6 while the cleric stays
         /// at 3 keeps level 3 prayers closed (cleric row 3: 2, 1, 0 slots); the original opened them with the fighter's level.
