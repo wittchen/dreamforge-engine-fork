@@ -724,7 +724,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.DocumentPage.ReadWithGlass` | Placeholder | the palette fades out and in come with the presentation; the music that played before comes back with the sound |
 | `DreamForge.Simulation.DocumentPage.ReadWithGlass` | Addition | the lens starts once the buttons are released, as after the original's music wait and palette fade; else the click that used the item ends it at once |
 | `DreamForge.Simulation.DocumentPage.Show` | Placeholder | the music that played before the document comes back with the sound (snd_music_get_group, snd_music_get_song, snd_music_play) |
-| `DreamForge.Simulation.DrawList.Build` | Placeholder | the walls are drawn by the presentation; the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are not drawn yet (the presentation will draw them with the widened clip); the lights are listed, not added to the view columns (view_add_light_source); no click boxes (view_sprite_screen_box), Unity's hit stands in |
+| `DreamForge.Simulation.DrawList.Build` | Placeholder | the walls and the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are drawn by the presentation; the lights are listed, not added to the view columns (view_add_light_source); no click boxes (view_sprite_screen_box), Unity's hit stands in |
 | `DreamForge.Simulation.DrawList.Build` | Addition | at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0 |
 | `DreamForge.Simulation.EquipRules` | Observed | where items may go, seen in the original running in DOSBox |
 | `DreamForge.Simulation.EquipRules.ClassPermits` | Inferred | AD&D 2nd edition class restrictions; the original accepts such equips (switch enforceClassRules) |
@@ -917,6 +917,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.WorldStep.Step` | Addition | the figures take their turn at the game's figure pace (GameState.FigurePace, FiguresTakeTurn); at the original's pace in every world step |
 | `DreamForge.Simulation.WorldStep.Step` | Addition | the presentation redraws the figures and floor items after a figure attacked, walked or fluttered, while an item flies or a missile is in the list (FiguresChanged) |
 | `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
+| `DreamForge.Games.GameProfile.AppIcon` | Addition | the app icon of a player build; the original is a DOS program without one |
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.FacingFromArguments` | Addition | the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |

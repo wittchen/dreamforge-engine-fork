@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the simulation tells the presentation besides the scene (docs/architecture.md, "Simulation and
-// Presentation"): sounds, music, scenes and conversations played, the menu to open. In order; the presentation takes them after each Advance.
+// Presentation"): sounds, music, scenes and conversations played. In order; the presentation takes them after each Advance.
 using System.Collections.Generic;
 
 namespace DreamForge.Simulation
@@ -17,8 +17,6 @@ namespace DreamForge.Simulation
         Scene,
         /// <summary>Conversation <see cref="GameEvent.Value"/> was started.</summary>
         Conversation,
-        /// <summary>Open the game menu (the pointer reached the top row).</summary>
-        OpenMenu,
         /// <summary>The party took a floor item of type <see cref="GameEvent.Value"/> into its items.</summary>
         ItemTaken,
         /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>

@@ -4,7 +4,8 @@
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.Linux64 -logFile -
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.MacOS -logFile -
 // Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/..., ignored by git).
-// A macOS build gets its app icon from the game data on this machine (MacAppIcon); without them it builds without one.
+// A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
+// builds without one.
 // Builds with the Steam module are for your own use only for now (NOTICE).
 using System;
 using System.Diagnostics;
@@ -70,8 +71,8 @@ namespace DreamForge.Build
         }
 
         /// <summary>
-        /// Gives the built macOS app <paramref name="app"/> its icon (<see cref="StrahdAppIcon"/>), made from the game data
-        /// on this machine, so no picture of the game is kept in the repository or the project settings: an ICNS file in
+        /// Gives the built macOS app <paramref name="app"/> its icon, made by the first game of the list that brings one
+        /// (<see cref="GameProfile.AppIcon"/>) from the game data on this machine, so no picture of the game is kept in the repository or the project settings: an ICNS file in
         /// Contents/Resources under the name the app's Info.plist gives as CFBundleIconFile (the entry is added when the
         /// build wrote none); then the bundle is signed anew ad hoc if Unity had signed it, as adding a file breaks the
         /// seal. Without game data the app stays without an icon. Returns the line for the build log; <paramref name="ok"/>
@@ -80,7 +81,11 @@ namespace DreamForge.Build
         internal static string MacAppIcon(string app, out bool ok)
         {
             ok = false;
-            byte[] icns = StrahdAppIcon.Icns(out string error);
+            GameProfile.IconMaker make = null;
+            foreach (var game in GameProfile.All)
+                if (game.AppIcon != null) { make = game.AppIcon; break; }
+            string error = "no game brings an app icon";
+            byte[] icns = make?.Invoke(out error);
             if (icns == null) return $"[Build] no app icon, the app keeps the default one: {error}";
             try
             {

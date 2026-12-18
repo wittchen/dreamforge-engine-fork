@@ -24,9 +24,11 @@ namespace DreamForge.World
     /// door leaves; a new level, wall or figure version rebuilds that part
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
     /// through ScreenOverlay; events go to the on-screen log. A click on a portrait goes to the game, whose rules open its
-    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). While the menu or the
-    /// view from above is open nothing is pumped, so the clock stands as in the original's menu.
-    /// The presentation never writes the state.
+    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
+    /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them); its load opens
+    /// the engine's list of saves (MouseControls). While that list or the view from above is open nothing is pumped.
+    /// The presentation never writes the state, except that the list of saves ends the menu's wait for it
+    /// (GameState.LoadRequested).
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -65,6 +67,11 @@ namespace DreamForge.World
         /// release at <see cref="Pointer"/> (SimulationInput), so a click shorter than a Unity frame reaches it.
         /// </summary>
         public int Taps { get; set; }
+        /// <summary>
+        /// The held buttons let go and pressed again within this frame (set by MouseControls): the game gets their release
+        /// and their press, so a quick second click is not lost (SimulationInput).
+        /// </summary>
+        public int Repressed { get; set; }
         /// <summary>
         /// Unity's sprite under a click in the view this frame: its kind (WorldClicks.SightFigure, SightFixture,
         /// SightFloorItem; 0 for none) and its number in the state's list (set by MouseControls).
@@ -143,9 +150,10 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
             clickNext = null;
             Taps = 0;
+            Repressed = 0;
             foreach (var e in events)
                 if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;
@@ -200,6 +208,10 @@ namespace DreamForge.World
                 loader.PlaceFigures(between);
             }
             screens.PaletteSet = g.PaletteSet;
+            screens.ScreenPalette = g.ScreenPalette;
+            screens.ScreenPaletteDimmed = g.ScreenPaletteDimmed;
+            screens.FadesOut = g.PaletteFadesOut;
+            screens.FadesIn = g.PaletteFadesIn;
             screens.Clock = (runner != null ? runner.Ticks : 0) + tickRest;   // the defeat's wipe plays on the game's clock
             while (g.Events.TryTake(out var e)) Take(e);
         }
@@ -208,9 +220,6 @@ namespace DreamForge.World
         {
             switch (e.Kind)
             {
-                case GameEventKind.OpenMenu:
-                    GetComponent<MouseControls>()?.OpenMenu();
-                    break;
                 case GameEventKind.ItemTaken:
                     Log($"picked up the {ItemName(e.Value)} (item {e.Value})");
                     break;

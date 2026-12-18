@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The macOS app icon of a player build, made from the user's game data when the app is built (Editor/PlayerBuild.cs).
+// The macOS app icon of a player build, made from the user's game data when the app is built (Editor/PlayerBuild.cs,
+// through GameProfile.AppIcon).
 // No picture of the game is kept in the repository. When a second game gets an icon, the PNG and ICNS writing moves to a
 // shared place.
 using System;

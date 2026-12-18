@@ -93,7 +93,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         [OriginalBug("B630", "the list's page is cleared over 200 of its 400 entries, so a missile keeps an older frame's click box", "the list is written whole and keeps no click boxes", "src/engine/view/sprites.c:371")]
         [OriginalBug("B091", "only 0x1130 bytes of the page are cleared", "the list is written whole", "src/engine/view/sprites.c:371")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the walls are drawn by the presentation; the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are not drawn yet (the presentation will draw them with the widened clip); " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the walls and the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are drawn by the presentation; " +
                                                   "the lights are listed, not added to the view columns (view_add_light_source); no click boxes (view_sprite_screen_box), Unity's hit stands in")]
         [NotOriginal(NotOriginalKind.Addition, "at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. " +
                                                "Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0")]

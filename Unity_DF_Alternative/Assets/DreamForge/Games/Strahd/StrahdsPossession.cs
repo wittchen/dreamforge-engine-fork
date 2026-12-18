@@ -329,6 +329,7 @@ namespace DreamForge.Games
             // palette 12 (revenloft-re src/game/ui/frontend.c: RES_TITLE_BACKGROUND, front_draw_title_screen, and the
             // pal_load of palette 0xc before each drawing of the title).
             TitlePicture = new ScreenPicture { Group = 0, Entry = 97, Palette = 12 },
+            AppIcon = StrahdAppIcon.Icns,
             Clicks = StrahdClicks,
             // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
             // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from

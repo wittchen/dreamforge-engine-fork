@@ -56,6 +56,15 @@ namespace DreamForge.Games
         public int LevelCount;
         /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>
         public ScreenPicture TitlePicture;
+        /// <summary>
+        /// Makes the app icon of a macOS player build (Editor/PlayerBuild.cs) as an ICNS file from the game's own files on
+        /// the building machine, so no picture of the game is kept in the repository; null = no icon. The first game of
+        /// <see cref="All"/> that has one gives the app its icon.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the app icon of a player build; the original is a DOS program without one")]
+        public IconMaker AppIcon;
+        /// <summary>The icon as an ICNS file; null and an <paramref name="error"/> when the game's files can't give it. Never throws.</summary>
+        public delegate byte[] IconMaker(out string error);
         /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds, messages); null = no game state yet.</summary>
         public ClickTables Clicks;
         /// <summary>The world runs on the simulation: its main loop and the game's own rules (<see cref="GameWorld"/>); null = the walker (M, P).</summary>
