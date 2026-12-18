@@ -126,17 +126,22 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The template of the next script word takes party slot <paramref name="replaced"/>, which the player chose: the
         /// member's magic is dispelled, the template loaded, the hand-over buffer (filled before by
-        /// <see cref="TakeHandOver"/>) given to the newcomer. A word that names no template changes nothing (DF-E19).
+        /// <see cref="TakeHandOver"/>) given to the newcomer; the container window of the slot closes (DF-E54). A word that
+        /// names no template changes nothing (DF-E19).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_replace")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
                      "a number outside the templates changes nothing: it is read before the replaced member's magic is dispelled (review finding N11, 18.12.2026)", "src/game/script/dialogue.c:1079-1084")]
+        [OriginalBug("DF-E54", "found by the review of 18.12.2026 (N10), not in revenloft-re's list: the replaced member's open container window stayed open, so the newcomer's inventory " +
+                               "took items from and into the container that had gone to the floor",
+                     "Thomas, 18.12.2026: fixed - the slot's container window closes when the newcomer takes it", "src/game/script/dialogue.c:1079-1084")]
         public static IEnumerable<Request> Replace(GameState g, int replaced)
         {
             int template = DialogueRules.Next(g);
             if (!IsTemplate(g, template)) yield break;          // DF-E19: no template, nothing dispelled, nothing handed over
             MemberEffects.DispelMagic(g, replaced);
             Load(g, replaced, template);
+            g.OpenContainers[replaced] = OpenContainer.Closed;     // DF-E54
             yield return Request.Call(ReceiveHandedItems(g, replaced));
         }
 
