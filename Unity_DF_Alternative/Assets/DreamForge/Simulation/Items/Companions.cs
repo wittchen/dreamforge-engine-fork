@@ -28,10 +28,15 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Placeholder, "the record's raw bytes keep the template's run-time part, which nothing reads")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
                      "a number outside the templates changes nothing", "src/game/script/dialogue.c:256-257")]
-        public static bool LoadTemplate(GameState g, int who)
+        public static bool LoadTemplate(GameState g, int who) => Load(g, who, DialogueRules.Next(g));
+
+        // Whether the script's template number names one of the templates (DF-E19).
+        static bool IsTemplate(GameState g, int template) => template >= 0 && template < g.NpcTemplates.Length && g.NpcTemplates[template] != null;
+
+        // party_load_npc_template after its script word: template <paramref name="template"/> into slot <paramref name="who"/>.
+        static bool Load(GameState g, int who, int template)
         {
-            int template = DialogueRules.Next(g);
-            if (template < 0 || template >= g.NpcTemplates.Length || g.NpcTemplates[template] == null) return false;
+            if (!IsTemplate(g, template)) return false;
             var m = g.NpcTemplates[template].Copy();
             ClearRunTime(m);
             g.Party[who] = m;
@@ -121,13 +126,17 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The template of the next script word takes party slot <paramref name="replaced"/>, which the player chose: the
         /// member's magic is dispelled, the template loaded, the hand-over buffer (filled before by
-        /// <see cref="TakeHandOver"/>) given to the newcomer.
+        /// <see cref="TakeHandOver"/>) given to the newcomer. A word that names no template changes nothing (DF-E19).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_replace")]
+        [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
+                     "a number outside the templates changes nothing: it is read before the replaced member's magic is dispelled (review finding N11, 18.12.2026)", "src/game/script/dialogue.c:1079-1084")]
         public static IEnumerable<Request> Replace(GameState g, int replaced)
         {
+            int template = DialogueRules.Next(g);
+            if (!IsTemplate(g, template)) yield break;          // DF-E19: no template, nothing dispelled, nothing handed over
             MemberEffects.DispelMagic(g, replaced);
-            if (!LoadTemplate(g, replaced)) yield break;       // DF-E19: no template, nothing handed over
+            Load(g, replaced, template);
             yield return Request.Call(ReceiveHandedItems(g, replaced));
         }
 
