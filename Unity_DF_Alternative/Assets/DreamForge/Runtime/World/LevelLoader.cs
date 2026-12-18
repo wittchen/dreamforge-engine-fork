@@ -189,7 +189,10 @@ namespace DreamForge.World
             set.Add(what);
         }
 
-        /// <summary>The RES4 entries the current level draws: wall faces facing open cells, floor, ceiling, overlays.</summary>
+        /// <summary>
+        /// The RES4 entries the current level draws: wall faces facing open cells, floor, ceiling, overlays, whatever else
+        /// the built meshes draw (door frames, leaves) and S's tiles of the picture behind the view.
+        /// </summary>
         void CollectTextureUses(SortedDictionary<int, SortedSet<string>> uses, string prefix)
         {
             var lv = parsedLevel; int rows = LevelTextures.Rows(lv.Header);
@@ -230,6 +233,19 @@ namespace DreamForge.World
             }
             if (overlays != null)
                 foreach (var o in overlays) AddUse(uses, o.Entry, $"{prefix}overlay: kind {o.Record.Kind} on wall ({o.Wall.x}, {o.Wall.y}) face {o.Face}");
+            // What else the built geometry draws (S's door frames with their own wall type and offset, the leaves' sides):
+            // the keys of this cache's materials on the meshes.
+            if (root != null && textureCache != null)
+                foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                    foreach (var m in r.sharedMaterials)
+                        if (textureCache.KeyOf(m, out int key) && key >= 0 && !uses.ContainsKey(key))
+                            AddUse(uses, key, $"{prefix}built geometry: {r.gameObject.name}");
+            // S: the floor and ceiling tiles of the picture behind the view (BackdropTiles)
+            if (levelTextures.PlainFloorAndCeiling && backdropOn)
+            {
+                if (backdropFloor != null) AddUse(uses, backdropTextureBase + h.FloorTexture, $"{prefix}floor in the picture behind the view (texture {h.FloorTexture})");
+                if (backdropCeiling != null) AddUse(uses, backdropTextureBase + h.CeilingTexture, $"{prefix}ceiling in the picture behind the view (texture {h.CeilingTexture})");
+            }
         }
 
         /// <summary>The RES3 entries the current level's sprites draw (every view of multi-view sprites).</summary>

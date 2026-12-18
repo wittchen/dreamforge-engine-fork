@@ -123,6 +123,15 @@ namespace DreamForge.World
             return m;
         }
 
+        /// <summary>The texture key of a material this cache made (<see cref="Material"/>); false for any other material.</summary>
+        public bool KeyOf(Material m, out int key)
+        {
+            foreach (var kv in materials)
+                if (kv.Value == m) { key = kv.Key.Key; return true; }
+            key = -1;
+            return false;
+        }
+
         /// <summary>
         /// The texture drawn for <paramref name="key"/>: the HD override when there is one, otherwise the decoded
         /// original. The original is always decoded too: sizes, stubs and drawn widths come from it, so an HD
