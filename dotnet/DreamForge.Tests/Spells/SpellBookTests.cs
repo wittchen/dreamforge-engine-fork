@@ -24,7 +24,7 @@ namespace DreamForge.Tests.Spells
 
         // The template's randparty: four records cleared, then per member status, first level, three classes, the ability
         // bytes 1 to 12 and the 160 bytes of both books drawn from the drivers' generator (t_spells.c:73-86).
-        internal static void RandParty(GameState g, uint seed)
+        static void RandParty(GameState g, uint seed)
         {
             var r = new Template.Rand(seed);
             for (int k = 0; k < 4; k++)
