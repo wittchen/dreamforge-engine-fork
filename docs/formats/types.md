@@ -171,7 +171,7 @@ An item lying on the floor is drawn with shape *item base* + *shape base* (view 
 | Block half side (`u16`, 1/65,536 cell; ≤ 1 blocks nothing) | – | +2 |
 | Light (`u8`) | – | +6 |
 
-In S the sprite bases are INIT entries 3–5 (`u16` at 0x06, 0x08, 0x0A; see "Shape numbers"), and INIT has no tile start or wall-set table: the levels carry their textures in their headers. Entry 6 is the missiles' sprite base; entries 9, 10, 11 and 12 the first sounds of the screens, the figures, the world and combat (`WorldRules`, read into `GameState`).
+In S the sprite bases are INIT entries 3–5 (`u16` at 0x06, 0x08, 0x0A; see "Shape numbers"), and INIT has no tile start or wall-set table: the levels carry their textures in their headers. Entry 6 is the missiles' sprite base; entries 9, 10, 11 and 12 the first sounds of the screens, the figures, the world and combat (`WorldRules`, read into `GameState`). For conversations, entry 13 is the first of the scripts' sounds, 15 the conversation screen's first picture in `RES9`, 16 the first speech and 17 the first script behind the pictures (see [scripts.md](scripts.md)); entries 13 and 16 are read but not played yet.
 
 ## Sky sets (in `INIT`, S)
 

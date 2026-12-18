@@ -43,6 +43,15 @@ Each chunk draws over the previous frame. The frame buffer holds **four planes o
 | 8 | 320 × 256 picture as four planes of 0x5000 bytes, starting at byte 0xFF0 of each plane (80 bytes a row) |
 | 9 | speech: `u16` |
 
+### What starts a film (S)
+
+The engine shows a placard for a film and runs what the film does to the game (`StrahdStory.PlayScene`, `SceneEffect`). From revenloft-re and S's data:
+
+- **Trigger lists:** operation 11 with a film number: film 7 on level 0x0c, 9 on 0x0d, 2 on 0x1f, each run by a floor trigger; the film ends the list ([levels.md](levels.md#trigger-lists)).
+- **Conversations:** op 36 in script 16 starts film 6, in script 32 film 1, and ends the conversation.
+- **Program:** film 8 after the seed puzzle, film 10 at the end of the game.
+- So five film numbers come from the data (1, 2, 6, 7, 9). After a film the original draws the play screen again (`cine_end`), except after films 0 and 12; after op 36 a second redraw follows at the conversation's end, both with the world stopped. Films 2–7 change the level while a conversation's screen may be open; the order of closing the screen, entering the level and redrawing follows `src/engine/cine/player.c:381-411` and `src/game/script/dialogue.c:923-949` (revenloft-re 10017b3).
+
 ## `.ACT` (*Stone Prophet*)
 
 Event track for the `.DFA` of the same name, made of 16-bit signed words: a list of voice or caption numbers to preload, a list of sounds to preload, then one list per frame. Each list ends with −1.
