@@ -4,6 +4,7 @@
 // bases, the speaker, the flags of the run, and the INIT entries the conversations count from. The interpreter, the
 // conversation screen and the companions read and write it as the original did its globals.
 using System;
+using DreamForge.Core;
 using DreamForge.Formats;
 
 namespace DreamForge.Simulation
@@ -55,13 +56,17 @@ namespace DreamForge.Simulation
         /// <summary>The text of each used answer slot with its [plural|singular] groups resolved (g_dialogue_answer_text), "" for an unused one; loaded by the rules.</summary>
         public readonly string[] AnswerTexts = { "", "", "", "" };
         /// <summary>The used answer slots (g_dialogue_answer_count); op 0 sets it, loading the texts counts it.</summary>
+        [OriginalBugKept("DF-E18", "found in the fork's port, not in revenloft-re's list; kept (plan of the stage, 17.12.2026): the answer count and the text base are not reset when a conversation starts " +
+                                   "(every script sets its text base among its first three instructions)", "src/game/script/dialogue.c:898-904")]
         public int AnswerCount;
-        /// <summary>The bases the script's text ids, picture numbers and voice numbers count from (g_dialogue_text_base op 25, g_dialogue_picture_base op 23, g_dialogue_voice_base op 39).</summary>
+        /// <summary>The bases the script's text ids, picture numbers and voice numbers count from (g_dialogue_text_base op 25, g_dialogue_picture_base op 23, g_dialogue_voice_base op 39); the text base is not reset when a conversation starts (DF-E18, kept).</summary>
         public int TextBase, PictureBase, VoiceBase;
         /// <summary>
         /// The party member who spoke the last answer (g_dialogue_speaker): the figure's lines pick their text variant for
         /// this member. Set only when an answer is spoken, never reset when a conversation starts (DF-E17, kept).
         /// </summary>
+        [OriginalBugKept("DF-E17", "found in the fork's port, not in revenloft-re's list; kept (plan of the stage, 17.12.2026): the speaker is not reset when a conversation starts, " +
+                                   "so its first line picks its variant for the member who answered last in the conversation before (0 after the start)", "src/game/script/dialogue.c:898-904")]
         public int Speaker;
         /// <summary>The conversation ends after the running branch (g_dialogue_done, op 21 and op 36).</summary>
         public bool Done;

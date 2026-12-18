@@ -195,5 +195,51 @@ namespace DreamForge.Simulation
         bool MissileWarded(int member, int missileType);
 
         // (end of the figures' and missiles' members)
+
+        // Conversations: the game's own numbers around the conversation interpreter and the companions
+        // (revenloft-re src/game/script/dialogue.c).
+
+        /// <summary>The party holds all pieces of the game's item in pieces (script op 8 with 0xffff, party_has_all_item_pieces).</summary>
+        bool HasAllItemPieces();
+
+        /// <summary>
+        /// Script op 22 with <paramref name="word"/>: the figures of that type leave the level, with the game's own words
+        /// for other groups of figures (dialogue_hide_monsters).
+        /// </summary>
+        void HideFigures(int word);
+
+        /// <summary>Script op 6: the party gets item type <paramref name="type"/>, with the game's own items given once or changed (party_give_item).</summary>
+        void GiveItem(int type);
+
+        /// <summary>Script op 28 plays sound <paramref name="sound"/> of the script sounds; false for the game's sounds it skips (script_step).</summary>
+        bool ScriptSoundPlays(int sound);
+
+        /// <summary>
+        /// Party slot <paramref name="slot"/> leaves the party in a conversation: if it is one of the game's named
+        /// companions, a living one says its farewell, and the game's quest flags of the companion change (npc_leave_farewell).
+        /// </summary>
+        IEnumerable<Request> CompanionFarewell(int slot);
+
+        /// <summary>Conversation <paramref name="conversation"/> leaves the music as it plays: it is neither faded out at the start nor brought back at the end (dialogue_start_encounter).</summary>
+        bool ConversationKeepsMusic(int conversation);
+
+        /// <summary>Script op 29 does nothing in conversation <paramref name="conversation"/> but skip its operand (script_step).</summary>
+        bool ConversationSkipsMusic(int conversation);
+
+        /// <summary>Member <paramref name="member"/> cannot be chosen to leave in conversation <paramref name="conversation"/>, besides the general rules (dialogue_choose_member_to_drop).</summary>
+        bool StaysInConversation(int conversation, int member);
+
+        /// <summary>What conversation <paramref name="conversation"/> does when its script has run, before its consequences (the end of dialogue_play).</summary>
+        IEnumerable<Request> ConversationPlayed(int conversation);
+
+        /// <summary>
+        /// The consequences of conversation <paramref name="conversation"/> after it was played, with the quest flags as
+        /// they were when it started (<paramref name="flagsAtStart"/>): walls, level changes and story events (the end of
+        /// dialogue_start_encounter). <paramref name="musicBack"/> gets 0 when the music must not come back (the party went
+        /// to another level), else 1.
+        /// </summary>
+        IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack);
+
+        // (end of the conversations' members)
     }
 }

@@ -132,6 +132,13 @@ namespace DreamForge.Simulation
         public readonly ScreenLayers Screen = new ScreenLayers();
         /// <summary>Reads a level's records from the game's files by number (null: no such level).</summary>
         public Func<int, Level> LevelSource;
+        /// <summary>Reads RES9 entry n as a conversation script's words (null: none; res_script_load).</summary>
+        public Func<int, ushort[]> DialogueSource;
+        /// <summary>
+        /// The built-in characters who join as companions, by number (g_npc_member_templates): taken from the save, written
+        /// back when a companion leaves (<see cref="Companions.StoreTemplate"/>).
+        /// </summary>
+        public Character[] NpcTemplates = Array.Empty<Character>();
 
         // The world the rules read (gw->monster_types, gw->fixture_types, the view tables).
         /// <summary>The figure types by type number; the game fills them from its type file.</summary>
@@ -270,11 +277,13 @@ namespace DreamForge.Simulation
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
         /// the caster bits recomputed), the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
+        /// and the companions' templates (copies of the save's built-in characters);
         /// then enters the level, schedules story event 9999, takes the missiles (after the entry, which empties their list) and sets the spin of the view.
         /// The data is taken at once; the returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the NPC templates of the save are not taken over yet (conversations); " +
+        [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
+                                                  "the templates are the records the layout finds from the end of the file; " +
                                                   "the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
         public IEnumerable<Request> ReadSave(SaveGame save)
         {
@@ -311,6 +320,7 @@ namespace DreamForge.Simulation
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
             TakeItemBlocks(save);
+            NpcTemplates = save.BuiltIn == null ? Array.Empty<Character>() : Array.ConvertAll(save.BuiltIn, c => c?.Copy());
             Level = -1;
             return EnterSavedLevel(save);
         }

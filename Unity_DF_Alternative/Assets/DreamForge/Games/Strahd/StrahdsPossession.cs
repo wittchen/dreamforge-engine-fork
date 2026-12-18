@@ -332,10 +332,12 @@ namespace DreamForge.Games
             // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
             // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from
             // entry 2, the pictures over the view from entry 14, the screens', figures' and combat sounds from entries 9, 10
-            // and 12, the missiles' pictures from entry 6 (revenloft-re src/res/gamedata.c, res_load_game_data).
+            // and 12, the missiles' pictures from entry 6, the script sounds from entry 13, the conversation screen's pictures
+            // and the scripts from entries 15 and 17, the voices from entry 16 (revenloft-re src/res/gamedata.c, res_load_game_data).
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
+                                     ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17,
                                      DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout },
         };

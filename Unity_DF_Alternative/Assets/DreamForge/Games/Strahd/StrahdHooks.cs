@@ -177,5 +177,29 @@ namespace DreamForge.Games
         public bool MissileWarded(int member, int missileType) => StrahdCombat.MissileWarded(g, member, missileType);
 
         // (end of the figures' and missiles' members)
+
+        // Conversations: StrahdConversations, StrahdParty.
+        public bool HasAllItemPieces() => StrahdParty.HasAllItemPieces(g);
+
+        public void HideFigures(int word) => StrahdConversations.HideFigures(g, word);
+
+        public void GiveItem(int type) => StrahdParty.GiveItem(g, type);
+
+        public bool ScriptSoundPlays(int sound) => StrahdConversations.ScriptSoundPlays(sound);
+
+        public IEnumerable<Request> CompanionFarewell(int slot) => StrahdConversations.Farewell(g, slot);
+
+        public bool ConversationKeepsMusic(int conversation) => conversation == StrahdConversations.KeepsMusic;
+
+        public bool ConversationSkipsMusic(int conversation) => conversation == StrahdConversations.SkipsMusic;
+
+        public bool StaysInConversation(int conversation, int member) => StrahdConversations.Stays(g, conversation, member);
+
+        public IEnumerable<Request> ConversationPlayed(int conversation) => StrahdConversations.Played(g, conversation);
+
+        public IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack) =>
+            StrahdConversations.Ended(g, conversation, flagsAtStart, musicBack);
+
+        // (end of the conversations' members)
     }
 }
