@@ -326,6 +326,15 @@ namespace DreamForge.Tests.Spells
             Assert.That(LevelThree(c), Is.EqualTo(1), "DF-E28");
         }
 
+        /// <summary>DF-E27 (Thomas 18.12.2026): a paralysed fighter / mage is fitted to its mage level like a living one.</summary>
+        [Test]
+        public void DfE27AParalysedMageIsFittedLikeALivingOne()
+        {
+            var g = RingWorld(new[] { ItemRules.ClassFighter, ItemRules.ClassMage }, CombatRules.StatusParalysed, out var c);
+            PartyInventory.EquipmentChanged(g, 0, 1);
+            Assert.That(LevelThree(c), Is.EqualTo(1), "DF-E27");
+        }
+
         /// <summary>
         /// DF-E29 (fixed, Thomas 18.12.2026): a fighter / cleric whose fighter class rises to level 6 while the cleric stays
         /// at 3 keeps level 3 prayers closed (cleric row 3: 2, 1, 0 slots); the original opened them with the fighter's level.

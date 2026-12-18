@@ -4,6 +4,7 @@
 // member_slot_store, member_equipment_changed; src/game/script/dialogue.c: party_give_item, party_drop_pack,
 // party_has_all_item_pieces; src/game/ui/spellpanel.c: member_give_item; src/game/party/order.c: party_members_swap).
 // The game's own item numbers (given only once, kept when dropping, the pieces) stay with the game.
+using System;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -311,21 +312,21 @@ namespace DreamForge.Simulation
         /// <summary>
         /// After a change of member <paramref name="member"/>'s equipment: taking off the spell slot ring (worn before,
         /// <paramref name="hadRing"/> 1) fits a mage's book to the slots of its mage level (<see cref="SpellBooks.FitMageSlots"/>),
-        /// whichever class slot the mage class is in (a mage who cannot act is not fitted); then the game's hand item in either
+        /// whichever class slot the mage class is in and whether the mage can act or not; then the game's hand item in either
         /// hand sets its effect bit (cleared otherwise).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/invrules.c", "member_equipment_changed")]
         [OriginalBug("DF-E27", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a member for whom it is -1 was fitted with the field before " +
                                "the levels (the maximum hit points) as its mage level: without a mage class its cells are unknown or 0 / 0 and nothing changed, but a mage who cannot act " +
                                "(dead, paralysed) had its book cut to the slots of a row picked by its hit points",
-                     "a member without a caster slot is not fitted (its book stays)", "src/game/items/invrules.c:40-41")]
+                     "Thomas, 18.12.2026: a mage who cannot act is fitted to its mage level like a living one; a member without a mage class is not fitted", "src/game/items/invrules.c:40-41")]
         [OriginalBug("DF-E28", "found in the fork's port, not in revenloft-re's list: the mage slot is tested as a truth value, so a mage in the first class slot (slot 0) kept the level 3 " +
                                "spells the ring's doubled slots let it memorise after taking the ring off",
                      "Thomas, 18.12.2026: fixed - every mage's book is fitted, the mage class in any class slot", "src/game/items/invrules.c:40-41")]
         public static void EquipmentChanged(GameState g, int member, int hadRing)
         {
             var c = g.Party[member];
-            int mageSlot = SpellBooks.CasterSlot(g, SpellBooks.Mage, member);      // DF-E28: any class slot; DF-E27: no caster slot, no fit
+            int mageSlot = Array.IndexOf(c.ClassIds, ItemRules.ClassMage);      // DF-E27, DF-E28: any mage, any class slot, able to act or not
             if (!GameClock.WearsRing(c, g.Items.SpellSlotRing) && hadRing == 1 && mageSlot >= 0)
                 SpellBooks.FitMageSlots(g, member, c.Levels[mageSlot]);
             int item = g.Items.HandEffectItem;
