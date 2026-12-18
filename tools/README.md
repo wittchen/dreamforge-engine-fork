@@ -23,6 +23,10 @@ Python 3, standard library only. Run them with `python3 -I`. They read your own 
 
 `GAME` is `strahd`, `menzo` or `prophet`. Formats are described in [../docs/formats/](../docs/formats/README.md).
 
+## Getting the games from Steam
+
+`steam-holen.sh STEAM_USER` (zsh, needs SteamCMD, e.g. `brew install steamcmd`) downloads the Windows versions of the games you own on Steam to `~/Spiele/dreamforge/`: the main app 1904560 (*Ravenloft Series*: *Strahd's Possession* and *Stone Prophet*) to `ravenloft/`, the main app 1904530 (*Menzoberranzan*) to `menzo/`. Only the main apps can be installed; their depots bring the DLCs you own. The first login asks for the password and a confirmation in the Steam app; after that SteamCMD uses the saved login. SteamCMD runs with a home folder of its own, `~/Spiele/dreamforge/.steamcmd-home`: with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Then point `data-path.txt` at the folders ([../docs/data-setup.md](../docs/data-setup.md#1-get-the-files-from-the-cd-image)).
+
 ## Development helpers
 
 These don't read game files.

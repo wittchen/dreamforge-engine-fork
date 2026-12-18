@@ -51,7 +51,7 @@ namespace DreamForge.World
                         break;
                     case IndexedCanvas.Op.Kind.Draw:
                         var p = op.Picture;
-                        bool mapped = op.Recolour != null || op.Remap != null || op.Shade != 0 || Clipped(op);
+                        bool mapped = op.Recolour != null || op.Remap != null || op.Shade != 0;
                         var img = !mapped && p.Res != null ? hd?.Get(p.Res, p.Entry, p.Frame, p.Frames) : null;
                         if (img != null) { DrawHd(img, p, op); OverridesDrawn++; }
                         else DrawOriginal(p, op, palette);
@@ -70,7 +70,7 @@ namespace DreamForge.World
                 for (int xx = Math.Max(0, x); xx < Math.Min(W, x + w); xx++) Px[yy * W + xx] = c;
         }
 
-        /// <summary>Whether the call keeps to a clip rectangle (only DrawShaded records one).</summary>
+        /// <summary>Whether the call keeps to a clip rectangle (DrawShaded, a picture drawn clipped, a part copied between the conversation's pages).</summary>
         static bool Clipped(IndexedCanvas.Op op) => op.Clip.W != 0 || op.Clip.H != 0;
 
         void DrawOriginal(Picture p, IndexedCanvas.Op op, Palette palette)
@@ -94,6 +94,7 @@ namespace DreamForge.World
             int rows = Math.Min(p.Height, op.Rows);
             int dw = p.Width * Scale, dh = rows * Scale, W = Width * Scale, H = Height * Scale;
             float srcRows = img.Height * (float)rows / p.Height;   // a partly drawn picture uses the same share of the override
+            bool clipped = Clipped(op);
             for (int dy = 0; dy < dh; dy++)
             {
                 int ty = op.Y * Scale + dy;
@@ -103,6 +104,7 @@ namespace DreamForge.World
                 {
                     int tx = op.X * Scale + (op.Mirror ? dw - 1 - dx : dx);
                     if (tx < 0 || tx >= W) continue;
+                    if (clipped && !op.Clip.Contains(tx / Scale, ty / Scale)) continue;
                     float u = (dx + 0.5f) / dw * img.Width - 0.5f;
                     var s = Sample(img, u, v);
                     if (s.a == 0) continue;

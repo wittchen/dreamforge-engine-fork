@@ -32,13 +32,14 @@ namespace DreamForge.Simulation
         /// Opens the whole-screen layer for the pages: both pages empty (see-through), until a page or a part of one is
         /// shown.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the original's pages hold the play screen when a screen of its own begins; here they start empty (see-through), and what shows under the whole-screen layer is the presentation's")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's pages hold the play screen when a screen of its own begins; here they start empty (see-through) over the standing play screen (ScreenLayers.FullOverPlay)")]
         public void Open()
         {
             Page[0].Fill(IndexedCanvas.Clear);
             Page[1].Fill(IndexedCanvas.Clear);
             ShowPage = DrawPage ^ 1;
             layers.OpenFull();
+            layers.FullOverPlay = true;
         }
 
         /// <summary>Closes the whole-screen layer: the play screen shows again.</summary>

@@ -503,6 +503,14 @@ namespace DreamForge.World
             {
                 host = GetComponent<SimulationHost>() ?? gameObject.AddComponent<SimulationHost>();
                 bool atSave = startAtSavedPosition && save != null;
+                if (GameProfile.StartFromArguments(Environment.GetCommandLineArgs(), out int startLevel, out int startX, out int startY, out string startError))
+                {
+                    levelNumber = startLevel;                       // -level and -cell: the developer's start, in a player build too
+                    spawnCell = new Vector2Int(startX, startY);
+                    atSave = false;
+                    Debug.Log($"[SIM] start given on the command line: level {startLevel}, cell ({startX}, {startY})");
+                }
+                else if (startError != null) Debug.LogWarning($"[SIM] {startError}; starting as the scene says");
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 if (!StartSimulation(save, atSave)) Fail("The game could not start on the simulation; see the console.");

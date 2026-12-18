@@ -49,7 +49,7 @@ namespace DreamForge.World
         HdComposer fullHd;
         // The whole-screen layer as last drawn: its calls, the palette set, and the last call (a list started again
         // by the next opening tells by a differing call or fewer calls).
-        int fullOps, fullSet = -1;
+        int fullOps, fullSet = -1, fullResets = -1;
         IndexedCanvas.Op fullLast;
         // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
         // how long it has played; the view layer as last drawn (bottom row first).
@@ -176,8 +176,9 @@ namespace DreamForge.World
                 full = new Texture2D(w, h, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
-            bool again = opened || PaletteSet != fullSet || c.Ops.Count < fullOps
+            bool again = opened || PaletteSet != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
                          || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
+            fullResets = c.Resets;
             fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps);
             fullOps = c.Ops.Count;
             fullLast = c.Ops[fullOps - 1];
@@ -208,11 +209,15 @@ namespace DreamForge.World
             var s = GameFrame.ScreenRect();
             if (fullShown && full != null)
             {
-                // Instead of the play screen, the 3D view and the frame, whether the frame shows or not.
-                var colour = GUI.color;
-                GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
-                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-                GUI.color = colour;
+                // Instead of the play screen, the 3D view and the frame, whether the frame shows or not; the conversation's
+                // pages lie over the standing play screen instead, as the original's pages hold it until one is shown.
+                if (!Layers.FullOverPlay)
+                {
+                    var colour = GUI.color;
+                    GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
+                    GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                    GUI.color = colour;
+                }
                 GUI.DrawTexture(s, full);
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;
