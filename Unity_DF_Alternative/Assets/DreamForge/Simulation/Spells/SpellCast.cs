@@ -25,7 +25,7 @@ namespace DreamForge.Simulation
                                                "the original's switch over the spell numbers is a switch over the forms of its branches; a number the table does not hold casts and does nothing, as in the original")]
         [OriginalBug("DF-E55", "found by the review of the fork's code, not in revenloft-re's list: each use of the wand of enemy detection raised the party's counter, its end lowered it once, " +
                                "so a second use before the end left the counter raised for good; Detect Undead's spell raises its counter the same way, and its labels over the figures stayed",
-                     "the counter rises only when the member's effect was not on yet, as See Illusions and Detect Magic do (Thomas, 18.12.2026: fix)", "src/game/spells/cast.c:1005-1009")]
+                     "the counter rises only when the member's effect was not on yet, as See Illusions and Detect Magic do (Thomas, 18.12.2026: fix; for the spell Detect Undead too, Thomas, 18.12.2026: as built)", "src/game/spells/cast.c:1005-1009")]
         public static IEnumerable<Request> Spell(GameState g, int spell, int member, Out<int> result)
         {
             int caster = member;

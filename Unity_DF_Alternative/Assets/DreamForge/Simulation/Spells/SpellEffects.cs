@@ -374,20 +374,22 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Turn Undead cast by <paramref name="caster"/> (a paladin as a cleric two levels lower): nothing with the caster's
         /// Invisibility to Undead. 1d20 is the roll, 2d6 the figures it may affect. Each undead figure in a cell in view and
-        /// less than ten cells away on both axes and not absent is looked up in the game's table by hit dice and level: a negative entry
-        /// destroys it (-2 lets 2d4 more of its hit dice be affected beyond the 2d6), else it flees when the entry is not
-        /// above the roll (a type with bit 4 lowers the roll by 4 for the rest of the cast). Each figure affected uses one of
-        /// the 2d6, or when they are used up one of its hit dice's 2d4.
+        /// less than ten cells away on both axes and not absent is looked up in the game's table by hit dice and level: a
+        /// negative entry destroys it (the first -2 of a hit dice in the cast lets 2d4 more of that hit dice be affected beyond
+        /// the 2d6), else it flees when the entry is not above the roll (a type with bit 4 lowers the roll by 4 for the rest of
+        /// the cast). Each figure affected uses one of the 2d6, or when they are used up one of its hit dice's 2d4.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_turn_undead")]
         [OriginalBug("B052", "(a) party_class_level was called with its arguments swapped, so the level came from member 1 or 3 in the class numbered as the caster, mostly 1; " +
-                             "(b) the 2d4 more of a hit dice were never counted down, and a figure affected through them took the 2d6 below 0, which then let every later figure through; " +
+                             "(b) the 2d4 more of a hit dice were never counted down but rolled anew at each destruction of a -2 entry, so every figure of those hit dice went, " +
+                             "and a figure affected through them took the 2d6 below 0, which then let every later figure through; " +
                              "(c) the table's index was not bounded",
-                     "(a) the caster's cleric or paladin level; (b) each figure affected uses one of the 2d6 while any are left, else one of its hit dice's 2d4; " +
+                     "(a) the caster's cleric or paladin level; (b) each figure affected uses one of the 2d6 while any are left, else one of its hit dice's 2d4, " +
+                     "which is rolled once per hit dice and cast (Thomas, 18.12.2026: roll once; the cast draws fewer random numbers than the original's); " +
                      "(c) an index below 0 reads entry 0, above the table its last entry (Thomas, 18.12.2026: fix all three)", "src/game/spells/cast.c:914-931")]
         [OriginalBug("DF-E37", "found in the fork's port, not in revenloft-re's list: a type of 0 hit dice read the counter before the five, and a -2 entry for 6 hit dice or more wrote " +
                                "behind them, over the cast's other locals",
-                     "such hit dice have no counter; their 2d4 is still rolled, so the random numbers stay the original's (forced: C# cannot read or write behind the array)", "src/game/spells/cast.c:922, :926")]
+                     "such hit dice have no counter; their 2d4 is still rolled, once per hit dice and cast as every 2d4 since B052 (b) (forced: C# cannot read or write behind the array)", "src/game/spells/cast.c:922, :926")]
         [OriginalBug("DF-E36", "found in the fork's port, not in revenloft-re's list: the loop took absent figures too (dead, or away at this hour), so an undead figure that died " +
                                "in a cell in view was destroyed again, with its death scripts and experience",
                      "Thomas, 18.12.2026: fixed - absent figures (dead ones are absent or back elsewhere alive) are passed over", "src/game/spells/cast.c:916-919")]
@@ -397,6 +399,7 @@ namespace DreamForge.Simulation
             var table = g.Spells.TurnUndeadTable;
             if ((g.Party[caster].Effects & CombatRules.EffectInvisibleToUndead) != 0) yield break;
             var remainingByHd = new int[5];
+            var rolled = new HashSet<int>();      // B052 (b): the hit dice whose 2d4 this cast has rolled
             int roll = Dice.Roll(g.Random, 1, 0x14, 0, 0);
             int turnLevel = isPaladin ? CombatRules.ClassLevel(g, ItemRules.ClassPaladin, caster) - 2    // B052 (a): the original swapped the arguments
                                       : CombatRules.ClassLevel(g, ItemRules.ClassCleric, caster);
@@ -422,9 +425,9 @@ namespace DreamForge.Simulation
                     {
                         Spend(ref turnBudget, remainingByHd, hitDice);
                         yield return Request.Call(CombatFlow.DamageMonster(g, mon, m.Hp, 0));
-                        if (table[tableIndex] == -2)
+                        if (table[tableIndex] == -2 && rolled.Add(hitDice))                               // B052 (b): once per hit dice and cast
                         {
-                            int more = Dice.Roll(g.Random, 2, 4, 0, 0);                                    // rolled for every hit dice, as the original
+                            int more = Dice.Roll(g.Random, 2, 4, 0, 0);
                             if (hitDice >= 1 && hitDice <= remainingByHd.Length) remainingByHd[hitDice - 1] = more;     // DF-E37: kept for 1 to 5 only
                         }
                     }

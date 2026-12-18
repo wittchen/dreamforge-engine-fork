@@ -198,18 +198,21 @@ namespace DreamForge.Tests.Spells
         }
 
         /// <summary>
-        /// B052 (b), DF-E37: 14 figures of 2 hit dice (entry 19: destroyed, 2d4 more) use up the 2d6 and then their own 2d4;
-        /// the figures after them of 6 hit dice (entry 15: turned at any roll) and of 0 hit dice get nothing. The original
-        /// took the 2d6 below 0, after which every figure passed; a 0 read the counter before the five.
+        /// B052 (b), DF-E37 (Thomas, 18.12.2026: roll the 2d4 once per hit dice and cast): 25 figures of 2 hit dice (entry 19:
+        /// destroyed, 2d4 more) use up the 2d6 and then one 2d4, so at most 12 + 8 = 20 fall and some stay; the figures after
+        /// them of 6 hit dice (entry 15: turned at any roll) and of 0 hit dice get nothing. The original rolled the 2d4 anew
+        /// at each destruction (all 25 fell) and took the 2d6 below 0, after which every figure passed; a 0 read the counter
+        /// before the five.
         /// </summary>
         [Test]
         public void B052bTheCountersBeyondTheBudgetLetNoOtherFigureThrough()
         {
-            var g = Cleric(UndeadWorld(new[] { 2, 6, 0 }, new[] { 14, 3, 1 }), 1, 9);
+            var g = Cleric(UndeadWorld(new[] { 2, 6, 0 }, new[] { 25, 3, 1 }), 1, 9);
             Run(SpellEffects.TurnUndead(g, 1, false));
             var m = g.Here.Monsters;
-            Assert.That(m.Take(14).All(f => f.Absent), Is.True, "every figure of 2 hit dice destroyed");
-            Assert.That(m.Skip(14).Select(f => f.Flags & PlacedObject.FleesBit), Is.All.Zero, "the others not turned");
+            int destroyed = m.Take(25).Count(f => f.Absent);
+            Assert.That(destroyed, Is.InRange(4, 20), "2d6 and one 2d4 of figures of 2 hit dice destroyed, not all 25");
+            Assert.That(m.Skip(25).Select(f => f.Flags & PlacedObject.FleesBit), Is.All.Zero, "the others not turned");
         }
 
         /// <summary>
