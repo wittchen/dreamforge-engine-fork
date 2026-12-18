@@ -11,8 +11,6 @@ namespace DreamForge.Simulation
 {
     public static class SpellTargets
     {
-        /// <summary>The 3D view's click area: rows 4 to 0x103, columns 0x20 to 0x11f (CLICK_AREA_*).</summary>
-        public const int ViewRow0 = 4, ViewRowEnd = 0x104, ViewCol0 = 0x20, ViewColEnd = 0x120;
         /// <summary>The Escape key's code.</summary>
         public const int KeyEscape = 0x1b;
 
@@ -46,13 +44,14 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The hostile figure a click at screen row <paramref name="row"/>, column <paramref name="col"/> picks: -1 when the
-        /// click lies outside the view, else the figure under it (<see cref="MonsterAtPoint"/>).
+        /// click lies outside the view (the game's view click area, CLICK_AREA_*; none without controls), else the figure under
+        /// it (<see cref="MonsterAtPoint"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/target.c", "spell_monster_at_click")]
         public static int MonsterAtClick(GameState g, int row, int col, int sightKind, int sightIndex)
         {
-            if (row < ViewRow0 || row >= ViewRowEnd || col < ViewCol0 || col >= ViewColEnd) return -1;
-            return MonsterAtPoint(g, row, col - ViewCol0, sightKind, sightIndex);
+            if (!SpellRules.ViewArea(g, out var view) || !view.Contains(col, row)) return -1;
+            return MonsterAtPoint(g, row, col - view.X, sightKind, sightIndex);
         }
 
         /// <summary>
@@ -78,8 +77,9 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_pick_monster")]
         [NotOriginal(NotOriginalKind.Placeholder, "the shown page (gfx_page_show_back) is the presentation's: it shows the message line from the state")]
-        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026 (W4): the figure is the presentation's hit the press put into the click ring (its newest entry); " +
-                                               "the original read the pointer's place only and searched the draw list's boxes")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026 (W4): the figure is the presentation's hit the press put into the click ring (the entry it added); " +
+                                               "the original read the pointer's place only and searched the draw list's boxes; a press that added no entry picks nothing, " +
+                                               "and the ring is dropped after each press (the original dropped it at the end), so a full ring cannot keep a stale hit")]
         public static IEnumerable<Request> PickMonster(GameState g, Out<int> picked)
         {
             var t = g.Spells;
@@ -103,6 +103,7 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(1);
                 }
                 if (cancelled) break;
+                int head = g.Input.ClickHead;
                 while ((buttons = Mouse.PollButtons(g)) == 0)
                 {
                     if (Keyboard.Peek(g) == KeyEscape) { cancelled = true; break; }
@@ -110,20 +111,22 @@ namespace DreamForge.Simulation
                 }
                 if (cancelled) break;
                 if ((buttons & Mouse.ButtonRight) != 0) break;
-                NewestHit(g, out int kind, out int index);
+                NewestHit(g, head, out int kind, out int index);
                 picked.Value = MonsterAtClick(g, g.Input.PointerRow, g.Input.PointerCol, kind, index);
+                WorldClicks.Flush(g);
             } while (picked.Value == -1);
             MessageLine.Expire(g);
             WorldClicks.Flush(g);
         }
 
-        // The presentation's hit of the newest click in the ring (the press just polled); none when the ring is empty.
-        static void NewestHit(GameState g, out int kind, out int index)
+        // The presentation's hit of the newest click in the ring, when the press just polled added it (the head moved on from
+        // <paramref name="head"/>); none otherwise.
+        static void NewestHit(GameState g, int head, out int kind, out int index)
         {
             var s = g.Input;
             kind = 0;
             index = -1;
-            if (s.ClickHead == s.ClickTail) return;
+            if (s.ClickHead == head) return;
             var e = s.ClickRing[(s.ClickHead + InputState.ClickRingSize - 1) % InputState.ClickRingSize];
             kind = e.SightKind;
             index = e.SightIndex;
@@ -164,7 +167,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_cast_on_member")]
         [OriginalBug("B045", "(c) giving up the choice of member returned 0, a failed cast, so the spell was used up",
-                     "giving up returns -1, aborted, and nothing is used, as when the choice of a figure is given up (Thomas, 18.12.2026: fix)", "src/game/spells/cast.c:532-535")]
+                     "giving up returns -1, aborted, and nothing is used, as when the choice of a figure is given up (Thomas, 18.12.2026: fix)", "src/game/spells/cast.c:526-528")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing, hud_draw_party_panels and the sound queue are the presentation's: it draws the party strip from the state")]
         public static IEnumerable<Request> CastOnMember(GameState g, int effectMask, int spellOrEffect, int anim, int duration, int sound, int caster, bool isCure, int tickUnit,
                                                         Out<int> result)

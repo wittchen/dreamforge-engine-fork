@@ -71,7 +71,7 @@ namespace DreamForge.Simulation
         }
 
         // The game's click area of the 3D view; false (and an empty box) without one.
-        static bool ViewArea(GameState g, out ScreenBox view)
+        internal static bool ViewArea(GameState g, out ScreenBox view)
         {
             view = default;
             if (g.Controls == null) return false;

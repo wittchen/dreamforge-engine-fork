@@ -26,6 +26,7 @@ namespace DreamForge.Tests.Spells
             g.Combat = StrahdCombat.Tables;
             g.CombatSoundBase = CombatSounds;
             g.WorldSoundBase = WorldSounds;
+            g.Controls = StrahdsPossession.Profile.Screen.Controls;     // the view and portrait click areas the target choices read
             for (int m = 0; m < GameState.PartySize; m++) g.Party[m].Name = "Hero" + (char)('A' + m);
             return g;
         }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The casting ways through the rules of SpellRules (target.c, memtgt.c): the direction asked or taken in step movement,
-// the figure clicked (Thomas, 18.12.2026, W4: the presentation's hit under the click), the portrait clicked. They run once
-// the rules are built (category NeedsSpellRules); expected effects from revenloft-re's t_spl2.c (cast., pickmon.,
+// the figure clicked (Thomas, 18.12.2026, W4: the presentation's hit under the click), the portrait clicked. They run on the
+// rules (SpellRules, SpellStrikes); expected effects from revenloft-re's t_spl2.c (cast., pickmon.,
 // castmem.; tests/expected/code2/spl2.txt, commit 10017b3). The smoke test of the stage's casting: a mage scroll used from
 // the hand launches its missile.
 using System.Collections.Generic;
@@ -14,7 +14,6 @@ using static DreamForge.Tests.World.TestWorld;
 
 namespace DreamForge.Tests.Spells
 {
-    [Category("NeedsSpellRules")]
     public class SpellRulePathTests
     {
         const int Hand0 = PartyInventory.SlotHand0;
@@ -46,11 +45,12 @@ namespace DreamForge.Tests.Spells
             Assert.That((g.ItemCharges[10], g.Party[1].HandCooldown[1] != 0), Is.EqualTo((11, true)));
         }
 
-        // A hostile figure of the test world in sight, and the press on it with the presentation's hit (W4).
+        // A hostile figure of the test world in sight, and the press on it with the presentation's hit (W4), once the choice
+        // waits (a press from before it began is used up by its wait for the release, as in the original).
         static Dictionary<int, InputEvent[]> ClickOnFigure(int figure) => new Dictionary<int, InputEvent[]>
         {
-            [2] = new[] { InputEvent.SightHit(WorldClicks.SightFigure, figure), InputEvent.Pointer(Mouse.ButtonLeft, 150, 100) },
-            [5] = new[] { InputEvent.Pointer(0, 150, 100) },
+            [20] = new[] { InputEvent.SightHit(WorldClicks.SightFigure, figure), InputEvent.Pointer(Mouse.ButtonLeft, 150, 100) },
+            [23] = new[] { InputEvent.Pointer(0, 150, 100) },
         };
 
         /// <summary>cast.29 picked: Hold Monster on the figure clicked: flag 8 and the caster's mage level in hours; its sound.</summary>

@@ -96,8 +96,8 @@ namespace DreamForge.Simulation
             return boost;
         }
 
-        /// <summary>A member below this status is alive; the effects that light (the mage's and the priest's Light); the light they bring.</summary>
-        const int LivingBelow = 0x4000, LightEffects = 0x402, PartyLightBoost = 8;
+        /// <summary>A member below this status is alive (<see cref="CombatRules.StatusDead"/>); the effects that light (the mage's and the priest's Light); the light they bring.</summary>
+        const int LivingBelow = CombatRules.StatusDead, LightEffects = 1 << MemberEffects.EffectLight | 1 << MemberEffects.EffectPriestLight, PartyLightBoost = 8;
 
         static int At(int[] table, int i) => i >= 0 && i < table.Length ? table[i] : 0;
     }

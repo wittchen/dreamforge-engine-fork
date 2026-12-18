@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The members' ailments and timed effects as time passes (revenloft-re src/game/party/party.c, src/game/spells/cast.c):
 // poison and disease every half hour, the effects of spells and of spells in hand that run out, drained strength coming
-// back, and Dispel Magic, which a member's death runs. The spells that start the effects come with the spells.
+// back, and Dispel Magic, which a member's death runs. The spells start the effects (Simulation/Spells).
 using System.Collections.Generic;
 using DreamForge.Core;
 

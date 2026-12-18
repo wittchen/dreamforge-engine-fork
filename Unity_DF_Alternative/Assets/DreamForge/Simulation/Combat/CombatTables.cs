@@ -113,7 +113,7 @@ namespace DreamForge.Simulation
         Missed,
         /// <summary>A hit: the drain, <see cref="CombatRules.MonsterAfflicts"/>, the damage.</summary>
         Hit,
-        /// <summary>Missed: the target's Stoneskin took the blow and is used up by the caller, then as <see cref="Missed"/>.</summary>
+        /// <summary>Missed: the target's Stoneskin took the blow (one blow less on its counter, its end with the last, DF-E22), then as <see cref="Missed"/>.</summary>
         Stoneskin,
     }
 

@@ -16,8 +16,8 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Member <paramref name="member"/> casts spell <paramref name="spell"/> (a mage's number, or a priest's from
         /// <see cref="SpellTables.PriestBase"/>); <paramref name="result"/> gets <see cref="Cast"/>, <see cref="Failed"/>
-        /// (also a choice of member or of Flame Strike's figure given up), <see cref="Aborted"/> (the choice of a figure given
-        /// up; since B045 c also the choice of a member) or <see cref="CastNotUsed"/> (Turn Undead). A sequence: the cast
+        /// (also Flame Strike's figure given up), <see cref="Aborted"/> (the choice of a figure or, since B045 c, of a member
+        /// given up) or <see cref="CastNotUsed"/> (Turn Undead). A sequence: the cast
         /// waits for the target's click and draws its pictures, with the clock stopped and the world standing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_cast")]

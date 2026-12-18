@@ -279,7 +279,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_wizard_eye")]
         [OriginalBugKept("B053", "decision of the session (docs/architecture.md, Provenance): kept: the party's real place moves for the frames and comes back; the world stands " +
-                                 "(spell_cast stops it) and the probe triggers nothing; with frames drawn in between the camera glides with the steps and stands at once on the way back",
+                                 "(spell_cast stops it) and the probe triggers nothing; with frames drawn in between the camera glides with the steps and, when the eye went more than two cells, stands at once on the way back",
                          "src/game/spells/cast.c:794-808")]
         [NotOriginal(NotOriginalKind.Addition, "each frame of the world stands one frame of the game's main loop (GameState.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> WizardEye(GameState g, int sound)
@@ -387,7 +387,7 @@ namespace DreamForge.Simulation
                      "(c) an index below 0 reads entry 0, above the table its last entry (Thomas, 18.12.2026: fix all three)", "src/game/spells/cast.c:914-931")]
         [OriginalBug("DF-E37", "found in the fork's port, not in revenloft-re's list: a type of 0 hit dice read the counter before the five, and a -2 entry for 6 hit dice or more wrote " +
                                "behind them, over the cast's other locals",
-                     "such hit dice have no counter (forced: C# cannot read or write behind the array)", "src/game/spells/cast.c:922, :926")]
+                     "such hit dice have no counter; their 2d4 is still rolled, so the random numbers stay the original's (forced: C# cannot read or write behind the array)", "src/game/spells/cast.c:922, :926")]
         [OriginalBugKept("DF-E36", "found in the fork's port, not in revenloft-re's list: the loop takes absent figures too (dead, or away at this hour), so an undead figure that died " +
                                    "in a cell in view is destroyed again, with its death scripts and experience; built as the original until Thomas decides",
                          "src/game/spells/cast.c:916-919")]
@@ -421,8 +421,11 @@ namespace DreamForge.Simulation
                     {
                         Spend(ref turnBudget, remainingByHd, hitDice);
                         yield return Request.Call(CombatFlow.DamageMonster(g, mon, m.Hp, 0));
-                        if (table[tableIndex] == -2 && hitDice >= 1 && hitDice <= remainingByHd.Length)     // DF-E37
-                            remainingByHd[hitDice - 1] = Dice.Roll(g.Random, 2, 4, 0, 0);
+                        if (table[tableIndex] == -2)
+                        {
+                            int more = Dice.Roll(g.Random, 2, 4, 0, 0);                                    // rolled for every hit dice, as the original
+                            if (hitDice >= 1 && hitDice <= remainingByHd.Length) remainingByHd[hitDice - 1] = more;     // DF-E37: kept for 1 to 5 only
+                        }
                     }
                     else
                     {
