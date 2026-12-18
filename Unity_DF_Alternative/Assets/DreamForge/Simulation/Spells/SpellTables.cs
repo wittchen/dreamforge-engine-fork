@@ -58,6 +58,18 @@ namespace DreamForge.Simulation
         // ==== Stage "spells and rest", area 2: casting (fields end) ====
 
         // ==== Stage "spells and rest", area 3: rest (fields begin) ====
+
+        /// <summary>The places with a fixed rest rule, tested in order before anything else (rest_blocked's level tests); none by default.</summary>
+        public RestPlace[] RestPlaces = Array.Empty<RestPlace>();
+        /// <summary>
+        /// The rest's messages: refused, the healing prompt, the poison and the disease prompt, a spell relearned ({0} the
+        /// member's name; the spell's name follows), the time rested in hours ({0}) and minutes ({1}), in minutes only ({0}).
+        /// </summary>
+        public string RestRefused = "", RestHealPrompt = "", RestPoisoned = "", RestDiseased = "", RestLearned = "{0}",
+                      RestHours = "{0} {1}", RestMinutes = "{0}";
+        /// <summary>The ticks each 10-minute step of a rest stands (one frame), and each spell relearned (Thomas, 18.12.2026: not in the original; to be set at the acceptance).</summary>
+        public int RestStepTicks, RestLearnedTicks;
+
         // ==== Stage "spells and rest", area 3: rest (fields end) ====
 
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (fields begin) ====

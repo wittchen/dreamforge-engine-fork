@@ -169,8 +169,30 @@ namespace DreamForge.Games
 
         // ==== Stage "spells and rest", area 3: rest (begin) ====
 
+        /// <summary>
+        /// The rest's places, messages and pace: never on level 0x1d east of column 0x41 (of the level's figures only Strahd stands there);
+        /// always in the room at columns 4 to 7, rows 7 to 0xb of level 0xb (rest.c rest_blocked); the messages of
+        /// menu_data.c.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_blocked (the fixed places)")]
+        [PortedFrom("revenloft-re", "src/game/ui/menu_data.c", "g_rest_too_many_monsters")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: a frame per rest step and a short stand for each spell relearned; the ticks are the main loop's frame (2, about 5 seconds for 8 hours) and one second, to be set at the acceptance")]
         static void Area3(SpellTables t)
         {
+            t.RestPlaces = new[]
+            {
+                new RestPlace { Level = 0x1d, ColFrom = 0x42, Allowed = false },
+                new RestPlace { Level = 0xb, ColFrom = 4, ColTo = 7, RowFrom = 7, RowTo = 0xb, Allowed = true },
+            };
+            t.RestRefused = "You cannot rest here...too many monsters about";
+            t.RestHealPrompt = "Do you want spell casters to heal the party?";
+            t.RestPoisoned = "party members are poisoned...continue resting?";
+            t.RestDiseased = "party members are diseased...continue resting?";
+            t.RestLearned = "{0} LEARNED ";
+            t.RestHours = "RESTED {0} HOURS {1} MINUTES";
+            t.RestMinutes = "RESTED {0} MINUTES";
+            t.RestStepTicks = 2;
+            t.RestLearnedTicks = 0x12;
         }
 
         // ==== Stage "spells and rest", area 3: rest (end) ====
