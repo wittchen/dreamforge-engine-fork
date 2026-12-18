@@ -240,6 +240,9 @@ namespace DreamForge.Simulation
         /// </summary>
         IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack);
 
+        /// <summary>Film <paramref name="scene"/> plays from a conversation (script op 36, cine_play): the game's film with its effect and the play screen drawn again.</summary>
+        IEnumerable<Request> PlayScene(int scene);
+
         // (end of the conversations' members)
     }
 }

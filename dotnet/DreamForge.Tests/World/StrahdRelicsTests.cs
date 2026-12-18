@@ -3,6 +3,7 @@
 // story_gather_relics_scene, called from interact_click_sprites when the last of the four relics is picked up).
 using DreamForge.Games;
 using DreamForge.Simulation;
+using System.Linq;
 using NUnit.Framework;
 
 namespace DreamForge.Tests.World
@@ -41,8 +42,11 @@ namespace DreamForge.Tests.World
             Assert.That(g.HeldItem, Is.EqualTo(0xe9), "the fourth stays in the hand");
             Assert.That(g.Clock.TimeOfDay >> 16, Is.EqualTo(StrahdRelics.NightHour), "night has fallen");
             Assert.That((g.Clock.Running, g.Clock.Depth), Is.EqualTo((running, 0)), "the clock runs as before");
-            Assert.That(shown, Is.EqualTo(System.Linq.Enumerable.Range(StrahdRelics.ClosingPictureMark, StrahdRelics.Pictures)),
-                        "the 22 closing pictures stand over the view in turn, where the presentation shows them");
+            var closing = System.Linq.Enumerable.Range(StrahdRelics.ClosingPictureMark, StrahdRelics.Pictures).ToList();
+            closing.Insert(StrahdRelics.ArrivalPicture + 1, StrahdRelics.RedrawPicture);
+            Assert.That(shown, Is.EqualTo(closing),
+                        "the 22 closing pictures stand over the view in turn, where the presentation shows them; entering level 0x17 redraws the screen " +
+                        "(a new palette set) with play screen picture 0x7b over the view (g_view_overlay_mode 1)");
             Assert.That(captured.Count, Is.GreaterThan(2), "each frame of the walk runs world_step_and_render, so the captured scene follows the party");
         }
 

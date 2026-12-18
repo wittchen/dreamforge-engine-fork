@@ -71,6 +71,12 @@ namespace DreamForge.Simulation
         public int PendingStoryEvent;
         /// <summary>The picture drawn over the view (from the base of the view pictures), -1 for none: the mirror's flight and flash.</summary>
         public int ViewOverlay = -1;
+        /// <summary>
+        /// The picture the screen redraw puts over the view while a story scene runs (g_view_overlay_mode, its picture
+        /// from the game): the RES file (<see cref="ViewPicture.HudGroup"/> or <see cref="ViewPicture.Group"/>, -1 none)
+        /// and the picture (<see cref="ViewRedraw.Redraw"/>).
+        /// </summary>
+        public int RedrawOverlayGroup = -1, RedrawOverlayPicture;
         /// <summary>The view turns by itself each frame: the party stands on an active spinner (g_view_spin).</summary>
         public int ViewSpin;
         /// <summary>Requests the main loop answers: the pause screen, the game menu (g_pause_requested, g_menu_request).</summary>

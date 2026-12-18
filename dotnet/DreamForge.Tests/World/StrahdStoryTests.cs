@@ -326,7 +326,7 @@ namespace DreamForge.Tests.World
             for (int i = 0; i < 4; i++) g.Party[i].Name = names[i];
             DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PossessMember(g));
             var got = Enumerable.Range(0, 4).Where(i => (g.Party[i].Status & StrahdParty.Possessed) != 0).ToList();
-            Assert.That((got, g.TestQuestFlag(0x3c), Taken(g).Single().ToString()),
+            Assert.That((got, g.TestQuestFlag(0x3c), Taken(g).Single(e => e.Kind == GameEventKind.Conversation).ToString()),
                         Is.EqualTo((possessed == -1 ? new List<int>() : new List<int> { possessed }, 1, "Conversation(9)")));
             DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PossessMember(g));
             Assert.That(Taken(g), Is.Empty, "once active nothing more");

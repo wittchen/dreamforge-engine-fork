@@ -32,7 +32,7 @@ namespace DreamForge.Simulation
         Voice,
         /// <summary>The figure of the conversation says line <see cref="GameEvent.Value"/> of the game's strings (for the log; the voice comes as <see cref="Voice"/>).</summary>
         FigureSays,
-        /// <summary>Bring back music group <see cref="GameEvent.Value"/>, song <see cref="GameEvent.Member"/>, as it played before a conversation (with its volume and tempo).</summary>
+        /// <summary>Bring back the music that played before the conversation began, with its volume and tempo (the presentation keeps it from the conversation's <see cref="MusicFade"/>; the simulation keeps no music).</summary>
         MusicResume,
         /// <summary>
         /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit). The

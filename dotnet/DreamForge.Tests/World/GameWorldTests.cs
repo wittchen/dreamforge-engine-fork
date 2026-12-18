@@ -72,7 +72,7 @@ namespace DreamForge.Tests.World
             }
             void Frames(int n) { for (int i = 0; i < n; i++) runner.Advance(StrahdMainLoop.FrameTicks, null); }
 
-            Frames(6);
+            Frames(7);      // the screen redrawn on entering the start level (a new palette set) shows one frame before the remark
             Assert.That(g.Screen.PageOpen, Is.True, "the quick start's remark");
             Click(ViewCol, ViewRow, 0, -1, 3);
             Frames(1);

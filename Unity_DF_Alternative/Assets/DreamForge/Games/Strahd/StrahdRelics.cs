@@ -51,9 +51,10 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "story_gather_relics_scene")]
         [OriginalBugKept("B082", "kept as revenloft-re by the lead's order, 17.12.2026: snd_sfx_is_playing is tested without a call, so the closing pictures' sound (UI sound 5) is never queued and no sound event is raised",
                          "src/game/world/interact.c:827")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the view overlay mode 1 (view_redraw_screen draws HUD picture 0x7b and the view frame) comes with the screen redraw")]
         public static IEnumerable<Request> Scene(GameState g)
         {
+            g.RedrawOverlayGroup = ViewPicture.HudGroup;      // g_view_overlay_mode 1: a screen redraw puts play screen picture 0x7b over the view
+            g.RedrawOverlayPicture = RedrawPicture;
             Ticks.Push(g, 0);
             yield return Request.Call(Step(g));
             if (g.PartyX >> 16 > ExitCol)
@@ -203,7 +204,11 @@ namespace DreamForge.Games
             }
             foreach (int r in Taken) PartyInventory.RemoveItem(g, r);
             Ticks.Pop(g);
+            g.RedrawOverlayGroup = -1;                        // g_view_overlay_mode 0
         }
+
+        /// <summary>The play screen picture a screen redraw puts over the view during the scene (g_view_overlay_mode 1).</summary>
+        public const int RedrawPicture = 0x7b;
 
         const int CellStep = 0x10000;
 

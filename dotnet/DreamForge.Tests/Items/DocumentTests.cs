@@ -177,6 +177,7 @@ namespace DreamForge.Tests.Items
         static GameState InSight(params (int Type, int Cell)[] figures)
         {
             var g = WithArt(TestWorld.New());
+            g.View = null;     // no view cast: the redraw after a conversation would mark the cells in view anew
             g.Here.Monsters.Clear();
             foreach (var (type, cell) in figures)
             {

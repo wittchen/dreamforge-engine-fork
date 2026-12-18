@@ -425,6 +425,7 @@ namespace DreamForge.Tests.World
             public bool StaysInConversation(int conversation, int member) => false;
             public IEnumerable<Request> ConversationPlayed(int conversation) { yield break; }
             public IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack) { musicBack.Value = 1; yield break; }
+            public IEnumerable<Request> PlayScene(int scene) { yield break; }
             // (end of the conversations' members)
         }
 

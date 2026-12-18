@@ -200,6 +200,8 @@ namespace DreamForge.Games
         public IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack) =>
             StrahdConversations.Ended(g, conversation, flagsAtStart, musicBack);
 
+        public IEnumerable<Request> PlayScene(int scene) => StrahdStory.PlayScene(g, scene);
+
         // (end of the conversations' members)
     }
 }

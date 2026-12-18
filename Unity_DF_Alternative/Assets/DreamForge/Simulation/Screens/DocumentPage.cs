@@ -74,7 +74,7 @@ namespace DreamForge.Simulation
             yield return Request.Call(Magnifier.Run(g, back));
             g.Events.Post(GameEventKind.MusicFade);
             g.Screen.ClosePage();
-            g.UiScreen = WorldClicks.ScreenView;
+            yield return Request.Call(ViewRedraw.Redraw(g));      // the play screen drawn again with a world step (use.c:431)
             WorldClicks.Flush(g);
         }
 

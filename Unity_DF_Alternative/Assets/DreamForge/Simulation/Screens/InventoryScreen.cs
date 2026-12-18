@@ -122,21 +122,16 @@ namespace DreamForge.Simulation
                 else if (l.AilmentsBox.Contains(x, y) && (mode & ClickLeft) != 0) yield return Request.Call(ShowAilments(g, member));
                 else if (l.EffectsBox.Contains(x, y) && (mode & ClickLeft) != 0) yield return Request.Call(ShowEffects(g, member));
             }
-            if ((mode & ClickRight) != 0) Leave(g);
+            if ((mode & ClickRight) != 0) yield return Request.Call(Leave(g));
         }
 
-        /// <summary>Leaves the inventory: the play screen shows again (view_redraw_screen), the move panel reads the pointer.</summary>
+        /// <summary>Leaves the inventory: the play screen drawn again with a world step (<see cref="ViewRedraw.Redraw"/>), the move panel reads the pointer.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_panel_click")]
-        [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_redraw_screen")]
-        [NotOriginal(NotOriginalKind.Addition, "view_redraw_screen's drawing of the play screen is the presentation's; the simulation closes the whole-screen layer")]
-        [NotOriginal(NotOriginalKind.Placeholder, "view_redraw_screen ends with world_step_and_render (main.c:156): the world step and frame on leaving the inventory " +
-                                                  "(inventory.c:1411) are missing; they come with the screen redraw")]
-        static void Leave(GameState g)
+        [NotOriginal(NotOriginalKind.Addition, "the simulation closes the whole-screen layer before the redraw, so its frame shows the play screen")]
+        static IEnumerable<Request> Leave(GameState g)
         {
             g.Screen.CloseFull();
-            WorldClicks.Flush(g);
-            g.UiScreen = WorldClicks.ScreenView;
-            Keyboard.RestoreLast(g);
+            yield return Request.Call(ViewRedraw.Redraw(g));
             MovePanel.PollMoveInput(g);
         }
 

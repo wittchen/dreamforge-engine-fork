@@ -142,17 +142,41 @@ namespace DreamForge.Games
         }
 
         /// <summary>
-        /// Companion <paramref name="slot"/> leaves the party for good: its items are cleared, its record kept as the
-        /// companion's template, the slot marked gone.
+        /// Companion <paramref name="slot"/> leaves the party for good: its items set to 0, its record stored into the
+        /// companion's template (<see cref="Companions.StoreTemplate"/>, which empties the template's items), then every
+        /// byte of the slot's record 0xff and the slot marked gone.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_vladislav_leaves, story_irmgarde_leaves")]
-        [NotOriginal(NotOriginalKind.Placeholder, "npc_store_template and the 0xff fill of the record come with the conversations: the slot keeps its record, " +
-                                                  "marked gone, with its items cleared")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's")]
         public static void Leave(GameState g, int slot)
         {
             var c = g.Party[slot];
-            for (int k = 0; k < c.Items.Length; k++) c.Items[k] = -1;
+            for (int k = 0; k < c.Items.Length; k++) c.Items[k] = 0;
+            Companions.StoreTemplate(g, slot);
+            FillFF(c);
             c.Status = Gone;
+        }
+
+        // memset(&g->party[slot], 0xff, sizeof g->party[slot]): every field as its bytes all 0xff read (signed fields -1,
+        // byte fields 0xff, the name sixteen 0xff characters).
+        static void FillFF(Formats.Character c)
+        {
+            c.Name = new string('\u00ff', 16);
+            c.Status = 0xFFFF;
+            c.Portrait = -1;
+            c.Sex = c.Race = c.Alignment = 0xff;
+            c.BaseArmourClass = -1;
+            c.HitPoints = c.MaxHitPoints = -1;
+            c.Thac0 = c.Caster = 0xff;
+            c.TempHitPoints = c.AbsorbExtra = -1;
+            c.BaseExceptionalStrength = c.ExceptionalStrength = 0xff;
+            for (int i = 0; i < c.ClassIds.Length; i++) { c.ClassIds[i] = -1; c.Levels[i] = -1; c.Experience[i] = 0xFFFFFFFF; }
+            for (int i = 0; i < c.Ability.Length; i++) c.BaseAbility[i] = c.Ability[i] = 0xff;
+            foreach (var a in new[] { c.Items, c.HandCooldown, c.EffectTimer, c.HandReady, c.LastDamage, c.ItemStrengthSaved, c.ItemTimer })
+                for (int i = 0; i < a.Length; i++) a[i] = -1;
+            c.ArmourAbsorb = c.StrengthBoost = c.DexBoost = c.Identified = c.Effects = -1;
+            c.GiantStrengthSaved = c.ItemEffects = c.StrengthDrainTick = -1;
+            if (c.Record != null) for (int i = 0; i < c.Record.Length; i++) c.Record[i] = 0xff;
         }
     }
 }

@@ -101,10 +101,15 @@ namespace DreamForge.Tests.World
             return g;
         }
 
-        /// <summary>Runs a sequence to its end; it must not wait for a frame or for input.</summary>
+        /// <summary>
+        /// Runs a sequence to its end; it may show frames that wait no ticks (the play screen redrawn, Frame(0) without a
+        /// game), but must not wait for ticks or for input.
+        /// </summary>
         public static void Run(IEnumerable<Request> sequence)
         {
-            var r = new SequenceRunner(sequence).Advance(0, null);
+            var runner = new SequenceRunner(sequence);
+            var r = runner.Advance(0, null);
+            while (r.Kind == RequestKind.Frame && r.WaitTicks == 0) r = runner.Advance(0, null);
             Assert.That(r, Is.SameAs(Request.Done), "the sequence ends without waiting");
         }
 
