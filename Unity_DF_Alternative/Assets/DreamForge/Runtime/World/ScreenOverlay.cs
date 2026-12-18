@@ -12,7 +12,8 @@ namespace DreamForge.World
     /// a placard, over the play screen in the same
     /// rectangle as GameFrame. While the whole-screen layer is open (the inventory) it stands instead of the play screen,
     /// on black, also when the frame is hidden, with the page over it; the conversation's pages (ScreenLayers.FullOverPlay)
-    /// lie over the standing play screen with its view picture and message line instead. Each layer becomes a texture again
+    /// lie over the standing play screen with its view picture and message line instead, with the window around the
+    /// screen black when the frame is hidden. Each layer becomes a texture again
     /// only when the layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the
     /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
     /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
@@ -213,17 +214,22 @@ namespace DreamForge.World
             {
                 // Instead of the play screen, the 3D view and the frame, whether the frame shows or not; the conversation's
                 // pages lie over the standing play screen instead, as the original's pages hold it until one is shown.
-                if (!Layers.FullOverPlay)
-                {
-                    var colour = GUI.color;
-                    GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
-                    GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-                    GUI.color = colour;
-                }
+                if (!Layers.FullOverPlay) Black(new Rect(0, 0, Screen.width, Screen.height));
                 else if (frame.Showing)
                 {
                     if (viewShown && view != null) GUI.DrawTexture(s, view);   // the play screen's own layers under the pages
                     GUI.DrawTexture(s, message);
+                }
+                else
+                {
+                    // Frame not showing (hidden with H, or the top-down view): the window around the 4:3 screen goes
+                    // black as with the inventory, covering what is drawn there below this depth (the party strip, the
+                    // on-screen log) (Thomas, 18.12.2026); the screen itself keeps the full-window 3D view under the
+                    // pages' clear parts (a sentence's box before the first page is shown).
+                    Black(new Rect(0, 0, s.x, Screen.height));
+                    Black(new Rect(s.xMax, 0, Screen.width - s.xMax, Screen.height));
+                    Black(new Rect(s.x, 0, s.width, s.y));
+                    Black(new Rect(s.x, s.yMax, s.width, Screen.height - s.yMax));
                 }
                 GUI.DrawTexture(s, full);
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
@@ -233,6 +239,15 @@ namespace DreamForge.World
             if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture with the view frame's pieces over it
             GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
+        }
+
+        static void Black(Rect r)
+        {
+            if (r.width <= 0 || r.height <= 0) return;
+            var colour = GUI.color;
+            GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = colour;
         }
 
         void OnDestroy()
