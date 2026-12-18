@@ -35,22 +35,23 @@ namespace DreamForge.Simulation
         // ------------------------------------------------------------------ where
 
         /// <summary>
-        /// Is the party in an enclosed space? A ray from the party for each of the 360 directions (step 0x5000, direction
-        /// by <see cref="PartyMotion.StepVector"/>) runs until it meets a wall or a shut door; false as soon as a ray passes
+        /// Is the party in an enclosed space? A ray from the party for each of the 360 directions (step 0x5000 by the
+        /// direction's sine and cosine, as <see cref="PartyMotion.StepVector"/> steps in free movement) runs until it meets a wall or a shut door; false as soon as a ray passes
         /// a point where a hostile figure stands (<see cref="PartyMotion.PointInHostile"/>), else true.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_area_enclosed")]
         [NotOriginal(NotOriginalKind.Inferred, "a ray that leaves the map stops as at a wall: the levels are closed by walls, and the original read the bytes beyond the map")]
-        [OriginalBugKept("DF-E45", "as the original until the owner decides (the fork's find): with step movement on, move_step_vector gives one whole-cell step per 45-degree sector, so the 360 rays are eight rays " +
-                                   "stepping whole cells, and a hostile figure off those eight lines is not met; the quick start refuses the rest in free movement (the assassin in view) and allows it in step movement",
-                         "src/game/party/rest.c:54, src/game/party/move.c:627-643")]
+        [OriginalBug("DF-E45", "the rays took their step from move_step_vector, which with step movement on gives one whole-cell step per 45-degree sector: the 360 rays were eight rays stepping whole cells, " +
+                               "a hostile figure off those eight lines was not met, and the quick start allowed the rest in step movement with the assassin in view (the fork's find)",
+                     "Thomas, 18.12.2026: fixed - the rays always step as in free movement; move_step_vector itself is unchanged", "src/game/party/rest.c:54, src/game/party/move.c:627-643")]
         public static bool AreaEnclosed(GameState g)
         {
             var lv = g.Here.Data;
             for (int angle = 0; angle < 360; angle++)
             {
                 int col = g.PartyX, row = g.PartyY;
-                PartyMotion.StepVector(g, RayStep, angle, out int dCol, out int dRow);
+                int dRow = FixedMath.MulTrig(RayStep, g.View.Sine[angle + 90]);     // move_step_vector's free movement (DF-E45)
+                int dCol = -FixedMath.MulTrig(RayStep, g.View.Sine[angle]);
                 for (;;)
                 {
                     col += dCol;
@@ -118,8 +119,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_wandering_monster")]
         [OriginalBug("B036", "the two column attempts took the party's row as the figure's column and kept the row of the attempt above, so the figure could land anywhere on the level and the rest still ended",
                      "Thomas, 18.12.2026: fixed - the left and right attempts stand on the party's row, one column beside the party's", "src/game/party/rest.c:137-141")]
-        [OriginalBugKept("DF-E46", "as the original until the owner decides (the fork's find): the figure moved beside the party keeps its old cell index, so the tests of its cell in view (the rest's, the figures') read the old cell until it moves",
-                         "src/game/party/rest.c:128-153")]
+        [OriginalBug("DF-E46", "the figure moved beside the party kept its old cell index, so the tests of its cell in view read the old cell until it moved (the fork's find)",
+                     "Thomas, 18.12.2026: fixed - the cell index goes with the figure", "src/game/party/rest.c:128-153")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the figures (FiguresChanged) after one came")]
         public static bool WanderingMonster(GameState g)
         {
@@ -140,6 +141,7 @@ namespace DreamForge.Simulation
                         || TryBeside(g, i, g.PartyY, g.PartyX - 0x10000) || TryBeside(g, i, g.PartyY, g.PartyX + 0x10000))
                     {
                         m.Ai = 1;
+                        m.Cell = (m.Row >> 16) * g.Here.Data.Width + (m.Col >> 16);
                         g.FiguresChanged++;
                         return true;
                     }
@@ -163,28 +165,28 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// A member is about to die of poison or disease during a rest: what it would still have recovered leaves the
-        /// counts. For a mage caster every missing use of a known spell is taken off <see cref="RestState.MagePending"/>; for a
-        /// priest caster one is taken off <see cref="RestState.PriestPending"/> per cell with missing uses.
+        /// counts. For a mage caster every missing use of a known spell is taken off <see cref="RestState.MagePending"/>; a
+        /// priest whose prayers are pending (its ready minute set) leaves <see cref="RestState.PriestPending"/> once.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_count_unlearned")]
-        [OriginalBugKept("DF-E42", "as the original until the owner decides (the fork's find): the caster slot is tested as a truth value (slot != 0), so a member whose casting class is in its first class slot (a pure mage or cleric) " +
-                                   "leaves nothing, while one without the class (slot -1) counts its cells; a pure caster who dies of poison or disease keeps the rest from ending by itself",
-                         "src/game/party/rest.c:170-171")]
-        [OriginalBugKept("DF-E44", "as the original until the owner decides (the fork's find): the priest count holds one per priest, but a dying priest takes one off per cell with missing casts, " +
-                                   "so a priest with two or more such cells takes it below 0 and the rest does not end by itself; fixing DF-E42 alone would let pure clerics do the same",
-                         "src/game/party/rest.c:171, src/game/party/restrule.c:65, :71, :299")]
+        [OriginalBug("DF-E42", "the caster slot was tested as a truth value (slot != 0), so a member whose casting class is in its first class slot (a pure mage or cleric) left nothing, while one without the class (slot -1) counted its cells; " +
+                               "a pure caster who died of poison or disease kept the rest from ending by itself (the fork's find)",
+                     "Thomas, 18.12.2026: fixed - a mage caster (slot 0 or more) leaves its missing uses", "src/game/party/rest.c:170-171")]
+        [OriginalBug("DF-E44", "the priest count holds one per priest, but a dying priest took one off per cell with missing casts, so a priest with two or more such cells took it below 0 and the rest did not end by itself (the fork's find)",
+                     "Thomas, 18.12.2026: fixed - a dying priest whose prayers are pending leaves the count once", "src/game/party/rest.c:171, src/game/party/restrule.c:65, :71, :299")]
         public static void CountUnlearned(GameState g, int member, RestState rs)
         {
-            int priestSlot = SpellBooks.CasterSlot(g, SpellBooks.Priest, member);
             int mageSlot = SpellBooks.CasterSlot(g, SpellBooks.Mage, member);
             var m = g.Party[member];
             for (int i = 0; i < SpellTables.Levels * m.SpellsPerLevel; i++)
             {
                 int memorised = SpellBooks.Memorised(m.MageSpells[i]), left = SpellBooks.Left(m.MageSpells[i]);
-                if (mageSlot != 0 && memorised != SpellBooks.NotKnown && memorised != left && left < memorised) rs.MagePending -= memorised - left;
-                memorised = SpellBooks.Memorised(m.PriestSpells[i]);
-                left = SpellBooks.Left(m.PriestSpells[i]);
-                if (priestSlot != 0 && memorised != SpellBooks.NotKnown && memorised != left && left < memorised) rs.PriestPending--;
+                if (mageSlot >= 0 && memorised != SpellBooks.NotKnown && memorised != left && left < memorised) rs.MagePending -= memorised - left;
+            }
+            if (rs.PriestReadyMinute[member] != 0)
+            {
+                rs.PriestPending--;
+                rs.PriestReadyMinute[member] = 0;
             }
         }
 

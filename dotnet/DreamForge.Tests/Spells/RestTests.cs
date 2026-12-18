@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The rest (Simulation/Rest/RestRules, Rest; Simulation/Screens/ConfirmDialog) against revenloft-re's templates
-// tests/game/party/t_rest2.c (the rules, rest2.txt), t_rest1.c (the rest's sequence, rest1.txt) and
-// tests/game/spells/t_spells.c (rest_count_unlearned, spells.txt family tomem.), commit 10017b3. Then the fixed B035 (b)
-// and B036, the healing, the relearning with an open spell panel, Escape, and the quick start's refused rest.
+// tests/game/party/t_rest2.c (the rules, rest2.txt) and t_rest1.c (the rest's sequence, rest1.txt), commit 10017b3. Then
+// the fixed B035 (b), B036 and DF-E42 to DF-E46, the healing, the relearning with an open spell panel, Escape, and the
+// quick start's refused rest.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -62,16 +62,21 @@ namespace DreamForge.Tests.Spells
         // rest2.txt's readable values of the cases whose fakes the real rules match: no cure is cast (the template's cure
         // heals a fixed bonus where the real one rolls dice), and only members the template's member_has_class fake calls
         // paladins are paladins. The time of day is the template's with its hour kept to 0 to 23, as the real sky update
-        // keeps it (the template's fake does not). Case 23 pins the kept DF-E42: its dying mage and cleric cast from their
-        // first class slot, so they leave nothing.
+        // keeps it (the template's fake does not). Cases 3, 5, 23 and 28 follow the fixed DF-E42, DF-E43 and DF-E44
+        // (Thomas, 18.12.2026), derived by hand from the template's run: the template's damage fake leaves its poisoned or
+        // diseased member at 1 hit point, so the original took that member off the hurt count again each step (3 and 5
+        // ended at once when the count reached 0 while another member was still hurt, 23 and 28 ended with -12 and -119);
+        // now each member leaves it once, so 3 and 5 rest until Escape after the sixth step. In 23 the dying mage (first
+        // class slot) leaves its 2 missing uses and the dying cleric the priest count once, so every count is 0 after the
+        // first step and the rest ends; in 28 only the hurt count changes (1: the mage at 3 hit points).
         static readonly Rest2[] Rest2Cases =
         {
             new Rest2(0, 0, 0, 1000, 0x20064, 0, 0, new[] { 0, 0, 0, 0 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(1, 0, 0, 1000, 0x20064, 0, 0, new[] { 0, 0, 0, 0 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(2, 0, 1510, 1631800, 0x32f62, 151, 0, new[] { 2, 0, 0, 0 }, new[] { 8, 6, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(3, 0, 40, 44200, 0x2ab2c, 4, 1, new[] { 0, 0, 0, 0 }, new[] { 9, 1, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
+            new Rest2(3, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 9, 1, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
             new Rest2(4, 2, 10, 11800, 0x22b16, 0, 1, new[] { 2, 0, 0, 0 }, new[] { 9, 2, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
-            new Rest2(5, 0, 20, 22600, 0x255c8, 2, 1, new[] { 0, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x400, 0x0 }),
+            new Rest2(5, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x400, 0x0 }),
             new Rest2(6, 2, 10, 11800, 0x22b16, 0, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x400, 0x0 }),
             new Rest2(8, 0, 40, 44200, 0x2ab2c, 4, 1, new[] { 2, 0, 0, 0 }, new[] { 20, 6, 22, 8 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(13, 0, 90, 98200, 0x380a6, 9, 1, new[] { 1, 0, 0, 0 }, new[] { 11, 4, 22, 23 }, new[] { 0x800, 0x8000, 0x0, 0x0 }),
@@ -84,10 +89,10 @@ namespace DreamForge.Tests.Spells
             new Rest2(20, 1, 350, 379000, 0x7d6ba, 34, 0, new[] { 1, 0, 0, 0 }, new[] { 20, 3, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(21, 0, 1210, 1307800, 0x162e86, 121, 0, new[] { 1, 0, 0, 12 }, new[] { 20, 7, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x4000 }),
             new Rest2(22, 0, 730, 789400, 0xe2d26, 73, 0, new[] { 0, 0, 0, 2 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x4000 }),
-            new Rest2(23, 0, 70, 76600, 0x32b42, 7, 2, new[] { -12, 2, 1, 3 }, new[] { 1, 1, 22, 23 }, new[] { 0x800, 0x400, 0x0, 0x0 }),
+            new Rest2(23, 0, 10, 11800, 0x22b16, 1, 2, new[] { 0, 0, 0, 3 }, new[] { 1, 1, 22, 23 }, new[] { 0x800, 0x400, 0x0, 0x0 }),
             new Rest2(24, 0, 5010, 5411800, 0xd8ebe, 501, 0, new[] { 1, 0, 0, 0 }, new[] { 11, 21, 3, 23 }, new[] { 0x0, 0x0, 0x4000, 0x0 }),
             new Rest2(26, 0, 110, 119800, 0x3d60a, 11, 0, new[] { 2, 0, 0, 0 }, new[] { 5, 3, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(28, 0, 1210, 1307800, 0x162e86, 121, 1, new[] { -119, 0, 0, 2 }, new[] { 1, 3, 22, 23 }, new[] { 0x800, 0x0, 0x0, 0x0 }),
+            new Rest2(28, 0, 1210, 1307800, 0x162e86, 121, 1, new[] { 1, 0, 0, 2 }, new[] { 1, 3, 22, 23 }, new[] { 0x800, 0x0, 0x0, 0x0 }),
         };
 
         // The template's case set-ups (t_rest2.c:106-161): the party, the keys before Escape, the answers, the other keys.
@@ -211,32 +216,41 @@ namespace DreamForge.Tests.Spells
             Assert.That((m.Row, m.Col, m.Ai), Is.EqualTo((g.PartyY + 0x10000, g.PartyX, 1)), "one row below the party, aggressive");
         }
 
-        // ------------------------------------------------------------------ rest_count_unlearned (t_spells.c, tomem.)
+        // ------------------------------------------------------------------ rest_count_unlearned (DF-E42, DF-E44)
 
-        /// <summary>tomem.s0 to s7: the counts after a member dies, over the template's random books, with its checksum (the kept DF-E42 among them).</summary>
-        [TestCase(0u, 0x975d034eu, "-24,-98 -27,-40 -30,-65 -22,-87")]
-        [TestCase(1u, 0x5e610275u, "-21,-82 -23,-60 -34,-56 -17,-71")]
-        [TestCase(2u, 0x107b59d8u, "-19,-49 -20,-47 -25,0 -21,-79")]
-        [TestCase(3u, 0xe3d8992bu, "-24,-59 -19,-93 -22,-52 -19,0")]
-        [TestCase(4u, 0x38726f17u, "-24,-46 -23,-74 -29,0 -21,-66")]
-        [TestCase(5u, 0xecc4d73au, "-30,-70 -32,-63 -16,-67 -20,-81")]
-        [TestCase(6u, 0xb5c8d07eu, "-22,-72 0,-84 -30,0 -20,-90")]
-        [TestCase(7u, 0x30f17b04u, "-18,0 -23,-52 -25,-64 -27,-55")]
-        public void CountUnlearnedAgainstTheTemplate(uint seed, uint crc, string deltas)
+        // revenloft-re's t_spells.c family tomem. pinned the original's counts over its random books: the caster slot
+        // tested as a truth value and the priest count taken off per cell. Both are fixed (Thomas, 18.12.2026), so its
+        // checksums no longer hold; the cases below check the fixed counts instead, through the rest itself.
+
+        /// <summary>DF-E42: a pure mage (first class slot) who dies of poison leaves its missing uses, and the rest ends by itself.</summary>
+        [Test]
+        public void DfE42ADyingPureMageLeavesTheCount()
         {
-            var g = new GameState { Spells = T };
-            uint c = 0;
-            var d = new List<string>();
-            for (int i = 0; i < 4; i++)
-            {
-                SpellBookTests.RandParty(g, 1200 + seed);
-                if ((seed & 1) != 0) g.Party[i].Status = 0;
-                var rs = new RestState { PriestPending = (int)seed * 5, MagePending = 100 + (int)seed };
-                Rest.CountUnlearned(g, i, rs);
-                c = Template.CrcLong(Template.CrcLong(c, rs.PriestPending), rs.MagePending);
-                d.Add($"{rs.PriestPending - (int)seed * 5},{rs.MagePending - 100 - (int)seed}");
-            }
-            Assert.That((string.Join(" ", d), c), Is.EqualTo((deltas, crc)));
+            var g = Healthy();
+            var p = g.Party[0];
+            p.ClassIds[0] = Mage;
+            p.Caster = CasterMage;
+            Cell(p.MageSpells, p, 0, 0, 2, 0);
+            p.Status = Poisoned;
+            p.HitPoints = 1;
+            RunParty(g, 100);
+            Assert.That((g.MessageText, p.Status & Dead), Is.EqualTo(("RESTED 10 MINUTES", Dead)), "the mage died in the first step, nothing left to recover");
+        }
+
+        /// <summary>DF-E44: a dying fighter/cleric with three used prayer cells leaves the priest count once, and the rest ends by itself.</summary>
+        [Test]
+        public void DfE44ADyingPriestLeavesTheCountOnce()
+        {
+            var g = Healthy();
+            var p = g.Party[1];
+            p.ClassIds[0] = ItemRules.ClassFighter;
+            p.ClassIds[1] = Cleric;
+            p.Caster = CasterPriest;
+            for (int i = 0; i < 3; i++) Cell(p.PriestSpells, p, 0, i, 1, 0);
+            p.Status = Diseased;
+            p.HitPoints = 3;
+            RunParty(g, 100);
+            Assert.That((g.MessageText, p.Status & Dead), Is.EqualTo(("RESTED 10 MINUTES", Dead)));
         }
 
         // ------------------------------------------------------------------ the sequence (t_rest1.c)
@@ -437,6 +451,24 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.MessageText, Is.EqualTo("RESTED 8 HOURS 0 MINUTES"));
         }
 
+        /// <summary>
+        /// DF-E43: a poisoned member at full hit points is healed twice by the cleric's two Cure Light casts and later dies
+        /// of the poison; it leaves the hurt count once, so the rest ends when the cleric's prayers are back, after 8 hours.
+        /// </summary>
+        [Test]
+        public void DfE43AMemberLeavesTheHurtCountOnce()
+        {
+            var g = Healthy();
+            var a = g.Party[0];
+            a.ClassIds[0] = Cleric;
+            a.Caster = CasterPriest;
+            RestRules.PriestCell(g, a, T.CureLight, out int row, out int index);
+            Cell(a.PriestSpells, a, row, index, 2, 2);
+            g.Party[1].Status = Poisoned;
+            RunParty(g, 1000, 1, 1);
+            Assert.That((g.MessageText, g.Party[1].Status & Dead), Is.EqualTo(("RESTED 8 HOURS 0 MINUTES", Dead)));
+        }
+
         /// <summary>The relearning with the mage's spell panel open: at the end the panel is drawn again with the casts back.</summary>
         [Test]
         public void AnOpenPanelIsRebuilt()
@@ -469,6 +501,23 @@ namespace DreamForge.Tests.Spells
             Assert.That(Rest.WanderingMonster(g), Is.True);
             var m = g.Here.Monsters[2];
             Assert.That((m.Row, m.Col, m.Ai), Is.EqualTo((g.PartyY, g.PartyX - 0x10000, 1)));
+            Assert.That(m.Cell, Is.EqualTo((g.PartyY >> 16) * TestWorld.W + (g.PartyX >> 16) - 1), "DF-E46: the cell index goes with the figure");
+        }
+
+        /// <summary>
+        /// DF-E45: with step movement on, a hostile figure off the eight whole-cell lines from the party still keeps the
+        /// space from being enclosed: the rays step as in free movement.
+        /// </summary>
+        [Test]
+        public void DfE45StepMovementDoesNotEncloseTheRoom()
+        {
+            var g = TestWorld.New();
+            g.MonsterTypes[0].Radius = 0x8000;
+            var m = g.Here.Monsters[0];
+            m.Row = TestWorld.Fx(6, 0x8000);            // three rows up and two columns right of the party: on none of the eight lines
+            m.Col = TestWorld.Fx(3, 0x8000);
+            g.StepMovement = true;
+            Assert.That(Rest.AreaEnclosed(g), Is.False);
         }
 
         /// <summary>A figure that fits nowhere goes back; one in view or too near does not come.</summary>
@@ -485,7 +534,10 @@ namespace DreamForge.Tests.Spells
             Assert.That((Rest.WanderingMonster(g), m.Row, m.Col, m.Ai), Is.EqualTo((false, row, col, 0)));
         }
 
-        /// <summary>The quick start: free movement refuses the rest (the assassin in sight); step movement makes the room enclosed and the rest runs.</summary>
+        /// <summary>
+        /// The quick start: the rest is refused with the assassin in sight, in free and (DF-E45 fixed) in step movement;
+        /// with the assassin gone (as after his death) the rest runs.
+        /// </summary>
         [Test]
         public void TheQuickStartRefusesTheRest()
         {
@@ -494,7 +546,9 @@ namespace DreamForge.Tests.Spells
             TestWorld.RunClicking(g, Rest.Party(g));
             Assert.That(g.MessageText, Is.EqualTo("You cannot rest here...too many monsters about"));
             g.StepMovement = true;
-            Assert.That(Rest.Blocked(g), Is.False, "step movement: an enclosed room");
+            Assert.That(Rest.Blocked(g), Is.True, "step movement: refused too");
+            foreach (var m in g.Here.Monsters) if (g.TypeNumbered(m.Type).Hostile) m.Absent = true;
+            Assert.That(Rest.Blocked(g), Is.False, "no hostile figure left");
             g.Party[0].HitPoints--;
             Assert.That(RunParty(g, 3), Is.EqualTo(4));
             Assert.That(g.MessageText, Is.EqualTo("RESTED 40 MINUTES"));

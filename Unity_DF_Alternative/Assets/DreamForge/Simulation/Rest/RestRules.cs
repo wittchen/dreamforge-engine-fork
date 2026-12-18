@@ -29,6 +29,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>Members to heal (also poisoned or diseased ones at full hit points).</summary>
         public int HurtCount;
+        /// <summary>Per member whether it is still in <see cref="HurtCount"/>: counted at the start, taken off once (DF-E43).</summary>
+        public readonly bool[] Hurt = new bool[GameState.PartySize];
         /// <summary>Mage spell uses to relearn.</summary>
         public int MagePending;
         /// <summary>Priests whose prayers are not back yet.</summary>
@@ -111,8 +113,9 @@ namespace DreamForge.Simulation
             for (int k = 0; k < GameState.PartySize; k++)
             {
                 var m = g.Party[k];
-                if ((m.Status & StatusGoneOrDead) == 0 && m.HitPoints != m.MaxHitPoints) rs.HurtCount++;
-                if (m.HitPoints == m.MaxHitPoints && (m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) != 0) rs.HurtCount++;
+                rs.Hurt[k] = false;
+                if ((m.Status & StatusGoneOrDead) == 0 && m.HitPoints != m.MaxHitPoints) CountHurt(rs, k);
+                if (m.HitPoints == m.MaxHitPoints && (m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) != 0) CountHurt(rs, k);
                 if ((m.Status & StatusGoneOrDead) == 0)
                 {
                     for (int i = 0; i < SpellTables.Levels * m.SpellsPerLevel; i++)
@@ -131,6 +134,23 @@ namespace DreamForge.Simulation
             rs.AnyPending = rs.PriestPending | rs.MagePending;
             rs.Minute = 0;
             for (int k = 0; k < GameState.PartySize; k++) rs.MageLastMinute[k] = 0;
+        }
+
+        // Member k joins the hurt count, marked (the two tests of Begin exclude each other by the hit points).
+        static void CountHurt(RestState rs, int k)
+        {
+            rs.Hurt[k] = true;
+            rs.HurtCount++;
+        }
+
+        /// <summary>Member <paramref name="k"/> leaves the hurt count, once: healed to its maximum or dying of poison or disease (DF-E43).</summary>
+        [OriginalBug("DF-E43", "the hurt count went down each time a member reached its maximum or died of poison or disease, with no mark that it was counted, so a poisoned member healed twice took it below 0 and a rest whose count was not exactly 0 did not end by itself (the fork's find)",
+                     "Thomas, 18.12.2026: fixed - a mark per member, taken off once", "src/game/party/restrule.c:104, :168-171, :271-274, :380")]
+        public static void Healed(RestState rs, int k)
+        {
+            if (!rs.Hurt[k]) return;
+            rs.Hurt[k] = false;
+            rs.HurtCount--;
         }
 
         // A known cell whose casts left differ from the memorised count: more left are cut back to the memorised count;
@@ -195,9 +215,6 @@ namespace DreamForge.Simulation
 
         /// <summary>Nothing left to recover: no one hurt, no spell to relearn.</summary>
         [PortedFrom("revenloft-re", "src/game/party/restrule.c", "rest_finished")]
-        [OriginalBugKept("DF-E43", "as the original until the owner decides (the fork's find): the hurt count goes down each time a member reaches its maximum or dies of poison or disease, with no mark that it was counted, " +
-                                   "so a poisoned member healed twice takes it below 0, and a rest whose count is not exactly 0 does not end by itself",
-                         "src/game/party/restrule.c:104, :168-171, :271-274, :380")]
         public static bool Finished(RestState rs) => rs.HurtCount == 0 && rs.MagePending == 0 && rs.PriestPending == 0;
 
         // ------------------------------------------------------------------ the steps
@@ -269,7 +286,7 @@ namespace DreamForge.Simulation
                     {
                         if (m.HitPoints == 1)
                         {
-                            rs.HurtCount--;
+                            Healed(rs, rs.Member);
                             Rest.CountUnlearned(g, rs.Member, rs);
                         }
                         rs.Damage = MemberEffects.PoisonDamage;
@@ -293,7 +310,7 @@ namespace DreamForge.Simulation
                     {
                         if (m.HitPoints <= MemberEffects.DiseaseDamage)
                         {
-                            rs.HurtCount--;
+                            Healed(rs, rs.Member);
                             Rest.CountUnlearned(g, rs.Member, rs);
                         }
                         rs.Damage = MemberEffects.DiseaseDamage;
@@ -395,7 +412,7 @@ namespace DreamForge.Simulation
                     if (m.HitPoints >= m.MaxHitPoints)
                     {
                         m.HitPoints = m.MaxHitPoints;
-                        rs.HurtCount--;
+                        Healed(rs, k);
                     }
                 }
             }
@@ -528,7 +545,7 @@ namespace DreamForge.Simulation
                     return true;
                 }
                 c.Casting = 0;
-                if (m.HitPoints == m.MaxHitPoints) c.Rest.HurtCount--;
+                if (m.HitPoints == m.MaxHitPoints) Healed(c.Rest, c.Target);
             }
             return false;
         }
