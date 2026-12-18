@@ -42,8 +42,31 @@ namespace DreamForge.Simulation
                 if (g != null)
                     for (int panel = 0; panel < 2; panel++)
                         if (g.SpellPanelOpen[panel] != SpellPanels.Closed) SpellPanels.Draw(canvas, g, panel, set, sheet, l.Strip.HandTint);
+                if (g != null) DrawSpellFx(canvas, l.Strip, g, sheet);
             }
             return canvas;
+        }
+
+        /// <summary>
+        /// The frame of a spell effect animation over the portraits of the members it plays over (<see cref="ScreenLayers.Fx"/>):
+        /// its picture at the animation's row and column from each member's column, and the second copy when it has one.
+        /// Nothing without the play screen's pictures (<see cref="ScreenArt.HudBase"/>).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_play_fx")]
+        static void DrawSpellFx(IndexedCanvas canvas, PartyStripLayout s, GameState g, Func<int, int, SpriteSheet> sheet)
+        {
+            var fx = g.Screen.Fx;
+            if (fx.Members == 0 || fx.Picture == PortraitFx.None || g.Art == null || g.Art.HudBase < 0) return;
+            int entry = g.Art.HudBase + fx.Picture;
+            var pictures = sheet(0, entry);
+            if (pictures == null) return;
+            var picture = Picture.Of(pictures, fx.Frame, "RES0", entry);
+            for (int k = 0; k < s.Columns.Length && k < GameState.PartySize; k++)
+            {
+                if ((fx.Members & 1 << k) == 0) continue;
+                canvas.Draw(picture, s.Columns[k] + fx.Column, fx.Row);                          // gfx_draw_res(frame, x, panel_y + y)
+                if (fx.SecondColumn != PortraitFx.None) canvas.Draw(picture, s.Columns[k] + fx.SecondColumn, fx.Row);
+            }
         }
 
         // ---- compass ----

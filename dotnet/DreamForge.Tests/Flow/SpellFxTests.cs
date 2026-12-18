@@ -1,126 +1,98 @@
-using System;
 using System.Collections.Generic;
+using System.Linq;
+using DreamForge.Formats;
+using DreamForge.Games;
 using DreamForge.Simulation;
+using DreamForge.Tests.Items;
 using NUnit.Framework;
 
 namespace DreamForge.Tests.Flow
 {
     // Expected series read from spell_play_fx, revenloft-re src/game/spells/cast.c:351-390 (commit 10017b3a), with the
-    // animation table g_spell_fx_anims of src/game/spells/cast_data.c:42-49. Each frame: mark (:359/:371), draw, copy to
-    // the shown page, flush the sound queue, then clock_wait_ticks(3, 0) (:367/:384); a clock that steps one tick at a
-    // time therefore sees the frames at ticks 0, 3, 6, ...
+    // animation table g_spell_fx_anims of src/game/spells/cast_data.c:42-49 as the game brings it (StrahdSpells). Each
+    // frame: mark (:359/:371), the picture over the portrait, then clock_wait_ticks(3, 0) (:367/:384); a clock that steps
+    // one tick at a time therefore sees the frames at ticks 0, 3, 6, ... The picture is state (ScreenLayers.Fx), which the
+    // play screen draws (PlayScreen.Compose); at the end the portraits are drawn without it (:387-389).
     public class SpellFxTests
     {
-        const int ResBaseHud = 0x100;
-
-        static readonly SpellFxAnim[] Anims =
+        static GameState World()
         {
-            Anim(0x42, 0x138, 4, 0xf, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 1, 5, 0, 0, 0, 0, 0),
-            Anim(0x43, 0x138, 4, 0x11, 0, 1, 2, 3, 2, 4, 2, 3, 2, 4, 2, 3, 2, 4, 2, 1, 0, 0, 0, 0),
-            Anim(0x44, 0x138, 4, 0x11, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0, 0, 0, 0),
-            Anim(0x45, 0x138, 4, 0x11, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0, 0, 0, 0),
-            Anim(0x46, 0x138, 4, 0x11, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0, 0, 0, 0),
-            Anim(0x47, 0x114, 4, 8, 0, 1, 2, 3, 4, 5, 6, 7),
-        };
+            var g = ItemWorld.New(ItemWorld.Types());
+            g.Spells = StrahdSpells.Tables;
+            return g;
+        }
 
-        readonly List<string> log = new List<string>();
-        SequenceRunner runner;
+        // Runs the animation with the game state and writes down the picture at each frame: tick, members, frame, column, second column.
+        static List<string> Play(GameState g, int who, int anim, bool all)
+        {
+            var log = new List<string>();
+            var runner = new SequenceRunner(SpellFx.PlayFx(g, who, anim, all), g);
+            var fx = g.Screen.Fx;
+            Request last = null;
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(1, null))
+            {
+                if (r.Kind != RequestKind.Frame) Assert.Fail($"unexpected {r}");
+                if (!ReferenceEquals(r, last)) log.Add($"t{runner.Ticks} m{fx.Members:x} f{fx.Frame} c{fx.Column} s{fx.SecondColumn} r{fx.Row:x} p{fx.Picture:x}");
+                last = r;
+                if (runner.Ticks > 1000) Assert.Fail("the animation does not end");
+            }
+            log.Add($"t{runner.Ticks} end m{fx.Members:x}");
+            return log;
+        }
 
-        [SetUp]
-        public void ClearLog() => log.Clear();
-
-        // Animation 5 over member 3 (as cast.c:1064 plays it over the caster): panel_y = 3 % 2 * 0x35 + 3 / 2 * 0xd3
-        // = 0x108 (:357); each frame draws the picture twice, the second 0x21 lower (:362-363), and copies that panel (:364).
+        // Animation 5 over member 3 (as cast.c:1064 plays it over the caster): 8 frames of picture 0x47 at row 0x114,
+        // column 4 of the member's column and the second copy 0x21 further (:362-363), three ticks each.
         [Test]
         public void OneMemberGetsAFramePerThreeTicksAndAnimationFiveTwice()
         {
-            var fx = new FakeServices(log, () => runner.Ticks);
-            runner = new SequenceRunner(new SpellFx(fx, Anims).PlayFx(3, 5, false));
-            FlowPump.Run(runner, log);
-
+            var log = Play(World(), 3, 5, false);
             var expected = new List<string>();
-            for (int step = 0; step < 8; step++)
-            {
-                int t = 3 * step;
-                expected.Add($"t{t} dirty 3");
-                expected.Add($"t{t} panels 0");
-                expected.Add(Draw(t, step, 0x114, 0x108 + 4, ResBaseHud + 0x47));
-                expected.Add(Draw(t, step, 0x114, 0x108 + 0x21 + 4, ResBaseHud + 0x47));
-                expected.Add(Copy(t, 0x113, 0x108, 0x7d, 0x35));
-                expected.Add($"t{t} flush");
-                expected.Add($"t{t} Frame(3)");
-            }
-            expected.Add("t24 dirty 3");                          // :387-389, after the last wait
-            expected.Add("t24 panels 0");
-            expected.Add(Copy(24, 0x113, 0x108, 0x7d, 0x35));
-            expected.Add("t24 Done");
+            for (int step = 0; step < 8; step++) expected.Add($"t{3 * step} m8 f{step} c4 s37 r114 p47");
+            expected.Add("t24 end m0");
             Assert.That(log, Is.EqualTo(expected));
         }
 
         // Animation 2 over all members (cast.c:602): member 1 dead (0x4000) and member 3 gone (0x8000) are skipped (:374),
-        // members 0 and 2 get the same frame (:372), the whole column is copied (:382). The closing copy uses panel_y of the
-        // last living member, 0xd3 of member 2, while the portrait marked is that of `who`, 0 (:387-389).
+        // members 0 and 2 get the same frame (:372); no second copy.
         [Test]
-        public void AllMembersSkipTheDeadAndEndOnTheLastLivingPanel()
+        public void AllMembersSkipTheDeadAndGone()
         {
-            var fx = new FakeServices(log, () => runner.Ticks);
-            fx.Status[1] = 0x4000;
-            fx.Status[2] = 0x0800;
-            fx.Status[3] = 0x8000;
-            runner = new SequenceRunner(new SpellFx(fx, Anims).PlayFx(0, 2, true));
-            FlowPump.Run(runner, log);
-
+            var g = World();
+            g.Party[1].Status = 0x4000;
+            g.Party[2].Status = 0x0800;
+            g.Party[3].Status = 0x8000;
+            var log = Play(g, 0, 2, true);
             var frames = new[] { 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0 };   // cast_data.c:45, 0x11 frames
-            var expected = new List<string>();
-            for (int step = 0; step < frames.Length; step++)
-            {
-                int t = 3 * step;
-                foreach (var (member, panelY) in new[] { (0, 0), (2, 0xd3) })
-                {
-                    expected.Add($"t{t} dirty {member}");
-                    expected.Add($"t{t} panels 0");
-                    expected.Add(Draw(t, frames[step], 0x138, panelY + 4, ResBaseHud + 0x44));
-                }
-                expected.Add(Copy(t, 0x113, 0, 0x7d, 0x140));
-                expected.Add($"t{t} flush");
-                expected.Add($"t{t} Frame(3)");
-            }
-            expected.Add("t51 dirty 0");
-            expected.Add("t51 panels 0");
-            expected.Add(Copy(51, 0x113, 0xd3, 0x7d, 0x35));
-            expected.Add("t51 Done");
+            var expected = frames.Select((f, step) => $"t{3 * step} m5 f{f} c4 s-1 r138 p44").ToList();
+            expected.Add("t51 end m0");
             Assert.That(log, Is.EqualTo(expected));
         }
 
-        static string Draw(int t, int sprite, int row, int col, int res, int group = 0) => $"t{t} draw {sprite} 0x{row:x} 0x{col:x} 0x{res:x} {group}";
-        static string Copy(int t, int x, int y, int w, int h) => $"t{t} copy 0x{x:x} 0x{y:x} 0x{w:x} 0x{h:x}";
-
-        static SpellFxAnim Anim(int image, int x, int y, int count, params int[] frames)
+        // The play screen draws the frame standing in the state over the members it plays over: RES0 entry HUD base +
+        // the picture, its frame, at (member column + column, row), and the second copy further right (cast.c:361-363).
+        [Test]
+        public void ThePlayScreenDrawsTheFrameOverThePortraits()
         {
-            var all = new byte[20];
-            for (int i = 0; i < frames.Length; i++) all[i] = (byte)frames[i];
-            return new SpellFxAnim(image, x, y, count, all);
-        }
+            var g = World();
+            var res0 = InventoryScreenTests.Res(InventoryScreenTests.Sprites(8, 8));
+            g.Art = new ScreenArt(name => name == "RES0" ? res0 : throw new System.IO.FileNotFoundException(name)) { HudBase = 3 };
+            var fx = g.Screen.Fx;
+            fx.Members = 1 << 2;
+            fx.Picture = 0x47;
+            fx.Frame = 5;
+            fx.Row = 0x114;
+            fx.Column = 4;
+            fx.SecondColumn = 0x25;
+            var sheet = SpriteSheet.Decode(InventoryScreenTests.Sprites(8, 8));
+            var l = StrahdsPossession.Profile.Screen;
+            var canvas = PlayScreen.Compose(l, 4, (group, entry) => sheet, g.Party, type => -1, StrahdsPossession.Profile.Text, g);
+            var drawn = canvas.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == 3 + 0x47).Select(o => (o.X, o.Y, o.Picture.Frame)).ToList();
+            int col = l.Strip.Columns[2];
+            Assert.That(drawn, Is.EqualTo(new[] { (col + 4, 0x114, 5), (col + 0x25, 0x114, 5) }));
 
-        sealed class FakeServices : ISpellFxServices
-        {
-            readonly List<string> log;
-            readonly Func<int> ticks;
-            public readonly int[] Status = new int[4];
-
-            public FakeServices(List<string> log, Func<int> ticks)
-            {
-                this.log = log;
-                this.ticks = ticks;
-            }
-
-            public int ResBaseHud => SpellFxTests.ResBaseHud;
-            public int MemberStatus(int member) => Status[member];
-            public void MarkPortraitDirty(int member) => log.Add($"t{ticks()} dirty {member}");
-            public void DrawPartyPanels(int flip) => log.Add($"t{ticks()} panels {flip}");
-            public void DrawRes(int spriteNo, int row, int col, int resId, int resGroup) => log.Add(Draw(ticks(), spriteNo, row, col, resId, resGroup));
-            public void CopyRegion(int x, int y, int w, int h) => log.Add(Copy(ticks(), x, y, w, h));
-            public void FlushSoundQueue() => log.Add($"t{ticks()} flush");
+            fx.Members = 0;
+            canvas = PlayScreen.Compose(l, 4, (group, entry) => sheet, g.Party, type => -1, StrahdsPossession.Profile.Text, g);
+            Assert.That(canvas.Ops.Count(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == 3 + 0x47), Is.Zero, "after the animation");
         }
     }
 }

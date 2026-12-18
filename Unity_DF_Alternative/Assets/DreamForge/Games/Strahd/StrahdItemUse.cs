@@ -14,11 +14,15 @@ namespace DreamForge.Games
         public const int MagnifyingGlass = 0x7A, LetterHalfA = 0xE6, LetterHalfB = 0xE7;
 
         /// <summary>Scroll item -> spell number (mage scrolls 0xa7 .. 0xc9 give spells below 0x50, priest scrolls from 0x50).</summary>
-        static readonly Dictionary<int, int> ScrollSpells = new Dictionary<int, int>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
+        [OriginalBug("DF-E23", "found in the fork's reading, not in revenloft-re's list: the priest's scroll of Hold Person (0xd3) cast the mage's spell (0x19), with the reader's mage level, " +
+                               "the mage's sound and name, where every other priest scroll casts its prayer",
+                     "it casts the priest's Hold Person (0x5c) with the reader's cleric level (Thomas, 18.12.2026: fix)", "src/game/items/use.c:818")]
+        public static readonly Dictionary<int, int> ScrollSpells = new Dictionary<int, int>
         {
             [0xa7] = 0, [0xa8] = 0x1, [0xa9] = 0x2, [0xaa] = 0x3, [0xab] = 0x4, [0xac] = 0x5, [0xad] = 0x6, [0xae] = 0xa, [0xaf] = 0xb,
             [0xb0] = 0xc, [0xb1] = 0xd, [0xb2] = 0xe, [0xb3] = 0xf, [0xb4] = 0x14, [0xb5] = 0x15, [0xb6] = 0x16, [0xb7] = 0x17, [0xb8] = 0x18,
-            [0xb9] = 0x19, [0xd3] = 0x19, [0xba] = 0x1a, [0xbb] = 0x1b, [0xbc] = 0x1c, [0xbd] = 0x1d, [0xbe] = 0x1e, [0xbf] = 0x1f, [0xc0] = 0x20,
+            [0xb9] = 0x19, [0xd3] = 0x5c, [0xba] = 0x1a, [0xbb] = 0x1b, [0xbc] = 0x1c, [0xbd] = 0x1d, [0xbe] = 0x1e, [0xbf] = 0x1f, [0xc0] = 0x20,
             [0xc1] = 0x21, [0xc2] = 0x28, [0xc3] = 0x29, [0xc4] = 0x32, [0xc5] = 0x33, [0xc6] = 0x34, [0xc7] = 0x35, [0xc8] = 0x36, [0xc9] = 0x37,
             [0xca] = 0x50, [0xcb] = 0x51, [0xcc] = 0x52, [0xcd] = 0x53, [0xce] = 0x54, [0xcf] = 0x55, [0xd0] = 0x56, [0xd1] = 0x5a, [0xd2] = 0x5b,
             [0xd4] = 0x5d, [0xd5] = 0x5e, [0xd6] = 0x5f, [0xd7] = 0x64, [0xd8] = 0x65, [0xd9] = 0x66, [0xda] = 0x67, [0xdb] = 0x68, [0xdc] = 0x6e,
@@ -50,9 +54,10 @@ namespace DreamForge.Games
         /// weapon (the rest of item_use_hand after the thrown items and weapons). <paramref name="handled"/> gets 1.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_use_hand")]
-        [NotOriginal(NotOriginalKind.Placeholder, "come with the spells, nothing happens and nothing is used up: casting from scrolls (spell_cast_from_scroll), " +
-                                                  "the wands and the staff (spell_pick_direction, spell_pick_monster, missile_launch, " +
-                                                  "item_staff_hold), the fan of rays (spell_ray_fan) and keoghtom's ointment (spell_apply_cure)")]
+        [OriginalBugKept("DF-E59", "found by the review of the fork's code, not in revenloft-re's list: the second letter half read with the magnifying glass in the other hand shows the " +
+                                   "same text as the glass used with that half in the other hand, but only the glass sets quest flag 0x4f, on which a later story event depends " +
+                                   "(Thomas, 18.12.2026: as the original, marked)", "src/game/items/use.c:945-956")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]
         [NotOriginal(NotOriginalKind.Placeholder, "the map after detect enemies (automap_screen) comes with the map screen; the sound queue's flush before the ending film is the presentation's")]
         [NotOriginal(NotOriginalKind.Addition, "the ending's last frame of the world before the film stands one frame of the main loop (StrahdMainLoop.FrameTicks), " +
                                                "so the presentation shows it; the original went on as fast as the machine drew")]
@@ -66,7 +71,7 @@ namespace DreamForge.Games
             if (id != -1 && g.ItemTypes?[id]?.Kind == ItemClass.Scroll)
             {
                 if (SpecialScrolls.TryGetValue(id, out int flag)) yield return Request.Call(StrahdStoryItems.SpecialScroll(g, flag, member, hand));
-                else if (ScrollSpells.ContainsKey(id)) { }   // spell_cast_from_scroll(ScrollSpells[id], member, hand)
+                else if (ScrollSpells.TryGetValue(id, out int spell)) yield return Request.Call(CastFromScroll(g, spell, member, hand));
                 yield break;
             }
             int speedCooldown = id != -1 ? (g.ItemTypes?[id]?.Speed ?? 0) * 9 : 0;
@@ -92,9 +97,41 @@ namespace DreamForge.Games
                     yield return Request.Call(CombatFlow.PartyAttack(g, member, hand, id, target, m => g.DrawList.PickTarget(g.Here.Monsters, m)));
                     break;
                 case 0x4c: case 0x14a: case 0x14b: case 0x14c: case 0x14d: case 0x4e: case 0x4d: case 0x14e: case 0x14f:
+                    // charged wand: its missile (item_wand_missile) in a direction the player picks
+                    if (ItemRules.ChargeLeft(g, id))
+                    {
+                        var direction = new Out<int>();
+                        yield return Request.Call(SpellTargets.PickDirection(g, 1, direction));
+                        yield return Request.Call(Missiles.Launch(g, StrahdItems.WandMissile(id), direction.Value, member, g.PartyY, g.PartyX));
+                        if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
+                    }
+                    HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
+                    break;
                 case 0x4f:
+                    // the staff: a figure the player picks is held (item_staff_hold)
+                    if (ItemRules.ChargeLeft(g, id))
+                    {
+                        var mon = new Out<int>();
+                        yield return Request.Call(SpellTargets.PickMonster(g, mon));
+                        if (mon.Value != -1)
+                        {
+                            StrahdItems.StaffHold(g, mon.Value);
+                            if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
+                        }
+                    }
+                    HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
+                    break;
                 case 0x73:
-                    break;                                               // the wands, the staff, the fan of rays
+                {
+                    // the fan of rays (spell_ray_fan, 3d6) in a direction the player picks; breaks invisibility
+                    var direction = new Out<int>();
+                    yield return Request.Call(SpellTargets.PickDirection(g, 1, direction));
+                    CombatRules.BreakInvisibility(g, member);
+                    yield return Request.Call(SpellEffects.RayFan(g, direction.Value - g.Facing, direction.Value - g.Facing, 0x14, Dice.Roll(g.Random, 3, 6, 0, 0),
+                                                                  0x2100, 0, 0xb, 0, g.PartyX, g.PartyY));
+                    HandUse.SetHandCooldown(g, member, hand, speedCooldown);
+                    break;
+                }
                 case 0x61: case 0x62: case 0x63: case 0x64:
                     g.PendingStoryEvent = 0x1a;
                     break;
@@ -192,8 +229,17 @@ namespace DreamForge.Games
                 case 0x3c:   // potion of extra healing
                     HandUse.PotionHeal(g, member, hand, Dice.Roll(g.Random, 3, 8, 3, 0));
                     break;
-                case 0x42:   // keoghtom's ointment
+                case 0x42:   // keoghtom's ointment: cures when it helps (ItemRules.OintmentHelps, B083)
+                {
+                    bool cured = ItemRules.OintmentHelps(g, member);
+                    if (cured)
+                    {
+                        HandUse.ClearHand(g, member, hand);
+                        SpellCures.ApplyCure(g, SpellCures.Potion, member, member);
+                    }
+                    g.PostMessage(string.Format(cured ? g.Items.Texts.FeelsBetter : g.Items.Texts.NoOintmentNeeded, c.Name));
                     break;
+                }
                 case 0x7c:
                     yield return Request.Call(StrahdStoryItems.GoldenDust(g, member, hand));
                     break;
@@ -206,6 +252,38 @@ namespace DreamForge.Games
                 case 0x65:
                     yield return Request.Call(StrahdStoryItems.DigWithPick(g));
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Casts the spell of the scroll in hand <paramref name="hand"/> of member <paramref name="member"/>: the scroll leaves
+        /// the hand, the spell is cast (<see cref="GameState.CastSpell"/>); cast prints "&lt;member&gt; CASTS &lt;spell&gt;", failed the
+        /// failed cast's line (the scroll stays used up), aborted the aborted cast's line and the scroll goes back into the hand.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "spell_cast_from_scroll")]
+        [OriginalBugKept("B085", "decision of the session (docs/architecture.md, Provenance): kept: a cast without a copy used (-2) is told like a cast; only Turn Undead returns it and no scroll casts it",
+                         "src/game/items/use.c:686-694")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the member's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state")]
+        internal static IEnumerable<Request> CastFromScroll(GameState g, int spell, int member, int hand)
+        {
+            var c = g.Party[member];
+            int slot = PartyInventory.SlotHand0 + hand;
+            int savedItem = c.Items[slot];
+            int savedIdentified = PartyInventory.SlotIdentified(g, member, slot);
+            c.Items[slot] = -1;
+            PartyInventory.SetSlotIdentified(g, member, slot, 0);
+            var result = new Out<int>();
+            yield return Request.Call(g.CastSpell(g, spell, member, result));
+            var t = g.Spells;
+            string name = SpellBooks.Name(g, spell);
+            if (result.Value == SpellCast.Cast) g.PostMessage(string.Format(t.Casts, c.Name) + name);
+            else if (result.Value == SpellCast.Failed) g.PostMessage(t.Fails);
+            else if (result.Value == SpellCast.CastNotUsed) g.PostMessage(string.Format(t.Casts, c.Name) + name);   // B085: as a cast
+            else
+            {
+                g.PostMessage(t.Aborted);
+                c.Items[slot] = savedItem;
+                PartyInventory.SetSlotIdentified(g, member, slot, savedIdentified);
             }
         }
 

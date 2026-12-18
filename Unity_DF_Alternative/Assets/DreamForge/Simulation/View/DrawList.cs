@@ -93,7 +93,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         [OriginalBug("B630", "the list's page is cleared over 200 of its 400 entries, so a missile keeps an older frame's click box", "the list is written whole and keeps no click boxes", "src/engine/view/sprites.c:371")]
         [OriginalBug("B091", "only 0x1130 bytes of the page are cleared", "the list is written whole", "src/engine/view/sprites.c:371")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the Detect Undead and Detect Enemies labels above figures are not listed; the walls are drawn by the presentation; " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the walls are drawn by the presentation, and so are the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) with the widened clip; " +
                                                   "the lights are listed, not added to the view columns (view_add_light_source); no click boxes (view_sprite_screen_box), Unity's hit stands in")]
         [NotOriginal(NotOriginalKind.Addition, "at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. " +
                                                "Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0")]
@@ -355,6 +355,37 @@ namespace DreamForge.Simulation
             for (int j = 0; j < Count; j++)
                 if (entries[j].Kind == kind && entries[j].Index == index) return j;
             return -1;
+        }
+
+        /// <summary>The row of the Detect label over a figure drawn at <paramref name="distance"/> (view_label_row).</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_label_row")]
+        public static int LabelRow(int distance)
+        {
+            int d = distance / 2;
+            int row = 0x84 - d / 2 + d / 8;
+            row += d / 2;
+            return row;
+        }
+
+        /// <summary>The label stands this many columns right of the figure's column (entry->col + 0x18).</summary>
+        public const int LabelColumnOffset = 0x18;
+        /// <summary>The type bit (the dword at +0x31, MTYPE_NO_LABEL) of a figure Detect Undead does not label.</summary>
+        public const int NoLabel = 0x01;
+
+        /// <summary>
+        /// Whether the Detect label (the game's <see cref="SpellTables.DetectLabelPicture"/>, at <see cref="LabelRow"/> and the
+        /// figure's column + <see cref="LabelColumnOffset"/>) stands over entry <paramref name="e"/>: while a member detects
+        /// undead or enemies, over a figure of a type below the game's <see cref="SpellTables.DetectLabelTypesBelow"/>; with
+        /// Detect Undead alone only over a type without <see cref="NoLabel"/>.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        public static bool Labelled(GameState g, in DrawEntry e)
+        {
+            if (g.DetectUndead == 0 && g.DetectEnemies == 0) return false;
+            if (e.Kind != SpriteKind.Monster || g.Here == null || e.Index < 0 || e.Index >= g.Here.Monsters.Count) return false;
+            var m = g.Here.Monsters[e.Index];
+            if (m.Type >= g.Spells.DetectLabelTypesBelow) return false;
+            return g.DetectEnemies != 0 || (g.TypeNumbered(m.Type).Immunity & NoLabel) == 0;
         }
 
         /// <summary>A figure of the list is near enough for a click to attack it (ATTACK_MIN_SCALE).</summary>

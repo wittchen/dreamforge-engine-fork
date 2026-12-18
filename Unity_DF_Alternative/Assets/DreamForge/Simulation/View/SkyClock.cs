@@ -48,6 +48,9 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
         [NotOriginal(NotOriginalKind.Addition, "without a current level, a view layout or the level's sky set (a game without one) only the hour is kept; the original always has them")]
         [NotOriginal(NotOriginalKind.Addition, "the shading table (shade_build_table) is not rebuilt here: the presentation builds it from the scene frame's light")]
+        [OriginalBugKept("DF-E56", "found by the review of the fork's code, not in revenloft-re's list: the night picture is written into the sky object only when it is chosen, once a night, " +
+                                   "so a level of another sky set entered later the same night keeps the sun standing at the night's place (Thomas, 18.12.2026: as the original, marked)",
+                         "src/engine/view/sky.c:256-263")]
         public static void HourlyUpdate(GameState g)
         {
             var c = g.Clock;
@@ -79,8 +82,22 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>The light the party brings: 8 while a living member has a light effect (0x2 or 0x400), else 0.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "light_party_boost: the members' spell effects are not ported, so the party brings no light")]
-        public static int PartyLight(GameState g) => 0;
+        [PortedFrom("revenloft-re", "src/engine/view/sky.c", "light_party_boost")]
+        [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) brings no light; the original always has its four records")]
+        public static int PartyLight(GameState g)
+        {
+            int boost = 0;
+            for (int i = 0; i < GameState.PartySize; i++)
+            {
+                var c = g.Party[i];
+                if (c == null || c.Status >= LivingBelow) continue;
+                if ((c.Effects & LightEffects) != 0) boost = PartyLightBoost;
+            }
+            return boost;
+        }
+
+        /// <summary>A member below this status is alive; the effects that light (the mage's and the priest's Light); the light they bring.</summary>
+        const int LivingBelow = 0x4000, LightEffects = 0x402, PartyLightBoost = 8;
 
         static int At(int[] table, int i) => i >= 0 && i < table.Length ? table[i] : 0;
     }

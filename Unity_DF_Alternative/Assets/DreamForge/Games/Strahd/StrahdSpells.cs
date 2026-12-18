@@ -161,8 +161,155 @@ namespace DreamForge.Games
 
         // ==== Stage "spells and rest", area 2: casting (begin) ====
 
+        /// <summary>The spell effect animations (cast_data.c g_spell_fx_anims): HUD picture, row, column from the member's column, frames.</summary>
+        [PortedFrom("revenloft-re", "src/game/spells/cast_data.c", "g_spell_fx_anims")]
+        static readonly SpellFxAnim[] FxAnims =
+        {
+            Anim(0x42, 0x138, 4, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 1, 5),
+            Anim(0x43, 0x138, 4, 0, 1, 2, 3, 2, 4, 2, 3, 2, 4, 2, 3, 2, 4, 2, 1, 0),
+            Anim(0x44, 0x138, 4, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
+            Anim(0x45, 0x138, 4, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
+            Anim(0x46, 0x138, 4, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
+            Anim(0x47, 0x114, 4, 0, 1, 2, 3, 4, 5, 6, 7),
+        };
+
+        static SpellFxAnim Anim(int image, int row, int col, params byte[] frames) => new SpellFxAnim(image, row, col, frames.Length, frames);
+
+        /// <summary>Turn Undead's table by 12 - hit dice + level (cast_data.c g_turn_undead_table).</summary>
+        [PortedFrom("revenloft-re", "src/game/spells/cast_data.c", "g_turn_undead_table")]
+        static readonly sbyte[] TurnUndeadTable =
+        {
+            0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15, 0x14, 0x13, 0x10, 0xd, 10, 7, 4, 0,
+            0, -1, -1, -2, -2, -2, -2, -2,
+        };
+
+        const int Mage = ItemRules.ClassMage, Cleric = ItemRules.ClassCleric;
+        const int Hour = ClockState.TicksPerHour, TenHours = CombatRules.TicksPerTenHours;
+
+        static SpellCastForm OnMember(int mask, int effect, int anim, SpellAmount duration, int sound, int unit, int firstSound = -1) =>
+            new SpellCastForm { Form = SpellForm.OnMember, EffectMask = mask, EffectIndex = effect, Anim = anim, Duration = duration, Sound = sound, TickUnit = unit, FirstSound = firstSound };
+
+        static SpellCastForm Cure(int spell, int anim, int sound) =>
+            new SpellCastForm { Form = SpellForm.OnMember, EffectMask = -1, EffectIndex = spell, Anim = anim, Duration = SpellAmount.Fixed(-1), Sound = sound, Cure = true };
+
+        static SpellCastForm Conjure(int item, int sound, int bit = -1, int slot = -1, SpellAmount? duration = null, int unit = -1) =>
+            new SpellCastForm { Form = SpellForm.Conjure, Item = item, Sound = sound, ItemEffectBit = bit, ItemTimerSlot = slot, Duration = duration ?? SpellAmount.Fixed(-1), TickUnit = unit };
+
+        static SpellCastForm Hold(int sound, int immunity, SpellAmount duration) =>
+            new SpellCastForm { Form = SpellForm.Hold, Sound = sound, MonsterImmunity = immunity, MonsterFlag = PlacedObject.GlowBit, Duration = duration, TickUnit = Hour };
+
+        static SpellCastForm Self(int mask, int effect, SpellAmount duration, int unit, int sound, SpellCounter counter = SpellCounter.None, bool light = false) =>
+            new SpellCastForm { Form = SpellForm.SelfEffect, EffectMask = mask, EffectIndex = effect, Duration = duration, TickUnit = unit, Sound = sound, Counter = counter,
+                                CountOnce = counter != SpellCounter.None, Light = light };
+
+        static SpellCastForm Of(SpellForm form, int sound = -1, int anim = -1) => new SpellCastForm { Form = form, Sound = sound, Anim = anim };
+
+        static SpellCastForm Missile(int type) => new SpellCastForm { Form = SpellForm.Missile, MissileType = type };
+
+        /// <summary>
+        /// spell_cast's branches (cast.c:966-1269) by spell number: the form and what the branch passes. The counters of
+        /// Detect Undead, See Illusions and Detect Magic rise once per effect (the first by DF-E55).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_cast")]
+        static System.Collections.Generic.Dictionary<int, SpellCastForm> Branches() => new System.Collections.Generic.Dictionary<int, SpellCastForm>
+        {
+            [1] = new SpellCastForm { Form = SpellForm.RayFan, AngleFirst = -0x3c, AngleLast = 0x3c, RayRange = 7, Damage = SpellAmount.Level(Mage, mul: 2).PlusDice(1, 3),
+                                      ImmunityMask = 0x2100, MarkCells = 1, RayKind = 8, Sound = 7 },
+            [10] = new SpellCastForm { Form = SpellForm.RayAhead, RayRange = 0x14, Damage = SpellAmount.Dice(3, 6), ImmunityMask = 0x2100, MarkCells = 0, RayKind = 8, Sound = 0 },
+            [0x7a] = new SpellCastForm { Form = SpellForm.FlameStrike, Sound = 0x20, Sound2 = 0x21 },
+            [0x35] = new SpellCastForm { Form = SpellForm.RayAhead, RayRange = 0x14, Damage = SpellAmount.Dice(3, 6), ImmunityMask = 0x900, MarkCells = 0, RayKind = 9, Sound = 0x3d },
+            [0x1f] = new SpellCastForm { Form = SpellForm.RaysAroundMonster, AngleFirst = -0xb4, AngleLast = 0xb4, RayRange = 7, Damage = SpellAmount.Dice(3, 0xa),
+                                         ImmunityMask = 0x900, MarkCells = 1, RayKind = 9, Sound = 0x2c },
+            [0] = OnMember(0x1, 0, 0, SpellAmount.Fixed(0), 3, Hour),
+            [4] = Self(0x2, 1, SpellAmount.Level(Mage), TenHours, 0x34, light: true),
+            [0x55] = Self(0x400, 10, SpellAmount.Level(Cleric, add: 10), TenHours, 0x35, light: true),
+            [3] = Self(0x40000, 18, SpellAmount.Fixed(1), Hour, 0x14, SpellCounter.DetectUndead),
+            [0x70] = Self(0x8000, 0, SpellAmount.Fixed(0), 0, 0x22),
+            [6] = OnMember(0x4, 2, 0, SpellAmount.Level(Mage, mul: 5), 0x42, Hour),
+            [0xb] = OnMember(0x8, 3, 1, SpellAmount.Level(Mage, add: 3), 6, Hour),
+            [0x17] = OnMember(0x10, 4, 1, SpellAmount.Level(Mage, add: 3), 0x25, Hour),
+            [0x37] = OnMember(0x80, 7, 0, SpellAmount.Level(Mage, mul: 10), 0x18, TenHours),
+            [0x20] = OnMember(0x40, 6, 0, SpellAmount.Fixed(0), 0x45, Hour),
+            [0x50] = OnMember(0x100, 8, 2, SpellAmount.Fixed(6), 5, Hour),
+            [0x54] = OnMember(0x200, 9, 1, SpellAmount.Fixed(6), 0x30, Hour),
+            [0x1b] = Of(SpellForm.Invisibility, 0x30, 2),
+            [0x5d] = OnMember(0x10000, 0x10, 4, SpellAmount.Level(Cleric), 0x44, Hour),
+            [0x5a] = OnMember(0x800, 0xb, 3, SpellAmount.Level(Cleric, add: 1), 2, Hour),
+            [0xc] = Of(SpellForm.Identify, 0x2d, 5),
+            [0x51] = Cure(0x51, 3, 0x10),
+            [0x6e] = Cure(0x6e, 3, 0x11),
+            [0x78] = Cure(0x78, 3, 0xe),
+            [0x64] = Cure(0x64, 4, 0xf),
+            [0x71] = Cure(0x71, 4, 0x3c),
+            [0x68] = Cure(0x68, 4, 0x41),
+            [0x82] = Cure(0x82, 3, 0x26),
+            [2] = Conjure(0x7e, 0xa, 1, 0, SpellAmount.Level(Mage, add: 3), Hour),
+            [0x1d] = Conjure(0x7f, 0x47, 2, 1, SpellAmount.Fixed(1), TenHours),
+            [0x32] = Conjure(0x80, 0xb, 4, 2, SpellAmount.Level(Mage), Hour),
+            [0x52] = Conjure(0x81, -1),
+            [0x6f] = Conjure(0x82, 8),
+            [0x79] = Conjure(0x83, 8),
+            [0x83] = Conjure(0x84, 0x23),
+            [0x5b] = Conjure(0x85, 0x1f, 0x80, 7, SpellAmount.Level(Cleric, add: 4, div: 2), Hour),
+            [0x34] = Conjure(0x86, 0x33, 0x100, 8, SpellAmount.Level(Mage), Hour),
+            [0x18] = new SpellCastForm { Form = SpellForm.Slow, Sound = 0x43, MonsterImmunity = 0x100, MonsterFlag = PlacedObject.SlowBit },   // the type's immunity & 1
+            [0x1a] = Hold(0x2a, 0x102, SpellAmount.Level(Mage).PlusDice(1, 4)),
+            [0x19] = Hold(0x27, 0x108, SpellAmount.Level(Mage, mul: 2)),
+            [0x5c] = Hold(0x28, 0x108, SpellAmount.Level(Cleric, mul: 2)),
+            [0x29] = Hold(0x29, 0x110, SpellAmount.Level(Mage)),
+            [0x67] = Of(SpellForm.PartyBuff, 0x3e, 2),
+            [0x1c] = Missile(1),
+            [0x15] = Missile(0),
+            [0xf] = Missile(2),
+            [0x28] = Missile(3),
+            [0x16] = Missile(4),
+            [0x56] = Conjure(0xa5, 0x38),
+            [5] = Missile(6),
+            [0x66] = OnMember(0x4000, 0xe, 2, SpellAmount.Fixed(0), 0x42, 0, firstSound: 0x3b),
+            [0x7b] = new SpellCastForm { Form = SpellForm.OnMember, FirstSound = 0x3f, EffectMask = 0x7b, EffectIndex = 0x7b, Anim = 1, Duration = SpellAmount.Fixed(0), Sound = 0x42, Cure = true },
+            [0xe] = Of(SpellForm.WizardLock, 0x49),
+            [0xd] = Of(SpellForm.Knock, 0x32),
+            [0x14] = Of(SpellForm.DispelMagic, 0x16),
+            [0x65] = Of(SpellForm.DispelMagic, 0x17),
+            [0x57] = Cure(0x57, 3, 0x10),
+            [0x36] = Self(0x20000, 17, SpellAmount.Level(Cleric), Hour, 0x46, SpellCounter.SeeIllusions),
+            [0x21] = Of(SpellForm.WizardEye, 0x48),
+            [0x33] = new SpellCastForm { Form = SpellForm.DeathSpell, Damage = SpellAmount.Dice(4, 20), Sound = 0x12 },
+            [0x1e] = new SpellCastForm { Form = SpellForm.Remark, Sound = 0x15, Line = 0x31d },
+            [0x53] = Self(0x100000, 20, SpellAmount.Fixed(1), TenHours, 0x13, SpellCounter.DetectMagic),
+            [0x58] = Of(SpellForm.TurnUndead),
+            [0x5e] = new SpellCastForm { Form = SpellForm.Strength, EffectMask = 0x1000, Sound = 0x1a, Anim = 2 },
+            [0x5f] = new SpellCastForm { Form = SpellForm.Dexterity, EffectMask = 0x2000, Sound = 0x19, Anim = 2 },
+        };
+
         static void Area2(SpellTables t)
         {
+            t.Branches = Branches();
+            t.SlowPoison = 0x5d;                                            // SPELL_SLOW_POISON
+            t.SlowPoisonEffect = 0x10;                                      // the effect number its cast passes (cast.c:1043, B045)
+            t.ExplosionMissile = 10;                                        // strike.c: Flame Strike's record
+            t.SingleTargetRay = 0xb;                                        // strike.c: the ray kind of one figure type ...
+            t.SingleTargetType = 8;                                         // ... that type, spared by Death Spell too
+            t.SingleTargetMaxHp = 10;
+            t.SingleTargetLoss = 2;
+            t.CastWhere = "where do you wish to cast the spell?";          // cast_data.c
+            t.NoCreatures = "no visible creatures upon which to cast this spell.";
+            t.PickCreature = "upon which creature is the spell to be cast? (esc aborts)";
+            t.PickMember = "cast spell on which character?";
+            t.FxAnims = FxAnims;
+            t.FxDrawnTwice = 5;                                             // spell_play_fx: anim_index == 5
+            t.FxSecondColumn = 0x21;
+            t.TurnUndeadTable = TurnUndeadTable;
+            t.RayWorldSoundKinds = new[] { 8, 0 };                          // spell_ray_fan: kind == 8 || kind == 0
+            t.RayWorldSound = 0x19;
+            t.KnockRemark = 0x320;
+            t.RemarkingMember = StrahdParty.RandomAbleMember;
+            t.DetectLabelPicture = 0x48;                                    // sprites.c: res_base_hud + 0x48
+            t.DetectLabelTypesBelow = 0x22;                                 // MON_TYPE_HOSTILE_BELOW
+            t.SpellItemFirst = 0x7e;                                        // ITEM_SPELL_FIRST, _LAST (spells.h)
+            t.SpellItemLast = 0x86;
+            t.BothHandsSpellItem = 0x80;
+            t.AmmunitionSpellItem = 0xa5;
         }
 
         // ==== Stage "spells and rest", area 2: casting (end) ====

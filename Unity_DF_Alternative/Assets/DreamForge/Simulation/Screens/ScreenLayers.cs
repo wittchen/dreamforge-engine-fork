@@ -8,6 +8,18 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
+    /// <summary>
+    /// The frame of a spell effect animation standing over the portraits (spell_play_fx): over each member of
+    /// <see cref="Members"/> (a bit per member, 0 when none plays) picture <see cref="Picture"/> (counted from the play
+    /// screen's pictures) in frame <see cref="Frame"/> at row <see cref="Row"/>, column <see cref="Column"/> from the
+    /// member's column, and a second copy at <see cref="SecondColumn"/> unless it is <see cref="None"/>.
+    /// </summary>
+    public sealed class PortraitFx
+    {
+        public const int None = -1;
+        public int Members, Picture = None, Frame, Row, Column, SecondColumn = None;
+    }
+
     public sealed class ScreenLayers
     {
         public const int Width = 320, Height = 400;
@@ -81,6 +93,9 @@ namespace DreamForge.Simulation
             Wipes++;
             Version++;
         }
+
+        /// <summary>The spell effect animation's picture over the portraits while it plays (spell_play_fx), drawn by <see cref="PlayScreen.Compose"/>.</summary>
+        public readonly PortraitFx Fx = new PortraitFx();
 
         /// <summary>The message line (hud_msg_draw); stays until it is restored.</summary>
         public readonly IndexedCanvas Message = new IndexedCanvas(Width, Height);
