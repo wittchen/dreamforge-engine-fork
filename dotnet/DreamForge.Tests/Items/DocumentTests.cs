@@ -152,8 +152,12 @@ namespace DreamForge.Tests.Items
         {
             var g = WithArt(TestWorld.New());
             g.UiScreen = 7;
+            g.FixtureFrames = new int[3];
+            g.FixtureFrames[2] = 7;
+            var f = TestWorld.Fixture(TestWorld.Fx(2, 0x8000), TestWorld.Fx(2, 0x8000), 2, 0);
+            g.Here.Fixtures.Add(f);
             TestWorld.RunClicking(g, DocumentPage.ReadWithGlass(g, 4, 3, 0x40, 0x1e, 0xf));
-            Assert.That((g.Screen.PageOpen, g.UiScreen), Is.EqualTo((false, WorldClicks.ScreenView)), "the play screen again (view_redraw_screen)");
+            Assert.That((g.Screen.PageOpen, g.UiScreen, f.Frame), Is.EqualTo((false, WorldClicks.ScreenView, 1)), "the play screen again with a world step (view_redraw_screen)");
         }
 
         [Test]

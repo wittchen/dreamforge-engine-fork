@@ -101,9 +101,18 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Checked:** the rules against revenloft-re in `dotnet/DreamForge.Tests`; in play the assassin's fight and its pace; in pictures from Unity Strahd, his fireball and burning oil; by a scripted click test the pieces, the closing scene, level 0x17 and the defeat.
     - **Not yet:** wands and the other items that cast (spells); sounds.
 
+40. S's dialogue and story, on the simulation (stage 4 of the Strahd order; see architecture.md, "Simulation", conversations; formats/scripts.md):
+    - **Conversations:** a click on a talking figure opens the conversation on the whole screen: its pictures and animation, its lines, up to four answers (the one under the pointer highlighted), the party below; a right click leaves the answers. The 38 scripts run by the original's interpreter, their flags, items given and taken, figures that leave the level.
+    - **Companions** join in a free slot or, with the party full, in place of the member the player picks, who says farewell and leaves with the items handed on; the ten companions' templates come from the save and take a leaving companion back. With nobody to pick, the companion does not join (owner, 17.12.2026).
+    - **Story conversations** run where the story starts them (the possession, Strahd's return, the tome of evil, the scrolls, the golden dust, the figure risen after a fight), with their consequences: a wall opened, level 6, the story events, the dissolving fixture.
+    - **The play screen redrawn** with a world step at the end of a conversation (the world still stopped), after a film, on a palette change when entering a level, on leaving the inventory and the magnifying glass (owner, 17.12.2026).
+    - **Own choices** (owner, 17.12.2026): films stay placards with their effect, also from a conversation; no sound, voices and music are events only; the talking animation keeps the original's pace.
+    - **Checked:** the interpreter's rules against revenloft-re's templates (every rule opcode, 3000 seeded cases), all 38 scripts read whole, a conversation by a click from start to end on the quick start's data, joins, a story exit and the redraw in `dotnet/DreamForge.Tests`.
+    - **Not yet:** saving companions and conversations; spell books of joining companions (spells); sound.
+
 ## Next
 
-- **Strahd, stage order** (decided 10.12.2026, after the inventory of what a playthrough needs): 1 the world runs on the simulation (done), 2 items and inventory (done, item 38), 3 combat (done, item 39), then dialogue and story, spells and rest; save games once everything they store is built; title, menus and character creation late; automap; sound last, sound effects before music. One pull request `fundament` → `main` per stage. Spells and rest and the automap are planned, not yet confirmed by the owner.
+- **Strahd, stage order** (decided 10.12.2026, after the inventory of what a playthrough needs): 1 the world runs on the simulation (done), 2 items and inventory (done, item 38), 3 combat (done, item 39), 4 dialogue and story (item 40), then spells and rest; save games once everything they store is built; title, menus and character creation late; automap; sound last, sound effects before music. One pull request `fundament` → `main` per stage. Spells and rest and the automap are planned, not yet confirmed by the owner.
 - **Kind 0 records ("decals").** 173 in M, all face 0, position 0, flags 0x10, with the high byte of 0x08 on a wall texture. Not wall pictures; meaning unknown.
 - **Overlay half.** Which half of the face an even overlay position is on is not settled (`WallOverlays.EvenPositionHalf`); check level 1's pictures in the game.
 - **Sky (M).** Levels with ceiling tile −1 show the background colour and no ceiling; sky art is not drawn yet (S's is, roadmap item 35).
