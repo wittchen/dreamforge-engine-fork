@@ -79,17 +79,17 @@ namespace DreamForge.World
 
         /// <summary>
         /// Starts the game anew: the state from the game's files, then <paramref name="save"/> or, for a developer's start
-        /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/>. False when the files
+        /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>. False when the files
         /// can't be read (the old state stays).
         /// </summary>
-        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell)
+        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0)
         {
             GameState next;
             SequenceRunner nextRunner;
             try
             {
                 next = GameWorld.Create(profile, levels, read);
-                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell), next);
+                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
             catch (Exception ex)
@@ -110,9 +110,9 @@ namespace DreamForge.World
         }
 
         // The game taken over from the save or the developer's start (entering the level may say something), then its main loop.
-        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell)
+        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing)
         {
-            yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y));
+            yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y, facing));
             yield return Request.Call(profile.World.Loop(g));
         }
 

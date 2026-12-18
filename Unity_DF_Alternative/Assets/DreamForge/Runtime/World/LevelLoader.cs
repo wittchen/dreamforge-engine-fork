@@ -368,6 +368,8 @@ namespace DreamForge.World
         [SerializeField] bool spritesBlock = true;
         [Tooltip("Cell to start in; (-1, -1) = the open cell nearest the middle with the most open neighbours.")]
         [SerializeField] Vector2Int spawnCell = new Vector2Int(-1, -1);
+        [Tooltip("The game's facing for a start in that cell on the simulation, in degrees (0 to 359; -facing on the command line).")]
+        [SerializeField, Range(0, 359)] int spawnFacing;
 
         // Parsed at run time from the user's game data; never serialized.
         [NonSerialized] LevelsFile levelsFile;
@@ -507,8 +509,11 @@ namespace DreamForge.World
                 {
                     levelNumber = startLevel;                       // -level and -cell: the developer's start, in a player build too
                     spawnCell = new Vector2Int(startX, startY);
+                    var args = Environment.GetCommandLineArgs();
+                    if (GameProfile.FacingFromArguments(args, out int startFacing, out string facingError)) spawnFacing = startFacing;
+                    else if (facingError != null) Debug.LogWarning($"[SIM] {facingError}; facing {spawnFacing}");
                     atSave = false;
-                    Debug.Log($"[SIM] start given on the command line: level {startLevel}, cell ({startX}, {startY})");
+                    Debug.Log($"[SIM] start given on the command line: level {startLevel}, cell ({startX}, {startY}), facing {spawnFacing}");
                 }
                 else if (startError != null) Debug.LogWarning($"[SIM] {startError}; starting as the scene says");
                 save ??= StartSave(party);
@@ -555,7 +560,7 @@ namespace DreamForge.World
                 return System.IO.File.ReadAllBytes(path);
             }
             shownLevelState = null;
-            return host.Begin(Profile, levelsFile, Read, save, level, cell);
+            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing);
         }
 
         LevelState shownLevelState;
