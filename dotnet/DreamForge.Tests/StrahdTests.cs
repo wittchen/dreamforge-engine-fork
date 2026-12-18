@@ -93,7 +93,7 @@ namespace DreamForge.Tests
             {
                 try
                 {
-                    var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+                    var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
                     if (!r.Ok) throw new InvalidDataException(r.Message);
                     if (!ColumnShape.IsStub(data)) ColumnShape.Decode(data);
                     shapes++;

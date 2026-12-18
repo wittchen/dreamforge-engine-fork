@@ -116,6 +116,7 @@ namespace DreamForge.Formats
             if (t.TileCount <= 0 || d.Length < at + 4) return;
             t.PoolSize = S32(d, at);
             at += 4;
+            if (t.TileCount > (d.Length - at) / 2) return;   // each tile needs its u16 size: a damaged count, as a file cut short
             var rows = new ushort[t.TileCount + 1][];
             for (int k = 1; k <= t.TileCount; k++)
             {

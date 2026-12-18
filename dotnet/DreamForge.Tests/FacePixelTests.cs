@@ -141,7 +141,7 @@ namespace DreamForge.Tests
         {
             var e = res.Entries[entry];
             if (!Layout.IsShape(e)) return WallTexture.Decode(res, e, Layout).Image.ToRgba(pal);
-            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new InvalidDataException($"entry {entry}: {r.Message}");
             var o = new byte[64 * RowTexels * 4];
             if (ColumnShape.IsStub(data)) return o;
