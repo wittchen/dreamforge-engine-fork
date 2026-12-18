@@ -50,6 +50,8 @@ namespace DreamForge.Games
         public ItemTables Items;
         /// <summary>The inventory screen's layout; null: none.</summary>
         public InventoryLayout Inventory;
+        /// <summary>The conversation screen's layout; null: none.</summary>
+        public DialogueLayout Dialogue;
     }
 
     public static class GameWorld
@@ -70,6 +72,7 @@ namespace DreamForge.Games
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.SetItemTables(w.Items);
             g.InventoryLayout = w.Inventory;
+            g.DialogueLayout = w.Dialogue;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,

@@ -40,6 +40,8 @@ namespace DreamForge.Simulation
         public ItemTables Items = new ItemTables();
         /// <summary>The inventory screen's layout of the game (pictures, boxes); null without one.</summary>
         public InventoryLayout InventoryLayout;
+        /// <summary>The conversation screen's layout; null: none.</summary>
+        public DialogueLayout DialogueLayout;
         /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();
         /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>

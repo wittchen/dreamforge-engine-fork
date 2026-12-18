@@ -19,7 +19,11 @@ namespace DreamForge.Simulation
         /// <summary>The page shown (vid->show_page).</summary>
         public int ShowPage = 1;
 
-        public ScreenPages(ScreenLayers layers) { this.layers = layers; }
+        public ScreenPages(ScreenLayers layers)
+        {
+            this.layers = layers;
+            Page[0].PruneCovered = Page[1].PruneCovered = true;     // drawn on for as long as a conversation lasts
+        }
 
         /// <summary>The page the screens draw on.</summary>
         public IndexedCanvas Draw => Page[DrawPage];

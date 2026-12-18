@@ -83,6 +83,19 @@ namespace DreamForge.Simulation
         /// </summary>
         public int Resets;
 
+        /// <summary>
+        /// Takes the calls out of <see cref="Ops"/> that a later rectangle or a picture without see-through pixels covers
+        /// wholly (they no longer show), so a canvas drawn on again and again keeps few calls. Off by default.
+        /// </summary>
+        public bool PruneCovered;
+
+        // A new call covers the box: the earlier calls wholly inside it are taken out.
+        void Covered(ScreenBox box)
+        {
+            if (!PruneCovered || box.W <= 0 || box.H <= 0) return;
+            if (Ops.RemoveAll(o => o.What != Op.Kind.Fill && Inside(Bounds(o), box)) > 0) Resets++;
+        }
+
         public void Fill(short v)
         {
             Resets++;
@@ -93,6 +106,7 @@ namespace DreamForge.Simulation
 
         public void Rect(int x, int y, int w, int h, byte colour)
         {
+            Covered(Intersect(new ScreenBox(x, y, w, h), new ScreenBox(0, 0, Width, Height)));
             Ops.Add(new Op { What = Op.Kind.Rect, X = x, Y = y, W = w, H = h, Colour = colour });
             for (int yy = Math.Max(0, y); yy < Math.Min(Height, y + h); yy++)
                 for (int xx = Math.Max(0, x); xx < Math.Min(Width, x + w); xx++) Px[yy * Width + xx] = colour;
@@ -101,6 +115,7 @@ namespace DreamForge.Simulation
         /// <summary>Makes the rectangle see-through again (<see cref="Clear"/>).</summary>
         public void Erase(int x, int y, int w, int h)
         {
+            Covered(Intersect(new ScreenBox(x, y, w, h), new ScreenBox(0, 0, Width, Height)));
             Ops.Add(new Op { What = Op.Kind.Rect, X = x, Y = y, W = w, H = h, Colour = Clear });
             for (int yy = Math.Max(0, y); yy < Math.Min(Height, y + h); yy++)
                 for (int xx = Math.Max(0, x); xx < Math.Min(Width, x + w); xx++) Px[yy * Width + xx] = Clear;
@@ -116,8 +131,8 @@ namespace DreamForge.Simulation
                          ScreenBox clip = default)
         {
             if (p.IsEmpty) return;
-            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Mirror = mirror, Rows = rows, Recolour = recolour, Remap = remap, Clip = clip });
-            bool clipped = clip.W != 0 || clip.H != 0;
+            var op = new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Mirror = mirror, Rows = rows, Recolour = recolour, Remap = remap, Clip = clip };
+            bool clipped = clip.W != 0 || clip.H != 0, opaque = true;
             int h = Math.Min(p.Height, rows);
             for (int py = 0; py < h; py++)
             {
@@ -128,10 +143,12 @@ namespace DreamForge.Simulation
                     int sx = x + (mirror ? p.Width - 1 - px : px);
                     if (sx < 0 || sx >= Width || clipped && !clip.Contains(sx, sy)) continue;
                     byte k = p.Pixels[p.Start + py * p.Width + px];
-                    if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
+                    if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) { opaque = false; continue; }
                     Px[sy * Width + sx] = recolour ?? (remap != null ? remap[k] : k);
                 }
             }
+            if (opaque) Covered(Bounds(op));
+            Ops.Add(op);
         }
 
         /// <summary>
