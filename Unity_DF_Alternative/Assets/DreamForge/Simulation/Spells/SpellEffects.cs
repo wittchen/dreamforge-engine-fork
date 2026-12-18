@@ -374,7 +374,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Turn Undead cast by <paramref name="caster"/> (a paladin as a cleric two levels lower): nothing with the caster's
         /// Invisibility to Undead. 1d20 is the roll, 2d6 the figures it may affect. Each undead figure in a cell in view and
-        /// less than ten cells away on both axes is looked up in the game's table by hit dice and level: a negative entry
+        /// less than ten cells away on both axes and not absent is looked up in the game's table by hit dice and level: a negative entry
         /// destroys it (-2 lets 2d4 more of its hit dice be affected beyond the 2d6), else it flees when the entry is not
         /// above the roll (a type with bit 4 lowers the roll by 4 for the rest of the cast). Each figure affected uses one of
         /// the 2d6, or when they are used up one of its hit dice's 2d4.
@@ -388,9 +388,9 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E37", "found in the fork's port, not in revenloft-re's list: a type of 0 hit dice read the counter before the five, and a -2 entry for 6 hit dice or more wrote " +
                                "behind them, over the cast's other locals",
                      "such hit dice have no counter; their 2d4 is still rolled, so the random numbers stay the original's (forced: C# cannot read or write behind the array)", "src/game/spells/cast.c:922, :926")]
-        [OriginalBugKept("DF-E36", "found in the fork's port, not in revenloft-re's list: the loop takes absent figures too (dead, or away at this hour), so an undead figure that died " +
-                                   "in a cell in view is destroyed again, with its death scripts and experience; built as the original until Thomas decides",
-                         "src/game/spells/cast.c:916-919")]
+        [OriginalBug("DF-E36", "found in the fork's port, not in revenloft-re's list: the loop took absent figures too (dead, or away at this hour), so an undead figure that died " +
+                               "in a cell in view was destroyed again, with its death scripts and experience",
+                     "Thomas, 18.12.2026: fixed - absent figures (dead ones are absent or back elsewhere alive) are passed over", "src/game/spells/cast.c:916-919")]
         [NotOriginal(NotOriginalKind.Addition, "a figure whose cell lies outside the map is not in view; a game without the table turns nothing")]
         public static IEnumerable<Request> TurnUndead(GameState g, int caster, bool isPaladin)
         {
@@ -408,6 +408,7 @@ namespace DreamForge.Simulation
             {
                 var m = monsters[mon];
                 var type = g.TypeOf(mon);
+                if (m.Absent) continue;                                                                 // DF-E36
                 if (m.Cell < 0 || m.Cell >= cells.Length || !cells[m.Cell].InView) continue;
                 if (!type.IsUndead) continue;
                 int dx = g.PartyX - m.Col, dy = g.PartyY - m.Row;

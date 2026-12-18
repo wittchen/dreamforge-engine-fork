@@ -213,6 +213,22 @@ namespace DreamForge.Tests.Spells
         }
 
         /// <summary>
+        /// DF-E36 (Thomas, 18.12.2026: fixed): an undead figure in view that is absent (dead, not back) is passed over: it
+        /// stays as it was and the party gains no experience; the original destroyed it again, with its experience.
+        /// </summary>
+        [Test]
+        public void DfE36AnAbsentFigureIsNotTurnedAgain()
+        {
+            var g = Cleric(UndeadWorld(new[] { 1 }, new[] { 1 }), 0, 9);
+            g.MonsterTypes[0].Xp = 100;
+            var m = g.Here.Monsters[0];
+            m.Absent = true;
+            uint xp = g.Party[0].Experience[0];
+            Run(SpellEffects.TurnUndead(g, 0, false));
+            Assert.That((m.Hp, g.Party[0].Experience[0]), Is.EqualTo((10, xp)), "DF-E36: not destroyed again, no experience");
+        }
+
+        /// <summary>
         /// B052 (c): the table's index is bounded: 20 hit dice against level 1 reads entry 0 (never turned), 1 hit die against
         /// level 18 (index 29) the last entry (destroyed). The original read before and behind the table.
         /// </summary>
