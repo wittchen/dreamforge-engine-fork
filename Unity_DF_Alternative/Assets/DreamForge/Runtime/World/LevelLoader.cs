@@ -282,6 +282,7 @@ namespace DreamForge.World
         [SerializeField] bool textured = true;
         [Tooltip("Base material; its shader must be DreamForge/LevelUnlit (texture x vertex colour).")]
         [SerializeField] Material material;
+        Material ownMaterial;   // made in Awake when the inspector sets none: destroyed with the loader (DontSave)
         [SerializeField] bool tintVanishingWalls = true;
 
         [Header("Camera (live)")]
@@ -488,6 +489,7 @@ namespace DreamForge.World
                 var shader = Shader.Find("DreamForge/LevelUnlit");
                 if (shader == null) { Fail("No material set and shader DreamForge/LevelUnlit not found."); return; }
                 material = new Material(shader) { hideFlags = HideFlags.DontSave };
+                ownMaterial = material;
             }
 
             screenLog = GetComponent<OnScreenLog>();
@@ -1151,6 +1153,8 @@ namespace DreamForge.World
             if (spriteQuad != null) Destroy(spriteQuad);
             backdrop?.Destroy();
             wallShade?.Destroy();
+            hdArt?.Dispose();
+            if (ownMaterial != null) Destroy(ownMaterial);
         }
 
         // ---- geometry ----
