@@ -185,6 +185,31 @@ namespace DreamForge.Tests.World
             Assert.That((m.Row, m.Col, m.Frame), Is.EqualTo((0x003013BB, 0x00474A85, 3)), "inside the cycle it only counts the frame");
         }
 
+        /// <summary>DF-E53: the wanderer's jump and a figure's step aside when it snaps to the grid carry its cell along.</summary>
+        [Test]
+        public void AJumpAndAStepAsideAtTheSnapCarryTheFiguresCell()
+        {
+            var g = World();
+            g.Here.Monsters.AddRange(Enumerable.Range(0, 6).Select(_ => TestWorld.Figure(0, 0, 8, absent: true)));
+            var m = new PlacedObject { Row = 0x11111111, Col = 0x22222222, Cell = 7, Type = 8, StateBits = 5 << 6 | 0xC000 | 1 };
+            g.Random.Seed(120);
+            Monsters.WanderNextTarget(g, m, 5);
+            Assert.That(m.Cell, Is.EqualTo(0x37 * g.Here.Data.Width + 0x49), "the jump's cell (row 0x37, column 0x49)");
+
+            g = World(16, 16);
+            g.StepMovement = true;
+            g.PartyY = TestWorld.Fx(14, 0x8000);
+            g.PartyX = TestWorld.Fx(14, 0x8000);
+            var walled = new PlacedObject { Row = TestWorld.Fx(8, 0x4000), Col = TestWorld.Fx(8, 0x4000), Cell = 8 * 16 + 8, Type = 1, Face = 1 };
+            g.Here.Monsters.Add(walled);
+            Wall(g, 8, 8);
+            g.Random.Seed(3);
+            Monsters.SnapToGrid(g);
+            int row = walled.Row >> 16, col = walled.Col >> 16;
+            Assert.That(Math.Abs(row - 8) <= 1 && Math.Abs(col - 8) <= 1 && (row, col) != (8, 8), Is.True, "it stepped aside, not anew in a random cell");
+            Assert.That(walled.Cell, Is.EqualTo(row * 16 + col), "the cell it stepped to");
+        }
+
         [Test]
         public void TheStalkerThinksAsTheTemplatesTwentyFourCalls()
         {
