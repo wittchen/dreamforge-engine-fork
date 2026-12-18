@@ -730,6 +730,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.ScreenPages.ShowBack` | Addition | the cursor's saved background is the presentation's |
 | `DreamForge.Simulation.ScreenPages.ShowWithItem` | Addition | the cursor and the item on it are the presentation's: it draws the held item on the pointer over every screen |
 | `DreamForge.Simulation.SequenceRunner..ctor` | Placeholder | input that no pending request takes is dropped; the original keyboard keeps a pending key (the runner with a game state does) |
+| `DreamForge.Simulation.SequenceRunner.Reached` | Addition | the deadline is compared by the difference, not unsigned: a deadline that wrapped ended the wait at once, and the runner passes no ticks between its steps, so a loop of frames never ended; the original's timer goes on in its interrupt |
 | `DreamForge.Simulation.SightPictures.Direction` | Addition | the true direction for objects the original's list does not hold; the list's own angle takes (middle - column) / 8 off the facing |
 | `DreamForge.Simulation.SightPictures.Figure` | Addition | a figure the draw list does not hold, which the original never draws: the list's rules seen from the camera, a hit figure with its first hit picture |
 | `DreamForge.Simulation.SightPictures.Missile` | Addition | a missile the draw list does not hold, which the original never draws: its frame seen from the camera, without the flicker |
