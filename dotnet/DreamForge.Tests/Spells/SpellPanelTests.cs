@@ -139,12 +139,16 @@ namespace DreamForge.Tests.Spells
             return g;
         }
 
-        static Func<GameState, int, int, Out<int>, IEnumerable<Request>> Casting(int result, List<int> cast = null) => (g, spell, member, o) =>
+        // A cast that gives its result only when it runs as a sequence, so a call lost as a plain statement leaves 0 (failed).
+        static Func<GameState, int, int, Out<int>, IEnumerable<Request>> Casting(int result, List<int> cast = null) =>
+            (g, spell, member, o) => Cast(spell, o, result, cast);
+
+        static IEnumerable<Request> Cast(int spell, Out<int> o, int result, List<int> cast)
         {
             cast?.Add(spell);
             o.Value = result;
-            return Array.Empty<Request>();
-        };
+            yield break;
+        }
 
         // The driver's text buffer: only the cast messages are written into it (sprintf), the others are posted directly.
         static string TextBuffer(GameState g, string before) => g.MessageText.Contains(" CASTS ") ? g.MessageText : before;
@@ -265,7 +269,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.SpellPanelOpen[0], Is.EqualTo(SpellPanels.Closed), "case 2 again: closed");
         }
 
-        /// <summary>A death and a companion in the member's place close the member's open panel; a lost level marks it to be drawn again; the busy time runs out in the main loop's step.</summary>
+        /// <summary>A death and a level drain that kills close the member's open panel; a lost level marks it to be drawn again; the busy time runs out in the main loop's step.</summary>
         [Test]
         public void TheRulesCloseAndRefreshThePanel()
         {
@@ -283,6 +287,9 @@ namespace DreamForge.Tests.Spells
             g.Party[1].Levels[0] = 6;
             Advancement.DrainLevel(g, 1);
             Assert.That(g.SpellPanelOpen[0], Is.EqualTo(SpellPanels.Redraw), "advance_drain_level");
+            g.Party[1].Levels[0] = 1;
+            Advancement.DrainLevel(g, 1);
+            Assert.That((g.Party[1].Status & CombatRules.StatusDead, g.SpellPanelOpen[0]), Is.EqualTo((CombatRules.StatusDead, SpellPanels.Closed)), "advance_drain_level: drained to death");
 
             g.SpellPanelBusyUntil[0] = 100;
             g.Clock.GameClock = 99;

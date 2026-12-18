@@ -55,7 +55,11 @@ namespace DreamForge.Simulation
         /// <summary>The inventory's description bar shows a message (g_desc_msg_active) until tick <see cref="DescMessageUntil"/> (g_desc_msg_until).</summary>
         public int DescMessage;
         public uint DescMessageUntil;
-        /// <summary>The description bar's message while <see cref="DescMessage"/> is set (the original keeps it in g_text_buf).</summary>
+        /// <summary>
+        /// The description bar's message while <see cref="DescMessage"/> is set. The original shows whatever g_text_buf holds
+        /// when the bar is drawn again; the port keeps the message itself (nothing writes the buffer in between while the
+        /// inventory is open, assumed).
+        /// </summary>
         public string DescMessageText = "";
         /// <summary>The inventory's member picked for a swap, -1 for none (g_panel_selected); the column the panel draws at (g_panel_y).</summary>
         public int PanelSelected = -1, PanelY;

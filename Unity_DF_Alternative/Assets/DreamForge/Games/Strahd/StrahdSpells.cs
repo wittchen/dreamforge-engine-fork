@@ -118,7 +118,6 @@ namespace DreamForge.Games
             t.PriestBase = 0x50;                                            // PRIEST_SPELL_BASE
 
             // Scribing (inventory.c member_scribe_scroll, scribe.c member_scribe_check, inventory_data.c).
-            t.SpellBook = 0xa6;
             t.MageScrollFirst = 0xa7;
             t.MageScrollLast = 0xc9;
             t.ScrollRanges = new[] { new[] { 173, 167 }, new[] { 179, 174 }, new[] { 189, 180 }, new[] { 193, 190 }, new[] { 195, 194 }, new[] { 201, 196 } };
@@ -146,8 +145,16 @@ namespace DreamForge.Games
             t.RaiseDead = 0x7b;
             t.Heal = 0x82;
 
-            // The spell panels (spellpanel.c): RES0 36 and 41 (INIT 0's HUD base 15 + 0x15, + 0x1a), each plus the palette set.
-            t.Panel = new SpellPanelLayout { PanelEntry = 15 + 0x15, TabEntry = 15 + 0x1a };
+            // The spell panels (spellpanel.c, hud.c): the HUD base + 0x15 and + 0x1a, each plus the palette set;
+            // SPELLPANEL_ROW, _COL_LEFT, _COL_RIGHT, _VISIBLE, _BUSY_TICKS and the click zones of spellpanel_click.
+            t.Panel = new SpellPanelLayout
+            {
+                PanelEntry = 15 + 0x15, TabEntry = 15 + 0x1a, Columns = new[] { 2, 0xd5 }, Row = 0x136,
+                TabRow = 3, TabCol = 8, TabStep = 16, LinesRow = 0x11, NameCol = 10, LineStep = 11, Visible = 6, Font = 1,
+                MageTint = 3, BusyTint = 0, OwnerTint = 4,
+                ScrollCols = 6, ScrollUpLast = 0x15f, TabsLast = 0x146, FirstLine = 0x147, TabsCol = 10,
+                EmptyRowsShown = 0x136 - 0x113, BusyTicks = 0x40,
+            };
         }
 
         // ==== Stage "spells and rest", area 1: state, books, spell panels (end) ====

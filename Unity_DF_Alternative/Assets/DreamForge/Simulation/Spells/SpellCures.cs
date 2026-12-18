@@ -26,7 +26,7 @@ namespace DreamForge.Simulation
         /// caster's paladin level. Hit points never pass the maximum. Returns 0 when a raising was refused, else 1.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_apply_cure")]
-        [OriginalBugKept("B044", "(a) as the original: raising is refused when one of the three level slots is 0; an empty class slot holds -1 (every record of the game's data), so this refuses nobody", "src/game/spells/cast.c:422")]
+        [OriginalBugKept("B044", "(a) as the original, the stage's plan of 18.12.2026: raising is refused when one of the three level slots is 0; an empty class slot holds -1, so only a member a level drain killed (its level set to 0) cannot be raised", "src/game/spells/cast.c:422")]
         [OriginalBugKept("B044", "(b) Thomas, 18.12.2026: kept - the test 'current constitution minus rolled constitution below 5' holds while the current one sinks, so a member can be raised until the constitution reaches 0", "src/game/spells/cast.c:426")]
         [OriginalBugKept("B044", "(c) Thomas, 18.12.2026: kept - Cure Serious Wounds' maximum is 16 although 2d8 + 1 can roll 17", "src/game/spells/cast.c:455-456")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]

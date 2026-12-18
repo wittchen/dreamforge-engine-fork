@@ -264,6 +264,34 @@ namespace DreamForge.Tests.Spells
             Assert.That((c.PriestSpells[SpellBooks.TurnUndeadCell], c.PriestSpells[20]), Is.EqualTo(((byte)0x11, (byte)0xff)), "turning 1 / 1, level 3 unknown");
         }
 
+        /// <summary>
+        /// A cleric of level 3 (prayer levels 1 and 2) gains level 4 by experience: its book opens prayer level 2's cells
+        /// already open and keeps level 3 closed (party_award_xp); drained back to 3 with level 2 prayers memorised beyond
+        /// the slots, the fit cuts them (advance_drain_level).
+        /// </summary>
+        [Test]
+        public void AGainedLevelOpensAndALostLevelFitsTheBook()
+        {
+            var g = Items.ItemWorld.New(Items.ItemWorld.Types());
+            g.Spells = StrahdSpells.Tables;
+            g.Combat = StrahdCombat.Tables;
+            var c = g.Party[0] = Items.ItemWorld.Member(ItemRules.ClassCleric);
+            c.Levels[0] = 1;
+            c.Experience[0] = 0;
+            int lvl2 = SpellBooks.At(c, 1, 0);
+            Assert.That(c.PriestSpells[lvl2], Is.EqualTo(0xff), "level 2 prayers unknown before");
+            CombatRules.AwardXp(g, 4 * 1000000);
+            Assert.That(c.Levels[0], Is.GreaterThan(3), "the cleric rose");
+            Assert.That(c.PriestSpells[lvl2], Is.EqualTo(0), "party_award_xp: the new prayer level opened");
+
+            for (int k = 0; k < 6; k++) c.PriestSpells[lvl2 + k] = SpellBooks.Cell(3, 3);
+            c.Levels[0] = 3;
+            c.ClassIds[1] = c.ClassIds[2] = -1;
+            Advancement.DrainLevel(g, 0);
+            Assert.That(c.Levels[0], Is.EqualTo(2), "drained");
+            Assert.That(Enumerable.Range(0, 6).Sum(k => SpellBooks.Memorised(c.PriestSpells[lvl2 + k])), Is.EqualTo(g.SpellSlots[1]), "advance_drain_level: the book cut to the level 2 slots");
+        }
+
         /// <summary>DF-E27 (fixed): a fighter takes the spell slot ring off; the original fitted a mage book with the level before the levels, which C# cannot read; nothing changes.</summary>
         [Test]
         public void DfE27ARingOffAFighterFitsNothing()

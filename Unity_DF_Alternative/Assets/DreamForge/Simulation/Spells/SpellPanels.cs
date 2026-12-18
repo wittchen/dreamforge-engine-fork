@@ -57,6 +57,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "spellpanel_toggle")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) and a game without the panels' layout open nothing")]
+        [NotOriginal(NotOriginalKind.Inferred, "a saved level shown inside the books assumed (the clicks reach levels 1 to 6 only); one past them throws where the original read the bytes behind the book")]
         public static void Toggle(GameState g, int member)
         {
             int panel = member / 2;
@@ -91,6 +92,7 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E31", "found in the fork's port, not in revenloft-re's list: the tab under a click is not bounded, so a click left of the first tab or far right of the last " +
                                "showed a level outside the books and built its list from the bytes around them",
                      "such a click does nothing (the play screen's click areas reach the tabs of levels 1 to 6 only)", "src/game/ui/spellpanel.c:220-224")]
+        [NotOriginal(NotOriginalKind.Addition, "a game without the panels' layout and a party slot without a member take no click")]
         public static IEnumerable<Request> Click(GameState g, int panel, int row, int col)
         {
             var l = g.Spells.Panel;
@@ -200,6 +202,7 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E30", "found in the fork's port, not in revenloft-re's list: the first line shown is not set back when the list is built again shorter (after a lost level the panel opens " +
                                "with the old scroll place), so the panel drew the stale lines behind the list's end until the next tab or scroll click",
                      "nothing behind the list's end is drawn", "src/game/ui/spellpanel.c:115-116")]
+        [NotOriginal(NotOriginalKind.Addition, "a game without the panels' layout draws none")]
         public static void Draw(IndexedCanvas canvas, GameState g, int panel, int set, Func<int, int, SpriteSheet> sheet, Func<int, byte[]> tint)
         {
             var l = g.Spells.Panel;

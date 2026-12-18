@@ -77,7 +77,7 @@ namespace DreamForge.Simulation
         /// equals), its experience goes to the middle of the new level's range, the message, the lost level's hit points
         /// (<see cref="DrainLevelHp"/>), and before the message the spell books fitted to the member's levels (a paladin's or
         /// a cleric's priest book, each mage class's mage book) and the member's open spell panel drawn again. A member at
-        /// level 1 dies instead (hit points 0, level 0, dead, ailments cleared).
+        /// level 1 dies instead (hit points 0, level 0, dead, ailments cleared, its open spell panel closed).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_drain_level")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state")]
@@ -123,6 +123,7 @@ namespace DreamForge.Simulation
                 c.Levels[slot] = 0;
                 c.Status |= CombatRules.StatusDead;
                 c.Status &= ~(CombatRules.StatusDiseased | CombatRules.StatusPoisoned | CombatRules.StatusParalysed);
+                SpellPanels.CloseFor(g, member);
             }
         }
 

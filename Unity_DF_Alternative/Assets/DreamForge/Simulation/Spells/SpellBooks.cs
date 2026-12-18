@@ -86,6 +86,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_slots_for_level")]
         [OriginalBug("B1082", "the eight slot counts are one array in the original, three objects in revenloft-re's sources, and a host build cleared only two of them",
                      "one array of eight", "src/game/spells/book.c:416-430")]
+        [NotOriginal(NotOriginalKind.Inferred, "abilities inside the game's tables assumed (the game's data and the original's tests have 0 to 19); one past them throws where the original read on into the next table")]
         public static void SlotsForLevel(GameState g, int mode, int member, int row, byte[] table)
         {
             var t = g.Spells;
@@ -132,8 +133,8 @@ namespace DreamForge.Simulation
         /// turning cell 1 / 1; then the priest book's counts cut to the slots with the priest spells per level.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_fit_priest_slots")]
-        [OriginalBug("B042", "the cut ran over the mage spells per level (7, 6, 10, 4, 2, 6), so after a lost level the priest level 5 cells 2 and 3 kept more memorised than slots",
-                     "Thomas, 18.12.2026: fixed - the cut runs over the priest spells per level (7, 6, 5, 4, 4, 2)", "src/game/spells/book.c:124")]
+        [OriginalBug("B042", "the cut ran over the mage spells per level, so after a lost level a prayer level with more prayers than mage spells kept more memorised than slots",
+                     "Thomas, 18.12.2026: fixed - the cut runs over the priest spells per level", "src/game/spells/book.c:124")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's spell tables nothing is fitted (HasTables)")]
         public static void FitPriestSlots(GameState g, int member, int classLevel)
         {
@@ -234,8 +235,8 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/scribe.c", "member_scribe_check")]
         [OriginalBugKept("B063", "as the original: a scroll above the last range matches no level and gives level 6; its index, unset in the original, is 0 here; the callers pass mage scrolls only, so it is never reached", "src/game/spells/scribe.c:23-29")]
-        [NotOriginal(NotOriginalKind.Inferred, "the intelligence table is read for intelligence 13 and more, where revenloft-re cut it after 13 entries: the original's bytes behind the cut " +
-                                               "(9, 9, 11, 11, 14, 18, 18) are the table's (GameState.Spells.MageMaxSpellsByInt, written out to intelligence 19)")]
+        [NotOriginal(NotOriginalKind.Inferred, "the intelligence table is read beyond the entries revenloft-re declares: the original's bytes behind its cut are the rest of the table " +
+                                               "(the game's table holds them); an intelligence past the table throws where the original read on into the next one")]
         public static int ScribeCheck(GameState g, int member, int scroll, out int level, out int index)
         {
             var m = g.Party[member];

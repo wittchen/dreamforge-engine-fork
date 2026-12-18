@@ -25,10 +25,10 @@ namespace DreamForge.Simulation
         /// <summary>The string (T) of mage spell 0; spell n's name is this + n, a priest's (from <see cref="PriestBase"/>) too (STR_SPELL_NAMES_MAGE).</summary>
         public int NameBase = -1;
         /// <summary>The first priest spell's number (PRIEST_SPELL_BASE); a cell's spell is level * spells per level + index, plus this for a priest.</summary>
-        public int PriestBase = 0x50;
+        public int PriestBase;
 
-        /// <summary>The spell book item a mage scroll is scribed into; the mage scrolls, one per mage spell of levels 1 to 6 (ITEM_SPELL_BOOK, ITEM_SCROLL_MAGE_FIRST, _LAST).</summary>
-        public int SpellBook = -1, MageScrollFirst = -1, MageScrollLast = -1;
+        /// <summary>The mage scrolls, one per mage spell of the levels the scroll ranges cover (ITEM_SCROLL_MAGE_FIRST, _LAST); the book they go into is the inventory layout's (InventoryLayout.SpellBookItem).</summary>
+        public int MageScrollFirst = -1, MageScrollLast = -1;
         /// <summary>Per spell level the last and the first mage scroll item (member_scribe_check's scroll_range).</summary>
         public int[][] ScrollRanges = Array.Empty<int[]>();
         /// <summary>The quest flag every reading of a scroll on the book sets; the ticks the scribe message stays in the description bar.</summary>
@@ -37,7 +37,7 @@ namespace DreamForge.Simulation
         public string NotUnderstood = "", Scribed = "", AlreadyKnown = "";
 
         /// <summary>The spell panel's messages: "%s CASTS " (the member's name, then the spell's), the failed and the aborted cast.</summary>
-        public string Casts = "{0} CASTS ", Fails = "", Aborted = "";
+        public string Casts = "{0}", Fails = "", Aborted = "";
         /// <summary>The cures' messages about raising the dead (a {0} is the member's name).</summary>
         public string Resurrected = "{0}", NotResurrectable = "{0}", NoResurrectElf = "", StillAlive = "{0}";
 
@@ -53,6 +53,15 @@ namespace DreamForge.Simulation
 
         /// <summary>The spell panels' layout; null: the game has none (no panel opens).</summary>
         public SpellPanelLayout Panel;
+
+        // ==== Stage "spells and rest", area 2: casting (fields begin) ====
+        // ==== Stage "spells and rest", area 2: casting (fields end) ====
+
+        // ==== Stage "spells and rest", area 3: rest (fields begin) ====
+        // ==== Stage "spells and rest", area 3: rest (fields end) ====
+
+        // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (fields begin) ====
+        // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (fields end) ====
     }
 
     /// <summary>The two spell panels over the party strip, in the original's pixels (revenloft-re src/game/ui/spellpanel.c).</summary>
@@ -61,21 +70,19 @@ namespace DreamForge.Simulation
         /// <summary>RES0 entries, each plus the palette set: the panel's picture and the level tabs' marker (one picture per level).</summary>
         public int PanelEntry, TabEntry;
         /// <summary>The left column of each panel (members 0 and 1, members 2 and 3) and the row of the panel's top.</summary>
-        public int[] Columns = { 2, 0xd5 };
-        public int Row = 0x136;
+        public int[] Columns = { 0, 0 };
+        public int Row;
         /// <summary>The tab marker: row under the top, column from the panel's, the columns per level.</summary>
-        public int TabRow = 3, TabCol = 8, TabStep = 16;
-        /// <summary>The spell names: first row under the top, column from the panel's, rows per line, lines shown (also the scroll step), font.</summary>
-        public int LinesRow = 0x11, NameCol = 10, LineStep = 11, Visible = 6, Font = 1;
+        public int TabRow, TabCol, TabStep = 1;
+        /// <summary>The spell names: first row under the top, column from the panel's, rows per line (at least 1), lines shown (also the scroll step), font.</summary>
+        public int LinesRow, NameCol, LineStep = 1, Visible, Font;
         /// <summary>The tints of the names (rows of the status tints): a mage spell, every name while the panel is busy, the panel member's caster icon.</summary>
-        public int MageTint = 3, BusyTint = 0, OwnerTint = 4;
+        public int MageTint, BusyTint, OwnerTint;
         /// <summary>The click zones: the scroll strip's last column from the panel's, the last row that scrolls up, the tabs' last row, the first spell line's row, the tabs' first column from the panel's.</summary>
-        public int ScrollCols = 6, ScrollUpLast = 0x15f, TabsLast = 0x146, FirstLine = 0x147, TabsCol = 10;
-        /// <summary>The rows of an empty party slot's picture still drawn above an open panel (hud_draw_party_panels: gfx_draw_picture_part, 0x23 rows).</summary>
-        public int EmptyRowsShown = 0x23;
+        public int ScrollCols, ScrollUpLast, TabsLast, FirstLine, TabsCol;
+        /// <summary>The rows of an empty party slot's picture still drawn above an open panel (hud_draw_party_panels: gfx_draw_picture_part).</summary>
+        public int EmptyRowsShown;
         /// <summary>The ticks of the game clock a panel stays greyed after a cast (SPELLPANEL_BUSY_TICKS).</summary>
-        public int BusyTicks = 0x40;
-        /// <summary>The region the panel covers on the screen, rows and columns, from (<see cref="CopyRow"/>, its column): the caster icons and the panel.</summary>
-        public int CopyRow = 0x113, CopyRows = 0x78, CopyCols = 0x70;
+        public int BusyTicks;
     }
 }
