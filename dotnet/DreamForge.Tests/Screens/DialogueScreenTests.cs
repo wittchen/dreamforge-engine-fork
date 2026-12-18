@@ -297,6 +297,17 @@ namespace DreamForge.Tests.Screens
         }
 
         [Test]
+        public void AMoveAndAClickWithinOneTickChooseTheAnswerClicked()
+        {
+            var g = MenuWorld(4);
+            var script = new Script();
+            // the pointer rests on answer 1 (it would end the conversation), then moves to answer 2 and presses in the same event
+            var r = Feed(g, DialogueScreen.AnswerMenu(g, script.Calls(g, 4)), new[] { (0, 0xe0, 0x50), (1, 0xf8, 0x50), (0, 0xf8, 0x50), (2, 0xf8, 0x50) });
+            Assert.That((r.Kind, g.Dialogue.Pc, script.Flag3, g.Dialogue.Done), Is.EqualTo((RequestKind.Done, 23, true, false)),
+                        "the branch of answer 2, under the click, ran, not answer 1's, under the pointer one tick before");
+        }
+
+        [Test]
         public void AClickBesideTheAnswersAndRowsPastTheLastAnswerChooseNothing()
         {
             var g = MenuWorld(4);
