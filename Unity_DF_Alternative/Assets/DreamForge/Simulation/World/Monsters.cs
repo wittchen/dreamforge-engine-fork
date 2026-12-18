@@ -138,8 +138,8 @@ namespace DreamForge.Simulation
         /// and its mode goes back to 0.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "mon_wander_next_target")]
-        [OriginalBug("DF-E53", "the fork's find (review N9): the jump sets the figure's row and column but not its cell, which the draw list's sight test " +
-                               "and the free-cell test read, so the figure is drawn or hidden by its old cell until it walks",
+        [OriginalBug("DF-E53", "the fork's find (review N9): the jump sets the figure's row and column but not its cell, which the draw list's sight test, " +
+                               "the free-cell test and a gazer's thinking (only while its cell is in view) read, so the figure is drawn or hidden by its old cell until it walks",
                      "the cell follows the jump (Thomas, 18.12.2026: fix)", "src/game/monster/monster.c:92-107")]
         public static void WanderNextTarget(GameState g, PlacedObject m, int index)
         {
@@ -521,8 +521,8 @@ namespace DreamForge.Simulation
         /// blocked again, comes back in a random cell (<see cref="CombatRules.RespawnRandomCell"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "mon_snap_to_grid")]
-        [OriginalBug("DF-E53", "the fork's find (review N9): a figure that steps aside when it snaps to the grid keeps its old cell, which the draw list's sight test " +
-                               "and the free-cell test read",
+        [OriginalBug("DF-E53", "the fork's find (review N9): a figure that steps aside when it snaps to the grid keeps its old cell, which the draw list's sight test, " +
+                               "the free-cell test and a gazer's thinking (only while its cell is in view) read",
                      "the cell follows the step (Thomas, 18.12.2026: fix)", "src/game/world/interact.c:74-98")]
         public static void SnapToGrid(GameState g)
         {
