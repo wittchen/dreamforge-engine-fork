@@ -103,6 +103,11 @@ namespace DreamForge.Simulation
         /// <summary>Whether the whole screen is open (the play screen under it is hidden).</summary>
         public bool FullOpen;
 
+        /// <summary>The original's two video pages for a screen that draws hidden and shows later (the conversation); the page shown stands in <see cref="Full"/>.</summary>
+        public readonly ScreenPages Pages;
+
+        public ScreenLayers() { Pages = new ScreenPages(this); }
+
         /// <summary>Opens the whole screen: empty, instead of the play screen.</summary>
         public IndexedCanvas OpenFull()
         {

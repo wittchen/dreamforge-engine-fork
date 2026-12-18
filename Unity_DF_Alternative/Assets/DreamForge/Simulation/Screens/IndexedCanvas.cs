@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
+using DreamForge.Core;
 using DreamForge.Formats;
 
 namespace DreamForge.Simulation
@@ -69,15 +70,22 @@ namespace DreamForge.Simulation
             public byte[] Remap;
             /// <summary>Palette steps subtracted from each pixel (<see cref="DrawShaded"/>), 0 = none.</summary>
             public int Shade;
-            /// <summary>Clip rectangle of a <see cref="DrawShaded"/> (empty = the whole canvas).</summary>
+            /// <summary>Clip rectangle of a <see cref="Draw"/> or <see cref="DrawShaded"/> (empty = the whole canvas).</summary>
             public ScreenBox Clip;
         }
 
         /// <summary>The calls since the last <see cref="Fill"/> (which starts a new list).</summary>
         public readonly System.Collections.Generic.List<Op> Ops = new System.Collections.Generic.List<Op>();
 
+        /// <summary>
+        /// Counts the times calls were taken out of <see cref="Ops"/> or the list was replaced (<see cref="Fill"/>,
+        /// <see cref="CopyFrom"/>, <see cref="CopyRegion"/>): a replay that only adds the new calls must start again.
+        /// </summary>
+        public int Resets;
+
         public void Fill(short v)
         {
+            Resets++;
             Ops.Clear();
             Ops.Add(new Op { What = Op.Kind.Fill, Colour = v });
             for (int i = 0; i < Px.Length; i++) Px[i] = v;
@@ -101,12 +109,15 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Draws <paramref name="p"/> with its top left at (x, y), skipping its transparent colour. Only its first
         /// <paramref name="rows"/> rows when given. <paramref name="mirror"/> flips it left to right; <paramref name="remap"/>
-        /// (256 entries) maps each drawn pixel's colour (the original's remapped blit, gfx_draw_res_remap).
+        /// (256 entries) maps each drawn pixel's colour (the original's remapped blit, gfx_draw_res_remap). A non-empty
+        /// <paramref name="clip"/> keeps the drawing inside it (the original's clip window, gfx_set_clip).
         /// </summary>
-        public void Draw(Picture p, int x, int y, bool mirror = false, int rows = int.MaxValue, byte? recolour = null, byte[] remap = null)
+        public void Draw(Picture p, int x, int y, bool mirror = false, int rows = int.MaxValue, byte? recolour = null, byte[] remap = null,
+                         ScreenBox clip = default)
         {
             if (p.IsEmpty) return;
-            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Mirror = mirror, Rows = rows, Recolour = recolour, Remap = remap });
+            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Mirror = mirror, Rows = rows, Recolour = recolour, Remap = remap, Clip = clip });
+            bool clipped = clip.W != 0 || clip.H != 0;
             int h = Math.Min(p.Height, rows);
             for (int py = 0; py < h; py++)
             {
@@ -115,7 +126,7 @@ namespace DreamForge.Simulation
                 for (int px = 0; px < p.Width; px++)
                 {
                     int sx = x + (mirror ? p.Width - 1 - px : px);
-                    if (sx < 0 || sx >= Width) continue;
+                    if (sx < 0 || sx >= Width || clipped && !clip.Contains(sx, sy)) continue;
                     byte k = p.Pixels[p.Start + py * p.Width + px];
                     if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
                     Px[sy * Width + sx] = recolour ?? (remap != null ? remap[k] : k);
@@ -148,16 +159,83 @@ namespace DreamForge.Simulation
             }
         }
 
-        /// <summary>Writes <paramref name="text"/> with its first glyph's top left at (x, y); returns the pen's end x.</summary>
-        public int Text(GameFont font, string text, int x, int y)
+        /// <summary>
+        /// Writes <paramref name="text"/> with its first glyph's top left at (x, y); returns the pen's end x. A
+        /// <paramref name="colour"/> map (256 entries) maps each glyph pixel's colour, as the original's text colour does
+        /// (text_set_colour: the remap table the glyphs are drawn through; null = unchanged).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/text.c", "text_set_colour")]
+        public int Text(GameFont font, string text, int x, int y, byte[] colour = null)
         {
             foreach (char c in text)
             {
-                if (c < GameFont.Characters) Draw(Picture.Of(font.Sheet, c, font.Res, font.Entry), x, y);
+                if (c < GameFont.Characters) Draw(Picture.Of(font.Sheet, c, font.Res, font.Entry), x, y, remap: colour);
                 x += font.Advance(c);
             }
             return x;
         }
+
+        /// <summary>
+        /// Makes this canvas a copy of <paramref name="source"/>: its pixels and its calls (the original's copy of a whole
+        /// video page, pf_video_copy_page).
+        /// </summary>
+        public void CopyFrom(IndexedCanvas source)
+        {
+            if (source.Width != Width || source.Height != Height) throw new ArgumentException("the canvases differ in size");
+            Array.Copy(source.Px, Px, Px.Length);
+            Resets++;
+            Ops.Clear();
+            Ops.AddRange(source.Ops);
+        }
+
+        /// <summary>
+        /// Copies <paramref name="box"/> of <paramref name="source"/> onto this canvas (the original's copy of a part of a
+        /// video page, pf_video_copy_rect). The pixels are copied; the calls are the source's calls kept to the box, after
+        /// the calls of this canvas that lay wholly inside it are taken out, so a replay draws the same picture.
+        /// </summary>
+        public void CopyRegion(IndexedCanvas source, ScreenBox box)
+        {
+            if (source.Width != Width || source.Height != Height) throw new ArgumentException("the canvases differ in size");
+            box = Intersect(box, new ScreenBox(0, 0, Width, Height));
+            if (box.W <= 0 || box.H <= 0) return;
+            for (int yy = box.Y; yy < box.Y + box.H; yy++) Array.Copy(source.Px, yy * Width + box.X, Px, yy * Width + box.X, box.W);
+            int before = Ops.Count;
+            Ops.RemoveAll(o => o.What != Op.Kind.Fill && Inside(Bounds(o), box));
+            if (Ops.Count != before) Resets++;
+            foreach (var o in source.Ops)
+            {
+                var b = Intersect(Bounds(o), box);
+                if (b.W <= 0 || b.H <= 0) continue;
+                var kept = o;
+                if (o.What == Op.Kind.Draw) kept.Clip = b;
+                else { kept.What = Op.Kind.Rect; kept.X = b.X; kept.Y = b.Y; kept.W = b.W; kept.H = b.H; }
+                Ops.Add(kept);
+            }
+        }
+
+        // The pixels a call may change: a fill the whole canvas, a rectangle itself, a picture its rectangle within its clip.
+        ScreenBox Bounds(Op o)
+        {
+            var all = new ScreenBox(0, 0, Width, Height);
+            switch (o.What)
+            {
+                case Op.Kind.Fill: return all;
+                case Op.Kind.Rect: return Intersect(new ScreenBox(o.X, o.Y, o.W, o.H), all);
+                default:
+                    var b = Intersect(new ScreenBox(o.X, o.Y, o.Picture.Width, Math.Min(o.Picture.Height, o.Rows)), all);
+                    return o.Clip.W != 0 || o.Clip.H != 0 ? Intersect(b, o.Clip) : b;
+            }
+        }
+
+        static ScreenBox Intersect(ScreenBox a, ScreenBox b)
+        {
+            int x0 = Math.Max(a.X, b.X), y0 = Math.Max(a.Y, b.Y);
+            int x1 = Math.Min(a.X + a.W, b.X + b.W), y1 = Math.Min(a.Y + a.H, b.Y + b.H);
+            return new ScreenBox(x0, y0, Math.Max(0, x1 - x0), Math.Max(0, y1 - y0));
+        }
+
+        static bool Inside(ScreenBox a, ScreenBox b) =>
+            a.W <= 0 || a.H <= 0 || a.X >= b.X && a.Y >= b.Y && a.X + a.W <= b.X + b.W && a.Y + a.H <= b.Y + b.H;
 
         /// <summary>RGBA, top row first; <see cref="Clear"/> pixels get alpha 0.</summary>
         public byte[] ToRgba(Palette palette, bool bottomUp)
