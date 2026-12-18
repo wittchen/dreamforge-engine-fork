@@ -118,6 +118,25 @@ namespace DreamForge.Tests.Items
         }
 
         [Test]
+        public void AReplacementWithoutTemplateHandsNothingOver()
+        {
+            var g = World(new[] { 0, 0x80, 0, 0 }, "0 10");
+            Companions.TakeHandOver(g, 1);
+            TestWorld.Run(Companions.Replace(g, 1));
+            Assert.That((g.Party[1].Name, g.Party[1].Items.Count(i => i == 11), g.Here.FloorItems.Count), Is.EqualTo(("M1", 1, 0)));
+        }
+
+        [Test]
+        public void ACopySharesNoArrayWithItsCharacter()
+        {
+            var c = Member("X", 0);
+            c.Record = new byte[4];
+            var copy = c.Copy();
+            foreach (var f in typeof(Character).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance).Where(f => f.FieldType.IsArray))
+                Assert.That(f.GetValue(copy), Is.Not.SameAs(f.GetValue(c)).And.EqualTo(f.GetValue(c)), f.Name);
+        }
+
+        [Test]
         public void ALeavingCompanionIsStoredInItsTemplateWithoutItems()
         {
             var g = World(new[] { 0, 0x80, 0, 0 }, "0");

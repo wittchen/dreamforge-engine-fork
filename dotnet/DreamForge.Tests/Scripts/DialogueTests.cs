@@ -157,6 +157,64 @@ namespace DreamForge.Tests.Scripts
             Assert.That(g.Dialogue.Pc, Is.EqualTo(8));
         }
 
+        [Test]
+        public void SixteenAndTenAreNeitherHighNorLow()
+        {
+            var m = Nobody();
+            for (int a = 0; a < 6; a++) m.Ability[a] = 16;
+            var g = Speaking(m);
+            g.Dialogue.Script = W("6 1 8 2 0xa 3 0xc 4 0xe 5 0x10 6 0x21 70");
+            Assert.That(DialogueRules.SelectVariant(g), Is.EqualTo(70), "16 is not above 16");
+            for (int a = 0; a < 6; a++) m.Ability[a] = 10;
+            g.Dialogue.Script = W("7 1 9 2 0xb 3 0xd 4 0xf 5 0x11 6 0x21 70");
+            g.Dialogue.Pc = 0;
+            Assert.That(DialogueRules.SelectVariant(g), Is.EqualTo(70), "10 is not below 10");
+        }
+
+        // ---- DF-E19: operands outside their tables ----
+
+        static int Rule(GameState g, string words)
+        {
+            g.Dialogue.Script = W(words);
+            g.Dialogue.Pc = 1;
+            var step = new Out<int>();
+            TestWorld.Run(DialogueRules.RuleOp(g, g.Dialogue.Script[0], step));
+            return step.Value;
+        }
+
+        [Test]
+        public void OperandsOutsideTheirTablesAreReadButChangeNothing()
+        {
+            var g = Answering("0");
+            Rule(g, "3 99 4");
+            Assert.That((Slots(g), g.Dialogue.Pc), Is.EqualTo(("100/200 101/201 102/202 103/203", 3)), "op 3, answer 4");
+            Rule(g, "0 5 1 2 3 4 5");
+            Assert.That((Slots(g), g.Dialogue.Pc, g.Dialogue.AnswerCount), Is.EqualTo(("1/200 2/201 3/202 4/203", 7, 5)), "op 0, five answers");
+            Rule(g, "15 5 9 30");
+            Assert.That((g.Dialogue.Timers.All(t => t.Script == 0 && t.Period == 0), g.Dialogue.Pc), Is.EqualTo((true, 4)), "op 15, timer 5");
+            g.Dialogue.LocalFlags = 0;
+            Rule(g, "30 32");
+            Assert.That(g.Dialogue.LocalFlags, Is.EqualTo(0), "op 30, flag 32 sets nothing (not flag 0)");
+            g.Dialogue.LocalFlags = 1;
+            Rule(g, "33 32 9");
+            Assert.That(g.Dialogue.Pc, Is.EqualTo(3), "op 33, flag 32 tests as clear");
+        }
+
+        [Test]
+        public void AnEmptyOrCutScriptEnds()
+        {
+            var g = new GameState();
+            g.Dialogue.Script = Array.Empty<ushort>();
+            var step = new Out<int>();
+            TestWorld.Run(DialogueRules.RuleOp(g, DialogueRules.Next(g), step));
+            Assert.That(step.Value, Is.EqualTo(DialogueState.StepEnd), "the word behind the script is the end");
+            g.Party[0] = Nobody();
+            g.Dialogue.Script = W("2 0 5 9 6");
+            g.Dialogue.Pc = 2;
+            DialogueRules.SelectVariant(g);
+            Assert.That(g.Dialogue.Pc, Is.GreaterThanOrEqualTo(g.Dialogue.Script.Length), "a list without 0x21 ends with the script");
+        }
+
         // ---- answers ----
 
         // T with string n "T<n> [A<n>|B<n>] end", as the template's res_string_get (the file is XORed with 0xDC).

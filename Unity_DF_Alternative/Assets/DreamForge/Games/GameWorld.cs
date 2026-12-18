@@ -60,6 +60,7 @@ namespace DreamForge.Games
         /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the draw list's tables, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
+        [OriginalBugKept("B700", "as revenloft-re: the scripts' offset is read as the INIT entry's 16 bits; the original stored only the low half of an int whose high half stays 0", "src/res/gamedata.c:131")]
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
         {
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));

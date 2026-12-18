@@ -2,7 +2,8 @@
 // Conversation scripts (docs/formats/scripts.md): RES9 entries without an "EH" header, a u16 word count and then that
 // many u16 words (revenloft-re src/res/gamefile.c res_script_load). The words are opcodes followed by their operands
 // (include/story.h OP_*); this reader knows the opcodes 0 to 41, their operand counts and their jump targets, so a
-// script can be walked instruction by instruction without running it.
+// script can be walked instruction by instruction without running it. That is the first of the three opcode sets of
+// docs/formats/scripts.md; the others give some opcodes other operands and will need their own table.
 using System;
 using System.Collections.Generic;
 using System.IO;

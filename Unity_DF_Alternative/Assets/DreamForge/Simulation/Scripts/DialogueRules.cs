@@ -19,15 +19,15 @@ namespace DreamForge.Simulation
         const int SexMale = 0, SexFemale = 1;
 
         /// <summary>
-        /// Script word <paramref name="pc"/>; a word behind the loaded script reads 0, the zero padding of the original's
-        /// 4096-byte buffer.
+        /// Script word <paramref name="pc"/>; a word outside the loaded script reads 27, the end, so an empty or cut
+        /// script ends instead of running on.
         /// </summary>
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: no operand is checked; a script position behind the script read what an earlier script left in the buffer, or behind the buffer",
-                     "a word behind the script reads 0", "src/game/script/dialogue.c:58")]
+                     "a word outside the script reads opcode 27, the end", "src/game/script/dialogue.c:58")]
         public static int Word(GameState g, int pc)
         {
             var s = g.Dialogue.Script;
-            return pc >= 0 && pc < s.Length ? s[pc] : 0;
+            return pc >= 0 && pc < s.Length ? s[pc] : DialogueScript.End;
         }
 
         /// <summary>The script word at the program counter, the counter moved past it (NEXT_WORD).</summary>
@@ -65,7 +65,7 @@ namespace DreamForge.Simulation
             for (;; d.Pc += 2)
             {
                 int condition = Word(g, d.Pc);
-                if (condition == DialogueScript.ConditionEnd) break;
+                if (condition == DialogueScript.ConditionEnd || d.Pc >= d.Script.Length) break;     // DF-E19: the list ends with the script
                 if (!found && m != null && Holds(m, condition))
                 {
                     found = true;

@@ -22,17 +22,17 @@ namespace DreamForge.Simulation
         /// its run-time part (hand times on, from +0x10b: identified bits, caster bits, effects and their timers, the
         /// extra hit points) cleared, THAC0 computed again, the caster bits set (a paladin in the first class slot, a mage
         /// in any, a cleric in any), a mage given <see cref="ItemTables.MageItem"/> in pack slot 0, and the slot marked a
-        /// companion. A template number outside the templates leaves the slot as it was.
+        /// companion. A template number outside the templates leaves the slot as it was (false).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_load_npc_template")]
         [NotOriginal(NotOriginalKind.Placeholder, "the spell books of a paladin or cleric (spellbook_init_paladin, spellbook_init_cleric) come with the spells; " +
                                                   "the record's raw bytes keep the template's run-time part, which nothing reads")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
                      "a number outside the templates changes nothing", "src/game/script/dialogue.c:256-257")]
-        public static void LoadTemplate(GameState g, int who)
+        public static bool LoadTemplate(GameState g, int who)
         {
             int template = DialogueRules.Next(g);
-            if (template < 0 || template >= g.NpcTemplates.Length || g.NpcTemplates[template] == null) return;
+            if (template < 0 || template >= g.NpcTemplates.Length || g.NpcTemplates[template] == null) return false;
             var m = g.NpcTemplates[template].Copy();
             ClearRunTime(m);
             g.Party[who] = m;
@@ -47,6 +47,7 @@ namespace DreamForge.Simulation
             for (int k = 0; k < Character.Classes; k++)
                 if (m.ClassIds[k] == ClassCleric) m.Caster |= CasterPriest;
             m.Status |= Guest;
+            return true;
         }
 
         // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end.
@@ -110,13 +111,14 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The template of the next script word takes party slot <paramref name="replaced"/>, which the player chose: the
-        /// member's magic is dispelled, the template loaded, the hand-over buffer given to the newcomer.
+        /// member's magic is dispelled, the template loaded, the hand-over buffer (filled before by
+        /// <see cref="TakeHandOver"/>) given to the newcomer.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_replace")]
         public static IEnumerable<Request> Replace(GameState g, int replaced)
         {
             MemberEffects.DispelMagic(g, replaced);
-            LoadTemplate(g, replaced);
+            if (!LoadTemplate(g, replaced)) yield break;       // DF-E19: no template, nothing handed over
             yield return Request.Call(ReceiveHandedItems(g, replaced));
         }
 

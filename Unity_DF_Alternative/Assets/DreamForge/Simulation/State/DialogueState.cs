@@ -53,7 +53,7 @@ namespace DreamForge.Simulation
         public int Pc;
         /// <summary>The four answer slots (g_dialogue_answers).</summary>
         public readonly DialogueAnswer[] Answers = new DialogueAnswer[AnswerSlots];
-        /// <summary>The text of each used answer slot with its [plural|singular] groups resolved (g_dialogue_answer_text), "" for an unused one; loaded by the rules.</summary>
+        /// <summary>The text of each used answer slot with its [plural|singular] groups resolved (g_dialogue_answer_text), loaded by the rules; an unused slot keeps the text it had ("" before the first).</summary>
         public readonly string[] AnswerTexts = { "", "", "", "" };
         /// <summary>The used answer slots (g_dialogue_answer_count); op 0 sets it, loading the texts counts it.</summary>
         [OriginalBugKept("DF-E18", "found in the fork's port, not in revenloft-re's list; kept (plan of the stage, 17.12.2026): the answer count and the text base are not reset when a conversation starts " +
