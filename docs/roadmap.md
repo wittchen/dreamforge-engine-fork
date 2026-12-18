@@ -114,7 +114,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
 
 ## Next
 
-- **Strahd, stage order** (decided 10.12.2026, after the inventory of what a playthrough needs): 1 the world runs on the simulation (done), 2 items and inventory (done, item 38), 3 combat (done, item 39), 4 dialogue and story (item 40), then spells and rest; save games once everything they store is built; title, menus and character creation late; automap; sound last, sound effects before music. One pull request `fundament` → `main` per stage. Spells and rest and the automap are planned, not yet confirmed by the owner.
+- **Strahd, stage order** (decided 10.12.2026, after the inventory of what a playthrough needs): 1 the world runs on the simulation (done), 2 items and inventory (done, item 38), 3 combat (done, item 39), 4 dialogue and story (done, item 40), 5 spells and rest (chosen by the owner on 18.12.2026, in progress: spell panels, all spells, scrolls and wands, memorising and praying, rest, and the original's game menu bar as the way in); save games once everything they store is built; title, menus and character creation late; automap; sound last, sound effects before music. One pull request `fundament` → `main` per stage. The automap is planned, not yet confirmed by the owner.
 - **Kind 0 records ("decals").** 173 in M, all face 0, position 0, flags 0x10, with the high byte of 0x08 on a wall texture. Not wall pictures; meaning unknown.
 - **Overlay half.** Which half of the face an even overlay position is on is not settled (`WallOverlays.EvenPositionHalf`); check level 1's pictures in the game.
 - **Sky (M).** Levels with ceiling tile −1 show the background colour and no ceiling; sky art is not drawn yet (S's is, roadmap item 35).
