@@ -584,14 +584,15 @@ namespace DreamForge.Simulation
         /// <paramref name="xp"/> shared among the members who can act (rounded, at least 1 each), and within a member among
         /// its classes; a class whose experience (in thousands) passes the table gains the levels, with the message and
         /// the hit points (<see cref="Advancement.GainLevelHp"/>); a member who casts priest spells first has its priest book opened
-        /// for the new level (a paladin's or a cleric's, <see cref="SpellBooks.InitPaladin"/>, <see cref="SpellBooks.InitCleric"/>).
+        /// for its cleric's (a paladin's: paladin) level (<see cref="SpellBooks.InitPaladin"/>, <see cref="SpellBooks.InitCleric"/>).
         /// Then each member's THAC0. Nobody can act: nobody gets any.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_award_xp")]
         [OriginalBug("B058", "with no member able to act it divided by zero", "nobody gets experience", "src/game/combat/combat.c:396")]
         [NotOriginal(NotOriginalKind.Addition, "a member with class slot 1 empty and slot 2 filled (no member of the game has such slots) makes the experience table read at class -1 throw; the original read the bytes ahead of the table (combat.c:405-412), which cannot be rebuilt")]
-        [OriginalBugKept("DF-E29", "found in the fork's port, not in revenloft-re's list: the priest book is opened with the new level of whichever class rose, not with the cleric's own level, " +
-                                   "so a fighter / cleric's fighter level can open or close prayer levels; built as the original until the owner decides", "src/game/combat/combat.c:412-415")]
+        [OriginalBug("DF-E29", "found in the fork's port, not in revenloft-re's list: the priest book was opened with the new level of whichever class rose, not with the cleric's own level, " +
+                               "so a fighter / cleric's fighter level could open or close prayer levels",
+                     "Thomas, 18.12.2026: fixed - the book is opened with the cleric's (a paladin's: the paladin's) own level", "src/game/combat/combat.c:412-415")]
         public static void AwardXp(GameState g, int xp)
         {
             int count = 0;
@@ -618,10 +619,11 @@ namespace DreamForge.Simulation
                     if (c.Levels[slot] != level)
                     {
                         c.Levels[slot] = level;
-                        if (SpellBooks.CasterSlot(g, SpellBooks.Priest, member) >= 0)
+                        int priestSlot = SpellBooks.CasterSlot(g, SpellBooks.Priest, member);
+                        if (priestSlot >= 0)
                         {
-                            if (c.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.InitPaladin(g, member, level);
-                            else SpellBooks.InitCleric(g, member, level);
+                            if (c.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.InitPaladin(g, member, c.Levels[0]);     // DF-E29
+                            else SpellBooks.InitCleric(g, member, c.Levels[priestSlot]);
                         }
                         g.PostMessage(string.Format(g.Combat.Texts.GainsLevel, c.Name));
                         Advancement.GainLevelHp(g, member, slot, level);

@@ -303,6 +303,42 @@ namespace DreamForge.Tests.Spells
             Assert.That(Books(g.Party[0]), Is.EqualTo(before));
         }
 
+        // A mage of level 5 (level 3 slots: 1) with two level 3 spells memorised once each, as the ring's doubled slots allow.
+        static GameState RingWorld(int[] classes, int status, out Character c)
+        {
+            var g = Items.ItemWorld.New(Items.ItemWorld.Types());
+            g.Spells = StrahdSpells.Tables;
+            c = g.Party[0] = Items.ItemWorld.Member(classes);
+            c.Status = status;
+            int three = SpellBooks.At(c, 2, 0);
+            c.MageSpells[three] = c.MageSpells[three + 1] = SpellBooks.Cell(1, 1);
+            return g;
+        }
+
+        static int LevelThree(Character c) => SpellBooks.Memorised(c.MageSpells[SpellBooks.At(c, 2, 0)]) + SpellBooks.Memorised(c.MageSpells[SpellBooks.At(c, 2, 1)]);
+
+        /// <summary>
+        /// DF-E29 (fixed, Thomas 18.12.2026): a fighter / cleric whose fighter class rises to level 6 while the cleric stays
+        /// at 3 keeps level 3 prayers closed (cleric row 3: 2, 1, 0 slots); the original opened them with the fighter's level.
+        /// </summary>
+        [Test]
+        public void DfE29TheBookOpensByTheClericsLevel()
+        {
+            var g = Items.ItemWorld.New(Items.ItemWorld.Types());
+            g.Spells = StrahdSpells.Tables;
+            g.Combat = StrahdCombat.Tables;
+            var c = g.Party[0] = Items.ItemWorld.Member(ItemRules.ClassFighter, ItemRules.ClassCleric);
+            var table = g.Items.XpTable;
+            uint At(int cls, int level) { for (uint t = 0; ; t++) { int l = 0; while (l < 20 && table[cls, l] <= t) l++; if (l == level) return t * 1000; } }
+            c.Experience[0] = At(ItemRules.ClassFighter, 6);
+            c.Experience[1] = At(ItemRules.ClassCleric, 3);
+            c.Levels[0] = 5;
+            c.Levels[1] = 3;
+            CombatRules.AwardXp(g, 4);
+            Assert.That((c.Levels[0], c.Levels[1]), Is.EqualTo((6, 3)), "the fighter rose, the cleric did not");
+            Assert.That(c.PriestSpells[SpellBooks.At(c, 2, 0)], Is.EqualTo(0xff), "DF-E29: level 3 prayers stay closed");
+        }
+
         /// <summary>
         /// Smoke: the quick start's books read through the game's layout. Its values are the game's data, so they are
         /// compared with the local goldens: the known cells per member and book, the cells memorised, the spell panel
