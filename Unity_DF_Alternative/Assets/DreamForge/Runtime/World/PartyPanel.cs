@@ -114,15 +114,8 @@ namespace DreamForge.World
         /// <summary>Every SAVE.DAT in the game folder's SAVEnn subfolders, in folder order.</summary>
         public System.Collections.Generic.List<string> ListSaves()
         {
-            var list = new System.Collections.Generic.List<string>();
             string init = DataPaths.Resolve(loader.Game, "INIT", loader.DataFolderOverride, out _);
-            if (init == null) return list;
-            foreach (var f in Directory.GetDirectories(Path.GetDirectoryName(init), "SAVE*").OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
-            {
-                var p = DataPaths.FindFile(new[] { f }, "SAVE.DAT");
-                if (p != null) list.Add(p);
-            }
-            return list;
+            return init == null ? new System.Collections.Generic.List<string>() : DataPaths.SaveFiles(init);
         }
 
         /// <summary>The title stored in a save (its first 50 bytes), or null if it can't be read.</summary>

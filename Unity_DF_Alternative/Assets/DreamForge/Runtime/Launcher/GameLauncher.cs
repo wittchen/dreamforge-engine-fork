@@ -102,7 +102,8 @@ namespace DreamForge.Launcher
                 {
                     Profile = profile,
                     Check = GameCheck.Check(map, profile.Key, profile.LevelCount, path => LevelsFile.Open(path).Count, dataPathError,
-                                            profile.View?.SkyPictures),
+                                            profile.View?.SkyPictures,
+                                            profile.World != null ? path => SaveGame.Open(path, profile.Saves) : (Action<string>)null),
                 };
                 if (game.Check.CanStart)
                 {
