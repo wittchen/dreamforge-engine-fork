@@ -175,8 +175,8 @@ namespace DreamForge.Games
         /// menu_data.c.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_blocked (the fixed places)")]
-        [PortedFrom("revenloft-re", "src/game/ui/menu_data.c", "g_rest_too_many_monsters")]
-        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: a frame per rest step and a short stand for each spell relearned; the ticks are the main loop's frame (2, about 5 seconds for 8 hours) and one second, to be set at the acceptance")]
+        [PortedFrom("revenloft-re", "src/game/ui/menu_data.c", "g_rest_too_many_monsters, g_rest_heal_prompt, g_rest_poisoned_prompt, g_rest_diseased_prompt, g_rest_learned_fmt, g_rest_hours_fmt, g_rest_minutes_fmt")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: a frame per rest step and a short stand for each spell relearned; the ticks are the main loop's frame (StrahdMainLoop.FrameTicks, about 5 seconds for 8 hours) and one second, to be set at the acceptance")]
         static void Area3(SpellTables t)
         {
             t.RestPlaces = new[]
@@ -191,7 +191,7 @@ namespace DreamForge.Games
             t.RestLearned = "{0} LEARNED ";
             t.RestHours = "RESTED {0} HOURS {1} MINUTES";
             t.RestMinutes = "RESTED {0} MINUTES";
-            t.RestStepTicks = 2;
+            t.RestStepTicks = StrahdMainLoop.FrameTicks;
             t.RestLearnedTicks = 0x12;
         }
 

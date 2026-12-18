@@ -263,7 +263,7 @@ namespace DreamForge.Tests.Spells
                     else g.Input.Buttons = 0;
                     continue;
                 }
-                if (r.Kind == RequestKind.Frame && r.WaitTicks == T.RestStepTicks && ++steps > escapeAfter) g.Input.Key = ScanEscape;
+                if (r.Kind == RequestKind.WaitInput && r.WaitTicks == T.RestStepTicks && ++steps > escapeAfter) g.Input.Key = ScanEscape;
             }
             return steps;
         }
@@ -300,6 +300,38 @@ namespace DreamForge.Tests.Spells
             Assert.That((g.MessageText, g.Clock.GameClock, g.Clock.HourMark, g.Party[0].HitPoints, g.Party[1].HitPoints, g.Input.Key),
                         Is.EqualTo(("RESTED 25 HOURS 10 MINUTES", 1631800, 1631800, 8, 6, 0)));
             Assert.That(g.Scene.Hour, Is.EqualTo(3), "the scene captured at the last step: the sky follows the hours (2 o'clock + 25 hours)");
+        }
+
+        /// <summary>
+        /// A short tap of Escape, pressed and let go within a step's frame, ends the rest after that step: the frame waits
+        /// for a key (the original peeked without pause and saw every key). Run with the game state, which hands the tap
+        /// to the keyboard as the original's handler would.
+        /// </summary>
+        [Test]
+        public void ATapOfEscapeEndsTheRest()
+        {
+            var g = Healthy();
+            g.Clock.Running = 0;            // the game menu stops the game clock
+            g.Party[0].HitPoints = 5;
+            var runner = new SequenceRunner(Rest.Party(g), g);
+            int steps = 0;
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; )
+            {
+                if (++steps > 1000) Assert.Fail("the tap was not seen");
+                r = steps == 3 ? runner.Advance(0, new[] { InputEvent.KeyDown(ScanEscape), InputEvent.KeyUp(ScanEscape) }) : runner.Advance(r.WaitTicks, null);
+            }
+            Assert.That((g.MessageText, g.Clock.GameClock), Is.EqualTo(("RESTED 30 MINUTES", 1000 + 30 * ClockState.TicksPerHour)));
+        }
+
+        /// <summary>rest1 rest.20 through the rest's sequence: under a sky the wandering figure comes after 350 minutes and ends the rest without a message, the hour mark set to the clock.</summary>
+        [Test]
+        public void TheWanderingFigureEndsTheRest()
+        {
+            var g = Rest2Party(20, out _, out _, out _);
+            g.MessageText = "before";
+            RunParty(g, 1000);
+            var m = g.Here.Monsters[0];
+            Assert.That((g.MessageText, g.Clock.GameClock, g.Clock.HourMark, m.Row, m.Ai), Is.EqualTo(("before", 379000, 379000, g.PartyY + 0x10000, 1)));
         }
 
         /// <summary>rest1 rest.4: a poisoned member, the player does not go on: the rest ends after the first step without a message, the hour mark set.</summary>
@@ -395,6 +427,7 @@ namespace DreamForge.Tests.Spells
                     else g.Input.Buttons = 0;
                     continue;
                 }
+                if (r.Kind != RequestKind.WaitInput) continue;
                 frames.Add(r.WaitTicks);
                 if (r.WaitTicks == T.RestLearnedTicks) texts.Add(g.MessageText);
             }

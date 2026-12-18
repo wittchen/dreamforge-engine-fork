@@ -17,9 +17,6 @@ namespace DreamForge.Simulation
         public const int TextRow = 0xaa, TextCol = 0x20, TextWidth = 0x100, Font = 1;
         /// <summary>The buttons: their row, the no button's and the yes button's column, the rows and columns of a button's click area.</summary>
         public const int ButtonRow = 0xc8, NoCol = 0x60, YesCol = 0xb0, ClickRows = 0x18, ClickCols = 0x30;
-        /// <summary>The ticks a pressed button stands before the question closes.</summary>
-        [NotOriginal(NotOriginalKind.Addition, "the original showed the pressed button and returned at once, leaving the question on the screen until something drew over it; here it stands one frame of the game's main loop, then the page closes")]
-        public const int PressedTicks = 2;
 
         /// <summary>
         /// Shows <paramref name="question"/> in the stone frame with the two buttons and waits for a click on one of them:
@@ -29,6 +26,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "ui_confirm_dialogue")]
         [NotOriginal(NotOriginalKind.Addition, "the question is a page over the play screen (ScreenLayers.OpenPage), closed after the answer; the original drew it on the back page and flipped")]
+        [NotOriginal(NotOriginalKind.Addition, "the original showed the pressed button and returned at once, leaving the question on the screen until something drew over it; here the pressed button stands one frame of the game's main loop (GameState.FrameTicks), then the page closes")]
         public static IEnumerable<Request> Ask(GameState g, string question, Out<int> answer)
         {
             var art = g.Art;
@@ -66,7 +64,7 @@ namespace DreamForge.Simulation
                 Button(page, art, picked == 0 ? 1 : 3, picked == 0 ? NoCol : YesCol);
                 g.Screen.Version++;
                 answer.Value = picked;
-                yield return Request.Frame(PressedTicks);
+                yield return Request.Frame(g.FrameTicks);
                 g.Screen.ClosePage();
                 yield break;
             }

@@ -2,7 +2,8 @@
 // Resting (revenloft-re src/game/party/rest.c): where the party may rest, the wandering monster that ends a rest, and the
 // rest itself, a sequence that runs the steps of RestRules in the original's order, asks the player (ConfirmDialog),
 // deals poison and disease, lets the casters heal and announces the spells relearned. The rest's entry (the game menu's
-// "rest") is the game's: it runs Rest.Party with yield return Request.Call.
+// "rest", stage "spells and rest", area 4) is the game's: it is to run Rest.Party with yield return Request.Call while the
+// game clock stands, as game_menu does.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -40,6 +41,9 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_area_enclosed")]
         [NotOriginal(NotOriginalKind.Inferred, "a ray that leaves the map stops as at a wall: the levels are closed by walls, and the original read the bytes beyond the map")]
+        [OriginalBugKept("DF-E45", "as the original until the owner decides (the fork's find): with step movement on, move_step_vector gives one whole-cell step per 45-degree sector, so the 360 rays are eight rays " +
+                                   "stepping whole cells, and a hostile figure off those eight lines is not met; the quick start refuses the rest in free movement (the assassin in view) and allows it in step movement",
+                         "src/game/party/rest.c:54, src/game/party/move.c:627-643")]
         public static bool AreaEnclosed(GameState g)
         {
             var lv = g.Here.Data;
@@ -85,15 +89,22 @@ namespace DreamForge.Simulation
             {
                 if (m.Absent) continue;
                 if (!g.TypeNumbered(m.Type).Hostile) continue;
-                int word = lv.WordAt(m.Cell);
-                if ((word & InViewBit) != 0) return true;
-                if (System.Math.Abs((m.Row >> 16) - row) < 0xf && System.Math.Abs((m.Col >> 16) - col) < 0xf && (word & SeenBit) != 0) return true;
+                if (Monsters.InView(g, m.Cell)) return true;
+                if (System.Math.Abs((m.Row >> 16) - row) < 0xf && System.Math.Abs((m.Col >> 16) - col) < 0xf && Seen(g, m.Cell)) return true;
             }
             return false;
         }
 
-        // A cell's map word: in view (bit 6), seen once (bit 10).
-        const int InViewBit = 0x40, SeenBit = 0x400;
+        /// <summary>The cell's seen-once mark (map word bit 10).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "a cell off the map is not seen (the original read past its map), as Monsters.InView")]
+        static bool Seen(GameState g, int cell)
+        {
+            var lv = g.Here.Data;
+            return cell >= 0 && cell < lv.Width * lv.Height && (lv.WordAt(cell) & SeenBit) != 0;
+        }
+
+        // A cell's map word: seen once (bit 10).
+        const int SeenBit = 0x400;
 
         // ------------------------------------------------------------------ the wandering monster
 
@@ -107,6 +118,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_wandering_monster")]
         [OriginalBug("B036", "the two column attempts took the party's row as the figure's column and kept the row of the attempt above, so the figure could land anywhere on the level and the rest still ended",
                      "Thomas, 18.12.2026: fixed - the left and right attempts stand on the party's row, one column beside the party's", "src/game/party/rest.c:137-141")]
+        [OriginalBugKept("DF-E46", "as the original until the owner decides (the fork's find): the figure moved beside the party keeps its old cell index, so the tests of its cell in view (the rest's, the figures') read the old cell until it moves",
+                         "src/game/party/rest.c:128-153")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation redraws the figures (FiguresChanged) after one came")]
         public static bool WanderingMonster(GameState g)
         {
@@ -119,7 +132,7 @@ namespace DreamForge.Simulation
                 {
                     var m = monsters[i];
                     if (m.Absent) continue;
-                    if ((g.Here.Data.WordAt(m.Cell) & InViewBit) != 0) continue;
+                    if (Monsters.InView(g, m.Cell)) continue;
                     if (m.Type != type) continue;
                     if (System.Math.Abs((short)(m.Col >> 16) - (short)(g.PartyX >> 16)) <= 10 || System.Math.Abs((short)(m.Row >> 16) - (short)(g.PartyY >> 16)) <= 10) continue;
                     int oldRow = m.Row, oldCol = m.Col;
@@ -157,6 +170,9 @@ namespace DreamForge.Simulation
         [OriginalBugKept("DF-E42", "as the original until the owner decides (the fork's find): the caster slot is tested as a truth value (slot != 0), so a member whose casting class is in its first class slot (a pure mage or cleric) " +
                                    "leaves nothing, while one without the class (slot -1) counts its cells; a pure caster who dies of poison or disease keeps the rest from ending by itself",
                          "src/game/party/rest.c:170-171")]
+        [OriginalBugKept("DF-E44", "as the original until the owner decides (the fork's find): the priest count holds one per priest, but a dying priest takes one off per cell with missing casts, " +
+                                   "so a priest with two or more such cells takes it below 0 and the rest does not end by itself; fixing DF-E42 alone would let pure clerics do the same",
+                         "src/game/party/rest.c:171, src/game/party/restrule.c:65, :71, :299")]
         public static void CountUnlearned(GameState g, int member, RestState rs)
         {
             int priestSlot = SpellBooks.CasterSlot(g, SpellBooks.Priest, member);
@@ -199,13 +215,14 @@ namespace DreamForge.Simulation
         /// disease ask whether to go on (no: the rest ends), poison and disease deal their damage, the casters heal, hit
         /// points come back by the day, and once the rest time is up each spell relearned is announced. At the end the open
         /// spell panels are rebuilt (when spells were to be relearned) and the time rested is reported. The game clock's hour
-        /// mark is set to the clock, so the hours rested do not run through the clock's step afterwards.
+        /// mark is set to the clock, so the hours rested do not run through the clock's step afterwards. The caller stops the
+        /// game clock first (game_menu does), so the rest's frames add no ticks to it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_party")]
         [OriginalBug("B035", "(a) the answer to the healing prompt was only set when the prompt was asked, otherwise read from an uninitialised local",
                      "Thomas, 18.12.2026: fixed - not asked means no healing", "src/game/party/rest.c:222, :241")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: the rest shows one frame per 10-minute step (SpellTables.RestStepTicks, the scene captured so the sky follows the hours), " +
-                                               "where the original ran all steps at the machine's pace; Escape is peeked after each frame")]
+                                               "where the original ran all steps at the machine's pace; a key pressed during the frame ends its wait, and Escape then ends the rest as Escape peeked after it does")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: each spell relearned stands a short while (SpellTables.RestLearnedTicks), where the original's announcements flashed by")]
         [NotOriginal(NotOriginalKind.Placeholder, "the party panels drawn after each step (hud_draw_party_panels) are the presentation's: it draws the party strip from the state")]
         public static IEnumerable<Request> Party(GameState g)
@@ -226,6 +243,8 @@ namespace DreamForge.Simulation
             }
             var cure = new RestCureRequest();
             var learned = new RestLearned();
+            var key = new Out<int>();
+            bool escape = false;
             do
             {
                 if (RestRules.Finished(rs)) break;
@@ -260,12 +279,14 @@ namespace DreamForge.Simulation
                     while (RestRules.RelearnNext(g, rs, learned))
                     {
                         g.PostMessage(string.Format(t.RestLearned, g.Party[learned.Member].Name) + SpellBooks.Name(g, learned.Spell));
-                        yield return Request.Frame(t.RestLearnedTicks);
+                        yield return Request.WaitInput(InputMask.Key, t.RestLearnedTicks, key);
+                        if (key.Value == KeyEscape) escape = true;
                     }
                 }
                 g.Scene.Capture(g);
-                yield return Request.Frame(t.RestStepTicks);
-            } while (Keyboard.NextEvent(g, false) != KeyEscape);
+                yield return Request.WaitInput(InputMask.Key, t.RestStepTicks, key);
+                if (key.Value == KeyEscape) escape = true;
+            } while (!escape && Keyboard.NextEvent(g, false) != KeyEscape);
             if (Keyboard.NextEvent(g, false) != 0) Keyboard.NextEvent(g, true);
             if (rs.AnyPending != 0)
             {

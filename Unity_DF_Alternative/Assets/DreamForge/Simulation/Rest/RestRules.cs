@@ -195,6 +195,9 @@ namespace DreamForge.Simulation
 
         /// <summary>Nothing left to recover: no one hurt, no spell to relearn.</summary>
         [PortedFrom("revenloft-re", "src/game/party/restrule.c", "rest_finished")]
+        [OriginalBugKept("DF-E43", "as the original until the owner decides (the fork's find): the hurt count goes down each time a member reaches its maximum or dies of poison or disease, with no mark that it was counted, " +
+                                   "so a poisoned member healed twice takes it below 0, and a rest whose count is not exactly 0 does not end by itself",
+                         "src/game/party/restrule.c:104, :168-171, :271-274, :380")]
         public static bool Finished(RestState rs) => rs.HurtCount == 0 && rs.MagePending == 0 && rs.PriestPending == 0;
 
         // ------------------------------------------------------------------ the steps
