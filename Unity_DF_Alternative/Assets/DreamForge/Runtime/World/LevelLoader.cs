@@ -540,6 +540,12 @@ namespace DreamForge.World
                     Debug.Log($"[SIM] start given on the command line: level {startLevel}, cell ({startX}, {startY}), facing {spawnFacing}");
                 }
                 else if (startError != null) Debug.LogWarning($"[SIM] {startError}; starting as the scene says");
+                // -rest-step, -rest-learned, -spell-fx, -spell-busy: the paces set in the game's own spell tables, which every
+                // start of this program takes, the load from the menu included; the command line stays the same, so a start
+                // after a defeat sets the same values again
+                var paces = GameProfile.SpellPaceFromArguments(Environment.GetCommandLineArgs(), Profile.World.Spells, out var paceErrors);
+                foreach (string pace in paces) Debug.Log($"[SIM] pace given on the command line: {pace}");
+                foreach (string paceError in paceErrors) Debug.LogWarning($"[SIM] {paceError}");
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 if (!StartSimulation(save, atSave)) Fail("The game could not start on the simulation; see the console.");

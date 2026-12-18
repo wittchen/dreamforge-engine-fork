@@ -873,6 +873,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpellEffects.WizardEye` | Addition | each frame of the world stands one frame of the game's main loop (GameState.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew |
 | `DreamForge.Simulation.SpellFx.PlayFx` | Placeholder | the portraits marked for redrawing, hud_draw_party_panels and the copies to the shown page are the presentation's: it draws the party strip and the animation's picture (ScreenLayers.Fx) from the state; the sound queue's flush is the presentation's |
 | `DreamForge.Simulation.SpellFx.PlayFx` | Addition | an animation number the game's table does not hold plays nothing |
+| `DreamForge.Simulation.SpellFx.PlayFx` | Addition | Thomas, 18.12.2026: the ticks per picture are the spell tables' (SpellTables.FxFrameTicks, the original's 3 by default), so the player build's command line can set them at the acceptance |
 | `DreamForge.Simulation.SpellPanels.Click` | Addition | a game without the panels' layout and a party slot without a member take no click |
 | `DreamForge.Simulation.SpellPanels.CloseFor` | Placeholder | the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state |
 | `DreamForge.Simulation.SpellPanels.Draw` | Placeholder | the panel's state drawn (open 1) is set by the main loop where the original draws; the presentation composes the party strip from the state; the copy to the shown page is the presentation's |
@@ -923,8 +924,10 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.FacingFromArguments` | Addition | the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
+| `DreamForge.Games.GameProfile.SpellPaceFromArguments` | Addition | the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed |
 | `DreamForge.Games.GameProfile.StartFromArguments` | Addition | a start of the player build at a level and cell for the owner's checks (Thomas, 17.12.2026: Startangabe für die App); the original starts from a save |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
+| `DreamForge.Games.GameProfile.TicksFromArguments` | Addition | the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed |
 | `DreamForge.Games.GameWorld.Start` | Addition | the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save |
 | `DreamForge.Games.StrahdAppIcon` | Addition | the app icon of a player build; the original is a DOS program without one |
 | `DreamForge.Games.StrahdCombat.DeathScripts` | Placeholder | the fades' 0x9c4 and the wait for the fade out (snd_music_wait_fade) come with the sound stage: the music changes are events |

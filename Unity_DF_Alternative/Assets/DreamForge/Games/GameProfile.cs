@@ -150,6 +150,72 @@ namespace DreamForge.Games
         }
 
         /// <summary>
+        /// The command-line options of the four paces nobody has seen in the running original, each in ticks of the game
+        /// clock (18.2 a second): a rest's 10-minute step (<c>-rest-step 2</c>, <see cref="SpellTables.RestStepTicks"/>),
+        /// the stand of each spell relearned (<c>-rest-learned 18</c>, <see cref="SpellTables.RestLearnedTicks"/>), a picture
+        /// of a spell effect animation (<c>-spell-fx 3</c>, <see cref="SpellTables.FxFrameTicks"/>) and the grey spell panel
+        /// after a cast (<c>-spell-busy 64</c>, <see cref="SpellPanelLayout.BusyTicks"/>).
+        /// </summary>
+        public const string RestStepOption = "-rest-step", RestLearnedOption = "-rest-learned", SpellFxOption = "-spell-fx", SpellBusyOption = "-spell-busy";
+
+        /// <summary>
+        /// The ticks given with <paramref name="option"/> on the command line: <paramref name="ticks"/>, 0 or more. False
+        /// and 0 without the option; false and an <paramref name="error"/> when the value is missing or no number of 0 or
+        /// more. The first occurrence counts.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed")]
+        public static bool TicksFromArguments(string[] args, string option, out int ticks, out string error)
+        {
+            ticks = 0; error = null;
+            if (args == null) return false;
+            int at = Array.FindIndex(args, a => string.Equals(a, option, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) return false;
+            string value = at + 1 < args.Length ? args[at + 1]?.Trim() : null;
+            if (!int.TryParse(value, out ticks) || ticks < 0)
+            {
+                ticks = 0;
+                error = $"{option} needs ticks of the game clock (0 or more, 18.2 a second)";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Sets in the game's spell tables <paramref name="tables"/> each pace given on the command line
+        /// (<see cref="RestStepOption"/>, <see cref="RestLearnedOption"/>, <see cref="SpellFxOption"/>,
+        /// <see cref="SpellBusyOption"/>) and returns a line for each value set. <paramref name="errors"/> gets a line for
+        /// each bad value and for each pace the game has no table for; that pace keeps the game's own value. Without the
+        /// options nothing changes.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed")]
+        public static List<string> SpellPaceFromArguments(string[] args, SpellTables tables, out List<string> errors)
+        {
+            var set = new List<string>();
+            var bad = new List<string>();
+            void Take(string option, string what, string field, bool has, Action<int> write)
+            {
+                if (!TicksFromArguments(args, option, out int ticks, out string error))
+                {
+                    if (error != null) bad.Add(error + "; the game's own value holds");
+                    return;
+                }
+                if (!has)
+                {
+                    bad.Add($"{option}: the game has no {(tables == null ? "spell tables" : "spell panels")}");
+                    return;
+                }
+                write(ticks);
+                set.Add($"{option} {ticks}: {what} stands {ticks} ticks ({field})");
+            }
+            Take(RestStepOption, "each 10-minute step of a rest", "SpellTables.RestStepTicks", tables != null, v => tables.RestStepTicks = v);
+            Take(RestLearnedOption, "each spell relearned in a rest", "SpellTables.RestLearnedTicks", tables != null, v => tables.RestLearnedTicks = v);
+            Take(SpellFxOption, "each picture of a spell effect animation", "SpellTables.FxFrameTicks", tables != null, v => tables.FxFrameTicks = v);
+            Take(SpellBusyOption, "the grey spell panel after a cast", "SpellPanelLayout.BusyTicks", tables?.Panel != null, v => tables.Panel.BusyTicks = v);
+            errors = bad;
+            return set;
+        }
+
+        /// <summary>
         /// The game key given with <see cref="GameOption"/> on the command line, normalised as <see cref="ForKey"/>
         /// takes it. Null without the option. Null and an <paramref name="error"/> when the option has no value or
         /// names no game. The first occurrence counts; every other argument is ignored, including what Steam appends

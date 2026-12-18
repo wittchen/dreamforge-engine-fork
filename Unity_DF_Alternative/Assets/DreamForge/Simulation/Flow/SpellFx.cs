@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The spell effect animation over the party portraits (revenloft-re src/game/spells/cast.c, spell_play_fx): the frames of
-// the game's animation over a member's portrait, or over every living member's, three ticks each. The picture is state
-// (ScreenLayers.Fx), which PlayScreen.Compose draws over the party strip.
+// the game's animation over a member's portrait, or over every living member's, three ticks each (SpellTables.FxFrameTicks).
+// The picture is state (ScreenLayers.Fx), which PlayScreen.Compose draws over the party strip.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -32,14 +32,17 @@ namespace DreamForge.Simulation
     /// <summary>Spell effect animations over the party portraits.</summary>
     public static class SpellFx
     {
-        /// <summary>Ticks each frame of an animation stands (clock_wait_ticks(3, 0)).</summary>
+        /// <summary>
+        /// The original's ticks each frame of an animation stands (clock_wait_ticks(3, 0)): the default of
+        /// <see cref="SpellTables.FxFrameTicks"/>, which the animation waits.
+        /// </summary>
         public const int FrameTicks = 3;
 
         /// <summary>
         /// Plays animation <paramref name="animIndex"/> of the game's table (<see cref="SpellTables.FxAnims"/>) over the
         /// portrait of member <paramref name="who"/>, or over every living member when <paramref name="allMembers"/> is
-        /// set, one frame per three ticks; the game's twice-drawn animation (<see cref="SpellTables.FxDrawnTwice"/>) has a
-        /// second copy further right. Afterwards the portraits are drawn again without it.
+        /// set, one frame per <see cref="SpellTables.FxFrameTicks"/> ticks (the original's three); the game's twice-drawn
+        /// animation (<see cref="SpellTables.FxDrawnTwice"/>) has a second copy further right. Afterwards the portraits are drawn again without it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_play_fx")]
         [OriginalBug("B1084", "with every member and none alive the closing copy of the panels used an unset panel row",
@@ -47,6 +50,7 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing, hud_draw_party_panels and the copies to the shown page are the presentation's: " +
                                                   "it draws the party strip and the animation's picture (ScreenLayers.Fx) from the state; the sound queue's flush is the presentation's")]
         [NotOriginal(NotOriginalKind.Addition, "an animation number the game's table does not hold plays nothing")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: the ticks per picture are the spell tables' (SpellTables.FxFrameTicks, the original's 3 by default), so the player build's command line can set them at the acceptance")]
         public static IEnumerable<Request> PlayFx(GameState g, int who, int animIndex, bool allMembers)
         {
             var t = g.Spells;
@@ -67,7 +71,7 @@ namespace DreamForge.Simulation
                         if (g.Party[member] != null && g.Party[member].Status < CombatRules.StatusDead) members |= 1 << member;
                 fx.Members = members;
                 fx.Frame = anim.Frames[step];
-                yield return Request.Frame(FrameTicks);          // clock_wait_ticks(3, 0)
+                yield return Request.Frame(t.FxFrameTicks);      // clock_wait_ticks(3, 0)
             }
             fx.Members = 0;                                      // hud_draw_party_panels: the portraits without it
         }

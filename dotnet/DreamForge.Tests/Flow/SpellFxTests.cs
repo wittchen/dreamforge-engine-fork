@@ -52,6 +52,21 @@ namespace DreamForge.Tests.Flow
             Assert.That(log, Is.EqualTo(expected));
         }
 
+        // The ticks per picture are the spell tables' (SpellTables.FxFrameTicks; the player build's -spell-fx sets them):
+        // with 5 the frames of animation 5 come at ticks 0, 5, 10, ...
+        [Test]
+        public void ThePicturesStandTheTablesTicks()
+        {
+            var g = World();
+            g.Spells = new SpellTables { FxAnims = StrahdSpells.Tables.FxAnims, FxDrawnTwice = StrahdSpells.Tables.FxDrawnTwice,
+                                         FxSecondColumn = StrahdSpells.Tables.FxSecondColumn, FxFrameTicks = 5 };
+            var log = Play(g, 3, 5, false);
+            var expected = new List<string>();
+            for (int step = 0; step < 8; step++) expected.Add($"t{5 * step} m8 f{step} c4 s37 r114 p47");
+            expected.Add("t40 end m0");
+            Assert.That(log, Is.EqualTo(expected));
+        }
+
         // Animation 2 over all members (cast.c:602): member 1 dead (0x4000) and member 3 gone (0x8000) are skipped (:374),
         // members 0 and 2 get the same frame (:372); no second copy.
         [Test]

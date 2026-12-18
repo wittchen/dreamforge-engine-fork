@@ -121,6 +121,11 @@ namespace DreamForge.Simulation
         public SpellBookLayout Book;
         /// <summary>The game menu's pictures, places and words (GameMenu); null: the game has none (no menu opens).</summary>
         public GameMenuLayout Menu;
+        /// <summary>
+        /// The ticks each picture of a spell effect animation stands (<see cref="SpellFx.PlayFx"/>); the original's
+        /// <see cref="SpellFx.FrameTicks"/> unless the player build's command line gives another (GameProfile.SpellFxOption).
+        /// </summary>
+        public int FxFrameTicks = SpellFx.FrameTicks;
 
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (fields end) ====
     }
