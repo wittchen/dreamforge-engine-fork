@@ -38,5 +38,24 @@ namespace DreamForge.Tests
             Assert.That(items, Is.Not.Empty, "LEVELS.DAT has no levels");
             GameData.MatchGoldens("menzo levels", items);
         }
+
+        /// <summary>A level with S's header (texture tables) shows the fields read from it, not M's left empty.</summary>
+        [Test]
+        public void AHeaderOfTextureTablesShowsItsOwnFields()
+        {
+            var lv = new Level
+            {
+                Header = new LevelHeader
+                {
+                    Width = 1, Height = 1, Format = LevelHeaderFormat.TextureTables, CeilingTexture = 5, FloorTexture = 6, WallHeightClass = 2,
+                    Sky = 0xFF, CeilingColour = 3, FloorColour = 4, Music = 7, FogRange = 9, RespawnTypes = new short[] { 0x10, 0x11, -1 },
+                },
+                Cells = new[] { new Cell(0, 0) },
+                TriggerLists = Array.Empty<TriggerList>(),
+                Automap = Array.Empty<byte>(),
+            };
+            Assert.That(LevelReport.Format(lv).Split('\n')[1],
+                        Is.EqualTo("header ceiling_texture 5 floor_texture 6 wall_height_class 2 sky 255 colours 3 4 music 7 fog_range 9 respawn_types 16,17,-1"));
+        }
     }
 }
