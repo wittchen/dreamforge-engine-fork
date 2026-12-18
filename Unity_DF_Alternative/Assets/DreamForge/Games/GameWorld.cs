@@ -135,18 +135,19 @@ namespace DreamForge.Games
         /// <summary>
         /// Takes the game over from <paramref name="save"/> (<see cref="GameState.ReadSave"/>). A developer's start puts
         /// the party in the middle of cell (<paramref name="x"/>, <paramref name="y"/>) of level <paramref name="level"/>
-        /// instead, facing 0; without a save the rest of the state stays as created. A sequence: entering a level may say
+        /// instead, facing <paramref name="facing"/> (the game's angle, 0 unless given; snapped to a quarter in step
+        /// movement); without a save the rest of the state stays as created. A sequence: entering a level may say
         /// something.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save")]
-        public static IEnumerable<Request> Start(GameState g, SaveGame save, int level = -1, int x = 0, int y = 0)
+        public static IEnumerable<Request> Start(GameState g, SaveGame save, int level = -1, int x = 0, int y = 0, int facing = 0)
         {
             if (save != null) yield return Request.Call(g.ReadSave(save));
             if (level < 0) yield break;
             yield return Request.Call(g.EnterLevel(level));
             g.PartyX = x << 16 | 0x8000;
             g.PartyY = y << 16 | 0x8000;
-            g.Facing = 0;
+            g.SetFacing(facing);
             g.UpdateFixtureFlag();
         }
     }

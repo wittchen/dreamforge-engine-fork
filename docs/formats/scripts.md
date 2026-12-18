@@ -11,14 +11,18 @@ Scripts are the `RES9` entries without an `"EH"` header: `u16 count`, then `coun
 
 In S, types 0x22–0x46 and 0x52 talk, but never 0x3a (the broken mirror; its script 24 is started by nothing), and 0x3b and 0x3c only with quest flag 0x35 or 0x36 set and 0x48 clear (revenloft-re `mon_type_is_talk_target`). Scripts 1, 9, 0x15, 0x17, 0x19, 0x1a and 0x1c are also started by the program (a figure risen again, the possession, three story items, Strahd's return). Opcodes 3, 4, 11, 12 and 28 occur in no script of S; ops 0 and 1 only with n = 0.
 
+Counted in S's data: 36 placed figures of 34 types on 15 levels talk (22 of them present with no plot flag set; none on the quick start's level 0x16). The 38 scripts hold 4,237 instructions in 11,396 words with 1,030 jump targets, and mostly draw: 1,044 × op 16, 476 × op 17, 327 timers (op 15). 17 joins (op 5) in 15 scripts name each of the ten built-in characters; op 22 names 21 types and once `0xFFFF`, never 0x29, so revenloft-re's B510 is never reached; plot flags are set 50 times and tested 45 times, never cleared or toggled; items are given 11 times, taken 17 times (15 of them the coin's pieces, in one script), dropped twice and tested 6 times. INIT 15 is 103 and INIT 17 is 414; `RES9` has 555 entries, and 517–554 are the only ones without `"EH"`.
+
+Operands that name game data count from bases. A text is the operand plus the text base (op 25; every script of S sets it once, within its first three instructions, and starting a conversation does not reset it, DF-E18); an answer slot keeps the bare operand, and op 20 compares its id with the slots'. A picture is `RES9` entry INIT 15 + picture base (op 23) + picture; all 1,245 picture references of S are `EH` type 1 pictures. A speech is sound INIT 16 + speech base (op 39) + speech, a script sound (op 28) INIT 13 + number. The original loads each answer's text into a buffer of 0x100 bytes; every answer text of S fits (the longest line of a figure has 444 characters). S's scripts use texts 239–586 of `T`, all present, with 129 `[plural|singular]` forms in 75 texts. Script 24 has no op 27, and its one line is the empty text 515.
+
 ## How a script runs
 
 1. Run from word 0 until opcode 14 (open choices) or 27 (end); an opcode 7 on the way is passed over, opcode 36 ends the conversation.
-2. Show up to four choices. The one picked runs from its target until any stop code (7, 14 or 27); opcode 27 in a branch ends only the branch. Then the choices are shown again. A right click leaves the choices.
+2. Show up to four choices. The one picked runs from its target until any stop code (7, 14 or 27); opcode 27 in a branch ends only the branch. Then the choices are shown again. A right click leaves the choices. S's conversation reads no key, only the mouse; when the player picks the member who leaves for a joining companion, a right click is passed over.
 3. Opcode 21 makes the conversation end after the current branch.
 4. Finally, run on from behind the opcode 14 to opcode 27 (the farewells).
 
-Five repeating timers (opcode 15) run while the script waits for a click (the NPC's line, the choices), for the talking animation; each runs its script to a stop code when its period has passed. Jump targets are word positions; `0xFFFF` means none. No operand is checked by the original: an answer slot of 4 or more, a timer of 5 or more, a local flag of 32 or more or a position behind the script would reach beyond its table (none of S's scripts does).
+Five repeating timers (opcode 15) run while the script waits for a click (the NPC's line, the choices), for the talking animation; each runs its script to a stop code when its period has passed. Jump targets are word positions; `0xFFFF` means none. No operand is checked by the original: an answer slot of 4 or more, a timer of 5 or more, a local flag of 32 or more or a position behind the script would reach beyond its table (none of S's scripts does). Not checked: whether a timer's script reaches op 2, 5 or 14, whose waits would then nest inside the wait the timer runs in.
 
 ## Opcodes
 
@@ -65,6 +69,14 @@ Five repeating timers (opcode 15) run while the script waits for a click (the NP
 | 51, 52, 53 | target | jump if the counter is above 4, if any of a block of flags is set, on five flag pairs | P |
 | 54 | number, target | jump if a variable has that value | P |
 | 55 | n, n words | preload pictures | P |
+
+## Speech, sound and music (S)
+
+The engine has no sound output yet: speech, sounds and music go out as events. What the original does, read from revenloft-re `src/game/script/dialogue.c`:
+
+- **Speech.** 173 lines (op 2); 171 carry a speech (not `0xFFFF`), 28 of them speech 0; the two without are in scripts 3 and 7. Op 39 is in every script but 24. With sound a line ends at a click or when its speech ends; without sound it waits for the click, as the engine does. Conversations 9 and 0x17 follow speech 2 and speech 0 with a reply speech, 10 and 2 *(as read, not checked)*. A companion who leaves says its farewell text with its speech (`npc_leave_farewell`).
+- **Music.** A conversation remembers the music's group, song, volume and tempo, fades it out and puts it back at its end; conversation 0x1c (Strahd's return) does neither, and after conversation 0x14 has changed the level the music is not put back. Op 29 waits for a running fade, then fades its group in at tempo 0x64 and volume 0x37. S has 36 ops 29, one in every script but 24 and 28, with music 26–33.
+- **Sounds.** Op 28 occurs in no script of S.
 
 ## Who speaks
 

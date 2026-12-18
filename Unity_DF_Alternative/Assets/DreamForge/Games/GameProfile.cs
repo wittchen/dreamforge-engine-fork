@@ -81,6 +81,9 @@ namespace DreamForge.Games
         /// <summary>The command-line options of a start somewhere else than the save: <c>-level 9 -cell 22,66</c> (level number, cell column and row).</summary>
         public const string LevelOption = "-level", CellOption = "-cell";
 
+        /// <summary>The command-line option of the facing for a start given with <see cref="LevelOption"/>: <c>-facing 270</c> (the game's angle in degrees).</summary>
+        public const string FacingOption = "-facing";
+
         /// <summary>
         /// The start given with <see cref="LevelOption"/> and <see cref="CellOption"/> on the command line: level
         /// <paramref name="level"/>, cell (<paramref name="x"/>, <paramref name="y"/>); without <see cref="CellOption"/>
@@ -109,6 +112,29 @@ namespace DreamForge.Games
             {
                 level = -1; x = -1; y = -1;
                 error = $"{CellOption} needs a cell as column,row (for example 22,66)";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The facing given with <see cref="FacingOption"/> on the command line: the game's angle <paramref name="facing"/>
+        /// in degrees, 0 to 359 (GameState.Facing; the log's "facing" after a start). False and 0 without the option, as a
+        /// start given with <see cref="LevelOption"/> faces without it; false and an <paramref name="error"/> when the value
+        /// is missing or no number from 0 to 359. The first occurrence counts. A save's start keeps the save's facing.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save")]
+        public static bool FacingFromArguments(string[] args, out int facing, out string error)
+        {
+            facing = 0; error = null;
+            if (args == null) return false;
+            int at = Array.FindIndex(args, a => string.Equals(a, FacingOption, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) return false;
+            string value = at + 1 < args.Length ? args[at + 1]?.Trim() : null;
+            if (!int.TryParse(value, out facing) || facing < 0 || facing > 359)
+            {
+                facing = 0;
+                error = $"{FacingOption} needs the game's angle in degrees (0 to 359)";
                 return false;
             }
             return true;

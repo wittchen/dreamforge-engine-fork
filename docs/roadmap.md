@@ -109,6 +109,8 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Own choices** (owner, 17.12.2026): films stay placards with their effect, also from a conversation; no sound, voices and music are events only; the talking animation keeps the original's pace.
     - **Checked:** the interpreter's rules against revenloft-re's templates (every rule opcode, 3000 seeded cases), all 38 scripts read whole, a conversation by a click from start to end on the quick start's data, joins, a story exit and the redraw in `dotnet/DreamForge.Tests`.
     - **Not yet:** saving companions and conversations; spell books of joining companions (spells); sound.
+    - **Not checked:** the conversation's palette, the talking animation and the pointer against DOSBox; a story conversation reached by a start at its level in a click test; whether the two figures of level 0x17 can be reached on foot; whether the palette set changes from level 0x16 to 0x17 and in the mirror's flight to 0x11, which decides whether the redraw's overlay pictures 0x7b and 0x14 show at all; whether any script speaks before its screen is first shown by op 17 or the answers (then only the speech box stands over the play screen); that no script reaches op 19 with all four answers set (DF-E21: the scripts were read straight through, not run).
+    - **Open:** `Companions.ClearRunTime` clears the run-time part (from 0x10B) field by field, and no test notices a field added there later (spells): add it there too.
 
 ## Next
 
@@ -116,7 +118,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
 - **Kind 0 records ("decals").** 173 in M, all face 0, position 0, flags 0x10, with the high byte of 0x08 on a wall texture. Not wall pictures; meaning unknown.
 - **Overlay half.** Which half of the face an even overlay position is on is not settled (`WallOverlays.EvenPositionHalf`); check level 1's pictures in the game.
 - **Sky (M).** Levels with ceiling tile −1 show the background colour and no ceiling; sky art is not drawn yet (S's is, roadmap item 35).
-- **Show text, sound and plot flags (operations 5, 7–10) are unused in M's levels.** No trigger list in M uses them, and examine spots carry a picture number, not text. Their arguments (y, x, argument, argument 2) can't be pinned down from M's data, so they stay logged. They need *Stone Prophet* or *Strahd* data, or a DOSBox check. Operation 12 (raise an event, 11 uses, argument 2–42) is handled by the program.
+- **Show text, sound and plot flags (operations 5, 7–10) are unused in M's levels.** No trigger list in M uses them, and examine spots carry a picture number, not text. Their arguments (y, x, argument, argument 2) can't be pinned down from M's data, so they stay logged. They need *Stone Prophet* or *Strahd* data, or a DOSBox check. S's levels use operation 5 twenty times and 8 four times, and 7, 9 and 10 never (formats/levels.md, "Trigger lists"). Operation 12 (raise an event, 11 uses, argument 2–42) is handled by the program.
 - **Other trigger operations.** Effects, sound, music, text, plot flags, cutscenes, events and NPC spawns are logged but not run.
 - **World map.** Exits to level 99 (the world map) are logged and ignored.
 - **Map edges.** Some levels (for example 45) are open up to the edge of the grid, where we draw dark debug faces. What the game shows there is unknown (sky, nothing, or unreachable).

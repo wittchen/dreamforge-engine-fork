@@ -222,6 +222,20 @@ namespace DreamForge.Tests.State
         }
 
         /// <summary>
+        /// A game started while the host's pointer lies outside the window (the app started from elsewhere) keeps the
+        /// pointer where mouse_init_cursor put it, the middle of the screen, and asks for no menu: from row 0 the first
+        /// page closed (the line said on arriving) would open the menu.
+        /// </summary>
+        [Test]
+        public void StartedWithThePointerOutsideTheGameAsksForNoMenu()
+        {
+            var g = new GameState();
+            var host = new Host(g);
+            host.Give(0, 0, 0, outside: true);
+            Assert.That((g.MenuRequest, g.Input.PointerCol, g.Input.PointerRow), Is.EqualTo((0, 0xa0, 0xc8)), "outside from the start");
+        }
+
+        /// <summary>
         /// Row 0 in the window asks for the menu as in the original. Left above the window after the menu closed (Esc), the
         /// pointer moving along there asks for no new one; back in at row 0 it asks again.
         /// </summary>

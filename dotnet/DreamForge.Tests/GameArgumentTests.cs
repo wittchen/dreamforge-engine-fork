@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// "-game", "-level" and "-cell" on a player's command line (GameProfile.KeyFromArguments, StartFromArguments; docs/data-setup.md, "Player builds").
+// "-game", "-level", "-cell" and "-facing" on a player's command line (GameProfile.KeyFromArguments, StartFromArguments, FacingFromArguments; docs/data-setup.md, "Player builds").
 using DreamForge.Games;
 using NUnit.Framework;
 
@@ -47,6 +47,30 @@ namespace DreamForge.Tests
             Assert.That((level, x, y), Is.EqualTo((23, -1, -1)), "without -cell the level's own start");
             Assert.That(GameProfile.StartFromArguments(new[] { Player, "-game", "strahd" }, out level, out _, out _, out error), Is.False);
             Assert.That((level, error), Is.EqualTo((-1, (string)null)), "without -level the save decides, no error");
+        }
+
+        [Test]
+        public void TheStartGivenFacesAsGiven()
+        {
+            string[] args = { Player, "-game", "strahd", "-level", "9", "-cell", "23,66", "-FACING", " 270 " };
+            Assert.That(GameProfile.FacingFromArguments(args, out int facing, out string error), Is.True);
+            Assert.That((facing, error), Is.EqualTo((270, (string)null)), "facing 270");
+            Assert.That(GameProfile.FacingFromArguments(new[] { Player, "-level", "9", "-cell", "23,66" }, out facing, out error), Is.False);
+            Assert.That((facing, error), Is.EqualTo((0, (string)null)), "without -facing 0, as before, no error");
+        }
+
+        [TestCase("-facing")]
+        [TestCase("-facing", "-level", "9")]
+        [TestCase("-facing", "360")]
+        [TestCase("-facing", "-90")]
+        [TestCase("-facing", "west")]
+        public void ABadFacingIsAnErrorNotAFacing(params string[] tail)
+        {
+            var args = new string[tail.Length + 1];
+            args[0] = Player;
+            tail.CopyTo(args, 1);
+            Assert.That(GameProfile.FacingFromArguments(args, out int facing, out string error), Is.False);
+            Assert.That((facing, error), Is.EqualTo((0, "-facing needs the game's angle in degrees (0 to 359)")));
         }
 
         [TestCase("-level")]
