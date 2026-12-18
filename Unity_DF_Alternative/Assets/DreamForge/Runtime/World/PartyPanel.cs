@@ -13,8 +13,9 @@ using Mouse = UnityEngine.InputSystem.Mouse;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The party from a save: portraits, names and hit points along the bottom, and a character sheet (C toggles
-    /// it, 1-4 pick the character). With the simulation (S) C and 1-4 click the first member's or that member's
+    /// The party from a save (with the simulation its party, which joins and replacements change, as the frame's
+    /// strip): portraits, names and hit points along the bottom, and a character sheet (C toggles it, 1-4 pick the
+    /// character). With the simulation (S) C and 1-4 click the first member's or that member's
     /// portrait instead, which opens the game's inventory (SimulationHost.OpenInventory). Read-only: nothing here
     /// changes a character.
     ///
@@ -136,16 +137,8 @@ namespace DreamForge.World
             // Any top-level game file gives the game folder; saves are in its SAVEnn subfolders.
             string init = DataPaths.Resolve(game, "INIT", over, out _);
             if (init == null) return null;
-            string dir = Path.GetDirectoryName(init);
-            var folders = string.IsNullOrWhiteSpace(saveFolder)
-                ? Directory.GetDirectories(dir, "SAVE*").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
-                : new[] { Path.Combine(dir, saveFolder.Trim()) }.AsEnumerable();
-            foreach (var f in folders)
-            {
-                var p = DataPaths.FindFile(new[] { f }, "SAVE.DAT");
-                if (p != null) return p;
-            }
-            return null;
+            if (string.IsNullOrWhiteSpace(saveFolder)) return DataPaths.SaveFiles(init).FirstOrDefault();   // as the game list checks
+            return DataPaths.FindFile(new[] { Path.Combine(Path.GetDirectoryName(init), saveFolder.Trim()) }, "SAVE.DAT");
         }
 
         readonly Character[] portraitOf = new Character[SaveGame.PartySize];   // the member each portrait was made for
