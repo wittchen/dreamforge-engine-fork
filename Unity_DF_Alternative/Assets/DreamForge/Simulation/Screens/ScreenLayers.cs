@@ -100,7 +100,7 @@ namespace DreamForge.Simulation
         /// draws it on the page it shows; empty when none is open.
         /// </summary>
         public readonly IndexedCanvas Full = new IndexedCanvas(Width, Height);
-        /// <summary>Whether the whole screen is open (the play screen under it is hidden).</summary>
+        /// <summary>Whether the whole screen is open (the play screen under it is hidden, unless <see cref="FullOverPlay"/>).</summary>
         public bool FullOpen;
         /// <summary>The whole screen lies over the standing play screen instead of hiding it: its see-through pixels show the play screen (the conversation's pages).</summary>
         public bool FullOverPlay;

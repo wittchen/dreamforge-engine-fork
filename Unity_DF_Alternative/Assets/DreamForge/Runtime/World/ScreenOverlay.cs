@@ -11,10 +11,12 @@ namespace DreamForge.World
     /// (the mirror's flight), the message line and, while one is open, the page of a spoken sentence, a text, a picture or
     /// a placard, over the play screen in the same
     /// rectangle as GameFrame. While the whole-screen layer is open (the inventory) it stands instead of the play screen,
-    /// on black, also when the frame is hidden, with the page over it. Each layer becomes a texture again only when the
-    /// layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the whole-screen
-    /// layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands (it only grows until
-    /// it closes). Only shows; the simulation decides what stands there and when it goes.
+    /// on black, also when the frame is hidden, with the page over it; the conversation's pages (ScreenLayers.FullOverPlay)
+    /// lie over the standing play screen with its view picture and message line instead. Each layer becomes a texture again
+    /// only when the layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the
+    /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
+    /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
+    /// Only shows; the simulation decides what stands there and when it goes.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class ScreenOverlay : MonoBehaviour
@@ -47,8 +49,8 @@ namespace DreamForge.World
         int version = -1, set = -1;
         bool pageShown, viewShown, fullShown;
         HdComposer fullHd;
-        // The whole-screen layer as last drawn: its calls, the palette set, and the last call (a list started again
-        // by the next opening tells by a differing call or fewer calls).
+        // The whole-screen layer as last drawn: its calls, the palette set, its count of replaced lists, and the last call
+        // (a list started again tells by a differing call, fewer calls or a changed count).
         int fullOps, fullSet = -1, fullResets = -1;
         IndexedCanvas.Op fullLast;
         // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
@@ -217,6 +219,11 @@ namespace DreamForge.World
                     GUI.color = Color.black;   // blackTexture is see-through black, so the white one tinted
                     GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
                     GUI.color = colour;
+                }
+                else if (frame.Showing)
+                {
+                    if (viewShown && view != null) GUI.DrawTexture(s, view);   // the play screen's own layers under the pages
+                    GUI.DrawTexture(s, message);
                 }
                 GUI.DrawTexture(s, full);
                 if (pageShown && page != null) GUI.DrawTexture(s, page);

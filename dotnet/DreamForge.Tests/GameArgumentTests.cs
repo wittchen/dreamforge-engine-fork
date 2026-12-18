@@ -43,7 +43,6 @@ namespace DreamForge.Tests
             string[] args = { Player, "-game", "strahd", "-LEVEL", "9", "-cell", " 22, 66 " };
             Assert.That(GameProfile.StartFromArguments(args, out int level, out int x, out int y, out string error), Is.True);
             Assert.That((level, x, y, error), Is.EqualTo((9, 22, 66, (string)null)), "level 9, column 22, row 66");
-            Assert.That(GameProfile.StartFromArguments(new[] { Player, "-level", "0x17" }, out level, out x, out y, out error) || error != null, "a level in hex is no number: an error");
             Assert.That(GameProfile.StartFromArguments(new[] { Player, "-level", "23" }, out level, out x, out y, out error), Is.True);
             Assert.That((level, x, y), Is.EqualTo((23, -1, -1)), "without -cell the level's own start");
             Assert.That(GameProfile.StartFromArguments(new[] { Player, "-game", "strahd" }, out level, out _, out _, out error), Is.False);
@@ -53,6 +52,7 @@ namespace DreamForge.Tests
         [TestCase("-level")]
         [TestCase("-level", "-cell", "1,2")]
         [TestCase("-level", "-3")]
+        [TestCase("-level", "0x17")]
         [TestCase("-level", "9", "-cell", "22")]
         [TestCase("-level", "9", "-cell", "22,x")]
         [TestCase("-level", "9", "-cell")]

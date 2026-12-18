@@ -84,7 +84,7 @@ namespace DreamForge.Games
         /// <summary>
         /// The start given with <see cref="LevelOption"/> and <see cref="CellOption"/> on the command line: level
         /// <paramref name="level"/>, cell (<paramref name="x"/>, <paramref name="y"/>); without <see cref="CellOption"/>
-        /// the cell is (-1, -1), the level's own start. False without <see cref="LevelOption"/>, and also with an
+        /// the cell is (-1, -1), and the engine picks one (LevelLoader: the open cell with the most open neighbours). False without <see cref="LevelOption"/>, and also with an
         /// <paramref name="error"/> when a value is missing or no number; a negative number is no value. The first
         /// occurrence counts.
         /// </summary>

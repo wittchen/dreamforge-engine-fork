@@ -203,9 +203,9 @@ namespace DreamForge.World
         bool Busy => menuOpen || (party != null && party.SheetVisible && party.Selected >= 0);
 
         /// <summary>
-        /// The simulation shows a whole screen of its own (the inventory, ScreenOverlay) instead of the play screen: the
-        /// pointer is free and maps onto that screen's pixels, there is no 3D view under it, and the engine's menu
-        /// button stays away.
+        /// The simulation shows a whole screen of its own (the inventory, the conversation; ScreenOverlay) instead of the
+        /// play screen: the pointer is free and maps onto that screen's pixels, the 3D view under it (shown only under the
+        /// conversation's see-through pixels) takes no click, and the engine's menu button stays away.
         /// </summary>
         bool SimScreenOpen => loader.Host != null && loader.Host.State != null
                               && (loader.Host.State.Screen.FullOpen || loader.Host.State.UiScreen == WorldClicks.ScreenInventory);

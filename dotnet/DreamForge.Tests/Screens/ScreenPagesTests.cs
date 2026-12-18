@@ -71,6 +71,12 @@ namespace DreamForge.Tests.Screens
             Assert.That(Replay(shown).Px, Is.EqualTo(shown.Px), "the shown page's calls draw its pixels again, the copied part included");
             Assert.That(shown.Px[120 * 320 + 110], Is.EqualTo(7), "outside the part the shown page keeps what it had");
             Assert.That(shown.Ops.Count, Is.LessThanOrEqualTo(after + 30), "each copy takes out the calls it covers: one more call per frame of the animation, not the whole list again");
+            int resets = shown.Resets;
+            shown.CopyRegion(hidden, box);
+            Assert.That(shown.Resets, Is.GreaterThan(resets), "a copy that takes calls out counts it, so a replay that only adds starts again");
+            resets = shown.Resets;
+            shown.CopyFrom(hidden);
+            Assert.That(shown.Resets, Is.GreaterThan(resets), "and so does a copy of the whole page");
         }
 
         [Test]
