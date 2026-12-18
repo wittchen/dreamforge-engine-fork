@@ -247,7 +247,7 @@ namespace DreamForge.Formats
             if (e.PayloadOffset < 0 || e.UnpackedSize < 0)
                 return null;
             byte[] src = ReadPayload(e);
-            var result = ResCompression.Decode(src, e.Compression, (int)e.DecodedSize, out _);
+            var result = ResCompression.Decode(src, e.Compression, e.DecodedSize, out _);
             return result.Ok ? null : result.Message;
         }
     }

@@ -247,7 +247,7 @@ namespace DreamForge.World
         byte[] SpriteRgba(int key, out int w, out int h)
         {
             var e = res.Entries[key];
-            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
             if (ColumnShape.IsStub(data)) { stubs.Add(key); w = h = 1; return new byte[4]; }
             var s = ColumnShape.Decode(data, spriteCanvasHeight);
@@ -266,7 +266,7 @@ namespace DreamForge.World
         ColumnShape MaskedWallShape(int key, bool warn)
         {
             var e = res.Entries[key];
-            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
             if (ColumnShape.IsStub(data)) { if (warn) Warnings.Add($"masked wall {key} is an empty stub"); return null; }
             var s = ColumnShape.Decode(data);

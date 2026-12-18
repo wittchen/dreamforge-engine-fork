@@ -102,7 +102,7 @@ namespace DreamForge.Formats
             else throw new InvalidDataException($"entry {e.Index}: unpacked size {e.UnpackedSize} is neither a wall nor a tile");
 
             byte[] src = file.ReadPayload(e);
-            var r = ResCompression.Decode(src, e.Compression, (int)e.DecodedSize, out byte[] data);
+            var r = ResCompression.Decode(src, e.Compression, e.DecodedSize, out byte[] data);
             if (!r.Ok)
                 throw new InvalidDataException($"entry {e.Index}: {r.Message}");
 

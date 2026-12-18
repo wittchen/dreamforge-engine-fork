@@ -57,7 +57,7 @@ namespace DreamForge.Diagnostics
                         if (e.Kind != ResEntryKind.Eh || e.Type != 6) continue;
                         try
                         {
-                            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+                            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
                             if (!r.Ok) throw new InvalidDataException(r.Message);
                             if (ColumnShape.IsStub(data)) { stubs++; continue; }
                             var s = ColumnShape.Decode(data);

@@ -98,8 +98,8 @@ namespace DreamForge.Formats
             for (int i = 0; i < 256; i++) t.ColumnAngles[i] = S32(d, Table400At + 4 * i);
             t.Tangent = new int[BlockBBytes / 4];
             for (int i = 0; i < t.Tangent.Length; i++) t.Tangent[i] = S32(d, SineBytes + 4 * i);
-            if (t.ShadeMax < 0 || ShadeTableAt + (t.ShadeMax + 1) * 2 > d.Length)
-                throw new InvalidDataException($"SINTAB: a shade table of {t.ShadeMax + 1} entries doesn't fit in {d.Length} bytes");
+            if (t.ShadeMax < 0 || ShadeTableAt + ((long)t.ShadeMax + 1) * 2 > d.Length)
+                throw new InvalidDataException($"SINTAB: a shade table of {(long)t.ShadeMax + 1} entries doesn't fit in {d.Length} bytes");
             t.ShadeTable = new ushort[t.ShadeMax + 1];
             for (int i = 0; i <= t.ShadeMax; i++)
                 t.ShadeTable[i] = (ushort)(d[ShadeTableAt + 2 * i] | d[ShadeTableAt + 2 * i + 1] << 8);
