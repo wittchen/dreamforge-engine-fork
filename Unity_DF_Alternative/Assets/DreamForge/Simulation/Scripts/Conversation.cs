@@ -92,8 +92,11 @@ namespace DreamForge.Simulation
                     DialogueScreen.ShowFrame(g);
                     if (d.InCall)
                     {
-                        yield return Request.Frame(4);         // clock_wait_ticks(4, 0)
+
+                        g.Clock.FrameMark = d.FrameMark;       // the original's mark, which the polls between did not clear
+                        yield return Request.Frame(4);         // clock_wait_ticks(4, 0): 4 ticks from the mark
                         Ticks.FrameMark(g);
+                        d.FrameMark = g.Clock.FrameMark;
                     }
                     break;
                 case DialogueScript.Call:
@@ -112,13 +115,13 @@ namespace DreamForge.Simulation
                 case DialogueScript.PlayMusic:
                     if (g.Story == null || !g.Story.ConversationSkipsMusic(d.Id))
                     {
-                        g.Events.Post(GameEventKind.MusicFade);          // snd_music_wait_fade, then the group faded in
-                        g.Events.Post(GameEventKind.Music, DialogueRules.Next(g));
+                        g.Events.Post(GameEventKind.Music, DialogueRules.Next(g));     // snd_music_wait_fade (a fade running), then the group faded in
                     }
                     else d.Pc++;
                     break;
                 case DialogueScript.PlayCine:
                     word = DialogueRules.Next(g);
+                    g.Screen.Pages.Close();          // cine_begin and cine_end clear both pages: the conversation screen is gone
                     if (g.Story != null) yield return Request.Call(g.Story.PlayScene(word));
                     d.Done = true;
                     step.Value = DialogueState.StepEnd;
@@ -128,6 +131,8 @@ namespace DreamForge.Simulation
 
         /// <summary>Runs instructions until one returns a stop code (while (!script_step())).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_answer_menu")]
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_run_timers")]
         public static IEnumerable<Request> RunToStop(GameState g)
         {
             var step = new Out<int>();
@@ -213,7 +218,8 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_start_encounter")]
         [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: the music's group, song, volume and tempo are not kept; the fade and its return go to the events (MusicFade, MusicResume)")]
-        [NotOriginal(NotOriginalKind.Addition, "the conversation screen closes before the play screen's redraw shows its frame, so the presentation shows the play screen there")]
+        [NotOriginal(NotOriginalKind.Addition, "the conversation screen closes when its script has run, before the consequences, so a level entry's redraw and the redraw at the end show the play screen; " +
+                                               "the Conversation event for the log")]
         public static IEnumerable<Request> Start(GameState g, int encounter)
         {
             var d = g.Dialogue;
@@ -239,15 +245,16 @@ namespace DreamForge.Simulation
             for (int k = 0; k < d.TextRemap.Length; k++) d.TextRemap[k] = (byte)k;
             d.TextRemap[DialogueState.TextRemapHighlight] = DialogueState.HighlightColour;
             for (int k = 0; k < DialogueState.AnswerSlots; k++) d.Answers[k].TextId = DialogueState.AnswerEmpty;
+            d.FrameMark = g.Clock.FrameMark;
             d.Id = encounter;
             DialogueRules.LoadScript(g, encounter);
             g.Screen.Pages.Open();
             if (g.DialogueLayout != null) DialogueScreen.DrawBackground(g);
             yield return Request.Call(Play(g));
+            g.Screen.Pages.Close();       // what follows draws the play screen over the pages (a level entry's redraw, the redraw below)
             var musicBack = new Out<int> { Value = 1 };
             if (g.Story != null) yield return Request.Call(g.Story.ConversationEnded(encounter, flagsAtStart, musicBack));
             if (!keepsMusic && musicBack.Value != 0) g.Events.Post(GameEventKind.MusicResume, -1);
-            g.Screen.Pages.Close();
             yield return Request.Call(ViewRedraw.Redraw(g));      // still with the world stopped (dialogue.c:945 before :947)
             WorldClicks.Flush(g);
             g.WorldActive = savedWorld;

@@ -109,7 +109,8 @@ namespace DreamForge.Tests.World
         {
             var runner = new SequenceRunner(sequence);
             var r = runner.Advance(0, null);
-            while (r.Kind == RequestKind.Frame && r.WaitTicks == 0) r = runner.Advance(0, null);
+            for (int frames = 0; r.Kind == RequestKind.Frame && r.WaitTicks == 0; r = runner.Advance(0, null))
+                if (++frames > 10000) Assert.Fail("the sequence shows frames without end");
             Assert.That(r, Is.SameAs(Request.Done), "the sequence ends without waiting");
         }
 

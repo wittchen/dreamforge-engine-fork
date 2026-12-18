@@ -20,6 +20,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "view_redraw_screen")]
         [NotOriginal(NotOriginalKind.Addition, "drawing the frame, the side strips, the portraits, the compass and the palette is the presentation's; " +
                                                "the frame the original only shows waits one frame of the main loop (GameState.FrameTicks), so the presentation sees it")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the ambient sound (snd_update_ambient) comes with the sound")]
         public static IEnumerable<Request> Redraw(GameState g)
         {
             if (g.Story != null) yield return Request.Call(g.Story.WorldStepAndRender());

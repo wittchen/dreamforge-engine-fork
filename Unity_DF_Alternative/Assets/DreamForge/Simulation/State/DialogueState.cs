@@ -76,6 +76,13 @@ namespace DreamForge.Simulation
         public bool MenuActive;
         /// <summary>A sub-script of op 18 is running (g_dialogue_in_call): op 17 then waits 4 ticks and marks the frame.</summary>
         public bool InCall;
+        /// <summary>
+        /// The tick of the last frame mark of a sub-script's op 17, 0 none: the original's frame mark stays through the
+        /// polls of the line and the menu, the fork's one-tick waits clear the clock's (Ticks.WaitDeadline), so the
+        /// conversation keeps its own and op 17 waits from it.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the conversation's copy of g_frame_mark_tick, which the fork's polls of one tick would clear; set when a conversation starts and at each op 17 in a sub-script")]
+        public uint FrameMark;
         /// <summary>The conversation's local flags, flag n in bit n (g_dialogue_local_flags, ops 30 to 34).</summary>
         public int LocalFlags;
         /// <summary>The five timers (g_dialogue_timers, op 15).</summary>

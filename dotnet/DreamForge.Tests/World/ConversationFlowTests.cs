@@ -111,6 +111,21 @@ namespace DreamForge.Tests.World
         }
 
         [Test]
+        public void ASubScriptsFrameWaitsFromTheConversationsLastMarkThroughThePolls()
+        {
+            var g = World(("A", 0));
+            g.Screen.Pages.Open();
+            g.Dialogue.MenuActive = true;
+            g.Dialogue.Script = W("18 3 27 17 7");
+            g.Clock.Ticks = 100;
+            g.Dialogue.FrameMark = 90;      // the mark of an earlier op 17; a one-tick poll since cleared the clock's
+            g.Clock.FrameMark = 0;
+            var runner = new SequenceRunner(Conversation.Step(g, new Out<int>()), g);
+            Assert.That(runner.Advance(0, null), Is.SameAs(Request.Done), "4 ticks from tick 90 have passed: no wait, as in the original");
+            Assert.That(g.Dialogue.FrameMark, Is.EqualTo(100u), "the new mark");
+        }
+
+        [Test]
         public void ADueTimerRunsItsScriptAndIsDueAgainAPeriodLater()
         {
             var g = World(("A", 0));
@@ -129,8 +144,9 @@ namespace DreamForge.Tests.World
         public void Op36PlaysTheFilmAndEndsTheConversation()
         {
             var g = World(("A", 0));
+            g.Screen.Pages.Open();
             Assert.That(Step(g, "36 1"), Is.EqualTo(DialogueState.StepEnd));
-            Assert.That((g.Dialogue.Done, g.TestQuestFlag(0x2b)), Is.EqualTo((true, 1)), "film 1's effect");
+            Assert.That((g.Dialogue.Done, g.TestQuestFlag(0x2b), g.Screen.FullOpen), Is.EqualTo((true, 1, false)), "film 1's effect; the film cleared the conversation's pages");
             Assert.That(Events(g).Select(e => e.ToString()), Does.Contain("Scene(1)"));
         }
 
@@ -152,7 +168,7 @@ namespace DreamForge.Tests.World
             Assert.That((Step(g, "29 6"), g.Dialogue.Pc, Events(g).Count), Is.EqualTo((0, 2, 0)), "no music in conversation 0x1a");
             g.Dialogue.Id = 3;
             Step(g, "29 6");
-            Assert.That(Events(g).Select(e => e.ToString()), Is.EqualTo(new[] { "MusicFade(0)", "Music(6)" }));
+            Assert.That(Events(g).Select(e => e.ToString()), Is.EqualTo(new[] { "Music(6)" }), "the music waits for a running fade, it starts none");
             Step(g, "6 0x55");
             Assert.That(g.HeldItem, Is.EqualTo(0x55), "op 6 onto the empty cursor");
             Step(g, "40 0x55");
@@ -237,10 +253,10 @@ namespace DreamForge.Tests.World
         {
             var g = World(("A", 0));
             var (m, f) = Stepping(g);
-            g.UiScreen = 0;
+            g.UiScreen = 5;
             RunClicking(g, Conversation.Start(g, 3));
             Assert.That((f.Frame, m.Timer), Is.EqualTo((1, 1000)), "one world step: the fixture's frame, but no figure's turn (dialogue.c:945 before :947)");
-            Assert.That((g.WorldActive, g.UiScreen, g.Screen.FullOpen, g.Clock.Depth), Is.EqualTo((1, 0, false, 0)));
+            Assert.That((g.WorldActive, g.UiScreen, g.Screen.FullOpen, g.Clock.Depth), Is.EqualTo((1, 5, false, 0)), "the screen as before, after the redraw's view");
             RunClicking(g, ViewRedraw.Redraw(g));
             Assert.That((f.Frame, m.Timer), Is.EqualTo((2, 999)), "the control: with the world active the figure takes its turn");
         }
@@ -273,6 +289,51 @@ namespace DreamForge.Tests.World
             Assert.That((f.Frame, m.Timer, g.Screen.FullOpen), Is.EqualTo((2, 998, false)), "leaving the inventory (inventory.c:1411)");
             RunClicking(g, StrahdStory.PlayScene(g, StrahdStory.PrologueScene));
             Assert.That(f.Frame, Is.EqualTo(2), "no redraw after the prologue");
+        }
+
+        [Test]
+        public void TheClockStandsWhileTheFilmsPlacardWaits()
+        {
+            var g = World(("A", 0));
+            g.Clock.Running = 1;
+            int clock = g.Clock.GameClock;
+            uint ticks = g.Clock.Ticks;
+            var runner = new SequenceRunner(StrahdStory.PlayScene(g, 1), g);      // on the state: the ticks reach the clock
+            int waits = 0;
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; waits++)
+            {
+                if (waits > 2000) Assert.Fail("the placard never ends");
+                r = runner.Advance(1, waits % 5 == 0 ? new[] { InputEvent.Pointer(waits / 5 % 2, 0, 0) } : null);
+            }
+            Assert.That(g.Clock.Ticks - ticks, Is.GreaterThanOrEqualTo(10u), "time passed while the placard waited");
+            Assert.That((g.Clock.GameClock - clock <= 1, g.Clock.Running, g.Clock.Depth), Is.EqualTo((true, 1, 0)), "cine_begin holds it, cine_end lets it go (one tick at most after the end)");
+            IEnumerable<Request> Wait() { yield return Request.Frame(10); }
+            var control = new SequenceRunner(Wait(), g);
+            control.Advance(0, null);
+            control.Advance(10, null);
+            Assert.That(g.Clock.GameClock, Is.GreaterThan(clock), "the control: a plain wait lets the running clock count");
+        }
+
+        [Test]
+        public void ANewPaletteSetRedrawsTheScreenWhileTheLevelEntryStopsTheWorld()
+        {
+            var g = World(("A", 0));
+            g.PaletteSetByLevel = new[] { 0, 0, 0, 0, 2 };
+            g.PaletteSet = 0;
+            var visited = new LevelState(4, NewLevel(16, 16));    // a level visited before: its figure and fixture are taken back
+            g.Levels[4] = visited;
+            g.Here = visited;
+            var (m, f) = Stepping(g);
+            g.Here = g.Levels[3];
+            RunClicking(g, g.EnterLevel(4));
+            Assert.That((g.Here, g.PaletteSet, g.WorldActive), Is.EqualTo((visited, 2, 1)));
+            Assert.That((f.Frame, m.Timer), Is.EqualTo((1, 1000)), "view_set_palette_set's redraw: one world step with the world stopped (load.c:288, level_open :326)");
+            RunClicking(g, g.EnterLevel(3));
+            g.PaletteSetByLevel = new[] { 0, 0, 0, 2, 2 };
+            g.PaletteSet = 2;
+            g.Levels[3].Fixtures.Clear();
+            RunClicking(g, g.EnterLevel(4));
+            Assert.That(f.Frame, Is.EqualTo(1), "the same palette set: no redraw");
         }
     }
 }

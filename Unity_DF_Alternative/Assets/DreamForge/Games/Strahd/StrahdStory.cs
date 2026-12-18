@@ -313,7 +313,7 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_begin")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_end")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log), Thomas, 17.12.2026: films stay placards; the clock held during the film (clock_state_push/pop), the music kept, faded and " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log), Thomas, 17.12.2026: films stay placards; the music kept, faded and " +
                                                   "brought back, and the credits after the endings (cine_story_closed) come with the films")]
         public static IEnumerable<Request> PlayScene(GameState g, int scene)
         {
@@ -333,9 +333,11 @@ namespace DreamForge.Games
                 if (n == 0) scene = 11;
             }
             g.Events.Post(GameEventKind.Scene, scene);
+            Ticks.Push(g, 0);                                                                                       // cine_begin: the clock held
             yield return Request.Call(Placard.Show(g, ScenePlacard + scene));
             yield return Request.Call(SceneEffect(g, scene));
             if (scene != IntroScene && scene != PrologueScene) yield return Request.Call(ViewRedraw.Redraw(g));     // cine_end: the play screen drawn again
+            Ticks.Pop(g);
         }
 
         /// <summary>The films after which cine_end does not draw the play screen again (CINE_SCENE_INTRO, CINE_SCENE_PROLOGUE).</summary>

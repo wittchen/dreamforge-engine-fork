@@ -46,7 +46,7 @@ namespace DreamForge.Tests.World
             closing.Insert(StrahdRelics.ArrivalPicture + 1, StrahdRelics.RedrawPicture);
             Assert.That(shown, Is.EqualTo(closing),
                         "the 22 closing pictures stand over the view in turn, where the presentation shows them; entering level 0x17 redraws the screen " +
-                        "(a new palette set) with play screen picture 0x7b over the view (g_view_overlay_mode 1)");
+                        "(view_set_palette_set) with play screen picture 0x7b over the view (g_view_overlay_mode 1)");
             Assert.That(captured.Count, Is.GreaterThan(2), "each frame of the walk runs world_step_and_render, so the captured scene follows the party");
         }
 
