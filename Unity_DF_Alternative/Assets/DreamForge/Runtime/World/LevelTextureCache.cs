@@ -22,7 +22,8 @@ namespace DreamForge.World
         readonly Palette palette;
         readonly Material baseMaterial;
         readonly Dictionary<int, Texture2D> textures = new Dictionary<int, Texture2D>();
-        readonly Dictionary<int, Material> materials = new Dictionary<int, Material>();
+        // by texture and wall shading (WallShading's answer, which follows the level: a level with the picture behind shades its walls)
+        readonly Dictionary<(int Key, int Shading), Material> materials = new Dictionary<(int, int), Material>();
         readonly HashSet<int> stubs = new HashSet<int>();
         readonly bool spriteCanvas;
         readonly int spriteCanvasHeight;
@@ -101,11 +102,11 @@ namespace DreamForge.World
 
         public Material Material(int key)
         {
-            if (materials.TryGetValue(key, out var m)) return m;
+            int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
+            if (materials.TryGetValue((key, shading), out var m)) return m;
             m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
             m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
             if (key == DepthOnly) m.SetFloat("_ColorMask", 0f);
-            int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
             if (shading >= 0 && key != LevelTextures.Placeholder && !originals.ContainsKey(key) && res != null && palette != null)
             {
                 m.SetTexture("_ShadeTex", ShadeSteps(key));
@@ -118,7 +119,7 @@ namespace DreamForge.World
                 m.SetFloat("_AlphaClip", 1f);
                 m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
             }
-            materials[key] = m;
+            materials[(key, shading)] = m;
             return m;
         }
 
