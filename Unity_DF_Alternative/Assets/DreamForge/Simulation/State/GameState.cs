@@ -120,6 +120,8 @@ namespace DreamForge.Simulation
         public LevelState Here;
         public readonly GameEvents Events = new GameEvents();
         public readonly SceneFrame Scene = new SceneFrame();
+        /// <summary>The conversation's state: script, answers, timers, bases, speaker (g_dialogue_*).</summary>
+        public readonly DialogueState Dialogue = new DialogueState();
 
         /// <summary>The game's controls: the movement zones of the panel and the view (from the profile).</summary>
         public PlayScreenControls Controls;
