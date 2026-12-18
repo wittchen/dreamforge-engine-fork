@@ -417,7 +417,8 @@ namespace DreamForge.Tests.Spells
         /// <summary>
         /// The healing: a cleric's two Cure Light casts heal the two members one point below their maximum (any roll heals
         /// one point), the hurt count reaches 0, the relearn timer is armed once; the step frames and the one announcement
-        /// "A LEARNED " + the name stand as decided.
+        /// "A LEARNED " + the name stand as decided, the announcement drawn in the message line while it stands (hud_msg_draw:
+        /// the main loop, which draws posted messages, does not run during the rest).
         /// </summary>
         [Test]
         public void TheClericHealsAndRelearns()
@@ -433,6 +434,7 @@ namespace DreamForge.Tests.Spells
             var frames = new List<int>();
             var runner = new SequenceRunner(Rest.Party(g));
             var texts = new List<string>();
+            var pending = new List<int>();
             for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(r.WaitTicks, null))
             {
                 if (g.Screen.PageOpen)
@@ -443,10 +445,15 @@ namespace DreamForge.Tests.Spells
                 }
                 if (r.Kind != RequestKind.WaitInput) continue;
                 frames.Add(r.WaitTicks);
-                if (r.WaitTicks == T.RestLearnedTicks) texts.Add(g.MessageText);
+                if (r.WaitTicks == T.RestLearnedTicks)
+                {
+                    texts.Add(g.MessageText);
+                    pending.Add(g.MessagePending);
+                }
             }
             Assert.That((g.Party[1].HitPoints, g.Party[3].HitPoints, SpellBooks.Left(p.PriestSpells[SpellBooks.At(p, row, index)])), Is.EqualTo((21, 23, 2)), "healed, the casts back");
             Assert.That(texts, Is.EqualTo(new[] { "A LEARNED " }), "one announcement (no names without the game's strings)");
+            Assert.That(pending, Is.EqualTo(new[] { 0 }), "the announcement is drawn in the message line while it stands, not left pending");
             Assert.That((frames.Count(t => t == T.RestStepTicks), frames.Count(t => t == T.RestLearnedTicks)), Is.EqualTo((48, 1)), "a frame each of the 48 steps, one standing announcement");
             Assert.That(g.MessageText, Is.EqualTo("RESTED 8 HOURS 0 MINUTES"));
         }

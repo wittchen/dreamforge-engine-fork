@@ -232,6 +232,7 @@ namespace DreamForge.Simulation
             if (Blocked(g))
             {
                 g.PostMessage(t.RestRefused);
+                MessageLine.Draw(g);
                 yield break;
             }
             var rs = new RestState();
@@ -280,6 +281,7 @@ namespace DreamForge.Simulation
                     while (RestRules.RelearnNext(g, rs, learned))
                     {
                         g.PostMessage(string.Format(t.RestLearned, g.Party[learned.Member].Name) + SpellBooks.Name(g, learned.Spell));
+                        MessageLine.Draw(g);            // hud_msg_draw: the main loop, which draws a posted message, stands during the rest
                         yield return Request.WaitInput(InputMask.Key, t.RestLearnedTicks, key);
                         if (key.Value == KeyEscape) escape = true;
                     }
@@ -302,6 +304,7 @@ namespace DreamForge.Simulation
             g.PostMessage(rs.Minute / RestRules.MinutesPerHour != 0
                 ? string.Format(t.RestHours, rs.Minute / RestRules.MinutesPerHour, rs.Minute % RestRules.MinutesPerHour)
                 : string.Format(t.RestMinutes, rs.Minute % RestRules.MinutesPerHour));
+            MessageLine.Draw(g);
             GameClock.Set(g, g.Clock.GameClock);
         }
     }
