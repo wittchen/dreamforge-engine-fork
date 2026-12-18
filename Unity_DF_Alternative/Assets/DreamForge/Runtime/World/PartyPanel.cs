@@ -298,7 +298,11 @@ namespace DreamForge.World
         // ---- moving items (click an item, then where it goes) ----
 
         ItemPlace? held;
+        int heldSharedVersion;      // the shared inventory's Version when one of its entries was picked
         string moveMessage;
+
+        // A picked shared entry whose list has changed since (G in the InventoryPanel, a pick-up): its index may name another item or none.
+        bool HeldSharedStale => held != null && held.Value.IsShared && (loader.Inventory == null || loader.Inventory.Version != heldSharedVersion);
 
         /// <summary>The item picked to move, if any.</summary>
         public ItemPlace? Held => held;
@@ -328,6 +332,7 @@ namespace DreamForge.World
             if (index >= 0 && index < shared.Items.Count)
             {
                 held = ItemPlace.InShared(index);
+                heldSharedVersion = shared.Version;
                 moveMessage = $"moving {ItemName(shared.Items[index])} - pick a backpack slot";
                 return;
             }
@@ -337,6 +342,12 @@ namespace DreamForge.World
         void MoveHeld(ItemPlace to)
         {
             if (loader.Inventory == null) return;   // the engine's sheet opens only in M and P; S has the game's inventory
+            if (HeldSharedStale)
+            {
+                held = null;
+                moveMessage = "the shared inventory has changed - pick the item again";
+                return;
+            }
             var from = held.Value;
             int item = from.IsShared ? loader.Inventory.Items[from.Slot] : save.Party[from.Character].Items[from.Slot];
             if (PartyItems.Move(save, loader.Inventory, from, to, out string error))
@@ -511,7 +522,7 @@ namespace DreamForge.World
                     if (click && inside) { ClickShared(-1); ev.Use(); }
                     continue;
                 }
-                bool isHeld = held != null && held.Value.IsShared && held.Value.Slot == k;
+                bool isHeld = held != null && held.Value.IsShared && held.Value.Slot == k && !HeldSharedStale;
                 Box(cell, isHeld ? heldColour : new Color(0.12f, 0.12f, 0.14f, 0.9f));
                 if (k >= shown) continue;
                 var icon = ItemIcon(shared.Items[k]);

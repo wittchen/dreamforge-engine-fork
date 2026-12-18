@@ -8,8 +8,21 @@ namespace DreamForge.Simulation
     {
         readonly List<int> items = new List<int>();
         public IReadOnlyList<int> Items => items;
-        public void Add(int item) => items.Add(item);
+        /// <summary>Counts the changes: an index taken before a change may point at another item or none.</summary>
+        public int Version { get; private set; }
+
+        public void Add(int item)
+        {
+            items.Add(item);
+            Version++;
+        }
+
         public bool Has(int item) => items.Contains(item);
-        public void RemoveAt(int index) => items.RemoveAt(index);
+
+        public void RemoveAt(int index)
+        {
+            items.RemoveAt(index);
+            Version++;
+        }
     }
 }

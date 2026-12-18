@@ -34,6 +34,7 @@ namespace DreamForge.Simulation
             error = null;
             if (save == null || shared == null) { error = "no party or no shared inventory"; return false; }
             if (!Valid(save, shared, from, true, out error) || !Valid(save, shared, to, false, out error)) return false;
+            if (from.IsShared && to.IsShared) { error = "the item is in the shared inventory already"; return false; }
             if (!from.IsShared && !to.IsShared && from.Character == to.Character && from.Slot == to.Slot) { error = "same slot"; return false; }
 
             int item = from.IsShared ? shared.Items[from.Slot] : save.Party[from.Character].Items[from.Slot];
