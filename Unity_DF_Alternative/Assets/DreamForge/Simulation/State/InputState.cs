@@ -2,6 +2,8 @@
 // The input part of the game state: the keyboard (held keys, current key, shift bits, Space latch, the handler's
 // request queue), the mouse (pointer, buttons, motion counters, held movement zones, the deferred right click) and the
 // click ring. revenloft-re src/engine/input/keyread.c, hwevent.c, queue.c, mouse.c, clickq.c, src/engine/core/clock.c.
+using DreamForge.Core;
+
 namespace DreamForge.Simulation
 {
     /// <summary>A click in the ring: screen row, column (the original's x, y) and the button bits or 8 for a double click.</summary>
@@ -49,10 +51,18 @@ namespace DreamForge.Simulation
         public int SavedRow, SavedCol;
         /// <summary>The buttons the mouse driver reports now (pf_mouse_read_status).</summary>
         public int Buttons;
+        /// <summary>
+        /// Where the game puts the pointer when it starts: the middle of the screen, row 0xc8 and column 0xa0
+        /// (pf_mouse_set_pos(0xc8, 0xa0), read back as the last event's and the pointer's position). Not at row 0: a
+        /// host pointer outside the window keeps this place (Mouse.OutsideWindow) and must not ask for the menu.
+        /// </summary>
+        public const int StartRow = 0xc8, StartCol = 0xa0;
         /// <summary>The position and buttons of the last mouse event (g_mouse_cb_row, _col, _buttons).</summary>
-        public int CallbackRow, CallbackCol, CallbackButtons;
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_init_cursor")]
+        public int CallbackRow = StartRow, CallbackCol = StartCol, CallbackButtons;
         /// <summary>The pointer's position (screen row 0..399, column 0..319) and buttons as the game reads them (pnt->mouse.x, .y, .buttons).</summary>
-        public int PointerRow, PointerCol, PointerButtons;
+        [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_init_cursor")]
+        public int PointerRow = StartRow, PointerCol = StartCol, PointerButtons;
         /// <summary>The pointer is drawn (pnt->mouse.on): the mouse event updates the pointer only then.</summary>
         public bool PointerShown = true;
         /// <summary>The motion counters of the captured mouse since they were last read (eng_mouse_get_motion): rows, columns.</summary>
