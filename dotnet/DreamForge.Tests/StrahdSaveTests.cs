@@ -19,6 +19,22 @@ namespace DreamForge.Tests
         static SaveGame QuickStart() => SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
 
         /// <summary>
+        /// Review N24: a made-up file in the game's layout with 40 bytes of containers between the game clock and the block
+        /// found from the end reads with no missiles; with a damaged count of 150 its missiles would reach into that block,
+        /// so the file is rejected instead of read with the containers and templates as missiles.
+        /// </summary>
+        [Test]
+        public void AMissileCountReachingTheEndBlockRejectsTheFile()
+        {
+            var l = Strahd.Saves;
+            int clockEnd = l.MissileCountAt + 4 + 8 + 4;
+            var b = new byte[clockEnd + 40 + l.AmbientFromEnd];
+            Assert.That(SaveGame.Parse(b, l).ContainerBlock.Length, Is.EqualTo(40), "no missiles: the containers are read");
+            System.BitConverter.GetBytes(150).CopyTo(b, l.MissileCountAt);
+            Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, l), "N24");
+        }
+
+        /// <summary>
         /// Title, position (x before y), the two quick-start members at 0x77 (0x248-byte records), two empty slots,
         /// and the ten built-in characters found from the end of the file. M's layout finds the file too short.
         /// </summary>
@@ -185,7 +201,11 @@ namespace DreamForge.Tests
             var e = Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, Strahd.Saves));
             Assert.That(e.Message, Does.Contain("151 flying missiles"));
             System.BitConverter.GetBytes(150).CopyTo(b, 0x997);
-            Assert.That(SaveGame.Parse(b, Strahd.Saves).MissileCount, Is.EqualTo(150), "a full table read");
+            Assert.That(Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, Strahd.Saves)).Message, Does.Contain("reach into the end"),
+                        "150 missiles reach into the block found from the end of a file of the quick start's size (review N24)");
+            var longer = new byte[9288 + 150 * 0x16];
+            System.BitConverter.GetBytes(150).CopyTo(longer, 0x997);
+            Assert.That(SaveGame.Parse(longer, Strahd.Saves).MissileCount, Is.EqualTo(150), "a full table read where the file has room for it");
             System.BitConverter.GetBytes(2).CopyTo(b, 0x997);
             Assert.That(SaveGame.Parse(b, Strahd.Saves).MissileCount, Is.EqualTo(2), "two missiles read");
         }

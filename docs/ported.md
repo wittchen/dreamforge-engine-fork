@@ -611,6 +611,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.DialogueScript.Read` | Addition | a count running past the entry is an error; the original reads it into its 4096-byte buffer without a check |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
+| `DreamForge.Formats.SaveGame.ReadGameState` | Addition | a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message (review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles |
 | `DreamForge.Simulation.Advancement.DrainLevel` | Placeholder | the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state |
 | `DreamForge.Simulation.ArmourClass` | Inferred | armour class worked out from item data and checked against the original; see the doc comment |
 | `DreamForge.Simulation.ArmourClass.DexterityAdjustment` | Inferred | published AD&D 2nd edition dexterity table |

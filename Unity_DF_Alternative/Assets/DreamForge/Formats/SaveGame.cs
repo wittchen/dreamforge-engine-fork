@@ -308,6 +308,8 @@ namespace DreamForge.Formats
         [OriginalBug("B151", "a missile count above 150 read past the missile table",
                      "a count outside 0 to the table size rejects the file with a message (the party panel shows no such save either)", "src/game/save/save.c:138")]
         [NotOriginal(NotOriginalKind.Inferred, "ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes")]
+        [NotOriginal(NotOriginalKind.Addition, "a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message " +
+                                               "(review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles")]
         static void ReadGameState(SaveGame s, byte[] b, SaveLayout layout)
         {
             s.QuestFlags = new byte[layout.QuestFlagBytes];
@@ -337,6 +339,8 @@ namespace DreamForge.Formats
             if (layout.AmbientFromEnd >= 0)
             {
                 int at = b.Length - layout.AmbientFromEnd;
+                if (layout.MissileCountAt >= 0 && s.ContainersAt > at)
+                    throw new InvalidDataException($"SAVE.DAT: {s.MissileCount} flying missiles reach into the end of the file: the file is damaged");
                 s.Ambient = BitConverter.ToInt32(b, at);
                 s.LightBoost = BitConverter.ToInt32(b, at + 4);
                 int builtInStart = b.Length - layout.Tail - layout.BuiltIns * layout.RecordSize;
