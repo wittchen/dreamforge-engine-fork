@@ -44,6 +44,8 @@ namespace DreamForge.Simulation
         // ---- the spoken answer
         /// <summary>The speaker's name: its row, centred over the columns from <see cref="NameCol"/> on, <see cref="NameSpan"/> wide; the answer's text: first row, column, rows per line, width.</summary>
         public int NameRow, NameCol, NameSpan, SpokenRow, SpokenCol, SpokenLineStep, SpokenWidth;
+        /// <summary>The character after the speaker's name.</summary>
+        public char NameMark = ':';
 
         // ---- the party panel
         /// <summary>The portraits' row; the first one's column, the columns between two, the extra column of the right pair (members 2 and 3).</summary>

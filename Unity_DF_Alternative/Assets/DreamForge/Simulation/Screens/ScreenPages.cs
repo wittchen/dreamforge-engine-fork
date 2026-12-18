@@ -29,10 +29,10 @@ namespace DreamForge.Simulation
         public IndexedCanvas Draw => Page[DrawPage];
 
         /// <summary>
-        /// Opens the whole-screen layer for the pages: both pages see-through, the play screen showing under them as it
-        /// stood on the original's pages, until a page or a part of one is shown.
+        /// Opens the whole-screen layer for the pages: both pages empty (see-through), until a page or a part of one is
+        /// shown.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the original's pages hold the play screen when a screen of its own begins; here they start see-through over the play screen, which stands meanwhile")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's pages hold the play screen when a screen of its own begins; here they start empty (see-through), and what shows under the whole-screen layer is the presentation's")]
         public void Open()
         {
             Page[0].Fill(IndexedCanvas.Clear);
@@ -74,7 +74,8 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the cursor over the part is the presentation's")]
         public void CopyRegion(int page, int row, int col, int rows, int cols)
         {
-            var box = new ScreenBox(col, row, cols, rows);
+            int left = col & ~3;                                    // pf_video_copy_rect: whole groups of four columns
+            var box = new ScreenBox(left, row, ((col & 3) + cols + 3) & ~3, rows);
             Page[page ^ 1].CopyRegion(Page[page], box);
             if ((page ^ 1) != ShowPage) return;
             layers.Full.CopyRegion(Page[page], box);

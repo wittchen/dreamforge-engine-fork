@@ -32,7 +32,7 @@ namespace DreamForge.Games
             AnswerNumberMark = ':', AnswerBottomRow = 0x12a, AnswerCol0 = 0x17, AnswerCol1 = 0x129,
 
             // dialogue_speak_answer
-            NameRow = 0xe7, NameCol = 0, NameSpan = 0x140, SpokenRow = 0xf6, SpokenCol = 0x1f, SpokenLineStep = 0xa, SpokenWidth = 0x10a,
+            NameRow = 0xe7, NameCol = 0, NameSpan = 0x140, NameMark = ':', SpokenRow = 0xf6, SpokenCol = 0x1f, SpokenLineStep = 0xa, SpokenWidth = 0x10a,
 
             // dialogue_draw_party_panel
             PortraitRow = 0x136, PortraitCol = 0xd, PortraitStep = 0x50, RightPairShift = 1,

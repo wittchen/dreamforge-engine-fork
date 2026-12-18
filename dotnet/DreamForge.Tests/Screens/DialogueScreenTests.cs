@@ -188,7 +188,8 @@ namespace DreamForge.Tests.Screens
                 (new[] { 0, 0, 0, 0 }, new[] { 3, 0, 1, 2, 3, 0 }, "all able: members 0 and 3 twice as often as 1 and 2"),
                 (new[] { 0x4000, 0, 0, 0 }, new[] { 3, 3, 1, 2, 3, 3 }, "member 0 dead (dlg2 speak_answer.0: speaker 2)"),
                 (new[] { 0xd040, 0xd040, 0xd040, 0xd040 }, new[] { 0, 0, 0, 0, 0, 0 }, "nobody able (dlg2 speak_answer.3: speaker 0)"),
-                (new[] { 0x4000, 0x0100, 0, 0 }, new[] { 3, 3, 1, 2, 3, 3 }, "a possessed member speaks (dlg2 speak_answer.5)"),
+                (new[] { 0x4000, 0, 0x4000, 0 }, new[] { 3, 3, 1, 1, 3, 3 }, "members 0 and 2 dead (dlg2 speak_answer.4: speaker 1)"),
+                (new[] { 0, 0x0100, 0, 0 }, new[] { 3, 0, 1, 2, 3, 0 }, "a possessed member speaks too (dlg2 speak_answer.5: speaker 0)"),
             };
             for (int c = 0; c < cases.Length; c++)
                 for (int roll = 0; roll < 6; roll++)
@@ -216,17 +217,14 @@ namespace DreamForge.Tests.Screens
         sealed class Script
         {
             public bool Flag3;
-            public int Branches;
-            public DialogueCalls Calls(GameState g, int used) => new DialogueCalls
+            public int Branches, Timers;
+            public DialogueCalls Calls(GameState g, int used) => new DialogueCalls { RunToStop = s => Branch(s), RunTimers = s => Tick() };
+
+            IEnumerable<Request> Tick()
             {
-                LoadAnswers = s =>
-                {
-                    s.Dialogue.AnswerCount = 0;
-                    for (int k = 0; k < 4; k++)
-                        if (s.Dialogue.Answers[k].TextId != DialogueState.AnswerEmpty) { s.Dialogue.AnswerCount++; s.Dialogue.AnswerTexts[k] = $"T{756 + k}"; }
-                },
-                RunToStop = s => Branch(s),
-            };
+                Timers++;
+                yield break;
+            }
 
             // The original test's script: word 20 sets quest flag 3 and returns (pc 23), word 24 ends the conversation (op 21, pc 26).
             IEnumerable<Request> Branch(GameState s)
@@ -349,23 +347,6 @@ namespace DreamForge.Tests.Screens
 
         // ---- dlg2: dialogue_choose_member_to_drop .0 .. .4
 
-        sealed class Leaving
-        {
-            public readonly List<int> Farewells = new List<int>(), Stored = new List<int>();
-            public DialogueCalls Calls(int kept) => new DialogueCalls
-            {
-                Farewell = (s, slot) => Say(slot),
-                StoreTemplate = (s, slot) => Stored.Add(slot),
-                KeptMember = s => kept,
-            };
-
-            IEnumerable<Request> Say(int slot)
-            {
-                Farewells.Add(slot);
-                yield return Request.Frame(1);
-            }
-        }
-
         static GameState DropWorld(int[] status, string[] names)
         {
             var g = World();
@@ -384,40 +365,88 @@ namespace DreamForge.Tests.Screens
             return g;
         }
 
-        [TestCase(0, new[] { 0, 0x80, 0x4000, 0x0200 }, "N0,IRMGARDE,N2,N3", -1, new[] { 1, 0x140, 0x10, 1, 0x140, 0x60 }, 1, true,
+        [TestCase(0, new[] { 0, 0x80, 0x4000, 0x0200 }, "N0,IRMGARDE,N2,N3", 4, new[] { 1, 0x140, 0x10, 1, 0x140, 0x60 }, 1, true,
                   Description = "dlg2 choose_member.0: member 0 is the player's own and alive, member 1 a companion; the companion says farewell")]
-        [TestCase(1, new[] { 0x0040, 0x0100, 0x0080, 0x4080 }, "N0,N1,IRMGARDE,N3", -1, new[] { 2, 0x140, 0x10, 1, 0x100, 0x10, 1, 0x140, 0xb0 }, 2, true,
+        [TestCase(1, new[] { 0x0040, 0x0100, 0x0080, 0x4080 }, "N0,N1,IRMGARDE,N3", 4, new[] { 2, 0x140, 0x10, 1, 0x100, 0x10, 1, 0x140, 0xb0 }, 2, true,
                   Description = "dlg2 choose_member.1: state 0x40 and possessed are greyed, the right click is passed over, row 0x100 is no portrait")]
-        [TestCase(2, new[] { 0, 0, 0x80, 0 }, "N0,N1,N2,N3", -1, new[] { 1, 0x136, 0x2d, 1, 0x135, 0x2d, 1, 0x166, 0x2d, 1, 0x165, 0xcc }, 2, true,
-                  Description = "dlg2 choose_member.2: DF-E20, column 0x2d lies on portrait 0 but outside its box; the box's rows are 0x136 to 0x165")]
-        [TestCase(3, new[] { 0x80, 0x80, 0x4000, 0x4000 }, "IRMGARDE,VUKO,N2,N3", 0, new[] { 1, 0x14, 0x14, 1, 0x140, 0xa0, 1, 0x140, 0x60 }, 1, true,
-                  Description = "dlg2 choose_member.3: in the game's kept member's conversation she is greyed; column 0xa0 lies between two boxes")]
-        [TestCase(4, new[] { 0, 0x4000, 0, 0 }, "N0,N1,N2,N3", -1, new[] { 1, 0x140, 0x60 }, 1, false,
+        [TestCase(2, new[] { 0, 0, 0x80, 0 }, "N0,N1,N2,N3", 4, new[] { 1, 0x136, 0x2d, 1, 0x135, 0x2d, 1, 0x166, 0x2d, 1, 0x165, 0xcc }, 2, false,
+                  Description = "dlg2 choose_member.2: the box's rows are 0x136 to 0x165; a companion without a farewell (no named one): the screen flips back")]
+        [TestCase(3, new[] { 0x80, 0x80, 0x4000, 0x4000 }, "IRMGARDE,VUKO,N2,N3", 0x1c, new[] { 1, 0x14, 0x14, 1, 0x140, 0xa0, 1, 0x140, 0x60 }, 1, true,
+                  Description = "dlg2 choose_member.3: in conversation 0x1c Irmgarde is greyed; column 0xa0 lies between two boxes")]
+        [TestCase(4, new[] { 0, 0x4000, 0, 0 }, "N0,N1,N2,N3", 4, new[] { 1, 0x140, 0x60 }, 1, false,
                   Description = "dlg2 choose_member.4: a dead member of the player's own is chosen: no farewell, no template")]
-        [TestCase(5, new[] { 0x80, 0, 0x80, 0 }, "VUKO,N1,TATIAN,N3", -1, new[] { 1, 0x150, 0x35, 1, 0x172, 0x14, 1, 0x140, 0xad }, 2, true,
+        [TestCase(5, new[] { 0x80, 0, 0x80, 0 }, "VUKO,N1,TATIAN,N3", 4, new[] { 1, 0x150, 0x35, 1, 0x172, 0x14, 1, 0x140, 0xad }, 2, true,
                   Description = "DF-E20 (the fork's case): on companion 0's portrait column 0x35 lies right of its box and row 0x172 below it; column 0xad, left of portrait 2, is in its box")]
-        public void TheMemberWhoLeavesIsChosenByAClickOnAPortrait(int c, int[] status, string names, int kept, int[] clicks, int who, bool companion)
+        public void TheMemberWhoLeavesIsChosenByAClickOnAPortrait(int c, int[] status, string names, int conversation, int[] clicks, int who, bool speaks)
         {
             var g = DropWorld(status, names.Split(','));
+            g.Dialogue.Id = conversation;
+            while (g.Events.TryTake(out _)) { }
             var before = (short[])g.Screen.Full.Px.Clone();
-            var leaving = new Leaving();
             var chosen = new Out<int>();
             short[] question = null;
-            var steps = Enumerable.Range(0, clicks.Length / 3).SelectMany(k => new[] { (clicks[3 * k], clicks[3 * k + 1], clicks[3 * k + 2]), (0, clicks[3 * k + 1], clicks[3 * k + 2]) });
-            var r = Feed(g, DialogueScreen.ChooseMemberToDrop(g, leaving.Calls(kept), chosen), steps, n => { if (n == -1) question = (short[])g.Screen.Full.Px.Clone(); });
+            var steps = Enumerable.Range(0, clicks.Length / 3).SelectMany(k => new[] { (clicks[3 * k], clicks[3 * k + 1], clicks[3 * k + 2]), (0, clicks[3 * k + 1], clicks[3 * k + 2]) }).ToList();
+            if (c == 4)
+            {
+                g.Input.Buttons = 1;                                // dlg2 choose_member.4: the first poll finds the button still held
+                steps.Insert(0, (0, 0x140, 0x60));
+            }
+            steps.AddRange(new[] { (0, 0x10, 0x10), (1, 0x10, 0x10), (0, 0x10, 0x10) });    // a click for the farewell's line
+            var r = Feed(g, DialogueScreen.ChooseMemberToDrop(g, chosen), steps, n => { if (n == -1) question = (short[])g.Screen.Full.Px.Clone(); });
             Assert.That(r.Kind, Is.EqualTo(RequestKind.Done), "the choice ends after the click on a portrait");
             Assert.That(chosen.Value, Is.EqualTo(who), $"dlg2 choose_member.{c}: who");
             Assert.That((g.Dialogue.HandoverItems[1], g.Dialogue.HandoverItems[0], g.Dialogue.HandoverIdentified), Is.EqualTo((30 + who, -1, 0x55 + who)),
                         "the chosen member's items and identified bits in the hand-over buffer");
-            Assert.That(leaving.Farewells, Is.EqualTo(companion ? new[] { who } : new int[0]), "a companion says farewell");
-            Assert.That(leaving.Stored, Is.EqualTo(companion ? new[] { who } : new int[0]), "and is stored back in its template");
+            var said = new List<GameEvent>();
+            while (g.Events.TryTake(out var e)) if (e.Kind == GameEventKind.PartySays) said.Add(e);
+            Assert.That(said.Select(e => e.Member), Is.EqualTo(speaks ? new[] { who } : new int[0]), "a living named companion says its farewell (npc_leave_farewell, hud_party_say)");
             Assert.That(g.Dialogue.Greyed, Is.All.EqualTo(0), "greyed=0000");
             Assert.That(WorldClicks.Pending(g), Is.False, "the queued clicks are dropped");
             Assert.That(question, Is.Not.EqualTo(before), "the question stands on the page shown while the player chooses");
-            if (companion)
-                Assert.That(g.Screen.Full.Px, Is.EqualTo(question), "after a farewell the question's page stays shown (hud_party_say copied it to the draw page)");
+            if (speaks)
+                Assert.That(g.Screen.Full.Px, Is.EqualTo(question), "after a spoken farewell the question's page stays shown (hud_party_say copied it to the draw page)");
             else
                 Assert.That(g.Screen.Full.Px, Is.EqualTo(before), "without a farewell the screen flips back to the page before the question");
+        }
+
+        [Test]
+        public void AQuickRightClickOnAPortraitChoosesNobody()
+        {
+            var g = DropWorld(new[] { 0, 0x80, 0, 0 }, new[] { "N0", "N1", "N2", "N3" });
+            var chosen = new Out<int> { Value = 7 };
+            var runner = new SequenceRunner(DialogueScreen.ChooseMemberToDrop(g, chosen), g);
+            runner.Advance(0, null);
+            runner.Advance(2, null);
+            var r = runner.Advance(2, new[] { InputEvent.Pointer(2, 0x60, 0x140), InputEvent.Pointer(0, 0x60, 0x140) });
+            for (int i = 0; i < 3; i++) r = runner.Advance(2, null);
+            Assert.That((r.Kind, chosen.Value), Is.Not.EqualTo((RequestKind.Done, 1)), "the right button pressed and let go within a tick is passed over, as dialogue.c:369 passes it over");
+            r = runner.Advance(2, new[] { InputEvent.Pointer(1, 0x60, 0x140), InputEvent.Pointer(0, 0x60, 0x140) });
+            for (int i = 0; i < 3 && r.Kind != RequestKind.Done; i++) r = runner.Advance(2, null);
+            Assert.That((r.Kind, chosen.Value), Is.EqualTo((RequestKind.Done, 1)), "the left button chooses companion 1");
+        }
+
+        [Test]
+        public void TheTimersRunWhileTheLineAndTheMenuWait()
+        {
+            var g = World();
+            var d = g.Dialogue;
+            d.Script = new ushort[] { 0, 0xffff, 0x21, 0 };
+            d.Pc = 1;
+            var script = new Script();
+            g.Input.Buttons = 1;
+            var runner = new SequenceRunner(DialogueScreen.SayLine(g, script.Calls(g, 0)), g);
+            runner.Advance(0, null);
+            runner.Advance(6, null);
+            int held = script.Timers;
+            Assert.That(held, Is.GreaterThanOrEqualTo(3), "while the button is held, once a poll (dialogue_run_timers in the first wait loop)");
+            runner.Advance(2, new[] { InputEvent.Pointer(0, 10, 10) });
+            runner.Advance(6, null);
+            Assert.That(script.Timers, Is.GreaterThanOrEqualTo(held + 3), "and while it waits for the press");
+
+            g = MenuWorld(4);
+            script = new Script();
+            Feed(g, DialogueScreen.AnswerMenu(g, script.Calls(g, 4)), new[] { (0, 0xe0, 0x50), (2, 0xe0, 0x50) });
+            Assert.That(script.Timers, Is.GreaterThanOrEqualTo(3), "in the answer menu, once a poll");
         }
 
         [Test]
@@ -426,9 +455,8 @@ namespace DreamForge.Tests.Screens
             var g = DropWorld(new[] { 0, 0, 0, 0x100 }, new[] { "N0", "N1", "N2", "N3" });
             var before = (short[])g.Screen.Full.Px.Clone();
             var chosen = new Out<int> { Value = 7 };
-            var leaving = new Leaving();
-            TestWorld.Run(DialogueScreen.ChooseMemberToDrop(g, leaving.Calls(-1), chosen));
-            Assert.That((chosen.Value, leaving.Farewells.Count), Is.EqualTo((-1, 0)), "DF-E16: no member, no farewell, no wait (the original waits without end)");
+            TestWorld.Run(DialogueScreen.ChooseMemberToDrop(g, chosen));
+            Assert.That(chosen.Value, Is.EqualTo(-1), "DF-E16: no member, no wait (the original waits without end)");
             Assert.That(g.Screen.Full.Px, Is.EqualTo(before), "nothing is drawn or shown");
             Assert.That(g.Dialogue.Greyed, Is.All.EqualTo(0), "no member stays greyed");
         }
@@ -446,9 +474,8 @@ namespace DreamForge.Tests.Screens
             d.VoiceSoundBase = 1000;
             d.VoiceBase = 40;
             DialogueScreen.DrawBackground(g);                       // drawn on the hidden page at the conversation's start
-            var calls = new DialogueCalls { SelectVariant = s => { s.Dialogue.Pc = 6; return 41; } };
             g.Input.Buttons = 1;                                    // say_line.held-button: still held from the click before
-            var runner = new SequenceRunner(DialogueScreen.SayLine(g, calls), g);
+            var runner = new SequenceRunner(DialogueScreen.SayLine(g, null), g);
             Assert.That(runner.Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done), "it waits");
             var full = g.Screen.Full.Px;
             bool insideOnly = Enumerable.Range(0, 320 * 400).All(i =>
@@ -462,7 +489,7 @@ namespace DreamForge.Tests.Screens
             while (g.Events.TryTake(out var e)) events.Add(e);
             Assert.That(events.Where(e => e.Kind == GameEventKind.FigureSays || e.Kind == GameEventKind.Voice).Select(e => (e.Kind, e.Value)),
                         Is.EqualTo(new[] { (GameEventKind.FigureSays, 541), (GameEventKind.Voice, 1047) }), "res_string_get(541); the voice snd_sfx_play(1047) as an event");
-            Assert.That(d.Pc, Is.EqualTo(6), "pc=6: the voice word read, the variant list passed");
+            Assert.That(d.Pc, Is.EqualTo(6), "pc=6: the voice word read, the variant list passed (condition 0 holds for speaker 0, lawful good)");
             Assert.That(runner.Advance(10, null).Kind, Is.Not.EqualTo(RequestKind.Done), "the held button does not end it");
             Assert.That(runner.Advance(2, new[] { InputEvent.Pointer(0, 10, 10) }).Kind, Is.Not.EqualTo(RequestKind.Done), "nor its release");
             var r = runner.Advance(2, new[] { InputEvent.Pointer(1, 10, 10) });

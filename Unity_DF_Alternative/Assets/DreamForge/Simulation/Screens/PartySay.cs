@@ -47,6 +47,7 @@ namespace DreamForge.Simulation
             while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             g.Screen.ClosePage();
+            g.Screen.Pages.ShowBack();      // the page shown copied to the draw page, as hud_party_say leaves the two pages
             WorldClicks.Flush(g);
         }
 

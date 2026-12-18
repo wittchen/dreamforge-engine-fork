@@ -181,6 +181,7 @@ namespace DreamForge.Simulation
         /// <paramref name="colour"/> map (256 entries) maps each glyph pixel's colour, as the original's text colour does
         /// (text_set_colour: the remap table the glyphs are drawn through; null = unchanged).
         /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/text.c", "text_draw_string")]
         [PortedFrom("revenloft-re", "src/engine/gfx/text.c", "text_set_colour")]
         public int Text(GameFont font, string text, int x, int y, byte[] colour = null)
         {
@@ -224,7 +225,7 @@ namespace DreamForge.Simulation
                 var b = Intersect(Bounds(o), box);
                 if (b.W <= 0 || b.H <= 0) continue;
                 var kept = o;
-                if (o.What == Op.Kind.Draw) kept.Clip = b;
+                if (o.What == Op.Kind.Draw) { if (!Inside(Bounds(o), box) || o.Clip.W != 0 || o.Clip.H != 0) kept.Clip = b; }
                 else { kept.What = Op.Kind.Rect; kept.X = b.X; kept.Y = b.Y; kept.W = b.W; kept.H = b.H; }
                 Ops.Add(kept);
             }

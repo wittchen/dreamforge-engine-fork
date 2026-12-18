@@ -4,7 +4,7 @@
 // spoken answer, the party panel, and the question which member leaves a full party. It draws on the hidden one of the
 // two pages and shows them as the original does (ScreenPages); the layout comes from the game (DialogueLayout), the
 // state from GameState.Dialogue. What the script interpreter and the companions' rules do is reached through
-// DialogueCalls, as the original's functions call each other.
+// DialogueCalls; the rules and the companions' functions are called as the original calls them.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -13,25 +13,15 @@ using DreamForge.Formats;
 namespace DreamForge.Simulation
 {
     /// <summary>
-    /// The calls the conversation screen makes into the script interpreter and the companions' rules (the original's
-    /// functions in the same module). Unset members do nothing.
+    /// The calls the conversation screen makes into the script interpreter (the original's functions in the same module,
+    /// dialogue_run_timers and script_step). Unset members do nothing.
     /// </summary>
     public sealed class DialogueCalls
     {
-        /// <summary>dialogue_select_variant: the text id of the figure's line for the speaker, the program counter left behind the list.</summary>
-        public Func<GameState, int> SelectVariant;
-        /// <summary>dialogue_load_answers: the used answer slots' texts loaded and counted.</summary>
-        public Action<GameState> LoadAnswers;
         /// <summary>dialogue_run_timers: every due timer's script run.</summary>
         public Func<GameState, IEnumerable<Request>> RunTimers;
         /// <summary>while (!script_step()): the script from the program counter up to its next stop code.</summary>
         public Func<GameState, IEnumerable<Request>> RunToStop;
-        /// <summary>npc_leave_farewell: the member in the slot leaves; a living companion says its farewell.</summary>
-        public Func<GameState, int, IEnumerable<Request>> Farewell;
-        /// <summary>npc_store_template: the member in the slot written back into the companion's template.</summary>
-        public Action<GameState, int> StoreTemplate;
-        /// <summary>The party slot the game does not let leave in the running conversation, -1 none.</summary>
-        public Func<GameState, int> KeptMember;
     }
 
     public static class DialogueScreen
@@ -186,7 +176,7 @@ namespace DreamForge.Simulation
             var p = P(g);
             int voice = d.Pc < d.Script.Length ? d.Script[d.Pc] : DialogueState.VoiceNone;
             d.Pc++;
-            int text = calls?.SelectVariant?.Invoke(g) ?? 0;
+            int text = DialogueRules.SelectVariant(g);
             DrawWhole(g, l.SpeechPicture, l.SpeechRow, l.SpeechCol);
             string line = g.Art?.Text(text + d.TextBase) ?? "";
             TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.SpeechTextRow, l.SpeechTextCol, l.SpeechLineStep, l.SpeechTextWidth, line);
@@ -218,7 +208,7 @@ namespace DreamForge.Simulation
             var l = L(g);
             var d = g.Dialogue;
             var p = P(g);
-            calls?.LoadAnswers?.Invoke(g);
+            DialogueRules.LoadAnswers(g);
             int hover = -1;
             DrawAnswers(g, hover, true);
             p.ShowWithItem(p.DrawPage);
@@ -264,8 +254,8 @@ namespace DreamForge.Simulation
         /// answer's row down to the last used answer's place, a used slot.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_answer_menu")]
-        [OriginalBugKept("B065", "kept as the original: the pointer's column test (y < 0x17 && y > 0x129) is never true, so the answer follows the row alone, also at the screen's edges; only the use of the menu",
-                         "DialogueScreen.SlotAt")]
+        [OriginalBugKept("B065", "kept as the original (the stage's plan, approved by Thomas 17.12.2026): the pointer's column test (y < 0x17 && y > 0x129) is never true, so the answer follows the row alone, also at the screen's edges; only the use of the menu",
+                         "src/game/script/dialogue.c:796")]
         public static int SlotAt(GameState g, int row, int col)
         {
             var l = L(g);
@@ -307,7 +297,7 @@ namespace DreamForge.Simulation
             {
                 string name = g.Party[speaker]?.Name ?? "";
                 int x = p.Draw.Text(font, name, l.NameCol + ((l.NameSpan - TextWrap.Measure(font, name)) >> 1), l.NameRow);
-                p.Draw.Text(font, l.AnswerNumberMark.ToString(), x, l.NameRow);
+                p.Draw.Text(font, l.NameMark.ToString(), x, l.NameRow);
             }
             TextWrap.Draw(p.Draw, font, false, l.SpokenRow, l.SpokenCol, l.SpokenLineStep, l.SpokenWidth, d.AnswerTexts[answer]);
             d.Speaker = speaker;
@@ -320,21 +310,21 @@ namespace DreamForge.Simulation
         /// the members who cannot leave greyed (possessed ones, those in state 0x40, living members who are no companion,
         /// the one the game keeps); a left click on a portrait chooses. The chosen member's items and identified bits go to
         /// the hand-over buffer; a companion says farewell and is stored back in its template. The screen flips back to the
-        /// page before the question. <paramref name="chosen"/> gets the slot, -1 when nobody can leave (DF-E16).
+        /// page before the question; after a spoken farewell the question's page stays shown, as in the original
+        /// (hud_party_say ends copying the page shown to the draw page). <paramref name="chosen"/> gets the slot, -1 when
+        /// nobody can leave (DF-E16).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_choose_member_to_drop")]
         [OriginalBug("DF-E16", "when no member can leave (four living members of the player's own, or the rest possessed or in state 0x40) the question waits for a click without end and the game hangs (the fork's find)",
                      "nobody can be chosen: the question is not asked and the choice comes back without a member, so the companion does not join and the conversation goes on (Thomas, 17.12.2026)",
-                     "DialogueScreen.ChooseMemberToDrop")]
-        [OriginalBugKept("DF-E20", "kept as the original (the fork's find): a portrait's click box is 0x30 rows by 0x20 columns from its top left, where the portrait is 0x50 by 0x30, and the right pair's box lacks its extra column; only the use of the question",
-                         "DialogueScreen.ChooseMemberToDrop")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the farewell's speech bubble is a layer of its own (PartySay); of hud_party_say's work on the pages only its end stays: the draw page takes the page shown")]
-        public static IEnumerable<Request> ChooseMemberToDrop(GameState g, DialogueCalls calls, Out<int> chosen)
+                     "src/game/script/dialogue.c:366-380")]
+        [OriginalBugKept("DF-E20", "kept as the original (the stage's plan, approved by Thomas 17.12.2026; the fork's find): a portrait's click box is 0x30 rows by 0x20 columns from its top left, where the portrait is 0x50 by 0x30, and the right pair's box lacks its extra column; only the use of the question",
+                         "src/game/script/dialogue.c:373-374")]
+        public static IEnumerable<Request> ChooseMemberToDrop(GameState g, Out<int> chosen)
         {
             var l = L(g);
             var d = g.Dialogue;
             var p = P(g);
-            int kept = calls?.KeptMember?.Invoke(g) ?? -1;
             Array.Clear(d.Greyed, 0, d.Greyed.Length);
             bool any = false;
             for (int k = 0; k < GameState.PartySize; k++)
@@ -342,7 +332,7 @@ namespace DreamForge.Simulation
                 int status = g.Party[k]?.Status ?? l.Gone;
                 if ((status & (l.Possessed | l.State40)) != 0) d.Greyed[k] = 1;
                 else if ((status & l.Guest) == 0 && (status & l.Dead) == 0) d.Greyed[k] = 1;
-                if (k == kept) d.Greyed[k] = 1;
+                if (g.Story != null && g.Story.StaysInConversation(d.Id, k)) d.Greyed[k] = 1;
                 any |= d.Greyed[k] == 0;
             }
             if (!any)
@@ -361,8 +351,9 @@ namespace DreamForge.Simulation
             while (pick < 0)
             {
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
-                if ((g.Input.PointerButtons & 2) != 0) continue;
+                int buttons;
+                while ((buttons = Mouse.PollButtons(g)) == 0) yield return Request.Frame(1);
+                if ((buttons & 2) != 0) continue;
                 int row = g.Input.PointerRow, col = g.Input.PointerCol;
                 for (int k = 0; k < GameState.PartySize; k++)
                 {
@@ -374,15 +365,11 @@ namespace DreamForge.Simulation
                     }
                 }
             }
-            var m = g.Party[pick];
-            Array.Copy(m.Items, d.HandoverItems, Math.Min(m.Items.Length, d.HandoverItems.Length));
-            d.HandoverIdentified = m.Identified;
-            if ((m.Status & l.Guest) != 0)
+            Companions.TakeHandOver(g, pick);
+            if ((g.Party[pick].Status & l.Guest) != 0)
             {
-                bool speaks = (m.Status & l.Dead) == 0;
-                if (calls?.Farewell != null) yield return Request.Call(calls.Farewell(g, pick));
-                if (speaks) p.ShowBack();
-                calls?.StoreTemplate?.Invoke(g, pick);
+                if (g.Story != null) yield return Request.Call(g.Story.CompanionFarewell(pick));
+                Companions.StoreTemplate(g, pick);
             }
             p.Show(p.DrawPage);
             p.DrawPage ^= 1;
