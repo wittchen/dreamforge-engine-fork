@@ -203,8 +203,8 @@ namespace DreamForge.Simulation
         /// answers are drawn and shown again. The queued clicks are dropped at the end.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_answer_menu")]
-        [NotOriginal(NotOriginalKind.Addition, "the answer clicked is found again at the pointer of the click, not taken from the poll before: " +
-                                               "the menu polls once a tick, so a move and a click within one tick chose the answer the pointer had left; the original polls without pause")]
+        [NotOriginal(NotOriginalKind.Addition, "the answer clicked is found again where the button went down (InputState.PressRow, PressCol), not taken from the poll before: " +
+                                               "the menu polls once a tick, so a move and a click within one tick chose another answer than the one clicked; the original polls without pause")]
         public static IEnumerable<Request> AnswerMenu(GameState g, DialogueCalls calls)
         {
             var l = L(g);
@@ -237,7 +237,7 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(1);
                 }
                 if ((buttons & 2) != 0) break;
-                int chosen = SlotAt(g, g.Input.PointerRow, g.Input.PointerCol);
+                int chosen = SlotAt(g, g.Input.PressRow, g.Input.PressCol);
                 if (chosen < 0 || chosen >= d.AnswerCount) continue;
                 SpeakAnswer(g, chosen);
                 d.Pc = d.Answers[chosen].Target;

@@ -305,6 +305,16 @@ namespace DreamForge.Tests.Screens
             var r = Feed(g, DialogueScreen.AnswerMenu(g, script.Calls(g, 4)), new[] { (0, 0xe0, 0x50), (1, 0xf8, 0x50), (0, 0xf8, 0x50), (2, 0xf8, 0x50) });
             Assert.That((r.Kind, g.Dialogue.Pc, script.Flag3, g.Dialogue.Done), Is.EqualTo((RequestKind.Done, 23, true, false)),
                         "the branch of answer 2, under the click, ran, not answer 1's, under the pointer one tick before");
+
+            // pressed on answer 2, the pointer goes on to answer 3 before the tick's poll sees the press
+            g = MenuWorld(4);
+            script = new Script();
+            var runner = new SequenceRunner(DialogueScreen.AnswerMenu(g, script.Calls(g, 4)), g);
+            runner.Advance(0, null);
+            runner.Advance(2, new[] { InputEvent.Pointer(1, 0x50, 0xf8), InputEvent.Pointer(1, 0x50, 0x10e) });
+            runner.Advance(2, new[] { InputEvent.Pointer(0, 0x50, 0x10e) });
+            for (int i = 0; i < 3; i++) runner.Advance(2, null);
+            Assert.That((g.Dialogue.Pc, script.Flag3, script.Branches), Is.EqualTo((23, true, 1)), "answer 2, where the button went down, not answer 3, where the poll found the pointer");
         }
 
         [Test]
