@@ -744,6 +744,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.WorldStep.Step` | Addition | the presentation redraws the figures and floor items after a figure attacked, walked or fluttered, while an item flies or a missile is in the list (FiguresChanged) |
 | `DreamForge.Games.GameProfile.All` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
+| `DreamForge.Games.GameProfile.FacingFromArguments` | Addition | the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.StartFromArguments` | Addition | a start of the player build at a level and cell for the owner's checks (Thomas, 17.12.2026: Startangabe für die App); the original starts from a save |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
