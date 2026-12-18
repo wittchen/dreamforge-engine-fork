@@ -667,6 +667,13 @@ namespace DreamForge.World
         /// <summary>With the simulation: puts the figures' and missiles' cards where they stand now (gliding with <paramref name="between"/>).</summary>
         public void PlaceFigures(SceneInBetween between) => figures.Place(between);
 
+        /// <summary>
+        /// With the simulation: figure <paramref name="monster"/>'s point at <paramref name="cam"/>'s height where its card
+        /// stands now, set towards the camera as its picture is (world space); false when it has no card (ScreenOverlay's
+        /// Detect labels).
+        /// </summary>
+        public bool FigurePoint(int monster, Camera cam, out Vector3 world) => figures.EyeLevelPoint(monster, cam, out world);
+
         SpriteMeasures FigureMeasures()
         {
             var sl = Sprites;

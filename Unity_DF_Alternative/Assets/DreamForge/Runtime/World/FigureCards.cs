@@ -177,6 +177,25 @@ namespace DreamForge.World
             }
         }
 
+        /// <summary>
+        /// Figure <paramref name="monster"/>'s point at the height of <paramref name="cam"/> where it stands now (gliding or
+        /// not), set towards the camera as its picture card is (view_project_point's 1/8 cell), in world space: it projects
+        /// to the figure's column and to the horizon's row. False when the figure has no card in the scene.
+        /// </summary>
+        public bool EyeLevelPoint(int monster, Camera cam, out Vector3 world)
+        {
+            world = default;
+            if (parent == null || cam == null || !things.TryGetValue(monster, out var t) || !t.Present || t.Kind != SpriteKind.Monster) return false;
+            var card = t.Cards[Picture];
+            if (card == null) return false;
+            world = parent.transform.TransformPoint(new Vector3(card.Anchor.x, 0, card.Anchor.y));
+            Vector3 f = cam.transform.forward;
+            f.y = 0;
+            if (f.sqrMagnitude > 1e-8f) world -= f.normalized * m.TowardsCamera;   // as FigureCard.FaceCamera sets the picture
+            world.y = cam.transform.position.y;
+            return true;
+        }
+
         /// <summary>The figures' cards a click can meet (picture and upper layer, shown ones), with the figure's number.</summary>
         public IEnumerable<(GameObject Card, int Index)> Clickable()
         {

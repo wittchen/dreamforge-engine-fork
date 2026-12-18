@@ -61,6 +61,11 @@ namespace DreamForge.World
         public Vector2Int Pointer { get; set; }
         public int Buttons { get; set; }
         /// <summary>
+        /// The buttons pressed and let go within this frame (set by MouseControls): they go to the game as a press and its
+        /// release at <see cref="Pointer"/> (SimulationInput), so a click shorter than a Unity frame reaches it.
+        /// </summary>
+        public int Taps { get; set; }
+        /// <summary>
         /// Unity's sprite under a click in the view this frame: its kind (WorldClicks.SightFigure, SightFixture,
         /// SightFloorItem; 0 for none) and its number in the state's list (set by MouseControls).
         /// </summary>
@@ -138,8 +143,9 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
             clickNext = null;
+            Taps = 0;
             foreach (var e in events)
                 if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;

@@ -387,7 +387,21 @@ namespace DreamForge.World
             player.PointerLocked = pointer.Locked;
             player.MouseTurns = !stepMovement;
             player.LookSensitivity = lookSensitivity;
-            if (mouse == null) { Release(); return; }
+            if (mouse == null)
+            {
+                Release();
+                // The mouse went away (unplugged) with a press held: the game gets the buttons let go at the pointer's last
+                // point, so the party stops walking and a page waiting for the release goes on.
+                if (loader.Host != null)
+                {
+                    simPressHeld = false;
+                    simViewZone = -1;
+                    simTarget = 0;
+                    loader.Host.Buttons = 0;
+                    loader.Host.Taps = 0;
+                }
+                return;
+            }
             // the locked pointer stands for the centre of the 3D view
             Vector2 p = pointer.Locked ? ViewRect().center : mouse.position.ReadValue();
             if (!pointer.Locked) p.y = Screen.height - p.y;   // to GUI coordinates
@@ -447,9 +461,13 @@ namespace DreamForge.World
             bool own = SimScreenOpen;
             // outside the window (the locked pointer stands at the view's centre) no press starts and the game keeps its place
             bool outside = p.x < 0 || p.y < 0 || p.x > Screen.width || p.y > Screen.height;
+            host.Taps = 0;
             if (pressed && (frame == null || !frame.Showing) && !own && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
             if (pressed && !outside) simPressHeld = clickReaches && !Busy;   // outside a press neither starts nor ends one
             int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
+            // A button pressed and let go within this frame (a tap on the trackpad) ends with isPressed false; it goes to
+            // the game as a press and its release (SimulationInput), as the original's interrupt sees every press
+            int taps = !simPressHeld || !pressed ? 0 : (Tapped(mouse.leftButton) ? 1 : 0) | (Tapped(mouse.rightButton) ? 2 : 0);
             if (buttons == 0) simPressHeld = false;
             var s = ScreenPoint(p);
             s = new Vector2Int(Mathf.Clamp(s.x, 0, GameFrame.Width - 1), Mathf.Clamp(s.y, 0, GameFrame.Height - 1));
@@ -469,9 +487,10 @@ namespace DreamForge.World
             }
             host.Pointer = s;
             host.Buttons = buttons;
+            host.Taps = taps;
             int sightKind = 0, sightIndex = -1;
             if (inView) sightIndex = loader.SightAt(RayAt(p), out sightKind);
-            if (pressed && buttons != 0 && inView)
+            if (pressed && (buttons | taps) != 0 && inView)
             {
                 host.SightKind = sightKind;
                 host.SightIndex = sightIndex;
@@ -479,6 +498,9 @@ namespace DreamForge.World
             simTarget = host.State != null && !own ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
             simViewZone = buttons != 0 && inView ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
+
+        /// <summary>The button went down and up again within this frame (Input System: the state at the frame's end is up).</summary>
+        static bool Tapped(UnityEngine.InputSystem.Controls.ButtonControl b) => b.wasPressedThisFrame && !b.isPressed;
 
         // ---- step mode (option, off by default) ----
 
@@ -572,20 +594,28 @@ namespace DreamForge.World
             if (loader.Player != null) loader.Player.MenuOpen = false;
         }
 
-        /// <summary>Loads the save at <paramref name="path"/>: the party, then its level, position and facing.</summary>
+        /// <summary>
+        /// Loads the save at <paramref name="path"/>: the party, then its level, position and facing. With the simulation
+        /// the game starts from the save first, and the party panel takes the save only when it did; when the game can't
+        /// start, the running game and the panel stay as they were.
+        /// </summary>
         public bool LoadSave(string path)
         {
-            if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
-            var s = party.Save;
             if (loader.Host != null)
             {
+                SaveGame read;
+                try { read = SaveGame.Open(path, loader.Profile.Saves); }
+                catch (Exception ex) { menuMessage = $"could not load: {ex.GetType().Name}: {ex.Message}"; return false; }
                 // the game's state is filled anew from the save
-                bool started = loader.StartSimulation(s, atSave: true);
-                menuMessage = started ? $"loaded '{s.Title}'" : "loaded the party, but the game could not start";
+                bool started = party != null && loader.StartSimulation(read, atSave: true);
+                if (started && !party.Load(path, read)) Debug.LogWarning($"[MENU] the game runs from the save, but the party panel could not take it: {party.LoadError}");
+                menuMessage = started ? $"loaded '{read.Title}'" : "the game could not start from this save; the game before goes on";
                 Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
                 if (started) CloseMenu();
                 return started;
             }
+            if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
+            var s = party.Save;
             bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), loader.SaveAngleToYaw(s.Angle));
             menuMessage = ok ? $"loaded '{s.Title}'" : $"loaded the party, but level {s.Level} failed";
             Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");

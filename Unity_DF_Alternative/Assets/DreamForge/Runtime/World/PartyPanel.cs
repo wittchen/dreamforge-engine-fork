@@ -75,7 +75,13 @@ namespace DreamForge.World
         void Start() { if (save == null && LoadError == null) Load(); }
 
         /// <summary>Loads the save (and T, RES1, COLORS). Returns false and sets <see cref="LoadError"/> if it can't.</summary>
-        public bool Load(string savePath = null)
+        public bool Load(string savePath = null) => Load(savePath, null);
+
+        /// <summary>
+        /// <see cref="Load(string)"/> with the save at <paramref name="savePath"/> read already (<paramref name="read"/>, the
+        /// one the game started from), so the panel shows the same save; null reads the file.
+        /// </summary>
+        public bool Load(string savePath, SaveGame read)
         {
             LoadError = null;
             if (loader == null) loader = GetComponent<LevelLoader>();
@@ -95,7 +101,7 @@ namespace DreamForge.World
 
                 savePath ??= FindSave(game, over);
                 if (savePath == null) { LoadError = $"no SAVE.DAT found (save folder '{saveFolder}')"; Debug.LogWarning($"[PARTY] {LoadError}"); return false; }
-                save = SaveGame.Open(savePath, loader.Profile.Saves);
+                save = read ?? SaveGame.Open(savePath, loader.Profile.Saves);
                 SavePath = savePath;
                 MakePortraits();
                 if (selected < 0 || selected >= SaveGame.PartySize || save.Party[selected].IsEmpty)

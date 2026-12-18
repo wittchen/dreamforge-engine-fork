@@ -13,7 +13,10 @@ namespace DreamForge.World
     /// rectangle as GameFrame. While the whole-screen layer is open (the inventory) it stands instead of the play screen,
     /// on black, also when the frame is hidden, with the page over it; the conversation's pages (ScreenLayers.FullOverPlay)
     /// lie over the standing play screen with its view picture and message line instead, with the window around the
-    /// screen black when the frame is hidden. Each layer becomes a texture again
+    /// screen black when the frame is hidden. The view picture (with the defeat's wipe) and the page show also while the
+    /// frame is hidden, in the screen's place, since the game waits for a click on them; the message line shows with the
+    /// frame. While a member detects undead or enemies, the Detect labels stand over the figures in the 3D view
+    /// (<see cref="DrawDetectLabels"/>). Each layer becomes a texture again
     /// only when the layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the
     /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
     /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
@@ -235,10 +238,86 @@ namespace DreamForge.World
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;
             }
-            if (!frame.Showing) return;
+            DrawDetectLabels();   // part of the 3D view: under the view picture, the message line and the page
+            // The pictures of the game's sequences (the view picture, the defeat's wipe, the page) show also when the frame
+            // is hidden (H, the view from above), in the screen's place: the game waits for a click on them. The message
+            // line belongs to the frame.
             if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture with the view frame's pieces over it
-            GUI.DrawTexture(s, message);
+            if (frame.Showing) GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
+        }
+
+        // ---- the Detect labels ----
+
+        /// <summary>The original's view: 256 x 256 pixels; its middle row (the horizon) is screen row 4 + 0x80.</summary>
+        const int ViewPixels = 256, HorizonRow = 4 + 0x80;
+
+        Texture2D label;
+        int labelEntry = -1, labelSet = -1;
+        Vector2Int labelSize;
+        bool labelFailed;
+
+        /// <summary>
+        /// While a member detects undead or enemies, the label over each figure of the scene's draw list that
+        /// <see cref="DrawList.Labelled"/> names (docs/formats/images.md, "Detect labels"): picture 0 of RES0 HUD base + the
+        /// game's <see cref="SpellTables.DetectLabelPicture"/>, its top left <see cref="DrawList.LabelColumnOffset"/> columns
+        /// right of the figure's middle and at <see cref="DrawList.LabelRow"/> of its distance, clipped to the 3D view (the
+        /// original widens its clip to the view for them). One label pixel is one pixel of the original's view. The column
+        /// and the horizon come from where the figure's card stands now (LevelLoader.FigurePoint), so the label follows the
+        /// in-between frames' glide and mouse look's turn and tilt.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        [NotOriginal(NotOriginalKind.Addition, "the label stands by the figure's card where it is shown now (in-between frames, mouse look); the original draws it at the scene's column and row")]
+        void DrawDetectLabels()
+        {
+            var g = loader.Host != null ? loader.Host.State : null;
+            if (g == null || (g.DetectUndead == 0 && g.DetectEnemies == 0) || g.Spells == null || g.Art == null) return;
+            var cam = loader.Player != null ? loader.Player.Eye : null;
+            if (cam == null || !cam.enabled || Event.current.type != EventType.Repaint) return;
+            var picture = LabelPicture(g);
+            if (picture == null) return;
+            var pr = cam.pixelRect;   // screen pixels, origin bottom left
+            float kx = pr.width / ViewPixels, ky = pr.height / ViewPixels;
+            GUI.BeginGroup(new Rect(pr.x, Screen.height - pr.yMax, pr.width, pr.height));   // the clip: the 3D view
+            var list = g.DrawList;
+            for (int j = 0; j < list.Count; j++)
+            {
+                var e = list[j];
+                if (!DrawList.Labelled(g, e) || !loader.FigurePoint(e.Index, cam, out var world)) continue;
+                var at = cam.WorldToScreenPoint(world);
+                if (at.z <= 0) continue;   // behind the camera
+                float x = at.x - pr.x + DrawList.LabelColumnOffset * kx;
+                float y = pr.yMax - at.y + (DrawList.LabelRow(e.Distance) - HorizonRow) * ky;
+                GUI.DrawTexture(new Rect(x, y, labelSize.x * kx, labelSize.y * ky), picture);
+            }
+            GUI.EndGroup();
+        }
+
+        /// <summary>The label's picture in the current palette set, made once per set; null when it can't be read.</summary>
+        Texture2D LabelPicture(GameState g)
+        {
+            int entry = g.Art.HudBase + g.Spells.DetectLabelPicture;
+            if (g.Art.HudBase < 0 || g.Spells.DetectLabelPicture < 0 || colors == null || labelFailed) return null;
+            if (label != null && entry == labelEntry && PaletteSet == labelSet) return label;
+            try
+            {
+                var p = g.Art.Sprite(ViewPicture.HudGroup, entry, 0);
+                if (p.IsEmpty) throw new System.InvalidOperationException("no picture 0");
+                var c = new IndexedCanvas(p.Width, p.Height);
+                c.Draw(p, 0, 0);
+                if (label != null && (label.width != p.Width || label.height != p.Height)) { Destroy(label); label = null; }
+                label = Fill(label, c, colors.Get(Mathf.Max(0, PaletteSet)));
+                labelSize = new Vector2Int(p.Width, p.Height);
+                labelEntry = entry;
+                labelSet = PaletteSet;
+                return label;
+            }
+            catch (System.Exception ex)
+            {
+                labelFailed = true;
+                Debug.LogWarning($"[SCREENS] the Detect label (RES0 entry {entry}): {ex.GetType().Name}: {ex.Message}");
+                return null;
+            }
         }
 
         static void Black(Rect r)
@@ -256,6 +335,7 @@ namespace DreamForge.World
             if (message != null) Destroy(message);
             if (page != null) Destroy(page);
             if (full != null) Destroy(full);
+            if (label != null) Destroy(label);
         }
     }
 }
