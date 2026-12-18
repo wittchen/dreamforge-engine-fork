@@ -668,18 +668,19 @@ namespace DreamForge.World
         }
 
         // what the sprites were last built from (FillFromState)
-        readonly List<(int Type, int Col, int Row, int Facing)> builtSprites = new List<(int, int, int, int)>();
-        readonly List<(int Type, int Col, int Row, int Facing)> nowSprites = new List<(int, int, int, int)>();
+        readonly List<(int Type, int Col, int Row, int Facing, bool Flying)> builtSprites = new List<(int, int, int, int, bool)>();
+        readonly List<(int Type, int Col, int Row, int Facing, bool Flying)> nowSprites = new List<(int, int, int, int, bool)>();
 
         /// <summary>
-        /// Everything <see cref="FillFromState"/> takes from <paramref name="here"/> but the fixtures' frames (the sprites
-        /// step those themselves): the floor items' types and places, then the fixtures' types, places and facings.
+        /// Everything the sprites are built from in <paramref name="here"/> but the fixtures' frames (a fixture with more
+        /// than one picture follows the state's frame in <see cref="StepSpriteAnimation"/>): the floor items' types,
+        /// places, facings and whether they fly (lifted), then the fixtures' types, places and facings.
         /// </summary>
-        static void SpritesFrom(LevelState here, List<(int Type, int Col, int Row, int Facing)> into)
+        static void SpritesFrom(LevelState here, List<(int Type, int Col, int Row, int Facing, bool Flying)> into)
         {
             into.Clear();
-            foreach (var o in here.FloorItems) into.Add((o.Type, o.Col, o.Row, -1));
-            foreach (var o in here.Fixtures) into.Add((o.Type, o.Col, o.Row, (o.StateBits >> 3) & 7));
+            foreach (var o in here.FloorItems) into.Add((o.Type, o.Col, o.Row, o.Face, o.Flying));
+            foreach (var o in here.Fixtures) into.Add((o.Type, o.Col, o.Row, (o.StateBits >> 3) & 7, false));
         }
 
         bool SpritesChanged(LevelState here)
