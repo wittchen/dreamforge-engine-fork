@@ -145,6 +145,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_click_container")]
         [OriginalBug("DF-E4", "the window's weight check got the container item as a signed byte", "the open container's full item number (OpenContainer.StoredItem)",
                      "src/game/ui/inventory.c:1050")]
+        [OriginalBug("DF-E58", "found by the review of 18.12.2026 (N17), not in revenloft-re's list: an exchange in the container window changed the member's load, but its load badge kept the old band",
+                     "Thomas, 18.12.2026: fixed - the badge is drawn again after the doll", "src/game/ui/inventory.c:1050-1057")]
         static bool ClickContainer(GameState g, int member, int x, int y, int mode)
         {
             var l = L(g);
@@ -168,6 +170,7 @@ namespace DreamForge.Simulation
                             {
                                 Containers.StoreSlot(g, type, slot, held, heldId);
                                 DrawDoll(g, member);
+                                DrawBadge(g, member);       // DF-E58
                                 Describe(g, old, oldId);
                                 ShowCursor(g, old, old != -1 ? oldId : 0);
                             }

@@ -168,6 +168,32 @@ namespace DreamForge.Tests.Items
             Assert.That((g.HeldItem, Bar()), Is.EqualTo((-1, entered)), "DF-E57: dropped, the bar cleared");
         }
 
+        /// <summary>DF-E58 (review N17): an exchange in the container window draws the member's load badge again.</summary>
+        [Test]
+        public void DfE58TheWindowsExchangeDrawsTheBadge()
+        {
+            var g = ClickWorld(bagWeight: 10, swordWeight: 16, maxWeight: 0x7f);
+            var empty = Array.Empty<byte>();
+            var res2 = Enumerable.Repeat(empty, 0x12).ToArray();
+            res2[3] = Sprites(6, 16);
+            res2[0x10] = Sprites(1, 8);
+            res2[0x11] = Sprites(4, 8);
+            var files = new Dictionary<string, byte[]>
+            {
+                ["RES2"] = Res(res2),
+                ["RES0"] = Res(empty, Sprites(GameFont.Characters, 8, Enumerable.Repeat((byte)6, GameFont.Characters).ToArray())),
+            };
+            g.Art = new ScreenArt(name => files.TryGetValue(name, out var f) ? f : throw new FileNotFoundException(name));
+            Open(g);
+            g.SetHeldItem(Bag, 0);
+            Click(g, 0x80, 0x40, InventoryScreen.ClickLeft);
+            int Badges() => g.Screen.Full.Ops.Count(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Res == "RES2" && o.Picture.Entry == 0x11);
+            int before = Badges();
+            g.SetHeldItem(Sword, 1);
+            Click(g, 0xdb + 1, 0x10 + 1, InventoryScreen.ClickLeft);
+            Assert.That((g.Containers[0].Slots[0], Badges() - before), Is.EqualTo((Sword, 1)), "DF-E58: the sword in the window, the badge drawn");
+        }
+
         // ---- the screen from the game's files
 
         /// <summary>
