@@ -53,7 +53,8 @@ namespace DreamForge.Simulation
                      "both come back to the title, no party made (Thomas, 19.12.2026); with both members made the back card and Escape start the game, as in the original",
                      "src/game/chargen/chargen.c:1743-1758, src/app/sdl/main.c:153-158")]
         [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program on the two pages (ScreenPages), opened without the play screen under them and closed when it is left; " +
-                                               "the two members go to the caller instead of the file CHARS, and the program goes on where the original's creation program ended")]
+                                               "the two members go to the caller instead of the file CHARS, and the program goes on where the original's creation program ended; " +
+                                               "the clicks queued and a menu request made while it ran are dropped when it is left, as the original's program ended with them")]
         [NotOriginal(NotOriginalKind.Placeholder, "the music's fade is only the event, without its wait (snd_music_wait_fade), until the sound comes with its stage; the cursor (cursor_init, cursor_show) is the presentation's")]
         public static IEnumerable<Request> Run(GameState g, CreationLayout l, CreationTables t, SaveLayout layout, Func<int, int> itemKind, Out<Character[]> party)
         {
@@ -65,6 +66,7 @@ namespace DreamForge.Simulation
             g.Screen.FullOverPlay = false;
             g.ScreenPalette = l.Palette;                                // pal_load_colours(…, 8, …), gfx_set_palette
             byte[] six = g.Art?.PaletteSix(l.Palette);
+            if (six != null) ColorsFile.ApplyBrightness(six, g.Options.PaletteIntensity);   // pal_load_colours: pal_apply_brightness
             if (six != null) CreationCards.BuildGreyTables(c, six);
             CreationCards.InitTextMap(c);
             if (six != null) CreationCards.BuildFadeTables(c, six);
@@ -77,6 +79,8 @@ namespace DreamForge.Simulation
             // chargen_finish_and_exit(code)
             g.Events.Post(GameEventKind.MusicFade);                     // snd_music_fade_out(0x9c4)
             c.Pages.Close();
+            WorldClicks.Flush(g);                                       // the creation's clicks and a menu request stay with it:
+            g.MenuRequest = 0;                                          // the original's creation was a program of its own
             if (code == ExitPlay && s.Made[0] && s.Made[1])
             {
                 var records = CreationRules.Finish(s, itemKind);       // chargen_assign_start_equipment, chargen_write_chars
@@ -570,8 +574,8 @@ namespace DreamForge.Simulation
         {
             int row = c.CardRow(card), col = c.CardCol(card);
             c.DrawRes(row, col, c.L.Frame);
-            c.DrawRes(row + c.L.FaceCol, col, face, remap);
-            c.CopyRect(row + c.L.FaceCol, col, c.Res(face).Height, c.CardCols);
+            c.DrawRes(row + c.L.FaceRow, col, face, remap);
+            c.CopyRect(row + c.L.FaceRow, col, c.Res(face).Height, c.CardCols);
         }
 
         /// <summary>
@@ -758,8 +762,6 @@ namespace DreamForge.Simulation
         /// card's picture (the member cards show it) and the screen faded out.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_enter_name")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the name is typed once the text entry to the simulation arrives (another stage); until then the member is named MEMBER 1 or MEMBER 2 after its place, " +
-                                                  "without typing, and the field shows no cursor (the rule of a key is NameAfterKey)")]
         public static IEnumerable<Request> EnterName(CreationScreen c)
         {
             CreationLayout l = c.L;
@@ -768,10 +770,8 @@ namespace DreamForge.Simulation
             c.DrawRes(l.PanelRow, l.PanelCol, l.Frame);
             yield return c.Flip();
             if (c.Left) yield break;
-            // ==== area 4: the name's text entry goes here ====
-            // chargen_edit_name(0x93, NAME_MAX_CHARS): the name emptied, then each key through NameAfterKey until Enter,
-            // the cursor blinking every NameBlinkTicks between NameCursorOff and NameCursorOn, both pages kept up to date
-            c.S.Current.Name = "MEMBER " + (c.S.Slot + 1);
+            yield return Request.Call(EditName(c, l.NameRow, l.NameMax));
+            if (c.Left) yield break;
             c.DrawRes(l.PanelRow, l.PanelCol, l.Frame);
             c.TextCentred(l.NameRow, l.PanelCol, l.NameWidth, c.S.Current.Name, l.CardFont);
             c.CardSprites[CreationScreen.SpriteStats] = c.Grab(l.PanelRow, l.PanelCol, c.CardRows, c.CardCols);
@@ -790,11 +790,65 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_edit_name")]
         public static string NameAfterKey(string name, int key, int max, int fieldWidth, Func<string, int> textWidth, Func<char, int> charWidth)
         {
-            if (key == KeyBackspace) return name.Length > 0 ? name.Substring(0, name.Length - 1) : name;
-            bool character = key >= 'A' && key <= 'Z' || key == ' ' || key >= '0' && key <= '9';
-            if (!character || name.Length >= max) return name;
-            if (charWidth((char)key) + textWidth(name) >= fieldWidth) return name;
-            return name + (char)key;
+            var line = new TextLine(name);
+            TextEntry.Step(line, key, NameCharacter, max, (text, code) => charWidth((char)code) + textWidth(text) < fieldWidth);
+            return line.Text;
+        }
+
+        // The characters a name takes: capitals, a space, digits (chargen_edit_name).
+        static bool NameCharacter(int key) => key >= 'A' && key <= 'Z' || key == ' ' || key >= '0' && key <= '9';
+
+        /// <summary>
+        /// The name typed into the field at row <paramref name="row"/> (chargen_edit_name): the member's name emptied, then
+        /// each key until Enter: Backspace takes the last character off, a capital, a digit or a space goes on while the
+        /// name is shorter than <paramref name="max"/> and fits the field (<see cref="NameAfterKey"/>); the field and the
+        /// name are drawn again after each key. Between the keys the cursor right of the name blinks every
+        /// <see cref="CreationLayout.NameBlinkTicks"/> ticks. Escape at a key's peek leaves the creation, as the original's
+        /// quit check in its key readers does.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_edit_name")]
+        [NotOriginal(NotOriginalKind.Addition, "the keys come through the simulation's text entry (TextEntry: on while the name is typed, off at every way out); the original's peek loop polls without pause, here once a tick")]
+        public static IEnumerable<Request> EditName(CreationScreen c, int row, int max)
+        {
+            CreationLayout l = c.L;
+            GameState g = c.G;
+            bool blinkOn = true;
+            int key = 0;
+            string name = "";
+            c.S.Current.Name = "";                                      // memset(name, 0, …)
+            int col = l.PanelCol + l.NameWidth / 2;                     // text_set_pos(x, 0xa0): the field's middle
+            var typed = new Out<int>();
+            TextEntry.Begin(g);
+            while (key != KeyEnter)
+            {
+                c.RectFill(row, col, 10, 1, l.NameCursorOn);
+                uint deadline = g.Clock.Ticks + (uint)l.NameBlinkTicks;
+                yield return c.FlipCopyRect(row, l.PanelCol, 10, l.NameWidth);
+                if (c.Left) { TextEntry.End(g); yield break; }
+                while (Keyboard.NextEvent(g, false) == 0)               // eng_next_event(&ev, ENG_EVENT_PEEK)
+                {
+                    yield return Request.Frame(1);
+                    if (c.PollEscape()) { TextEntry.End(g); yield break; }
+                    if ((int)(deadline - g.Clock.Ticks) >= 0) continue;
+                    deadline = g.Clock.Ticks + (uint)l.NameBlinkTicks;
+                    blinkOn = !blinkOn;
+                    c.RectFill(row, col, 10, 1, blinkOn ? l.NameCursorOn : l.NameCursorOff);
+                    yield return c.Flip();
+                    if (c.Left) { TextEntry.End(g); yield break; }
+                }
+                if (c.PollEscape()) { TextEntry.End(g); yield break; }
+                blinkOn = false;
+                c.RectFill(row, col, 10, 1, l.NameCursorOff);
+                yield return Request.Call(TextEntry.WaitKey(typed));    // eng_next_event(&ev, ENG_EVENT_WAIT)
+                key = typed.Value;
+                name = c.NameAfterKey(name, key);
+                c.S.Current.Name = name;
+                c.RectFill(row, l.PanelCol, 10, l.NameWidth, l.NameCursorOff);
+                int width = c.TextWidth(name, l.CardFont);
+                c.TextCentred(row, l.PanelCol, l.NameWidth, name, l.CardFont);
+                col = l.PanelCol + ((l.NameWidth - width) >> 1) + width;  // text_get_col after text_draw_centred
+            }
+            TextEntry.End(g);
         }
 
         // The nine cards' pictures for SetupScreen: the ones given, -1 for the rest.

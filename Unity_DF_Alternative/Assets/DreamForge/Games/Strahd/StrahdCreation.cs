@@ -270,7 +270,7 @@ namespace DreamForge.Games
             BackgroundUpper = 0x18, BackgroundLower = 0x19, BackgroundLowerRow = 0xc8,
             MessageBar = 0x2a, MessageRow = 5, MessageCol = 0, MessageSpan = 0x140,
             CardBlank = 0x15, CardBack = 0x1e, LabelCard = 0x1a, NarrowCard = 0x17,
-            ClassIcon = 6, SexIcon = 0xc, AlignIcon = 0xe, Frame = 0x14, FaceCol = 0x15,
+            ClassIcon = 6, SexIcon = 0xc, AlignIcon = 0xe, Frame = 0x14, FaceRow = 0x15,
             Reroll = 0x16, Edit = 0x2e, Plus = 0x2c, Minus = 0x2d, Keep = 0x2f, Delete = 0x30,
             FlyerFrames = new[] { 0x15, 0x27, 0x28, 0x29, 0x28, 0x27, 0x15, 0x27, 0x28, 0x29, 0x28, 0x27 },
             FlyerFlip = new[] { false, false, false, false, true, true, false, false, false, false, true, true },

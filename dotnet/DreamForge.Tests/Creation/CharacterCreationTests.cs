@@ -34,7 +34,7 @@ namespace DreamForge.Tests.Creation
         }
 
         // The places the original's tests click (x = row, y = column): a card's corner + 5, the back card's corner, the accept card.
-        const int Back = -1, Accept = -2, Escape = -3, KeyPlus = -4, KeyMinus = -5, KeyOther = -6;
+        const int Back = -1, Accept = -2, Escape = -3, KeyPlus = -4, KeyMinus = -5, KeyOther = -6, Typed = -7;
         static (int Row, int Col, int Buttons) Card(int card, int buttons = 1) => (T.CardRow[card] + 5, T.CardColumn[card] + 5, buttons);
         static (int Row, int Col, int Buttons) At(int what) => what switch
         {
@@ -42,6 +42,9 @@ namespace DreamForge.Tests.Creation
             Accept => (T.CardRow[T.AcceptRowCard] + 5, T.CardColumn[T.AcceptColumnCard] + 5, 1),
             _ => (0, 0, what),                                      // a key: Buttons holds the kind
         };
+        // A name typed into the name's field, character by character, then Enter (the code in Row).
+        static IEnumerable<(int Row, int Col, int Buttons)> Name(string name) =>
+            (name + "\r").Select(ch => ((int)ch, 0, Typed));
         // e_choice(r) of the original's tests: 0 back, 0xff accept, else card r - 1 with button 1 + (r & 1).
         static (int Row, int Col, int Buttons) Choice(int r) => r == 0 ? At(Back) : r == 0xff ? At(Accept) : Card(r - 1, 1 + (r & 1));
 
@@ -67,7 +70,12 @@ namespace DreamForge.Tests.Creation
             {
                 while (g.Events.TryTake(out var e)) run.Events.Add(e);
                 InputEvent[] input = null;
-                if (g.Input.BetweenPolls && queue.Count > 0 && t > last + 1)
+                if (g.Input.TextEntry && g.Input.Key == 0 && queue.Count > 0 && queue.Peek().Buttons == Typed && t > last + 1)
+                {
+                    input = new[] { InputEvent.Key(queue.Dequeue().Row) };     // a character typed while the name is entered
+                    last = t;
+                }
+                else if (g.Input.BetweenPolls && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
                 {
                     var (row, col, buttons) = queue.Dequeue();
                     int scan = buttons switch { Escape => Keyboard.ScanEsc, KeyPlus => 0x4E, KeyMinus => 0x4A, KeyOther => 0x4B, _ => 0 };
@@ -86,7 +94,7 @@ namespace DreamForge.Tests.Creation
         }
 
         // The clicks of tests/integ/chars1.txt: two members, each a human fighter of lawful good, male, the first two
-        // portraits, accepted and kept.
+        // portraits, accepted and kept, named MEMBER 1 and MEMBER 2.
         static IEnumerable<(int, int, int)> TwoMembers()
         {
             foreach (int member in new[] { 0, 1 })
@@ -99,6 +107,7 @@ namespace DreamForge.Tests.Creation
                 yield return Card(member);                              // portrait 0 (taken by the first), then 1
                 yield return Card(7);                                   // the stats card: accept
                 yield return Card(2);                                   // keep
+                foreach (var key in Name("MEMBER " + (member + 1))) yield return key;   // the name
             }
         }
 
@@ -260,7 +269,7 @@ namespace DreamForge.Tests.Creation
                 return c;
             }
             Assert.That(Review(At(Back)).Step, Is.EqualTo(5), "review.s0: back to the portrait");
-            var kept = Review(Card(7), Card(2));
+            var kept = Review(new[] { Card(7), Card(2) }.Concat(Name("MEMBER 1")).ToArray());
             Assert.That((kept.Step, kept.S.Made[0], kept.S.Current.Status, kept.S.Current.Name), Is.EqualTo((7, true, 0, "MEMBER 1")), "review.s3: accepted and kept, named");
             var deleted = Review(Card(7), Card(3));
             Assert.That((deleted.Step, deleted.S.Made[0], deleted.S.Current.Status & CreationRules.StatusGone), Is.EqualTo((7, false, CreationRules.StatusGone)), "review.s4: deleted");
@@ -333,6 +342,85 @@ namespace DreamForge.Tests.Creation
         /// main.s1 none). chars1: two members made through every screen, then back: the party of two with their starting
         /// equipment (the smoke test).
         /// </summary>
+        /// <summary>
+        /// chargen_edit_name through the text entry: the name emptied, keys typed (a lower key and one too many ignored by
+        /// the rule), Backspace takes the last off, Enter ends; the text entry is on while the name is typed and off after.
+        /// Escape while the name is typed leaves the creation and switches the text entry off.
+        /// </summary>
+        [Test]
+        public void TheNameIsTypedThroughTheTextEntry()
+        {
+            var g = Bare();
+            var c = Screen(g, CreationRules.StepReview);
+            c.S.Current.Name = "OLD";
+            bool onWhileTyping = false;
+            var keys = Name("AB").Take(2).Append(((int)'?', 0, Typed)).Append((CharacterCreation.KeyBackspace, 0, Typed)).Concat(Name("C"));
+            var runner = new SequenceRunner(Watch(CharacterCreation.EditName(c, c.L.NameRow, c.L.NameMax), () => onWhileTyping |= g.Input.TextEntry), g);
+            var run = DriveRunner(g, runner, keys);
+            Assert.That((run.Done, run.Left, c.S.Current.Name, onWhileTyping, g.Input.TextEntry), Is.EqualTo((true, 0, "AC", true, false)));
+
+            var ge = Bare();
+            var ce = Screen(ge, CreationRules.StepReview);
+            var escaped = DriveRunner(ge, new SequenceRunner(CharacterCreation.EditName(ce, ce.L.NameRow, ce.L.NameMax), ge),
+                                      new[] { ((int)'A', 0, Typed) }, escapeAt: 40);
+            Assert.That((escaped.Done, ce.Left, ce.S.Current.Name, ge.Input.TextEntry), Is.EqualTo((true, true, "A", false)), "Escape leaves");
+        }
+
+        /// <summary>The creation left drops the clicks and the menu request made while it ran (its own program in the original).</summary>
+        [Test]
+        public void LeavingTheCreationDropsItsMenuRequest()
+        {
+            var g = Bare();
+            var party = new Out<Character[]>();
+            var inputs = new[] { At(Back) };
+            var runner = new SequenceRunner(Watch(CharacterCreation.Run(g, StrahdCreation.Layout, T, StrahdsPossession.Profile.Saves, i => 0, party), () => g.MenuRequest = 1), g);
+            var run = DriveRunner(g, runner, inputs);
+            Assert.That((run.Done, g.MenuRequest), Is.EqualTo((true, 0)));
+        }
+
+        // Runs `inner`, calling `each` before each of its requests (a probe into the state while it runs).
+        static IEnumerable<Request> Watch(IEnumerable<Request> inner, System.Action each)
+        {
+            var runner = inner.GetEnumerator();
+            for (;;)
+            {
+                each();
+                if (!runner.MoveNext()) yield break;
+                each();
+                yield return runner.Current;
+            }
+        }
+
+        // Drive with a runner of its own; `escapeAt` types Escape at that tick.
+        static Run DriveRunner(GameState g, SequenceRunner runner, IEnumerable<(int Row, int Col, int Buttons)> inputs, int ticks = 30000, int escapeAt = -1)
+        {
+            var queue = new Queue<(int Row, int Col, int Buttons)>(inputs);
+            var run = new Run();
+            var r = runner.Advance(0, null);
+            int last = -2;
+            for (int t = 1; r.Kind != RequestKind.Done && t <= ticks; t++)
+            {
+                InputEvent[] input = null;
+                if (t == escapeAt) input = new[] { InputEvent.Key(CreationScreen.EscapeKey) };   // Escape typed: the presentation sends it so in text entry
+                else if (g.Input.TextEntry && g.Input.Key == 0 && queue.Count > 0 && queue.Peek().Buttons == Typed && t > last + 1)
+                {
+                    input = new[] { InputEvent.Key(queue.Dequeue().Row) };
+                    last = t;
+                }
+                else if (g.Input.BetweenPolls && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
+                {
+                    var (row, col, buttons) = queue.Dequeue();
+                    input = new[] { InputEvent.Pointer(buttons, col, row), InputEvent.Pointer(0, col, row) };
+                    last = t;
+                }
+                r = runner.Advance(1, input);
+                run.Ticks = t;
+            }
+            run.Done = r.Kind == RequestKind.Done;
+            run.Left = queue.Count;
+            return run;
+        }
+
         [Test]
         public void TwoMembersMadeThroughEveryScreenAreTheParty()
         {
@@ -390,7 +478,7 @@ namespace DreamForge.Tests.Creation
             var escape = Leave(new[] { Card(2), Card(2), Card(0), At(Escape) });
             Assert.That((escape.Thrown, escape.Run.Done, escape.Party), Is.EqualTo(((string)null, true, (Character[])null)), "Escape on the class screen: no party");
 
-            var one = Leave(TwoMembers().Take(8).Append(At(Escape)));
+            var one = Leave(TwoMembers().Take(8 + 9).Append(At(Escape)));
             Assert.That((one.Thrown, one.Run.Done, one.Run.Left, one.Party), Is.EqualTo(((string)null, true, 0, (Character[])null)), "finding 8: one member made, Escape: no party");
 
             var both = Leave(TwoMembers().Append(At(Escape)));

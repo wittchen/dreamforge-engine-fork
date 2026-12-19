@@ -47,8 +47,8 @@ namespace DreamForge.Simulation
         public int LabelCard = -1, NarrowCard = -1;
         /// <summary>The first class, sex and alignment card (+ class, sex, alignment); the races' cards are entries 0 to 5.</summary>
         public int ClassIcon = -1, SexIcon = -1, AlignIcon = -1;
-        /// <summary>The frame of a portrait, the stat panel and the name field; a portrait's face lies <see cref="FaceCol"/> columns into it.</summary>
-        public int Frame = -1, FaceCol;
+        /// <summary>The frame of a portrait, the stat panel and the name field; a portrait's face lies <see cref="FaceRow"/> rows into it (x + 0x15 in the original).</summary>
+        public int Frame = -1, FaceRow;
         /// <summary>The review screen's reroll and edit cards, the editor's plus and minus cards, the keep and delete cards.</summary>
         public int Reroll = -1, Edit = -1, Plus = -1, Minus = -1, Keep = -1, Delete = -1;
         /// <summary>The flyer that deals the cards: its twelve frames and whether each is drawn mirrored (g_flyer_frames, g_flyer_flip).</summary>

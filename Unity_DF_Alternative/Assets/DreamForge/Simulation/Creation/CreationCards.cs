@@ -125,7 +125,7 @@ namespace DreamForge.Simulation
             if (step >= 5)
             {
                 c.DrawRes(l.SheetRow, l.SheetPortraitCol, l.Frame);
-                c.DrawRes(l.SheetRow + l.FaceCol, l.SheetPortraitCol, FaceEntry(c, m));
+                c.DrawRes(l.SheetRow + l.FaceRow, l.SheetPortraitCol, FaceEntry(c, m));
                 if (c.S.Made[c.S.Slot]) c.TextCentred(l.SheetRow + 2, l.SheetPortraitCol, l.NameWidth, m.Name, l.CardFont);
             }
             if (step >= 6) DrawStatPanel(c, l.SheetRow, l.SheetStatsCol);
@@ -233,7 +233,7 @@ namespace DreamForge.Simulation
                 else if (c.IsFace(next))
                 {
                     c.DrawRes(row, col, l.Frame);
-                    c.DrawRes(row + l.FaceCol, col, next, c.Grey[0]);
+                    c.DrawRes(row + l.FaceRow, col, next, c.Grey[0]);
                 }
                 else c.DrawRes(row, col, next, c.Fade[0]);
             }
@@ -279,7 +279,7 @@ namespace DreamForge.Simulation
                         else if (c.IsFace(shown))
                         {
                             c.DrawRes(row, col, l.Frame);
-                            c.DrawRes(row + l.FaceCol, col, next, c.Grey[0]);
+                            c.DrawRes(row + l.FaceRow, col, next, c.Grey[0]);
                         }
                         else c.DrawRes(row, col, next, c.Fade[0]);
                     }
@@ -289,7 +289,7 @@ namespace DreamForge.Simulation
                         else if (c.IsFace(shown))
                         {
                             c.DrawRes(row, col, l.Frame);
-                            c.DrawRes(row + l.FaceCol, col, shown, c.Grey[0]);
+                            c.DrawRes(row + l.FaceRow, col, shown, c.Grey[0]);
                         }
                         else if (k == StatsCard && shown != l.CardBlank) c.DrawImage(row, col, c.CardSprites[CreationScreen.SpriteOldStats]);
                         else c.DrawRes(row, col, shown);
@@ -302,7 +302,7 @@ namespace DreamForge.Simulation
                         else if (c.IsFace(shown))
                         {
                             c.DrawSpriteScaled(false, scale, 10, 1, 1, c.Res(l.Frame), row, at);
-                            c.DrawSpriteScaled(true, scale, 10, 1, 1, c.Res(shown), row + l.FaceCol, at);
+                            c.DrawSpriteScaled(true, scale, 10, 1, 1, c.Res(shown), row + l.FaceRow, at);
                         }
                         else if (k == StatsCard && shown != l.CardBlank) c.DrawSpriteScaled(false, scale, 10, 1, 1, c.CardSprites[CreationScreen.SpriteOldStats], row, at);
                         else c.DrawSpriteScaled(false, scale, 10, 1, 1, c.Res(shown), row, at);
@@ -324,7 +324,7 @@ namespace DreamForge.Simulation
                             else if (c.IsFace(next))
                             {
                                 c.DrawSpriteScaled(false, scale, 6, 1, 1, c.Res(l.Frame), row, at);
-                                c.DrawSpriteScaled(true, scale, 6, 1, 1, c.Res(next), row + l.FaceCol, at);
+                                c.DrawSpriteScaled(true, scale, 6, 1, 1, c.Res(next), row + l.FaceRow, at);
                             }
                             else c.DrawSpriteScaled(false, scale, 6, 1, 1, c.Res(next), row, at);
                         }
@@ -335,7 +335,7 @@ namespace DreamForge.Simulation
                             else if (c.IsFace(next))
                             {
                                 c.DrawRes(row, col, l.Frame);
-                                c.DrawRes(row + l.FaceCol, col, next, c.Grey[0]);
+                                c.DrawRes(row + l.FaceRow, col, next, c.Grey[0]);
                             }
                             else c.DrawRes(row, col, next);
                         }
@@ -452,7 +452,7 @@ namespace DreamForge.Simulation
                     else if (c.IsFace(next))
                     {
                         c.DrawRes(row, col, l.Frame, c.Fade[frame]);
-                        c.DrawImage(row + l.FaceCol, col, c.Res(next), c.Grey[frame]);
+                        c.DrawImage(row + l.FaceRow, col, c.Res(next), c.Grey[frame]);
                     }
                     else c.DrawRes(row, col, next, c.Fade[frame]);
                 }
@@ -483,7 +483,7 @@ namespace DreamForge.Simulation
                 if (c.IsFace(next0))
                 {
                     c.DrawImage(prevRow, prevCol, c.Res(l.Frame));
-                    c.DrawImage(prevRow + l.FaceCol, prevCol, c.Res(next0));
+                    c.DrawImage(prevRow + l.FaceRow, prevCol, c.Res(next0));
                 }
                 else c.DrawImage(prevRow, prevCol, c.Res(next0));
                 atRow = startRow + ((targetRow - startRow) * (frame + 1) + 4) / 8;
@@ -543,7 +543,7 @@ namespace DreamForge.Simulation
                 {
                     var m = c.S.Party[member];
                     c.DrawRes(0, 0, l.Frame);
-                    c.DrawRes(l.FaceCol, 0, FaceEntry(c, m));
+                    c.DrawRes(l.FaceRow, 0, FaceEntry(c, m));
                     c.TextCentred(2, 0, l.NameWidth, m.Name, l.CardFont);
                 }
                 c.CardSprites[CreationScreen.SpriteMember + member] = c.Grab(0, 0, c.CardRows, c.CardCols);
