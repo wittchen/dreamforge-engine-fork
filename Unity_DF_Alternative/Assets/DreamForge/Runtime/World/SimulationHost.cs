@@ -152,6 +152,8 @@ namespace DreamForge.World
             {
                 next = GameWorld.Create(profile, levels, read);
                 next.SaveStore = saves;
+                // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
+                next.Automap.FileFolder = UnityDataPaths.GameFolder(profile.Key);
                 var store = OptionsStore(profile);   // the title's start reads it in game_init (StrahdMainLoop.GameInit)
                 if (!title)
                 {

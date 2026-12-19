@@ -121,6 +121,61 @@ namespace DreamForge.Simulation
                 for (int xx = Math.Max(0, x); xx < Math.Min(Width, x + w); xx++) Px[yy * Width + xx] = Clear;
         }
 
+        // ==== Stage "automap", area 1: the line (begin) ====
+        /// <summary>
+        /// Draws a line in <paramref name="colour"/> from (<paramref name="col0"/>, <paramref name="row0"/>) to
+        /// (<paramref name="col1"/>, <paramref name="row1"/>), both ends included, with the original's stepper: a column
+        /// or a row straight, else Bresenham along the longer axis from the left end. No clip rectangle applies.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/platform/video/vga_modex.c", "pf_video_draw_line")]
+        [NotOriginal(NotOriginalKind.Addition, "each pixel is recorded as a one-pixel rectangle, which every replay of the calls (HD) draws as it is; pixels off the canvas are left out, where the original wrote past the screen")]
+        public void Line(int col0, int row0, int col1, int row1, byte colour)
+        {
+            int dc = col1 - col0;
+            if (dc == 0)
+            {
+                for (int row = Math.Min(row0, row1); row <= Math.Max(row0, row1); row++) Plot(col0, row, colour);
+                return;
+            }
+            if (dc < 0)
+            {
+                dc = -dc;
+                (col0, col1) = (col1, col0);
+                (row0, row1) = (row1, row0);
+            }
+            int dr = row1 - row0;
+            if (dr == 0)
+            {
+                for (int col = col0; col <= col1; col++) Plot(col, row0, colour);
+                return;
+            }
+            int step = 1;
+            if (dr < 0) { dr = -dr; step = -1; }
+            int major = dr > dc ? dr : dc, minor = dr > dc ? dc : dr;
+            int lt = minor << 1, err = lt - major, ge = err - major;
+            int c = col0, r = row0;
+            for (int n = major + 1; n > 0; n--)
+            {
+                Plot(c, r, colour);
+                if (dr <= dc)
+                {
+                    c++;
+                    if (err < 0) err += lt; else { err += ge; r += step; }
+                }
+                else
+                {
+                    r += step;
+                    if (err < 0) err += lt; else { c++; err += ge; }
+                }
+            }
+        }
+
+        void Plot(int col, int row, byte colour)
+        {
+            if (col >= 0 && row >= 0 && col < Width && row < Height) Rect(col, row, 1, 1, colour);
+        }
+        // ==== Stage "automap", area 1: the line (end) ====
+
         /// <summary>
         /// Draws <paramref name="p"/> with its top left at (x, y), skipping its transparent colour. Only its first
         /// <paramref name="rows"/> rows when given. <paramref name="mirror"/> flips it left to right; <paramref name="remap"/>

@@ -2,6 +2,7 @@
 // What the simulation tells the presentation besides the scene (docs/architecture.md, "Simulation and
 // Presentation"): sounds, music, scenes and conversations played. In order; the presentation takes them after each Advance.
 using System.Collections.Generic;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -44,6 +45,9 @@ namespace DreamForge.Simulation
         /// game menu's). The simulation stands from here on; the presentation ends the program.
         /// </summary>
         Exit,
+        /// <summary>The PC speaker's short beep (sys_beep: a tone of about 1140 Hz for six clock ticks), as when the automap's text file cannot be written.</summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "the presentation does not sound the beep yet; it only logs the event")]
+        Beep,
     }
 
     public readonly struct GameEvent
