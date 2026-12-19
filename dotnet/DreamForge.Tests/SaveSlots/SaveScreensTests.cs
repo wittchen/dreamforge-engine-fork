@@ -44,6 +44,7 @@ namespace DreamForge.Tests.SaveSlots
         [TestCase("ABC", new[] { 8, 'k', 0x1b }, 0, 0, "ABC", 3, "ABk", TestName = "edit.8")]
         [TestCase("", new[] { 'a', 'b', 'c', 'd', 0xd }, 70, 1, "abc", 5, "abc", TestName = "edit_wide.0")]
         [TestCase("ELD", new[] { 0x148, 0x13b, 0xd }, 0, 1, "H;", 3, "H;", TestName = "high codes by their low byte")]
+        [TestCase("ELD", new[] { 0x7f, 0xd }, 0, 1, "", 2, "", TestName = "B037: a refused first key clears the name")]
         public void TheNameEditorAsTheOriginal(string text, int[] keys, int widthPerChar, int returned, string result, int used, string buffer)
         {
             Assert.That(Edit(text, keys, widthPerChar), Is.EqualTo((returned, result, used, buffer)));

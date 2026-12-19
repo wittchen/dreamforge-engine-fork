@@ -603,7 +603,7 @@ namespace DreamForge.World
             string init = DataPaths.Resolve(game, "INIT", localFolderOverride, out _);
             string gameFolder = init != null ? System.IO.Path.GetDirectoryName(init) : null;
             try { return new FolderSaveStore(DreamForge.Data.UnityDataPaths.SavesFolder(Profile.Key), gameFolder); }
-            catch (ArgumentException ex)
+            catch (Exception ex)                        // a saves folder inside the game's folder, or a path the system refuses: the game starts without saves
             {
                 Debug.LogWarning($"[SIM] no saving: {ex.Message}");
                 return null;

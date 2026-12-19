@@ -154,14 +154,14 @@ namespace DreamForge.Tests.SaveSlots
             });
         }
 
-        /// <summary>The smoke test: save into slot 2 under a typed name through the menu, change the game, load slot 2: back as saved.</summary>
+        /// <summary>The smoke test: save into slot 2 under a typed name through the menu (text entry off again after Enter), change the game, load slot 2: back as saved.</summary>
         [Test, Category(NeedsArea1)]
         public void SaveThenLoadThroughTheMenu()
         {
             var g = QuickStart();
             int x = g.PartyX, y = g.PartyY;
             MenuSlot(g, GameMenu.Save, 1, 0x1e, 0x30, 0x1c);                 // A, B, Enter
-            Assert.That((g.SaveStore.Exists(2), SaveGames.SlotName(g.SaveStore, 2)), Is.EqualTo((true, "AB")));
+            Assert.That((g.SaveStore.Exists(2), SaveGames.SlotName(g.SaveStore, 2), g.Input.TextEntry), Is.EqualTo((true, "AB", false)), "saved, text entry off after Enter");
             g.PartyX += 0x10000;
             MenuSlot(g, GameMenu.Load, 1);
             Assert.That((g.PartyX, g.PartyY, g.Screen.FullOpen), Is.EqualTo((x, y, false)));

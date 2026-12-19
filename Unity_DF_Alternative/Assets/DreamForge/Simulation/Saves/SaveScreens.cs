@@ -76,8 +76,11 @@ namespace DreamForge.Simulation
             if (key != TextEntry.Backspace)
             {
                 if (firstKey && line.Length < maxChars && width(line.Text) < maxWidth) line.Clear();
-                key &= 0xff;                            // a code above 0xFF (cursor and function keys) counts by its low byte, as the original's
-            }                                           // table lookup and its char buffer take it
+                // A code above 0xFF (cursor and function keys) counts by its low byte, as the original's table lookup and
+                // char buffer take it. The original tests Escape, Enter and Backspace on the whole code, Step on the low
+                // byte: the same here, since no code above 0xFF in the code table has 8, 0x0d or 0x1b as its low byte.
+                key &= 0xff;
+            }
             firstKey = false;
             Redraw = TextEntry.Step(line, key, Takes, maxChars, (t, c) => width(t) < maxWidth) == TextEntryResult.Changed;
             return Going;
@@ -172,7 +175,7 @@ namespace DreamForge.Simulation
         /// and the name as it was on Escape.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_edit_slot_name")]
-        [NotOriginal(NotOriginalKind.Addition, "text entry is on while the name is edited (TextEntry.Begin and End): the presentation sends typed keys and none of the game's or the engine's keys")]
+        [NotOriginal(NotOriginalKind.Addition, "text entry is on while the name is edited (TextEntry.Begin and End): the presentation sends typed keys and none of the game's or the engine's keys; the key wait is polled once a tick (TextEntry.WaitKey)")]
         public static IEnumerable<Request> EditName(GameState g, SaveScreenLayout l, SlotList list, int slot, Out<bool> entered)
         {
             var page = g.Screen.Full;
