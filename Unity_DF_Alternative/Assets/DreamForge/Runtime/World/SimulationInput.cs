@@ -18,9 +18,13 @@ namespace DreamForge.World
     /// (<see cref="SimulationFrameInput"/>), Unity's hit on a floor item under a click in the view, the
     /// captured mouse's motion while the game has captured it (Space), mouse look's turn, and a key's click on a portrait
     /// (SimulationHost.OpenInventory). The host collects nothing while the input is locked (the list of saves, the view
-    /// from above); a key let go meanwhile goes up at the next collection.
+    /// from above); a key let go meanwhile goes up at the next collection. While the game has text entry on
+    /// (InputState.TextEntry) the keys of the table all go up and stay out, and the characters typed (Unity's text
+    /// input) and Backspace, Enter and Esc go in as their codes (<see cref="SimulationKeys.TypedCode"/>,
+    /// <see cref="SimulationKeys.TextKeys"/>, <see cref="SimulationFrameInput.Typed"/>); keys still held when it ends
+    /// stay out until let go. The pointer goes on as ever.
     /// </summary>
-    public sealed class SimulationInput
+    public sealed class SimulationInput : IDisposable
     {
         readonly Key[] keys;
         readonly int[] scans;
@@ -31,6 +35,11 @@ namespace DreamForge.World
         readonly HashSet<int> repressedKeys = new HashSet<int>();
         readonly LookTurn turn = new LookTurn();
         readonly List<InputEvent> events = new List<InputEvent>();
+        readonly Key[] textKeys;
+        readonly int[] textCodes;
+        readonly Queue<int> typed = new Queue<int>();
+        Keyboard textSource;
+        bool textEntry;
         (int Col, int Row, int Buttons) pointer = (-1, -1, -1);
         Vector2 capturedRest;
 
@@ -43,14 +52,36 @@ namespace DreamForge.World
                 keys[i] = (Key)Enum.Parse(typeof(Key), SimulationKeys.Table[i].Key);
                 scans[i] = SimulationKeys.Table[i].Scan;
             }
+            textKeys = new Key[SimulationKeys.TextKeys.Length];
+            textCodes = new int[textKeys.Length];
+            for (int i = 0; i < textKeys.Length; i++)
+            {
+                textKeys[i] = (Key)Enum.Parse(typeof(Key), SimulationKeys.TextKeys[i].Key);
+                textCodes[i] = SimulationKeys.TextKeys[i].Code;
+            }
+        }
+
+        /// <summary>Stops listening to the keyboard's text input.</summary>
+        public void Dispose()
+        {
+            if (textSource != null) textSource.onTextInput -= OnText;
+            textSource = null;
+        }
+
+        // A character of Unity's text input, kept for the frame's collection (dropped there unless text entry is on).
+        void OnText(char c)
+        {
+            int code = SimulationKeys.TypedCode(c);
+            if (code != 0) typed.Enqueue(code);
         }
 
         /// <summary>
         /// Keys held now or pressed this frame (one that closed the menu, say, also when let go within the frame) are never
-        /// sent, neither down nor up; let go, they count again.
+        /// sent, neither down nor up; let go, they count again. Characters typed meanwhile are dropped.
         /// </summary>
         public void Swallow(Keyboard kb)
         {
+            typed.Clear();
             if (kb == null) return;
             for (int i = 0; i < keys.Length; i++)
                 if ((kb[keys[i]].isPressed || kb[keys[i]].wasPressedThisFrame) && !down.Contains(scans[i])) swallowed.Add(scans[i]);
@@ -67,27 +98,48 @@ namespace DreamForge.World
         /// mouse's motion <paramref name="captured"/> (screen pixels, y up) as the driver's counters, one per pixel, rows
         /// growing downwards; the turn of <paramref name="lookYaw"/> degrees; then, while no button is held, a click at
         /// <paramref name="click"/> (a key's click on a portrait; the pointer goes there with the main button and back up,
-        /// and the real pointer is sent again in the next frame).
+        /// and the real pointer is sent again in the next frame). With <paramref name="textEntryOn"/> (the game's
+        /// InputState.TextEntry) the keys of the table go up instead and the next typed key goes in, unless the game has
+        /// a key left unread (<paramref name="keyPending"/>, InputState.Key not 0).
         /// </summary>
         public List<InputEvent> Collect(Keyboard kb, Vector2Int at, int newButtons, int taps, int repressed, int sightKind, int sightIndex, Vector2 captured,
-                                        float lookYaw, bool clockwise, Vector2Int? click = null)
+                                        float lookYaw, bool clockwise, Vector2Int? click = null, bool textEntryOn = false, bool keyPending = false)
         {
             events.Clear();
             now.Clear();
             tapped.Clear();
             repressedKeys.Clear();
-            if (kb != null)
-                for (int i = 0; i < keys.Length; i++)
-                {
-                    var key = kb[keys[i]];
-                    if (key.isPressed)
+            if (kb != textSource)
+            {
+                Dispose();
+                textSource = kb;
+                if (kb != null) kb.onTextInput += OnText;
+            }
+            if (textEntry && !textEntryOn) Swallow(kb);   // the key that ended the text (Esc) stays out until let go
+            textEntry = textEntryOn;
+            if (textEntryOn)
+            {
+                if (kb != null)
+                    for (int i = 0; i < textKeys.Length; i++)
+                        if (kb[textKeys[i]].wasPressedThisFrame) typed.Enqueue(textCodes[i]);
+            }
+            else
+            {
+                typed.Clear();
+                if (kb != null)
+                    for (int i = 0; i < keys.Length; i++)
                     {
-                        now.Add(scans[i]);
-                        if (key.wasReleasedThisFrame) repressedKeys.Add(scans[i]);   // held at the end, so pressed again after the release
+                        var key = kb[keys[i]];
+                        if (key.isPressed)
+                        {
+                            now.Add(scans[i]);
+                            if (key.wasReleasedThisFrame) repressedKeys.Add(scans[i]);   // held at the end, so pressed again after the release
+                        }
+                        else if (key.wasPressedThisFrame) tapped.Add(scans[i]);
                     }
-                    else if (key.wasPressedThisFrame) tapped.Add(scans[i]);
-                }
+            }
             SimulationFrameInput.Keys(events, scans, down, swallowed, now, tapped, repressedKeys);
+            if (textEntryOn) SimulationFrameInput.Typed(events, typed, keyPending);
             SimulationFrameInput.Pointer(events, ref pointer, at.x, at.y, newButtons, taps, sightKind, sightIndex, repressed);
             capturedRest += new Vector2(captured.x, -captured.y);
             int cols = (int)capturedRest.x, rows = (int)capturedRest.y;
