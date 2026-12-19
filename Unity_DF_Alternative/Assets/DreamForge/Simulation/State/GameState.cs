@@ -78,6 +78,13 @@ namespace DreamForge.Simulation
         public readonly byte[] SpellSlots = new byte[SpellTables.Levels];
         /// <summary>The game's spell tables and texts (slots, ability tables, names, the spell panels' layout); empty without a game.</summary>
         public SpellTables Spells = new SpellTables();
+
+        // ==== Stage "saves", area 2: the slots and the save screens (begin) ====
+        /// <summary>The game's saves (SAVE00 to SAVE10): the presentation puts them here, tests a store in memory; null: no saving and loading.</summary>
+        public ISaveStore SaveStore;
+        /// <summary>The game's save and load screens (<see cref="SaveScreenLayout"/>, from <c>WorldRules.SaveScreen</c>); null: none.</summary>
+        public SaveScreenLayout SaveScreen;
+        // ==== Stage "saves", area 2: the slots and the save screens (end) ====
         /// <summary>
         /// Where a spell panel casts (spell_cast): (state, spell, member, result) as a sequence, the result 1 cast, 0 failed,
         /// -2 cast without using a copy, anything else aborted (<see cref="SpellCast"/>). <see cref="SpellCast.Spell"/>; tests

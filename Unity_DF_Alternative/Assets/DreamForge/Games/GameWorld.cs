@@ -54,6 +54,8 @@ namespace DreamForge.Games
         public DialogueLayout Dialogue;
         /// <summary>The spells' tables and texts of the program (slots, ability tables, names, the spell panels' layout); null: none.</summary>
         public SpellTables Spells;
+        /// <summary>The save and load screens' layout (<see cref="GameState.SaveScreen"/>); null: none.</summary>
+        public SaveScreenLayout SaveScreen;
     }
 
     public static class GameWorld
@@ -76,6 +78,7 @@ namespace DreamForge.Games
             g.InventoryLayout = w.Inventory;
             g.DialogueLayout = w.Dialogue;
             g.Spells = w.Spells ?? new SpellTables();
+            g.SaveScreen = w.SaveScreen;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
