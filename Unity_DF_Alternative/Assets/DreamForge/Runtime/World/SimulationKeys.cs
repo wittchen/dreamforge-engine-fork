@@ -45,6 +45,12 @@ namespace DreamForge.World
         };
 
         /// <summary>
+        /// The game has text entry on (InputState.TextEntry, set by SimulationHost each frame): the engine's keys
+        /// (<see cref="EngineKeys"/>) do nothing, so that letters, digits and Esc go to the game as text.
+        /// </summary>
+        public static bool TextEntry;
+
+        /// <summary>
         /// The keys that go in as their codes while text entry is on (InputState.TextEntry), when pressed: Backspace,
         /// Enter (both) and Esc, the codes of the original's keys 0x0e, 0x1c and 0x01. The typed characters come from
         /// the keyboard's text (<see cref="TypedCode"/>).
