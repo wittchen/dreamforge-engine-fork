@@ -34,5 +34,7 @@ namespace DreamForge.Simulation
         public string Title = "";
         /// <summary>The clock ticks the floor strip's and the stone border's random pieces were seeded from (g_automap_floor_seed, g_automap_border_seed).</summary>
         public int FloorSeed, BorderSeed;
+        /// <summary>The game's own folder, which the presentation gives (a folder named by the game's key beside settings.json, as the original's game folder holds its saves, options and AUTOMAPS); the automap's text file is saved below it (<see cref="AutomapPrint.SaveFile"/>). The presentation sets it; null: nothing is written.</summary>
+        public string FileFolder;
     }
 }

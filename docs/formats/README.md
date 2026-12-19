@@ -5,7 +5,7 @@
 | [resources.md](resources.md) | `RES*`, compression |
 | [images.md](images.md) | `COLORS`, sprites, walls, tiles, column shapes |
 | [types.md](types.md) | `INIT`, `NPCS.DAT`, `OBJECTS.DAT`, shape numbering |
-| [levels.md](levels.md) | `LEVELS.DAT`, saved levels |
+| [levels.md](levels.md) | `LEVELS.DAT`, saved levels, the automap's text file `AUTOnnn.MAP` (S) |
 | [sintab.md](sintab.md) | `SINTAB` (S): view projection, floor and shade tables |
 | [scripts.md](scripts.md) | dialogue scripts in `RES9`, plot flags |
 | [text.md](text.md) | `T` |
