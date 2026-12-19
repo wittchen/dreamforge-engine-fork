@@ -405,13 +405,10 @@ namespace DreamForge.Simulation
         public const int NoteRowFirst = 8, NoteRowLast = 0x188, NoteColFirst = 4, NoteColLast = 0xCE;
         /// <summary>A note's lines are 12 rows apart, at most 4; its text must end left of column 227.</summary>
         public const int NoteLineRows = 12, NoteMaxLines = 4, NoteTextColLimit = 0xE3;
-        /// <summary>A click deletes a note up to this column (the original's delete area ended there too).</summary>
-        public const int DeleteColLast = 0xE3;
+        /// <summary>A click deletes a note up to this column, the window's last: a note's text may reach past column 227.</summary>
+        public const int DeleteColLast = 0xEF;
         /// <summary>A click hits a note within this many rows below its place: its first line.</summary>
         public const int NoteHitRows = 11;
-        /// <summary>The tint of the note buttons while their mode runs (g_status_tint_4, assumed to be the hand tints' table 4).</summary>
-        public const int PressedTint = 4;
-
         // gfx_draw_res_remap(sprite, row, col, HUD base + picture, 0, tint): one picture past the HUD base in tint `tint`.
         static void ResTinted(GameState g, int picture, int sprite, int row, int col, int tint)
         {
@@ -486,6 +483,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_click")]
         [NotOriginal(NotOriginalKind.Addition, "print writes the same text file as save (the owner's choice W1 B, 19.12.2026); the original sent the map to the printer and beeped when it was not ready")]
+        [NotOriginal(NotOriginalKind.Addition, "the exit button's pressed picture is not seen: the whole-screen layer closes before the view is drawn again, where the original showed it during the world step")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int buttons)
         {
             var a = g.Automap;
@@ -517,7 +515,7 @@ namespace DreamForge.Simulation
                 case ButtonAddNote:
                     if (a.ShowNotes && a.Live)
                     {
-                        ResTinted(g, l.Quill, 0, box.Row0, box.Col0, PressedTint);
+                        ResTinted(g, l.Quill, 0, box.Row0, box.Col0, l.PressedTint);
                         CopyToShown(g, box.Row0, box.Col0, 0x3F, 0x28);
                         yield return Request.Call(NoteMode(g));
                         Res(g, l.Quill, 0, box.Row0, box.Col0);
@@ -527,7 +525,7 @@ namespace DreamForge.Simulation
                 case ButtonDeleteNote:
                     if (a.ShowNotes && a.Live)
                     {
-                        ResTinted(g, l.Eraser, 0, box.Row0, box.Col0, PressedTint);
+                        ResTinted(g, l.Eraser, 0, box.Row0, box.Col0, l.PressedTint);
                         CopyToShown(g, box.Row0, box.Col0, 0x1A, 0x28);
                         yield return Request.Call(DeleteNoteMode(g));
                         Res(g, l.Eraser, 0, box.Row0, box.Col0);
@@ -723,7 +721,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_delete_note_mode")]
         [OriginalBug("B032", "a note was deleted only by a click in rows 32 to 367 and columns 16 to 227, smaller than where it can be placed (rows 8 to 392, columns from 4), so a note at the window's top or bottom edge could be deleted only after scrolling",
-                     "a click deletes in the add area, rows 8 to 392 from column 4, and to the right as far as a note's text reaches, column 227 (the owner's decision, 19.12.2026)", "src/game/ui/automap.c:738")]
+                     "a click deletes in the add area, rows 8 to 392 from column 4 (the owner's decision, 19.12.2026), and to the right up to the window's last column 239, so that a note's text stays clickable to its end (the session's choice)", "src/game/ui/automap.c:738")]
         [NotOriginal(NotOriginalKind.Addition, "the original polls without pause; each poll that finds no button waits a tick, and so does each pass after a click")]
         public static IEnumerable<Request> DeleteNoteMode(GameState g)
         {

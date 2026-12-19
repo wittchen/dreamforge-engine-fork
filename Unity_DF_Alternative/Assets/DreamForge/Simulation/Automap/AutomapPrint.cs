@@ -32,7 +32,8 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_print")]
         [NotOriginal(NotOriginalKind.Addition, "the file form only, which the print button writes too (the owner's choice W1 B, 19.12.2026): the original's printer arm (the ready check with its beep, condensed print for a map of more than 80 rows, the three lines printed over each other with carriage returns and the closing form feed) is left out")]
-        [OriginalBugKept("DF-E115", "kept, the fork's find: after a label the line's cursor moves two places on besides its step, so a further label in the same map column stands two rows lower for each label before it; the original wrote the labels' bytes past the line's end into the memory behind it, here they are left out", "src/game/ui/automap.c:910-915")]
+        [OriginalBugKept("DF-E115", "kept, the fork's find: after a label the line's cursor moves two places on besides its step, so a further label in the same map column stands two rows lower for each label before it", "src/game/ui/automap.c:910-915")]
+        [OriginalBug("DF-E116", "a label in a column's last map rows, or one moved there by DF-E115, wrote its bytes past the end of the line into the memory behind it (the fork's find)", "the label's bytes past the line's end are left out", "src/game/ui/automap.c:910-915")]
         public static byte[] Print(GameState g)
         {
             var a = g.Automap;
@@ -71,7 +72,7 @@ namespace DreamForge.Simulation
                     if (a.Cells[col + cols * row] != AutomapCells.None)
                         for (int f = AutomapCells.FindFixture(shown.Fixtures, col, row, 0); f != -1; f = AutomapCells.FindFixture(shown.Fixtures, col, row, f + 1))
                             marks[row] = shown.Fixtures[f].Type >= layout.TreeFirst && shown.Fixtures[f].Type <= layout.StarLast ? (byte)'*' : (byte)0xFE;
-                // DF-E115: the cursor runs ahead of the row by two after each label
+                // DF-E115: the cursor runs ahead of the row by two after each label; DF-E116: nothing past the line's end
                 for (int row = 0, cursor = 0; row < rows; cursor++, row++)
                     if (AutomapNotes.LabelAt(shown.Notes, col, row, out char first, out char second))
                     {

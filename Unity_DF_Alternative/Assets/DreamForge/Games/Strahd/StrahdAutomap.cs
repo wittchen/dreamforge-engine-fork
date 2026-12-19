@@ -40,6 +40,7 @@ namespace DreamForge.Games
             // automap_draw_cell_objects and automap_print: trees 0x3C-0x43 (printed '*' to 0x41), the exit 0xAD, the secret door 0x54
             TreeFirst = 0x3C, TreeLast = 0x43, StarLast = 0x41, Teleporter = 0xAD, TrapDoor = 0x54,
             FileName = "AUTOMAPS\\AUTO???.MAP",
+            PressedTint = 4,
         };
 
         /// <summary>The figure types the automap shows as allies: those the party talks to and the bystanders.</summary>

@@ -136,7 +136,7 @@ namespace DreamForge.Tests.Automap
             Assert.That((a.Level, a.Live, a.OriginX, a.OriginY), Is.EqualTo((live, true, x, y)), "previous twice: back round, centred on the party");
         }
 
-        /// <summary>click.b8, b10: notes on and off; save writes the file on the party's level only.</summary>
+        /// <summary>click.b8, b9, b10: notes on and off; save writes the file on the party's level only, print the same file.</summary>
         [Test]
         public void NotesGoOnAndOffAndSaveWritesOnlyOnThePartysLevel()
         {
@@ -158,6 +158,10 @@ namespace DreamForge.Tests.Automap
                 g.Automap.Live = true;
                 Click(g, row, col, 1);
                 Assert.That(System.IO.Directory.GetFiles(System.IO.Path.Combine(folder, "AUTOMAPS")), Has.Length.EqualTo(1), "the party's level");
+                System.IO.Directory.Delete(folder, true);
+                (row, col) = Middle(AutomapScreen.ButtonPrint);
+                Click(g, row, col, 1);
+                Assert.That(System.IO.Directory.GetFiles(System.IO.Path.Combine(folder, "AUTOMAPS")), Has.Length.EqualTo(1), "print writes the same file (W1 B)");
             }
             finally
             {
@@ -283,6 +287,48 @@ namespace DreamForge.Tests.Automap
                 else (g.Input.Buttons, g.Input.PointerRow, g.Input.PointerCol) = (1, row, col);
             });
             Assert.That(AutomapNotes.Size(notes), Is.Zero, "deleted");
+        }
+        /// <summary>delmode: a click hits the last note of the chain whose first line holds it, the edges left out.</summary>
+        [Test]
+        public void ADeleteClickHitsTheLastNoteOverItsFirstLine()
+        {
+            var g = World(art: true);
+            var notes = g.Here.Notes;
+            int first = AutomapNotes.Start(notes, 10, 50);
+            foreach (char c in "AB") AutomapNotes.Add(notes, first, (byte)c);
+            int second = AutomapNotes.Start(notes, 10, 50);
+            foreach (char c in "ABCD") AutomapNotes.Add(notes, second, (byte)c);
+            Assert.That(AutomapScreen.NoteAt(g, notes, 12, 52), Is.EqualTo(second), "both hold the point: the last wins");
+            Assert.That((AutomapScreen.NoteAt(g, notes, 10, 52), AutomapScreen.NoteAt(g, notes, 21, 52), AutomapScreen.NoteAt(g, notes, 12, 50)),
+                        Is.EqualTo((-1, -1, -1)), "the place's row, 11 rows below it and the place's column are outside");
+            Assert.That(AutomapScreen.NoteAt(g, notes, 20, 51), Is.EqualTo(second), "the last row and column inside");
+        }
+
+        /// <summary>notemode: a click opens the input with the lines that fit above row 392 (1 at row 380); none at row 387 or right of column 206; the add button ends the mode.</summary>
+        [Test]
+        public void TheAddModeOpensTheInputWhereItFits()
+        {
+            var g = World();
+            var (buttonRow, buttonCol) = Middle(AutomapScreen.ButtonAddNote);
+            (int row, int col)[] clicks = { (0x17C, 50), (0x183, 50), (100, 0xCF), (buttonRow, buttonCol) };
+            int click = 0, opened = 0;
+            bool typing = false;
+            var keys = new Queue<int>();
+            Run(g, AutomapScreen.NoteMode(g), (w, r) =>
+            {
+                if (g.Input.TextEntry)
+                {
+                    if (!typing) { opened++; keys.Enqueue('A'); keys.Enqueue(TextEntry.Enter); }
+                    typing = true;
+                    g.Input.Buttons = 0;
+                    return;
+                }
+                typing = false;
+                if (click < clicks.Length) (g.Input.Buttons, g.Input.PointerRow, g.Input.PointerCol) = (1, clicks[click].row, clicks[click++].col);
+            }, keys: w => g.Input.TextEntry && keys.Count > 0 ? new[] { InputEvent.Key(keys.Dequeue()) } : null);
+            var notes = g.Here.Notes;
+            Assert.That((opened, Text(notes, 0), AutomapNotes.Size(notes)), Is.EqualTo((1, "A", AutomapNotes.HeadSize + 1)),
+                        "one input of one line: its Enter ended it");
         }
     }
 }
