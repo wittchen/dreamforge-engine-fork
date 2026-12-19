@@ -47,6 +47,15 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the original's keyboard reads every key at all times; the presentation needs to know when keys are text")]
         public bool TextEntry;
+        // stage "title, menus and character creation", area 4
+        /// <summary>
+        /// Escape was pressed since the creation last asked (CODE.1's Esc bit, set by its keyboard's hot key at the press
+        /// and kept until a poll finds it, even when the key is let go before): only the creation reads and clears it
+        /// (CreationScreen.PollEscape), CODE.2's game never does.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/input/queue.c", "input_post_esc")]
+        [NotOriginal(NotOriginalKind.Addition, "CODE.1's Esc bit beside CODE.2's keyboard: the creation runs in the game's program, whose keyboard handler is CODE.2's and posts no Esc")]
+        public bool EscapePressed;
 
         // mouse
         /// <summary>1: the pointer is shown and clicks; 0: the mouse is captured for looking (g_mouse_pointer_mode).</summary>

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DreamForge.Core;
 
 namespace DreamForge.Formats
 {
@@ -49,9 +50,34 @@ namespace DreamForge.Formats
         /// </summary>
         public static byte Scale6To8(byte v) => (byte)Math.Min(255, v * 255 / 63);
 
-        public static ColorsFile Open(string path)
+        /// <summary>
+        /// The palette's brightness on a palette as COLORS holds it (6-bit components, 256 entries in a row), in place:
+        /// pal_apply_brightness with the level <paramref name="level"/> (g_cfg->brightness, which the game's options set;
+        /// clamped to 0 to 63; 0 leaves the palette alone). Each entry's brightest component is raised towards 63 by
+        /// level/63 of the gap (rounded), and every component that isn't 0 is scaled by the same factor (rounded), which
+        /// keeps the hue.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/palette.c", "pal_apply_brightness")]
+        public static void ApplyBrightness(byte[] six, int level)
         {
-            byte[] d = File.ReadAllBytes(path);
+            if (level > 0x3f) level = 0x3f;
+            if (level < 0) level = 0;
+            if (level == 0) return;
+            for (int entry = 0; entry + 2 < six.Length && entry < Palette.Colours * 3; entry += 3)
+            {
+                int brightest = 0;
+                for (int c = 0; c < 3; c++) if (six[entry + c] > brightest) brightest = six[entry + c];
+                int raised = (level * (0x3f - brightest) + 0x1f) / 0x3f + brightest, half = brightest >> 1;
+                for (int c = 0; c < 3; c++)
+                    if (raised != 0 && six[entry + c] != 0) six[entry + c] = (byte)((six[entry + c] * raised + half) / brightest);
+            }
+        }
+
+        public static ColorsFile Open(string path) => Parse(File.ReadAllBytes(path), path);
+
+        /// <summary>COLORS from its bytes <paramref name="d"/> (a palette count, then 768 bytes of 6-bit components per palette); <paramref name="path"/> only names it.</summary>
+        public static ColorsFile Parse(byte[] d, string path = "COLORS")
+        {
             if (d.Length < 1)
                 throw new InvalidDataException("COLORS is empty");
             int count = d[0];
@@ -82,6 +108,16 @@ namespace DreamForge.Formats
             for (int i = 0; i < PaletteBytes; i++)
                 rgb[i] = Scale6To8(raw[index * PaletteBytes + i]);
             return new Palette(rgb);
+        }
+
+        /// <summary>Palette <paramref name="index"/> as COLORS holds it: 768 components of 6 bits (0 to 63), red, green, blue per colour, a copy.</summary>
+        public byte[] Six(int index)
+        {
+            if (index < 0 || index >= Count)
+                throw new ArgumentOutOfRangeException(nameof(index), $"palette {index} of {Count}");
+            var six = new byte[PaletteBytes];
+            Buffer.BlockCopy(raw, index * PaletteBytes, six, 0, PaletteBytes);
+            return six;
         }
     }
 }

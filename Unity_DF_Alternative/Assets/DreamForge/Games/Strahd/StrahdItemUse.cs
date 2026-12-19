@@ -38,11 +38,12 @@ namespace DreamForge.Games
 
         /// <summary>
         /// The leaving after the ending's film (game_exit(0xc)): posts <see cref="GameEventKind.GameEnd"/> and never returns,
-        /// as the defeat does (<see cref="CombatFlow.Defeat"/>), so the main loop does not go on.
+        /// as the defeat does (<see cref="CombatFlow.Defeat"/>), so the main loop does not go on; the presentation goes back
+        /// to the title, as the original's starter does with this exit code.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_exit")]
-        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) after the ending becomes the GameEnd event and a sequence that stands for good: the presentation starts the game again from its start save, " +
-                                               "as after the defeat, where the original left the program to its starter")]
+        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) after the ending becomes the GameEnd event and a sequence that stands for good: the presentation loads the game's scene anew, " +
+                                               "which begins with the title, where the original's starter started the program again")]
         internal static IEnumerable<Request> ExitAfterEnding(GameState g)
         {
             g.Events.Post(GameEventKind.GameEnd);

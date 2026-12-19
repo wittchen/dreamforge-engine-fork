@@ -126,7 +126,7 @@ namespace DreamForge.Simulation
             g.MissileCount = 0;
             var header = here.Data.Header;
             if (header.FogRange == 0) header.FogRange = 1;
-            g.FogLimit = 0x80 - ((0x80 - header.FogRange) * g.Distancing + 0x40) / 0x80;
+            g.FogLimit = ViewFog.LimitFor(header.FogRange, g.Distancing);
         }
 
         /// <summary>

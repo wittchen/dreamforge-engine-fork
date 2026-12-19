@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 using DreamForge.Simulation;
 
 namespace DreamForge.Games
@@ -18,31 +19,53 @@ namespace DreamForge.Games
         /// </summary>
         public const int FrameTicks = 2;
 
+        // ==== Stage "title, menus and character creation", area 1: the program's start (begin) ====
+
         /// <summary>
-        /// The program entry: clears the first four quest flag words, puts the party at the middle of cell
-        /// (<paramref name="startX"/>, <paramref name="startY"/>) facing <paramref name="startFacing"/>, starts the game in
-        /// <paramref name="startLevel"/>, schedules story event 9999 and runs the main loop until the game ends. The
-        /// defaults are the original's: level 0x16, cell (4, 4), facing 270.
+        /// The program entry: clears the first four quest flag words, starts the game (<see cref="GameInit"/>: the title
+        /// until a game is loaded or a new party made, from <paramref name="startSave"/> for a new game), schedules story
+        /// event 9999 and runs the main loop until the game ends.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "main")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the four environment variables of the developer start-up hook are the parameters; the ray caster's state is not cleared (not ported)")]
-        public static IEnumerable<Request> Main(GameState g, int startLevel = 0x16, int startX = 4, int startY = 4, int startFacing = 0x10e)
+        [NotOriginal(NotOriginalKind.Placeholder, "the ray caster's state is not cleared (not ported); the developer start-up hook's four environment variables are the engine's start options (-level, -cell, -facing), " +
+                                                  "which skip the title (LevelLoader); a new game takes its level, place and facing from the quick start save, which holds the original's start")]
+        public static IEnumerable<Request> Main(GameState g, SaveGame startSave, ProgramConfig config)
         {
             for (int i = 0; i < 4; i++) g.QuestFlags[i] = 0;
-            g.PartyX = startX << 16 | 0x8000;
-            g.PartyY = startY << 16 | 0x8000;
-            g.Facing = startFacing;
-            yield return Request.Call(GameInit(g, startLevel));
+            yield return Request.Call(GameInit(g, startSave, config));
             g.PendingStoryEvent = GameState.LoadStoryEvent;
             yield return Request.Call(Loop(g));
-            GameExit(g);
+            yield return Request.Call(GameExit.Run(g, -1));
         }
+
+        /// <summary>
+        /// The game's start-up: the title (intro, title menu, creation; StrahdTitle.Run) until a game was loaded through
+        /// <paramref name="load"/> (GameLoad.Run when null: the game's load screen) or a new party made; for a new party the new game from
+        /// <paramref name="startSave"/> with game_init's time of day and the start level entered (StrahdTitle.NewGame).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_init")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the devices, the video mode, the game's tables and the view tables are the presentation's and GameWorld.Create's; " +
+                                                  "the music's volume comes with the sound")]
+        [OriginalBug("DF-E82", "found in the fork's reading, not in revenloft-re's list: after a load from the title game_init set the time of day to 14:00, so the saved time was lost; a load from the game menu kept it",
+                     "the time of day is set for a new party only; a game loaded from the title keeps its saved time (Thomas, 19.12.2026)", "src/app/code2/main.c:425")]
+        public static IEnumerable<Request> GameInit(GameState g, SaveGame startSave, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load = null)
+        {
+            g.Options.Store = config.Options;
+            OptionsFile.Load(g);                                                        // options_load (GAME.OPT)
+            var choice = new Out<int>();
+            var party = new Out<Character[]>();
+            yield return Request.Call(StrahdTitle.Run(g, config, load ?? GameLoad.Run, choice, party));
+            if (choice.Value == TitleScreen.Load) yield break;                         // DF-E82: the loaded game's time of day stays
+            yield return Request.Call(StrahdTitle.NewGame(g, startSave, party.Value));
+        }
+
+        // ==== Stage "title, menus and character creation", area 1: the program's start (end) ====
 
         /// <summary>
         /// The main loop. Per frame: the movement intent from the keys (Home, PgUp, Up, Down, Left, Right, End, PgDn and
         /// the keypad's 5, combined with a second held key) and the mouse; the velocities accelerated on the intent's axis
         /// and braked on the others; this frame's forward, turn and strafe values; the frame drawn; two ticks from the
-        /// frame mark; then the end-of-frame work. Ends only when quitting is requested.
+        /// frame mark; then the end-of-frame work. Never ends: the program ends from the title or the game menu (GameExit).
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_main_loop")]
         [NotOriginal(NotOriginalKind.Addition, "without a current level (no level source) the party's motion is skipped; the original always has a level")]
@@ -127,7 +150,7 @@ namespace DreamForge.Games
                 FlushSounds(g);
                 UpdateAmbient(g);
                 yield return Request.Frame(FrameTicks);
-                if (QuitRequested(g)) yield break;
+                PollQuit(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(DispatchStoryEvent(g));
                 if (g.MenuRequest != 0) yield return Request.Call(GameMenu(g));
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
@@ -211,14 +234,6 @@ namespace DreamForge.Games
                 }
             }
         }
-
-        // ---- the calls not ported yet, at their places ----
-
-        [NotOriginal(NotOriginalKind.Placeholder, "game_init: only enters the start level (loading, party set-up and the screen come with their ports)")]
-        static IEnumerable<Request> GameInit(GameState g, int level) => g.EnterLevel(level);
-
-        [NotOriginal(NotOriginalKind.Placeholder, "game_exit: the host ends the game")]
-        internal static void GameExit(GameState g) { }
 
         /// <summary>The key code of P, which ends the pause (the code the event reader gives for scan code 0x19).</summary>
         public const int PauseKey = 0x50;
@@ -355,12 +370,14 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Placeholder, "snd_update_ambient: not ported")]
         static void UpdateAmbient(GameState g) { }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "sys_poll_quit in clock_wait_ticks: the quit prompt is not ported; Alt+Q ends the loop")]
-        static bool QuitRequested(GameState g)
-        {
-            Keyboard.Drain(g);
-            return (g.Input.SystemFlags & Keyboard.SystemQuit) != 0;
-        }
+        // ==== Stage "title, menus and character creation", area 1: Alt+Q (begin) ====
+
+        /// <summary>sys_poll_quit in the frame's wait (clock_wait_ticks): the keyboard handler's pending requests applied.</summary>
+        [PortedFrom("revenloft-re", "src/engine/core/sys.c", "sys_poll_quit")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 19.12.2026: the quit question of Alt+Q is left out (closing the window ends the program, the game menu's quit asks); only the requests are applied")]
+        static void PollQuit(GameState g) => Keyboard.Drain(g);
+
+        // ==== Stage "title, menus and character creation", area 1: Alt+Q (end) ====
 
         /// <summary>The pending story event runs (story_event_dispatch, StrahdStory.Dispatch through the story hooks).</summary>
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();

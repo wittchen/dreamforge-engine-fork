@@ -41,6 +41,8 @@ namespace DreamForge.World
         Palette palette;
         /// <summary>The palette set the portraits and icons are in (docs/formats/images.md; always 0 in M).</summary>
         int pictureSet;
+        /// <summary>The option "Palette Intensity" the portraits and icons were made with (LevelLoader.ArtIntensity).</summary>
+        int pictureIntensity;
         readonly Texture2D[] portraits = new Texture2D[SaveGame.PartySize];
         int selected = -1;
         GUIStyle label, small, shadow;
@@ -77,6 +79,9 @@ namespace DreamForge.World
         /// <summary>Loads the save (and T, RES1, COLORS). Returns false and sets <see cref="LoadError"/> if it can't.</summary>
         public bool Load(string savePath = null) => Load(savePath, null);
 
+        /// <summary>A save folder is chosen in the editor (else the game folder's first save is taken).</summary>
+        public bool SaveChosen => !string.IsNullOrWhiteSpace(saveFolder);
+
         /// <summary>
         /// <see cref="Load(string)"/> with the save at <paramref name="savePath"/> read already (<paramref name="read"/>, the
         /// one the game started from), so the panel shows the same save; null reads the file.
@@ -95,7 +100,8 @@ namespace DreamForge.World
                 res1 = resPath != null ? ResFile.Open(resPath) : null;
                 colors = colorsPath != null ? ColorsFile.Open(colorsPath) : null;
                 pictureSet = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel);
-                palette = colors?.Get(pictureSet);
+                pictureIntensity = loader.ArtIntensity;
+                palette = colors != null ? ScreenPalettes.Brightened(colors.Get(pictureSet), pictureIntensity) : null;
                 if (text == null || res1 == null || palette == null)
                     Debug.LogWarning($"[PARTY] no names or portraits: {e1 ?? e2 ?? e3}");
 
@@ -177,14 +183,15 @@ namespace DreamForge.World
 
         Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c, TextLayout), $"portrait {c.Portrait} of {c.Name}");
 
-        /// <summary>A level with another palette set redraws the portraits and item icons in its palette.</summary>
+        /// <summary>A level with another palette set, or another palette intensity, redraws the portraits and item icons in its palette.</summary>
         void FollowPaletteSet()
         {
             if (save == null || colors == null) return;
-            int set = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel);
-            if (set == pictureSet) return;
+            int set = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel), intensity = loader.ArtIntensity;
+            if (set == pictureSet && intensity == pictureIntensity) return;
             pictureSet = set;
-            palette = colors.Get(set);
+            pictureIntensity = intensity;
+            palette = ScreenPalettes.Brightened(colors.Get(set), intensity);
             MakePortraits();
             foreach (var t in icons.Values) if (t != null && !HdArt.IsOverride(t)) Destroy(t);
             icons.Clear();

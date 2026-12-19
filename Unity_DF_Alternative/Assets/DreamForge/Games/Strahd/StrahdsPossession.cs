@@ -336,7 +336,7 @@ namespace DreamForge.Games
             // entry 2, the pictures over the view from entry 14, the screens', figures' and combat sounds from entries 9, 10
             // and 12, the missiles' pictures from entry 6, the script sounds from entry 13, the conversation screen's pictures
             // and the scripts from entries 15 and 17, the voices from entry 16 (revenloft-re src/res/gamedata.c, res_load_game_data).
-            World = new WorldRules { Loop = StrahdMainLoop.Loop, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
+            World = new WorldRules { Loop = StrahdMainLoop.Loop, Main = StrahdMainLoop.Main, Title = StrahdTitle.Layout, Creation = StrahdCreation.Layout, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
                                      ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17,

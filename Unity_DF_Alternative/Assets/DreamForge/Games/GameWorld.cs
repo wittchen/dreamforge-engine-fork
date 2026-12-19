@@ -16,6 +16,15 @@ namespace DreamForge.Games
     {
         /// <summary>The game's main loop on the state (the original's game_main_loop).</summary>
         public Func<GameState, IEnumerable<Request>> Loop;
+        /// <summary>
+        /// The game's program entry with its title (the original's main and game_init): the title until a game is loaded or
+        /// a new party made from the start save, then the main loop; null: the game starts from a save only.
+        /// </summary>
+        public Func<GameState, SaveGame, ProgramConfig, IEnumerable<Request>> Main;
+        /// <summary>The intro's and the title's layout and the save a new game starts from; null: none.</summary>
+        public TitleLayout Title;
+        /// <summary>The character creation's screens (S: StrahdCreation.Layout); the start option of the cards' pace writes into it.</summary>
+        public CreationLayout Creation;   // stage "title, menus and character creation", area 4
         /// <summary>The game's own story rules on the state.</summary>
         public Func<GameState, IStoryHooks> Story;
         /// <summary>The game's rule for hostile figure types, by type number (mon_type_is_hostile).</summary>
@@ -85,6 +94,7 @@ namespace DreamForge.Games
             g.SetItemTables(w.Items);
             g.InventoryLayout = w.Inventory;
             g.DialogueLayout = w.Dialogue;
+            g.TitleLayout = w.Title;
             g.Spells = w.Spells ?? new SpellTables();
             g.SaveScreen = w.SaveScreen;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The palette a whole screen of the simulation is shown in and the palette's fades between screens (GameState.ScreenPalette,
-// ScreenPaletteDimmed, PaletteFadesOut, PaletteFadesIn): the presentation's half that needs no Unity. ScreenOverlay draws
-// with them; dotnet/DreamForge.Tests checks them.
+// ScreenPaletteDimmed, PaletteFadesOut, PaletteFadesIn) and the option "Palette Intensity" on every palette the game is
+// shown in (GameOptions.PaletteIntensity): the presentation's half that needs no Unity. ScreenOverlay draws with them, and
+// LevelLoader, GameFrame, PartyPanel, PortraitEffects and MouseControls brighten with them; dotnet/DreamForge.Tests checks them.
 using System;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -13,14 +14,33 @@ namespace DreamForge.World
     {
         /// <summary>
         /// The palette of the whole-screen layer: COLORS entry <paramref name="screenPalette"/> (of <paramref name="count"/>,
-        /// read by <paramref name="get"/>) when a screen brings its own (a spell book screen), dimmed while
-        /// <paramref name="dimmed"/> (<see cref="Dimmed"/>); else <paramref name="paletteSet"/>, the level's palette set.
+        /// read by <paramref name="get"/>) when a screen brings its own (a spell book screen), brightened by the palette's
+        /// intensity <paramref name="intensity"/> (<see cref="Brightened"/>), then dimmed while <paramref name="dimmed"/>
+        /// (<see cref="Dimmed"/>), the original's order (pal_load brightens, then the screen dims: menu.c
+        /// spellbook_palette_dim, book.c); else <paramref name="paletteSet"/>, the level's palette set as the caller shows it.
         /// </summary>
-        public static Palette ForFull(int count, Func<int, Palette> get, Palette paletteSet, int screenPalette, bool dimmed)
+        public static Palette ForFull(int count, Func<int, Palette> get, Palette paletteSet, int screenPalette, bool dimmed, int intensity = 0)
         {
             if (screenPalette < 0 || screenPalette >= count) return paletteSet;
-            var p = get(screenPalette);
+            var p = Brightened(get(screenPalette), intensity);
             return dimmed ? Dimmed(p) : p;
+        }
+
+        /// <summary>
+        /// <paramref name="palette"/> (8 bits per component, made from COLORS' 6-bit values by ColorsFile.Scale6To8) with
+        /// the palette's intensity <paramref name="level"/> (GameOptions.PaletteIntensity) on its 6-bit values
+        /// (ColorsFile.ApplyBrightness, pal_apply_brightness), made 8 bits again; the same palette when the level leaves it
+        /// alone. Every palette load of the original applies it (pal_load), so every palette the game is shown in goes
+        /// through here; the HD pictures are not brightened.
+        /// </summary>
+        public static Palette Brightened(Palette palette, int level)
+        {
+            if (palette == null || level <= 0) return palette;
+            var rgb = new byte[palette.Rgb.Length];
+            for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)((palette.Rgb[i] * 63 + 254) / 255);   // the 6-bit value again (see Dimmed)
+            ColorsFile.ApplyBrightness(rgb, level);
+            for (int i = 0; i < rgb.Length; i++) rgb[i] = ColorsFile.Scale6To8(rgb[i]);
+            return new Palette(rgb);
         }
 
         /// <summary>

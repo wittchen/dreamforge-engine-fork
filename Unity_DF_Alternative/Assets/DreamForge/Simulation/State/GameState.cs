@@ -42,6 +42,14 @@ namespace DreamForge.Simulation
         public InventoryLayout InventoryLayout;
         /// <summary>The conversation screen's layout; null: none.</summary>
         public DialogueLayout DialogueLayout;
+        // ==== Stage "title, menus and character creation", area 1 (begin) ====
+        /// <summary>The intro's and the title's layout and the save a new game starts from (TitleScreen); null: none.</summary>
+        public TitleLayout TitleLayout;
+        // ==== Stage "title, menus and character creation", area 1 (end) ====
+        // ==== Stage "title, menus and character creation", area 2 (begin) ====
+        /// <summary>The options screen's options the state holds nowhere else, and the options file (GameOptions).</summary>
+        public readonly GameOptions Options = new GameOptions();
+        // ==== Stage "title, menus and character creation", area 2 (end) ====
         /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();
         /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>
@@ -111,11 +119,6 @@ namespace DreamForge.Simulation
         public readonly SpellBookState SpellBook = new SpellBookState();
         /// <summary>The game menu runs (<see cref="GameMenu.Run"/>): its strip stands on the page. Only for the presentation.</summary>
         public bool MenuOpen;
-        /// <summary>
-        /// The menu's load asks the presentation for its list of saves and waits while this is set: the presentation
-        /// clears it when the list closes without a load; a load starts the game anew from the save.
-        /// </summary>
-        public bool LoadRequested;
         // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
         // ==== Stage "automap", area 1: the automap's state (begin) ====
         /// <summary>The automap while its screen runs: the level shown, the scroll origin, the class bytes, the title, the frame's seeds, the notes switch; its layout from the game.</summary>

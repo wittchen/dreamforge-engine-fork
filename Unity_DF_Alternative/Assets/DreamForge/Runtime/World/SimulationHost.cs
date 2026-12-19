@@ -27,10 +27,12 @@ namespace DreamForge.World
     /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
     /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
-    /// (GameState.SaveStore). The engine's list of saves (MouseControls) opens only on GameState.LoadRequested, which the
-    /// strip no longer sets. While that list or the view from above is open nothing is pumped. A level shown is built anew
-    /// when the state's level is another one, also of the same number (a game loaded into the running one). The
-    /// presentation never writes the state beyond its raw input, the slots at the start and clearing that request.
+    /// (GameState.SaveStore); the title's continue shows the same load screen (Simulation.GameLoad). While the view from
+    /// above is open nothing is pumped. A level shown is built anew when the state's level is another one, also of the
+    /// same number (a game loaded into the running one). The presentation never writes the state beyond its raw input and
+    /// the slots at the start.
+    /// A start with the title runs the game's program entry (WorldRules.Main: intro, title, new game or load, main loop);
+    /// the defeat and the ending go back to the title, the game's quit ends the program.
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -57,6 +59,48 @@ namespace DreamForge.World
         int lookSent;
         /// <summary>A key's click on a portrait for the next collection (<see cref="OpenInventory"/>); null for none.</summary>
         Vector2Int? clickNext;
+
+        // ==== Stage "title, menus and character creation", area 1: the start (begin) ====
+
+        /// <summary>
+        /// What the starter keeps for one start of the program (whether the intro has played): it lasts over the loads of
+        /// the game's scene that go back to the title, and a new start of the program begins anew.
+        /// </summary>
+        static ProgramConfig program = new ProgramConfig();
+
+        // Statics survive Play in the editor when "Enter Play Mode" skips the domain reload.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetProgram() => program = new ProgramConfig();
+
+        // ==== Stage "title, menus and character creation", area 1: the start (end) ====
+
+        // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
+
+        /// <summary>
+        /// Where <paramref name="profile"/>'s options file (its name from the game's options layout, OptionsLayout.FileName)
+        /// is kept: the user's folder (persistentDataPath), in the game's own folder there; never the game's files (the
+        /// game folder's own options file is not read). Null when the game has no options file.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the options file is kept in the user's folder of the game (persistentDataPath/<game>/), not in the game's folder")]
+        public static string OptionsPath(GameProfile profile)
+        {
+            string name = profile.World?.Spells?.Menu?.Options?.FileName;
+            return string.IsNullOrEmpty(name) ? null : System.IO.Path.Combine(UnityDataPaths.GameFolder(profile.Key), name);
+        }
+
+        /// <summary>The program's options file for <paramref name="profile"/> (made once, again only for another game); null: none.</summary>
+        static IOptionsStore OptionsStore(GameProfile profile)
+        {
+            string path = OptionsPath(profile);
+            if (path == null) program.Options = null;
+            else if (!(program.Options is FileOptionsStore f && f.Path == path)) program.Options = new FileOptionsStore(path);
+            return program.Options;
+        }
+
+        /// <summary>The options' count of changes taken over last (GameOptions.Version); -1: none yet.</summary>
+        int optionsVersion = -1;
+
+        // ==== Stage "title, menus and character creation", area 2: the options (end) ====
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
@@ -94,10 +138,12 @@ namespace DreamForge.World
 
         /// <summary>
         /// Starts the game anew: the state from the game's files, then <paramref name="save"/> or, for a developer's start
-        /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>. False when the files
-        /// can't be read (the old state stays).
+        /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>;
+        /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
+        /// <paramref name="save"/> or a load). False when the files can't be read (the old state stays).
         /// </summary>
-        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0,
+        [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a save chosen in the editor) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
+        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0, bool title = false,
                           ISaveStore saves = null)
         {
             GameState next;
@@ -108,7 +154,15 @@ namespace DreamForge.World
                 next.SaveStore = saves;
                 // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
                 next.Automap.FileFolder = UnityDataPaths.GameFolder(profile.Key);
-                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing), next);
+                var store = OptionsStore(profile);   // the title's start reads it in game_init (StrahdMainLoop.GameInit)
+                if (!title)
+                {
+                    // A start without the title (a developer's start, a save chosen in the editor) is a new state here:
+                    // it reads the options file again, where the original kept the options it had in memory.
+                    next.Options.Store = store;
+                    OptionsFile.Load(next);
+                }
+                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
             catch (Exception ex)
@@ -124,16 +178,24 @@ namespace DreamForge.World
             SimulationKeys.TextEntry = false;
             sceneVersion = -1;
             shownLevel = -1;
+            optionsVersion = -1;
             shownState = null;
             tickRest = 0;
             Present();
-            Debug.Log($"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
+            Debug.Log(title ? $"[SIM] started with the title, raw tick {g.Clock.Ticks}"
+                            : $"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
             return true;
         }
 
-        // The game taken over from the save or the developer's start (entering the level may say something), then its main loop.
-        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing)
+        // With the title: the game's program entry (intro, title, a new game from the save or a load, the main loop). Else
+        // the game taken over from the save or the developer's start (entering the level may say something), then its main loop.
+        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing, bool title)
         {
+            if (title && profile.World.Main != null)
+            {
+                yield return Request.Call(profile.World.Main(g, save, program));
+                yield break;
+            }
             yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y, facing));
             yield return Request.Call(profile.World.Loop(g));
         }
@@ -149,7 +211,7 @@ namespace DreamForge.World
                 Debug.Log($"[SIM] {(on ? "runs" : "stops")} at raw tick {g.Clock.Ticks}");
                 pumping = on;
                 tickRest = 0;
-                if (on) input.Swallow(Keyboard.current);   // a key that closed the menu or the view from above stays with them
+                if (on) input.Swallow(Keyboard.current);   // a key that closed the view from above stays with it
             }
             if (!on) return;
             tickRest += Time.unscaledDeltaTime * TicksPerSecond;
@@ -190,6 +252,15 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
+            if (g.Options.Version != optionsVersion && !g.Screen.FullOpen)
+            {
+                // The palette's intensity on the 3D art, the frame and the party panel, taken over once the whole-screen
+                // layer is closed: while it stands (the options screen, whose slider changes the intensity step by step) it
+                // hides them, so they are built again once, when it closes. The screens and the pointer take it at once
+                // (below, MouseControls).
+                optionsVersion = g.Options.Version;
+                loader.UsePaletteIntensity(g.Options.PaletteIntensity);
+            }
             bool clockwise = loader.Profile.AnglesClockwise;
             float yaw = SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, clockwise);
             between?.Turned(yaw, (clockwise ? lookSent : -lookSent) / 100.0);   // CameraYaw: yaw = facing, or 360 - facing
@@ -228,6 +299,7 @@ namespace DreamForge.World
                 loader.PlaceFigures(between);
             }
             screens.PaletteSet = g.PaletteSet;
+            screens.PaletteIntensity = g.Options.PaletteIntensity;
             screens.ScreenPalette = g.ScreenPalette;
             screens.ScreenPaletteDimmed = g.ScreenPaletteDimmed;
             screens.FadesOut = g.PaletteFadesOut;
@@ -247,10 +319,13 @@ namespace DreamForge.World
                     Log($"dropped the {ItemName(e.Value)} (item {e.Value})");
                     break;
                 case GameEventKind.Defeat:
-                    Restart("defeated");
+                    BackToTitle("defeated");
                     break;
                 case GameEventKind.GameEnd:
-                    Restart("the game is won");
+                    BackToTitle("the game is won");
+                    break;
+                case GameEventKind.Exit:
+                    EndProgram(e.Value);
                     break;
                 case GameEventKind.Sound:
                     Log($"sound {e.Value} at volume {e.Member}");
@@ -263,27 +338,44 @@ namespace DreamForge.World
 
         /// <summary>
         /// The end of the defeat (CombatFlow.Defeat posts it after the last click) or of the game's ending (GameEnd, after
-        /// its film): the game starts again from its start save, as the scene started it, by loading the game's scene anew
-        /// (GameStart.Begin), so nothing of this run is kept. <paramref name="why"/> goes to the log.
+        /// its film), the original's game_exit(0xc), after which its starter clears the party and starts the program again,
+        /// which shows the title: the game's scene loads anew (GameStart.Begin), which begins with the title (LevelLoader;
+        /// a developer's start begins at its level again), so nothing of this run is kept. <paramref name="why"/> goes to the log.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the original's starter clears the party and starts the program again (game_exit(0xc)); here the game's scene loads anew from the start save")]
-        void Restart(string why)
+        void BackToTitle(string why)
         {
-            if (restarting) return;
-            restarting = true;
+            if (leaving) return;
+            leaving = true;
             runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
             SimulationKeys.TextEntry = false;
-            Log($"{why}: the game starts again");
+            Log($"{why}: the game's scene starts again");
             GameStart.Begin(loader.Game);
         }
 
-        bool restarting;
+        /// <summary>
+        /// The game's quit (GameExit, the original's game_exit with exit code <paramref name="code"/>): the program ends;
+        /// in the editor, Play stops.
+        /// </summary>
+        void EndProgram(int code)
+        {
+            if (leaving) return;
+            leaving = true;
+            runner = null;
+            Log($"the program ends (exit code {code})");
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(code);
+#endif
+        }
+
+        bool leaving;
 
         /// <summary>
         /// The engine's keys C and 1 to 4 (PartyPanel): a click on member <paramref name="member"/>'s portrait goes to the
         /// game with the next frame's input, and its rules open the inventory as with the original's click. Only on the
         /// play screen with the free pointer and no page open, where such a click reaches the portrait, while the game runs
-        /// (no menu, no view from above) and no mouse button is held, which the click would break into; false otherwise.
+        /// (no view from above) and no mouse button is held, which the click would break into; false otherwise.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the engine's keys C and 1 to 4 click a portrait; the original opens the inventory only by the click")]
         public bool OpenInventory(int member)

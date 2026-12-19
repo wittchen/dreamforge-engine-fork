@@ -17,7 +17,7 @@ namespace DreamForge.World
     /// and its release, a held one let go and pressed again within it as its release and a press
     /// (<see cref="SimulationFrameInput"/>), Unity's hit on a floor item under a click in the view, the
     /// captured mouse's motion while the game has captured it (Space), mouse look's turn, and a key's click on a portrait
-    /// (SimulationHost.OpenInventory). The host collects nothing while the input is locked (the list of saves, the view
+    /// (SimulationHost.OpenInventory). The host collects nothing while the input is locked (the view
     /// from above); a key let go meanwhile goes up at the next collection. While the game has text entry on
     /// (InputState.TextEntry) the keys of the table all go up and stay out, and the characters typed (Unity's text
     /// input) and Backspace, Enter and Esc go in as their codes (<see cref="SimulationKeys.TypedCode"/>,

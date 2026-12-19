@@ -181,7 +181,7 @@ namespace DreamForge.Simulation
         /// cursor-pad key from the held keys, or makes the last move key current again; a press sets a shift bit or becomes
         /// the current key (a cursor-pad key is also held, requests its movement intent and becomes the last move key).
         /// Then the hot keys: Alt+Q requests quitting and drops the key, F9 is dropped, Space requests the Space latch,
-        /// P requests the pause.
+        /// P requests the pause; Escape is kept for the character creation (<see cref="InputState.EscapePressed"/>, CODE.1's hot key).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/hwevent.c", "kbd_on_key")]
         public static void OnKey(GameState g, int scan)
@@ -215,6 +215,8 @@ namespace DreamForge.Simulation
                     s.Key = scan;
                     keySet = true;
                 }
+                // stage "title, menus and character creation", area 4: CODE.1's hot key, Escape kept at the press for the creation
+                if (scan == ScanEsc) s.EscapePressed = true;           // kbd_hot_key: input_post_esc
             }
             if (s.Key == ScanQ && (s.Shift & ShiftAlt) != 0)
             {
