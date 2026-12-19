@@ -101,6 +101,8 @@ namespace DreamForge.World
             try
             {
                 next = GameWorld.Create(profile, levels, read);
+                // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder next to settings.json.
+                next.Automap.FileFolder = System.IO.Path.Combine(Application.persistentDataPath, profile.Key);
                 nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }

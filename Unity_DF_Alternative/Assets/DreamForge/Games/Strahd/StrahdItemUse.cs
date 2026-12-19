@@ -58,7 +58,7 @@ namespace DreamForge.Games
                                    "same text as the glass used with that half in the other hand, but only the glass sets quest flag 0x4f, on which a later story event depends " +
                                    "(Thomas, 18.12.2026: as the original, marked)", "src/game/items/use.c:945-956")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the map after detect enemies (automap_screen) comes with the map screen; the sound queue's flush before the ending film is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the sound queue's flush before the ending film is the presentation's")]
         [NotOriginal(NotOriginalKind.Addition, "the ending's last frame of the world before the film stands one frame of the main loop (StrahdMainLoop.FrameTicks), " +
                                                "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Use(GameState g, int member, int hand, int target, Out<int> handled)
@@ -215,6 +215,7 @@ namespace DreamForge.Games
                     {
                         ItemRules.DetectEnemies(g, member);
                         if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
+                        yield return Request.Call(AutomapScreen.Screen(g));
                     }
                     HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
                     break;

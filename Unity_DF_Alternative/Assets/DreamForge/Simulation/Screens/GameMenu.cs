@@ -144,13 +144,11 @@ namespace DreamForge.Simulation
             g.MenuOpen = false;
         }
 
-        // The automap entry: a placard with the entry's word; the view is not drawn again after it.
-        [NotOriginal(NotOriginalKind.Placeholder, "a placard with the entry's word stands in for the automap (automap_screen is not ported); " +
-                                                  "the original's automap draws its stone tiles from the game's random numbers (automap_screen), " +
-                                                  "the placard from its own (ScreenLayers.PlacardTiles), so after it the game's random numbers run otherwise than the original's")]
+        // The automap entry: the automap screen, which draws the view again itself when it is left.
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
         static IEnumerable<Request> AutomapEntry(GameState g, GameMenuLayout l)
         {
-            yield return Request.Call(Placard.Show(g, Automap < l.Entries.Length ? l.Entries[Automap] : ""));
+            yield return Request.Call(AutomapScreen.Screen(g));
         }
 
         // The load entry: the presentation's list of saves, then the view drawn again.

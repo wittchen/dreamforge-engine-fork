@@ -71,6 +71,16 @@ namespace DreamForge.Simulation
             notes[note + HeadSize + len + 1] = 0;
         }
 
+        /// <summary>Takes the last character of note <paramref name="note"/>'s text away, as Backspace in the note input does (note->len--; text[len] = 0); nothing for an empty text.</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_edit_note")]
+        public static void RemoveLast(byte[] notes, int note)
+        {
+            int len = Length(notes, note);
+            if (len == 0) return;
+            Put(notes, note + 4, len - 1);
+            notes[note + HeadSize + len - 1] = 0;
+        }
+
         /// <summary>Ends the input of note <paramref name="note"/>: a note left empty is taken out again (its record ends the chain).</summary>
         [PortedFrom("revenloft-re", "src/game/level/amnotes.c", "automap_note_end")]
         public static void End(byte[] notes, int note)

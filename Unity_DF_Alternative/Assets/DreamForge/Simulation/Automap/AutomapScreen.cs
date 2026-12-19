@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The automap screen's drawing (revenloft-re src/game/ui/automap.c): the static frame, the window with its backdrop,
+// The automap screen (revenloft-re src/game/ui/automap.c). Its drawing: the static frame, the window with its backdrop,
 // cells, objects, notes, title and arches, the page redrawn after a note mode, and the text helpers of the note input.
 // It draws on the draw page of the original's two video pages (ScreenLayers.Pages) and shows a page as the original
-// does; the screen's loop, its clicks and the note modes call it (automap_screen, automap_click). The original names a
-// screen row x and a column y; here every place is a column and a row of the 320 x 400 screen.
+// does. Its run: the screen's loop (automap_screen), its clicks (automap_click) and the note modes, which add, type and
+// delete notes. The original names a screen row x and a column y; drawing takes a column and a row of the 320 x 400
+// screen, the clicks keep the original's row and column.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -392,6 +394,360 @@ namespace DreamForge.Simulation
             for (int i = start; i < text.Length && text[i] != 0; i++)
                 width = text[i] == 0x0D ? 0 : width + font.Advance((char)text[i]);
             return width;
+        }
+
+        // ---- Stage automap, area 2: the screen's loop, its clicks and the note modes
+
+        /// <summary>The buttons of the layout's table (AUTOMAP_BTN_*): the four arrows 0 to 3, add and delete a note, the next and the previous level, notes on and off, print, save to a file, leave; a right click on arrow k is button 12 + k.</summary>
+        public const int ButtonAddNote = 4, ButtonDeleteNote = 5, ButtonNextLevel = 6, ButtonPreviousLevel = 7, ButtonToggleNotes = 8,
+                         ButtonPrint = 9, ButtonSaveFile = 10, ButtonExit = 11, ButtonPageFirst = 12;
+        /// <summary>A click opens a note in rows 8 to 392 and columns 4 to 206 (automap_note_mode).</summary>
+        public const int NoteRowFirst = 8, NoteRowLast = 0x188, NoteColFirst = 4, NoteColLast = 0xCE;
+        /// <summary>A note's lines are 12 rows apart, at most 4; its text must end left of column 227.</summary>
+        public const int NoteLineRows = 12, NoteMaxLines = 4, NoteTextColLimit = 0xE3;
+        /// <summary>A click deletes a note up to this column (the original's delete area ended there too).</summary>
+        public const int DeleteColLast = 0xE3;
+        /// <summary>A click hits a note within this many rows below its place: its first line.</summary>
+        public const int NoteHitRows = 11;
+        /// <summary>The tint of the note buttons while their mode runs (g_status_tint_4, assumed to be the hand tints' table 4).</summary>
+        public const int PressedTint = 4;
+
+        // gfx_draw_res_remap(sprite, row, col, HUD base + picture, 0, tint): one picture past the HUD base in tint `tint`.
+        static void ResTinted(GameState g, int picture, int sprite, int row, int col, int tint)
+        {
+            var art = g.Art;
+            if (art == null || art.HudBase < 0) return;
+            g.Screen.Pages.Draw.Draw(art.Sprite(0, art.HudBase + picture, sprite), col, row, remap: art.Layout?.Strip?.HandTint(tint));
+        }
+
+        // gfx_page_copy_region(g_draw_page, row, col, rows, cols): a part of the draw page onto the page shown.
+        static void CopyToShown(GameState g, int row, int col, int rows, int cols)
+        {
+            var pages = g.Screen.Pages;
+            pages.CopyRegion(pages.DrawPage, row, col, rows, cols);
+        }
+
+        /// <summary>
+        /// The automap screen: the clock stands, the map of the party's level is built around the party and the screen
+        /// drawn and shown; then, while the screen stays the automap, each pass runs a pending scroll, clears the scroll
+        /// command when no button is held (a held arrow goes on scrolling, a click scrolls once) and hands the queued clicks
+        /// to <see cref="Click"/>. Leaving (<see cref="ButtonExit"/>) draws the view again, which ends the loop; the clock
+        /// runs again.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_screen")]
+        [NotOriginal(NotOriginalKind.Addition, "the screen opens the whole-screen layer (ScreenPages.Open) over the play screen, after closing the page over it (the menu's strip), and leaving closes it before the view is drawn again")]
+        [NotOriginal(NotOriginalKind.Addition, "the original runs its loop without pause, so a held arrow scrolls as fast as the machine draws; each pass waits a tick, and a pass that scrolled one frame of the main loop (GameState.FrameTicks; the session's choice W7, the pace is asked in the acceptance)")]
+        [NotOriginal(NotOriginalKind.Addition, "the identity table the original writes to g_text_buf is left out: nothing on the automap reads it (B261, which writes past that buffer, so does not arise); each level keeps its notes and fixtures in memory, so nothing is restored or freed after the loop")]
+        [NotOriginal(NotOriginalKind.Addition, "without the game's automap layout (WorldRules.Automap) there is no screen")]
+        public static IEnumerable<Request> Screen(GameState g)
+        {
+            var a = g.Automap;
+            if (a.Layout == null) yield break;
+            Ticks.Push(g, 0);
+            a.Title = "";
+            if (g.Screen.PageOpen) g.Screen.ClosePage();
+            var pages = g.Screen.Pages;
+            pages.Open();
+            pages.ShowBack();
+            AutomapCells.CentreOnParty(g);
+            a.Level = g.Level;
+            a.Live = true;
+            AutomapCells.Load(g, g.Level);
+            DrawScreenFrame(g);
+            RedrawWindow(g, a.OriginX, a.OriginY, AutomapCells.WindowCols, AutomapCells.WindowRows, true);
+            pages.ShowWithItem(pages.DrawPage);
+            pages.DrawPage ^= 1;
+            WorldClicks.Flush(g);
+            g.UiScreen = WorldClicks.ScreenAutomap;
+            while (g.UiScreen == WorldClicks.ScreenAutomap)
+            {
+                bool scrolled = false;
+                if (a.ScrollCommand != 0)
+                {
+                    Scroll(g);
+                    scrolled = true;
+                }
+                if (g.Input.Buttons == 0) a.ScrollCommand = 0;
+                yield return Request.Call(WorldClicks.Dispatch(g));
+                if (g.UiScreen == WorldClicks.ScreenAutomap) yield return Request.Frame(scrolled ? Math.Max(1, g.FrameTicks) : 1);
+            }
+            Ticks.Pop(g);
+        }
+
+        /// <summary>
+        /// A click at screen row <paramref name="x"/>, column <paramref name="y"/> with button bits <paramref name="buttons"/>
+        /// (2 the right button) on the automap screen, the buttons found in the layout's table with their edges included. A
+        /// left click on an arrow scrolls by 4 cells, a right click on one by a page; a right click anywhere else leaves, a
+        /// left click outside every button does nothing. Add and delete a note run their mode (<see cref="NoteMode"/>,
+        /// <see cref="DeleteNoteMode"/>) only on the party's level with the notes shown; the next and the previous level go on
+        /// round levels 0 to the last until one can be shown; notes on and off; print and save write the map's text file
+        /// (<see cref="AutomapPrint.SaveFile"/>) on the party's level only; leave draws the view again. A button is drawn
+        /// pressed while its action runs.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_click")]
+        [NotOriginal(NotOriginalKind.Addition, "print writes the same text file as save (the owner's choice W1 B, 19.12.2026); the original sent the map to the printer and beeped when it was not ready")]
+        public static IEnumerable<Request> Click(GameState g, int x, int y, int buttons)
+        {
+            var a = g.Automap;
+            var l = a.Layout;
+            if (l == null) yield break;
+            var boxes = l.ButtonBoxes;
+            int button;
+            for (button = 0; button < boxes.Length; button++)
+                if (x >= boxes[button].Row0 && x <= boxes[button].Row1 && y >= boxes[button].Col0 && y <= boxes[button].Col1) break;
+            if (button == boxes.Length)
+            {
+                if ((buttons & 2) == 0) yield break;
+                button = ButtonExit;
+            }
+            else if ((buttons & 2) != 0)
+            {
+                if (button < 0 || button > 3) button = ButtonExit;
+                else button += ButtonPageFirst;
+            }
+            var box = button < boxes.Length ? boxes[button] : default;
+            switch (button)
+            {
+                case 0: case 1: case 2: case 3:
+                    a.ScrollCommand = 1 << button;
+                    break;
+                case 12: case 13: case 14: case 15:
+                    a.ScrollCommand = 1 << (button - 8);
+                    break;
+                case ButtonAddNote:
+                    if (a.ShowNotes && a.Live)
+                    {
+                        ResTinted(g, l.Quill, 0, box.Row0, box.Col0, PressedTint);
+                        CopyToShown(g, box.Row0, box.Col0, 0x3F, 0x28);
+                        yield return Request.Call(NoteMode(g));
+                        Res(g, l.Quill, 0, box.Row0, box.Col0);
+                        CopyToShown(g, box.Row0, box.Col0, 0x3F, 0x28);
+                    }
+                    break;
+                case ButtonDeleteNote:
+                    if (a.ShowNotes && a.Live)
+                    {
+                        ResTinted(g, l.Eraser, 0, box.Row0, box.Col0, PressedTint);
+                        CopyToShown(g, box.Row0, box.Col0, 0x1A, 0x28);
+                        yield return Request.Call(DeleteNoteMode(g));
+                        Res(g, l.Eraser, 0, box.Row0, box.Col0);
+                        CopyToShown(g, box.Row0, box.Col0, 0x1A, 0x28);
+                    }
+                    break;
+                case ButtonNextLevel:
+                case ButtonPreviousLevel:
+                    do
+                    {
+                        if (button == ButtonNextLevel) { if (++a.Level > l.LastLevel) a.Level = 0; }
+                        else if (--a.Level < 0) a.Level = l.LastLevel;
+                        a.Live = a.Level == g.Level;
+                        if (a.Live) AutomapCells.CentreOnParty(g);
+                        else a.OriginX = a.OriginY = -4;
+                    } while (!AutomapCells.Load(g, a.Level));
+                    ShowWindow(g);
+                    break;
+                case ButtonToggleNotes:
+                    a.ShowNotes = !a.ShowNotes;
+                    Res(g, l.Buttons, a.ShowNotes ? 1 : 0, box.Row0, box.Col0);
+                    CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
+                    ShowWindow(g);
+                    break;
+                case ButtonPrint:
+                case ButtonSaveFile:
+                    if (a.Live)
+                    {
+                        int up = button == ButtonPrint ? 2 : 4;
+                        Res(g, l.Buttons, up + 1, box.Row0, box.Col0);
+                        CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
+                        AutomapPrint.SaveFile(g, g.Level);
+                        Res(g, l.Buttons, up, box.Row0, box.Col0);
+                        CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
+                    }
+                    break;
+                case ButtonExit:
+                    Res(g, l.Buttons, 7, box.Row0, box.Col0);
+                    CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
+                    a.ScrollCommand = 0;
+                    g.Screen.Pages.Close();
+                    yield return Request.Call(ViewRedraw.Redraw(g));
+                    MovePanel.PollMoveInput(g);
+                    break;
+            }
+        }
+
+        // The click inside a button's box as the note modes test it: the right and bottom edges left out.
+        static bool InButton(AutomapButton b, int x, int y) => x >= b.Row0 && x < b.Row1 && y >= b.Col0 && y < b.Col1;
+
+        /// <summary>
+        /// The "add note" mode: the page drawn again without its title, then clicks until the add button is clicked again;
+        /// a click in rows 8 to 392 and columns 4 to 206 opens the note input there (<see cref="EditNote"/>) with as many
+        /// lines, at most 4, as fit above row 392, the screen under it kept. The page is drawn again when the mode ends.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_note_mode")]
+        [NotOriginal(NotOriginalKind.Addition, "the original polls without pause; each poll that finds no button waits a tick, and so does each pass after a click")]
+        [NotOriginal(NotOriginalKind.Addition, "hiding and showing the cursor around the input is the presentation's")]
+        public static IEnumerable<Request> NoteMode(GameState g)
+        {
+            var a = g.Automap;
+            var pages = g.Screen.Pages;
+            var button = a.Layout.ButtonBoxes[ButtonAddNote];
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            RedrawPage(g, false);
+            for (;;)
+            {
+                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                int x = g.Input.PointerRow, y = g.Input.PointerCol;
+                if (InButton(button, x, y)) break;
+                if (x >= NoteRowFirst && x <= NoteRowLast && y >= NoteColFirst && y <= NoteColLast)
+                {
+                    int maxLines = (NoteRowLast - x) / NoteLineRows;
+                    if (maxLines != 0)
+                    {
+                        if (maxLines > NoteMaxLines) maxLines = NoteMaxLines;
+                        pages.ShowBack();                       // pagestack_push(show page), gfx_page_duplicate
+                        int left = y & ~7;
+                        var kept = new ScreenBox(left, x, ScreenLayers.Width - left, maxLines * NoteLineRows);
+                        var saved = new IndexedCanvas(ScreenLayers.Width, ScreenLayers.Height);
+                        saved.CopyRegion(pages.Draw, kept);     // gfx_grab_sprite
+                        yield return Request.Call(EditNote(g, x, y, maxLines, saved, kept));
+                    }
+                }
+                yield return Request.Frame(1);
+            }
+            RedrawPage(g, true);
+            WorldClicks.Flush(g);
+        }
+
+        // The note input drawn: the kept screen back, the text from the note's place, with `cursor` the mark after it, then shown.
+        static void DrawNoteInput(GameState g, byte[] notes, int note, int x, int y, int maxLines, IndexedCanvas saved, ScreenBox kept, bool cursor)
+        {
+            var draw = g.Screen.Pages.Draw;
+            draw.CopyRegion(saved, kept);                       // gfx_image_blit
+            int font = g.Automap.Layout.Font;
+            int row = x, col = y;
+            PrintCounted(g, notes, note + AutomapNotes.HeadSize, AutomapNotes.Length(notes, note), font, ref row, ref col);
+            var f = g.Art?.Font(font);
+            if (cursor && f != null) draw.Draw(Picture.Of(f.Sheet, '|', f.Res, f.Entry), col, row);    // text_draw_char('|', 1)
+            CopyToShown(g, x, y, maxLines * NoteLineRows, ScreenLayers.Width - y);
+        }
+
+        static bool NoteKey(int code) => TextEntry.IsAlnum(code) || TextEntry.IsPunct(code) || code == ' ';
+
+        /// <summary>
+        /// The note input at screen row <paramref name="x"/>, column <paramref name="y"/> with at most
+        /// <paramref name="maxLines"/> lines: a new note at that map place ends the party's level's chain (nothing when it
+        /// has no room). Letters, digits, punctuation and space are added while the chain has room and the text so far ends
+        /// left of column 227; Backspace takes the last character away; Enter starts a new line while the chain has room,
+        /// and on the last line ends the input; Escape ends it. A note left empty is taken out again. The screen kept under
+        /// the input (<paramref name="saved"/>, <paramref name="kept"/>) is put back before each drawing.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_edit_note")]
+        [OriginalBugKept("DF-E106", "kept, the fork's find: Backspace over a line break takes the break away but does not count the line back, so fewer lines remain for the note", "src/game/ui/automap.c:624-636")]
+        [NotOriginal(NotOriginalKind.Addition, "the keys come through the shared text entry (TextEntry): the game's keys stay off while the note is typed, and a typed P or space is only text")]
+        public static IEnumerable<Request> EditNote(GameState g, int x, int y, int maxLines, IndexedCanvas saved, ScreenBox kept)
+        {
+            var a = g.Automap;
+            var notes = AutomapCells.Shown(g).Notes;
+            int note = AutomapNotes.Start(notes, x + a.OriginX * CellRows, y + a.OriginY * CellCols);
+            if (note < 0) yield break;
+            int text = note + AutomapNotes.HeadSize;
+            var font = g.Art?.Font(a.Layout.Font);
+            var line = new TextLine();
+            var key = new Out<int>();
+            bool redraw = true;
+            int lines = 0, code;
+            TextEntry.Begin(g);
+            do
+            {
+                if (redraw)
+                {
+                    DrawNoteInput(g, notes, note, x, y, maxLines, saved, kept, true);
+                    redraw = false;
+                }
+                yield return Request.Call(TextEntry.WaitKey(key));
+                code = key.Value;
+                if (code == TextEntry.Enter)
+                {
+                    if (AutomapNotes.HaveRoom(notes))
+                    {
+                        if (lines < maxLines - 1)
+                        {
+                            AutomapNotes.Add(notes, note, (byte)TextEntry.Enter);
+                            line.Append(TextEntry.Enter);
+                            redraw = true;
+                            lines++;
+                        }
+                        else code = TextEntry.Escape;
+                    }
+                }
+                else if (TextEntry.Step(line, code, NoteKey, int.MaxValue,
+                             (t, c) => AutomapNotes.HaveRoom(notes) && (font == null ? 0 : StringWidth(font, notes, text)) + y < NoteTextColLimit) == TextEntryResult.Changed)
+                {
+                    if (code == TextEntry.Backspace) AutomapNotes.RemoveLast(notes, note);
+                    else AutomapNotes.Add(notes, note, (byte)code);
+                    redraw = true;
+                }
+            } while (code != TextEntry.Escape);
+            TextEntry.End(g);
+            AutomapNotes.End(notes, note);
+            DrawNoteInput(g, notes, note, x, y, maxLines, saved, kept, false);
+        }
+
+        /// <summary>
+        /// The note of <paramref name="notes"/> a click on map pixel (<paramref name="mapX"/>, <paramref name="mapY"/>) hits:
+        /// the last in the chain whose first line holds the point, inside its place's next <see cref="NoteHitRows"/> rows and
+        /// the width of its whole text; -1 for none.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_delete_note_mode")]
+        [OriginalBugKept("DF-E107", "kept, the fork's find: a click hits a note only over its first line, not over its further lines", "src/game/ui/automap.c:750")]
+        [OriginalBug("DF-E112", "the walk read the chain past the buffer as automap_notes_tail does (the fork's find)", "a record whose head would lie past the buffer, or whose length is negative, ends the chain", "src/game/ui/automap.c:744-753")]
+        public static int NoteAt(GameState g, byte[] notes, int mapX, int mapY)
+        {
+            var font = g.Art?.Font(g.Automap.Layout.Font);
+            int found = -1;
+            for (int note = 0; note + AutomapNotes.HeadSize <= notes.Length;)
+            {
+                int len = AutomapNotes.Length(notes, note);
+                if (len <= 0) break;
+                int noteX = AutomapNotes.X(notes, note), noteY = AutomapNotes.Y(notes, note);
+                int textHeight = font == null ? 0 : TextWidth(font, notes, note + AutomapNotes.HeadSize, len);
+                if (noteX < mapX && noteX + NoteHitRows > mapX && noteY < mapY && textHeight + noteY > mapY) found = note;
+                note += AutomapNotes.HeadSize + len;
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// The "delete note" mode: clicks until the delete button is clicked again; a click in the window deletes the note
+        /// it hits (<see cref="NoteAt"/>): the record is cut out of the chain and the window drawn again and shown.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_delete_note_mode")]
+        [OriginalBug("B032", "a note was deleted only by a click in rows 32 to 367 and columns 16 to 227, smaller than where it can be placed (rows 8 to 392, columns from 4), so a note at the window's top or bottom edge could be deleted only after scrolling",
+                     "a click deletes in the add area, rows 8 to 392 from column 4, and to the right as far as a note's text reaches, column 227 (the owner's decision, 19.12.2026)", "src/game/ui/automap.c:738")]
+        [NotOriginal(NotOriginalKind.Addition, "the original polls without pause; each poll that finds no button waits a tick, and so does each pass after a click")]
+        public static IEnumerable<Request> DeleteNoteMode(GameState g)
+        {
+            var a = g.Automap;
+            var button = a.Layout.ButtonBoxes[ButtonDeleteNote];
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            for (;;)
+            {
+                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                int x = g.Input.PointerRow, y = g.Input.PointerCol;
+                if (InButton(button, x, y)) break;
+                if (x >= NoteRowFirst && x <= NoteRowLast && y >= NoteColFirst && y <= DeleteColLast)
+                {
+                    var notes = AutomapCells.Shown(g).Notes;
+                    int found = NoteAt(g, notes, x + a.OriginX * CellRows, y + a.OriginY * CellCols);
+                    if (found >= 0)
+                    {
+                        AutomapNotes.Remove(notes, found);
+                        ShowWindow(g);
+                    }
+                }
+                yield return Request.Frame(1);
+            }
+            WorldClicks.Flush(g);
         }
     }
 }
