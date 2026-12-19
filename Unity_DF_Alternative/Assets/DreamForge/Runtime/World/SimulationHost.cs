@@ -27,9 +27,10 @@ namespace DreamForge.World
     /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
     /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
-    /// (GameState.SaveStore). While the view from above is open nothing is pumped. A level shown is built anew when
-    /// the state's level is another one, also of the same number (a game loaded into the running one). The presentation
-    /// never writes the state beyond its raw input and that start.
+    /// (GameState.SaveStore). The engine's list of saves (MouseControls) opens only on GameState.LoadRequested, which the
+    /// strip no longer sets. While that list or the view from above is open nothing is pumped. A level shown is built anew
+    /// when the state's level is another one, also of the same number (a game loaded into the running one). The
+    /// presentation never writes the state beyond its raw input, the slots at the start and clearing that request.
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
