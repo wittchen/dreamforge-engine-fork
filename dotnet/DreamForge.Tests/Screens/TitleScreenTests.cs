@@ -202,34 +202,36 @@ namespace DreamForge.Tests.Screens
         }
 
         /// <summary>
-        /// front2 "menu.loadfail": continue asks for a saved game (today the presentation's list, GameState.LoadRequested);
-        /// the list closed without a load brings the title back in its palette, faded in.
+        /// front2 "menu.loadfail": continue shows the game's load screen (SaveScreens.Load on the state's slots); the right
+        /// button there (save_screen_load's 2) brings the title back in its palette, faded in, with no game loaded.
         /// </summary>
         [Test]
         public void ContinueWithoutALoadShowsTheTitleAgain()
         {
             var g = Bare();
+            g.SaveScreen = StrahdSaves.Layout;
+            g.SaveStore = new MemorySaveStore();
             var choice = new Out<int> { Value = -1 };
             (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (LoadRow, 100, 1);
-            bool asked = false;
+            int phase = 0;
             var run = Drive(g, TitleScreen.IntroAndTitle(g, L, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice), 400, t =>
             {
-                if (g.LoadRequested && !asked)
+                switch (phase)
                 {
-                    asked = true;
-                    g.Input.Buttons = 0;
-                    g.LoadRequested = false;                    // the list closed (MouseControls.CloseMenu)
+                    case 0: if (g.ScreenPalette == L.FilmPalette) { g.Input.Buttons = 0; phase = 1; } break;   // the load screen
+                    case 1: g.Input.Buttons = Mouse.ButtonRight; phase = 2; break;
+                    case 2: g.Input.Buttons = 0; phase = 3; break;
                 }
                 return null;
             });
-            Assert.That(asked, Is.True, "continue asked for a save");
+            Assert.That(phase, Is.EqualTo(3), "continue showed the load screen, right-clicked");
             Assert.That((run.Done, choice.Value), Is.EqualTo((false, -1)), "the title goes on");
             Assert.That((g.Screen.FullOpen, g.ScreenPalette, g.PaletteFadesIn > g.PaletteFadesOut), Is.EqualTo((true, L.TitlePalette, true)), "the title again, faded in");
         }
 
         /// <summary>
         /// DF-E82 fixed: a game loaded from the title keeps its saved time of day (the original's game_init set 14:00 after
-        /// it); here the load is the one the save screen will make, into the state.
+        /// it); here a load straight into the state stands in for the load screen's.
         /// </summary>
         [Test]
         public void ALoadFromTheTitleKeepsTheTimeOfDay()

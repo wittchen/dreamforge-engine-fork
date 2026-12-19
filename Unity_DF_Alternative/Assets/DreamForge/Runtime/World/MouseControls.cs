@@ -117,7 +117,7 @@ namespace DreamForge.World
         readonly MouseLookPointer pointer = new MouseLookPointer();
         Texture2D crosshair;
         bool atMenuEdge;
-        /// <summary>The engine's menu (M, P) or, with the simulation, its list of saves for the game menu's load.</summary>
+        /// <summary>The engine's menu (M, P); with the simulation the game's menu strip is the menu and this stays closed.</summary>
         bool menuOpen;
         string menuMessage;
         List<string> saves;
@@ -382,7 +382,6 @@ namespace DreamForge.World
             var kb = SimulationKeys.TextEntry ? null : Keyboard.current;   // text entry: M, Esc and Alt are the game's text
             if (kb != null && kb.mKey.wasPressedThisFrame) mouseLook = !mouseLook;   // this game only; settings.json stays
             if (kb != null && kb.escapeKey.wasPressedThisFrame && menuOpen) CloseMenu();
-            if (loader.Host != null && loader.Host.State != null && loader.Host.State.LoadRequested && !menuOpen) OpenSaves();
 
             var mouse = Mouse.current;
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
@@ -611,43 +610,14 @@ namespace DreamForge.World
             menuOpen = false;
             saves = null;
             if (loader.Player != null) loader.Player.MenuOpen = false;
-            // The game menu's load goes on without a load (Simulation.GameMenu waits while it is set); after a load the
-            // new game's state has it clear already.
-            if (loader.Host != null && loader.Host.State != null) loader.Host.State.LoadRequested = false;
         }
 
         /// <summary>
-        /// The game menu's load (GameState.LoadRequested): the engine's list of saves opens, and nothing is pumped while
-        /// it stands. A save loaded starts the game anew (<see cref="LoadSave"/>); closing the list (Back, the cross, Esc)
-        /// lets the menu go on.
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the engine's list of saves stands in for the original's save screen (save_screen_load)")]
-        void OpenSaves()
-        {
-            OpenMenu();
-            saves = party != null ? party.ListSaves() : new List<string>();
-        }
-
-        /// <summary>
-        /// Loads the save at <paramref name="path"/>: the party, then its level, position and facing. With the simulation
-        /// the game starts from the save first, and the party panel takes the save only when it did; when the game can't
-        /// start, the running game and the panel stay as they were.
+        /// Loads the save at <paramref name="path"/> (the engine's menu of M and P): the party, then its level, position
+        /// and facing. A game on the simulation loads through its own load screens (Simulation.SaveScreens).
         /// </summary>
         public bool LoadSave(string path)
         {
-            if (loader.Host != null)
-            {
-                SaveGame read;
-                try { read = SaveGame.Open(path, loader.Profile.Saves); }
-                catch (Exception ex) { menuMessage = $"could not load: {ex.GetType().Name}: {ex.Message}"; return false; }
-                // the game's state is filled anew from the save
-                bool started = party != null && loader.StartSimulation(read, atSave: true);
-                if (started && !party.Load(path, read)) Debug.LogWarning($"[MENU] the game runs from the save, but the party panel could not take it: {party.LoadError}");
-                menuMessage = started ? $"loaded '{read.Title}'" : "the game could not start from this save; the game before goes on";
-                Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
-                if (started) CloseMenu();
-                return started;
-            }
             if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
             var s = party.Save;
             bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), loader.SaveAngleToYaw(s.Angle));
@@ -673,7 +643,7 @@ namespace DreamForge.World
         {
             float w = Mathf.Min(360, Screen.width - 20), h = Mathf.Min(saves != null ? 120 + saves.Count * 30 : 230, Screen.height - 20);
             var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
-            GUI.Box(r, loader.Host != null ? "Load" : "Menu");
+            GUI.Box(r, "Menu");
             float y = r.y + 28, bx = r.x + 20, bw = w - 40;
             if (saves == null)
             {
@@ -695,11 +665,7 @@ namespace DreamForge.World
                     if (GUI.Button(new Rect(bx, y, bw, 26), label)) LoadSave(path);
                     y += 30;
                 }
-                if (GUI.Button(new Rect(bx, y, bw, 26), "Back"))
-                {
-                    if (loader.Host != null) CloseMenu();   // the game's menu strip is the menu: back to it
-                    else saves = null;
-                }
+                if (GUI.Button(new Rect(bx, y, bw, 26), "Back")) saves = null;
                 y += 32;
             }
             if (menuMessage != null) GUI.Label(new Rect(bx, y, bw, 40), menuMessage);

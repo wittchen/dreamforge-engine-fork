@@ -119,11 +119,6 @@ namespace DreamForge.Simulation
         public readonly SpellBookState SpellBook = new SpellBookState();
         /// <summary>The game menu runs (<see cref="GameMenu.Run"/>): its strip stands on the page. Only for the presentation.</summary>
         public bool MenuOpen;
-        /// <summary>
-        /// The menu's load asks the presentation for its list of saves and waits while this is set: the presentation
-        /// clears it when the list closes without a load; a load starts the game anew from the save.
-        /// </summary>
-        public bool LoadRequested;
         // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
         /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
         public int Ambient, LightBoost;

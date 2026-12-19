@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The title's ways into the game on Strahd's real data (Games/Strahd/StrahdTitle, StrahdMainLoop.Main): a new game with a
-// created party from the quick start save, and the smoke test title, continue (the list of saves), the game runs.
-using System.Collections.Generic;
+// created party from the quick start save, and the smoke test title, continue (the load screen), the game runs.
 using System.Linq;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -79,34 +78,40 @@ namespace DreamForge.Tests.World
             Assert.That(System.IO.File.ReadAllBytes(start).SequenceEqual(System.IO.File.ReadAllBytes(GameData.RequireSave(Strahd.Key))), Is.True, "equal to SAVE01's");
         }
 
-        /// <summary>Smoke test: the title (its pictures drawn), continue asks for the list of saves; the save loaded there starts the game, which runs.</summary>
+        /// <summary>
+        /// Smoke test: the title (its pictures drawn), continue shows the game's load screen on the state's slots
+        /// (GameState.SaveStore), and slot 1 clicked there loads the quick start: the title closes and the game runs from it.
+        /// </summary>
         [Test]
-        public void TitleContinueTheGameRuns()
+        public void TitleContinueLoadsASlotAndTheGameRuns()
         {
             var (g, save) = Fresh();
+            g.SaveStore = StrahdSaveWriteTests.QuickStartStore();
+            var l = StrahdSaves.Layout;
             var runner = new SequenceRunner(StrahdMainLoop.Main(g, save, new ProgramConfig { IntroDone = true }), g);
-            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (293, 100, 1);
-            int mostCalls = 0;
+            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (293, 100, 1);           // continue, pressed
+            int mostCalls = 0, phase = 0;
+            bool titleShown = false;
             var r = runner.Advance(0, null);
-            for (int t = 0; t < 300 && !g.LoadRequested; t++)
+            for (int t = 0; t < 900 && r.Kind != RequestKind.Done && phase < 4; t++)
             {
                 mostCalls = System.Math.Max(mostCalls, g.Screen.Full.Ops.Count);
+                titleShown |= g.ScreenPalette == StrahdTitle.Layout.TitlePalette;
+                switch (phase)
+                {
+                    case 0: if (titleShown && g.ScreenPalette == StrahdTitle.Layout.FilmPalette) { g.Input.Buttons = 0; phase = 1; } break;   // the load screen
+                    case 1: (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (l.FirstRow + 2, l.ButtonCol + 4, 1); phase = 2; break;   // slot 1's button
+                    case 2: g.Input.Buttons = 0; phase = 3; break;
+                    case 3: if (g.Level >= 0) phase = 4; break;
+                }
                 r = runner.Advance(1, null);
             }
             Assert.That(mostCalls, Is.GreaterThanOrEqualTo(6), "the title drawn: background, four logo pieces, the version");
-            Assert.That((g.LoadRequested, g.Level), Is.EqualTo((true, -1)), "continue asks for a save, no game yet");
-
-            // the list loads the save: the presentation starts the game anew from it (SimulationHost.Begin)
-            var (g2, _) = Fresh();
-            IEnumerable<Request> StartThenLoop()
-            {
-                yield return Request.Call(GameWorld.Start(g2, save));
-                yield return Request.Call(StrahdMainLoop.Loop(g2));
-            }
-            var game = new SequenceRunner(StartThenLoop(), g2);
-            var gr = game.Advance(0, null);
-            for (int t = 0; t < 300 && gr.Kind != RequestKind.Done; t++) gr = game.Advance(1, null);
-            Assert.That((gr.Kind != RequestKind.Done, g2.Level, g2.Clock.GameClock > 0), Is.EqualTo((true, save.Level, true)), "the game runs from the save");
+            Assert.That(phase, Is.EqualTo(4), "continue showed the load screen, and slot 1 clicked there loaded a game");
+            Assert.That((g.Level, g.Party[0].Name, g.Screen.FullOpen), Is.EqualTo((save.Level, save.Party[0].Name, false)), "the quick start's level and party, the title closed");
+            int clock = g.Clock.GameClock;
+            for (int t = 0; t < 300 && r.Kind != RequestKind.Done; t++) r = runner.Advance(1, null);
+            Assert.That((r.Kind != RequestKind.Done, g.Clock.GameClock > clock), Is.EqualTo((true, true)), "the game runs from the slot");
         }
     }
 }

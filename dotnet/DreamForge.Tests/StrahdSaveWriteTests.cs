@@ -25,8 +25,9 @@ namespace DreamForge.Tests
             return File.ReadAllBytes(path);
         }
 
-        // The quick start's slot in a store in memory: SAVE.DAT and LEV022.DAT as shipped (the game folder is only read).
-        static MemorySaveStore QuickStartStore()
+        // The quick start's slot in a store in memory: SAVE.DAT and LEV022.DAT as shipped (the game folder is only read);
+        // also the title's continue (World/NewGameTests).
+        internal static MemorySaveStore QuickStartStore()
         {
             var store = new MemorySaveStore();
             store.ReplaceSlot(1, new Dictionary<string, byte[]>

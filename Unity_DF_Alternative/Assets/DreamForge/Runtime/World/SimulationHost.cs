@@ -27,10 +27,10 @@ namespace DreamForge.World
     /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
     /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
-    /// (GameState.SaveStore). The engine's list of saves (MouseControls) opens only on GameState.LoadRequested, which the
-    /// strip no longer sets. While that list or the view from above is open nothing is pumped. A level shown is built anew
-    /// when the state's level is another one, also of the same number (a game loaded into the running one). The
-    /// presentation never writes the state beyond its raw input, the slots at the start and clearing that request.
+    /// (GameState.SaveStore); the title's continue shows the same load screen (Simulation.GameLoad). While the view from
+    /// above is open nothing is pumped. A level shown is built anew when the state's level is another one, also of the
+    /// same number (a game loaded into the running one). The presentation never writes the state beyond its raw input and
+    /// the slots at the start.
     /// A start with the title runs the game's program entry (WorldRules.Main: intro, title, new game or load, main loop);
     /// the defeat and the ending go back to the title, the game's quit ends the program.
     /// </summary>
@@ -85,7 +85,7 @@ namespace DreamForge.World
         public static string OptionsPath(GameProfile profile)
         {
             string name = profile.World?.Spells?.Menu?.Options?.FileName;
-            return string.IsNullOrEmpty(name) ? null : System.IO.Path.Combine(Application.persistentDataPath, profile.Key, name);
+            return string.IsNullOrEmpty(name) ? null : System.IO.Path.Combine(UnityDataPaths.GameFolder(profile.Key), name);
         }
 
         /// <summary>The program's options file for <paramref name="profile"/> (made once, again only for another game); null: none.</summary>
@@ -142,7 +142,7 @@ namespace DreamForge.World
         /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
         /// <paramref name="save"/> or a load). False when the files can't be read (the old state stays).
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a load from the engine's list of saves) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
+        [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a save chosen in the editor) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
         public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0, bool title = false,
                           ISaveStore saves = null)
         {
@@ -155,7 +155,7 @@ namespace DreamForge.World
                 var store = OptionsStore(profile);   // the title's start reads it in game_init (StrahdMainLoop.GameInit)
                 if (!title)
                 {
-                    // A start without the title (a developer's start, a load from the list of saves) is a new state here:
+                    // A start without the title (a developer's start, a save chosen in the editor) is a new state here:
                     // it reads the options file again, where the original kept the options it had in memory.
                     next.Options.Store = store;
                     OptionsFile.Load(next);
@@ -209,7 +209,7 @@ namespace DreamForge.World
                 Debug.Log($"[SIM] {(on ? "runs" : "stops")} at raw tick {g.Clock.Ticks}");
                 pumping = on;
                 tickRest = 0;
-                if (on) input.Swallow(Keyboard.current);   // a key that closed the menu or the view from above stays with them
+                if (on) input.Swallow(Keyboard.current);   // a key that closed the view from above stays with it
             }
             if (!on) return;
             tickRest += Time.unscaledDeltaTime * TicksPerSecond;
@@ -373,7 +373,7 @@ namespace DreamForge.World
         /// The engine's keys C and 1 to 4 (PartyPanel): a click on member <paramref name="member"/>'s portrait goes to the
         /// game with the next frame's input, and its rules open the inventory as with the original's click. Only on the
         /// play screen with the free pointer and no page open, where such a click reaches the portrait, while the game runs
-        /// (no menu, no view from above) and no mouse button is held, which the click would break into; false otherwise.
+        /// (no view from above) and no mouse button is held, which the click would break into; false otherwise.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the engine's keys C and 1 to 4 click a portrait; the original opens the inventory only by the click")]
         public bool OpenInventory(int member)

@@ -40,7 +40,7 @@ namespace DreamForge.Games
 
         /// <summary>
         /// The game's start-up: the title (intro, title menu, creation; StrahdTitle.Run) until a game was loaded through
-        /// <paramref name="load"/> (GameLoad.Run when null) or a new party made; for a new party the new game from
+        /// <paramref name="load"/> (GameLoad.Run when null: the game's load screen) or a new party made; for a new party the new game from
         /// <paramref name="startSave"/> with game_init's time of day and the start level entered (StrahdTitle.NewGame).
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_init")]
