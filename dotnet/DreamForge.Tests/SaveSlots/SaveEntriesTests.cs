@@ -178,6 +178,7 @@ namespace DreamForge.Tests.SaveSlots
             int x = g.PartyX;
             void Press(params int[] scans)
             {
+                g.PendingStoryEvent = 0;                                     // the arrival's remark (9999) would wait for a click first
                 var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
                 var r = runner.Advance(0, null);
                 r = runner.Advance(r.WaitTicks, scans.Select(InputEvent.KeyDown).ToList());
