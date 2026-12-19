@@ -225,9 +225,10 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Draws the shown level's notes that fall into the window whose top left is map cell (<paramref name="firstX"/>,
         /// <paramref name="firstY"/>), kept to the window: a note's text runs to the right from its place, each carriage
-        /// return starting a new line 12 rows below the note's first.
+        /// return starting a new line at the note's first column, 12 rows below the line before.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_draw_notes")]
+        [OriginalBug("DF-E112", "the drawing walks the chain past the buffer as automap_notes_tail does (the fork's find)", "a record whose head would lie past the buffer, or whose length is negative, ends the chain; a text running past it is cut there", "src/game/ui/automap.c:343-369")]
         public static void DrawNotes(GameState g, int firstX, int firstY)
         {
             var font = g.Art?.Font(g.Automap.Layout.Font);
@@ -238,7 +239,7 @@ namespace DreamForge.Simulation
             for (int note = 0; note + AutomapNotes.HeadSize <= notes.Length;)
             {
                 int len = AutomapNotes.Length(notes, note);
-                if (len == 0) break;
+                if (len <= 0) break;
                 int text = note + AutomapNotes.HeadSize;
                 int row = AutomapNotes.X(notes, note), col = AutomapNotes.Y(notes, note);
                 int lineRow = row, lineCol = col;

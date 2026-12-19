@@ -2,8 +2,8 @@
 // The notes of the automap (revenloft-re src/game/level/amnotes.c, src/game/ui/automap.c, include/c2scrn.h): a chain of
 // records in a buffer of 0x800 bytes, each record x, y (map pixels: 8 per map column, 5 per map row, the window's
 // margin included), its length (three little-endian shorts) and that many text bytes, a carriage return (0x0D) between
-// lines; a record of length 0 ends the chain. Each level keeps its own buffer (LevelState.Notes), which the stage of
-// saves writes and reads as the automap section of the level's work file (length, then the bytes).
+// lines; a record of length 0 ends the chain. Each level keeps its own buffer (LevelState.Notes); the original saves it as the
+// automap section of the level's work file (length, then the bytes), which the stage of saves is to write and read here.
 using System;
 using DreamForge.Core;
 
@@ -28,17 +28,17 @@ namespace DreamForge.Simulation
         /// <summary>The offset of the chain's ending record (length 0).</summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_notes_tail")]
         [OriginalBug("DF-E112", "a chain read from a file may be up to 0x7FE bytes long (the reader takes any length below 0x7FF), so its ending record lies partly past the 0x800-byte buffer and the original reads the bytes behind it (the fork's find)",
-                     "a record whose head would lie past the buffer ends the chain", "src/game/ui/automap.c:529-534, src/game/level/load.c:452")]
+                     "a record whose head would lie past the buffer, or whose length is negative, ends the chain", "src/game/ui/automap.c:529-534, src/game/level/load.c:452")]
         public static int Tail(byte[] notes)
         {
             int note = 0;
-            while (note + HeadSize <= notes.Length && Length(notes, note) != 0) note += HeadSize + Length(notes, note);
+            while (note + HeadSize <= notes.Length && Length(notes, note) > 0) note += HeadSize + Length(notes, note);
             return note;
         }
 
         /// <summary>The chain's size in bytes without its ending record: what the level's file saves.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_notes_size")]
-        [OriginalBug("DF-E112", "the size walks past the buffer as automap_notes_tail does (the fork's find)", "a record whose head would lie past the buffer ends the chain", "src/game/ui/automap.c:540-546")]
+        [OriginalBug("DF-E112", "the size walks past the buffer as automap_notes_tail does (the fork's find)", "a record whose head would lie past the buffer, or whose length is negative, ends the chain", "src/game/ui/automap.c:540-546")]
         public static int Size(byte[] notes) => Tail(notes);
 
         /// <summary>
@@ -99,6 +99,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_note_label_at")]
         [OriginalBugKept("DF-E105", "kept, the fork's find: the note's cell is its x / 8 and y / 5, but x and y hold the window's margin (6 rows, 4 columns), so the label can stand one cell beside the note in the print and the file", "src/game/ui/automap.c:779-780")]
+        [OriginalBug("DF-E112", "the labels walk the chain past the buffer as automap_notes_tail does (the fork's find)", "a record whose head would lie past the buffer, or whose length is negative, ends the chain", "src/game/ui/automap.c:771-792")]
         public static bool LabelAt(byte[] notes, int x, int y, out char first, out char second)
         {
             bool found = false;
@@ -108,7 +109,7 @@ namespace DreamForge.Simulation
             while (note + HeadSize <= notes.Length)
             {
                 int len = Length(notes, note);
-                if (len == 0) break;
+                if (len <= 0) break;
                 if (X(notes, note) / 8 == x && Y(notes, note) / 5 == y) { found = true; break; }
                 if (first == 'Z')
                 {

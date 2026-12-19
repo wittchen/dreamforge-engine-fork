@@ -180,17 +180,17 @@ namespace DreamForge.Tests.Automap
         }
 
         [Test]
-        public void ANoteRunsToTheRightAndItsNextLineStands12RowsLowerKeptToTheWindow()
+        public void ANoteRunsToTheRightAndEachNextLineStands12RowsLowerKeptToTheWindow()
         {
             var g = World(true);
             var notes = g.Here.Notes;
             int note = AutomapNotes.Start(notes, 8 * 3 + 6, 5 * 4 + 4);       // the window's place of map cell (3, 4) with the origin at 0
-            foreach (char c in "AB\rC") AutomapNotes.Add(notes, note, (byte)c);
+            foreach (char c in "AB\rC\rD") AutomapNotes.Add(notes, note, (byte)c);
             AutomapScreen.DrawNotes(g, 0, 0);
             var font = g.Art.Font(StrahdAutomap.Layout.Font);
             var glyphs = g.Screen.Pages.Draw.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == StrahdAutomap.Layout.Font).ToList();
             Assert.That(glyphs.Select(o => (o.Picture.Frame, o.X, o.Y)), Is.EqualTo(new[]
-                { ('A', 24, 30), ('B', 24 + font.Advance('A'), 30), ('C', 24, 42) }.Select(t => ((int)t.Item1, t.Item2, t.Item3))));
+                { ('A', 24, 30), ('B', 24 + font.Advance('A'), 30), ('C', 24, 42), ('D', 24, 54) }.Select(t => ((int)t.Item1, t.Item2, t.Item3))));
             Assert.That(glyphs.All(o => o.Clip.Equals(AutomapScreen.Window)), "kept to the window");
             g.Screen.Pages.Draw.Fill(IndexedCanvas.Clear);
             AutomapScreen.DrawNotes(g, 0, 60);

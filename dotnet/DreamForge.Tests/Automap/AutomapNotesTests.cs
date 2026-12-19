@@ -92,6 +92,9 @@ namespace DreamForge.Tests.Automap
             Assert.That(AutomapNotes.Tail(notes), Is.EqualTo(0x7FE));
             Assert.That(AutomapNotes.HaveRoom(notes), Is.False);
             Assert.That(AutomapNotes.LabelAt(notes, 5, 5, out _, out _), Is.False);
+            var negative = new byte[AutomapNotes.BufferSize];
+            negative[4] = negative[5] = 0xFF;    // a record of length -1 from a damaged file
+            Assert.That(AutomapNotes.Tail(negative), Is.Zero, "a negative length ends the chain");
         }
     }
 }

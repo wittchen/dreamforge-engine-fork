@@ -247,7 +247,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Moves the scroll origin by the pending scroll command, the lowest bit first: four cells, not below -40, and up
-        /// (left and down on the screen) only while the origin is below the level's size less 43 (rows) or 44 (columns), or
+        /// (right and down on the screen) only while the origin is below the level's size less 43 (rows) or 44 (columns), or
         /// below -4; a page of 40 cells, kept within -40 and the size less 47 or 48.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_scroll")]
