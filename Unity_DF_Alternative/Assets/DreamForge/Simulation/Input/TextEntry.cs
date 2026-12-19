@@ -74,19 +74,21 @@ namespace DreamForge.Simulation
         /// A key typed in text entry (InputEvent.Key): the key of the original's keyboard that gives <paramref name="code"/>
         /// (the first in the code table) goes down. Its release is not sent: the key stays the current key until a read
         /// takes it or the next typed key replaces it, as the original's wait takes it while the key is down. Its hot keys
-        /// work as on that key (P requests the pause, Space the Space latch). A code no key gives does nothing.
+        /// work as on that key (Space sets the Space latch), except that P requests no pause (DF-E110). A code no key gives
+        /// does nothing.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the presentation sends a typed character, not the key's press and release; the press goes in and the release is left out, " +
                                                "so a key typed while the game draws is still there at its next read")]
-        [OriginalBugKept("DF-E110", "the fork's find, not in revenloft-re's list: a P typed in text entry requests the pause as the original's key does; the game menu " +
-                                    "clears the request when it closes, the automap opened by the Detect Enemies charge does not, so the pause screen follows a note with a P; " +
-                                    "built as the original until the owner decides", "src/engine/input/hwevent.c kbd_hot_key, src/game/items/use.c:974")]
+        [OriginalBug("DF-E110", "the fork's find, not in revenloft-re's list: a P typed in a line editor requested the pause as the key does anywhere; the game menu clears " +
+                                "the request when it closes, the automap opened by the Detect Enemies charge did not, so the pause screen followed a note with a P",
+                     "a P typed in text entry requests no pause (owner's decision of 19.12.2026)", "src/engine/input/hwevent.c kbd_hot_key, src/game/items/use.c:974")]
         public static void Typed(GameState g, int code)
         {
             if (code <= 0) return;
             int scan = Array.IndexOf(Keyboard.CodeTable, code);
             if (scan <= 0) return;
             Keyboard.OnKey(g, scan);
+            if (scan == Keyboard.ScanP) g.Input.QueueFlags &= ~Keyboard.QueueKey;   // DF-E110: text, not the pause
         }
 
         /// <summary>

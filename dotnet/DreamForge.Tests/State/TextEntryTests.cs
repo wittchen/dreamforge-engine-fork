@@ -50,8 +50,8 @@ namespace DreamForge.Tests.State
 
         /// <summary>
         /// A typed key goes in as the press of the original's key that gives its code (the code table): the event reader
-        /// returns that code; the key stays until it is read, and a code no key gives does nothing. P requests the pause
-        /// as on the original's key (CODE.2's hot key).
+        /// returns that code; the key stays until it is read, and a code no key gives does nothing. P is read as text and
+        /// requests no pause, where the original's key (CODE.2's hot key) does (DF-E110, owner's decision).
         /// </summary>
         [Test]
         public void ATypedKeyIsTheOriginalKeysPress()
@@ -68,7 +68,7 @@ namespace DreamForge.Tests.State
             Assert.That(Keyboard.Pending(g), Is.False, "no key gives a small letter");
             hooks.Input(InputEvent.Key('P'));
             Keyboard.Drain(g);
-            Assert.That((g.PauseRequested, Keyboard.NextEvent(g, true)), Is.EqualTo((1, (int)'P')), "P requests the pause and is read");
+            Assert.That((g.PauseRequested, Keyboard.NextEvent(g, true)), Is.EqualTo((0, (int)'P')), "P is read, no pause requested");
         }
 
         /// <summary>

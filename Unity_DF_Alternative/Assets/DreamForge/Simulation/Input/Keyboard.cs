@@ -19,8 +19,9 @@ namespace DreamForge.Simulation
         /// <summary>The quit bit of <see cref="InputState.SystemFlags"/> (SYS_FLAG_QUIT).</summary>
         public const int SystemQuit = 1;
 
-        // The bits of the request queue (queue.c Q_*).
-        const int QueueQuit = 1, QueueSpace = 2, QueueKey = 4;
+        // The bits of the request queue (queue.c Q_*); QueueKey is the pause request, which text entry drops (TextEntry.Typed).
+        const int QueueQuit = 1, QueueSpace = 2;
+        internal const int QueueKey = 4;
 
         /// <summary>
         /// Key code per scan code (g_kbd_code_table, CODE.2): ASCII for letters (upper case), digits and punctuation,
