@@ -45,6 +45,8 @@ namespace DreamForge.Simulation
         // ==== Stage "title, menus and character creation", area 1 (begin) ====
         /// <summary>The intro's, the title's and the quit question's layout (TitleScreen, GameMenu's quit); null: none.</summary>
         public TitleLayout TitleLayout;
+        /// <summary>The options screen's options the state holds nowhere else, and the options file (GameOptions).</summary>
+        public readonly GameOptions Options = new GameOptions();
         // ==== Stage "title, menus and character creation", area 1 (end) ====
         /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();

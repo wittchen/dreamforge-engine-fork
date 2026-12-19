@@ -57,6 +57,8 @@ namespace DreamForge.Simulation
     public sealed class ProgramConfig
     {
         public bool IntroDone;
+        /// <summary>Where the game's options file (GAME.OPT) is kept; null: none. game_init reads it (options_load).</summary>
+        public IOptionsStore Options;
     }
 
     public static class TitleScreen
