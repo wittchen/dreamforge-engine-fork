@@ -36,6 +36,8 @@ namespace DreamForge.Formats
         public int FixtureCount;
         /// <summary>The automap cells to write instead of <see cref="Level.Automap"/> (built when the level is written); null: the level's.</summary>
         public byte[] AutomapCells;
+        /// <summary>The automap's notes to write instead of <see cref="Level.Notes"/> (the level's chain as it is when written); null: the level's.</summary>
+        public byte[] Notes;
         /// <summary>The map words to write instead of <see cref="Level.Cells"/> (a cell the party's motion changed for the time it stands in it); null: the level's.</summary>
         public Cell[] Map;
 
@@ -168,7 +170,7 @@ namespace DreamForge.Formats
             var cells = AutomapCells ?? lv.Automap;
             if (cells != null) Array.Copy(cells, automap, Math.Min(automap.Length, cells.Length));
             Write(o, automap);
-            var notes = lv.Notes ?? Array.Empty<byte>();
+            var notes = Notes ?? lv.Notes ?? Array.Empty<byte>();
             Write(o, BitConverter.GetBytes((uint)notes.Length));
             Write(o, notes);
             var b = o.ToArray();

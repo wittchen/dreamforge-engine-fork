@@ -263,5 +263,39 @@ namespace DreamForge.Tests
             Assert.That(left.Monsters[0].Hp, Is.EqualTo(-4), "the figure killed");
             Assert.That(left.FloorItems.Select(i => (i.Type, i.Cell)), Does.Contain((0x20, 5 * 30 + 6)), "the item dropped");
         }
+
+        /// <summary>
+        /// The automap's notes are saved with their level, as level_save_work writes them (revenloft-re src/game/level/load.c:128-129:
+        /// the chain's size without its ending record, then its bytes) and level_read reads them back (load.c:450-452): a note on
+        /// a level left and one on the level the party is on come back when the save is loaded into another game.
+        /// </summary>
+        [Test]
+        public void TheAutomapsNotesComeBackFromTheSave()
+        {
+            var g = TestWorld.QuickStart();
+            NoteAt(g.Here.Notes, 40, 25, "ANNA");
+            TestWorld.RunClicking(g, g.EnterLevel(5));
+            NoteAt(g.Here.Notes, 16, 10, "KARTE\rZWEI");
+            var store = new MemorySaveStore();
+            Assert.That(SaveGames.Save(g, store, 2, "NOTES"), Is.True, "saved");
+            var lev = store.ReadFile(2, SaveGames.LevelFile(22));
+            int size = AutomapNotes.Size(g.Levels[22].Notes);
+            Assert.That(size, Is.EqualTo(AutomapNotes.HeadSize + 4), "one note of four characters");
+            Assert.That(LevelWork.Parse(lev, 22, Strahd.Levels).Level.NotesLength, Is.EqualTo(size), "the notes' length in LEV022.DAT");
+
+            var h = TestWorld.QuickStart();
+            var loaded = new Out<bool>();
+            TestWorld.RunClicking(h, SaveGames.Load(h, store, 2, loaded));
+            Assert.That(loaded.Value, Is.True, "loaded");
+            Assert.That(h.Levels[22].Notes, Is.EqualTo(g.Levels[22].Notes), "the left level's note");
+            Assert.That(h.Here.Notes, Is.EqualTo(g.Here.Notes), "the note on the party's level");
+        }
+
+        // A note at map pixel (x, y) with `text` at the chain's end, as the automap's text entry makes it.
+        static void NoteAt(byte[] notes, int x, int y, string text)
+        {
+            int note = AutomapNotes.Start(notes, x, y);
+            foreach (char c in text) AutomapNotes.Add(notes, note, (byte)c);
+        }
     }
 }

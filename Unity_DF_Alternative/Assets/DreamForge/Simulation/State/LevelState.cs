@@ -2,6 +2,7 @@
 // The state of one visited level: its records as read (Formats.Level with the cell records, whose bytes hold door
 // phases and switch positions), the per-column lists of the rules, the doors' motion, and the life records of
 // fixtures and floor items. Kept in memory while the game runs (docs/architecture.md, "Simulation").
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -171,6 +172,17 @@ namespace DreamForge.Simulation
                                                "from LEVELS.DAT, so on going back to a level the last read level's entries stand; here each level keeps its own, -1 for none")]
         public readonly int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
+        // ==== Stage "automap", area 1: the level's notes (begin) ====
+        /// <summary>
+        /// The automap's notes of this level, <see cref="AutomapNotes.BufferSize"/> bytes (g_automap_notes while the level
+        /// is the live one): a chain of records (x, y, length, text), ended by a record of length 0 (<see cref="AutomapNotes"/>).
+        /// The original saves it with the level (the work file's automap section holds <see cref="AutomapNotes.Size"/> and that many
+        /// bytes) and reads a chain back only when its length is below 0x7FF (revenloft-re src/game/level/load.c:125-129, 448-452);
+        /// <see cref="ToWork"/> and <see cref="FromWork"/> do the same.
+        /// </summary>
+        public readonly byte[] Notes = new byte[AutomapNotes.BufferSize];
+        // ==== Stage "automap", area 1: the level's notes (end) ====
+
         public LevelState(int number, Level data)
         {
             Number = number;
@@ -190,7 +202,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// A level as kept in its work file (a save's LEVnnn.DAT): its records, the doors moving, and its figures, fixtures and
-        /// floor items taken as stored; each fixture group's fixture found again from the fixtures.
+        /// floor items taken as stored; each fixture group's fixture found again from the fixtures; the automap's notes as
+        /// read (none when the stored length is 0x7FF or more, as level_read leaves the cleared buffer).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read (the work file's branch)")]
         [OriginalBug("DF-E62", "found in the fork's reading of the original, not in revenloft-re's list: g_view_group_fixture was set only for a level read from LEVELS.DAT, " +
@@ -202,6 +215,8 @@ namespace DreamForge.Simulation
             here.Monsters.AddRange(PlacedObject.ListOf(work.Monsters));
             here.Fixtures.AddRange(PlacedObject.ListOf(work.Fixtures));
             here.FloorItems.AddRange(PlacedObject.ListOf(work.FloorItems));
+            var notes = work.Level.Notes ?? Array.Empty<byte>();
+            Array.Copy(notes, here.Notes, Math.Min(notes.Length, here.Notes.Length));
             for (int k = 0; k < here.Fixtures.Count; k++)
             {
                 int group = (here.Fixtures[k].Type - 2) / 3;
@@ -212,8 +227,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The level as its work file keeps it (level_save_work): its records in the per-column lists, the doors moving,
-        /// its figures, fixtures and floor items, and the automap cells <paramref name="automapCells"/> (null: the ones the
-        /// level was read with).
+        /// its figures, fixtures and floor items, the automap cells <paramref name="automapCells"/> (null: the ones the
+        /// level was read with) and the automap's notes, the chain without its ending record (automap_notes_size).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
         public LevelWork ToWork(byte[] automapCells = null)
@@ -234,6 +249,8 @@ namespace DreamForge.Simulation
                 w.Doors[x] = new List<CellRecord>(Objects.DoorsOf(x));
             }
             w.AutomapCells = automapCells;
+            w.Notes = new byte[AutomapNotes.Size(Notes)];
+            Array.Copy(Notes, w.Notes, w.Notes.Length);
             return w;
         }
         // ==== Stage "saves", area 1: the level's work file (end) ====

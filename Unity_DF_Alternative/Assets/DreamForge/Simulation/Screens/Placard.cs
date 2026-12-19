@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A placard standing in for what is not built yet (a film; the game menu's automap, save, quit and options): two
+// A placard standing in for what is not built yet (a film; the game menu's save, quit and options): two
 // centred lines in font 1 in the original's stone frame, until the player clicks. Not in the original.
 using System.Collections.Generic;
 using DreamForge.Core;
