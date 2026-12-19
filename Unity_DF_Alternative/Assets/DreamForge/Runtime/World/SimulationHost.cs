@@ -72,21 +72,24 @@ namespace DreamForge.World
 
         // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
 
-        /// <summary>The options file's name (the original's g_game_opt_name).</summary>
-        public const string OptionsFileName = "GAME.OPT";
-
         /// <summary>
-        /// Where <paramref name="profile"/>'s options file is kept: the user's folder (persistentDataPath), in the game's
-        /// own folder there, beside the game's saves; never the game's files (its own GAME.OPT is not read).
+        /// Where <paramref name="profile"/>'s options file (its name from the game's options layout, OptionsLayout.FileName)
+        /// is kept: the user's folder (persistentDataPath), in the game's own folder there; never the game's files (the
+        /// game folder's own options file is not read). Null when the game has no options file.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "GAME.OPT is kept in the user's folder of the game (persistentDataPath/<game>/), not in the game's folder")]
-        public static string OptionsPath(GameProfile profile) => System.IO.Path.Combine(Application.persistentDataPath, profile.Key, OptionsFileName);
+        [NotOriginal(NotOriginalKind.Addition, "the options file is kept in the user's folder of the game (persistentDataPath/<game>/), not in the game's folder")]
+        public static string OptionsPath(GameProfile profile)
+        {
+            string name = profile.World?.Spells?.Menu?.Options?.FileName;
+            return string.IsNullOrEmpty(name) ? null : System.IO.Path.Combine(Application.persistentDataPath, profile.Key, name);
+        }
 
-        /// <summary>The program's options file for <paramref name="profile"/> (made once, again only for another game).</summary>
+        /// <summary>The program's options file for <paramref name="profile"/> (made once, again only for another game); null: none.</summary>
         static IOptionsStore OptionsStore(GameProfile profile)
         {
             string path = OptionsPath(profile);
-            if (!(program.Options is FileOptionsStore f && f.Path == path)) program.Options = new FileOptionsStore(path);
+            if (path == null) program.Options = null;
+            else if (!(program.Options is FileOptionsStore f && f.Path == path)) program.Options = new FileOptionsStore(path);
             return program.Options;
         }
 
@@ -229,9 +232,12 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
-            if (g.Options.Version != optionsVersion)
+            if (g.Options.Version != optionsVersion && !g.Screen.FullOpen)
             {
-                // the options the presentation shows: the palette's intensity on the 3D art (the screens take it below)
+                // The palette's intensity on the 3D art, the frame and the party panel, taken over once the whole-screen
+                // layer is closed: while it stands (the options screen, whose slider changes the intensity step by step) it
+                // hides them, so they are built again once, when it closes. The screens and the pointer take it at once
+                // (below, MouseControls).
                 optionsVersion = g.Options.Version;
                 loader.UsePaletteIntensity(g.Options.PaletteIntensity);
             }

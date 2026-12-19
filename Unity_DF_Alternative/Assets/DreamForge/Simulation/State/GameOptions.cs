@@ -22,7 +22,7 @@ namespace DreamForge.Simulation
     {
         /// <summary>The options file's length (RES_OPTIONS_BYTES): the option bytes from the double-click speed on, in memory order.</summary>
         public const int FileBytes = 14;
-        /// <summary>Floors, ceiling, the figures' dithering, sound, music: 1 on, 0 off; the palette's intensity 0 to 14 (the original's defaults).</summary>
+        /// <summary>Floors, ceiling, the figures' dithering, sound, music: 1 on, 0 off; the palette's intensity 0 to its largest (OptionsLayout.PaletteMax); the original's defaults.</summary>
         public int Floors = 1, Ceiling = 1, SpriteDither = 1, Sound = 1, Music = 1, PaletteIntensity;
         /// <summary>The bytes after the step movement in the file (g_opt_tail, B260), kept as read.</summary>
         public byte[] Tail = new byte[3];

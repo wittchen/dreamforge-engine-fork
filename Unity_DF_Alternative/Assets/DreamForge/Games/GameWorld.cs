@@ -21,7 +21,7 @@ namespace DreamForge.Games
         /// a new party made from the start save, then the main loop; null: the game starts from a save only.
         /// </summary>
         public Func<GameState, SaveGame, ProgramConfig, IEnumerable<Request>> Main;
-        /// <summary>The intro's, the title's and the quit question's layout; null: none.</summary>
+        /// <summary>The intro's and the title's layout and the save a new game starts from; null: none.</summary>
         public TitleLayout Title;
         /// <summary>The game's own story rules on the state.</summary>
         public Func<GameState, IStoryHooks> Story;

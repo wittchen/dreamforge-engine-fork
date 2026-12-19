@@ -126,7 +126,7 @@ namespace DreamForge.World
         ColorsFile colors;
         readonly Dictionary<(int, int), SpriteSheet> sheets = new Dictionary<(int, int), SpriteSheet>();
         int composedSet = -1;
-        /// <summary>The option "Palette Intensity" the frame was composed with (LevelLoader.PaletteIntensity).</summary>
+        /// <summary>The option "Palette Intensity" the frame was composed with (LevelLoader.ArtIntensity).</summary>
         int composedIntensity;
         SaveGame composedSave;
         short[] composedPx;
@@ -153,7 +153,7 @@ namespace DreamForge.World
         {
             var l = Layout;
             composedSet = PlayScreen.PaletteSet(l, loader.CurrentLevel);
-            composedIntensity = loader.PaletteIntensity;
+            composedIntensity = loader.ArtIntensity;
             composedSave = party != null ? party.Save : null;
             if (res0 == null || res1 == null || colors == null)
             {
@@ -405,7 +405,7 @@ namespace DreamForge.World
             var kb = Keyboard.current;
             if (kb != null && kb.hKey.wasPressedThisFrame) show = !show;
             // The level's palette set picks the frame's pictures and palette; the save gives the party strip.
-            if (Composed && (PlayScreen.PaletteSet(Layout, loader.CurrentLevel) != composedSet || loader.PaletteIntensity != composedIntensity
+            if (Composed && (PlayScreen.PaletteSet(Layout, loader.CurrentLevel) != composedSet || loader.ArtIntensity != composedIntensity
                              || (party != null ? party.Save : null) != composedSave))
                 Load();
             else if (Composed) FollowState();

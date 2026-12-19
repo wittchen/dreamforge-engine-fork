@@ -378,7 +378,7 @@ namespace DreamForge.Games
         /// <summary>
         /// The game menu's quit question (menu_data.c g_quit_prompt) and the options screen's layout (menu.c options_draw,
         /// options_draw_background, options_drag_*, options_screen; menu_data.c g_option_labels, g_min, g_max,
-        /// g_options_save_failed): ten lines 30 rows apart from row 15, labels at column 15, controls from column 0x78,
+        /// g_options_save_failed, g_game_opt_name): ten lines 30 rows apart from row 15, labels at column 15, controls from column 0x78,
         /// sliders over 0x90 + 10 per value (distancing 1), framed in colour 0x3d.
         /// </summary>
         static void TitleStage(SpellTables t)
@@ -393,7 +393,7 @@ namespace DreamForge.Games
                 StripRows = 0x19, StripCols = 0xc8,
                 FrameRows = 0x18, FrameColour = 0x3d, FrameCols = new[] { 0x89, 0xaf, 0xbb },
                 MinCol = 0x7c, MaxRightCols = new[] { 0xfc, 0x122, 0x12d },
-                Min = "MIN", Max = "MAX", SaveFailed = "cannot save game options", Font = 1,
+                Min = "MIN", Max = "MAX", SaveFailed = "cannot save game options", FileName = "GAME.OPT", Font = 1,
                 Labels = new[] { "Double Click Speed", "Floors", "Ceiling", "Sky", "Sprite Dithering", "Distancing", "Sound", "Music", "Palette Intensity", "Step Movement" },
             };
         }

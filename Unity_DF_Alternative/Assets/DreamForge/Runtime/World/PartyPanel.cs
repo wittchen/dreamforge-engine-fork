@@ -41,7 +41,7 @@ namespace DreamForge.World
         Palette palette;
         /// <summary>The palette set the portraits and icons are in (docs/formats/images.md; always 0 in M).</summary>
         int pictureSet;
-        /// <summary>The option "Palette Intensity" the portraits and icons were made with (LevelLoader.PaletteIntensity).</summary>
+        /// <summary>The option "Palette Intensity" the portraits and icons were made with (LevelLoader.ArtIntensity).</summary>
         int pictureIntensity;
         readonly Texture2D[] portraits = new Texture2D[SaveGame.PartySize];
         int selected = -1;
@@ -100,7 +100,7 @@ namespace DreamForge.World
                 res1 = resPath != null ? ResFile.Open(resPath) : null;
                 colors = colorsPath != null ? ColorsFile.Open(colorsPath) : null;
                 pictureSet = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel);
-                pictureIntensity = loader.PaletteIntensity;
+                pictureIntensity = loader.ArtIntensity;
                 palette = colors != null ? ScreenPalettes.Brightened(colors.Get(pictureSet), pictureIntensity) : null;
                 if (text == null || res1 == null || palette == null)
                     Debug.LogWarning($"[PARTY] no names or portraits: {e1 ?? e2 ?? e3}");
@@ -187,7 +187,7 @@ namespace DreamForge.World
         void FollowPaletteSet()
         {
             if (save == null || colors == null) return;
-            int set = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel), intensity = loader.PaletteIntensity;
+            int set = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel), intensity = loader.ArtIntensity;
             if (set == pictureSet && intensity == pictureIntensity) return;
             pictureSet = set;
             pictureIntensity = intensity;

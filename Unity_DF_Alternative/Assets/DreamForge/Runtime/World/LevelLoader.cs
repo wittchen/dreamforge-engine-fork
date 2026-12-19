@@ -556,11 +556,17 @@ namespace DreamForge.World
                 bool title = atSave && !party.SaveChosen && Profile.World.Main != null;
                 if (title && Profile.World.Title != null)
                 {
-                    // a new game's save: the game copy's own, else its quick start's folder by name (TitleScreen.FindStartSave)
-                    string start = TitleScreen.FindStartSave(game, localFolderOverride, Profile.World.Title);
-                    try { if (start != null) save = SaveGame.Open(start, Profile.Saves); }
+                    // a new game's save: the game copy's own, else its quick start's folder by name (TitleScreen.FindStartSave);
+                    // a folder that can't be searched or a save that can't be read leaves the first save folder's
+                    var titleLayout = Profile.World.Title;
+                    string start = null;
+                    try
+                    {
+                        start = TitleScreen.FindStartSave(game, localFolderOverride, titleLayout);
+                        if (start == null) Debug.LogWarning($"[SIM] the game copy has no start save ({titleLayout.StartSaveFile} of its own or in {titleLayout.StartSaveFolder}); a new game takes the first save folder's");
+                        else save = SaveGame.Open(start, Profile.Saves);
+                    }
                     catch (Exception ex) { Debug.LogWarning($"[SIM] the start save is not readable ({ex.GetType().Name}); a new game takes the first save folder's"); }
-                    if (start == null) Debug.LogWarning("[SIM] the game copy has no start save of its own; a new game takes the first save folder's");
                 }
                 // ==== Stage "title, menus and character creation", area 1: the title (end) ====
                 if (!StartSimulation(save, atSave, title)) Fail("The game could not start on the simulation; see the console.");
@@ -996,18 +1002,26 @@ namespace DreamForge.World
         // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
 
         /// <summary>
-        /// The option "Palette Intensity" the game's palettes are shown with: the simulation's (GameOptions.PaletteIntensity),
-        /// 0 without one. Every part that converts the game's pictures with a COLORS palette brightens it by this
-        /// (ScreenPalettes.Brightened), as every palette load of the original does (pal_load).
+        /// The option "Palette Intensity" as the game has it now: the simulation's (GameOptions.PaletteIntensity), 0 without
+        /// one. What stays in sight over the options screen, the pointer and the held item, brightens by this at once
+        /// (ScreenPalettes.Brightened), as every palette load of the original does (pal_load); the screens get it from
+        /// SimulationHost.
         /// </summary>
         public int PaletteIntensity => Simulated ? host.State.Options.PaletteIntensity : 0;
 
         /// <summary>
-        /// Converts the 3D art with the palette's intensity <paramref name="intensity"/> from now on (SimulationHost, when the
-        /// options changed): new texture caches when it changes, and the level shown built again with them when it is the
-        /// state's (its doors keep their state, as with <see cref="RebuildWalls"/>), so the walls, figures, floor items,
-        /// decals and the picture behind the view show it; a level still to be shown (a new state, another level) is built
-        /// with them by <see cref="ShowSimulationLevel"/>.
+        /// The option "Palette Intensity" the 3D art is converted with now (<see cref="UsePaletteIntensity"/>); the frame and
+        /// the party panel follow it. It lags <see cref="PaletteIntensity"/> while the whole-screen layer, which hides them,
+        /// stands (SimulationHost).
+        /// </summary>
+        public int ArtIntensity => paletteIntensity;
+
+        /// <summary>
+        /// Converts the 3D art with the palette's intensity <paramref name="intensity"/> from now on (SimulationHost, once the
+        /// whole-screen layer is closed): new texture caches when it changes, and the level shown built again with them
+        /// when it is the state's (its doors keep their state, as with <see cref="RebuildWalls"/>), so the walls, figures,
+        /// floor items, decals and the picture behind the view show it; a level still to be shown (a new state, another
+        /// level) is built with them by <see cref="ShowSimulationLevel"/>.
         /// </summary>
         public void UsePaletteIntensity(int intensity)
         {

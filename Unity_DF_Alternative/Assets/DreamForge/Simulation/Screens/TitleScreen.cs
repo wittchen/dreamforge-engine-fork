@@ -69,17 +69,22 @@ namespace DreamForge.Simulation
         public const int KeyEscape = 0x1b;
 
         /// <summary>
-        /// The intro, when it has not played in this start of the program (<paramref name="config"/>), then the title in
-        /// its palette and the title menu (<see cref="Menu"/>): <paramref name="choice"/> gets <see cref="Load"/> when a game
-        /// was loaded, <see cref="Create"/> or <see cref="Quit"/>.
+        /// The sound and music options kept and both switched on, the intro, when it has not played in this start of the
+        /// program (<paramref name="config"/>), then the title in its palette and the title menu (<see cref="Menu"/>):
+        /// <paramref name="choice"/> gets <see cref="Load"/> when a game was loaded or <see cref="Create"/>, and the kept
+        /// options come back; <see cref="Quit"/> leaves both on, as the original does.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_intro_and_title")]
         [OriginalBug("DF-E83", "found in the fork's reading, not in revenloft-re's list: intro_done is set only by the copy protection's question, which nothing calls (B073), so the intro played at every title, after a defeat, the ending and the creation left",
                      "the intro plays at the first title of a start of the program (Thomas, 19.12.2026)", "src/game/ui/frontend.c:333")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the sound and music options (GameOptions.Sound, Music) are not kept and forced on for the intro: the sound comes with its stage")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the sound and music options (GameOptions.Sound, Music) are only switched in the state; nothing plays or stops by them before the sound comes with its stage")]
+        [NotOriginal(NotOriginalKind.Addition, "after create the kept sound and music options come back too: the original's creation left the program, whose next run read them from GAME.OPT again (options_load)")]
         [NotOriginal(NotOriginalKind.Addition, "the palette set at the end (gfx_set_palette) shows as a fade in when the screen is dark, since the presentation lifts its cover only with one")]
         public static IEnumerable<Request> IntroAndTitle(GameState g, TitleLayout l, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load, Out<int> choice)
         {
+            int savedMusic = g.Options.Music, savedSound = g.Options.Sound;   // g_saved_opt_music, g_saved_opt_sound
+            g.Options.Music = 1;
+            g.Options.Sound = 1;
             if (!config.IntroDone)
             {
                 yield return Request.Call(PlayIntro(g, l));
@@ -87,6 +92,12 @@ namespace DreamForge.Simulation
             }
             ShowPalette(g, l.TitlePalette);                             // pal_load(12), gfx_set_palette
             yield return Request.Call(Menu(g, l, load, choice));
+            if (choice.Value == Load || choice.Value == Create)
+            {
+                // front_title_menu, right after the load (and, for create, the next run's options_load): the options as they were before the intro
+                g.Options.Music = savedMusic;
+                g.Options.Sound = savedSound;
+            }
         }
 
         /// <summary>

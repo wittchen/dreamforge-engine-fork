@@ -151,6 +151,35 @@ namespace DreamForge.Tests.Screens
             Assert.That(config.IntroDone, Is.True);
         }
 
+        /// <summary>
+        /// frontend.c:329-332 and 240-241: the title keeps the sound and music options and switches both on for the intro;
+        /// a load from the title puts them back as they were, quit leaves them on (here both were off before); create:
+        /// CreateGivesTheSoundAndMusicOptionsBack.
+        /// </summary>
+        [TestCase(QuitRow, false, TitleScreen.Quit, 1)]
+        [TestCase(LoadRow, true, TitleScreen.Load, 0)]
+        public void TheIntroSwitchesSoundAndMusicOnAndALoadPutsThemBack(int row, bool introDone, int entry, int after)
+        {
+            var g = Bare();
+            (g.Options.Sound, g.Options.Music) = (0, 0);
+            IEnumerable<Request> LoadInto(GameState s, Out<int> loaded)
+            {
+                loaded.Value = 1;
+                yield break;
+            }
+            int duringSound = -1, duringMusic = -1;
+            var choice = new Out<int> { Value = -1 };
+            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (row, 100, 1);
+            var run = Drive(g, TitleScreen.IntroAndTitle(g, L, new ProgramConfig { IntroDone = introDone }, LoadInto, choice), 3000, t =>
+            {
+                if (t == 1) (duringSound, duringMusic) = (g.Options.Sound, g.Options.Music);
+                return null;
+            });
+            Assert.That((run.Done, choice.Value), Is.EqualTo((true, entry)));
+            Assert.That((duringSound, duringMusic), Is.EqualTo((1, 1)), "both on from the start of the title");
+            Assert.That((g.Options.Sound, g.Options.Music), Is.EqualTo((after, after)), "after the title's choice");
+        }
+
         /// <summary>front2 "menu.create", "menu.quit": a press on create or quit fades the screen out and returns the entry; quit stops the music.</summary>
         [TestCase(CreateRow, TitleScreen.Create)]
         [TestCase(QuitRow, TitleScreen.Quit)]
@@ -160,6 +189,16 @@ namespace DreamForge.Tests.Screens
             var (run, choice) = Title(g, new ProgramConfig { IntroDone = true }, row);
             Assert.That((run.Done, choice, g.PaletteFadesOut), Is.EqualTo((true, entry, 1)), "the entry, after one fade out");
             Assert.That(run.Events.Count(e => e.Kind == GameEventKind.MusicFade), Is.EqualTo(entry == TitleScreen.Quit ? 1 : 0), "only quit stops the music");
+        }
+
+        /// <summary>The intro forces sound and music on; create gives the player's options back, as the original's next run read them again.</summary>
+        [Test]
+        public void CreateGivesTheSoundAndMusicOptionsBack()
+        {
+            var g = Bare();
+            (g.Options.Sound, g.Options.Music) = (0, 0);
+            var (run, choice) = Title(g, new ProgramConfig { IntroDone = true }, CreateRow);
+            Assert.That((choice, g.Options.Sound, g.Options.Music), Is.EqualTo((TitleScreen.Create, 0, 0)), "the options as before the title");
         }
 
         /// <summary>

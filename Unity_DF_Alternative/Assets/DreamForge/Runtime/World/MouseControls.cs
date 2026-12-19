@@ -814,8 +814,10 @@ namespace DreamForge.World
         ResFile itemRes;
         ColorsFile itemColors;
         bool itemFilesMissing;
-        readonly Dictionary<(int entry, int set, int intensity), (Texture2D picture, Vector2Int size)> itemPictures =
-            new Dictionary<(int, int, int), (Texture2D, Vector2Int)>();
+        readonly Dictionary<(int entry, int set), (Texture2D picture, Vector2Int size)> itemPictures =
+            new Dictionary<(int, int), (Texture2D, Vector2Int)>();
+        /// <summary>The option "Palette Intensity" the held items' pictures were made with (LevelLoader.PaletteIntensity).</summary>
+        int itemIntensity;
 
         /// <summary>The RES1 entry of the item the simulation carries on the cursor (GameState.CursorSprite), or -1.</summary>
         int HeldPicture => loader.Host?.State != null && !Busy ? loader.Host.State.CursorSprite : -1;
@@ -835,12 +837,17 @@ namespace DreamForge.World
         }
 
         /// <summary>RES1 entry <paramref name="entry"/>'s first picture in palette set <paramref name="set"/> (an HD override
-        /// in its place when there is one) and its original size, made once per palette intensity (LevelLoader.PaletteIntensity);
-        /// null when it can't be read.</summary>
+        /// in its place when there is one) and its original size, made once in the palette's intensity (LevelLoader.PaletteIntensity;
+        /// another one frees the pictures made and makes them again); null when it can't be read.</summary>
         (Texture2D, Vector2Int) ItemPicture(int entry, int set)
         {
             int intensity = loader.PaletteIntensity;
-            if (itemPictures.TryGetValue((entry, set, intensity), out var made)) return made;
+            if (intensity != itemIntensity)
+            {
+                ForgetItemPictures();
+                itemIntensity = intensity;
+            }
+            if (itemPictures.TryGetValue((entry, set), out var made)) return made;
             made = (null, Vector2Int.zero);
             try
             {
@@ -872,7 +879,7 @@ namespace DreamForge.World
                 }
             }
             catch (Exception ex) { Debug.LogWarning($"[MOUSE] RES1 entry {entry}: {ex.Message}"); }
-            itemPictures[(entry, set, intensity)] = made;
+            itemPictures[(entry, set)] = made;
             return made;
         }
 
@@ -932,8 +939,15 @@ namespace DreamForge.World
         void OnDestroy()
         {
             if (crosshair != null) Destroy(crosshair);
+            ForgetItemPictures();
+        }
+
+        /// <summary>Frees the held items' pictures made from the game's pictures (HD overrides belong to HdArt) and forgets them all.</summary>
+        void ForgetItemPictures()
+        {
             foreach (var (t, _) in itemPictures.Values)
-                if (t != null && t.name.EndsWith("(held item)")) Destroy(t);   // HD overrides belong to HdArt
+                if (t != null && t.name.EndsWith("(held item)")) Destroy(t);
+            itemPictures.Clear();
         }
     }
 }

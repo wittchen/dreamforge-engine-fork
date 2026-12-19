@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game menu's options screen and the options file (Simulation/Screens/OptionsScreen, Simulation/State/GameOptions;
 // revenloft-re src/game/ui/menu.c options_*). Expected values from revenloft-re's tests/expected/code2/opts1.txt
-// (families save., load., drag., screen.).
+// (families save., load., draw, background, drag., screen.); opts1 names the screen row x and the column y, so its
+// gfx_draw_res(picture, row, column, entry) and text_draw_at(row, column) are written here as picture,row,column.
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Core;
+using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
+using DreamForge.Tests.Items;
 using DreamForge.Tests.World;
 using NUnit.Framework;
 
@@ -57,6 +60,109 @@ namespace DreamForge.Tests.Screens
                 step(waits);
             }
             return true;
+        }
+
+        // The HUD base of the made-up art: the tiles are RES0 entry HudBase + L.Tiles, the controls HudBase + L.Controls.
+        const int HudBase = 2;
+
+        // A state with made-up art: font 1 (6 columns a character), 16 stone tiles and the four controls past the HUD base.
+        static GameState WithArt()
+        {
+            var empty = System.Array.Empty<byte>();
+            var entries = Enumerable.Repeat(empty, HudBase + L.Controls + 1).ToArray();
+            entries[L.Font] = InventoryScreenTests.Sprites(GameFont.Characters, 8, Enumerable.Repeat((byte)6, GameFont.Characters).ToArray());
+            entries[HudBase + L.Tiles] = InventoryScreenTests.Sprites(16, OptionsScreen.TileRows);
+            entries[HudBase + L.Controls] = InventoryScreenTests.Sprites(4, 8);
+            var res0 = InventoryScreenTests.Res(entries);
+            return new GameState { Art = new ScreenArt(name => name == "RES0" ? res0 : throw new System.IO.FileNotFoundException(name)) { HudBase = HudBase } };
+        }
+
+        // The pictures of RES0 entry `entry` drawn on `page` from call `from` on, as picture,row,column.
+        static List<string> Drawn(IndexedCanvas page, int entry, int from = 0) =>
+            page.Ops.Skip(from).Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == entry).Select(o => $"{o.Picture.Frame},{o.Y},{o.X}").ToList();
+
+        /// <summary>
+        /// opts1 background (srand(4711)): the fill tiles go row after row from the game's random numbers, rand() * 4 >> 15
+        /// each, the first row's opening as opts1's head; the whole background draws 1000 fill tiles (25 rows of 40), then
+        /// 76 tiles of the top and bottom edges and 46 of the left and right edges, two random numbers per step, then four
+        /// corners: 1122 random numbers in all, so the game's numbers after it go on from the 1123rd.
+        /// </summary>
+        [Test]
+        public void TheBackgroundTakesItsTilesFromTheGamesRandomNumbersInTheOriginalsOrder()
+        {
+            var g = WithArt();
+            g.Random.Seed(4711);
+            var page = g.Screen.OpenFull();
+            OptionsScreen.DrawBackground(g, L, page);
+            var tiles = Drawn(page, HudBase + L.Tiles);
+            Assert.That(tiles.Take(8), Is.EqualTo(new[] { "3,0,0", "0,0,8", "1,0,16", "0,0,24", "1,0,32", "3,0,40", "3,0,48", "0,0,56" }), "opts1 background head");
+            Assert.That(tiles.Count, Is.EqualTo(1000 + 76 + 46 + 4), "fills, edges, corners");
+            var after = new OriginalRandom(4711);
+            for (int k = 0; k < 1122; k++) after.Next();
+            Assert.That(g.Random.Next(), Is.EqualTo(after.Next()), "1122 random numbers drawn");
+        }
+
+        /// <summary>
+        /// opts1 draw (five sets of options): each line's label at column 15, row 23 + 30 per line, and its control at row
+        /// 15 + 30 per line: the double-click speed's handle at column 0x78 + 10 per value, the distancing's + 1 per value,
+        /// the palette intensity's + 10 per value, a check box (picture 2 off, 3 on) at 0x78.
+        /// </summary>
+        [TestCase(new[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, "0,15,120 2,45,120 2,75,120 2,105,120 2,135,120 0,165,120 2,195,120 2,225,120 0,255,120 2,285,120")]
+        [TestCase(new[] { 9, 1, 1, 1, 1, 128, 1, 1, 14, 1 }, "0,15,210 3,45,120 3,75,120 3,105,120 3,135,120 0,165,248 3,195,120 3,225,120 0,255,260 3,285,120")]
+        [TestCase(new[] { 4, 1, 0, 1, 0, 64, 0, 1, 7, 0 }, "0,15,160 3,45,120 2,75,120 3,105,120 2,135,120 0,165,184 2,195,120 3,225,120 0,255,190 2,285,120")]
+        [TestCase(new[] { 1, 0, 1, 0, 1, 1, 1, 0, 1, 1 }, "0,15,130 2,45,120 3,75,120 2,105,120 3,135,120 0,165,121 3,195,120 2,225,120 0,255,130 3,285,120")]
+        [TestCase(new[] { 5, 1, 1, 0, 0, 100, 0, 0, 3, 1 }, "0,15,170 3,45,120 3,75,120 2,105,120 2,135,120 0,165,220 2,195,120 2,225,120 0,255,150 3,285,120")]
+        public void TheLinesStandWhereTheOriginalDrawsThem(int[] options, string controls)
+        {
+            var g = WithArt();
+            SetOpts(g, options);
+            var page = g.Screen.OpenFull();
+            OptionsScreen.Draw(g, L, page);
+            Assert.That(string.Join(" ", Drawn(page, HudBase + L.Controls)), Is.EqualTo(controls), "opts1 draw: the controls");
+            var glyphs = page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == L.Font).ToList();
+            var labels = Enumerable.Range(0, OptionsScreen.Lines).Select(k => glyphs[L.Labels.Take(k).Sum(t => t.Length)]).Select(o => $"{o.Y},{o.X}");
+            Assert.That(string.Join(" ", labels), Is.EqualTo("23,15 53,15 83,15 113,15 143,15 173,15 203,15 233,15 263,15 293,15"), "opts1 draw: each label's first letter");
+        }
+
+        /// <summary>
+        /// opts1 drag.speed: a step of the slider puts its strip back (row 15, column 0x78, 25 rows of 200 columns) and
+        /// draws the dragged handle (picture 1) at its new column, 0x82 for the value 1. The strip is drawn again from the
+        /// background's tiles: in each of its places the fill tile, then the edge or corner tile the background drew over
+        /// it, as the original's grabbed strip holds both: here the top edge's 25 places and the right edge's two, 102 tiles.
+        /// </summary>
+        [Test]
+        public void ASliderStepDrawsItsStripAgainAndTheDraggedHandle()
+        {
+            var g = WithArt();
+            g.Random.Seed(4711);
+            var page = g.Screen.OpenFull();
+            var tiles = OptionsScreen.DrawBackground(g, L, page);
+            var background = page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == HudBase + L.Tiles).ToList();
+            int from = page.Ops.Count;
+            (g.Input.PointerCol, g.Input.Buttons) = (0x9a, 1);
+            Assert.That(Drive(g, OptionsScreen.DragClickSpeed(g, L, tiles), w => g.Input.Buttons = 0), Is.True);
+            var strip = page.Ops.Skip(from).ToList();
+            Assert.That((strip[0].What, strip[0].X, strip[0].Y, strip[0].W, strip[0].H, strip[0].Colour), Is.EqualTo((IndexedCanvas.Op.Kind.Rect, 120, 15, 200, 25, IndexedCanvas.Clear)), "the strip's place");
+            var drawnAgain = strip.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == HudBase + L.Tiles).ToList();
+            var expected = new List<string>();
+            for (int row = 0; row < 3 * OptionsScreen.TileRows; row += OptionsScreen.TileRows)
+                for (int col = 120; col < ScreenLayers.Width; col += OptionsScreen.TileCols)
+                    expected.AddRange(background.Where(o => o.X == col && o.Y == row).Select(o => $"{o.Picture.Frame},{o.Y},{o.X}"));
+            Assert.That(drawnAgain.Select(o => $"{o.Picture.Frame},{o.Y},{o.X}"), Is.EqualTo(expected), "each place's tiles as the background drew them");
+            Assert.That(drawnAgain.Count, Is.EqualTo(102));
+            Assert.That(drawnAgain.All(o => (o.Clip.X, o.Clip.Y, o.Clip.W, o.Clip.H) == (120, 15, 200, 25)), Is.True, "clipped to the strip");
+            Assert.That(Drawn(page, HudBase + L.Controls, from), Is.EqualTo(new[] { "1,15,130" }), "opts1 drag.speed: gfx_draw_res(1,15,130)");
+            Assert.That(g.Input.DoubleClickSpeed, Is.EqualTo(1));
+        }
+
+        /// <summary>
+        /// fog.c: the fog limit is the original's unsigned char, so a distancing above 0x80 (an options file may hold any
+        /// byte) wraps round: fog range 1 and distancing 255 give 0x80 - 253 = -125, kept as 131.
+        /// </summary>
+        [Test]
+        public void TheFogLimitIsKeptToAByte()
+        {
+            Assert.That((ViewFog.LimitFor(1, 255), ViewFog.LimitFor(130, 48)), Is.EqualTo((131, 128)));
         }
 
         /// <summary>

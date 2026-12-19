@@ -27,40 +27,18 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The option "Palette Intensity" on a palette as COLORS holds it (6-bit components, 256 entries in a row):
-        /// pal_apply_brightness with the level <paramref name="level"/> (g_cfg->brightness, which the options set to
-        /// GameOptions.PaletteIntensity, 0 to 14; clamped to 0 to 63; 0 leaves the palette alone). Each entry's brightest
-        /// component is raised towards 63 by level/63 of the gap (rounded), and every component that isn't 0 is scaled by
-        /// the same factor (rounded), which keeps the hue.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/engine/gfx/palette.c", "pal_apply_brightness")]
-        public static void ApplyBrightness(byte[] six, int level)
-        {
-            if (level > 0x3f) level = 0x3f;
-            if (level < 0) level = 0;
-            if (level == 0) return;
-            for (int entry = 0; entry + 2 < six.Length && entry < Palette.Colours * 3; entry += 3)
-            {
-                int brightest = 0;
-                for (int c = 0; c < 3; c++) if (six[entry + c] > brightest) brightest = six[entry + c];
-                int raised = (level * (0x3f - brightest) + 0x1f) / 0x3f + brightest, half = brightest >> 1;
-                for (int c = 0; c < 3; c++)
-                    if (raised != 0 && six[entry + c] != 0) six[entry + c] = (byte)((six[entry + c] * raised + half) / brightest);
-            }
-        }
-
-        /// <summary>
         /// <paramref name="palette"/> (8 bits per component, made from COLORS' 6-bit values by ColorsFile.Scale6To8) with
-        /// the palette's intensity <paramref name="level"/> (<see cref="ApplyBrightness"/>) on its 6-bit values, made 8
-        /// bits again; the same palette when the level leaves it alone. Every palette load of the original applies it
-        /// (pal_load), so every palette the game is shown in goes through here.
+        /// the palette's intensity <paramref name="level"/> (GameOptions.PaletteIntensity) on its 6-bit values
+        /// (ColorsFile.ApplyBrightness, pal_apply_brightness), made 8 bits again; the same palette when the level leaves it
+        /// alone. Every palette load of the original applies it (pal_load), so every palette the game is shown in goes
+        /// through here; the HD pictures are not brightened.
         /// </summary>
         public static Palette Brightened(Palette palette, int level)
         {
             if (palette == null || level <= 0) return palette;
             var rgb = new byte[palette.Rgb.Length];
             for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)((palette.Rgb[i] * 63 + 254) / 255);   // the 6-bit value again (see Dimmed)
-            ApplyBrightness(rgb, level);
+            ColorsFile.ApplyBrightness(rgb, level);
             for (int i = 0; i < rgb.Length; i++) rgb[i] = ColorsFile.Scale6To8(rgb[i]);
             return new Palette(rgb);
         }

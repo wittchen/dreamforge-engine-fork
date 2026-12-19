@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The option "Palette Intensity" (Runtime/World/ScreenPalettes.cs: ApplyBrightness, Brightened, ForFull), against
+// The option "Palette Intensity" (Formats/ColorsFile.cs: ApplyBrightness; Runtime/World/ScreenPalettes.cs: Brightened, ForFull), against
 // revenloft-re src/engine/gfx/palette.c pal_apply_brightness, values worked out by hand from its formula: the brightest
 // component b becomes (level * (63 - b) + 31) / 63 + b, every component c that isn't 0 becomes (c * that + b / 2) / b.
 using System;
@@ -36,11 +36,11 @@ namespace DreamForge.Tests.World
         public void ColoursAreRaisedAsTheOriginalRaisesThem()
         {
             var six = Six(20, 10, 0, 40, 40, 40, 63, 0, 0, 0, 0, 0);
-            ScreenPalettes.ApplyBrightness(six, 14);
+            ColorsFile.ApplyBrightness(six, 14);
             Assert.That(six[..12], Is.EqualTo(new byte[] { 30, 15, 0, 45, 45, 45, 63, 0, 0, 0, 0, 0 }));
 
             six = Six(1, 2, 3);
-            ScreenPalettes.ApplyBrightness(six, 7);
+            ColorsFile.ApplyBrightness(six, 7);
             Assert.That(six[..3], Is.EqualTo(new byte[] { 3, 7, 10 }));
         }
 
@@ -49,13 +49,13 @@ namespace DreamForge.Tests.World
         public void LevelZeroLeavesItAndTheLevelIsClamped()
         {
             var six = Six(20, 10, 0);
-            ScreenPalettes.ApplyBrightness(six, 0);
+            ColorsFile.ApplyBrightness(six, 0);
             Assert.That(six[..3], Is.EqualTo(new byte[] { 20, 10, 0 }));
-            ScreenPalettes.ApplyBrightness(six, -5);
+            ColorsFile.ApplyBrightness(six, -5);
             Assert.That(six[..3], Is.EqualTo(new byte[] { 20, 10, 0 }), "below 0 counts as 0");
 
             six = Six(0, 0, 1);
-            ScreenPalettes.ApplyBrightness(six, 100);
+            ColorsFile.ApplyBrightness(six, 100);
             Assert.That(six[..3], Is.EqualTo(new byte[] { 0, 0, 63 }));
         }
 

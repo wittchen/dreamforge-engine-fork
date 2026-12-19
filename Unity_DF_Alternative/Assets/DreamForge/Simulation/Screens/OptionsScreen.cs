@@ -36,6 +36,8 @@ namespace DreamForge.Simulation
         public int[] MaxRightCols = Array.Empty<int>();
         /// <summary>The low and high words (g_min, g_max), the ten labels (g_option_labels), the font, the message when the options cannot be written (g_options_save_failed).</summary>
         public string Min = "", Max = "", SaveFailed = "";
+        /// <summary>The options file's name (g_game_opt_name); the starter keeps it in the user's folder.</summary>
+        public string FileName = "";
         public string[] Labels = Array.Empty<string>();
         public int Font;
     }
@@ -45,10 +47,11 @@ namespace DreamForge.Simulation
     {
         /// <summary>
         /// The depth-shading limit for fog range <paramref name="fogRange"/> and distancing <paramref name="distancing"/>
-        /// (0 .. 0x80): 0x80 - ((0x80 - fogRange) x distancing + 0x40) / 128, the division truncating toward zero as in C.
+        /// (0 .. 0x80): 0x80 - ((0x80 - fogRange) x distancing + 0x40) / 128, the division truncating toward zero as in C,
+        /// kept to a byte as the original's g_view_fog_limit (a distancing above 0x80 from the options file wraps round).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/fog.c", "view_fog_limit_for")]
-        public static int LimitFor(int fogRange, int distancing) => 0x80 - ((0x80 - fogRange) * distancing + 0x40) / 0x80;
+        public static int LimitFor(int fogRange, int distancing) => (0x80 - ((0x80 - fogRange) * distancing + 0x40) / 0x80) & 0xff;
     }
 
     public static class OptionsScreen
@@ -126,33 +129,35 @@ namespace DreamForge.Simulation
         /// The background on <paramref name="page"/>: stone tiles over the whole screen, each a fill picture drawn from the
         /// game's random numbers, then the top and bottom edges, the left and right edges (each from the random numbers)
         /// and the four corners; the sliders' frames and their low and high words; then the lines (<see cref="Draw"/>).
-        /// The random numbers go as the original's (a fill tile each, then two edge tiles per step). Returns the tile drawn
-        /// last in each place (row after row), from which a slider's strip is drawn again.
+        /// The random numbers go as the original's (a fill tile each, then two edge tiles per step). Returns the tiles drawn
+        /// in each place (row after row): first the fill tiles, then the edge or corner tile drawn over them (-1 where
+        /// none), from which a slider's strip is drawn again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_draw_background")]
-        [NotOriginal(NotOriginalKind.Addition, "the strips behind the sliders are not grabbed (gfx_grab_sprite): the tiles drawn last are kept to draw a strip again; the page is not flipped")]
+        [NotOriginal(NotOriginalKind.Addition, "the strips behind the sliders are not grabbed (gfx_grab_sprite): the tiles drawn in each place are kept to draw a strip again; the page is not flipped")]
         public static int[] DrawBackground(GameState g, OptionsLayout l, IndexedCanvas page)
         {
             var art = g.Art;
             var random = g.Random;
-            var tiles = new int[GridRows * GridCols];
+            var tiles = new int[2 * GridRows * GridCols];
+            for (int k = GridRows * GridCols; k < tiles.Length; k++) tiles[k] = -1;
             const int bottom = ScreenLayers.Height - TileRows, right = ScreenLayers.Width - TileCols;
             for (int row = 0; row < ScreenLayers.Height; row += TileRows)
                 for (int col = 0; col < ScreenLayers.Width; col += TileCols) Tile(page, art, l, tiles, Four(random), row, col);
             for (int col = TileCols; col < right; col += TileCols)
             {
-                Tile(page, art, l, tiles, Two(random) + 9, 0, col);
-                Tile(page, art, l, tiles, Two(random) + 5, bottom, col);
+                Tile(page, art, l, tiles, Two(random) + 9, 0, col, true);
+                Tile(page, art, l, tiles, Two(random) + 5, bottom, col, true);
             }
             for (int row = TileRows; row < bottom; row += TileRows)
             {
-                Tile(page, art, l, tiles, Two(random) + 0xc, row, 0);
-                Tile(page, art, l, tiles, Two(random) + 0xe, row, right);
+                Tile(page, art, l, tiles, Two(random) + 0xc, row, 0, true);
+                Tile(page, art, l, tiles, Two(random) + 0xe, row, right, true);
             }
-            Tile(page, art, l, tiles, 8, 0, 0);
-            Tile(page, art, l, tiles, 0xb, 0, right);
-            Tile(page, art, l, tiles, 4, bottom, 0);
-            Tile(page, art, l, tiles, 7, bottom, right);
+            Tile(page, art, l, tiles, 8, 0, 0, true);
+            Tile(page, art, l, tiles, 0xb, 0, right, true);
+            Tile(page, art, l, tiles, 4, bottom, 0, true);
+            Tile(page, art, l, tiles, 7, bottom, right, true);
             for (int k = 0; k < SliderLines.Length; k++) SliderFrame(g, l, page, k);
             Draw(g, l, page);
             return tiles;
@@ -268,7 +273,8 @@ namespace DreamForge.Simulation
         }
 
         // The strip behind line `line`'s slider drawn again as the background left it (gfx_image_blit of the grabbed strip):
-        // the tiles kept by DrawBackground clipped to the strip, then the slider's frame and words.
+        // the tiles kept by DrawBackground clipped to the strip (in each place the fill tile, then the edge or corner tile
+        // over it), then the slider's frame and words.
         static void Strip(GameState g, OptionsLayout l, IndexedCanvas page, int[] tiles, int line)
         {
             int row = l.FirstRow + line * l.RowStep, col = l.ControlCol;
@@ -280,7 +286,11 @@ namespace DreamForge.Simulation
                 int lastRow = Math.Min(GridRows - 1, (row + l.StripRows - 1) / TileRows), lastCol = Math.Min(GridCols - 1, (col + l.StripCols - 1) / TileCols);
                 for (int r = Math.Max(0, row / TileRows); r <= lastRow; r++)
                     for (int c = Math.Max(0, col / TileCols); c <= lastCol; c++)
-                        page.Draw(art.Sprite(0, art.HudBase + l.Tiles, tiles[r * GridCols + c]), c * TileCols, r * TileRows, clip: clip);
+                        for (int layer = 0; layer < 2; layer++)
+                        {
+                            int sprite = tiles[layer * GridRows * GridCols + r * GridCols + c];
+                            if (sprite >= 0) page.Draw(art.Sprite(0, art.HudBase + l.Tiles, sprite), c * TileCols, r * TileRows, clip: clip);
+                        }
             }
             int slider = Array.IndexOf(SliderLines, line);
             if (slider >= 0) SliderFrame(g, l, page, slider);
@@ -311,10 +321,10 @@ namespace DreamForge.Simulation
 
         static int Four(OriginalRandom random) => (int)((uint)random.Next() * 4 >> 15);
 
-        // gfx_draw_res(sprite, row, col, HUD base + Tiles, 0), the tile kept for its place.
-        static void Tile(IndexedCanvas page, ScreenArt art, OptionsLayout l, int[] tiles, int sprite, int row, int col)
+        // gfx_draw_res(sprite, row, col, HUD base + Tiles, 0), the tile kept for its place: a fill tile, or an edge or corner tile over it.
+        static void Tile(IndexedCanvas page, ScreenArt art, OptionsLayout l, int[] tiles, int sprite, int row, int col, bool edge = false)
         {
-            tiles[row / TileRows * GridCols + col / TileCols] = sprite;
+            tiles[(edge ? GridRows * GridCols : 0) + row / TileRows * GridCols + col / TileCols] = sprite;
             if (art == null || art.HudBase < 0) return;
             page.Draw(art.Sprite(0, art.HudBase + l.Tiles, sprite), col, row);
         }
