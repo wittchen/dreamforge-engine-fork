@@ -33,7 +33,7 @@ namespace DreamForge.Tests.SaveSlots
             return default;
         }
 
-        /// <summary>svgame1.txt edit.0 to edit.8 and edit_wide.0: returned, text, keys used, edit buffer.</summary>
+        /// <summary>svgame1.txt edit.0 to edit.8 and edit_wide.0: returned, text, keys used, edit buffer; and a cursor and a function key, which append their code's low byte (revenloft-re link/modular/layoutaudit-ow2.txt:40, save.c:316-318).</summary>
         [TestCase("ELD", new[] { 'a', 'b', 'c', 0xd }, 0, 1, "abc", 4, "abc", TestName = "edit.0")]
         [TestCase("ELD", new[] { 'x', 8, 8, 8, 'q', 'r', 0xd }, 0, 1, "qr", 7, "qr", TestName = "edit.1")]
         [TestCase("ELD", new[] { 0x1b }, 0, 0, "ELD", 1, "ELD", TestName = "edit.2")]
@@ -43,6 +43,7 @@ namespace DreamForge.Tests.SaveSlots
         [TestCase("KEEP", new[] { 0xd }, 0, 1, "KEEP", 1, "KEEP", TestName = "edit.6")]
         [TestCase("ABC", new[] { 8, 'k', 0x1b }, 0, 0, "ABC", 3, "ABk", TestName = "edit.8")]
         [TestCase("", new[] { 'a', 'b', 'c', 'd', 0xd }, 70, 1, "abc", 5, "abc", TestName = "edit_wide.0")]
+        [TestCase("ELD", new[] { 0x148, 0x13b, 0xd }, 0, 1, "H;", 3, "H;", TestName = "high codes by their low byte")]
         public void TheNameEditorAsTheOriginal(string text, int[] keys, int widthPerChar, int returned, string result, int used, string buffer)
         {
             Assert.That(Edit(text, keys, widthPerChar), Is.EqualTo((returned, result, used, buffer)));
@@ -83,6 +84,36 @@ namespace DreamForge.Tests.SaveSlots
             Assert.That(g.Random.Next(), Is.EqualTo(expected.Next()), "1122 draws");
             Assert.That(list.Names, Is.EqualTo(new[] { "QUICKSAVE" }.Concat(Enumerable.Repeat("EMPTY", 10))));
             Assert.That(g.Screen.FullOpen, Is.True);
+        }
+
+        /// <summary>
+        /// The tiles each position draws, against save_draw_slot_screen's loops (save.c:247-261): the fill row by row,
+        /// the top and bottom edge, the sides, the corners, each picture from the game's random numbers (real pictures).
+        /// </summary>
+        [Test]
+        public void TheScreensTilesAsTheOriginals()
+        {
+            var g = TestWorld.QuickStart();
+            g.Random.Seed(7);
+            SaveScreens.DrawSlotScreen(g, L, new MemorySaveStore(), L.SaveButtons);
+            var drawn = g.Screen.Full.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == g.Art.HudBase + L.Tiles)
+                                         .Select(o => (o.Picture.Frame, o.Y, o.X)).ToList();
+            var rng = new OriginalRandom(7);
+            var expected = new List<(int, int, int)>();
+            for (int row = 0; row < 400; row += 16)
+                for (int col = 0; col < 320; col += 8) expected.Add(((int)((uint)rng.Next() * 4 >> 15), row, col));
+            for (int col = 8; col < 0x138; col += 8)
+            {
+                expected.Add(((int)((uint)rng.Next() * 2 >> 15) + 9, 0, col));
+                expected.Add(((int)((uint)rng.Next() * 2 >> 15) + 5, 0x180, col));
+            }
+            for (int row = 0x10; row < 0x180; row += 0x10)
+            {
+                expected.Add(((int)((uint)rng.Next() * 2 >> 15) + 0xc, row, 0));
+                expected.Add(((int)((uint)rng.Next() * 2 >> 15) + 0xe, row, 0x138));
+            }
+            expected.AddRange(new[] { (8, 0, 0), (0xb, 0, 0x138), (4, 0x180, 0), (7, 0x180, 0x138) });
+            Assert.That(drawn, Is.EqualTo(expected));
         }
 
         // Runs `sequence` on the state; `step` gives the input at each wait (its number from 1).

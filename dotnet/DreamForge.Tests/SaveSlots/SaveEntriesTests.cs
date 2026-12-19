@@ -100,6 +100,26 @@ namespace DreamForge.Tests.SaveSlots
             Assert.That((seen, g.SaveStore.Exists(2), g.MenuOpen, g.Screen.FullOpen), Is.EqualTo((true, false, false, false)));
         }
 
+        /// <summary>
+        /// Without slots the load and save entries only wait for the buttons to be let go: the menu does not run the entry
+        /// again and again without a wait (which hung the simulation inside one advance), and ends when the pointer leaves.
+        /// </summary>
+        [TestCase(GameMenu.Load)]
+        [TestCase(GameMenu.Save)]
+        public void WithoutSlotsTheEntriesWait(int entry)
+        {
+            var g = World(entry);
+            g.SaveStore = null;
+            var run = System.Threading.Tasks.Task.Run(() => Run(g, GameMenu.Run(g), (w, r) =>
+            {
+                if (w == 1) g.Input.Buttons = 1;
+                else if (w > 5) { g.Input.Buttons = 0; g.Input.PointerRow = 100; }
+                return null;
+            }));
+            Assert.That(run.Wait(10000), Is.True, "the menu ended instead of spinning");
+            Assert.That(g.MenuOpen, Is.False);
+        }
+
         /// <summary>Shift+R with no quick save says so in the message line and leaves the game as it was.</summary>
         [Test]
         public void QuickLoadWithoutAQuickSave()
@@ -170,20 +190,23 @@ namespace DreamForge.Tests.SaveSlots
         // The key the quick save reads: code 0x53, S in the original's table (the presentation puts the engine's Q there).
         const int ScanQuickSave = 0x1f, ScanR = 0x13;
 
+        // The main loop with `scans` pressed, then let go.
+        static void PressInTheMainLoop(GameState g, params int[] scans)
+        {
+            g.PendingStoryEvent = 0;                                         // the arrival's remark (9999) would wait for a click first
+            var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
+            var r = runner.Advance(0, null);
+            r = runner.Advance(r.WaitTicks, scans.Select(InputEvent.KeyDown).ToList());
+            for (int k = 0; k < 4; k++) r = runner.Advance(r.WaitTicks, scans.Select(s => InputEvent.KeyUp(s | 0x80)).ToList());
+        }
+
         /// <summary>Q saves into SAVE00 under QUICKSAVE, Shift+R loads it back; a slot that cannot be written says "Could not quick save".</summary>
         [Test, Category(NeedsArea1)]
         public void QuickSaveAndQuickLoad()
         {
             var g = QuickStart();
             int x = g.PartyX;
-            void Press(params int[] scans)
-            {
-                g.PendingStoryEvent = 0;                                     // the arrival's remark (9999) would wait for a click first
-                var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
-                var r = runner.Advance(0, null);
-                r = runner.Advance(r.WaitTicks, scans.Select(InputEvent.KeyDown).ToList());
-                for (int k = 0; k < 4; k++) r = runner.Advance(r.WaitTicks, scans.Select(s => InputEvent.KeyUp(s | 0x80)).ToList());
-            }
+            void Press(params int[] scans) => PressInTheMainLoop(g, scans);
             Press(ScanQuickSave);
             Assert.That(SaveGames.SlotName(g.SaveStore, SaveGames.QuickSlot), Is.EqualTo(L.QuickName));
             g.PartyX += 0x10000;
@@ -202,7 +225,8 @@ namespace DreamForge.Tests.SaveSlots
         public void ALevelLeftAfterAQuickSaveKeepsItsChange()
         {
             var g = QuickStart();
-            Assert.That(SaveGames.Save(g, g.SaveStore, SaveGames.QuickSlot, L.QuickName), Is.True);
+            PressInTheMainLoop(g, ScanQuickSave);
+            Assert.That(g.SaveStore.Exists(SaveGames.QuickSlot), Is.True, "quick saved through the key");
             int level = g.Level;
             var figure = g.Here.Monsters.First();
             int hp = figure.Hp;

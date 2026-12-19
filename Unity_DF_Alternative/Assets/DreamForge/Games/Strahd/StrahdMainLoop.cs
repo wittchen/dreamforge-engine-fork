@@ -397,7 +397,8 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_quick_load")]
         [OriginalBug("B038", "a failure left the slot folder template cut at SAVE00, so the slot lists read every slot as empty until a later success", "each slot's folder is named anew (SaveGames.SlotFolder)", "src/game/save/save.c:358-372")]
-        [NotOriginal(NotOriginalKind.Addition, "a slot that holds files but no readable save also says Could not quick restore, the game as it was (DF-E60); the original emptied the work folder and said nothing")]
+        [OriginalBug("DF-E60", "the work folder was emptied and SAVE00 copied in before it was known that it held a readable save, and a failed read said nothing (the fork's find)",
+                     "the slot is read whole first; when it holds no readable save the game stays as it was and the message line says Could not quick restore", "src/game/save/save.c:367-375")]
         static IEnumerable<Request> QuickLoad(GameState g)
         {
             var l = g.SaveScreen;

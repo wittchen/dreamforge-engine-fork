@@ -54,5 +54,26 @@ namespace DreamForge.Tests.SaveSlots
             Assert.That(store.ReplaceSlot(2, Files(("SAVE.DAT", 4))), Is.True);
             Assert.That(store.ReadSlot(2).Keys, Is.EqualTo(new[] { "SAVE.DAT" }), "a replaced slot holds only the new files");
         }
+
+        /// <summary>A saves' folder in the game's folder, the one only read, is refused: nothing may write there.</summary>
+        [Test]
+        public void TheSavesMayNotLieInTheGamesFolder()
+        {
+            Assert.Throws<ArgumentException>(() => new FolderSaveStore(game, game));
+            Assert.Throws<ArgumentException>(() => new FolderSaveStore(Path.Combine(game, "saves"), game + Path.DirectorySeparatorChar));
+            Assert.DoesNotThrow(() => new FolderSaveStore(root, game));
+        }
+
+        /// <summary>A save cut off between its two moves left only SAVE02.old: the slot still reads its save, and the next save leaves nothing beside it.</summary>
+        [Test]
+        public void ASaveCutOffBetweenItsMovesKeepsTheSlot()
+        {
+            Directory.CreateDirectory(Path.Combine(root, "SAVE02.old"));
+            File.WriteAllBytes(Path.Combine(root, "SAVE02.old", "SAVE.DAT"), new byte[] { 5 });
+            var store = new FolderSaveStore(root, game);
+            Assert.That((store.Exists(2), store.ReadFile(2, "SAVE.DAT")), Is.EqualTo((true, new byte[] { 5 })), "the slot as before the cut");
+            Assert.That(store.ReplaceSlot(2, Files(("SAVE.DAT", 6))), Is.True);
+            Assert.That(Directory.GetDirectories(root).Select(Path.GetFileName), Is.EqualTo(new[] { "SAVE02" }), "nothing left beside it");
+        }
     }
 }

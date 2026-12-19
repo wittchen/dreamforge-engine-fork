@@ -19,7 +19,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "ui_msg_panel")]
         [OriginalBug("DF-E61", "the panel was shown and left at once, the menu or the main loop drawing over it, so a failure to save or load was hardly seen (the fork's find)",
                      "the panel stands until a click, as the pages do", "src/game/ui/menu.c:375-382")]
-        [NotOriginal(NotOriginalKind.Addition, "drawn on the whole-screen layer when it is open, else on a page over the play screen that closes after the click; the original copied the page on show to the back page and drew there")]
+        [NotOriginal(NotOriginalKind.Addition, "the buttons are polled once a tick; drawn on the whole-screen layer when it is open, else on a page over the play screen that closes after the click; the original copied the page on show to the back page and drew there")]
         public static IEnumerable<Request> Show(GameState g, string text)
         {
             var art = g.Art;

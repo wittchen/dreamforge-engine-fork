@@ -67,8 +67,7 @@ namespace DreamForge.Simulation
 
         /// <summary>One key: <see cref="Going"/>, <see cref="Entered"/> or <see cref="Escaped"/>.</summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_edit_slot_name")]
-        [OriginalBugKept("B037", "Stufe Spielstände: kept as the original - the first key clears the old name also when it appends nothing (typing replaces the suggested name)", "src/game/save/save.c:314-315")]
-        [NotOriginal(NotOriginalKind.Inferred, "the character classes are the C library's for ASCII; a code above 0xFF (function and cursor keys) is none of them, where the original's table lookup read past its end")]
+        [OriginalBugKept("B037", "plan of the stage saves, 19.12.2026 (group 2, after provenance): kept as the original - the first key clears the old name also when it appends nothing (typing replaces the suggested name)", "src/game/save/save.c:314-315")]
         public int Key(int key)
         {
             Redraw = false;
@@ -85,17 +84,18 @@ namespace DreamForge.Simulation
             else if (Text.Length < maxChars && width(Text) < maxWidth)
             {
                 if (firstKey) Text = "";
-                if (Takes(key))
+                int c = key & 0xff;                     // a code above 0xFF (cursor and function keys) counts by its low byte, as the original's
+                if (Takes(c))                           // table lookup and its char buffer take it
                 {
                     Redraw = true;
-                    Text += (char)key;
+                    Text += (char)c;
                 }
             }
             firstKey = false;
             return Going;
         }
 
-        // isalnum, isspace, ispunct of the C locale.
+        // isalnum, isspace, ispunct of the C locale (0 to 255).
         static bool Takes(int c) =>
             c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
             || c == ' ' || c >= 9 && c <= 13
@@ -171,6 +171,7 @@ namespace DreamForge.Simulation
         /// below the last button.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_screen_save")]
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_screen_load")]
         public static int SlotAt(SaveScreenLayout l, int row, int col)
         {
             int rowEnd = l.FirstRow + (SaveGames.LastSlot - 1) * l.SlotRows + l.ButtonRows;
@@ -275,6 +276,9 @@ namespace DreamForge.Simulation
 
         // The click of both screens: the buttons let go, then pressed; the right button gives -1, a press on a slot's
         // button shows it pressed and gives the slot, a press elsewhere is waited past.
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_screen_save")]
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_screen_load")]
+        [NotOriginal(NotOriginalKind.Addition, "the original polls the buttons without pause; each pass waits a tick")]
         static IEnumerable<Request> PickSlot(GameState g, SaveScreenLayout l, int buttons, Out<int> slot)
         {
             for (;;)

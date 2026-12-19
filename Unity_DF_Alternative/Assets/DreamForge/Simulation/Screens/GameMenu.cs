@@ -153,41 +153,35 @@ namespace DreamForge.Simulation
             yield return Request.Call(Placard.Show(g, Automap < l.Entries.Length ? l.Entries[Automap] : ""));
         }
 
-        // The load entry: the load screen; a failure said over it on the message panel; then the view drawn again.
+        // The load entry: the load screen (SlotScreenEntry).
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
-        [NotOriginal(NotOriginalKind.Addition, "the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry does nothing")]
-        [OriginalBug("DF-E70", "a right click that left the screen with the button still held on the strip's rows ran the entry under the pointer at once after the view was drawn again (the fork's find, from the code)",
-                     "the buttons are let go first, as after the rest", "src/game/ui/menu.c:491-497")]
-        static IEnumerable<Request> LoadEntry(GameState g)
-        {
-            var layout = g.SaveScreen;
-            if (layout == null || g.SaveStore == null) yield break;
-            g.Screen.ClosePage();
-            var result = new Out<int>();
-            yield return Request.Call(SaveScreens.Load(g, layout, g.SaveStore, result));
-            if (result.Value == SaveScreens.Failed) yield return Request.Call(MessagePanel.Show(g, layout.RestoreFailed));
-            g.Screen.CloseFull();
-            yield return Request.Call(ViewRedraw.Redraw(g));
-            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-        }
+        static IEnumerable<Request> LoadEntry(GameState g) =>
+            SlotScreenEntry(g, (layout, result) => SaveScreens.Load(g, layout, g.SaveStore, result), layout => layout.RestoreFailed);
 
-        // The save entry: the save screen (the level needs no storing first: every visited level lives in GameState.Levels);
-        // a failure said over it on the message panel; then the view drawn again.
+        // The save entry: the save screen (SlotScreenEntry); the level needs no storing first: every visited level lives in GameState.Levels.
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
-        [NotOriginal(NotOriginalKind.Addition, "the level is not written to the work folder first (level_save_work) and its saving not inhibited: the levels live in GameState.Levels and are written with the save; " +
-                                               "the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry does nothing")]
-        [OriginalBug("DF-E70", "a right click that left the screen with the button still held on the strip's rows ran the entry under the pointer at once after the view was drawn again (the fork's find, from the code)",
-                     "the buttons are let go first, as after the rest", "src/game/ui/menu.c:499-509")]
-        static IEnumerable<Request> SaveEntry(GameState g, GameMenuLayout l)
+        [NotOriginal(NotOriginalKind.Addition, "the level is not written to the work folder first (level_save_work) and its saving not inhibited: the levels live in GameState.Levels and are written with the save")]
+        static IEnumerable<Request> SaveEntry(GameState g, GameMenuLayout l) =>
+            SlotScreenEntry(g, (layout, result) => SaveScreens.Save(g, layout, g.SaveStore, result), layout => layout.SaveFailed);
+
+        // The load and save entries: the screen, a failure said over it on the message panel, the view drawn again; then
+        // the buttons let go.
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
+        [NotOriginal(NotOriginalKind.Addition, "the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry only waits for the buttons to be let go")]
+        [OriginalBug("DF-E70", "a button still held when the screen ended (a right click, or the click that loaded a slot whose button lies in the strip's rows) ran the entry under the pointer at once after the view was drawn again (the fork's find, from the code)",
+                     "the buttons are let go first, as after the rest", "src/game/ui/menu.c:491-509")]
+        static IEnumerable<Request> SlotScreenEntry(GameState g, Func<SaveScreenLayout, Out<int>, IEnumerable<Request>> screen, Func<SaveScreenLayout, string> failed)
         {
             var layout = g.SaveScreen;
-            if (layout == null || g.SaveStore == null) yield break;
-            g.Screen.ClosePage();
-            var result = new Out<int>();
-            yield return Request.Call(SaveScreens.Save(g, layout, g.SaveStore, result));
-            if (result.Value == SaveScreens.Failed) yield return Request.Call(MessagePanel.Show(g, layout.SaveFailed));
-            g.Screen.CloseFull();
-            yield return Request.Call(ViewRedraw.Redraw(g));
+            if (layout != null && g.SaveStore != null)
+            {
+                g.Screen.ClosePage();
+                var result = new Out<int>();
+                yield return Request.Call(screen(layout, result));
+                if (result.Value == SaveScreens.Failed) yield return Request.Call(MessagePanel.Show(g, failed(layout)));
+                g.Screen.CloseFull();
+                yield return Request.Call(ViewRedraw.Redraw(g));
+            }
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
         }
 
