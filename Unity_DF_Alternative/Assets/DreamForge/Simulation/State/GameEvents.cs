@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the simulation tells the presentation besides the scene (docs/architecture.md, "Simulation and
-// Presentation"): sounds, music, scenes and conversations played, the menu to open, clicks on screen parts the
-// presentation handles. In order; the presentation takes them after each Advance.
+// Presentation"): sounds, music, scenes and conversations played. In order; the presentation takes them after each Advance.
 using System.Collections.Generic;
 
 namespace DreamForge.Simulation
@@ -18,10 +17,6 @@ namespace DreamForge.Simulation
         Scene,
         /// <summary>Conversation <see cref="GameEvent.Value"/> was started.</summary>
         Conversation,
-        /// <summary>Open the game menu (the pointer reached the top row).</summary>
-        OpenMenu,
-        /// <summary>A click went to screen part <see cref="GameEvent.Value"/> (the original's click cases 1 to 18), member <see cref="GameEvent.Member"/>.</summary>
-        Click,
         /// <summary>The party took a floor item of type <see cref="GameEvent.Value"/> into its items.</summary>
         ItemTaken,
         /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>
@@ -39,6 +34,11 @@ namespace DreamForge.Simulation
         /// simulation stands from here on; the presentation starts the game again from its start save.
         /// </summary>
         Defeat,
+        /// <summary>
+        /// The game's ending is over: its film was shown (the game_exit after it). The simulation stands from here on; the
+        /// presentation starts the game again from its start save, as after the <see cref="Defeat"/>.
+        /// </summary>
+        GameEnd,
     }
 
     public readonly struct GameEvent

@@ -1,7 +1,12 @@
 {
     "name": "DreamForge.Build",
     "rootNamespace": "DreamForge.Build",
-    "references": [],
+    "references": [
+        "DreamForge.Core",
+        "DreamForge.Formats",
+        "DreamForge.Simulation",
+        "DreamForge.Games"
+    ],
     "includePlatforms": [
         "Editor"
     ],

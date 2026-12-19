@@ -98,7 +98,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// A click with bits <paramref name="fl"/> at (<paramref name="x"/>, <paramref name="y"/>) on the portrait of member
-        /// <paramref name="member"/>. A <see cref="DoubleClick"/> with an item held puts it away: an arrow into the first
+        /// <paramref name="member"/>. With the spell panel of the member's pair open the click goes to the panel
+        /// (<see cref="SpellPanels.Click"/>). A <see cref="DoubleClick"/> with an item held puts it away: an arrow into the first
         /// free slot of the container in the member's key slot (the quiver), a bullet into the first free slot of a sling
         /// pouch in either hand, anything else (and what did not fit) into the first free pack slot, or "not enough space"
         /// is posted. A plain click on a member who is not gone opens the inventory screen.
@@ -110,11 +111,15 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E6", "found in the fork's port, not in revenloft-re's list: the double click checked no MEMBER_GONE, so an item put away on the portrait of an empty or gone party place went into that record " +
                               "and was lost to the party",
                      "a double click on a gone member's portrait does nothing: the item stays on the cursor", "src/game/world/interact.c:385-440")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell panels (spellpanel_click with a panel open over the member) come with the spells: no panel is open here")]
         public static IEnumerable<Request> ClickMember(GameState g, int member, int x, int y, int fl)
         {
             var who = g.Party[member];
             if (who == null) yield break;
+            if (SpellPanels.OpenOver(g, member))
+            {
+                yield return Request.Call(SpellPanels.Click(g, member / 2, x, y));
+                yield break;
+            }
             if ((fl & DoubleClick) != 0)
             {
                 int held = g.HeldItem;

@@ -224,14 +224,17 @@ namespace DreamForge.Simulation
 
         static bool HasChargeSlot(GameState g, int sub) => sub >= 0 && sub < g.ItemCharges.Length;
 
-        /// <summary>Member <paramref name="member"/> uses the detect enemies charge: the effect for 0x708 game ticks, one more detecting member.</summary>
+        /// <summary>Member <paramref name="member"/> uses the detect enemies charge: the effect for 0x708 game ticks, one more detecting member unless the member detected already.</summary>
         [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "member_detect_enemies")]
+        [OriginalBug("DF-E55", "found by the review of the fork's code, not in revenloft-re's list: each use raised the party's counter and the effect's end lowered it once, " +
+                               "so a second use before the end left the counter raised for good (the map then shows the figures for good)",
+                     "the counter rises only when the member's effect was not on yet (Thomas, 18.12.2026: fix)", "src/game/items/itemrule.c:41-46")]
         public static void DetectEnemies(GameState g, int member)
         {
             var c = g.Party[member];
+            if ((c.Effects & EffectDetectEnemy) == 0) g.DetectEnemies++;      // DF-E55: the original counted every use
             c.Effects |= EffectDetectEnemy;
             c.EffectTimer[DetectEnemyTimer] = g.Clock.GameClock + DetectEnemyTicks;
-            g.DetectEnemies++;
         }
 
         /// <summary>Whether the ointment is used on member <paramref name="member"/> (it then cures): when hurt, diseased or poisoned.</summary>

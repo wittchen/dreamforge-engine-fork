@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The members' ailments and timed effects as time passes (revenloft-re src/game/party/party.c, src/game/spells/cast.c):
 // poison and disease every half hour, the effects of spells and of spells in hand that run out, drained strength coming
-// back, and Dispel Magic, which a member's death runs. The spells that start the effects come with the spells.
+// back, and Dispel Magic, which a member's death runs. The spells start the effects (Simulation/Spells).
 using System.Collections.Generic;
 using DreamForge.Core;
 
@@ -100,7 +100,7 @@ namespace DreamForge.Simulation
         /// Timed effect <paramref name="effect"/> (its bit number) of member <paramref name="member"/> ends: its bit is
         /// cleared, the game's line of an ended effect (<see cref="CombatTables.EffectWearsOff"/>, with the member's
         /// name and the effect's) is posted, its timer cleared, and what it did is
-        /// undone: the light boost set again (effects 1, 10), the second absorption pool emptied (11), the strength and
+        /// undone: the light boost set again (effects 1, 10), the Stoneskin counter one lower (6), the second absorption pool emptied (11), the strength and
         /// dexterity boosts taken back (12, 13), the party's counters of see illusions, detect undead, detect magic and
         /// detect enemies lowered (17, 18, 20, 25), the party-wide bit cleared on all four (21), giant strength taken
         /// back (23). Strength never goes below <see cref="CombatRules.MinStrength"/> when a boost is taken back.
@@ -112,7 +112,7 @@ namespace DreamForge.Simulation
                                "left running (Invisibility broken by any member's attack: party_break_invisibility clears the bit on all four and the timers run on) came back for good when the timer ran out",
                      "the bit is cleared: an effect ended early stays ended when its timer runs out (Thomas, 17.12.2026: fix)",
                      "src/game/spells/cast.c:63, :151")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the Stoneskin counter at +0x1f2 lowered by effect 6 comes with the spells (the member record has no field for it yet); the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void EffectExpire(GameState g, int member, int effect)
         {
             var c = g.Party[member];
@@ -128,7 +128,8 @@ namespace DreamForge.Simulation
                     SkyClock.SetBoost(g, g.LightBoost);                  // shade_set_boost(g_light_boost)
                     break;
                 case EffectStoneskin:
-                    break;                                               // g->party[member].unk_1f2--: comes with the spells
+                    c.StoneskinCount = 0;          // DF-E22: every end clears the counter (the original took one off)
+                    break;
                 case EffectAbsorb:
                     c.AbsorbExtra = 0;
                     break;
@@ -157,6 +158,23 @@ namespace DreamForge.Simulation
                     g.DetectEnemies--;
                     break;
             }
+        }
+
+        /// <summary>
+        /// Member <paramref name="member"/>'s Stoneskin takes a figure's blow: one blow fewer is left of the counter the cast
+        /// rolled (<see cref="Character.StoneskinCount"/>); the last one ends the effect (<see cref="EffectExpire"/>, which
+        /// sets the counter to 0, as every end of the effect does).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_monster_attack (Stoneskin's part)")]
+        [OriginalBug("DF-E22", "found in the fork's reading, not in revenloft-re's list: the first blow on Stoneskin ended the effect (spell_effect_expire), although the cast rolls the blows it " +
+                               "takes (1d4 + half the mage level, +0x1f2) and nothing read them",
+                     "each blow takes one off the counter, the effect ends with the last (Thomas, 18.12.2026: fix); every end of the effect (the last blow, its time, Dispel Magic) " +
+                     "sets the counter to 0, where the original took one off and left the rest for the next cast (Thomas, 18.12.2026: set to 0)", "src/game/combat/combat.c:318, src/game/spells/cast.c:76")]
+        public static void StoneskinBlow(GameState g, int member)
+        {
+            var c = g.Party[member];
+            if (c.StoneskinCount > 1) c.StoneskinCount--;
+            else EffectExpire(g, member, EffectStoneskin);
         }
 
         // member_add_strength(member, -boost), stopping at the least strength (B1104); a strength already below it is left.

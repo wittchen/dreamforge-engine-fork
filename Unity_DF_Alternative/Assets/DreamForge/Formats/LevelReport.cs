@@ -5,8 +5,8 @@ using System.Text;
 namespace DreamForge.Formats
 {
     /// <summary>
-    /// Plain-text summary of a parsed level: header fields, an ASCII map, a wall-type map and the
-    /// cell records. "level_dump.py GAMEDIR map N" prints the same text, so the two can be diffed.
+    /// Plain-text summary of a parsed level: header fields (those of its header format), an ASCII map, a wall-type map
+    /// and the cell records. For M "level_dump.py GAMEDIR map N" prints the same text, so the two can be diffed.
     /// </summary>
     public static class LevelReport
     {
@@ -25,8 +25,13 @@ namespace DreamForge.Formats
             int w = lv.Width, ht = lv.Height;
             var sb = new StringBuilder();
             sb.Append($"level {lv.Index}: {w}x{ht}\n");
-            sb.Append($"header ceiling {h.CeilingTile} floor {h.FloorTile} two_rows_flag {h.TwoRowsFlag} sky {h.Sky} " +
-                      $"wallset {h.WallSet} colours {h.CeilingColour} {h.FloorColour} light {h.Light} music {h.Music}\n");
+            if (h.Format == LevelHeaderFormat.TextureTables)
+                sb.Append($"header ceiling_texture {h.CeilingTexture} floor_texture {h.FloorTexture} wall_height_class {h.WallHeightClass} " +
+                          $"sky {h.Sky} colours {h.CeilingColour} {h.FloorColour} music {h.Music} fog_range {h.FogRange} " +
+                          $"respawn_types {string.Join(",", h.RespawnTypes)}\n");
+            else
+                sb.Append($"header ceiling {h.CeilingTile} floor {h.FloorTile} two_rows_flag {h.TwoRowsFlag} sky {h.Sky} " +
+                          $"wallset {h.WallSet} colours {h.CeilingColour} {h.FloorColour} light {h.Light} music {h.Music}\n");
             int used = lv.TriggerLists.Count(t => t.Actions.Length > 0);
             sb.Append($"counts npcs {h.NpcCount} items {h.ItemCount} objects {h.ObjectCount} records {lv.Records.Count} " +
                       $"trigger_lists_used {used} automap {lv.Automap.Length} notes {lv.NotesLength} left_over {lv.BytesLeftOver}\n");

@@ -5,12 +5,13 @@ using System.Security.Cryptography;
 using System.Text;
 using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using UnityEngine;
 
 namespace DreamForge.Diagnostics
 {
     /// <summary>
-    /// On Play, decodes every column shape (EH type 6) in the chosen RES files and writes one line per shape
+    /// On Play, decodes every column shape (the game's EH type: M 6, S 7) in the chosen RES files and writes one line per shape
     /// in the same format as tools/res_shapes.py --hash: "entry WxH sha256(RGBA) sha256(mask,index)".
     /// Output goes to the project's Temp folder (git-ignored).
     /// </summary>
@@ -40,6 +41,7 @@ namespace DreamForge.Diagnostics
             string colorsPath = DataPaths.Resolve(game, "COLORS", localFolderOverride, out string error);
             if (colorsPath == null) { Debug.LogError($"[SHAPES] {error}"); return; }
             var pal = ColorsFile.Open(colorsPath).Get(palette);
+            var textures = GameProfile.ForKey(game).Textures;   // the game's RES type of column shapes (M 6, S 7)
             string outDir = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp")), "DreamForgeTextures");
             Directory.CreateDirectory(outDir);
 
@@ -54,10 +56,10 @@ namespace DreamForge.Diagnostics
                 {
                     foreach (var e in res.Entries)
                     {
-                        if (e.Kind != ResEntryKind.Eh || e.Type != 6) continue;
+                        if (!textures.IsShape(e)) continue;
                         try
                         {
-                            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+                            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
                             if (!r.Ok) throw new InvalidDataException(r.Message);
                             if (ColumnShape.IsStub(data)) { stubs++; continue; }
                             var s = ColumnShape.Decode(data);

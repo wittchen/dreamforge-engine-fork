@@ -98,8 +98,8 @@ namespace DreamForge.Formats
             for (int i = 0; i < 256; i++) t.ColumnAngles[i] = S32(d, Table400At + 4 * i);
             t.Tangent = new int[BlockBBytes / 4];
             for (int i = 0; i < t.Tangent.Length; i++) t.Tangent[i] = S32(d, SineBytes + 4 * i);
-            if (t.ShadeMax < 0 || ShadeTableAt + (t.ShadeMax + 1) * 2 > d.Length)
-                throw new InvalidDataException($"SINTAB: a shade table of {t.ShadeMax + 1} entries doesn't fit in {d.Length} bytes");
+            if (t.ShadeMax < 0 || ShadeTableAt + ((long)t.ShadeMax + 1) * 2 > d.Length)
+                throw new InvalidDataException($"SINTAB: a shade table of {(long)t.ShadeMax + 1} entries doesn't fit in {d.Length} bytes");
             t.ShadeTable = new ushort[t.ShadeMax + 1];
             for (int i = 0; i <= t.ShadeMax; i++)
                 t.ShadeTable[i] = (ushort)(d[ShadeTableAt + 2 * i] | d[ShadeTableAt + 2 * i + 1] << 8);
@@ -116,6 +116,7 @@ namespace DreamForge.Formats
             if (t.TileCount <= 0 || d.Length < at + 4) return;
             t.PoolSize = S32(d, at);
             at += 4;
+            if (t.TileCount > (d.Length - at) / 2) return;   // each tile needs its u16 size: a damaged count, as a file cut short
             var rows = new ushort[t.TileCount + 1][];
             for (int k = 1; k <= t.TileCount; k++)
             {

@@ -13,8 +13,9 @@ using Mouse = UnityEngine.InputSystem.Mouse;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The party from a save: portraits, names and hit points along the bottom, and a character sheet (C toggles
-    /// it, 1-4 pick the character). With the simulation (S) C and 1-4 click the first member's or that member's
+    /// The party from a save (with the simulation its party, which joins and replacements change, as the frame's
+    /// strip): portraits, names and hit points along the bottom, and a character sheet (C toggles it, 1-4 pick the
+    /// character). With the simulation (S) C and 1-4 click the first member's or that member's
     /// portrait instead, which opens the game's inventory (SimulationHost.OpenInventory). Read-only: nothing here
     /// changes a character.
     ///
@@ -74,7 +75,13 @@ namespace DreamForge.World
         void Start() { if (save == null && LoadError == null) Load(); }
 
         /// <summary>Loads the save (and T, RES1, COLORS). Returns false and sets <see cref="LoadError"/> if it can't.</summary>
-        public bool Load(string savePath = null)
+        public bool Load(string savePath = null) => Load(savePath, null);
+
+        /// <summary>
+        /// <see cref="Load(string)"/> with the save at <paramref name="savePath"/> read already (<paramref name="read"/>, the
+        /// one the game started from), so the panel shows the same save; null reads the file.
+        /// </summary>
+        public bool Load(string savePath, SaveGame read)
         {
             LoadError = null;
             if (loader == null) loader = GetComponent<LevelLoader>();
@@ -94,7 +101,7 @@ namespace DreamForge.World
 
                 savePath ??= FindSave(game, over);
                 if (savePath == null) { LoadError = $"no SAVE.DAT found (save folder '{saveFolder}')"; Debug.LogWarning($"[PARTY] {LoadError}"); return false; }
-                save = SaveGame.Open(savePath, loader.Profile.Saves);
+                save = read ?? SaveGame.Open(savePath, loader.Profile.Saves);
                 SavePath = savePath;
                 MakePortraits();
                 if (selected < 0 || selected >= SaveGame.PartySize || save.Party[selected].IsEmpty)
@@ -114,15 +121,8 @@ namespace DreamForge.World
         /// <summary>Every SAVE.DAT in the game folder's SAVEnn subfolders, in folder order.</summary>
         public System.Collections.Generic.List<string> ListSaves()
         {
-            var list = new System.Collections.Generic.List<string>();
             string init = DataPaths.Resolve(loader.Game, "INIT", loader.DataFolderOverride, out _);
-            if (init == null) return list;
-            foreach (var f in Directory.GetDirectories(Path.GetDirectoryName(init), "SAVE*").OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
-            {
-                var p = DataPaths.FindFile(new[] { f }, "SAVE.DAT");
-                if (p != null) list.Add(p);
-            }
-            return list;
+            return init == null ? new System.Collections.Generic.List<string>() : DataPaths.SaveFiles(init);
         }
 
         /// <summary>The title stored in a save (its first 50 bytes), or null if it can't be read.</summary>
@@ -143,25 +143,36 @@ namespace DreamForge.World
             // Any top-level game file gives the game folder; saves are in its SAVEnn subfolders.
             string init = DataPaths.Resolve(game, "INIT", over, out _);
             if (init == null) return null;
-            string dir = Path.GetDirectoryName(init);
-            var folders = string.IsNullOrWhiteSpace(saveFolder)
-                ? Directory.GetDirectories(dir, "SAVE*").OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
-                : new[] { Path.Combine(dir, saveFolder.Trim()) }.AsEnumerable();
-            foreach (var f in folders)
+            if (string.IsNullOrWhiteSpace(saveFolder)) return DataPaths.SaveFiles(init).FirstOrDefault();   // as the game list checks
+            return DataPaths.FindFile(new[] { Path.Combine(Path.GetDirectoryName(init), saveFolder.Trim()) }, "SAVE.DAT");
+        }
+
+        readonly Character[] portraitOf = new Character[SaveGame.PartySize];   // the member each portrait was made for
+
+        /// <summary>
+        /// The members the panel shows: with the simulation its party, which joins and replacements change (the same rule
+        /// as the frame's strip, GameFrame.StripState), else the save's.
+        /// </summary>
+        Character[] Members
+        {
+            get
             {
-                var p = DataPaths.FindFile(new[] { f }, "SAVE.DAT");
-                if (p != null) return p;
+                var g = loader.Host != null ? loader.Host.State : null;
+                return g != null && Array.TrueForAll(g.Party, c => c != null) ? g.Party : save.Party;
             }
-            return null;
         }
 
         void MakePortraits()
         {
-            for (int i = 0; i < portraits.Length; i++)
-            {
-                if (portraits[i] != null && !HdArt.IsOverride(portraits[i])) Destroy(portraits[i]);
-                portraits[i] = save.Party[i].IsEmpty ? null : MakePortrait(save.Party[i]);
-            }
+            var members = Members;
+            for (int i = 0; i < portraits.Length; i++) MakePortraitFor(i, members[i]);
+        }
+
+        void MakePortraitFor(int slot, Character c)
+        {
+            if (portraits[slot] != null && !HdArt.IsOverride(portraits[slot])) Destroy(portraits[slot]);
+            portraits[slot] = c == null || c.IsEmpty ? null : MakePortrait(c);
+            portraitOf[slot] = c;
         }
 
         Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c, TextLayout), $"portrait {c.Portrait} of {c.Name}");
@@ -305,7 +316,11 @@ namespace DreamForge.World
         // ---- moving items (click an item, then where it goes) ----
 
         ItemPlace? held;
+        int heldSharedVersion;      // the shared inventory's Version when one of its entries was picked
         string moveMessage;
+
+        // A picked shared entry whose list has changed since (G in the InventoryPanel, a pick-up): its index may name another item or none.
+        bool HeldSharedStale => held != null && held.Value.IsShared && (loader.Inventory == null || loader.Inventory.Version != heldSharedVersion);
 
         /// <summary>The item picked to move, if any.</summary>
         public ItemPlace? Held => held;
@@ -335,6 +350,7 @@ namespace DreamForge.World
             if (index >= 0 && index < shared.Items.Count)
             {
                 held = ItemPlace.InShared(index);
+                heldSharedVersion = shared.Version;
                 moveMessage = $"moving {ItemName(shared.Items[index])} - pick a backpack slot";
                 return;
             }
@@ -344,6 +360,12 @@ namespace DreamForge.World
         void MoveHeld(ItemPlace to)
         {
             if (loader.Inventory == null) return;   // the engine's sheet opens only in M and P; S has the game's inventory
+            if (HeldSharedStale)
+            {
+                held = null;
+                moveMessage = "the shared inventory has changed - pick the item again";
+                return;
+            }
             var from = held.Value;
             int item = from.IsShared ? loader.Inventory.Items[from.Slot] : save.Party[from.Character].Items[from.Slot];
             if (PartyItems.Move(save, loader.Inventory, from, to, out string error))
@@ -417,9 +439,11 @@ namespace DreamForge.World
         {
             float ph = Mathf.Round(Screen.height * 0.16f), pw = Mathf.Round(ph * 48f / 80f);
             float slotW = pw + 8 + Mathf.Max(110f, Screen.width * 0.09f), x0 = 10, y = Screen.height - ph - 34;
+            var members = Members;
             for (int i = 0; i < SaveGame.PartySize; i++)
             {
-                var c = save.Party[i];
+                var c = members[i];
+                if (c != portraitOf[i]) MakePortraitFor(i, c);   // a companion joined or replaced a member
                 float x = x0 + i * (slotW + 8);
                 Box(new Rect(x - 3, y - 3, slotW + 6, ph + 30), i == selected && sheetVisible ? new Color(0.55f, 0.45f, 0.2f, 0.85f) : new Color(0, 0, 0, 0.55f));
                 if (c.IsEmpty) { Draw(new Rect(x, y, slotW, 24), $"{i + 1}  (empty)", Color.gray, small); continue; }
@@ -518,7 +542,7 @@ namespace DreamForge.World
                     if (click && inside) { ClickShared(-1); ev.Use(); }
                     continue;
                 }
-                bool isHeld = held != null && held.Value.IsShared && held.Value.Slot == k;
+                bool isHeld = held != null && held.Value.IsShared && held.Value.Slot == k && !HeldSharedStale;
                 Box(cell, isHeld ? heldColour : new Color(0.12f, 0.12f, 0.14f, 0.9f));
                 if (k >= shown) continue;
                 var icon = ItemIcon(shared.Items[k]);

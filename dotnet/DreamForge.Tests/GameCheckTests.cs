@@ -90,6 +90,37 @@ namespace DreamForge.Tests
             Assert.That(GameCheck.Check(Map(), Key, 32, Count32, skyPictures: "RES8").Readiness, Is.EqualTo(GameReadiness.Ready));
         }
 
+        /// <summary>
+        /// A game that takes its party from a save (its world on the simulation) is missing without INIT, without a SAVEnn
+        /// folder with a SAVE.DAT beside it, or when no SAVE.DAT reads; a game that takes none is not checked for it.
+        /// </summary>
+        [Test]
+        public void AGameThatTakesItsPartyFromASaveNeedsOneThatReads()
+        {
+            Files(GameCheck.RequiredFiles);
+            Action<string> reads = path => { };
+            Assert.That(GameCheck.Check(Map(), Key, 32, Count32).Readiness, Is.EqualTo(GameReadiness.Ready), "no save asked for");
+            var result = GameCheck.Check(Map(), Key, 32, Count32, readSave: reads);
+            Assert.That((result.Readiness, result.Message), Is.EqualTo((GameReadiness.Missing, $"INIT not found in: {folder}")));
+
+            Files("init");   // any case counts
+            Directory.CreateDirectory(Path.Combine(folder, "SAVE01"));
+            result = GameCheck.Check(Map(), Key, 32, Count32, readSave: reads);
+            Assert.That((result.Readiness, result.Message),
+                        Is.EqualTo((GameReadiness.Missing, "no SAVEnn folder with a SAVE.DAT beside INIT: the game takes its party from a save")),
+                        "a SAVEnn folder without a SAVE.DAT gives none");
+
+            File.WriteAllBytes(Path.Combine(folder, "SAVE01", "save.dat"), Array.Empty<byte>());
+            result = GameCheck.Check(Map(), Key, 32, Count32, readSave: path => throw new InvalidDataException("too short"));
+            Assert.That((result.Readiness, result.Message),
+                        Is.EqualTo((GameReadiness.Missing, "no SAVE.DAT can be read (1 found; the last: InvalidDataException: too short)")));
+
+            var read = new List<string>();
+            result = GameCheck.Check(Map(), Key, 32, Count32, readSave: read.Add);
+            Assert.That((result.Readiness, read.Count, Path.GetFileName(Path.GetDirectoryName(read[0]))), Is.EqualTo((GameReadiness.Ready, 1, "SAVE01")),
+                        "the save that reads makes the game ready");
+        }
+
         [Test]
         public void UnreadableLevelsFileIsMissing()
         {

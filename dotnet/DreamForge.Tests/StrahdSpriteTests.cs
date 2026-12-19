@@ -331,7 +331,7 @@ namespace DreamForge.Tests
                 if (entry >= 0 && entry < res.Entries.Count && Strahd.Textures.IsShape(res.Entries[entry]))
                 {
                     var e = res.Entries[entry];
-                    var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+                    var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
                     if (!r.Ok) throw new InvalidDataException($"entry {entry}: {r.Message}");
                     if (!ColumnShape.IsStub(data)) s = ColumnShape.Decode(data, Strahd.Sprites.CanvasHeight);
                 }

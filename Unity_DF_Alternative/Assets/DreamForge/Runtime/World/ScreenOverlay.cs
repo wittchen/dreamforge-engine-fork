@@ -13,8 +13,14 @@ namespace DreamForge.World
     /// rectangle as GameFrame. While the whole-screen layer is open (the inventory) it stands instead of the play screen,
     /// on black, also when the frame is hidden, with the page over it; the conversation's pages (ScreenLayers.FullOverPlay)
     /// lie over the standing play screen with its view picture and message line instead, with the window around the
-    /// screen black when the frame is hidden. Each layer becomes a texture again
-    /// only when the layers' version, the whole-screen layer's calls or the palette set change; with HD overrides the
+    /// screen black when the frame is hidden. A spell book screen shows in its own palette, dimmed under its list
+    /// (GameState.ScreenPalette, ScreenPaletteDimmed; <see cref="ScreenPalettes"/>), and the palette's fades between the
+    /// screens darken the whole window (<see cref="PaletteFade"/>). The view picture (with the defeat's wipe) and the page
+    /// (the game menu's strip too) show also while the frame is hidden (H), in the screen's place, since the game waits
+    /// for a click on them; not in the view from above, where nothing is pumped; the message line shows with the frame.
+    /// While a member detects undead or enemies, the Detect labels stand over the figures in the 3D view
+    /// (<see cref="DrawDetectLabels"/>). Each layer becomes a texture again
+    /// only when the layers' version, the whole-screen layer's calls or the palettes change; with HD overrides the
     /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
     /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
     /// Only shows; the simulation decides what stands there and when it goes.
@@ -33,6 +39,8 @@ namespace DreamForge.World
                 wipesSeen = value?.Wipes ?? 0;
                 wiping = false;
                 viewRaw = null;
+                fade.Reset();
+                labelFailedFor = (-1, -1);
             }
         }
         ScreenLayers layers;
@@ -40,6 +48,12 @@ namespace DreamForge.World
         public double Clock { get; set; }
         /// <summary>The palette set they are drawn in (the state's current one).</summary>
         public int PaletteSet { get; set; }
+        /// <summary>The COLORS entry the whole-screen layer is drawn in instead of the palette set, -1 for none, and whether it is dimmed (GameState.ScreenPalette, ScreenPaletteDimmed).</summary>
+        public int ScreenPalette { get; set; } = -1;
+        public bool ScreenPaletteDimmed { get; set; }
+        /// <summary>How many palette fades out and in the game ran (GameState.PaletteFadesOut, PaletteFadesIn).</summary>
+        public int FadesOut { get; set; }
+        public int FadesIn { get; set; }
 
         [SerializeField, Range(1, 8)] int hdScale = 4;
 
@@ -48,11 +62,14 @@ namespace DreamForge.World
         ColorsFile colors;
         Texture2D view, message, page, full;
         int version = -1, set = -1;
+        (int Palette, bool Dimmed) screenSet = (-1, false);
+        readonly PaletteFade fade = new PaletteFade();
         bool pageShown, viewShown, fullShown;
         HdComposer fullHd;
         // The whole-screen layer as last drawn: its calls, the palette set, its count of replaced lists, and the last call
         // (a list started again tells by a differing call, fewer calls or a changed count).
-        int fullOps, fullSet = -1, fullResets = -1;
+        int fullOps, fullResets = -1;
+        (int Set, int Palette, bool Dimmed) fullSet = (-1, -1, false);
         IndexedCanvas.Op fullLast;
         // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
         // how long it has played; the view layer as last drawn (bottom row first).
@@ -78,7 +95,7 @@ namespace DreamForge.World
         void Refresh()
         {
             bool fullGrew = Layers.FullOpen && Layers.Full.Ops.Count != fullOps;
-            if (Layers.Version == version && PaletteSet == set && !fullGrew) return;
+            if (Layers.Version == version && PaletteSet == set && (ScreenPalette, ScreenPaletteDimmed) == screenSet && !fullGrew) return;
             if (colors == null)
             {
                 string path = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string error);
@@ -94,10 +111,11 @@ namespace DreamForge.World
             if (pageShown) page = Fill(page, Layers.Page, palette);
             bool opened = Layers.FullOpen && !fullShown;
             fullShown = Layers.FullOpen;
-            if (fullShown) FillFull(palette, opened);
+            if (fullShown) FillFull(ScreenPalettes.ForFull(colors.Count, colors.Get, palette, ScreenPalette, ScreenPaletteDimmed), opened);
             else fullOps = 0;
             version = Layers.Version;
             set = PaletteSet;
+            screenSet = (ScreenPalette, ScreenPaletteDimmed);
         }
 
         /// <summary>
@@ -179,13 +197,14 @@ namespace DreamForge.World
                 full = new Texture2D(w, h, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
-            bool again = opened || PaletteSet != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
+            var paletteNow = (PaletteSet, ScreenPalette, ScreenPaletteDimmed);
+            bool again = opened || paletteNow != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
                          || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
             fullResets = c.Resets;
             fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps);
             fullOps = c.Ops.Count;
             fullLast = c.Ops[fullOps - 1];
-            fullSet = PaletteSet;
+            fullSet = paletteNow;
             full.SetPixels32(fullHd.BottomUp());
             full.Apply(false);
         }
@@ -209,6 +228,12 @@ namespace DreamForge.World
         {
             if (Layers == null || frame == null || message == null) return;
             GUI.depth = -5;   // over the play screen and the party panel, under the character sheet and the cursor
+            DrawLayers();
+            DrawFade();
+        }
+
+        void DrawLayers()
+        {
             var s = GameFrame.ScreenRect();
             if (fullShown && full != null)
             {
@@ -235,10 +260,106 @@ namespace DreamForge.World
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;
             }
-            if (!frame.Showing) return;
+            DrawDetectLabels();   // part of the 3D view: under the view picture, the message line and the page
+            // The pictures of the game's sequences (the view picture, the defeat's wipe, the page) show also when the frame
+            // is hidden (H), in the screen's place: the game waits for a click on them. Not in the view from above: there
+            // the eye is off, nothing is pumped and no click could close them; they show again when the view comes back.
+            // The message line belongs to the frame.
+            if (loader.Player == null || loader.Player.Eye == null || !loader.Player.Eye.enabled) return;
             if (viewShown && view != null) GUI.DrawTexture(s, view);   // the picture with the view frame's pieces over it
-            GUI.DrawTexture(s, message);
+            if (frame.Showing) GUI.DrawTexture(s, message);
             if (pageShown && page != null) GUI.DrawTexture(s, page);
+        }
+
+        /// <summary>
+        /// The palette's fades (pal_fade_out, pal_fade_in): the whole window darkened towards black by the share
+        /// <see cref="PaletteFade"/> gives on the game's clock; black after a fade out until the next fade in. The pointer,
+        /// drawn above, stays (the original's fade takes it too).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the fade darkens the window by a black cover instead of the palette's entries, and leaves the pointer bright")]
+        void DrawFade()
+        {
+            double level = fade.Level(FadesOut, FadesIn, Clock);
+            if (level >= 1 || Event.current.type != EventType.Repaint) return;
+            var colour = GUI.color;
+            GUI.color = new Color(0, 0, 0, (float)(1 - level));
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = colour;
+        }
+
+        // ---- the Detect labels ----
+
+        /// <summary>The original's view: 256 x 256 pixels; its middle row (the horizon) is screen row 4 + 0x80.</summary>
+        const int ViewPixels = 256, HorizonRow = 4 + 0x80;
+
+        Texture2D label;
+        int labelEntry = -1, labelSet = -1;
+        Vector2Int labelSize;
+        /// <summary>The picture and palette set the label last failed to be read in; tried again with another one or a new game.</summary>
+        (int Entry, int Set) labelFailedFor = (-1, -1);
+
+        /// <summary>
+        /// While a member detects undead or enemies, the label over each figure of the scene's draw list that
+        /// <see cref="DrawList.Labelled"/> names (docs/formats/images.md, "Detect labels"): picture 0 of RES0 HUD base + the
+        /// game's <see cref="SpellTables.DetectLabelPicture"/>, its top left <see cref="DrawList.LabelColumnOffset"/> columns
+        /// right of the figure's middle and at <see cref="DrawList.LabelRow"/> of its distance, clipped to the 3D view (the
+        /// original widens its clip to the view for them). One label pixel is one pixel of the original's view. The column
+        /// and the horizon come from where the figure's card stands now (LevelLoader.FigurePoint), so the label follows the
+        /// in-between frames' glide and mouse look's turn and tilt.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        [NotOriginal(NotOriginalKind.Addition, "the label stands by the figure's card where it is shown now (in-between frames, mouse look); the original draws it at the scene's column and row. " +
+                                               "All labels lie over the view's figures, while the original draws each right after its figure, farthest first, so a nearer figure covers a farther label")]
+        void DrawDetectLabels()
+        {
+            var g = loader.Host != null ? loader.Host.State : null;
+            if (g == null || (g.DetectUndead == 0 && g.DetectEnemies == 0) || g.Spells == null || g.Art == null) return;
+            var cam = loader.Player != null ? loader.Player.Eye : null;
+            if (cam == null || !cam.enabled || Event.current.type != EventType.Repaint) return;
+            var picture = LabelPicture(g);
+            if (picture == null) return;
+            var pr = cam.pixelRect;   // screen pixels, origin bottom left
+            float kx = pr.width / ViewPixels, ky = pr.height / ViewPixels;
+            GUI.BeginGroup(new Rect(pr.x, Screen.height - pr.yMax, pr.width, pr.height));   // the clip: the 3D view
+            var list = g.DrawList;
+            for (int j = 0; j < list.Count; j++)
+            {
+                var e = list[j];
+                if (!DrawList.Labelled(g, e) || !loader.FigurePoint(e.Index, cam, out var world)) continue;
+                var at = cam.WorldToScreenPoint(world);
+                if (at.z <= 0) continue;   // behind the camera
+                float x = at.x - pr.x + DrawList.LabelColumnOffset * kx;
+                float y = pr.yMax - at.y + (DrawList.LabelRow(e.Distance) - HorizonRow) * ky;
+                GUI.DrawTexture(new Rect(x, y, labelSize.x * kx, labelSize.y * ky), picture);
+            }
+            GUI.EndGroup();
+        }
+
+        /// <summary>The label's picture in the current palette set, made once per set; null when it can't be read.</summary>
+        Texture2D LabelPicture(GameState g)
+        {
+            int entry = g.Art.HudBase + g.Spells.DetectLabelPicture;
+            if (g.Art.HudBase < 0 || g.Spells.DetectLabelPicture < 0 || colors == null || labelFailedFor == (entry, PaletteSet)) return null;
+            if (label != null && entry == labelEntry && PaletteSet == labelSet) return label;
+            try
+            {
+                var p = g.Art.Sprite(ViewPicture.HudGroup, entry, 0);
+                if (p.IsEmpty) throw new System.InvalidOperationException("no picture 0");
+                var c = new IndexedCanvas(p.Width, p.Height);
+                c.Draw(p, 0, 0);
+                if (label != null && (label.width != p.Width || label.height != p.Height)) { Destroy(label); label = null; }
+                label = Fill(label, c, colors.Get(Mathf.Max(0, PaletteSet)));
+                labelSize = new Vector2Int(p.Width, p.Height);
+                labelEntry = entry;
+                labelSet = PaletteSet;
+                return label;
+            }
+            catch (System.Exception ex)
+            {
+                labelFailedFor = (entry, PaletteSet);
+                Debug.LogWarning($"[SCREENS] the Detect label (RES0 entry {entry}): {ex.GetType().Name}: {ex.Message}");
+                return null;
+            }
         }
 
         static void Black(Rect r)
@@ -256,6 +377,7 @@ namespace DreamForge.World
             if (message != null) Destroy(message);
             if (page != null) Destroy(page);
             if (full != null) Destroy(full);
+            if (label != null) Destroy(label);
         }
     }
 }

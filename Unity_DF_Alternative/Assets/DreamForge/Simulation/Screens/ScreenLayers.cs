@@ -8,6 +8,18 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
+    /// <summary>
+    /// The frame of a spell effect animation standing over the portraits (spell_play_fx): over each member of
+    /// <see cref="Members"/> (a bit per member, 0 when none plays) picture <see cref="Picture"/> (counted from the play
+    /// screen's pictures) in frame <see cref="Frame"/> at row <see cref="Row"/>, column <see cref="Column"/> from the
+    /// member's column, and a second copy at <see cref="SecondColumn"/> unless it is <see cref="None"/>.
+    /// </summary>
+    public sealed class PortraitFx
+    {
+        public const int None = -1;
+        public int Members, Picture = None, Frame, Row, Column, SecondColumn = None;
+    }
+
     public sealed class ScreenLayers
     {
         public const int Width = 320, Height = 400;
@@ -82,6 +94,9 @@ namespace DreamForge.Simulation
             Version++;
         }
 
+        /// <summary>The spell effect animation's picture over the portraits while it plays (spell_play_fx), drawn by <see cref="PlayScreen.Compose"/>.</summary>
+        public readonly PortraitFx Fx = new PortraitFx();
+
         /// <summary>The message line (hud_msg_draw); stays until it is restored.</summary>
         public readonly IndexedCanvas Message = new IndexedCanvas(Width, Height);
         /// <summary>The page shown while a screen waits for a click; empty when none is open.</summary>
@@ -89,7 +104,7 @@ namespace DreamForge.Simulation
         /// <summary>Counts every change of the layers, so the presentation redraws them once per change.</summary>
         public int Version;
 
-        /// <summary>The placards' own tiles (<see cref="Placard"/>): the game's random generator stays as the original's would be.</summary>
+        /// <summary>The placards' own tiles (<see cref="Placard"/>): for a film the game's random generator stays as the original's would be; for the game menu's placards it does not (GameMenu.Run).</summary>
         public readonly Core.OriginalRandom PlacardTiles = new Core.OriginalRandom(1);
 
         /// <summary>Whether a page is open.</summary>

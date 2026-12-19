@@ -30,6 +30,15 @@ namespace DreamForge.Formats
         public int HandCooldownAt = -1, ArmourAbsorbAt = -1, StrengthBoostAt = -1, DexBoostAt = -1, IdentifiedAt = -1,
                    EffectsAt = -1, EffectTimerAt = -1, HandReadyAt = -1, LastDamageAt = -1, ItemStrengthAt = -1,
                    GiantStrengthAt = -1, ItemEffectsAt = -1, ItemTimerAt = -1, StrengthDrainAt = -1;
+        /// <summary>S's spells per spell level in a book row (revenloft-re include/spells.h SPELLS_PER_LEVEL).</summary>
+        public const int SpellsPerLevelS = 10;
+        /// <summary>
+        /// Record offset of the mage book's spell cells, eight levels of <see cref="SpellsPerLevel"/> bytes, the priest
+        /// book's directly behind (revenloft-re include/records.h: mage_spell +0x6a, priest_spell +0xba); -1 = not read.
+        /// </summary>
+        public int SpellsAt = -1, SpellsPerLevel = SpellsPerLevelS;
+        /// <summary>Record offsets of the spell panel's s8 level shown and u8 first line shown, and of the s32 Stoneskin counter; -1 = not in the record.</summary>
+        public int SpellLevelShownAt = -1, SpellFirstShownAt = -1, StoneskinAt = -1;
 
         // The game state blocks a simulation reads (revenloft-re include/save_fmt.h, struct save_image). -1 = not read.
         /// <summary>Where the <see cref="QuestFlagBytes"/> bytes of quest flags are (bit i of byte i / 8).</summary>

@@ -299,6 +299,7 @@ namespace DreamForge.Games
                                      IdentifiedAt = 0x12B, EffectsAt = 0x132, EffectTimerAt = 0x136, HandReadyAt = 0x19E,
                                      LastDamageAt = 0x1AA, ItemStrengthAt = 0x1B6, GiantStrengthAt = 0x1BE, ItemEffectsAt = 0x1C2,
                                      ItemTimerAt = 0x1C6, StrengthDrainAt = 0x1EE,
+                                     SpellsAt = 0x6A, SpellLevelShownAt = 0x12F, SpellFirstShownAt = 0x130, StoneskinAt = 0x1F2,
                                      // The game state blocks (revenloft-re include/save_fmt.h, struct save_image, packed);
                                      // ambient light and boost sit before the item charges (0xF bytes), the ten templates
                                      // and the open containers (0x10 bytes) at the end of the file.
@@ -328,6 +329,7 @@ namespace DreamForge.Games
             // palette 12 (revenloft-re src/game/ui/frontend.c: RES_TITLE_BACKGROUND, front_draw_title_screen, and the
             // pal_load of palette 0xc before each drawing of the title).
             TitlePicture = new ScreenPicture { Group = 0, Entry = 97, Palette = 12 },
+            AppIcon = StrahdAppIcon.Icns,
             Clicks = StrahdClicks,
             // The world runs on the simulation (docs/architecture.md, "Simulation"): the original's main loop and story
             // rules; the world's sounds count from INIT entry 11, the play screen's pictures from entry 0, the portraits from
@@ -340,7 +342,7 @@ namespace DreamForge.Games
                                      ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17,
                                      DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
-                                     Dialogue = StrahdDialogueLayout.Layout },
+                                     Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables },
         };
 
     }

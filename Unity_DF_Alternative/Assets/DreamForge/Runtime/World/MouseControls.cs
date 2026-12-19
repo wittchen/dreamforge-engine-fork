@@ -28,6 +28,8 @@ namespace DreamForge.World
     /// log), hands, caster icons and spell bars as areas that only report "not built yet", and the menu opening when
     /// the pointer reaches the screen's top row instead of a button. Over something in reach to use, the cursor is
     /// the layout's use cursor (S: 1); while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
+    /// With the simulation (S) the game takes the pointer and opens its own menu strip at the screen's top row
+    /// (Simulation.GameMenu); the engine's window then only lists the saves for the strip's load.
     /// Everything below describes the engine's controls of M, used when the layout has none.
     ///
     /// Mouse look, a player's option for every game (settings.json, presentation.mouseLook, switched in the game list;
@@ -115,6 +117,7 @@ namespace DreamForge.World
         readonly MouseLookPointer pointer = new MouseLookPointer();
         Texture2D crosshair;
         bool atMenuEdge;
+        /// <summary>The engine's menu (M, P) or, with the simulation, its list of saves for the game menu's load.</summary>
         bool menuOpen;
         string menuMessage;
         List<string> saves;
@@ -203,12 +206,14 @@ namespace DreamForge.World
         bool Busy => menuOpen || (party != null && party.SheetVisible && party.Selected >= 0);
 
         /// <summary>
-        /// The simulation shows a whole screen of its own (the inventory, the conversation; ScreenOverlay) instead of the
-        /// play screen: the pointer is free and maps onto that screen's pixels, the 3D view under it (shown only under the
-        /// conversation's see-through pixels) takes no click, and the engine's menu button stays away.
+        /// The simulation shows a whole screen of its own (the inventory, the conversation, the spell book screens;
+        /// ScreenOverlay) instead of the play screen, or its menu strip runs: the pointer is free and maps onto the screen's
+        /// pixels (the strip lies on the screen's top rows also without the frame), and the 3D view under it (shown only
+        /// under the conversation's see-through pixels and below the strip) takes no click.
         /// </summary>
         bool SimScreenOpen => loader.Host != null && loader.Host.State != null
-                              && (loader.Host.State.Screen.FullOpen || loader.Host.State.UiScreen == WorldClicks.ScreenInventory);
+                              && (loader.Host.State.Screen.FullOpen || loader.Host.State.UiScreen == WorldClicks.ScreenInventory
+                                  || loader.Host.State.MenuOpen);
 
         /// <summary>
         /// The play screen pixel (320 x 400) under GUI point <paramref name="p"/>. Without the frame the 3D view fills
@@ -376,6 +381,7 @@ namespace DreamForge.World
             var kb = Keyboard.current;
             if (kb != null && kb.mKey.wasPressedThisFrame) mouseLook = !mouseLook;   // this game only; settings.json stays
             if (kb != null && kb.escapeKey.wasPressedThisFrame && menuOpen) CloseMenu();
+            if (loader.Host != null && loader.Host.State != null && loader.Host.State.LoadRequested && !menuOpen) OpenSaves();
 
             var mouse = Mouse.current;
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
@@ -387,7 +393,22 @@ namespace DreamForge.World
             player.PointerLocked = pointer.Locked;
             player.MouseTurns = !stepMovement;
             player.LookSensitivity = lookSensitivity;
-            if (mouse == null) { Release(); return; }
+            if (mouse == null)
+            {
+                Release();
+                // The mouse went away (unplugged) with a press held: the game gets the buttons let go at the pointer's last
+                // point, so the party stops walking and a page waiting for the release goes on.
+                if (loader.Host != null)
+                {
+                    simPressHeld = false;
+                    simViewZone = -1;
+                    simTarget = 0;
+                    loader.Host.Buttons = 0;
+                    loader.Host.Taps = 0;
+                    loader.Host.Repressed = 0;
+                }
+                return;
+            }
             // the locked pointer stands for the centre of the 3D view
             Vector2 p = pointer.Locked ? ViewRect().center : mouse.position.ReadValue();
             if (!pointer.Locked) p.y = Screen.height - p.y;   // to GUI coordinates
@@ -433,11 +454,12 @@ namespace DreamForge.World
         /// <summary>
         /// With the simulation (S): the pointer goes to the game in the play screen's pixels (320 x 400, held at its
         /// edges as the original's mouse is), with the buttons of a press that reached the game. Outside the window no
-        /// press starts and, with no press held, the game keeps its place (Simulation.Mouse.OutsideWindow). In the 3D view the
+        /// press starts and, with no press held, the game keeps its place, on a spell book's list right of and below the
+        /// window count as its edge (Simulation.Mouse.OutsideWindow). In the 3D view the
         /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
         /// there sends Unity's hit on a figure, fixture or floor item first, and what the pointer is over picks its
         /// shape. The game's own rules then walk, use, open the menu (top row) and switch step mode. Without the frame
-        /// the engine's menu button stands in for the top row.
+        /// the window's top row (as high as one of the screen's rows) is the screen's top row.
         /// </summary>
         void SimulationPointer(SimulationHost host, FirstPersonController player, Mouse mouse, Vector2 p, bool clickReaches)
         {
@@ -447,11 +469,21 @@ namespace DreamForge.World
             bool own = SimScreenOpen;
             // outside the window (the locked pointer stands at the view's centre) no press starts and the game keeps its place
             bool outside = p.x < 0 || p.y < 0 || p.x > Screen.width || p.y > Screen.height;
-            if (pressed && (frame == null || !frame.Showing) && !own && MenuRect().Contains(p) && !Busy) { OpenMenu(); return; }
+            host.Taps = 0;
+            host.Repressed = 0;
             if (pressed && !outside) simPressHeld = clickReaches && !Busy;   // outside a press neither starts nor ends one
             int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
+            // A button pressed and let go within this frame (a tap on the trackpad) ends with isPressed false; it goes to
+            // the game as a press and its release (SimulationInput), as the original's interrupt sees every press
+            int taps = !simPressHeld || !pressed ? 0 : (Tapped(mouse.leftButton) ? 1 : 0) | (Tapped(mouse.rightButton) ? 2 : 0);
+            // A held button let go and pressed again within this frame (a quick double click) goes as its release and a press
+            int repressed = !simPressHeld || !pressed ? 0 : (Repressed(mouse.leftButton) ? 1 : 0) | (Repressed(mouse.rightButton) ? 2 : 0);
             if (buttons == 0) simPressHeld = false;
             var s = ScreenPoint(p);
+            // Without the frame the 3D view fills the window and its rows never reach the screen's top row, where the game
+            // opens its menu: the window's top row stands for it (outside the window the game keeps its place).
+            if ((frame == null || !frame.Showing) && !own && !outside && p.y <= Mathf.Max(1f, GameFrame.ScreenRect().height / GameFrame.Height))
+                s.y = 0;
             s = new Vector2Int(Mathf.Clamp(s.x, 0, GameFrame.Width - 1), Mathf.Clamp(s.y, 0, GameFrame.Height - 1));
             var c = Controls;
             var area = c != null && !own ? c.AreaAt(s.x, s.y) : default;
@@ -469,9 +501,11 @@ namespace DreamForge.World
             }
             host.Pointer = s;
             host.Buttons = buttons;
+            host.Taps = taps;
+            host.Repressed = repressed;
             int sightKind = 0, sightIndex = -1;
             if (inView) sightIndex = loader.SightAt(RayAt(p), out sightKind);
-            if (pressed && buttons != 0 && inView)
+            if (pressed && (buttons | taps) != 0 && inView)
             {
                 host.SightKind = sightKind;
                 host.SightIndex = sightIndex;
@@ -479,6 +513,12 @@ namespace DreamForge.World
             simTarget = host.State != null && !own ? WorldClicks.PointerTarget(host.State, sightKind, sightIndex) : 0;
             simViewZone = buttons != 0 && inView ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
+
+        /// <summary>The button went down and up again within this frame (Input System: the state at the frame's end is up).</summary>
+        static bool Tapped(UnityEngine.InputSystem.Controls.ButtonControl b) => b.wasPressedThisFrame && !b.isPressed;
+
+        /// <summary>The button was let go and pressed again within this frame (held at its end, released within it).</summary>
+        static bool Repressed(UnityEngine.InputSystem.Controls.ButtonControl b) => b.wasReleasedThisFrame && b.isPressed;
 
         // ---- step mode (option, off by default) ----
 
@@ -570,22 +610,45 @@ namespace DreamForge.World
             menuOpen = false;
             saves = null;
             if (loader.Player != null) loader.Player.MenuOpen = false;
+            // The game menu's load goes on without a load (Simulation.GameMenu waits while it is set); after a load the
+            // new game's state has it clear already.
+            if (loader.Host != null && loader.Host.State != null) loader.Host.State.LoadRequested = false;
         }
 
-        /// <summary>Loads the save at <paramref name="path"/>: the party, then its level, position and facing.</summary>
+        /// <summary>
+        /// The game menu's load (GameState.LoadRequested): the engine's list of saves opens, and nothing is pumped while
+        /// it stands. A save loaded starts the game anew (<see cref="LoadSave"/>); closing the list (Back, the cross, Esc)
+        /// lets the menu go on.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "the engine's list of saves stands in for the original's save screen (save_screen_load)")]
+        void OpenSaves()
+        {
+            OpenMenu();
+            saves = party != null ? party.ListSaves() : new List<string>();
+        }
+
+        /// <summary>
+        /// Loads the save at <paramref name="path"/>: the party, then its level, position and facing. With the simulation
+        /// the game starts from the save first, and the party panel takes the save only when it did; when the game can't
+        /// start, the running game and the panel stay as they were.
+        /// </summary>
         public bool LoadSave(string path)
         {
-            if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
-            var s = party.Save;
             if (loader.Host != null)
             {
+                SaveGame read;
+                try { read = SaveGame.Open(path, loader.Profile.Saves); }
+                catch (Exception ex) { menuMessage = $"could not load: {ex.GetType().Name}: {ex.Message}"; return false; }
                 // the game's state is filled anew from the save
-                bool started = loader.StartSimulation(s, atSave: true);
-                menuMessage = started ? $"loaded '{s.Title}'" : "loaded the party, but the game could not start";
+                bool started = party != null && loader.StartSimulation(read, atSave: true);
+                if (started && !party.Load(path, read)) Debug.LogWarning($"[MENU] the game runs from the save, but the party panel could not take it: {party.LoadError}");
+                menuMessage = started ? $"loaded '{read.Title}'" : "the game could not start from this save; the game before goes on";
                 Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
                 if (started) CloseMenu();
                 return started;
             }
+            if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
+            var s = party.Save;
             bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), loader.SaveAngleToYaw(s.Angle));
             menuMessage = ok ? $"loaded '{s.Title}'" : $"loaded the party, but level {s.Level} failed";
             Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
@@ -598,7 +661,7 @@ namespace DreamForge.World
         void OnGUI()
         {
             GUI.depth = -100;   // over everything
-            if ((frame == null || !frame.Showing) && !SimScreenOpen)
+            if ((frame == null || !frame.Showing) && loader.Host == null)   // with the simulation the game's strip is the menu
                 if (GUI.Button(MenuRect(), "Menu") && !menuOpen) OpenMenu();
             if (menuOpen) DrawMenu();
             if (showZoneOutlines && !Busy) DrawZones();
@@ -609,7 +672,7 @@ namespace DreamForge.World
         {
             float w = Mathf.Min(360, Screen.width - 20), h = Mathf.Min(saves != null ? 120 + saves.Count * 30 : 230, Screen.height - 20);
             var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
-            GUI.Box(r, "Menu");
+            GUI.Box(r, loader.Host != null ? "Load" : "Menu");
             float y = r.y + 28, bx = r.x + 20, bw = w - 40;
             if (saves == null)
             {
@@ -631,7 +694,11 @@ namespace DreamForge.World
                     if (GUI.Button(new Rect(bx, y, bw, 26), label)) LoadSave(path);
                     y += 30;
                 }
-                if (GUI.Button(new Rect(bx, y, bw, 26), "Back")) saves = null;
+                if (GUI.Button(new Rect(bx, y, bw, 26), "Back"))
+                {
+                    if (loader.Host != null) CloseMenu();   // the game's menu strip is the menu: back to it
+                    else saves = null;
+                }
                 y += 32;
             }
             if (menuMessage != null) GUI.Label(new Rect(bx, y, bw, 40), menuMessage);

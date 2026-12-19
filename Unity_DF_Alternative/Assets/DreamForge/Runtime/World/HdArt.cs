@@ -109,6 +109,18 @@ namespace DreamForge.World
         /// <summary>The override texture for one picture, or null.</summary>
         public Texture2D Texture(string res, int entry, int frame, int frames) => Get(res, entry, frame, frames)?.Texture;
 
+        /// <summary>
+        /// Destroys the override textures loaded so far (made with HideFlags.DontSave, so no scene change unloads them)
+        /// and forgets them; the owner calls it when it goes.
+        /// </summary>
+        public void Dispose()
+        {
+            foreach (var img in cache.Values)
+                if (img?.Texture != null) UnityEngine.Object.Destroy(img.Texture);
+            cache.Clear();
+            Used.Clear();
+        }
+
         // ---- export ----
 
         /// <summary>RGBA (top row first) of one picture of a sheet; transparent colour -> alpha 0.</summary>

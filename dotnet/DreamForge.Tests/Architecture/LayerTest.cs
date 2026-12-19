@@ -61,13 +61,30 @@ namespace DreamForge.Tests.Architecture
             foreach (string pick in new[] { "GameProfile.All.First()", "GameProfile.All. FirstOrDefault()", "GameProfile.All.ElementAt(0)", "GameProfile.All.Last()", "GameProfile.All.Single()" })
                 Assert.That(GameName.IsMatch(pick), Is.True, $"{pick}: also a place in the list");
             Assert.That(GameName.IsMatch("foreach (var p in GameProfile.All) n = GameProfile.All.Count;"), Is.False, "going through the list is no game name");
-            string runtime = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge", "Runtime");
-            var named = Directory.EnumerateFiles(runtime, "*.cs", SearchOption.AllDirectories)
+            Assert.That(GameNamesIn("Runtime"), Is.Empty, "game names belong in DreamForge.Games");
+        }
+
+        /// <summary>
+        /// The editor's build code (Editor/) names no game either: what a game brings to the build (its app icon) comes
+        /// through its profile (GameProfile.AppIcon). It compiles only in Unity, so this reads the sources as above.
+        /// </summary>
+        [Test]
+        public void NoGameNamesInBuildCode()
+        {
+            Assert.That(GameNamesIn("Editor"), Is.Empty, "game names belong in DreamForge.Games");
+        }
+
+        /// <summary>The code lines (comments left out) under DreamForge/<paramref name="folder"/> that name a game.</summary>
+        static string[] GameNamesIn(string folder)
+        {
+            string root = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge", folder);
+            var files = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).ToArray();
+            Assert.That(files, Is.Not.Empty, $"{folder} holds C# sources");
+            return files
                 .SelectMany(f => WithoutComments(File.ReadAllText(f)).Split('\n').Select((line, i) => (f, i, line)))
                 .Where(x => GameName.IsMatch(x.line))
-                .Select(x => $"{Path.GetRelativePath(runtime, x.f)}: {x.line.Trim()}")
+                .Select(x => $"{Path.GetRelativePath(root, x.f)}: {x.line.Trim()}")
                 .ToArray();
-            Assert.That(named, Is.Empty, "game names belong in DreamForge.Games");
         }
 
         static readonly Regex SteamworksUse = new Regex(@"\bSteamworks\b(?!\.NET)|\bSteamAPI\b|com\.rlabrecque\.steamworks\.net|""DreamForge\.Steam""");

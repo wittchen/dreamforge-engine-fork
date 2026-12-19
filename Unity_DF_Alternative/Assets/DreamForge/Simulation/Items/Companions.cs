@@ -21,36 +21,48 @@ namespace DreamForge.Simulation
         /// The template named by the next script word becomes party slot <paramref name="who"/>: the whole record copied,
         /// its run-time part (hand times on, from +0x10b: identified bits, caster bits, effects and their timers, the
         /// extra hit points) cleared, THAC0 computed again, the caster bits set (a paladin in the first class slot, a mage
-        /// in any, a cleric in any), a mage given <see cref="ItemTables.MageItem"/> in pack slot 0, and the slot marked a
+        /// in any, a cleric in any) with a paladin's and each cleric class's priest book opened for its level, a mage given <see cref="ItemTables.MageItem"/> in pack slot 0, and the slot marked a
         /// companion. A template number outside the templates leaves the slot as it was (false).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_load_npc_template")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell books of a paladin or cleric (spellbook_init_paladin, spellbook_init_cleric) come with the spells; " +
-                                                  "the record's raw bytes keep the template's run-time part, which nothing reads")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the record's raw bytes keep the template's run-time part, which nothing reads")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
                      "a number outside the templates changes nothing", "src/game/script/dialogue.c:256-257")]
-        public static bool LoadTemplate(GameState g, int who)
+        public static bool LoadTemplate(GameState g, int who) => Load(g, who, DialogueRules.Next(g));
+
+        // Whether the script's template number names one of the templates (DF-E19).
+        static bool IsTemplate(GameState g, int template) => template >= 0 && template < g.NpcTemplates.Length && g.NpcTemplates[template] != null;
+
+        // party_load_npc_template after its script word: template <paramref name="template"/> into slot <paramref name="who"/>.
+        static bool Load(GameState g, int who, int template)
         {
-            int template = DialogueRules.Next(g);
-            if (template < 0 || template >= g.NpcTemplates.Length || g.NpcTemplates[template] == null) return false;
+            if (!IsTemplate(g, template)) return false;
             var m = g.NpcTemplates[template].Copy();
             ClearRunTime(m);
             g.Party[who] = m;
             m.Thac0 = Advancement.Thac0(g, who);
             m.Caster = 0;
-            if (m.ClassIds[0] == ClassPaladin) m.Caster |= CasterPaladin;
+            if (m.ClassIds[0] == ClassPaladin)
+            {
+                m.Caster |= CasterPaladin;
+                SpellBooks.InitPaladin(g, who, m.Levels[0]);
+            }
             if (m.ClassIds[0] == ClassMage || m.ClassIds[1] == ClassMage || m.ClassIds[2] == ClassMage)
             {
                 if (g.Items.MageItem != -1) m.Items[0] = g.Items.MageItem;
                 m.Caster |= CasterMage;
             }
             for (int k = 0; k < Character.Classes; k++)
-                if (m.ClassIds[k] == ClassCleric) m.Caster |= CasterPriest;
+                if (m.ClassIds[k] == ClassCleric)
+                {
+                    m.Caster |= CasterPriest;
+                    SpellBooks.InitCleric(g, who, m.Levels[k]);
+                }
             m.Status |= Guest;
             return true;
         }
 
-        // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end.
+        // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end (the spell books lie before it and stay).
         static void ClearRunTime(Character m)
         {
             System.Array.Clear(m.HandCooldown, 0, m.HandCooldown.Length);
@@ -68,6 +80,8 @@ namespace DreamForge.Simulation
             System.Array.Clear(m.ItemTimer, 0, m.ItemTimer.Length);
             m.AbsorbExtra = 0;
             m.StrengthDrainTick = 0;
+            m.SpellLevelShown = m.SpellFirstShown = 0;
+            m.StoneskinCount = 0;
         }
 
         /// <summary>Party slot <paramref name="slot"/> is written back into the template of the same name, its items all empty; nothing when no template has the name.</summary>
@@ -112,13 +126,22 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The template of the next script word takes party slot <paramref name="replaced"/>, which the player chose: the
         /// member's magic is dispelled, the template loaded, the hand-over buffer (filled before by
-        /// <see cref="TakeHandOver"/>) given to the newcomer.
+        /// <see cref="TakeHandOver"/>) given to the newcomer; the container window of the slot closes (DF-E54). A word that
+        /// names no template changes nothing (DF-E19).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_replace")]
+        [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
+                     "a number outside the templates changes nothing: it is read before the replaced member's magic is dispelled (review finding N11, 18.12.2026)", "src/game/script/dialogue.c:1079-1084")]
+        [OriginalBug("DF-E54", "found by the review of 18.12.2026 (N10), not in revenloft-re's list: the replaced member's open container window stayed open, so the newcomer's inventory " +
+                               "took items from and into the container that had gone to the floor",
+                     "Thomas, 18.12.2026: fixed - the slot's container window closes when the newcomer takes it", "src/game/script/dialogue.c:1079-1084")]
         public static IEnumerable<Request> Replace(GameState g, int replaced)
         {
+            int template = DialogueRules.Next(g);
+            if (!IsTemplate(g, template)) yield break;          // DF-E19: no template, nothing dispelled, nothing handed over
             MemberEffects.DispelMagic(g, replaced);
-            if (!LoadTemplate(g, replaced)) yield break;       // DF-E19: no template, nothing handed over
+            Load(g, replaced, template);
+            g.OpenContainers[replaced] = OpenContainer.Closed;     // DF-E54
             yield return Request.Call(ReceiveHandedItems(g, replaced));
         }
 

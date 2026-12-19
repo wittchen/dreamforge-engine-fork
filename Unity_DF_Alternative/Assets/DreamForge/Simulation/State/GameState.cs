@@ -55,13 +55,61 @@ namespace DreamForge.Simulation
         /// <summary>The inventory's description bar shows a message (g_desc_msg_active) until tick <see cref="DescMessageUntil"/> (g_desc_msg_until).</summary>
         public int DescMessage;
         public uint DescMessageUntil;
+        /// <summary>
+        /// The description bar's message while <see cref="DescMessage"/> is set. The original shows whatever g_text_buf holds
+        /// when the bar is drawn again; the port keeps the message itself (nothing writes the buffer in between while the
+        /// inventory is open, assumed).
+        /// </summary>
+        public string DescMessageText = "";
         /// <summary>The inventory's member picked for a swap, -1 for none (g_panel_selected); the column the panel draws at (g_panel_y).</summary>
         public int PanelSelected = -1, PanelY;
         /// <summary>Flying missiles (gw->missiles, gvr->missile_count).</summary>
         public readonly List<PlacedObject> Missiles = new List<PlacedObject>();
         public int MissileCount;
-        /// <summary>The member shown in each spell panel (pnl->spellpanel_member).</summary>
+        /// <summary>The member shown in each spell panel (pnl->spellpanel_member); saved.</summary>
         public readonly int[] SpellPanelMember = new int[2];
+        /// <summary>Each spell panel: 0 closed, 1 open and drawn, 2 open and to be drawn again (pnl->spellpanel_open).</summary>
+        public readonly int[] SpellPanelOpen = new int[2];
+        /// <summary>The game clock tick until which each spell panel stays greyed after a cast, 0: not busy (pnl->spellpanel_busy_until).</summary>
+        public readonly uint[] SpellPanelBusyUntil = new uint[2];
+        /// <summary>Each spell panel's lines: one per cast left of the shown member's spells of the shown level (spls->line, g_spellpanel_count).</summary>
+        public readonly List<SpellPanelLine>[] SpellPanelLines = { new List<SpellPanelLine>(), new List<SpellPanelLine>() };
+        /// <summary>The slots per spell level the spell book rules last computed (g_spell_slots, eight counts, B1082).</summary>
+        public readonly byte[] SpellSlots = new byte[SpellTables.Levels];
+        /// <summary>The game's spell tables and texts (slots, ability tables, names, the spell panels' layout); empty without a game.</summary>
+        public SpellTables Spells = new SpellTables();
+        /// <summary>
+        /// Where a spell panel casts (spell_cast): (state, spell, member, result) as a sequence, the result 1 cast, 0 failed,
+        /// -2 cast without using a copy, anything else aborted (<see cref="SpellCast"/>). <see cref="SpellCast.Spell"/>; tests
+        /// put a cast of their own here.
+        /// </summary>
+        public Func<GameState, int, int, Out<int>, IEnumerable<Request>> CastSpell = SpellCast.Spell;
+
+        // ==== Stage "spells and rest", area 4: spell book screens, menu (begin) ====
+        /// <summary>
+        /// The COLORS entry the whole-screen layer is shown in instead of the level's palette set
+        /// (<see cref="SpellBookScreen.NoPalette"/>: the palette set); a spell book screen sets its own (g_palette after
+        /// pal_load). Only for the presentation.
+        /// </summary>
+        public int ScreenPalette = SpellBookScreen.NoPalette;
+        /// <summary>The screen palette's entries 0 to <see cref="SpellBookScreen.DimmedEntries"/> - 1 at 6/8 towards black (pal_blend_toward); false: bright.</summary>
+        public bool ScreenPaletteDimmed;
+        /// <summary>
+        /// How many palette fades out and in ran (pal_fade_out, pal_fade_in), each over
+        /// <see cref="SpellBookScreen.FadeTicks"/>: the presentation plays each new one; after a fade out the screen stays
+        /// black until the next fade in.
+        /// </summary>
+        public int PaletteFadesOut, PaletteFadesIn;
+        /// <summary>What the spell book screens keep while they run (their lists' columns, the bright palette, the colour map).</summary>
+        public readonly SpellBookState SpellBook = new SpellBookState();
+        /// <summary>The game menu runs (<see cref="GameMenu.Run"/>): its strip stands on the page. Only for the presentation.</summary>
+        public bool MenuOpen;
+        /// <summary>
+        /// The menu's load asks the presentation for its list of saves and waits while this is set: the presentation
+        /// clears it when the list closes without a load; a load starts the game anew from the save.
+        /// </summary>
+        public bool LoadRequested;
+        // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
         /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
         public int Ambient, LightBoost;
         /// <summary>The hour the sky was last updated for, -1 for none; the night picture shown (-1 by day) and the next one (g_sky_last_hour, g_sky_night_picture, g_sky_next_night_picture).</summary>
@@ -284,7 +332,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Takes the game over from a save as save_read does after reading the file: quest flags, position and facing (in
         /// step movement the middle of the cell), effect counters, raw ticks, time of day, the held item, the party (with
-        /// the caster bits recomputed), the spell panel members, the game clock, ambient light and boost, the container contents, item charges and open containers;
+        /// the caster bits recomputed), the spell panel members (both panels closed), the game clock, ambient light and boost, the container contents, item charges and open containers;
         /// and the companions' templates (copies of the save's built-in characters);
         /// then enters the level, schedules story event 9999, takes the missiles (after the entry, which empties their list) and sets the spin of the view.
         /// The data is taken at once; the returned sequence enters the level and does the rest (the game's rules may say something on entering).
@@ -292,7 +340,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
                                                   "the templates are the records the layout finds from the end of the file; " +
-                                                  "the screen resets (spell panels closed, portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
+                                                  "the screen resets (portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
         public IEnumerable<Request> ReadSave(SaveGame save)
         {
             if (!save.HasGameState) throw new ArgumentException("the game's save layout does not name the game state blocks", nameof(save));
@@ -324,6 +372,7 @@ namespace DreamForge.Simulation
             }
             SpellPanelMember[0] = save.SpellPanelMember[0];
             SpellPanelMember[1] = save.SpellPanelMember[1];
+            SpellPanelOpen[0] = SpellPanelOpen[1] = 0;
             GameClock.Set(this, save.GameClock);
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);

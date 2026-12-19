@@ -22,14 +22,29 @@ namespace DreamForge.Formats
             }
         }
 
+        /// <summary>The largest decoded size an array can hold (the runtime's limit for a byte array).</summary>
+        public const long MaxDecodedSize = 0x7FFFFFC7;
+
         /// <summary>
         /// Decodes <paramref name="src"/> into exactly <paramref name="expected"/> bytes.
         /// Never throws on bad data: if the input runs out, the bytes produced so far are returned
-        /// with Ok = false.
+        /// with Ok = false; a size below 0, above <see cref="MaxDecodedSize"/> or above what
+        /// <paramref name="src"/> can give in its method (a damaged header) gives nothing and Ok = false,
+        /// before anything is allocated.
         /// </summary>
-        public static Result Decode(byte[] src, int method, int expected, out byte[] output)
+        public static Result Decode(byte[] src, int method, long expected, out byte[] output)
         {
-            output = new byte[Math.Max(0, expected)];
+            if (expected < 0 || expected > MaxDecodedSize)
+            {
+                output = Array.Empty<byte>();
+                return new Result(false, 0, $"decoded size {expected} is not a size");
+            }
+            if (expected > MostFrom(src.Length, method))
+            {
+                output = Array.Empty<byte>();
+                return new Result(false, 0, $"decoded size {expected} is more than {src.Length} bytes can give");
+            }
+            output = new byte[expected];
             switch (method)
             {
                 case None:
@@ -45,7 +60,17 @@ namespace DreamForge.Formats
             }
         }
 
-        static Result Finish(int produced, int expected) =>
+        // The most bytes n input bytes can decode to: as many uncompressed; 129 per 2 in RLE (a repeat of 1 - c, c = -128);
+        // 18 per 2 in LZSS (a reference of length 15 + 3; the flag bytes only lower it). Unknown methods are refused later.
+        static long MostFrom(long n, int method) => method switch
+        {
+            None => n,
+            Rle => (n + 1) / 2 * 129,
+            Lzss => n * 9,
+            _ => long.MaxValue,
+        };
+
+        static Result Finish(int produced, long expected) =>
             produced >= expected
                 ? new Result(true, produced, null)
                 : new Result(false, produced, $"data runs out after {produced} of {expected} bytes");

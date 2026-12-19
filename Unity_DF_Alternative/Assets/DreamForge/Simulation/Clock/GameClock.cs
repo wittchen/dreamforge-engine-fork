@@ -30,7 +30,8 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The clock's step at the end of a frame. The first call takes the marks from the game clock. For every whole hour
         /// since the hour mark the time of day goes on one hour and the sky follows (<see cref="SkyClock.HourlyUpdate"/>);
-        /// at midnight every living member below full health heals one point; then every living member wearing the ring of
+        /// at midnight every living paladin's Lay on Hands is memorised and left once and every living member below full health
+        /// heals one point; then every living member wearing the ring of
         /// regeneration below full health heals one point. When more than half an hour has passed since the effect mark
         /// the poison and disease step runs with the phase (<see cref="MemberEffects.PoisonDiseaseTick"/>), which then goes
         /// on modulo 4. A sequence: the poison's damage can end the game.
@@ -38,7 +39,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/clock/clock.c", "clock_advance_time")]
         [OriginalBug("B077", "`alive || not an elf` let dead members (and empty slots) heal with the ring of regeneration",
                      "only living members heal with the ring", "src/game/clock/clock.c:68")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the paladin's priest spell renewed at midnight comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped; the original always has its four records")]
         public static IEnumerable<Request> AdvanceTime(GameState g)
         {
@@ -63,7 +64,7 @@ namespace DreamForge.Simulation
                         foreach (var p in g.Party)
                         {
                             if (p == null || p.Status >= StatusDead) continue;
-                            // the paladin's priest spell [0][7] memorised and left 1: comes with the spells' port
+                            if (p.ClassIds[0] == ItemRules.ClassPaladin) p.PriestSpells[SpellBooks.At(p, 0, SpellBooks.LayOnHandsCell)] = SpellBooks.Cell(1, 1);
                             if (p.HitPoints < p.MaxHitPoints) p.HitPoints++;     // and the portrait redrawn
                         }
                     }

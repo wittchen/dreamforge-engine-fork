@@ -126,6 +126,29 @@ namespace DreamForge.Tests.Items
             Assert.That((g.Party[1].Name, g.Party[1].Items.Count(i => i == 11), g.Here.FloorItems.Count), Is.EqualTo(("M1", 1, 0)));
         }
 
+        /// <summary>DF-E54 (review N10): the replaced member's open container window closes with the newcomer.</summary>
+        [Test]
+        public void AReplacementClosesTheSlotsContainerWindow()
+        {
+            var g = World(new[] { 0, 0x80, 0, 0 }, "0 4");
+            g.OpenContainers[1] = new OpenContainer { Kind = 1, Type = 0, State = 3, Item = 0x9c };
+            g.OpenContainers[2] = new OpenContainer { Kind = 1, Type = 0, State = 3, Item = 0x9c };
+            Companions.TakeHandOver(g, 1);
+            TestWorld.Run(Companions.Replace(g, 1));
+            Assert.That((g.Party[1].Name, g.OpenContainers[1].Kind, g.OpenContainers[1].Item, g.OpenContainers[2].Kind), Is.EqualTo(("T4", -1, -1, 1)), "DF-E54");
+        }
+
+        /// <summary>N11 (DF-E19): a word that names no template leaves the chosen member's magic too; the original dispelled it first, then loaded whatever lay there.</summary>
+        [Test]
+        public void AReplacementWithoutTemplateDispelsNothing()
+        {
+            var g = World(new[] { 0, 0x80, 0, 0 }, "0 10");
+            g.Party[1].Effects = 1 << 1;
+            g.Party[1].EffectTimer[1] = 1000;
+            TestWorld.Run(Companions.Replace(g, 1));
+            Assert.That((g.Party[1].Effects, g.Dialogue.Pc), Is.EqualTo((1 << 1, 2)), "N11: the effect stays, the word is read");
+        }
+
         [Test]
         public void ACopySharesNoArrayWithItsCharacter()
         {

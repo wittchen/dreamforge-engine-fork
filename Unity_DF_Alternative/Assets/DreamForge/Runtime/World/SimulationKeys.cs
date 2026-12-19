@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The presentation's half of the input that goes to the simulation and needs no Unity (docs/architecture.md, "Control
 // flow"): the one table that says which Unity key goes in as which of the original's scan codes (to be set anew later),
-// the point a key's click on a portrait goes to, and mouse look's turn as the hundredths of a degree the rules take over.
-// dotnet/DreamForge.Tests checks them.
+// the point a key's click on a portrait goes to, mouse look's turn as the hundredths of a degree the rules take over, and a
+// frame's keys and pointer as raw events. dotnet/DreamForge.Tests checks them.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
 
@@ -67,6 +68,91 @@ namespace DreamForge.World
             double angle = facing + pendingHundredths / 100.0;
             double yaw = clockwise ? angle : 360 - angle;
             return (float)(((yaw % 360) + 360) % 360);
+        }
+    }
+
+    /// <summary>
+    /// One Unity frame's keys and pointer as the simulation's raw events (SimulationInput): what went down, up or moved
+    /// since the frame before, and what was pressed and let go within the frame. Unity only reports the state at the end
+    /// of a frame (30 a second in the editor), while the original's interrupt handlers see every press; a press let go
+    /// within the frame (a tap on the trackpad, a quick key) goes in as a press and its release, so the simulation keeps it
+    /// as it keeps a quick click (Simulation.Mouse.WaitStarts), a held key or button let go and pressed again within
+    /// the frame (the second click of a quick double click) as its release and a press, and one let go, pressed and let
+    /// go again as its release, a press and its release.
+    /// </summary>
+    public static class SimulationFrameInput
+    {
+        /// <summary>
+        /// The keys' events: up for each scan in <paramref name="down"/> no longer in <paramref name="held"/>, then down for
+        /// each scan newly in <paramref name="held"/> that is not <paramref name="swallowed"/>, followed by up and down again
+        /// when it is in <paramref name="repressed"/> (let go and pressed again within the frame; a held scan only goes up
+        /// and down again), then down and up again for each scan in <paramref name="tapped"/> (pressed and let go within the
+        /// frame) that is neither held, down nor swallowed; in the order of <paramref name="scans"/> (the key table), each
+        /// scan once. Updates <paramref name="down"/>; a swallowed scan counts again once it is let go.
+        /// </summary>
+        public static void Keys(List<InputEvent> events, int[] scans, HashSet<int> down, HashSet<int> swallowed, HashSet<int> held, HashSet<int> tapped,
+                                HashSet<int> repressed = null)
+        {
+            tapped.ExceptWith(swallowed);   // a quick key that closed the menu or the view from above stays with them
+            tapped.ExceptWith(held);        // another key with the same scan code is held: that one counts
+            swallowed.RemoveWhere(sc => !held.Contains(sc));
+            for (int i = 0; i < scans.Length; i++)
+                if (down.Contains(scans[i]) && !held.Contains(scans[i])) { events.Add(InputEvent.KeyUp(scans[i])); down.Remove(scans[i]); }
+            for (int i = 0; i < scans.Length; i++)
+            {
+                if (!held.Contains(scans[i]) || swallowed.Contains(scans[i])) continue;
+                bool again = repressed != null && repressed.Remove(scans[i]);
+                if (down.Add(scans[i])) events.Add(InputEvent.KeyDown(scans[i]));
+                if (again)
+                {
+                    events.Add(InputEvent.KeyUp(scans[i]));
+                    events.Add(InputEvent.KeyDown(scans[i]));
+                }
+            }
+            for (int i = 0; i < scans.Length; i++)
+                if (tapped.Remove(scans[i]) && !down.Contains(scans[i]))
+                {
+                    events.Add(InputEvent.KeyDown(scans[i]));
+                    events.Add(InputEvent.KeyUp(scans[i]));
+                }
+        }
+
+        /// <summary>
+        /// The pointer's events at (<paramref name="col"/>, <paramref name="row"/>, play screen pixels): first, for the
+        /// buttons of <paramref name="held"/> also in <paramref name="repressed"/> (let go and pressed again within the
+        /// frame), the pointer with them pressed (when they were not held before) and then let go; then, for the buttons of
+        /// <paramref name="tapped"/> held before (let go, pressed and let go again within the frame), the pointer with them
+        /// let go; then, when the point or the buttons changed since the last one (<paramref name="last"/>; buttons -1 before the first), the pointer with
+        /// <paramref name="held"/> and <paramref name="tapped"/> (pressed and let go within the frame); then, for a tap, the
+        /// pointer again with <paramref name="held"/> alone. Unity's sight hit (<paramref name="sightKind"/>, 0 for none,
+        /// and <paramref name="sightIndex"/>) goes just before each pointer that presses a button. Updates
+        /// <paramref name="last"/> to the point and the buttons the game has now.
+        /// </summary>
+        public static void Pointer(List<InputEvent> events, ref (int Col, int Row, int Buttons) last, int col, int row, int held, int tapped,
+                                   int sightKind, int sightIndex, int repressed = 0)
+        {
+            tapped &= ~held;
+            repressed &= held;
+            if (repressed != 0)
+            {
+                int before = Math.Max(last.Buttons, 0) & held;   // what was let go this frame goes up with the first event
+                Send(events, ref last, col, row, before | repressed, sightKind, sightIndex);
+                Send(events, ref last, col, row, before & ~repressed, sightKind, sightIndex);
+            }
+            int retapped = tapped & Math.Max(last.Buttons, 0);   // held before, let go, pressed and let go again: its release first
+            if (retapped != 0) Send(events, ref last, col, row, last.Buttons & held, sightKind, sightIndex);
+            Send(events, ref last, col, row, held | tapped, sightKind, sightIndex);
+            if (tapped != 0) events.Add(InputEvent.Pointer(held, col, row));
+            last = (col, row, held);
+        }
+
+        // The pointer with buttons, when it differs from the last one; the sight hit before it when it presses a button.
+        static void Send(List<InputEvent> events, ref (int Col, int Row, int Buttons) last, int col, int row, int buttons, int sightKind, int sightIndex)
+        {
+            if (col == last.Col && row == last.Row && buttons == last.Buttons) return;
+            if (sightKind != 0 && sightIndex >= 0 && (buttons & ~Math.Max(last.Buttons, 0)) != 0) events.Add(InputEvent.SightHit(sightKind, sightIndex));
+            events.Add(InputEvent.Pointer(buttons, col, row));
+            last = (col, row, buttons);
         }
     }
 

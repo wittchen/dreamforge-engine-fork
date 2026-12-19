@@ -24,9 +24,11 @@ namespace DreamForge.World
     /// door leaves; a new level, wall or figure version rebuilds that part
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
     /// through ScreenOverlay; events go to the on-screen log. A click on a portrait goes to the game, whose rules open its
-    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). While the menu or the
-    /// view from above is open nothing is pumped, so the clock stands as in the original's menu.
-    /// The presentation never writes the state.
+    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
+    /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them); its load opens
+    /// the engine's list of saves (MouseControls). While that list or the view from above is open nothing is pumped.
+    /// The presentation never writes the state, except that the list of saves ends the menu's wait for it
+    /// (GameState.LoadRequested).
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -60,6 +62,16 @@ namespace DreamForge.World
         /// <summary>The play screen point and buttons the pointer gives this frame (set by MouseControls).</summary>
         public Vector2Int Pointer { get; set; }
         public int Buttons { get; set; }
+        /// <summary>
+        /// The buttons pressed and let go within this frame (set by MouseControls): they go to the game as a press and its
+        /// release at <see cref="Pointer"/> (SimulationInput), so a click shorter than a Unity frame reaches it.
+        /// </summary>
+        public int Taps { get; set; }
+        /// <summary>
+        /// The held buttons let go and pressed again within this frame (set by MouseControls): the game gets their release
+        /// and their press, so a quick second click is not lost (SimulationInput).
+        /// </summary>
+        public int Repressed { get; set; }
         /// <summary>
         /// Unity's sprite under a click in the view this frame: its kind (WorldClicks.SightFigure, SightFixture,
         /// SightFloorItem; 0 for none) and its number in the state's list (set by MouseControls).
@@ -138,8 +150,10 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
             clickNext = null;
+            Taps = 0;
+            Repressed = 0;
             foreach (var e in events)
                 if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;
@@ -194,6 +208,10 @@ namespace DreamForge.World
                 loader.PlaceFigures(between);
             }
             screens.PaletteSet = g.PaletteSet;
+            screens.ScreenPalette = g.ScreenPalette;
+            screens.ScreenPaletteDimmed = g.ScreenPaletteDimmed;
+            screens.FadesOut = g.PaletteFadesOut;
+            screens.FadesIn = g.PaletteFadesIn;
             screens.Clock = (runner != null ? runner.Ticks : 0) + tickRest;   // the defeat's wipe plays on the game's clock
             while (g.Events.TryTake(out var e)) Take(e);
         }
@@ -202,12 +220,6 @@ namespace DreamForge.World
         {
             switch (e.Kind)
             {
-                case GameEventKind.Click:
-                    Click(e.Value);
-                    break;
-                case GameEventKind.OpenMenu:
-                    GetComponent<MouseControls>()?.OpenMenu();
-                    break;
                 case GameEventKind.ItemTaken:
                     Log($"picked up the {ItemName(e.Value)} (item {e.Value})");
                     break;
@@ -215,7 +227,10 @@ namespace DreamForge.World
                     Log($"dropped the {ItemName(e.Value)} (item {e.Value})");
                     break;
                 case GameEventKind.Defeat:
-                    Restart();
+                    Restart("defeated");
+                    break;
+                case GameEventKind.GameEnd:
+                    Restart("the game is won");
                     break;
                 case GameEventKind.Sound:
                     Log($"sound {e.Value} at volume {e.Member}");
@@ -227,16 +242,17 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The defeat's end (CombatFlow.Defeat posts it after the last click): the game starts again from its start save,
-        /// as the scene started it, by loading the game's scene anew (GameStart.Begin), so nothing of this run is kept.
+        /// The end of the defeat (CombatFlow.Defeat posts it after the last click) or of the game's ending (GameEnd, after
+        /// its film): the game starts again from its start save, as the scene started it, by loading the game's scene anew
+        /// (GameStart.Begin), so nothing of this run is kept. <paramref name="why"/> goes to the log.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the original's starter clears the party and starts the program again (game_exit(0xc)); here the game's scene loads anew from the start save")]
-        void Restart()
+        void Restart(string why)
         {
             if (restarting) return;
             restarting = true;
-            runner = null;   // the defeat's sequence stands for good; nothing is pumped until the scene is gone
-            Log("defeated: the game starts again");
+            runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
+            Log($"{why}: the game starts again");
             GameStart.Begin(loader.Game);
         }
 
@@ -257,15 +273,6 @@ namespace DreamForge.World
             if (col < 0) return false;
             clickNext = new Vector2Int(col, row);
             return true;
-        }
-
-        /// <summary>Click case <paramref name="i"/> (StrahdControls' areas) the game hands on: the spell panel buttons and the spell panels, not built yet.</summary>
-        void Click(int i)
-        {
-            var areas = g.Controls?.Areas;
-            if (areas == null || i < 0 || i >= areas.Length) return;
-            var a = areas[i];
-            Log(a.Action == ScreenAction.Caster ? $"spell panel of member {a.Member}: not built yet" : $"click case {i}: not built yet");
         }
 
         string ItemName(int type) => loader.ItemTypes != null ? loader.ItemTypes.Name(type).ToLowerInvariant() : $"item {type}";

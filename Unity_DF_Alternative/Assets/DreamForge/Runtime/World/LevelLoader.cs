@@ -189,9 +189,18 @@ namespace DreamForge.World
             set.Add(what);
         }
 
-        /// <summary>The RES4 entries the current level draws: wall faces facing open cells, floor, ceiling, overlays.</summary>
+        /// <summary>
+        /// The RES4 entries the current level draws: wall faces facing open cells, floor, ceiling, overlays, whatever else
+        /// the built meshes draw (door frames, leaves) and S's tiles of the picture behind the view.
+        /// </summary>
         void CollectTextureUses(SortedDictionary<int, SortedSet<string>> uses, string prefix)
         {
+            var listed = new HashSet<int>();   // this level's entries (the export of every level fills one list)
+            void Use(int entry, string what)
+            {
+                if (entry >= 0) listed.Add(entry);
+                AddUse(uses, entry, what);
+            }
             var lv = parsedLevel; int rows = LevelTextures.Rows(lv.Header);
             int[] dx = { 0, 1, 0, -1 }, dy = { 1, 0, -1, 0 };
             for (int y = 0; y < lv.Height; y++)
@@ -212,24 +221,37 @@ namespace DreamForge.World
                         if (r.Kind == FaceTextureKind.Missing || r.Kind == FaceTextureKind.Nothing) continue;
                         string where = (rows > 1 ? (row == 0 ? " upper row" : " lower row") : "") +
                                        (across > 1 ? (half == 0 ? " left half" : " right half") : "");
-                        AddUse(uses, r.Entry, $"{prefix}wall type {cell.WallType} face {face}{where} (texture {r.Number}{(r.Kind == FaceTextureKind.Shape ? ", masked" : "")})");
+                        Use(r.Entry, $"{prefix}wall type {cell.WallType} face {face}{where} (texture {r.Number}{(r.Kind == FaceTextureKind.Shape ? ", masked" : "")})");
                     }
                     if (cell.UpperBand && levelTextures.BandTexels > 0)
                     {
                         var band = levelTextures.ResolveBand(cell.WallType, face);
                         if (band.Kind == FaceTextureKind.Wall || band.Kind == FaceTextureKind.Shape)
-                            AddUse(uses, band.Entry, $"{prefix}wall type {cell.WallType} face {face} upper band (texture {band.Number})");
+                            Use(band.Entry, $"{prefix}wall type {cell.WallType} face {face} upper band (texture {band.Number})");
                     }
                 }
             }
             var h = lv.Header;
             if (!levelTextures.PlainFloorAndCeiling)   // S: plain colours, no tiles
             {
-                AddUse(uses, levelTextures.TileEntry(h.FloorTile), $"{prefix}floor (tile {h.FloorTile})");
-                if (h.CeilingTile >= 0) AddUse(uses, levelTextures.TileEntry(h.CeilingTile), $"{prefix}ceiling (tile {h.CeilingTile})");
+                Use(levelTextures.TileEntry(h.FloorTile), $"{prefix}floor (tile {h.FloorTile})");
+                if (h.CeilingTile >= 0) Use(levelTextures.TileEntry(h.CeilingTile), $"{prefix}ceiling (tile {h.CeilingTile})");
             }
             if (overlays != null)
-                foreach (var o in overlays) AddUse(uses, o.Entry, $"{prefix}overlay: kind {o.Record.Kind} on wall ({o.Wall.x}, {o.Wall.y}) face {o.Face}");
+                foreach (var o in overlays) Use(o.Entry, $"{prefix}overlay: kind {o.Record.Kind} on wall ({o.Wall.x}, {o.Wall.y}) face {o.Face}");
+            // What else the built geometry draws (S's door frames with their own wall type and offset, the leaves' sides):
+            // the keys of this cache's materials on the meshes.
+            if (root != null && textureCache != null)
+                foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                    foreach (var m in r.sharedMaterials)
+                        if (textureCache.KeyOf(m, out int key) && key >= 0 && !listed.Contains(key))
+                            Use(key, $"{prefix}built geometry: {r.gameObject.name}");
+            // S: the floor and ceiling tiles of the picture behind the view (BackdropTiles)
+            if (levelTextures.PlainFloorAndCeiling && backdropOn)
+            {
+                if (backdropFloor != null) Use(backdropTextureBase + h.FloorTexture, $"{prefix}floor in the picture behind the view (texture {h.FloorTexture})");
+                if (backdropCeiling != null) Use(backdropTextureBase + h.CeilingTexture, $"{prefix}ceiling in the picture behind the view (texture {h.CeilingTexture})");
+            }
         }
 
         /// <summary>The RES3 entries the current level's sprites draw (every view of multi-view sprites).</summary>
@@ -282,6 +304,7 @@ namespace DreamForge.World
         [SerializeField] bool textured = true;
         [Tooltip("Base material; its shader must be DreamForge/LevelUnlit (texture x vertex colour).")]
         [SerializeField] Material material;
+        Material ownMaterial;   // made in Awake when the inspector sets none: destroyed with the loader (DontSave)
         [SerializeField] bool tintVanishingWalls = true;
 
         [Header("Camera (live)")]
@@ -488,6 +511,7 @@ namespace DreamForge.World
                 var shader = Shader.Find("DreamForge/LevelUnlit");
                 if (shader == null) { Fail("No material set and shader DreamForge/LevelUnlit not found."); return; }
                 material = new Material(shader) { hideFlags = HideFlags.DontSave };
+                ownMaterial = material;
             }
 
             screenLog = GetComponent<OnScreenLog>();
@@ -516,6 +540,12 @@ namespace DreamForge.World
                     Debug.Log($"[SIM] start given on the command line: level {startLevel}, cell ({startX}, {startY}), facing {spawnFacing}");
                 }
                 else if (startError != null) Debug.LogWarning($"[SIM] {startError}; starting as the scene says");
+                // -rest-step, -rest-learned, -spell-fx, -spell-busy: the paces set in the game's own spell tables, which every
+                // start of this program takes, the load from the menu included; the command line stays the same, so a start
+                // after a defeat sets the same values again
+                var paces = GameProfile.SpellPaceFromArguments(Environment.GetCommandLineArgs(), Profile.World.Spells, out var paceErrors);
+                foreach (string pace in paces) Debug.Log($"[SIM] pace given on the command line: {pace}");
+                foreach (string paceError in paceErrors) Debug.LogWarning($"[SIM] {paceError}");
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 if (!StartSimulation(save, atSave)) Fail("The game could not start on the simulation; see the console.");
@@ -643,6 +673,13 @@ namespace DreamForge.World
         /// <summary>With the simulation: puts the figures' and missiles' cards where they stand now (gliding with <paramref name="between"/>).</summary>
         public void PlaceFigures(SceneInBetween between) => figures.Place(between);
 
+        /// <summary>
+        /// With the simulation: figure <paramref name="monster"/>'s point at <paramref name="cam"/>'s height where its card
+        /// stands now, set towards the camera as its picture is (world space); false when it has no card (ScreenOverlay's
+        /// Detect labels).
+        /// </summary>
+        public bool FigurePoint(int monster, Camera cam, out Vector3 world) => figures.EyeLevelPoint(monster, cam, out world);
+
         SpriteMeasures FigureMeasures()
         {
             var sl = Sprites;
@@ -668,18 +705,19 @@ namespace DreamForge.World
         }
 
         // what the sprites were last built from (FillFromState)
-        readonly List<(int Type, int Col, int Row, int Facing)> builtSprites = new List<(int, int, int, int)>();
-        readonly List<(int Type, int Col, int Row, int Facing)> nowSprites = new List<(int, int, int, int)>();
+        readonly List<(int Type, int Col, int Row, int Facing, bool Flying)> builtSprites = new List<(int, int, int, int, bool)>();
+        readonly List<(int Type, int Col, int Row, int Facing, bool Flying)> nowSprites = new List<(int, int, int, int, bool)>();
 
         /// <summary>
-        /// Everything <see cref="FillFromState"/> takes from <paramref name="here"/> but the fixtures' frames (the sprites
-        /// step those themselves): the floor items' types and places, then the fixtures' types, places and facings.
+        /// Everything the sprites are built from in <paramref name="here"/> but the fixtures' frames (a fixture with more
+        /// than one picture follows the state's frame in <see cref="StepSpriteAnimation"/>): the floor items' types,
+        /// places, facings and whether they fly (lifted), then the fixtures' types, places and facings.
         /// </summary>
-        static void SpritesFrom(LevelState here, List<(int Type, int Col, int Row, int Facing)> into)
+        static void SpritesFrom(LevelState here, List<(int Type, int Col, int Row, int Facing, bool Flying)> into)
         {
             into.Clear();
-            foreach (var o in here.FloorItems) into.Add((o.Type, o.Col, o.Row, -1));
-            foreach (var o in here.Fixtures) into.Add((o.Type, o.Col, o.Row, (o.StateBits >> 3) & 7));
+            foreach (var o in here.FloorItems) into.Add((o.Type, o.Col, o.Row, o.Face, o.Flying));
+            foreach (var o in here.Fixtures) into.Add((o.Type, o.Col, o.Row, (o.StateBits >> 3) & 7, false));
         }
 
         bool SpritesChanged(LevelState here)
@@ -1150,6 +1188,8 @@ namespace DreamForge.World
             if (spriteQuad != null) Destroy(spriteQuad);
             backdrop?.Destroy();
             wallShade?.Destroy();
+            hdArt?.Dispose();
+            if (ownMaterial != null) Destroy(ownMaterial);
         }
 
         // ---- geometry ----
@@ -1467,7 +1507,10 @@ namespace DreamForge.World
                 o.Sprite = sv.gameObject;
                 sv.FollowState(WorldClicks.SightFixture, o.Index);
                 sv.ShowFrame(o.Frame);
+                // With the simulation a sprite with more than one picture follows the state's frame (StepSpriteAnimation),
+                // also the secret door, whose frame no rebuild looks at.
                 if (typeFrames > 1) { sv.AnimateObject(o.Type, type, sl); animatedSprites.Add(sv); }
+                else if (Simulated && frames > 1) animatedSprites.Add(sv);
                 if (twoLayer)
                 {
                     var upper = PlaceOriginal($"Object {o.Type} upper layer",
@@ -1476,6 +1519,7 @@ namespace DreamForge.World
                     upper?.FollowState(WorldClicks.SightFixture, o.Index);
                     upper?.ShowFrame(o.Frame);
                     if (upper != null && typeFrames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
+                    else if (upper != null && Simulated && frames > 1) animatedSprites.Add(upper);
                 }
                 // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
                 // 1 or less blocks nothing. A layout without that field keeps the drawn width.
@@ -1982,16 +2026,22 @@ namespace DreamForge.World
             return true;
         }
 
-        /// <summary>Whether <paramref name="ray"/> meets a drawn (not transparent) pixel of a sprite card.</summary>
+        /// <summary>
+        /// Whether <paramref name="ray"/> meets a drawn (not transparent) pixel of a sprite card. A sprite that shows
+        /// nothing (inactive, or its renderer off: the original draws nothing from this side) takes no click, as the
+        /// original makes click boxes only for what it draws.
+        /// </summary>
         static bool SpriteHit(Transform t, Ray ray, out float dist)
         {
             dist = 0;
+            var renderer = t.GetComponent<Renderer>();
+            if (!t.gameObject.activeInHierarchy || renderer == null || !renderer.enabled) return false;
             var plane = new Plane(t.forward, t.position);
             if (!plane.Raycast(ray, out dist)) return false;
             var local = t.InverseTransformPoint(ray.GetPoint(dist));   // the quad is x -0.5..0.5, y -1..0
             float u = local.x + 0.5f, v = local.y + 1f;
             if (u < 0 || u > 1 || v < 0 || v > 1) return false;
-            var tex = t.GetComponent<Renderer>()?.sharedMaterial?.mainTexture as Texture2D;
+            var tex = renderer.sharedMaterial?.mainTexture as Texture2D;
             if (tex == null || !tex.isReadable) return true;
             return tex.GetPixel((int)(u * tex.width), (int)(v * tex.height)).a > 0.1f;
         }

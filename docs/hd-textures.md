@@ -287,9 +287,9 @@ What the providers do with your pictures, as far as read:
 
 ## Exporting a level's originals
 
-In Play mode, right-click the **LevelLoader** component on **LevelWalk** and choose **Export this level's textures for HD**. That writes the current level's original textures to `originals\RES4\`, with a list of where each is used.
+In Play mode, right-click the **LevelLoader** component on **LevelWalk** and choose **Export this level's textures for HD**. That writes the current level's original textures to `originals\RES4\`, with a list of where each is used. The list takes the wall faces, floor, ceiling and overlays, whatever else the built meshes draw (door frames, the leaves' sides) and, in *Strahd*, the floor and ceiling tiles of the picture behind the view.
 
-Level 1 (the inn, wall set 0) uses 15 entries:
+Level 1 of *Menzoberranzan* (the inn, wall set 0) used 15 entries when it was counted, before the list also took what the built meshes draw; a new export may list more (door frames, the leaves' sides) *(assumed: not counted again)*:
 
 | Entry | What |
 |---|---|

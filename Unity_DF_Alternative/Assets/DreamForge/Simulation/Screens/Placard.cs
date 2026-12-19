@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A placard standing in for what is not built yet (a film): two centred lines in font 1 in
-// the original's stone frame, until the player clicks. Not in the original.
+// A placard standing in for what is not built yet (a film; the game menu's automap, save, quit and options): two
+// centred lines in font 1 in the original's stone frame, until the player clicks. Not in the original.
 using System.Collections.Generic;
 using DreamForge.Core;
 
@@ -18,7 +18,8 @@ namespace DreamForge.Simulation
         /// buttons are released, pressed and released, then the queued clicks are dropped.
         /// </summary>
         [NotOriginal(NotOriginalKind.Placeholder, "stands in for a film (cine_play), which stays a placard (Thomas, 17.12.2026); " +
-                                                  "its frame's tiles come from a generator of its own, so the game's random numbers stay the original's")]
+                                                  "its frame's tiles come from a generator of its own (ScreenLayers.PlacardTiles), so for a film the game's random numbers stay the original's; " +
+                                                  "standing in for a screen that draws its stone tiles from the game's random numbers (the game menu's entries, GameMenu.Run) it leaves them otherwise than the original")]
         public static IEnumerable<Request> Show(GameState g, string title)
         {
             var art = g.Art;

@@ -22,7 +22,7 @@ namespace DreamForge.Tests
         public void ANegativeSavedTimeIsTheSavesHour()
         {
             var layout = StrahdsPossession.Profile.Saves;
-            var b = new byte[layout.PartyOffset + (SaveGame.PartySize + layout.BuiltIns) * layout.RecordSize + layout.Tail];
+            var b = new byte[layout.MissileCountAt + 4 + 8 + 4 + layout.AmbientFromEnd];      // room for the game state blocks, no missiles, no containers
             BitConverter.GetBytes(unchecked((int)0xFFFF8000)).CopyTo(b, layout.TimeOfDayAt);
             var save = SaveGame.Parse(b, layout);
             Assert.That(save.HasTimeOfDay, Is.True);

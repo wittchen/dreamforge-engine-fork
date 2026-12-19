@@ -129,7 +129,7 @@ namespace DreamForge.Games
                 yield return Request.Frame(FrameTicks);
                 if (QuitRequested(g)) yield break;
                 if (g.PendingStoryEvent != 0) yield return Request.Call(DispatchStoryEvent(g));
-                if (g.MenuRequest != 0) GameMenu(g);
+                if (g.MenuRequest != 0) yield return Request.Call(GameMenu(g));
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 MessageLine.Draw(g);
@@ -297,8 +297,25 @@ namespace DreamForge.Games
 
         static IEnumerable<Request> TimedScript(GameState g, int script) => g.Here != null ? TriggerScripts.Run(g, script) : Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_expire_spell_panels: not ported")]
-        static void ExpireSpellPanels(GameState g) { }
+        // ==== Stage "spells and rest", area 1: spell panels (begin) ====
+
+        /// <summary>The spell panels' busy times run out (<see cref="SpellPanels.ExpireBusy"/>).</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_expire_spell_panels")]
+        static void ExpireSpellPanels(GameState g) => SpellPanels.ExpireBusy(g);
+
+        /// <summary>
+        /// The party panels drawn: the presentation composes the party strip from the state (PlayScreen.Compose), so only the
+        /// state of hud_draw_party_panels is kept here, an open panel to be drawn again marked drawn.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits, the hands and the spell panels are drawn by the presentation from the state")]
+        static void DrawPartyPanels(GameState g)
+        {
+            for (int panel = 0; panel < 2; panel++)
+                if (g.SpellPanelOpen[panel] == SpellPanels.Redraw) g.SpellPanelOpen[panel] = SpellPanels.Drawn;     // spellpanel_draw
+        }
+
+        // ==== Stage "spells and rest", area 1: spell panels (end) ====
 
         /// <summary>
         /// One frame of the world: the view cast and its cells marked in view, the world step, the frame's draw list
@@ -338,9 +355,6 @@ namespace DreamForge.Games
             g.Random.Seed(g.Clock.Ticks);                                              // sky.c:41 rng_seed(pf_ticks())
         }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "hud_draw_party_panels: drawn by the presentation")]
-        static void DrawPartyPanels(GameState g) { }
-
         [NotOriginal(NotOriginalKind.Placeholder, "snd_sfx_flush_queue: not ported")]
         static void FlushSounds(GameState g) { }
 
@@ -357,13 +371,12 @@ namespace DreamForge.Games
         /// <summary>The pending story event runs (story_event_dispatch, StrahdStory.Dispatch through the story hooks).</summary>
         static IEnumerable<Request> DispatchStoryEvent(GameState g) => g.Story?.DispatchEvent() ?? Array.Empty<Request>();
 
-        [NotOriginal(NotOriginalKind.Placeholder, "game_menu: the presentation opens the menu on the event; the screen redraw with its world step on leaving it " +
-                                                  "(ViewRedraw.Redraw, menu.c:460-524) comes with the menu")]
-        static void GameMenu(GameState g)
-        {
-            g.Events.Post(GameEventKind.OpenMenu);
-            g.MenuRequest = 0;
-        }
+        // ==== Stage "spells and rest", area 4: the game menu (begin) ====
+
+        /// <summary>The game menu (<see cref="Simulation.GameMenu.Run"/>): the strip of rest, pray, memorize and the rest along the top.</summary>
+        static IEnumerable<Request> GameMenu(GameState g) => Simulation.GameMenu.Run(g);
+
+        // ==== Stage "spells and rest", area 4: the game menu (end) ====
 
     }
 }

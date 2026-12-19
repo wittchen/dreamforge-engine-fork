@@ -22,7 +22,8 @@ namespace DreamForge.World
         readonly Palette palette;
         readonly Material baseMaterial;
         readonly Dictionary<int, Texture2D> textures = new Dictionary<int, Texture2D>();
-        readonly Dictionary<int, Material> materials = new Dictionary<int, Material>();
+        // by texture and wall shading (WallShading's answer, which follows the level: a level with the picture behind shades its walls)
+        readonly Dictionary<(int Key, int Shading), Material> materials = new Dictionary<(int, int), Material>();
         readonly HashSet<int> stubs = new HashSet<int>();
         readonly bool spriteCanvas;
         readonly int spriteCanvasHeight;
@@ -101,11 +102,11 @@ namespace DreamForge.World
 
         public Material Material(int key)
         {
-            if (materials.TryGetValue(key, out var m)) return m;
+            int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
+            if (materials.TryGetValue((key, shading), out var m)) return m;
             m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
             m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
             if (key == DepthOnly) m.SetFloat("_ColorMask", 0f);
-            int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
             if (shading >= 0 && key != LevelTextures.Placeholder && !originals.ContainsKey(key) && res != null && palette != null)
             {
                 m.SetTexture("_ShadeTex", ShadeSteps(key));
@@ -118,8 +119,17 @@ namespace DreamForge.World
                 m.SetFloat("_AlphaClip", 1f);
                 m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
             }
-            materials[key] = m;
+            materials[(key, shading)] = m;
             return m;
+        }
+
+        /// <summary>The texture key of a material this cache made (<see cref="Material"/>); false for any other material.</summary>
+        public bool KeyOf(Material m, out int key)
+        {
+            foreach (var kv in materials)
+                if (kv.Value == m) { key = kv.Key.Key; return true; }
+            key = -1;
+            return false;
         }
 
         /// <summary>
@@ -247,7 +257,7 @@ namespace DreamForge.World
         byte[] SpriteRgba(int key, out int w, out int h)
         {
             var e = res.Entries[key];
-            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
             if (ColumnShape.IsStub(data)) { stubs.Add(key); w = h = 1; return new byte[4]; }
             var s = ColumnShape.Decode(data, spriteCanvasHeight);
@@ -266,7 +276,7 @@ namespace DreamForge.World
         ColumnShape MaskedWallShape(int key, bool warn)
         {
             var e = res.Entries[key];
-            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, (int)e.DecodedSize, out byte[] data);
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
             if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
             if (ColumnShape.IsStub(data)) { if (warn) Warnings.Add($"masked wall {key} is an empty stub"); return null; }
             var s = ColumnShape.Decode(data);

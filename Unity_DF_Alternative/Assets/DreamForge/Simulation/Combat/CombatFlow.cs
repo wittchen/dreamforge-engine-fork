@@ -124,7 +124,7 @@ namespace DreamForge.Simulation
         /// Figure <paramref name="index"/> of the level attacks the party (combat_monster_attack): out of reach nothing; a
         /// gaze slays every member that fails its saving throw; a shot launches the game's missile
         /// (<see cref="CombatTables.ShotMissile"/>) in the blow's direction; nobody to attack is the miss sound; a miss (also
-        /// on Stoneskin, which ends) its line and the miss sound. A hit: the level drain, the afflictions, the damage, the
+        /// on Stoneskin, which takes the blow and ends with its last, <see cref="MemberEffects.StoneskinBlow"/>) its line and the miss sound. A hit: the level drain, the afflictions, the damage, the
         /// ward striking back (2d6 to the figure, the ward spent), the attack sound, then the party-down check.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_monster_attack")]
@@ -147,7 +147,7 @@ namespace DreamForge.Simulation
                     yield return Request.Call(Missiles.Launch(g, g.Combat.ShotMissile, blow.Angle, -1, monster.Row, monster.Col));
                     yield break;
                 case MonsterStrike.Stoneskin:
-                    MemberEffects.EffectExpire(g, blow.Target, MemberEffects.EffectStoneskin);     // the target's Stoneskin took the blow
+                    MemberEffects.StoneskinBlow(g, blow.Target);       // DF-E22: the target's Stoneskin took the blow; the original ended it at once
                     goto case MonsterStrike.Missed;
                 case MonsterStrike.Missed:
                     g.PostMessage(string.Format(g.Combat.Texts.FigureMisses, g.TypeNumbered(monster.Type).Name));

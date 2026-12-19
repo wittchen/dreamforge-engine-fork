@@ -117,6 +117,24 @@ namespace DreamForge.Simulation
             return path;
         }
 
+        /// <summary>
+        /// The saves beside a game's INIT file at <paramref name="initPath"/>: the SAVE.DAT (any case) of each SAVE* folder
+        /// in its folder, in the folders' order ignoring case. The game list's check and the start take their party's
+        /// save from this list.
+        /// </summary>
+        public static List<string> SaveFiles(string initPath)
+        {
+            var list = new List<string>();
+            var folders = Directory.GetDirectories(Path.GetDirectoryName(initPath), "SAVE*");
+            Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
+            foreach (var f in folders)
+            {
+                var save = FindFile(new[] { f }, "SAVE.DAT");
+                if (save != null) list.Add(save);
+            }
+            return list;
+        }
+
         /// <summary>Finds a file by name, ignoring case, in the given folders in order. Returns null if absent.</summary>
         public static string FindFile(IEnumerable<string> folders, string name)
         {

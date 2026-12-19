@@ -186,7 +186,7 @@ namespace DreamForge.Simulation
             {
                 case RequestKind.Frame:
                     hooks.Poll();
-                    return e == null && !(hooks.Ticks < hookDeadline);
+                    return e == null && Reached(hooks.Ticks, hookDeadline);
                 case RequestKind.WaitInput:
                     hooks.Poll();
                     return PollWaitOnState(e);
@@ -202,7 +202,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// One pass of clock_wait_ticks' loop on the game state: a pending key in the mask ends the wait with its code; a
         /// mouse button in the mask is held until all buttons are released, then ends it with 0x1f8 + the buttons first
-        /// seen; with flag 4 it ends at once with 0x1f0; else the deadline ends it with 0 (compared unsigned).
+        /// seen; with flag 4 it ends at once with 0x1f0; else the deadline ends it with 0 (compared by the difference, Reached).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/core/sys.c", "clock_wait_ticks")]
         [OriginalBug("B096", "flag 4 (return at once) was cleared before the loop, so 0x1f0 was never returned",
@@ -232,13 +232,21 @@ namespace DreamForge.Simulation
                 Answer(ReturnAtOnceResult);
                 return true;
             }
-            if (e == null && !(hooks.Ticks < hookDeadline))
+            if (e == null && Reached(hooks.Ticks, hookDeadline))
             {
                 Answer(0);
                 return true;
             }
             return false;
         }
+
+        /// <summary>
+        /// Whether the tick counter <paramref name="now"/> has reached <paramref name="deadline"/>, compared by their
+        /// difference, so a deadline past the counter's wrap at 2^32 still lies ahead.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the deadline is compared by the difference, not unsigned: a deadline that wrapped ended the wait at once, " +
+                                               "and the runner passes no ticks between its steps, so a loop of frames never ended; the original's timer goes on in its interrupt")]
+        static bool Reached(uint now, uint deadline) => unchecked((int)(now - deadline)) >= 0;
 
         void Answer(int value)
         {

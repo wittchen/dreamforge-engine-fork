@@ -52,6 +52,22 @@ namespace DreamForge.Formats
         public int[] ItemTimer = new int[9];
         /// <summary>Game tick of the next strength drain recovery (+0x1ee).</summary>
         public int StrengthDrainTick;
+
+        // The spell books and the spell panel (revenloft-re include/records.h, struct party_member +0x6a, +0x12f, +0x130, +0x1f2).
+        /// <summary>Spell levels per book (rows of <see cref="MageSpells"/> and <see cref="PriestSpells"/>).</summary>
+        public const int SpellLevels = 8;
+        /// <summary>Spells per spell level in a book row (S: 10; M and P: 18, docs/formats/saves.md); from the layout.</summary>
+        public int SpellsPerLevel = SaveLayout.SpellsPerLevelS;
+        /// <summary>
+        /// The spell cells of the mage and the priest book (+0x6a, +0xba in S), level by level: per cell the low four bits
+        /// the times the spell is memorised (0xf: the spell is not in the book), the high four bits the casts left until the
+        /// next rest. All 0xf when the layout has no books.
+        /// </summary>
+        public byte[] MageSpells = Unknown(SpellLevels * SaveLayout.SpellsPerLevelS), PriestSpells = Unknown(SpellLevels * SaveLayout.SpellsPerLevelS);
+        /// <summary>The spell panel's level shown (+0x12f, s8) and its first line shown (+0x130, u8).</summary>
+        public int SpellLevelShown, SpellFirstShown;
+        /// <summary>The Stoneskin counter (+0x1f2, unk_1f2 in revenloft-re): raised by the spell, lowered when its effect ends.</summary>
+        public int StoneskinCount;
         /// <summary>The whole record as stored (<see cref="SaveLayout.RecordSize"/> bytes), for the fields not read above.</summary>
         public byte[] Record;
 
@@ -74,6 +90,8 @@ namespace DreamForge.Formats
             c.LastDamage = (int[])LastDamage.Clone();
             c.ItemStrengthSaved = (int[])ItemStrengthSaved.Clone();
             c.ItemTimer = (int[])ItemTimer.Clone();
+            c.MageSpells = (byte[])MageSpells.Clone();
+            c.PriestSpells = (byte[])PriestSpells.Clone();
             c.Record = (byte[])Record?.Clone();
             return c;
         }
@@ -141,7 +159,27 @@ namespace DreamForge.Formats
             c.ItemEffects = S32(b, o, layout.ItemEffectsAt);
             ReadInts(b, o, layout.ItemTimerAt, c.ItemTimer);
             c.StrengthDrainTick = S32(b, o, layout.StrengthDrainAt);
+            if (layout.SpellsAt >= 0)
+            {
+                int cells = SpellLevels * layout.SpellsPerLevel;
+                c.SpellsPerLevel = layout.SpellsPerLevel;
+                c.MageSpells = new byte[cells];
+                c.PriestSpells = new byte[cells];
+                Array.Copy(b, o + layout.SpellsAt, c.MageSpells, 0, cells);
+                Array.Copy(b, o + layout.SpellsAt + cells, c.PriestSpells, 0, cells);
+            }
+            if (layout.SpellLevelShownAt >= 0) c.SpellLevelShown = (sbyte)b[o + layout.SpellLevelShownAt];
+            if (layout.SpellFirstShownAt >= 0) c.SpellFirstShown = b[o + layout.SpellFirstShownAt];
+            c.StoneskinCount = S32(b, o, layout.StoneskinAt);
             return c;
+        }
+
+        // A book of cells all 0xf: no spell known (a record without books in its layout).
+        static byte[] Unknown(int cells)
+        {
+            var b = new byte[cells];
+            for (int i = 0; i < cells; i++) b[i] = 0xFF;
+            return b;
         }
 
         // An s32 field of the record, 0 when the layout has none (at < 0); an array of them likewise.
@@ -270,6 +308,8 @@ namespace DreamForge.Formats
         [OriginalBug("B151", "a missile count above 150 read past the missile table",
                      "a count outside 0 to the table size rejects the file with a message (the party panel shows no such save either)", "src/game/save/save.c:138")]
         [NotOriginal(NotOriginalKind.Inferred, "ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes")]
+        [NotOriginal(NotOriginalKind.Addition, "a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message " +
+                                               "(review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles")]
         static void ReadGameState(SaveGame s, byte[] b, SaveLayout layout)
         {
             s.QuestFlags = new byte[layout.QuestFlagBytes];
@@ -299,6 +339,8 @@ namespace DreamForge.Formats
             if (layout.AmbientFromEnd >= 0)
             {
                 int at = b.Length - layout.AmbientFromEnd;
+                if (layout.MissileCountAt >= 0 && s.ContainersAt > at)
+                    throw new InvalidDataException($"SAVE.DAT: {s.MissileCount} flying missiles reach into the end of the file: the file is damaged");
                 s.Ambient = BitConverter.ToInt32(b, at);
                 s.LightBoost = BitConverter.ToInt32(b, at + 4);
                 int builtInStart = b.Length - layout.Tail - layout.BuiltIns * layout.RecordSize;

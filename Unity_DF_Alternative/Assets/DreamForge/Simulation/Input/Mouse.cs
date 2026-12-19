@@ -35,6 +35,7 @@ namespace DreamForge.Simulation
             var s = g.Input;
             int mask = EventMask(s.Buttons, buttons, row != s.DriverRow || col != s.DriverCol);
             if (s.BetweenPolls) s.PressedBetweenPolls |= buttons & ~s.Buttons & 3;     // for the polls after it (PollButtons)
+            if ((buttons & ~s.Buttons & 3) != 0) { s.PressRow = row; s.PressCol = col; }   // where it went down (DialogueScreen.AnswerMenu)
             s.Buttons = buttons;
             s.DriverRow = row;
             s.DriverCol = col;
@@ -46,15 +47,24 @@ namespace DreamForge.Simulation
         /// <paramref name="row"/> held at the screen's edges. With no button held the game keeps its own pointer, so
         /// nothing changes and no event reaches it: held at the edge, a pointer above the window would be row 0 and ask
         /// for the menu at every move. A press dragged out goes on at the held point and is let go at the game's
-        /// pointer, where a held zone kept it.
+        /// pointer, where a held zone kept it. While a spell book's list stands, a pointer right of or below the window
+        /// counts as the screen's right column or bottom row (<see cref="SpellBookScreen.EdgeCol"/>,
+        /// <see cref="SpellBookScreen.EdgeRow"/>), so the bright picture shows when the pointer leaves past that edge.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026 (Thomas: ignore the outside): the original's mouse never leaves the screen; " +
                                                "a pointer outside the window keeps the game's place and asks for no menu")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026 (the outside counts as the edge): while a spell book's list stands, a pointer right of or " +
+                                               "below the window counts as the right column or the bottom row, where the screen shows its bright picture; " +
+                                               "the original's mouse stops at the edge")]
         public static void OutsideWindow(GameState g, int buttons, ref int col, ref int row)
         {
             if (buttons != 0) return;
+            int heldCol = col, heldRow = row;
             col = g.Input.PointerCol;
             row = g.Input.PointerRow;
+            if (g.SpellBook.Rows[0] == null) return;    // no list stands (SpellBookScreen.Menu)
+            if (heldCol == SpellBookScreen.EdgeCol) col = heldCol;
+            if (heldRow == SpellBookScreen.EdgeRow) row = heldRow;
         }
 
         /// <summary>

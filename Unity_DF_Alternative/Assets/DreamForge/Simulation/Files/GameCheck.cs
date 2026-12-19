@@ -47,10 +47,13 @@ namespace DreamForge.Simulation
         /// <paramref name="expectedLevels"/> (0: not checked). A different count is a warning; the game stays startable,
         /// because other releases may differ. So is a missing <paramref name="skyPictures"/>, the file of the sky's
         /// clouds, sun, moon and mountains (the profile's ViewLayout.SkyPictures; null: not checked): the sky is then
-        /// drawn without them. Never throws.
+        /// drawn without them. A game that takes its party from a save (its world runs on the simulation) passes
+        /// <paramref name="readSave"/> (the game: SaveGame.Open(path, its SaveLayout); null: not checked): it needs an INIT
+        /// file and beside it a SAVEnn folder whose SAVE.DAT reads without an exception (<see cref="DataPaths.SaveFiles"/>),
+        /// else it is missing. Never throws.
         /// </summary>
         public static GameCheckResult Check(Dictionary<string, string> map, string key, int expectedLevels, Func<string, int> countLevels,
-                                            string mapError = null, string skyPictures = null)
+                                            string mapError = null, string skyPictures = null, Action<string> readSave = null)
         {
             if (map == null) return Missing(mapError != null ? $"{DataPaths.FileName} can't be read" : $"no {DataPaths.FileName} found");
             var folders = DataPaths.GameFolders(map, key);
@@ -69,6 +72,11 @@ namespace DreamForge.Simulation
             int count;
             try { count = countLevels(levels); }
             catch (Exception e) { return Missing($"{LevelsFileName} can't be read: {e.GetType().Name}: {e.Message}"); }
+            if (readSave != null)
+            {
+                string noSave = NoSave(folders, readSave);
+                if (noSave != null) return Missing(noSave);
+            }
             var warnings = new List<string>();
             if (expectedLevels > 0 && count != expectedLevels) warnings.Add($"{LevelsFileName} has {count} levels, {expectedLevels} expected");
             if (skyPictures != null)
@@ -80,6 +88,31 @@ namespace DreamForge.Simulation
             }
             return warnings.Count > 0 ? new GameCheckResult(GameReadiness.Warning, string.Join("; ", warnings))
                                       : new GameCheckResult(GameReadiness.Ready, null);
+        }
+
+        // Why no save can give the party, or null when one reads: INIT found, a SAVEnn folder beside it whose SAVE.DAT reads.
+        static string NoSave(List<string> folders, Action<string> readSave)
+        {
+            List<string> saves;
+            try
+            {
+                string init = DataPaths.FindFile(folders, "INIT");
+                if (init == null) return $"INIT not found in: {string.Join("; ", folders)}";
+                saves = DataPaths.SaveFiles(init);
+            }
+            catch (Exception e) { return $"the saves can't be looked for: {e.GetType().Name}: {e.Message}"; }
+            if (saves.Count == 0) return "no SAVEnn folder with a SAVE.DAT beside INIT: the game takes its party from a save";
+            string last = null;
+            foreach (string save in saves)
+            {
+                try
+                {
+                    readSave(save);
+                    return null;
+                }
+                catch (Exception e) { last = $"{e.GetType().Name}: {e.Message}"; }
+            }
+            return $"no SAVE.DAT can be read ({saves.Count} found; the last: {last})";
         }
 
         static GameCheckResult Missing(string why) => new GameCheckResult(GameReadiness.Missing, why);

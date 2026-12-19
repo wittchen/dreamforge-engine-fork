@@ -338,9 +338,16 @@ namespace DreamForge.World
 
         void Update()
         {
-            if (!(party != null && party.SheetVisible)) { held = null; return; }
+            if (!(party != null && party.SheetVisible)) { LetGo(); return; }
             var kb = Keyboard.current;
-            if (kb != null && kb.vKey.wasPressedThisFrame) { useGameArt = !useGameArt; held = null; }
+            if (kb != null && kb.vKey.wasPressedThisFrame) { UseGameArt = !useGameArt; LetGo(); }
+        }
+
+        // Puts the picked item back where it is: the screen draws it in its slot again (a picked one is drawn as empty).
+        void LetGo()
+        {
+            if (held != null) dirty = true;
+            held = null;
         }
 
         public static Vector2Int? ScreenPixel(Vector2 gui)
@@ -501,7 +508,7 @@ namespace DreamForge.World
 
             var ev = Event.current;
             var p = ScreenPixel(ev.mousePosition);
-            if (ev.type == EventType.MouseDown && ev.button == 1) { party.SheetVisible = false; held = null; ev.Use(); return; }
+            if (ev.type == EventType.MouseDown && ev.button == 1) { party.SheetVisible = false; LetGo(); ev.Use(); return; }
             if (ev.type == EventType.MouseDown && ev.button == 0 && p.HasValue) { Click(p.Value); ev.Use(); }
 
             float kx = r.width / Width, ky = r.height / Height;

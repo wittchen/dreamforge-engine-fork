@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The spell effect animation over the party portraits: the first sequence ported onto the resumable control flow.
-// It moves to the spells system when that is ported; the services below become the HUD, drawing, sound and party systems.
+// The spell effect animation over the party portraits (revenloft-re src/game/spells/cast.c, spell_play_fx): the frames of
+// the game's animation over a member's portrait, or over every living member's, three ticks each (SpellTables.FxFrameTicks).
+// The picture is state (ScreenLayers.Fx), which PlayScreen.Compose draws over the party strip.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -10,7 +11,9 @@ namespace DreamForge.Simulation
     /// <summary>One spell effect animation (the original's <c>struct spell_fx_anim</c>): HUD picture, position, frame sequence.</summary>
     public sealed class SpellFxAnim
     {
+        /// <summary>The picture, counted from the play screen's pictures (ScreenArt.HudBase).</summary>
         public int Image { get; }
+        /// <summary>The screen row (the original's x) and the column from the member's column (the original's y).</summary>
         public int X { get; }
         public int Y { get; }
         public int FrameCount { get; }
@@ -26,86 +29,51 @@ namespace DreamForge.Simulation
         }
     }
 
-    /// <summary>What <see cref="SpellFx"/> calls in systems that are not ported yet; each member names the original it stands for.</summary>
-    public interface ISpellFxServices
-    {
-        /// <summary><c>gd->res_base_hud</c>: the first HUD picture resource.</summary>
-        int ResBaseHud { get; }
-        /// <summary><c>g->party[member].status</c>: the unsigned 16-bit state bits.</summary>
-        int MemberStatus(int member);
-        /// <summary><c>pnl->portrait_dirty[member] = 1</c>.</summary>
-        void MarkPortraitDirty(int member);
-        /// <summary><c>hud_draw_party_panels(flip)</c>.</summary>
-        void DrawPartyPanels(int flip);
-        /// <summary><c>gfx_draw_res(sprite_no, row, col, res_id, res_group)</c>.</summary>
-        void DrawRes(int spriteNo, int row, int col, int resId, int resGroup);
-        /// <summary><c>gfx_page_copy_region(g_draw_page, x, y, w, h)</c>: the region of the draw page to the shown page.</summary>
-        void CopyRegion(int x, int y, int w, int h);
-        /// <summary><c>snd_sfx_flush_queue()</c>.</summary>
-        void FlushSoundQueue();
-    }
-
     /// <summary>Spell effect animations over the party portraits.</summary>
-    public sealed class SpellFx
+    public static class SpellFx
     {
-        /// <summary>The original's MEMBER_DEAD: a member whose status is below it is alive.</summary>
-        public const int MemberDead = 0x4000;
-
-        readonly ISpellFxServices fx;
-        readonly IReadOnlyList<SpellFxAnim> anims;
-
-        public SpellFx(ISpellFxServices services, IReadOnlyList<SpellFxAnim> animations)
-        {
-            fx = services ?? throw new ArgumentNullException(nameof(services));
-            anims = animations ?? throw new ArgumentNullException(nameof(animations));
-        }
+        /// <summary>
+        /// The original's ticks each frame of an animation stands (clock_wait_ticks(3, 0)): the default of
+        /// <see cref="SpellTables.FxFrameTicks"/>, which the animation waits.
+        /// </summary>
+        public const int FrameTicks = 3;
 
         /// <summary>
-        /// Plays animation <paramref name="animIndex"/> over the portrait of member <paramref name="who"/>, or over every
-        /// living member when <paramref name="allMembers"/> is set, one frame per three ticks; animation 5 is drawn twice,
-        /// the second copy 0x21 lower. NOTE (original behaviour): with all members, the closing copy uses the panel of the
-        /// last living member, not of <paramref name="who"/>.
+        /// Plays animation <paramref name="animIndex"/> of the game's table (<see cref="SpellTables.FxAnims"/>) over the
+        /// portrait of member <paramref name="who"/>, or over every living member when <paramref name="allMembers"/> is
+        /// set, one frame per <see cref="SpellTables.FxFrameTicks"/> ticks (the original's three); the game's twice-drawn
+        /// animation (<see cref="SpellTables.FxDrawnTwice"/>) has a second copy further right. Afterwards the portraits are drawn again without it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_play_fx")]
-        public IEnumerable<Request> PlayFx(int who, int animIndex, bool allMembers)
+        [OriginalBug("B1084", "with every member and none alive the closing copy of the panels used an unset panel row",
+                     "the picture over the portraits is taken away whole; the presentation draws the strip from the state", "src/game/spells/cast.c:387-389")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing, hud_draw_party_panels and the copies to the shown page are the presentation's: " +
+                                                  "it draws the party strip and the animation's picture (ScreenLayers.Fx) from the state; the sound queue's flush is the presentation's")]
+        [NotOriginal(NotOriginalKind.Addition, "an animation number the game's table does not hold plays nothing")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: the ticks per picture are the spell tables' (SpellTables.FxFrameTicks, the original's 3 by default), so the player build's command line can set them at the acceptance")]
+        public static IEnumerable<Request> PlayFx(GameState g, int who, int animIndex, bool allMembers)
         {
-            SpellFxAnim anim; int frame, frameAll, framePtr; int panelY = 0, step, stepAll, member;   // panel_y: uninitialised in the original
-            anim = anims[animIndex];
-            frame = 0;
-            if (!allMembers) {
-                panelY = who % 2 * 0x35 + who / 2 * 0xd3;
-                for (step = 0; step < anim.FrameCount; step++) {
-                    // clock_frame_mark(): the wait below counts from here
-                    fx.MarkPortraitDirty(who);
-                    fx.DrawPartyPanels(0);
-                    fx.DrawRes(anim.Frames[frame], anim.X, panelY + anim.Y, fx.ResBaseHud + anim.Image, 0);
-                    if (animIndex == 5) fx.DrawRes(anim.Frames[frame], anim.X, panelY + 0x21 + anim.Y, fx.ResBaseHud + anim.Image, 0);
-                    fx.CopyRegion(0x113, panelY, 0x7d, 0x35);
-                    fx.FlushSoundQueue();
-                    frame++;
-                    yield return Request.Frame(3);   // clock_wait_ticks(3, 0)
-                }
-            } else {
-                for (stepAll = 0, frameAll = frame; stepAll < anim.FrameCount; frameAll++, stepAll++) {
-                    // clock_frame_mark()
-                    framePtr = frameAll;
-                    for (member = 0; member < 4; member++) {
-                        if (fx.MemberStatus(member) < MemberDead) {
-                            panelY = member % 2 * 0x35 + member / 2 * 0xd3;
-                            fx.MarkPortraitDirty(member);
-                            fx.DrawPartyPanels(0);
-                            fx.DrawRes(anim.Frames[framePtr], anim.X, panelY + anim.Y, fx.ResBaseHud + anim.Image, 0);
-                            if (animIndex == 5) fx.DrawRes(anim.Frames[framePtr], anim.X, panelY + 0x21 + anim.Y, fx.ResBaseHud + anim.Image, 0);
-                        }
-                    }
-                    fx.CopyRegion(0x113, 0, 0x7d, 0x140);
-                    fx.FlushSoundQueue();
-                    yield return Request.Frame(3);   // clock_wait_ticks(3, 0)
-                }
+            var t = g.Spells;
+            if (animIndex < 0 || animIndex >= t.FxAnims.Length) yield break;
+            var anim = t.FxAnims[animIndex];
+            var fx = g.Screen.Fx;
+            fx.Picture = anim.Image;
+            fx.Row = anim.X;
+            fx.Column = anim.Y;
+            fx.SecondColumn = animIndex == t.FxDrawnTwice ? anim.Y + t.FxSecondColumn : PortraitFx.None;
+            for (int step = 0; step < anim.FrameCount; step++)
+            {
+                Ticks.FrameMark(g);                              // clock_frame_mark
+                int members = 0;
+                if (!allMembers) members = 1 << who;
+                else
+                    for (int member = 0; member < GameState.PartySize; member++)
+                        if (g.Party[member] != null && g.Party[member].Status < CombatRules.StatusDead) members |= 1 << member;
+                fx.Members = members;
+                fx.Frame = anim.Frames[step];
+                yield return Request.Frame(t.FxFrameTicks);      // clock_wait_ticks(3, 0)
             }
-            fx.MarkPortraitDirty(who);
-            fx.DrawPartyPanels(0);
-            fx.CopyRegion(0x113, panelY, 0x7d, 0x35);
+            fx.Members = 0;                                      // hud_draw_party_panels: the portraits without it
         }
     }
 }

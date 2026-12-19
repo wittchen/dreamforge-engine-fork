@@ -52,6 +52,8 @@ namespace DreamForge.Games
         public InventoryLayout Inventory;
         /// <summary>The conversation screen's layout; null: none.</summary>
         public DialogueLayout Dialogue;
+        /// <summary>The spells' tables and texts of the program (slots, ability tables, names, the spell panels' layout); null: none.</summary>
+        public SpellTables Spells;
     }
 
     public static class GameWorld
@@ -59,7 +61,7 @@ namespace DreamForge.Games
         /// <summary>
         /// A state for <paramref name="profile"/>'s game before a save is read: the levels from <paramref name="levels"/>,
         /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
-        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the draw list's tables, the game's story rules and what the screens draw from
+        /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the spell tables, the draw list's tables, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
         /// </summary>
         [OriginalBugKept("B700", "as revenloft-re: the scripts' offset is read as the INIT entry's 16 bits; the original stored only the low half of an int whose high half stays 0", "src/res/gamedata.c:131")]
@@ -73,6 +75,7 @@ namespace DreamForge.Games
             g.SetItemTables(w.Items);
             g.InventoryLayout = w.Inventory;
             g.DialogueLayout = w.Dialogue;
+            g.Spells = w.Spells ?? new SpellTables();
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,

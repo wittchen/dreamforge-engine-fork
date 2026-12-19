@@ -81,7 +81,7 @@ namespace DreamForge.Tests.Items
 
         // Fighters with the original's doll boxes of the off hand; one container type (kind 1, four slots) in item 0x9c,
         // whose number is above 0x7F (DF-E4).
-        static GameState ClickWorld(int bagWeight = 2, int swordWeight = 8, int maxWeight = 0x7f)
+        internal static GameState ClickWorld(int bagWeight = 2, int swordWeight = 8, int maxWeight = 0x7f)
         {
             var tables = new ItemTables
             {
@@ -98,9 +98,9 @@ namespace DreamForge.Tests.Items
         }
 
         // Opens the screen: its loop up to its first frame.
-        static void Open(GameState g) => Assert.That(new SequenceRunner(InventoryScreen.Run(g)).Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done));
+        internal static void Open(GameState g) => Assert.That(new SequenceRunner(InventoryScreen.Run(g)).Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done));
 
-        static void Click(GameState g, int row, int col, int mode) => TestWorld.RunClicking(g, InventoryScreen.Click(g, row, col, mode));
+        internal static void Click(GameState g, int row, int col, int mode) => TestWorld.RunClicking(g, InventoryScreen.Click(g, row, col, mode));
 
         [Test]
         public void ThePackGridTakesTheSlotUnderTheClick()
@@ -147,6 +147,51 @@ namespace DreamForge.Tests.Items
             Click(g, 0xdb + 1, 0x10 + 1, InventoryScreen.ClickLeft);
             Assert.That((g.Containers[0].Slots[0], g.HeldItem), Is.EqualTo((Sword, -1)),
                         "DF-E4: 0 - 10 (the bag 0x9c) + 16 <= 2 x 4, the sword goes into the window's first slot");
+        }
+
+        /// <summary>DF-E57 (review N16): after the drop key laid the held item on the floor, the description bar shows what it showed on entering (the kept rows), not the item.</summary>
+        [Test]
+        public void DfE57TheDropKeyClearsTheBar()
+        {
+            var g = ClickWorld();
+            var runner = new SequenceRunner(InventoryScreen.Run(g));
+            runner.Advance(0, null);
+            var l = StrahdInventoryLayout.Layout;
+            byte[] Bar() => Enumerable.Range(l.BarRow * g.Screen.Full.Width, l.BarRows * g.Screen.Full.Width).Select(i => (byte)g.Screen.Full.Px[i]).ToArray();
+            var entered = Bar();
+            g.Party[1].Items[5] = Sword;
+            Click(g, 331, 0x50 + 23, InventoryScreen.ClickLeft);
+            Assert.That((g.HeldItem, Bar()), Is.Not.EqualTo((-1, entered)), "the sword on the cursor, described");
+            int scan = Array.IndexOf(Keyboard.CodeTable, l.DropKey);
+            Keyboard.OnKey(g, scan);
+            runner.Advance(1, null);
+            Assert.That((g.HeldItem, Bar()), Is.EqualTo((-1, entered)), "DF-E57: dropped, the bar cleared");
+        }
+
+        /// <summary>DF-E58 (review N17): an exchange in the container window draws the member's load badge again.</summary>
+        [Test]
+        public void DfE58TheWindowsExchangeDrawsTheBadge()
+        {
+            var g = ClickWorld(bagWeight: 10, swordWeight: 16, maxWeight: 0x7f);
+            var empty = Array.Empty<byte>();
+            var res2 = Enumerable.Repeat(empty, 0x12).ToArray();
+            res2[3] = Sprites(6, 16);
+            res2[0x10] = Sprites(1, 8);
+            res2[0x11] = Sprites(4, 8);
+            var files = new Dictionary<string, byte[]>
+            {
+                ["RES2"] = Res(res2),
+                ["RES0"] = Res(empty, Sprites(GameFont.Characters, 8, Enumerable.Repeat((byte)6, GameFont.Characters).ToArray())),
+            };
+            g.Art = new ScreenArt(name => files.TryGetValue(name, out var f) ? f : throw new FileNotFoundException(name));
+            Open(g);
+            g.SetHeldItem(Bag, 0);
+            Click(g, 0x80, 0x40, InventoryScreen.ClickLeft);
+            int Badges() => g.Screen.Full.Ops.Count(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Res == "RES2" && o.Picture.Entry == 0x11);
+            int before = Badges();
+            g.SetHeldItem(Sword, 1);
+            Click(g, 0xdb + 1, 0x10 + 1, InventoryScreen.ClickLeft);
+            Assert.That((g.Containers[0].Slots[0], Badges() - before), Is.EqualTo((Sword, 1)), "DF-E58: the sword in the window, the badge drawn");
         }
 
         // ---- the screen from the game's files

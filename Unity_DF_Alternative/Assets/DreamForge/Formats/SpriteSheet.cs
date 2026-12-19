@@ -56,7 +56,7 @@ namespace DreamForge.Formats
                 throw new InvalidDataException($"sprite sheet {count} x {width} x {height}");
             var stream = new byte[entry.Length - 5 - headerLength];
             Buffer.BlockCopy(entry, 5 + headerLength, stream, 0, stream.Length);
-            var r = ResCompression.Decode(stream, compression, count * width * height, out byte[] pixels);
+            var r = ResCompression.Decode(stream, compression, (long)count * width * height, out byte[] pixels);
             if (!r.Ok) throw new InvalidDataException($"sprite data: {r.Message}");
             return new SpriteSheet(count, width, height, transparent, compression, pixels) { Table = table };
         }

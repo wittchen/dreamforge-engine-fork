@@ -4,12 +4,18 @@
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.Linux64 -logFile -
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.MacOS -logFile -
 // Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/..., ignored by git).
+// A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
+// builds without one.
 // Builds with the Steam module are for your own use only for now (NOTICE).
 using System;
+using System.Diagnostics;
+using System.IO;
+using DreamForge.Games;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace DreamForge.Build
 {
@@ -54,8 +60,81 @@ namespace DreamForge.Build
                 options = BuildOptions.None,
             });
             var summary = report.summary;
-            Finish(summary.result == BuildResult.Succeeded,
-                   $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, {output}");
+            bool built = summary.result == BuildResult.Succeeded;
+            if (built && target == BuildTarget.StandaloneOSX)
+            {
+                string icon = MacAppIcon(output, out bool iconOk);
+                if (iconOk) Debug.Log(icon);
+                else Debug.LogWarning(icon);
+            }
+            Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, {output}");
+        }
+
+        /// <summary>
+        /// Gives the built macOS app <paramref name="app"/> its icon, made by the first game of the list that brings one
+        /// (<see cref="GameProfile.AppIcon"/>) from the game data on this machine, so no picture of the game is kept in the repository or the project settings: an ICNS file in
+        /// Contents/Resources under the name the app's Info.plist gives as CFBundleIconFile (the entry is added when the
+        /// build wrote none); then the bundle is signed anew ad hoc if Unity had signed it, as adding a file breaks the
+        /// seal. Without game data the app stays without an icon. Returns the line for the build log; <paramref name="ok"/>
+        /// is false when there is no icon or a step failed.
+        /// </summary>
+        internal static string MacAppIcon(string app, out bool ok)
+        {
+            ok = false;
+            GameProfile.IconMaker make = null;
+            foreach (var game in GameProfile.All)
+                if (game.AppIcon != null) { make = game.AppIcon; break; }
+            string error = "no game brings an app icon";
+            byte[] icns = make?.Invoke(out error);
+            if (icns == null) return $"[Build] no app icon, the app keeps the default one: {error}";
+            try
+            {
+                string plist = Path.Combine(app, "Contents", "Info.plist");
+                if (!File.Exists(plist)) return $"[Build] no app icon: {plist} not found";
+                string name = Tool("/usr/bin/plutil", out int exit, "-extract", "CFBundleIconFile", "raw", "-o", "-", plist).Trim();
+                if (exit != 0 || name.Length == 0)
+                {
+                    name = "AppIcon.icns";
+                    Tool("/usr/bin/plutil", out exit, "-replace", "CFBundleIconFile", "-string", name, plist);
+                    if (exit != 0) return $"[Build] no app icon: plutil could not add CFBundleIconFile to {plist} (exit {exit})";
+                }
+                // The value may leave out the extension (Apple's Info.plist reference).
+                string file = Path.GetExtension(name).Length == 0 ? name + ".icns" : name;
+                File.WriteAllBytes(Path.Combine(app, "Contents", "Resources", file), icns);
+
+                string seal = "";
+                if (Directory.Exists(Path.Combine(app, "Contents", "_CodeSignature")))
+                {
+                    string said = Tool("/usr/bin/codesign", out exit, "--force", "--sign", "-", app);
+                    if (exit != 0) return $"[Build] app icon {file} written, but signing the app anew failed (exit {exit}): {said.Trim()}";
+                    seal = ", signed anew ad hoc";
+                }
+                Directory.SetLastWriteTime(app, DateTime.Now);   // lets Finder and the Dock notice the new icon
+                ok = true;
+                return $"[Build] app icon: Contents/Resources/{file} ({icns.Length} bytes) from the game's title picture{seal}";
+            }
+            catch (Exception e)
+            {
+                return $"[Build] no app icon: {e.GetType().Name}: {e.Message}";
+            }
+        }
+
+        /// <summary>Runs a macOS tool and returns what it wrote (output and errors).</summary>
+        static string Tool(string program, out int exit, params string[] args)
+        {
+            // Each argument in double quotes: paths may hold spaces. (Unity's Mono has no ProcessStartInfo.ArgumentList.)
+            var start = new ProcessStartInfo(program, string.Join(" ", Array.ConvertAll(args, a => "\"" + a.Replace("\"", "\\\"") + "\"")))
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+            };
+            using (var p = Process.Start(start))
+            {
+                var errors = p.StandardError.ReadToEndAsync();
+                string output = p.StandardOutput.ReadToEnd();
+                p.WaitForExit();
+                exit = p.ExitCode;
+                return output + errors.Result;
+            }
         }
 
         /// <summary>Logs the outcome; in batch mode also ends Unity with exit code 0 or 1.</summary>

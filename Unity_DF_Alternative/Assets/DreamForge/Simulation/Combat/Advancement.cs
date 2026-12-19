@@ -75,11 +75,12 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Level drain on member <paramref name="member"/>: the class of the highest level loses one (a random one among
         /// equals), its experience goes to the middle of the new level's range, the message, the lost level's hit points
-        /// (<see cref="DrainLevelHp"/>). A member at level 1 dies instead (hit points 0, level 0, dead, ailments cleared).
+        /// (<see cref="DrainLevelHp"/>), and before the message the spell books fitted to the member's levels (a paladin's or
+        /// a cleric's priest book, each mage class's mage book) and the member's open spell panel drawn again. A member at
+        /// level 1 dies instead (hit points 0, level 0, dead, ailments cleared, its open spell panel closed).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_drain_level")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell books fitted to the new level (spellbook_fit_priest_slots, spellbook_fit_mage_slots) and the member's spell panel refreshed or closed " +
-                                                  "(pnl->spellpanel_open, portrait_dirty) come with the spells and the spell panels")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state")]
         public static void DrainLevel(GameState g, int member)
         {
             var c = g.Party[member];
@@ -106,6 +107,12 @@ namespace DreamForge.Simulation
                 var table = g.Items.XpTable;
                 // the table holds the least experience of level L + 1 at [L]: the new level's range is [level - 1] .. [level]
                 c.Experience[slot] = (uint)(table[cls, level - 1] * 1000 + (table[cls, level] - table[cls, level - 1]) * 1000 / 2);
+                if (c.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.FitPriestSlots(g, member, c.Levels[0]);
+                for (int k = 0; k < Character.Classes; k++)
+                    if (c.ClassIds[k] == ItemRules.ClassMage) SpellBooks.FitMageSlots(g, member, c.Levels[k]);
+                for (int k = 0; k < Character.Classes; k++)
+                    if (c.ClassIds[k] == ItemRules.ClassCleric) SpellBooks.FitPriestSlots(g, member, c.Levels[k]);
+                if (g.SpellPanelOpen[member / 2] != SpellPanels.Closed && g.SpellPanelMember[member / 2] == member) g.SpellPanelOpen[member / 2] = SpellPanels.Redraw;
                 g.PostMessage(string.Format(g.Combat.Texts.LosesLevel, c.Name));
                 DrainLevelHp(g, member, cls, oldLevel);
                 return;
@@ -116,6 +123,7 @@ namespace DreamForge.Simulation
                 c.Levels[slot] = 0;
                 c.Status |= CombatRules.StatusDead;
                 c.Status &= ~(CombatRules.StatusDiseased | CombatRules.StatusPoisoned | CombatRules.StatusParalysed);
+                SpellPanels.CloseFor(g, member);
             }
         }
 
