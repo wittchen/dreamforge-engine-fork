@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The presentation's half of the input that goes to the simulation and needs no Unity (docs/architecture.md, "Control
 // flow"): the one table that says which Unity key goes in as which of the original's scan codes (to be set anew later),
-// the point a key's click on a portrait goes to, mouse look's turn as the hundredths of a degree the rules take over, and a
-// frame's keys and pointer as raw events. dotnet/DreamForge.Tests checks them.
+// the keys and characters that go in as codes while text entry is on, the point a key's click on a portrait goes to,
+// mouse look's turn as the hundredths of a degree the rules take over, and a frame's keys, typed keys and pointer as raw
+// events. dotnet/DreamForge.Tests checks them.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -33,15 +34,47 @@ namespace DreamForge.World
         /// <summary>
         /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), I, [ and ]
         /// (the engine's inventory), G (its drop), L (log), H (frame), O (portrait test), C and 1 to 4 (character sheet),
-        /// - and = (texel aspect), left Alt (free pointer), P (party strip), E (the engine's use). With the simulation
+        /// - and = (texel aspect), left Alt (free pointer), P (party strip), E (the engine's use), V (the sheet's art). With the simulation
         /// (S) E, G, I, [ and ] do nothing (the game's inventory opens with a click on a portrait), and C and 1 to 4
         /// click the portrait of the first member or of member 1 to 4 (<see cref="PortraitPoint"/>, PartyPanel).
         /// </summary>
         public static readonly string[] EngineKeys =
         {
             "Tab", "M", "I", "LeftBracket", "RightBracket", "G", "L", "H", "O", "C", "Digit1", "Digit2", "Digit3", "Digit4",
-            "Minus", "Equals", "LeftAlt", "P", "E",
+            "Minus", "Equals", "LeftAlt", "P", "E", "V",
         };
+
+        /// <summary>
+        /// The game has text entry on (InputState.TextEntry, set by SimulationHost each frame): the engine's keys
+        /// (<see cref="EngineKeys"/>) do nothing, so that letters, digits and Esc go to the game as text.
+        /// </summary>
+        public static bool TextEntry;
+
+        /// <summary>
+        /// The keys that go in as their codes while text entry is on (InputState.TextEntry), when pressed: Backspace,
+        /// Enter (both), Esc and Tab, the codes of the original's keys 0x0e, 0x1c, 0x01 and 0x0f. The typed characters
+        /// come from the keyboard's text (<see cref="TypedCode"/>).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the cursor keys, the keypad's and the function keys do not go in while text entry is on; the original gives them codes " +
+                                               "from 0x13b up, which the line editors' filters refuse, but the save's name is cleared by such a first key")]
+        public static readonly (string Key, int Code)[] TextKeys =
+        {
+            ("Backspace", 8), ("Enter", 0x0d), ("NumpadEnter", 0x0d), ("Escape", 0x1b), ("Tab", 9),
+        };
+
+        /// <summary>
+        /// The key code a typed character goes in as while text entry is on: a small letter as its capital (the original's
+        /// keys give capitals only), a capital, digit, space or punctuation mark when one of the original's keys gives it
+        /// (Keyboard.CodeTable), else 0 (not sent: ä, ö, ü, ß, ?, ! and the like, and control characters).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the character comes by the player's keyboard layout, not by the key's place: on a German keyboard Z gives Z, " +
+                                               "where the original's scan code would give Y; Shift gives no other character (Shift and 1 give 1 in the original, ! here is not sent)")]
+        public static int TypedCode(char c)
+        {
+            if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
+            if (c < ' ' || c > '~') return 0;
+            return Array.IndexOf(Keyboard.CodeTable, (int)c) > 0 ? c : 0;
+        }
 
         /// <summary>
         /// The play screen point (column, row) a click on member <paramref name="member"/>'s portrait goes to: the middle
@@ -115,6 +148,31 @@ namespace DreamForge.World
                     events.Add(InputEvent.KeyDown(scans[i]));
                     events.Add(InputEvent.KeyUp(scans[i]));
                 }
+        }
+
+        /// <summary>
+        /// Text entry ends, or nothing was pumped for a while: the keys of the table that are pressed now
+        /// (<paramref name="pressed"/>) and not down for the game go into <paramref name="swallowed"/>, so they go in
+        /// neither down nor up until let go (the Esc that ended a note does not reach the screen behind it), and the
+        /// characters still waiting in <paramref name="typed"/> are dropped.
+        /// </summary>
+        public static void Swallow(HashSet<int> swallowed, HashSet<int> down, IEnumerable<int> pressed, Queue<int> typed)
+        {
+            typed.Clear();
+            foreach (int sc in pressed)
+                if (!down.Contains(sc)) swallowed.Add(sc);
+        }
+
+        /// <summary>
+        /// While text entry is on: the next typed key of <paramref name="typed"/> (codes in the order typed) as
+        /// InputEvent.Key, one a frame and only when the game has no key left unread (<paramref name="keyPending"/>,
+        /// InputState.Key), since the original's keyboard holds one current key and a second one would replace it while
+        /// the game draws.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "typed keys wait in the presentation until the game has read the one before; the original's keyboard keeps only the current key")]
+        public static void Typed(List<InputEvent> events, Queue<int> typed, bool keyPending)
+        {
+            if (!keyPending && typed.Count > 0) events.Add(InputEvent.Key(typed.Dequeue()));
         }
 
         /// <summary>

@@ -112,7 +112,9 @@ namespace DreamForge.World
             g = next;
             runner = nextRunner;
             screens.Layers = g.Screen;
+            input?.Dispose();
             input = new SimulationInput();
+            SimulationKeys.TextEntry = false;
             sceneVersion = -1;
             shownLevel = -1;
             tickRest = 0;
@@ -150,7 +152,8 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
+                                       g.Input.TextEntry, g.Input.Key != 0);
             clickNext = null;
             Taps = 0;
             Repressed = 0;
@@ -159,12 +162,20 @@ namespace DreamForge.World
             SightKind = 0;
             SightIndex = -1;
             var r = runner.Advance(ticks, events);
+            SimulationKeys.TextEntry = g.Input.TextEntry;   // the engine's keys rest while the game takes text
             if (r.Kind == RequestKind.Done)
             {
                 Debug.Log("[SIM] the game's main loop ended");
                 runner = null;
+                SimulationKeys.TextEntry = false;
             }
             Present();
+        }
+
+        void OnDestroy()
+        {
+            SimulationKeys.TextEntry = false;   // the next scene's engine keys work again
+            input?.Dispose();
         }
 
         /// <summary>Takes over what the state shows: level, walls, figures, doors and camera, then the events (the screens' layers draw themselves, ScreenOverlay).</summary>
@@ -252,6 +263,7 @@ namespace DreamForge.World
             if (restarting) return;
             restarting = true;
             runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
+            SimulationKeys.TextEntry = false;
             Log($"{why}: the game starts again");
             GameStart.Begin(loader.Game);
         }
