@@ -427,3 +427,8 @@ gog.game
 !/tools/runtime_check/RuntimeCheck.csproj
 /tools/runtime_check/bin/
 /tools/runtime_check/obj/
+
+# --- Picture probes of 2D screens before they are built (tools/picture_probe/) ---
+!/tools/picture_probe/*/*.csproj
+/tools/picture_probe/*/bin/
+/tools/picture_probe/*/obj/
