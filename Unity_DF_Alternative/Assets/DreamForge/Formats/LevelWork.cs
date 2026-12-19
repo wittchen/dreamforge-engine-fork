@@ -36,6 +36,8 @@ namespace DreamForge.Formats
         public int FixtureCount;
         /// <summary>The automap cells to write instead of <see cref="Level.Automap"/> (built when the level is written); null: the level's.</summary>
         public byte[] AutomapCells;
+        /// <summary>The map words to write instead of <see cref="Level.Cells"/> (a cell the party's motion changed for the time it stands in it); null: the level's.</summary>
+        public Cell[] Map;
 
         /// <summary>
         /// Reads a work file as level_read's work branch does: the header from byte 0x1d (the section offsets at byte 1 are
@@ -135,7 +137,7 @@ namespace DreamForge.Formats
             offsets[0] = o.Position;
             int fixtures = Fixtures.Length / LifeRecordSize;
             Write(o, lv.WriteTextureTablesHeader(monsters, items, fixtures));
-            foreach (var c in lv.Cells) { o.WriteByte(c.Byte0); o.WriteByte(c.Byte1); }
+            foreach (var c in Map ?? lv.Cells) { o.WriteByte(c.Byte0); o.WriteByte(c.Byte1); }
             offsets[1] = o.Position;
             for (int x = 0; x < lv.Width; x++)
             {

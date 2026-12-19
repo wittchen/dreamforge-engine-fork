@@ -52,8 +52,52 @@ namespace DreamForge.Simulation
         {
             var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { [SaveFile] = Collect(g, name).ToBytes(g.SaveLayout) };
             foreach (var level in g.Levels)
-                files[LevelFile(level.Key)] = level.Value.ToWork(g.BuildAutomapCells?.Invoke(g, level.Value)).ToBytes();
+            {
+                var work = level.Value.ToWork(g.BuildAutomapCells?.Invoke(g, level.Value));
+                if (level.Value == g.Here) work.Map = MarkedCellRestored(g);
+                files[LevelFile(level.Key)] = work.ToBytes();
+            }
             return files;
+        }
+
+        // The cell (map bit 0x800) whose wall the party's motion took away while the party stands in it
+        // (PartyMotion, g_party_cell_saved): the current level's map with that wall back, null when there is none.
+        [OriginalBug("DF-E65", "found in the fork's review, not in revenloft-re's list: the party entering a marked cell (map bit 0x800) takes its wall type off the map and keeps it in g_party_cell_saved, " +
+                               "which no save holds, so saving while standing there wrote the cell without its wall and after loading the cell stayed open",
+                     "the work file of the current level holds the cell with its wall; loading takes it off again while the party stands there (Thomas, 19.12.2026: fix)",
+                     "src/game/party/move.c:585-590, src/game/level/load.c:107")]
+        static Cell[] MarkedCellRestored(GameState g)
+        {
+            var m = g.Motion;
+            var lv = g.Here.Data;
+            int cell = lv.Width * m.LastRow + m.LastCol;
+            if (m.LastRow < 0 || m.LastCol < 0 || m.LastCol >= lv.Width || (uint)cell >= (uint)lv.Cells.Length) return null;
+            int word = lv.WordAt(cell);
+            if ((word & 0x800) == 0 || (word & 0x3F) != 0) return null;
+            var map = (Cell[])lv.Cells.Clone();
+            word |= m.SavedCellWord & 0x3F;
+            map[cell] = new Cell((byte)word, (byte)(word >> 8));
+            return map;
+        }
+
+        // After loading: the party standing in a marked cell whose wall the save holds takes it off as entering it does
+        // (PartyMotion), without the cell's triggers, so the party does not stand in a wall (DF-E65).
+        [OriginalBug("DF-E65", "found in the fork's review, not in revenloft-re's list: see the save's side",
+                     "a loaded party standing in a marked cell with its wall has the wall taken off and kept as when it entered (Thomas, 19.12.2026: fix)",
+                     "src/game/party/move.c:585-590")]
+        static void StandInMarkedCell(GameState g)
+        {
+            if (g.Here == null) return;
+            var lv = g.Here.Data;
+            int row = (short)(g.PartyY >> 16), col = (short)(g.PartyX >> 16);
+            int cell = lv.Width * row + col;
+            if (row < 0 || col < 0 || col >= lv.Width || (uint)cell >= (uint)lv.Cells.Length) return;
+            int word = lv.WordAt(cell);
+            if ((word & 0x800) == 0 || (word & 0x3F) == 0) return;
+            g.Motion.SavedCellWord = word & 0x3F;
+            lv.SetWordAt(cell, word & ~0x3F);
+            g.Motion.LastRow = row;
+            g.Motion.LastCol = col;
         }
 
         /// <summary>
@@ -127,6 +171,7 @@ namespace DreamForge.Simulation
             foreach (var level in levels) g.Levels[level.Number] = level;
             g.Here = null;
             yield return Request.Call(g.ReadSave(save));
+            StandInMarkedCell(g);
             loaded.Value = true;
         }
 
