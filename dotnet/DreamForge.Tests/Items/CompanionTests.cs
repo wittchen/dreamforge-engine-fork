@@ -55,6 +55,25 @@ namespace DreamForge.Tests.Items
             Assert.That(g.Party[3].Status, Is.EqualTo(0x8000), "only the first empty slot");
         }
 
+        /// <summary>
+        /// party_load_npc_template clears the whole run-time part from +0x10b to the record's end, the bytes no field names
+        /// (+0x11b, +0x1f6 on) included: a companion saved after joining carries nothing of its template's run there.
+        /// </summary>
+        [Test]
+        public void AJoiningCompanionsRecordIsClearedFromItsHandTimesOn()
+        {
+            var layout = StrahdsPossession.Profile.Saves;
+            var g = World(new[] { 0, 0x8000, 0, 0x8000 }, "5 2");
+            g.SaveLayout = layout;
+            g.NpcTemplates[2].Record = Enumerable.Repeat((byte)0x5A, layout.RecordSize).ToArray();
+            Assert.That(Companions.JoinFreeSlot(g), Is.True);
+            var b = g.Party[1].Encode(layout);
+            Assert.That(b.Skip(0x11B).Take(8), Is.All.EqualTo(0), "unk_11b");
+            Assert.That(b.Skip(0x1F6), Is.All.EqualTo(0), "unk_1f6 to the end");
+            Assert.That(b[0x18], Is.EqualTo(0x5A), "the age before the run-time part stays");
+            Assert.That(g.NpcTemplates[2].Record[0x11B], Is.EqualTo(0x5A), "the template itself stays");
+        }
+
         [Test]
         public void AClericTakesTheEmptyFirstSlot()
         {

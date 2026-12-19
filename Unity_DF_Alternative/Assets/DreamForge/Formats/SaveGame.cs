@@ -174,6 +174,90 @@ namespace DreamForge.Formats
             return c;
         }
 
+        /// <summary>
+        /// The record as stored, <see cref="SaveLayout.RecordSize"/> bytes: <see cref="Record"/> (zeros for a record made
+        /// new) with every field <see cref="Parse"/> reads put over it at its place. The name goes in up to 16 bytes, with a
+        /// zero behind it when shorter, as strcpy put it; the bytes no field names (the age at +0x18, +0x11b, +0x1f6 on, the
+        /// name's bytes behind its zero) stay as <see cref="Record"/> holds them.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/res/record_fmt.c", "fmt_member_encode")]
+        [NotOriginal(NotOriginalKind.Inferred, "the fields the port does not type (the age, unk_11b, unk_1f6, the name's bytes behind its zero) are written from the record as read; a record made new without one has zeros there")]
+        public byte[] Encode(SaveLayout layout = null)
+        {
+            layout ??= DefaultLayout;
+            var b = new byte[layout.RecordSize];
+            if (Record != null) Array.Copy(Record, b, Math.Min(Record.Length, b.Length));
+            var name = Encoding.GetEncoding(28591).GetBytes(Name ?? "");
+            int len = Math.Min(name.Length, 16);
+            Array.Copy(name, 0, b, 0, len);
+            if (len < 16) b[len] = 0;
+            Put16(b, 0x10, Status);
+            b[0x12] = (byte)Portrait;
+            b[0x13] = (byte)Sex;
+            b[0x14] = (byte)Race;
+            b[0x1A] = (byte)Alignment;
+            b[0x1B] = (byte)BaseArmourClass;
+            Put16(b, 0x1C, HitPoints);
+            Put16(b, 0x1E, MaxHitPoints);
+            for (int i = 0; i < Classes; i++)
+            {
+                b[0x15 + i] = (byte)ClassIds[i];
+                Put16(b, 0x20 + 2 * i, Levels[i]);
+                Put32(b, 0x26 + 4 * i, (int)Experience[i]);
+            }
+            for (int i = 0; i < Abilities; i++)
+            {
+                b[0x32 + 2 * i] = (byte)BaseAbility[i];
+                b[0x33 + 2 * i] = (byte)Ability[i];
+            }
+            b[0x3E] = (byte)BaseExceptionalStrength;
+            b[0x3F] = (byte)ExceptionalStrength;
+            for (int i = 0; i < ItemSlots; i++) Put16(b, 0x40 + 2 * i, Items[i]);
+            b[layout.Thac0At] = (byte)Thac0;
+            if (layout.CasterAt >= 0) b[layout.CasterAt] = (byte)Caster;
+            Put32(b, layout.TempHpAt, TempHitPoints);
+            Put32(b, layout.AbsorbAt, AbsorbExtra);
+            PutInts(b, layout.HandCooldownAt, HandCooldown);
+            Put32(b, layout.ArmourAbsorbAt, ArmourAbsorb);
+            Put32(b, layout.StrengthBoostAt, StrengthBoost);
+            Put32(b, layout.DexBoostAt, DexBoost);
+            Put32(b, layout.IdentifiedAt, Identified);
+            Put32(b, layout.EffectsAt, Effects);
+            PutInts(b, layout.EffectTimerAt, EffectTimer);
+            PutInts(b, layout.HandReadyAt, HandReady);
+            PutInts(b, layout.LastDamageAt, LastDamage);
+            PutInts(b, layout.ItemStrengthAt, ItemStrengthSaved);
+            Put32(b, layout.GiantStrengthAt, GiantStrengthSaved);
+            Put32(b, layout.ItemEffectsAt, ItemEffects);
+            PutInts(b, layout.ItemTimerAt, ItemTimer);
+            Put32(b, layout.StrengthDrainAt, StrengthDrainTick);
+            if (layout.SpellsAt >= 0)
+            {
+                int cells = SpellLevels * layout.SpellsPerLevel;
+                Array.Copy(MageSpells, 0, b, layout.SpellsAt, cells);
+                Array.Copy(PriestSpells, 0, b, layout.SpellsAt + cells, cells);
+            }
+            if (layout.SpellLevelShownAt >= 0) b[layout.SpellLevelShownAt] = (byte)SpellLevelShown;
+            if (layout.SpellFirstShownAt >= 0) b[layout.SpellFirstShownAt] = (byte)SpellFirstShown;
+            Put32(b, layout.StoneskinAt, StoneskinCount);
+            return b;
+        }
+
+        static void Put16(byte[] b, int o, int v) { b[o] = (byte)v; b[o + 1] = (byte)(v >> 8); }
+
+        // An s32 field of the record, nothing when the layout has none (at < 0); an array of them likewise.
+        static void Put32(byte[] b, int at, int v)
+        {
+            if (at < 0) return;
+            b[at] = (byte)v; b[at + 1] = (byte)(v >> 8); b[at + 2] = (byte)(v >> 16); b[at + 3] = (byte)(v >> 24);
+        }
+
+        static void PutInts(byte[] b, int at, int[] from)
+        {
+            if (at < 0) return;
+            for (int i = 0; i < from.Length; i++) Put32(b, at + 4 * i, from[i]);
+        }
+
         // A book of cells all 0xf: no spell known (a record without books in its layout).
         static byte[] Unknown(int cells)
         {
@@ -203,66 +287,68 @@ namespace DreamForge.Formats
         /// <summary>Name, state block, ticks and clock, item on the cursor.</summary>
         public const int PartyOffset = TitleSize + StateBlock + 4 + 4 + 4;
 
-        public string Title { get; private set; }
+        public string Title { get; set; }
+        /// <summary>The layout the save was read with (<see cref="Parse"/>), or is to be written with.</summary>
+        public SaveLayout Layout { get; set; }
         public Character[] Party { get; } = new Character[PartySize];
         /// <summary>Found from the end of the file: the containers before them have capacities from the program.</summary>
-        public Character[] BuiltIn { get; private set; }
-        public int Length { get; private set; }
+        public Character[] BuiltIn { get; set; }
+        public int Length { get; set; }
 
         /// <summary>s32 level (docs/formats/saves.md; in M at state block +0x38).</summary>
-        public int Level { get; private set; }
+        public int Level { get; set; }
         /// <summary>s32 x and y in 16.16 fixed point, grid units (cell + fraction); in M at state block +0x40 and +0x3C.</summary>
-        public double X { get; private set; }
-        public double Y { get; private set; }
+        public double X { get; set; }
+        public double Y { get; set; }
         /// <summary>s32 angle (in M at state block +0x44). Degrees, 0 = y+1, clockwise (INFERRED, see LevelLoader).</summary>
-        public int Angle { get; private set; }
+        public int Angle { get; set; }
         /// <summary>
         /// s32 time of day in 16.16 hours (<see cref="SaveLayout.TimeOfDayAt"/>), as saved: it can be negative (hour 0xFFFF).
         /// Only read when <see cref="HasTimeOfDay"/>.
         /// </summary>
-        public int TimeOfDay { get; private set; }
+        public int TimeOfDay { get; set; }
         /// <summary>True when the game's layout has the time of day (<see cref="SaveLayout.TimeOfDayAt"/>).</summary>
-        public bool HasTimeOfDay { get; private set; }
+        public bool HasTimeOfDay { get; set; }
         /// <summary>True when the layout names the game state blocks (<see cref="SaveLayout.QuestFlagsAt"/> and the ones after it) and they were read.</summary>
-        public bool HasGameState { get; private set; }
+        public bool HasGameState { get; set; }
         /// <summary>256 quest flags, bit i in byte i / 8 (low bit first); null without <see cref="HasGameState"/>.</summary>
-        public byte[] QuestFlags { get; private set; }
+        public byte[] QuestFlags { get; set; }
         /// <summary>Spell effect counters.</summary>
-        public int DetectUndead { get; private set; }
-        public int DetectEnemies { get; private set; }
-        public int SeeIllusions { get; private set; }
-        public int DetectMagic { get; private set; }
+        public int DetectUndead { get; set; }
+        public int DetectEnemies { get; set; }
+        public int SeeIllusions { get; set; }
+        public int DetectMagic { get; set; }
         /// <summary>The raw timer tick count when the game was saved.</summary>
-        public uint Ticks { get; private set; }
+        public uint Ticks { get; set; }
         /// <summary>The item held by the cursor (-1: none) and its identified flag.</summary>
-        public int HeldItem { get; private set; }
-        public int HeldFlag { get; private set; }
+        public int HeldItem { get; set; }
+        public int HeldFlag { get; set; }
         /// <summary>Flying missiles: their count and their records as stored, <see cref="SaveLayout.MissileSize"/> bytes each.</summary>
-        public int MissileCount { get; private set; }
-        public byte[] Missiles { get; private set; }
+        public int MissileCount { get; set; }
+        public byte[] Missiles { get; set; }
         /// <summary>The member shown in each of the two spell panels.</summary>
         public int[] SpellPanelMember { get; } = new int[2];
         /// <summary>The game clock (ticks it has run).</summary>
-        public int GameClock { get; private set; }
+        public int GameClock { get; set; }
         /// <summary>Ambient light and light boost; read only when <see cref="SaveLayout.AmbientFromEnd"/> is set.</summary>
-        public int Ambient { get; private set; }
-        public int LightBoost { get; private set; }
+        public int Ambient { get; set; }
+        public int LightBoost { get; set; }
         /// <summary>
         /// The container block as stored, between the game clock and the ambient light (null when the layout has no
         /// missiles or no ambient light); <see cref="ReadContainers"/> splits it by the program's capacities.
         /// </summary>
-        public byte[] ContainerBlock { get; private set; }
+        public byte[] ContainerBlock { get; set; }
         /// <summary>Where <see cref="ContainerBlock"/> starts in the file.</summary>
-        public int ContainersAt { get; private set; }
+        public int ContainersAt { get; set; }
         /// <summary>True when <see cref="ReadContainers"/> split the block.</summary>
-        public bool HasContainers { get; private set; }
+        public bool HasContainers { get; set; }
         /// <summary>Per container type: the item type in each slot (-1 empty), as many as its capacity; and its identified mask byte.</summary>
-        public int[][] ContainerSlots { get; private set; }
-        public int[] ContainerMasks { get; private set; }
+        public int[][] ContainerSlots { get; set; }
+        public int[] ContainerMasks { get; set; }
         /// <summary>The item charges (unsigned bytes) between the light boost and the built-in characters; null without ambient light.</summary>
-        public int[] ItemCharges { get; private set; }
+        public int[] ItemCharges { get; set; }
         /// <summary>The open container records, the file's last <see cref="SaveLayout.Tail"/> bytes: kind, type, state, item per member, each a signed byte; null without ambient light.</summary>
-        public int[] OpenContainers { get; private set; }
+        public int[] OpenContainers { get; set; }
         /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
 
@@ -292,6 +378,7 @@ namespace DreamForge.Formats
                 HasTimeOfDay = layout.TimeOfDayAt >= 0,
                 TimeOfDay = layout.TimeOfDayAt < 0 ? 0 : BitConverter.ToInt32(b, layout.TimeOfDayAt),
                 BuiltIn = new Character[layout.BuiltIns],
+                Layout = layout,
             };
             for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, layout.PartyOffset + i * size, layout);
             for (int i = 0; i < layout.BuiltIns; i++) s.BuiltIn[i] = Character.Parse(b, builtInStart + i * size, layout);
@@ -385,6 +472,74 @@ namespace DreamForge.Formats
             HasContainers = true;
             return true;
         }
+
+        /// <summary>The longest name the save's name block holds: 0x31 characters and the zero behind them.</summary>
+        public const int TitleChars = TitleSize - 1;
+
+        /// <summary>
+        /// The file as save_fmt_write writes it, block by block: the name (at most <see cref="TitleChars"/> characters, zeros
+        /// behind it), the quest flags, level, position, facing, effect counters, ticks, time of day and held item at the
+        /// layout's places, the party, the missile count and missiles, the spell panel members, the game clock, the
+        /// containers (each type's slots and mask when split, else <see cref="ContainerBlock"/> as read), ambient light,
+        /// boost, the item charges, the built-in characters and the open containers (each value's low byte). Needs a layout
+        /// that names the game state blocks (S's).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/res/save_fmt.c", "save_fmt_write, block_code")]
+        [OriginalBug("B150", "the name block held what the path buffer held before behind the name's zero (the rest of WORK\\SAVE.DAT, older paths)",
+                     "zeros behind the name (Thomas, 19.12.2026); the round trip compares from byte 0x32 and the name up to its zero", "src/game/save/save.c:100")]
+        public byte[] ToBytes(SaveLayout layout = null)
+        {
+            layout ??= Layout ?? Character.DefaultLayout;
+            if (layout.QuestFlagsAt < 0 || layout.MissileCountAt < 0 || layout.AmbientFromEnd < 0 || layout.TimeOfDayAt < 0)
+                throw new InvalidOperationException("the game's save layout does not name the game state blocks: the file cannot be written");
+            var o = new MemoryStream();
+            var front = new byte[layout.PartyOffset];
+            var name = Encoding.GetEncoding(28591).GetBytes(Title ?? "");
+            Array.Copy(name, front, Math.Min(name.Length, TitleChars));
+            Array.Copy(QuestFlags ?? new byte[layout.QuestFlagBytes], 0, front, layout.QuestFlagsAt, layout.QuestFlagBytes);
+            Put(front, layout.LevelAt, Level, 4);
+            Put(front, layout.XAt, checked((int)Math.Round(X * 65536.0)), 4);
+            Put(front, layout.YAt, checked((int)Math.Round(Y * 65536.0)), 4);
+            Put(front, layout.AngleAt, Angle, 4);
+            Put(front, layout.DetectUndeadAt, DetectUndead, 2);
+            Put(front, layout.DetectEnemiesAt, DetectEnemies, 2);
+            Put(front, layout.SeeIllusionsAt, SeeIllusions, 4);
+            Put(front, layout.DetectMagicAt, DetectMagic, 2);
+            Put(front, layout.TicksAt, (int)Ticks, 4);
+            Put(front, layout.TimeOfDayAt, TimeOfDay, 4);
+            Put(front, layout.HeldItemAt, HeldItem, 2);
+            front[layout.HeldFlagAt] = (byte)HeldFlag;
+            o.Write(front, 0, front.Length);
+            foreach (var c in Party) Write(o, c.Encode(layout));
+            if (MissileCount < 0 || MissileCount > layout.MissilesMax || (Missiles?.Length ?? 0) != MissileCount * layout.MissileSize)
+                throw new InvalidOperationException($"{MissileCount} missiles with {Missiles?.Length ?? 0} bytes of records cannot be written");
+            WriteInt(o, MissileCount);
+            if (MissileCount > 0) Write(o, Missiles);
+            WriteInt(o, SpellPanelMember[0]);
+            WriteInt(o, SpellPanelMember[1]);
+            WriteInt(o, GameClock);
+            if (HasContainers)
+                for (int t = 0; t < ContainerSlots.Length; t++)
+                {
+                    foreach (int item in ContainerSlots[t]) { o.WriteByte((byte)item); o.WriteByte((byte)(item >> 8)); }
+                    o.WriteByte((byte)ContainerMasks[t]);
+                }
+            else if (ContainerBlock != null) Write(o, ContainerBlock);
+            WriteInt(o, Ambient);
+            WriteInt(o, LightBoost);
+            foreach (int charge in ItemCharges ?? Array.Empty<int>()) o.WriteByte((byte)charge);
+            foreach (var c in BuiltIn ?? Array.Empty<Character>()) Write(o, c.Encode(layout));
+            for (int i = 0; i < layout.Tail; i++) o.WriteByte((byte)(OpenContainers != null && i < OpenContainers.Length ? OpenContainers[i] : -1));
+            return o.ToArray();
+        }
+
+        static void Put(byte[] b, int at, int v, int bytes)
+        {
+            for (int i = 0; i < bytes; i++) b[at + i] = (byte)(v >> 8 * i);
+        }
+
+        static void Write(Stream o, byte[] b) => o.Write(b, 0, b.Length);
+        static void WriteInt(Stream o, int v) => Write(o, BitConverter.GetBytes(v));
     }
 
     /// <summary>

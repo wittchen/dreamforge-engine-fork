@@ -70,6 +70,8 @@ namespace DreamForge.Games
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));
             var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls };
             g.LevelSource = n => n >= 0 && n < levels.Count ? levels.ReadLevel(n, profile.Levels) : null;
+            g.SaveLayout = profile.Saves;
+            g.LevelLayout = profile.Levels;
             var npcs = NpcTypes.Parse(read("NPCS.DAT"), profile.NpcTypes);
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.SetItemTables(w.Items);
