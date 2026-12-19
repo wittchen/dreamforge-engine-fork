@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Text entry: what the original's line editors share (the automap's note, the member's name, the save's name, the
+// manual check's word; revenloft-re src/game/ui/automap.c automap_edit_note, src/game/chargen/chargen.c
+// chargen_edit_name, src/game/save/save.c save_edit_slot_name, src/game/ui/frontend.c front_manual_word_check). Each
+// waits for a key (eng_next_event with ENG_EVENT_WAIT), appends it when its own filter and limits let it, takes the
+// last character back on Backspace and ends on Enter or Escape; each draws its text and its cursor itself. The editors
+// stay with their screens and use this: they switch text entry on (the presentation then sends typed keys,
+// InputEvent.Key, instead of the game's key table), wait with WaitKey, hand each code to Step and switch it off at
+// their end (docs/architecture.md, "Control flow").
+using System;
+using System.Collections.Generic;
+using System.Text;
+using DreamForge.Core;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>What a key did to the line (<see cref="TextEntry.Step"/>).</summary>
+    public enum TextEntryResult
+    {
+        /// <summary>Nothing: a key the filter or the limits refuse, or Backspace on an empty line.</summary>
+        None,
+        /// <summary>A character went on or came off: the editor draws the line again.</summary>
+        Changed,
+        /// <summary>Enter (code 0x0d); the line is unchanged.</summary>
+        Enter,
+        /// <summary>Escape (code 0x1b); the line is unchanged.</summary>
+        Escape,
+    }
+
+    /// <summary>The text a line editor builds: the key codes taken, as characters (codes below 0x80).</summary>
+    public sealed class TextLine
+    {
+        readonly StringBuilder text = new StringBuilder();
+
+        /// <summary>A line that starts with <paramref name="start"/> (the save's old name, the manual check's first letter).</summary>
+        public TextLine(string start = "")
+        {
+            text.Append(start ?? "");
+        }
+
+        public string Text => text.ToString();
+        public int Length => text.Length;
+
+        /// <summary>Puts the character of <paramref name="code"/> at the end (an editor's own, the note's line break).</summary>
+        public void Append(int code) => text.Append((char)code);
+
+        /// <summary>Takes the last character off; false when the line is empty.</summary>
+        public bool RemoveLast()
+        {
+            if (text.Length == 0) return false;
+            text.Length--;
+            return true;
+        }
+
+        /// <summary>Empties the line (the save's name at the first key typed).</summary>
+        public void Clear() => text.Clear();
+
+        public override string ToString() => Text;
+    }
+
+    public static class TextEntry
+    {
+        /// <summary>The codes that edit and end a line (include/keys.h KEY_BACKSPACE, KEY_ENTER, KEY_ESCAPE).</summary>
+        public const int Backspace = 8, Enter = 0x0d, Escape = 0x1b;
+
+        /// <summary>Text entry on: the presentation sends typed keys as their codes (InputEvent.Key) and none of the game's key table or the engine's keys.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's keyboard reads every key at all times; the presentation needs to know when keys are text")]
+        public static void Begin(GameState g) => g.Input.TextEntry = true;
+
+        /// <summary>Text entry off: the game's key table goes in again; keys still held from the text stay out until let go.</summary>
+        public static void End(GameState g) => g.Input.TextEntry = false;
+
+        /// <summary>
+        /// A key typed in text entry (InputEvent.Key): the key of the original's keyboard that gives <paramref name="code"/>
+        /// (the first in the code table) goes down. Its release is not sent: the key stays the current key until a read
+        /// takes it or the next typed key replaces it, as the original's wait takes it while the key is down. Its hot keys
+        /// work as on that key (P requests the pause, Space the Space latch). A code no key gives does nothing.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the presentation sends a typed character, not the key's press and release; the press goes in and the release is left out, " +
+                                               "so a key typed while the game draws is still there at its next read")]
+        public static void Typed(GameState g, int code)
+        {
+            if (code <= 0) return;
+            int scan = Array.IndexOf(Keyboard.CodeTable, code);
+            if (scan <= 0) return;
+            Keyboard.OnKey(g, scan);
+        }
+
+        /// <summary>
+        /// Waits for a key and gives its code (eng_next_event with ENG_EVENT_WAIT): a key wait polled once a tick,
+        /// <paramref name="code"/> gets the first code that is not 0.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/input/events.c", "eng_next_event")]
+        public static IEnumerable<Request> WaitKey(Out<int> code)
+        {
+            var key = new Out<int>();
+            do yield return Request.WaitInput(InputMask.Key, 1, key);
+            while (key.Value == 0);
+            code.Value = key.Value;
+        }
+
+        /// <summary>
+        /// One key <paramref name="code"/> for <paramref name="line"/>: Escape and Enter end it (the line unchanged),
+        /// Backspace takes the last character off, any other code goes on the end when <paramref name="accepts"/> lets the
+        /// code in, the line is shorter than <paramref name="maxLength"/> and <paramref name="fits"/> (the text so far, the
+        /// code) says there is room (the editor's pixel width, the notes' room). What an editor does beyond this (the note's
+        /// line break on Enter, the save's name cleared at the first key) it does around the call.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_edit_note")]
+        [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_edit_name")]
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_edit_slot_name")]
+        [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_manual_word_check")]
+        public static TextEntryResult Step(TextLine line, int code, Func<int, bool> accepts, int maxLength, Func<string, int, bool> fits = null)
+        {
+            if (code == Escape) return TextEntryResult.Escape;
+            if (code == Enter) return TextEntryResult.Enter;
+            if (code == Backspace) return line.RemoveLast() ? TextEntryResult.Changed : TextEntryResult.None;
+            if (!accepts(code) || line.Length >= maxLength) return TextEntryResult.None;
+            if (fits != null && !fits(line.Text, code)) return TextEntryResult.None;
+            line.Append(code);
+            return TextEntryResult.Changed;
+        }
+
+        // The C library's character classes in the "C" locale (ctype.h), for the editors' filters.
+
+        /// <summary>A digit or a letter of either case (isalnum).</summary>
+        [NotOriginal(NotOriginalKind.Inferred, "codes from 0x80 up (the function and cursor keys' 0x100 and more) are none; how the original's library treats them is not read")]
+        public static bool IsAlnum(int code) => code >= '0' && code <= '9' || code >= 'A' && code <= 'Z' || code >= 'a' && code <= 'z';
+
+        /// <summary>A printing character that is neither a letter, a digit nor the space (ispunct).</summary>
+        [NotOriginal(NotOriginalKind.Inferred, "codes from 0x80 up are none, as for IsAlnum")]
+        public static bool IsPunct(int code) => code > ' ' && code < 0x7f && !IsAlnum(code);
+
+        /// <summary>The space, tab, line feed, vertical tab, form feed or carriage return (isspace).</summary>
+        [NotOriginal(NotOriginalKind.Inferred, "codes from 0x80 up are none, as for IsAlnum")]
+        public static bool IsSpace(int code) => code == ' ' || code >= 9 && code <= 13;
+    }
+}
