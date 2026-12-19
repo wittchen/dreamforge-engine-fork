@@ -210,6 +210,34 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
+        /// DF-E65: the party standing in a marked cell (map bit 0x800), whose wall its motion took off the map and keeps in
+        /// MotionState.SavedCellWord, is saved with the cell's wall in the work file (the map in memory stays as it is); loaded
+        /// into another game, the party stands there again with the wall kept and off the map, as when it entered.
+        /// </summary>
+        [Test]
+        public void SavingInAMarkedCellKeepsItsWall()
+        {
+            var g = TestWorld.QuickStart();
+            int cell = 30 * 4 + 4;
+            int word = g.Here.Data.WordAt(cell) | 0x800;
+            g.Here.Data.SetWordAt(cell, word);
+            (g.Motion.LastRow, g.Motion.LastCol, g.Motion.SavedCellWord) = (4, 4, 1);
+            var store = new MemorySaveStore();
+            Assert.That(SaveGames.Save(g, store, 2, "MARKED"), Is.True, "saved");
+            var lev = store.ReadFile(2, SaveGames.LevelFile(22));
+            int at = Level.PrefixSize + Strahd.Levels.HeaderSize + 2 * cell;
+            Assert.That(lev[at] | lev[at + 1] << 8, Is.EqualTo(word | 1), "the cell with its wall in the file");
+            Assert.That(g.Here.Data.WordAt(cell), Is.EqualTo(word), "the map in memory as it was");
+
+            var h = TestWorld.QuickStart();
+            var loaded = new Out<bool>();
+            TestWorld.RunClicking(h, SaveGames.Load(h, store, 2, loaded));
+            Assert.That(loaded.Value, Is.True, "loaded");
+            Assert.That((h.Here.Data.WordAt(cell), h.Motion.SavedCellWord, h.Motion.LastRow, h.Motion.LastCol), Is.EqualTo((word, 1, 4, 4)),
+                        "standing in the cell: its wall kept, off the map");
+        }
+
+        /// <summary>
         /// The data-loss probe: what the party changed on a level it then left (a figure killed, an item dropped) is in the
         /// save and comes back when the save is loaded into another game; the slot's levels replace the ones the loading game
         /// had visited (a level only that game had seen is gone, the saved one is there). Also the smoke test of saving and loading.

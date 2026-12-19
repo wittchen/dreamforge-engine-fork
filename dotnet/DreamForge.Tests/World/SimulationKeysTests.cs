@@ -72,5 +72,67 @@ namespace DreamForge.Tests.World
         [TestCase(359, 250, true, 1.5f)]
         public void CameraYawAddsTheTurnNotYetTaken(int facing, int pending, bool clockwise, float yaw) =>
             Assert.That(SimulationKeys.CameraYaw(facing, pending, clockwise), Is.EqualTo(yaw).Within(1e-4));
+
+        /// <summary>
+        /// Text entry: a typed character goes in as the code of the original's key that gives it (capitals only, the
+        /// punctuation of its keyboard); others are not sent.
+        /// </summary>
+        [TestCase('a', 'A'), TestCase('z', 'Z'), TestCase('Z', 'Z'), TestCase('0', '0'), TestCase('9', '9'), TestCase(' ', ' ')]
+        [TestCase('-', '-'), TestCase('=', '='), TestCase('[', '['), TestCase(']', ']'), TestCase(';', ';'), TestCase('\'', '\'')]
+        [TestCase('`', '`'), TestCase('\\', '\\'), TestCase(',', ','), TestCase('.', '.'), TestCase('/', '/'), TestCase('*', '*')]
+        [TestCase('!', 0), TestCase('?', 0), TestCase('_', 0), TestCase('ä', 0), TestCase('ß', 0), TestCase('\t', 0), TestCase('\r', 0), TestCase('\b', 0)]
+        public void TypedCharactersGoInAsTheOriginalsCodes(char c, int code) => Assert.That(SimulationKeys.TypedCode(c), Is.EqualTo(code));
+
+        /// <summary>Backspace, Enter and Esc go in as the codes of the original's keys 0x0e, 0x1c and 0x01, which the line editors end and edit with.</summary>
+        [Test]
+        public void TextKeysAreTheOriginalsEditingKeys()
+        {
+            int Code(string key) => SimulationKeys.TextKeys.Single(e => e.Key == key).Code;
+            var table = DreamForge.Simulation.Keyboard.CodeTable;
+            Assert.That((Code("Backspace"), Code("Enter"), Code("NumpadEnter"), Code("Escape"), Code("Tab")), Is.EqualTo((table[0x0e], table[0x1c], table[0x1c], table[0x01], table[0x0f])));
+            Assert.That((Code("Backspace"), Code("Enter"), Code("Escape")), Is.EqualTo((TextEntry.Backspace, TextEntry.Enter, TextEntry.Escape)));
+        }
+
+        /// <summary>
+        /// When text entry ends with Esc still held (the key that ended the note), Esc goes in neither down nor up until
+        /// it is let go, and pressed again it is the game's Esc; characters still waiting are dropped.
+        /// </summary>
+        [Test]
+        public void AKeyHeldWhenTextEntryEndsStaysOutUntilLetGo()
+        {
+            int esc = Scan("Escape");
+            var scans = SimulationKeys.Table.Select(e => e.Scan).ToArray();
+            var down = new System.Collections.Generic.HashSet<int>();
+            var swallowed = new System.Collections.Generic.HashSet<int>();
+            var typed = new System.Collections.Generic.Queue<int>(new[] { (int)'X' });
+            var events = new System.Collections.Generic.List<InputEvent>();
+            System.Collections.Generic.HashSet<int> Held(params int[] s) => new System.Collections.Generic.HashSet<int>(s);
+            string Frame(System.Collections.Generic.HashSet<int> held)
+            {
+                events.Clear();
+                SimulationFrameInput.Keys(events, scans, down, swallowed, held, Held());
+                return string.Join(" ", events);
+            }
+            SimulationFrameInput.Swallow(swallowed, down, new[] { esc }, typed);
+            Assert.That(typed, Is.Empty, "the characters still waiting are dropped");
+            Assert.That(Frame(Held(esc)), Is.EqualTo(""), "held on: not sent");
+            Assert.That(Frame(Held()), Is.EqualTo(""), "let go: no release either");
+            Assert.That(Frame(Held(esc)), Is.EqualTo($"KeyDown({esc})"), "pressed again: the game's Esc");
+        }
+
+        /// <summary>Typed keys go in one a frame, in the order typed, and wait while the game has a key left unread.</summary>
+        [Test]
+        public void TypedKeysGoInOneAFrameWhenTheLastIsRead()
+        {
+            var typed = new System.Collections.Generic.Queue<int>(new[] { 'N', 'O' }.Select(c => (int)c));
+            var events = new System.Collections.Generic.List<InputEvent>();
+            SimulationFrameInput.Typed(events, typed, keyPending: false);
+            SimulationFrameInput.Typed(events, typed, keyPending: true);
+            Assert.That(events.Select(e => e.ToString()), Is.EqualTo(new[] { "Key(78)" }), "one a frame, none while one is unread");
+            events.Clear();
+            SimulationFrameInput.Typed(events, typed, keyPending: false);
+            SimulationFrameInput.Typed(events, typed, keyPending: false);
+            Assert.That(events.Select(e => e.ToString()), Is.EqualTo(new[] { "Key(79)" }), "the next, then none left");
+        }
     }
 }
