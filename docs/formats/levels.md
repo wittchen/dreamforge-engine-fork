@@ -225,3 +225,27 @@ The same order, with these differences (M):
 - live NPCs, objects and items replace the spawns. Each kind is stored as all its 16-byte positions, then all its state records: 0x2E bytes per NPC, 0x24 per object or item. A `u16` count precedes the objects.
 
 State records in P are 0x32 and 0x2C bytes. In S a live NPC, object, item or effect is one 0x16-byte record.
+
+### The work file (S)
+
+From revenloft-re (`src/game/level/load.c` `level_save_work` and the work file's branch of `level_read`, `src/res/level_fmt.c`), checked against the quick start's `SAVE01/LEV022.DAT` (6,028 bytes), which the engine reads and writes back byte for byte from byte 1 (`LevelWork`, `StrahdSaveWriteTests`). The original writes a level's work file into its folder `WORK` when the party leaves it, and the current level's just before saving, and copies `WORK` into a slot; the engine keeps the visited levels in memory (`GameState.Levels`) and writes each one's work file into the slot when saving (`SaveGames`).
+
+| Part | Size |
+|---|---|
+| Byte 0: never written by the original (B152; 0xDF in the quick start), 0 from the engine | 1 |
+| Seven `u32` section offsets: header, column lists, figures, fixtures, floor items, trigger lists, automap | 28 |
+| Header, as in `LEVELS.DAT`, with the live counts | 0x2A4 |
+| Map words, row by row, with the run-time bits 0x40 (in view) and 0x400 (seen) | 2 × width × height |
+| Per column: `s16` count, then the wall objects (10-byte cell records; the list ends at the first record of kind 0 without flag 0x10) | varies |
+| Doors moving (`g_doors_moving`) | 1 |
+| Per column: `s16` count, then the doors (kind 1, put in the list of their column byte when read from `LEVELS.DAT`) | varies |
+| Figures: header count × 0x16-byte live records, no count word | n × 0x16 |
+| `s16` fixture count, then the fixtures | 2 + n × 0x16 |
+| Floor items, no count word | n × 0x16 |
+| The 50 trigger lists, as stored | 0x514 |
+| `s16` width, `s16` height | 4 |
+| Automap cells, one class byte per map cell | width × height |
+| `u32` notes length, then the notes | 4 + n |
+
+- **What is read.** The reader starts at 0x1D and does not use the offsets. The header's counts say how many figures, fixtures and floor items follow; the count word before the fixtures is read and not used (B153, kept); the engine rejects a file whose counts exceed the game's tables (100 figures, 450 fixtures, 300 floor items) or whose width exceeds 128 (B151), and a file cut short. Notes of 0x7FF bytes or more are not read. A level read from its work file does not place its figures again (their hit points come as stored) and takes the moving doors from the byte; the original did not set its table of composed fixtures (`g_view_group_fixture`) for such a level, so it kept the last level read from `LEVELS.DAT`'s (DF-E62): the engine finds them from the level's own fixtures.
+- **Automap cells.** `automap_build_cells` builds them while the file is written (the party's cell and every seen open cell floor, a seen wall a wall, a marked wall or a door, an unseen wall a wall only next to a seen open cell, a wall whose texture is 0x93 floor, seen or not); the engine keeps the cells a level was read with until the automap stage builds them (`GameState.BuildAutomapCells`). The quick start's `LEV022.DAT` holds 41 of its 450 cells otherwise than that rule gives (revenloft-re `tests/integ/save1.txt`, "cause not yet read"; counted by a data probe of the saves stage against the rule, not checked in): the 33 unseen walls of texture 0x93 that touch no seen open cell are 0xFF and the 7 that do are walls (1), where the rule says floor, and the party's cell (4, 4), unseen in the stored map, is 0xFF where the rule says floor. Without those two branches (the party's cell, the unseen 0x93 wall) the rule gives all 450 stored cells. So the quick start's file was most likely written by a build of the game without those branches *(inferred: the shipped program has them, revenloft-re's lock-step run of it gives the same 41 differences)*. The original never shows these cells while the level is the current one (it builds them anew); only its automap of another level reads them.

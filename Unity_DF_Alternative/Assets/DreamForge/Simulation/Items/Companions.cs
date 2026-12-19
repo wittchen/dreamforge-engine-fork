@@ -25,7 +25,6 @@ namespace DreamForge.Simulation
         /// companion. A template number outside the templates leaves the slot as it was (false).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_load_npc_template")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the record's raw bytes keep the template's run-time part, which nothing reads")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the template number was not checked and could copy what lies behind the ten templates",
                      "a number outside the templates changes nothing", "src/game/script/dialogue.c:256-257")]
         public static bool LoadTemplate(GameState g, int who) => Load(g, who, DialogueRules.Next(g));
@@ -38,7 +37,7 @@ namespace DreamForge.Simulation
         {
             if (!IsTemplate(g, template)) return false;
             var m = g.NpcTemplates[template].Copy();
-            ClearRunTime(m);
+            ClearRunTime(m, g.SaveLayout);
             g.Party[who] = m;
             m.Thac0 = Advancement.Thac0(g, who);
             m.Caster = 0;
@@ -62,9 +61,12 @@ namespace DreamForge.Simulation
             return true;
         }
 
-        // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end (the spell books lie before it and stay).
-        static void ClearRunTime(Character m)
+        // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end (the spell books lie before it and stay),
+        // the raw bytes no field names (+0x11b, +0x1f6 on) included, so a saved companion carries nothing of its template's run.
+        static void ClearRunTime(Character m, SaveLayout layout)
         {
+            if (m.Record != null && layout != null && layout.HandCooldownAt >= 0 && layout.HandCooldownAt < m.Record.Length)
+                System.Array.Clear(m.Record, layout.HandCooldownAt, m.Record.Length - layout.HandCooldownAt);
             System.Array.Clear(m.HandCooldown, 0, m.HandCooldown.Length);
             m.TempHitPoints = 0;
             m.ArmourAbsorb = m.StrengthBoost = m.DexBoost = 0;

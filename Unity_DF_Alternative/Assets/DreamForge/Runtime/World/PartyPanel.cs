@@ -268,6 +268,7 @@ namespace DreamForge.World
             FollowPaletteSet();
             var kb = Keyboard.current;
             var host = loader.Host;
+            if (SimulationKeys.TextEntry) { FreeMouseWhileSheetOpen(); return; }   // the keys are the game's text
             if (kb != null && host != null && host.State != null)
             {
                 // The engine's shortcut: C (the first member there) and 1-4 click a portrait; the game decides what it opens.
@@ -286,7 +287,7 @@ namespace DreamForge.World
             if (kb.pKey.wasPressedThisFrame) panelVisible = !panelVisible;
             var digits = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key };
             for (int i = 0; i < digits.Length; i++)
-                if (digits[i].wasPressedThisFrame && !save.Party[i].IsEmpty) { selected = i; sheetVisible = true; }
+                if (digits[i].wasPressedThisFrame && !Members[i].IsEmpty) { selected = i; sheetVisible = true; }
             FreeMouseWhileSheetOpen();
         }
 
@@ -391,7 +392,7 @@ namespace DreamForge.World
             var frame = GetComponent<GameFrame>();
             bool framed = frame != null && frame.Showing;   // the frame shows the portraits itself
             if (panelVisible && !framed && !(sheetVisible && selected >= 0)) DrawPanel();   // the sheet covers the panel
-            if (sheetVisible && selected >= 0 && !GameScreen) DrawSheet(save.Party[selected]);
+            if (sheetVisible && selected >= 0 && !GameScreen) DrawSheet(Members[selected]);
         }
 
         void Draw(Rect r, string s, Color c, GUIStyle st)
@@ -411,7 +412,7 @@ namespace DreamForge.World
         /// <summary>Opens <paramref name="slot"/>'s character sheet (false for an empty slot).</summary>
         public bool OpenSheet(int slot)
         {
-            if (save == null || slot < 0 || slot >= SaveGame.PartySize || save.Party[slot].IsEmpty) return false;
+            if (save == null || slot < 0 || slot >= SaveGame.PartySize || Members[slot].IsEmpty) return false;
             selected = slot;
             sheetVisible = true;
             return true;

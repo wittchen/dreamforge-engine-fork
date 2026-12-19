@@ -340,7 +340,7 @@ namespace DreamForge.World
         {
             if (!(party != null && party.SheetVisible)) { LetGo(); return; }
             var kb = Keyboard.current;
-            if (kb != null && kb.vKey.wasPressedThisFrame) { UseGameArt = !useGameArt; LetGo(); }
+            if (kb != null && !SimulationKeys.TextEntry && kb.vKey.wasPressedThisFrame) { UseGameArt = !useGameArt; LetGo(); }
         }
 
         // Puts the picked item back where it is: the screen draws it in its slot again (a picked one is drawn as empty).

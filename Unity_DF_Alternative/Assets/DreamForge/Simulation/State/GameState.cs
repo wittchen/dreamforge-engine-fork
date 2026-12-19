@@ -78,6 +78,13 @@ namespace DreamForge.Simulation
         public readonly byte[] SpellSlots = new byte[SpellTables.Levels];
         /// <summary>The game's spell tables and texts (slots, ability tables, names, the spell panels' layout); empty without a game.</summary>
         public SpellTables Spells = new SpellTables();
+
+        // ==== Stage "saves", area 2: the slots and the save screens (begin) ====
+        /// <summary>The game's saves (SAVE00 to SAVE10): the presentation puts them here, tests a store in memory; null: no saving and loading.</summary>
+        public ISaveStore SaveStore;
+        /// <summary>The game's save and load screens (<see cref="SaveScreenLayout"/>, from <c>WorldRules.SaveScreen</c>); null: none.</summary>
+        public SaveScreenLayout SaveScreen;
+        // ==== Stage "saves", area 2: the slots and the save screens (end) ====
         /// <summary>
         /// Where a spell panel casts (spell_cast): (state, spell, member, result) as a sequence, the result 1 cast, 0 failed,
         /// -2 cast without using a copy, anything else aborted (<see cref="SpellCast"/>). <see cref="SpellCast.Spell"/>; tests
@@ -195,6 +202,19 @@ namespace DreamForge.Simulation
         /// back when a companion leaves (<see cref="Companions.StoreTemplate"/>).
         /// </summary>
         public Character[] NpcTemplates = Array.Empty<Character>();
+
+        // ==== Stage "saves", area 1: saving and loading (begin) ====
+        /// <summary>Where the game's SAVE.DAT keeps its blocks and its records' fields (the profile's); null: no save can be written or read.</summary>
+        public SaveLayout SaveLayout;
+        /// <summary>The game's level layout, which the work files of a save are read with (the profile's); null: no work file is read.</summary>
+        public LevelLayout LevelLayout;
+        /// <summary>
+        /// Builds a level's automap cells when it is written (automap_build_cells): the state, the level, the cells. Null:
+        /// a level keeps the cells it was read with.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "automap_build_cells comes with the automap stage, which sets it here; until then a level written keeps the automap cells it was read with")]
+        public Func<GameState, LevelState, byte[]> BuildAutomapCells;
+        // ==== Stage "saves", area 1: saving and loading (end) ====
 
         // The world the rules read (gw->monster_types, gw->fixture_types, the view tables).
         /// <summary>The figure types by type number; the game fills them from its type file.</summary>
@@ -340,7 +360,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
                                                   "the templates are the records the layout finds from the end of the file; " +
-                                                  "the screen resets (portraits redrawn, sheet mode) are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
+                                                  "the portraits redrawn are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
         public IEnumerable<Request> ReadSave(SaveGame save)
         {
             if (!save.HasGameState) throw new ArgumentException("the game's save layout does not name the game state blocks", nameof(save));
@@ -376,6 +396,7 @@ namespace DreamForge.Simulation
             GameClock.Set(this, save.GameClock);
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
+            Array.Clear(SheetMode, 0, SheetMode.Length);     // pnl->member_sheet_mode
             TakeItemBlocks(save);
             NpcTemplates = save.BuiltIn == null ? Array.Empty<Character>() : Array.ConvertAll(save.BuiltIn, c => c?.Copy());
             Level = -1;
@@ -459,7 +480,10 @@ namespace DreamForge.Simulation
                 case InputKind.Turn:
                     Input.TurnHundredths += e.Code;
                     break;
-                // Key, Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
+                case InputKind.Key:
+                    TextEntry.Typed(this, e.Code);      // a typed key while text entry is on
+                    break;
+                // Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
             }
         }
 

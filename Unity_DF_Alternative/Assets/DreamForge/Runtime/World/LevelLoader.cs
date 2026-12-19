@@ -590,7 +590,24 @@ namespace DreamForge.World
                 return System.IO.File.ReadAllBytes(path);
             }
             shownLevelState = null;
-            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing);
+            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, Saves());
+        }
+
+        /// <summary>
+        /// The game's slots: written in the player's folder (UnityDataPaths.SavesFolder), read from the game's folder (the
+        /// one with INIT and the game's own SAVEnn) where the player's lacks a slot, so the start save shows in slot 1
+        /// until the player saves there.
+        /// </summary>
+        ISaveStore Saves()
+        {
+            string init = DataPaths.Resolve(game, "INIT", localFolderOverride, out _);
+            string gameFolder = init != null ? System.IO.Path.GetDirectoryName(init) : null;
+            try { return new FolderSaveStore(DreamForge.Data.UnityDataPaths.SavesFolder(Profile.Key), gameFolder); }
+            catch (Exception ex)                        // a saves folder inside the game's folder, or a path the system refuses: the game starts without saves
+            {
+                Debug.LogWarning($"[SIM] no saving: {ex.Message}");
+                return null;
+            }
         }
 
         LevelState shownLevelState;
@@ -989,7 +1006,7 @@ namespace DreamForge.World
         {
             if (parsedLevel == null || root == null) return;
 
-            var keys = Keyboard.current;
+            var keys = SimulationKeys.TextEntry ? null : Keyboard.current;   // the keys are the game's text
             if (keys != null && player.InputEnabled && (keys.minusKey.wasPressedThisFrame || keys.equalsKey.wasPressedThisFrame))
             {
                 SetTexelAspect(texelAspect + (keys.equalsKey.wasPressedThisFrame ? TexelAspectStep : -TexelAspectStep));
@@ -1006,7 +1023,7 @@ namespace DreamForge.World
                 Rebuild();
             if (wallsChanged) RebuildWalls();
 
-            var kb = Keyboard.current;
+            var kb = SimulationKeys.TextEntry ? null : Keyboard.current;   // the keys are the game's text
             if (kb != null && kb.tabKey.wasPressedThisFrame)
                 SetTopDown(!topDown.enabled);
             // E uses what the party faces, the engine's key in M and P; with the simulation (S) it does nothing, the

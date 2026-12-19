@@ -176,6 +176,11 @@ namespace DreamForge.Games
                 for (int i = 0; i < a.Length; i++) a[i] = -1;
             c.ArmourAbsorb = c.StrengthBoost = c.DexBoost = c.Identified = c.Effects = -1;
             c.GiantStrengthSaved = c.ItemEffects = c.StrengthDrainTick = -1;
+            for (int i = 0; i < c.MageSpells.Length; i++) c.MageSpells[i] = 0xff;
+            for (int i = 0; i < c.PriestSpells.Length; i++) c.PriestSpells[i] = 0xff;
+            c.SpellLevelShown = -1;
+            c.SpellFirstShown = 0xff;
+            c.StoneskinCount = -1;
             if (c.Record != null) for (int i = 0; i < c.Record.Length; i++) c.Record[i] = 0xff;
         }
     }

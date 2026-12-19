@@ -25,10 +25,12 @@ namespace DreamForge.World
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
     /// through ScreenOverlay; events go to the on-screen log. A click on a portrait goes to the game, whose rules open its
     /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
-    /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them); its load opens
-    /// the engine's list of saves (MouseControls). While that list or the view from above is open nothing is pumped.
-    /// The presentation never writes the state, except that the list of saves ends the menu's wait for it
-    /// (GameState.LoadRequested).
+    /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
+    /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
+    /// (GameState.SaveStore). The engine's list of saves (MouseControls) opens only on GameState.LoadRequested, which the
+    /// strip no longer sets. While that list or the view from above is open nothing is pumped. A level shown is built anew
+    /// when the state's level is another one, also of the same number (a game loaded into the running one). The
+    /// presentation never writes the state beyond its raw input, the slots at the start and clearing that request.
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -48,6 +50,7 @@ namespace DreamForge.World
         double tickRest;
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
+        LevelState shownState;
         /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
         SceneInBetween between;
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
@@ -94,13 +97,15 @@ namespace DreamForge.World
         /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>. False when the files
         /// can't be read (the old state stays).
         /// </summary>
-        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0)
+        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0,
+                          ISaveStore saves = null)
         {
             GameState next;
             SequenceRunner nextRunner;
             try
             {
                 next = GameWorld.Create(profile, levels, read);
+                next.SaveStore = saves;
                 nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
@@ -112,9 +117,12 @@ namespace DreamForge.World
             g = next;
             runner = nextRunner;
             screens.Layers = g.Screen;
+            input?.Dispose();
             input = new SimulationInput();
+            SimulationKeys.TextEntry = false;
             sceneVersion = -1;
             shownLevel = -1;
+            shownState = null;
             tickRest = 0;
             Present();
             Debug.Log($"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
@@ -150,7 +158,8 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext);
+            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
+                                       g.Input.TextEntry, g.Input.Key != 0);
             clickNext = null;
             Taps = 0;
             Repressed = 0;
@@ -159,12 +168,20 @@ namespace DreamForge.World
             SightKind = 0;
             SightIndex = -1;
             var r = runner.Advance(ticks, events);
+            SimulationKeys.TextEntry = g.Input.TextEntry;   // the engine's keys rest while the game takes text
             if (r.Kind == RequestKind.Done)
             {
                 Debug.Log("[SIM] the game's main loop ended");
                 runner = null;
+                SimulationKeys.TextEntry = false;
             }
             Present();
+        }
+
+        void OnDestroy()
+        {
+            SimulationKeys.TextEntry = false;   // the next scene's engine keys work again
+            input?.Dispose();
         }
 
         /// <summary>Takes over what the state shows: level, walls, figures, doors and camera, then the events (the screens' layers draw themselves, ScreenOverlay).</summary>
@@ -177,10 +194,11 @@ namespace DreamForge.World
             lookSent = 0;
             if (s.Version != sceneVersion && g.Levels.TryGetValue(s.Level, out var here))
             {
-                if (s.Level != shownLevel)
+                if (s.Level != shownLevel || here != shownState)       // another level, or the same number loaded anew
                 {
                     loader.ShowSimulationLevel(here, s.PaletteSet);
                     shownLevel = s.Level;
+                    shownState = here;
                     wallsVersion = s.WallsVersion;
                     figuresVersion = s.FiguresVersion;
                     between?.Reset();
@@ -252,6 +270,7 @@ namespace DreamForge.World
             if (restarting) return;
             restarting = true;
             runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
+            SimulationKeys.TextEntry = false;
             Log($"{why}: the game starts again");
             GameStart.Begin(loader.Game);
         }

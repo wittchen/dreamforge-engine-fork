@@ -82,6 +82,12 @@ namespace DreamForge.Simulation
 
         public Level Level => lv;
 
+        /// <summary>Column <paramref name="x"/>'s wall-object list in stored order, as level_save_work writes it.</summary>
+        public IReadOnlyList<CellRecord> WallObjectsOf(int x) => wallObjects[x];
+
+        /// <summary>Column <paramref name="x"/>'s door list in stored order, as level_save_work writes it.</summary>
+        public IReadOnlyList<CellRecord> DoorsOf(int x) => doors[x];
+
         /// <summary>Every door record (kind 1), whether or not its cell has a leaf, in the order the original steps them.</summary>
         public IEnumerable<CellRecord> AllDoors()
         {
