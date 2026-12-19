@@ -87,6 +87,25 @@ namespace DreamForge.Simulation
             return strings[number] ?? "";
         }
 
+        // ==== Stage "title, menus and character creation", area 4: a palette's 6-bit values (begin) ====
+        ColorsFile colours;
+
+        /// <summary>
+        /// COLORS entry <paramref name="entry"/> as the file holds it, 768 components of 6 bits (pal_load_colours into
+        /// g_palette): the character creation builds its colour tables from them. Null when COLORS or the entry is missing.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/gfx/palette.c", "pal_load_colours")]
+        public byte[] PaletteSix(int entry)
+        {
+            try
+            {
+                colours ??= ColorsFile.Parse(read("COLORS"));
+                return entry >= 0 && entry < colours.Count ? colours.Six(entry) : null;
+            }
+            catch (Exception) { return null; }
+        }
+        // ==== Stage "title, menus and character creation", area 4: a palette's 6-bit values (end) ====
+
         ResFile Group(int group)
         {
             if (groups.TryGetValue(group, out var res)) return res;

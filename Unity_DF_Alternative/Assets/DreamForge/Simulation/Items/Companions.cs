@@ -62,8 +62,9 @@ namespace DreamForge.Simulation
         }
 
         // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end (the spell books lie before it and stay),
-        // the raw bytes no field names (+0x11b, +0x1f6 on) included, so a saved companion carries nothing of its template's run.
-        static void ClearRunTime(Character m, SaveLayout layout)
+        // the raw bytes no field names (+0x11b, +0x1f6 on) included, so a saved companion carries nothing of its template's run;
+        // also a new party's members 0 and 1 (NewParty.Init).
+        internal static void ClearRunTime(Character m, SaveLayout layout)
         {
             if (m.Record != null && layout != null && layout.HandCooldownAt >= 0 && layout.HandCooldownAt < m.Record.Length)
                 System.Array.Clear(m.Record, layout.HandCooldownAt, m.Record.Length - layout.HandCooldownAt);

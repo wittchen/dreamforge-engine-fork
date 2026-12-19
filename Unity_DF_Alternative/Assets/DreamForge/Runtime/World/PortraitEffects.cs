@@ -38,7 +38,9 @@ namespace DreamForge.World
         LevelLoader loader;
         PartyPanel party;
         ResFile res0;
-        Palette palette;
+        Palette palette, colours0;
+        /// <summary>The option "Palette Intensity" the frames were made with (LevelLoader.PaletteIntensity).</summary>
+        int paletteIntensity;
         readonly Dictionary<int, Texture2D[]> sets = new Dictionary<int, Texture2D[]>();
         readonly Playing?[] playing = new Playing?[SaveGame.PartySize];
         int testIndex = -1;
@@ -91,10 +93,18 @@ namespace DreamForge.World
         /// <summary>The original size of RES0 entry <paramref name="entry"/>'s pictures (an HD override may be larger).</summary>
         public Vector2Int OriginalSize(int entry) => Frames(entry) != null && sizes.TryGetValue(entry, out var s) ? s : Vector2Int.zero;
 
-        /// <summary>The frames of RES0 entry <paramref name="entry"/> as textures, decoded once. A frame with an HD
+        /// <summary>The frames of RES0 entry <paramref name="entry"/> as textures, decoded once per palette intensity
+        /// (LevelLoader.PaletteIntensity; another one makes them again). A frame with an HD
         /// override file (HD folder\RES0\&lt;entry&gt;_&lt;frame&gt;.png) uses it instead (docs/hd-textures.md).</summary>
         public Texture2D[] Frames(int entry)
         {
+            int intensity = loader.PaletteIntensity;
+            if (res0 != null && intensity != paletteIntensity)
+            {
+                ForgetFrames();
+                paletteIntensity = intensity;
+                palette = ScreenPalettes.Brightened(colours0, intensity);
+            }
             if (sets.TryGetValue(entry, out var cached)) return cached;
             Texture2D[] frames = null;
             try
@@ -105,7 +115,9 @@ namespace DreamForge.World
                     string colorsPath = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string e2);
                     if (resPath == null || colorsPath == null) throw new InvalidOperationException(e1 ?? e2);
                     res0 = ResFile.Open(resPath);
-                    palette = ColorsFile.Open(colorsPath).Get(Palette);
+                    colours0 = ColorsFile.Open(colorsPath).Get(Palette);
+                    paletteIntensity = loader.PaletteIntensity;
+                    palette = ScreenPalettes.Brightened(colours0, paletteIntensity);
                 }
                 var sheet = SpriteSheet.Decode(res0.ReadEntry(res0.Entries[entry]));
                 frames = new Texture2D[sheet.Count];
@@ -148,10 +160,14 @@ namespace DreamForge.World
             else { Play(slot, Sets[testIndex]); Debug.Log($"[EFFECTS] test: RES0 entry {Sets[testIndex]} on party slot {slot}"); }
         }
 
-        void OnDestroy()
+        void OnDestroy() => ForgetFrames();
+
+        /// <summary>Frees the frames made from the game's pictures (HD overrides belong to HdArt) and forgets them all.</summary>
+        void ForgetFrames()
         {
             foreach (var f in sets.Values)
                 if (f != null) foreach (var t in f) if (t != null && !HdArt.IsOverride(t)) Destroy(t);
+            sets.Clear();
         }
     }
 }

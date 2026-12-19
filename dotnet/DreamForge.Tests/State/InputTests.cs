@@ -450,16 +450,19 @@ namespace DreamForge.Tests.State
             Assert.That((runner.Advance(1, null).Kind, got.Value), Is.EqualTo((RequestKind.Done, 0)), "timed out");
         }
 
-        /// <summary>Alt+Q during the frame wait is applied in the wait (sys_poll_quit drains), so the loop ends after this frame.</summary>
+        /// <summary>
+        /// Alt+Q during the frame wait is applied in the wait, but the loop goes on: the quit question of sys_poll_quit is
+        /// left out (Thomas, 19.12.2026; the game menu's quit asks).
+        /// </summary>
         [Test]
-        public void QuitDuringTheFrameWaitEndsTheLoop()
+        public void QuitDuringTheFrameWaitIsAppliedButTheLoopGoesOn()
         {
             var g = new GameState();
             var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
             runner.Advance(0, null);
             var r = runner.Advance(0, new[] { InputEvent.KeyDown(0x38), InputEvent.KeyDown(0x10) });
             Assert.That((g.Input.SystemFlags & Keyboard.SystemQuit, r.Kind), Is.EqualTo((1, RequestKind.Frame)), "applied in the wait");
-            Assert.That(runner.Advance(2, null).Kind, Is.EqualTo(RequestKind.Done), "the loop ends at the frame's end");
+            Assert.That(runner.Advance(2, null).Kind, Is.EqualTo(RequestKind.Frame), "the loop goes on");
         }
 
         static System.Collections.Generic.IEnumerable<Request> Waits(Out<int>[] got)

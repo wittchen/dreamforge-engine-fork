@@ -25,7 +25,11 @@ namespace DreamForge.World
     /// The figures and missiles of the shown level as cards: <see cref="Take"/> at each new scene (which figures and
     /// missiles there are and where), <see cref="Place"/> every frame (where they stand now, gliding or not). Each figure
     /// has three cards: its picture, the upper layer (the two-layer figure) and the glow; a missile has one.
+    /// The cards show the pictures unshaded (Simulation.WallShade: sprites are not shaded yet), so the option "Sprite
+    /// Dithering" (GameOptions.SpriteDither) changes nothing here: the original draws a figure with a pair of distance
+    /// shade steps and the option alternates the pair per screen column (on) or per drawn picture column (off).
     /// </summary>
+    [NotOriginal(NotOriginalKind.Placeholder, "the option Sprite Dithering is kept but not shown: the figures are not shaded by distance yet, and the option only alternates the two shade steps of that shading per screen column (on) or per drawn picture column (off) (sprscale.c draw_run)")]
     public sealed class FigureCards
     {
         /// <summary>Card layers: the picture, the upper layer, the glow.</summary>

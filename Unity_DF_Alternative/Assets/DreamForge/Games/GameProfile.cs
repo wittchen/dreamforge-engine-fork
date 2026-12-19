@@ -215,6 +215,43 @@ namespace DreamForge.Games
             return set;
         }
 
+        // ==== Stage "title, menus and character creation", area 4: the cards' pace (begin) ====
+
+        /// <summary>
+        /// The command-line option of the character creation's card pace, in ticks of the game clock (18.2 a second): the
+        /// stand of each picture of the cards' animations, dealing, turning, fading and sliding (<c>-card-pace 2</c>,
+        /// <see cref="CreationLayout.FrameTicks"/>).
+        /// </summary>
+        public const string CardPaceOption = "-card-pace";
+
+        /// <summary>
+        /// Sets in the game's creation screens <paramref name="layout"/> the card pace given on the command line
+        /// (<see cref="CardPaceOption"/>) and returns a line for the value set. <paramref name="errors"/> gets a line for a
+        /// bad value and for a game without creation screens; the game's own pace holds then. Without the option nothing
+        /// changes.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the card pace of the player build given on the command line (the stage's decision, 19.12.2026, as the spell paces: start again with another number at the acceptance instead of building anew); the original showed its pictures as fast as it drew them")]
+        public static List<string> CreationPaceFromArguments(string[] args, CreationLayout layout, out List<string> errors)
+        {
+            var set = new List<string>();
+            errors = new List<string>();
+            if (!TicksFromArguments(args, CardPaceOption, out int ticks, out string error))
+            {
+                if (error != null) errors.Add(error + "; the game's own value holds");
+                return set;
+            }
+            if (layout == null)
+            {
+                errors.Add($"{CardPaceOption}: the game has no character creation screens");
+                return set;
+            }
+            layout.FrameTicks = ticks;
+            set.Add($"{CardPaceOption} {ticks}: each picture of the cards' animations stands {ticks} ticks (CreationLayout.FrameTicks)");
+            return set;
+        }
+
+        // ==== Stage "title, menus and character creation", area 4: the cards' pace (end) ====
+
         /// <summary>
         /// The game key given with <see cref="GameOption"/> on the command line, normalised as <see cref="ForKey"/>
         /// takes it. Null without the option. Null and an <paramref name="error"/> when the option has no value or

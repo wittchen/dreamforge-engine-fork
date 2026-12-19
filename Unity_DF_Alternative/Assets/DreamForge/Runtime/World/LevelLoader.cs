@@ -401,6 +401,8 @@ namespace DreamForge.World
         [NonSerialized] ColorsFile colors;
         /// <summary>The COLORS palette the textures are converted with now (<see cref="UsePaletteSet"/>).</summary>
         int paletteSet = Palette3D;
+        /// <summary>The option "Palette Intensity" the textures are converted with now (<see cref="UsePaletteIntensity"/>).</summary>
+        int paletteIntensity;
         [NonSerialized] GameInit init;
         [NonSerialized] ViewTables viewTables;
         [NonSerialized] int backdropTextureBase = int.MinValue;
@@ -546,9 +548,35 @@ namespace DreamForge.World
                 var paces = GameProfile.SpellPaceFromArguments(Environment.GetCommandLineArgs(), Profile.World.Spells, out var paceErrors);
                 foreach (string pace in paces) Debug.Log($"[SIM] pace given on the command line: {pace}");
                 foreach (string paceError in paceErrors) Debug.LogWarning($"[SIM] {paceError}");
+                // ==== Stage "title, menus and character creation", area 4: the cards' pace (begin) ====
+                // -card-pace: the stand of each picture of the creation's card animations, set in the game's own creation
+                // screens as the spell paces are
+                var cardPace = GameProfile.CreationPaceFromArguments(Environment.GetCommandLineArgs(), Profile.World.Creation, out var cardPaceErrors);
+                foreach (string pace in cardPace) Debug.Log($"[SIM] pace given on the command line: {pace}");
+                foreach (string paceError in cardPaceErrors) Debug.LogWarning($"[SIM] {paceError}");
+                // ==== Stage "title, menus and character creation", area 4: the cards' pace (end) ====
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
-                if (!StartSimulation(save, atSave)) Fail("The game could not start on the simulation; see the console.");
+                // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
+                // The game's title, with its quick start save for a new game, unless the start is a developer's: a level and
+                // cell given (-level, -cell, or this component's start without the save) or a save chosen in the editor
+                bool title = atSave && !party.SaveChosen && Profile.World.Main != null;
+                if (title && Profile.World.Title != null)
+                {
+                    // a new game's save: the game copy's own, else its quick start's folder by name (TitleScreen.FindStartSave);
+                    // a folder that can't be searched or a save that can't be read leaves the first save folder's
+                    var titleLayout = Profile.World.Title;
+                    string start = null;
+                    try
+                    {
+                        start = TitleScreen.FindStartSave(game, localFolderOverride, titleLayout);
+                        if (start == null) Debug.LogWarning($"[SIM] the game copy has no start save ({titleLayout.StartSaveFile} of its own or in {titleLayout.StartSaveFolder}); a new game takes the first save folder's");
+                        else save = SaveGame.Open(start, Profile.Saves);
+                    }
+                    catch (Exception ex) { Debug.LogWarning($"[SIM] the start save is not readable ({ex.GetType().Name}); a new game takes the first save folder's"); }
+                }
+                // ==== Stage "title, menus and character creation", area 1: the title (end) ====
+                if (!StartSimulation(save, atSave, title)) Fail("The game could not start on the simulation; see the console.");
                 return;
             }
             if (startAtSavedPosition && save != null && LoadLevelAt(save.Level, new Vector2((float)save.X, (float)save.Y), SaveAngleToYaw(save.Angle)))
@@ -560,10 +588,11 @@ namespace DreamForge.World
         /// <summary>
         /// Starts a game whose world runs on the simulation (S) anew: from <paramref name="save"/> when
         /// <paramref name="atSave"/>, else the developer's start in <see cref="levelNumber"/> at <see cref="spawnCell"/>
-        /// (or the level's start cell) with the save's party. The host then shows the state's level. False when the
-        /// game's files can't be read.
+        /// (or the level's start cell) with the save's party; with <paramref name="title"/> the game's title first, a new
+        /// game taking <paramref name="save"/>. The host then shows the state's level. False when the game's files can't
+        /// be read.
         /// </summary>
-        public bool StartSimulation(SaveGame save, bool atSave)
+        public bool StartSimulation(SaveGame save, bool atSave, bool title = false)
         {
             int level = -1;
             var cell = Vector2Int.zero;
@@ -590,7 +619,16 @@ namespace DreamForge.World
                 return System.IO.File.ReadAllBytes(path);
             }
             shownLevelState = null;
-            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, Saves());
+            // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
+            // The title has no level yet: the player (the camera and the pointer's way to the game) comes before it, standing
+            // still until the first level is shown
+            if (title && player == null)
+            {
+                CreatePlayer(Vector2Int.zero, 0f);
+                player.Driven = true;
+            }
+            // ==== Stage "title, menus and character creation", area 1: the title (end) ====
+            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, title, Saves());
         }
 
         /// <summary>
@@ -922,7 +960,7 @@ namespace DreamForge.World
                     colors = ColorsFile.Open(colorsPath);
                     foreach (var w in colors.Warnings) Debug.LogWarning($"[WALK] COLORS: {w}");
                     paletteSet = Palette3D;
-                    palette = colors.Get(paletteSet);
+                    palette = ScreenPalettes.Brightened(colors.Get(paletteSet), paletteIntensity);
                     init = GameInit.Open(initPath, Profile.Init);
                     foreach (var w in init.Warnings) Debug.LogWarning($"[WALK] INIT: {w}");
                 }
@@ -981,9 +1019,61 @@ namespace DreamForge.World
             if (colors == null || set == paletteSet) return;
             if (set < 0 || set >= colors.Count) { Debug.LogWarning($"[WALK] palette set {set} not in COLORS ({colors.Count}); keeping {paletteSet}"); return; }
             paletteSet = set;
-            palette = colors.Get(set);
+            palette = ScreenPalettes.Brightened(colors.Get(set), paletteIntensity);
             CreateTextureCaches();
         }
+
+        // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
+
+        /// <summary>
+        /// The option "Palette Intensity" as the game has it now: the simulation's (GameOptions.PaletteIntensity), 0 without
+        /// one. What stays in sight over the options screen, the pointer and the held item, brightens by this at once
+        /// (ScreenPalettes.Brightened), as every palette load of the original does (pal_load); the screens get it from
+        /// SimulationHost.
+        /// </summary>
+        public int PaletteIntensity => Simulated ? host.State.Options.PaletteIntensity : 0;
+
+        /// <summary>
+        /// The option "Palette Intensity" the 3D art is converted with now (<see cref="UsePaletteIntensity"/>); the frame and
+        /// the party panel follow it. It lags <see cref="PaletteIntensity"/> while the whole-screen layer, which hides them,
+        /// stands (SimulationHost).
+        /// </summary>
+        public int ArtIntensity => paletteIntensity;
+
+        /// <summary>
+        /// Converts the 3D art with the palette's intensity <paramref name="intensity"/> from now on (SimulationHost, once the
+        /// whole-screen layer is closed): new texture caches when it changes, and the level shown built again with them
+        /// when it is the state's (its doors keep their state, as with <see cref="RebuildWalls"/>), so the walls, figures,
+        /// floor items, decals and the picture behind the view show it; a level still to be shown (a new state, another
+        /// level) is built with them by <see cref="ShowSimulationLevel"/>.
+        /// </summary>
+        public void UsePaletteIntensity(int intensity)
+        {
+            if (intensity == paletteIntensity) return;
+            paletteIntensity = intensity;
+            if (colors == null) return;
+            palette = ScreenPalettes.Brightened(colors.Get(paletteSet), intensity);
+            CreateTextureCaches();
+            if (root != null && Simulated && shownLevelState == host.State.Here) RebuildWalls();
+        }
+
+        /// <summary>
+        /// The options Floors, Ceiling and Sky in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
+        /// decal.c): the picture behind the view fills a half whose option is off with the level's colour
+        /// (ViewBackdrop.FillRows), and the floor or ceiling pictures (decals) of that half go to the view from above only.
+        /// Only with the picture behind (the original's projection); the engine's 3D floor and ceiling show whatever the options.
+        /// </summary>
+        void ApplyViewOptions()
+        {
+            var g = host.State;
+            bool floors = g.Options.Floors != 0, ceiling = g.Options.Ceiling != 0;
+            backdrop.SetOptions(floors, ceiling, g.SkyOption);
+            int eyeAndMap = 0, mapOnly = ViewBackdropView.MapOnlyLayer;
+            if (decalPart != null && decalPart.layer != (floors ? eyeAndMap : mapOnly)) decalPart.layer = floors ? eyeAndMap : mapOnly;
+            if (ceilingDecalPart != null && ceilingDecalPart.layer != (ceiling ? eyeAndMap : mapOnly)) ceilingDecalPart.layer = ceiling ? eyeAndMap : mapOnly;
+        }
+
+        // ==== Stage "title, menus and character creation", area 2: the options (end) ====
 
         /// <summary>SINTAB, where the profile takes the view from it (S). Without it the view falls back to View Angle.</summary>
         void LoadViewTables()
@@ -1154,6 +1244,7 @@ namespace DreamForge.World
             eye.cullingMask &= ~(1 << mapOnly);
             if (topDown != null) topDown.cullingMask &= ~(1 << ViewBackdropView.EyeOnlyLayer);
             backdrop.SetVisible(true);
+            ApplyViewOptions();
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
             int light = frame.Ambient, dark = frame.LightBoost + frame.PartyLight;     // shade_build_table(ambient, party light + boost)
@@ -1696,11 +1787,20 @@ namespace DreamForge.World
             }
             if (decalTextureBase < 0) return;
             var decals = Decals.Find(Simulated ? host.State.Here.Objects : new CellObjects(parsedLevel), rule, decalTextureBase);
-            var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals);
+            // The floor's and the ceiling's pictures apart, so the options Floors and Ceiling can take either from the eye
+            // (ApplyViewOptions); the ceiling's part is a child of the floor's, which MoveDecalsTowardsCamera moves.
+            var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals.FindAll(d => !d.Ceiling));
             doorMeshes.Add(part.Mesh);
             decalPart = Part("Decals", part, collide: false);
+            var ceilingPart = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals.FindAll(d => d.Ceiling));
+            doorMeshes.Add(ceilingPart.Mesh);
+            ceilingDecalPart = Part("Ceiling decals", ceilingPart, collide: false);
+            ceilingDecalPart.transform.SetParent(decalPart.transform, false);
             DecalCount = decals.Count;
         }
+
+        /// <summary>The ceiling's decals, a child of <see cref="decalPart"/> (the floor's).</summary>
+        GameObject ceilingDecalPart;
 
         /// <summary>Faces that draw nothing in the current level, under the level layout's EmptyFaces rule (S; none in M, P).</summary>
         public int EmptyFaceCount { get; private set; }
