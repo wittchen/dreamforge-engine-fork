@@ -275,6 +275,7 @@ namespace DreamForge.World
             FollowPaletteSet();
             var kb = Keyboard.current;
             var host = loader.Host;
+            if (SimulationKeys.TextEntry) { FreeMouseWhileSheetOpen(); return; }   // the keys are the game's text
             if (kb != null && host != null && host.State != null)
             {
                 // The engine's shortcut: C (the first member there) and 1-4 click a portrait; the game decides what it opens.

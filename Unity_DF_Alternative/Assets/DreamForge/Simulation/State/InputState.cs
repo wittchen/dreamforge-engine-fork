@@ -41,6 +41,12 @@ namespace DreamForge.Simulation
         public int QueueFlags, QueueMove;
         /// <summary>System flags: 1 quit requested (g_sys_flags).</summary>
         public int SystemFlags;
+        /// <summary>
+        /// Text entry is on: a line editor of the game waits for typed keys (TextEntry.Begin, End). The presentation then
+        /// sends each typed character as its key code (InputEvent.Key) and neither the game's key table nor the engine's keys.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's keyboard reads every key at all times; the presentation needs to know when keys are text")]
+        public bool TextEntry;
 
         // mouse
         /// <summary>1: the pointer is shown and clicks; 0: the mouse is captured for looking (g_mouse_pointer_mode).</summary>
