@@ -68,6 +68,8 @@ namespace DreamForge.Tests
             var back = work.ToBytes();
             Assert.That(Differences(lev, back, 1), Is.Empty, "LEV022.DAT from byte 1");
             Assert.That(back[0], Is.EqualTo(0), "byte 0 (B152)");
+            work.Level.Header.FogRange = 7;
+            Assert.That(work.ToBytes()[Level.PrefixSize + 0x29A], Is.EqualTo(7), "a header field the game changes (the fog range) is written from the field");
         }
 
         /// <summary>
@@ -101,24 +103,30 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// B151: a work file whose header counts more figures than the game's table holds (100) is rejected; a work file cut
-        /// short is rejected (B153's other half: the original read the notes' length over its counter).
+        /// short is rejected, also one cut inside the notes' length (B153: the original read the length over its counter).
         /// </summary>
         [Test]
         public void ADamagedWorkFileIsRejected()
         {
             var lev = QuickStartFile("LEV022.DAT");
             var work = LevelWork.Parse(lev, 22, Strahd.Levels);
-            work.Monsters = new byte[101 * PlacedObject.Size];
-            var tooMany = work.ToBytes();
             work.Monsters = new byte[100 * PlacedObject.Size];
-            Assert.That(LevelWork.Parse(work.ToBytes(), 22, Strahd.Levels).Monsters.Length, Is.EqualTo(100 * PlacedObject.Size), "100 figures read");
+            var hundred = work.ToBytes();
+            Assert.That(LevelWork.Parse(hundred, 22, Strahd.Levels).Monsters.Length, Is.EqualTo(100 * PlacedObject.Size), "100 figures read");
+            Assert.Throws<System.InvalidOperationException>(() => { work.Monsters = new byte[101 * PlacedObject.Size]; work.ToBytes(); }, "101 figures are not written");
+            int fixturesAt = System.BitConverter.ToInt32(hundred, 1 + 4 * 3);
+            var tooMany = hundred.Take(fixturesAt).Concat(new byte[PlacedObject.Size]).Concat(hundred.Skip(fixturesAt)).ToArray();
+            System.BitConverter.GetBytes((short)101).CopyTo(tooMany, Level.PrefixSize + Strahd.Levels.CountsOffset);
             Assert.Throws<InvalidDataException>(() => LevelWork.Parse(tooMany, 22, Strahd.Levels), "101 figures");
             Assert.Throws<InvalidDataException>(() => LevelWork.Parse(lev.Take(lev.Length - 600).ToArray(), 22, Strahd.Levels), "cut short");
+            int notesAt = System.BitConverter.ToInt32(lev, 1 + 4 * 6) + 4 + work.Level.Width * work.Level.Height;
+            Assert.Throws<InvalidDataException>(() => LevelWork.Parse(lev.Take(notesAt + 2).ToArray(), 22, Strahd.Levels), "cut inside the notes' length");
         }
 
         /// <summary>
-        /// DF-E60: loading a slot with no save, or one whose level file does not read, leaves the running game as it was:
-        /// its levels, the level it is on and the party's place. The slot's name is "" without a SAVE.DAT.
+        /// DF-E60: loading a slot with no save, one whose level file does not read, one whose containers do not split by the
+        /// game's capacities or one whose level the game does not have leaves the running game as it was: its levels, the
+        /// level it is on, the party's place and its first member. The slot's name is "" without a SAVE.DAT.
         /// </summary>
         [Test]
         public void LoadingAnEmptyOrDamagedSlotLeavesTheGame()
@@ -129,12 +137,21 @@ namespace DreamForge.Tests
             var damaged = (byte[])QuickStartFile("LEV022.DAT").Clone();
             System.BitConverter.GetBytes((short)101).CopyTo(damaged, Level.PrefixSize + Strahd.Levels.CountsOffset);
             store.ReplaceSlot(4, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = QuickStartFile("SAVE.DAT"), [SaveGames.LevelFile(22)] = damaged });
-            foreach (int slot in new[] { 3, 4 })
+            var save = QuickStartFile("SAVE.DAT");
+            int ambient = save.Length - Strahd.Saves.AmbientFromEnd;
+            var longer = save.Take(ambient).Append((byte)0).Concat(save.Skip(ambient)).ToArray();
+            store.ReplaceSlot(5, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = longer, [SaveGames.LevelFile(22)] = QuickStartFile("LEV022.DAT") });
+            var elsewhere = (byte[])save.Clone();
+            System.BitConverter.GetBytes(99).CopyTo(elsewhere, Strahd.Saves.LevelAt);
+            store.ReplaceSlot(6, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = elsewhere, [SaveGames.LevelFile(22)] = QuickStartFile("LEV022.DAT") });
+            var (x, y, first) = (g.PartyX, g.PartyY, g.Party[0]);
+            foreach (int slot in new[] { 3, 4, 5, 6 })
             {
                 var loaded = new Out<bool> { Value = true };
                 TestWorld.RunClicking(g, SaveGames.Load(g, store, slot, loaded));
                 Assert.That(loaded.Value, Is.False, $"slot {slot}");
-                Assert.That((g.Levels.Count, g.Levels.GetValueOrDefault(22), g.Here, g.Level), Is.EqualTo((1, here, here, 22)), $"slot {slot}: the game as it was");
+                Assert.That((g.Levels.Count, g.Levels.GetValueOrDefault(22), g.Here, g.Level, g.PartyX, g.PartyY, g.Party[0]),
+                            Is.EqualTo((1, here, here, 22, x, y, first)), $"slot {slot}: the game as it was");
             }
             Assert.That((SaveGames.SlotName(store, 3), SaveGames.SlotName(store, 1)), Is.EqualTo(("", "QUICK START PARTY; ELVEN F/M - DWARVEN F/C")), "slot names");
         }
@@ -150,6 +167,46 @@ namespace DreamForge.Tests
             System.BitConverter.GetBytes((ushort)5).CopyTo(work.Fixtures, 5 * PlacedObject.Size + 0xE);
             var here = LevelState.FromWork(22, work);
             Assert.That(here.GroupFixture[1], Is.EqualTo(5), "group 1");
+        }
+
+        /// <summary>
+        /// A companion who leaves by the story (StrahdParty.Leave, memset 0xff in revenloft-re src/game/party/move.c:317):
+        /// its saved record is 0xff in every byte but the status, 0x8000; the fields of the spell books, the spell bar and
+        /// Stoneskin included, which the writer puts over the record's bytes.
+        /// </summary>
+        [Test]
+        public void ACompanionWhoLeftIsSavedAsAllFF()
+        {
+            var g = TestWorld.QuickStart();
+            g.Party[1].MageSpells[0] = 0x21;
+            g.Party[1].StoneskinCount = 3;
+            StrahdParty.Leave(g, 1);
+            var b = g.Party[1].Encode(Strahd.Saves);
+            var expected = Enumerable.Repeat((byte)0xff, b.Length).ToArray();
+            expected[0x10] = 0x00;
+            expected[0x11] = 0x80;
+            Assert.That(Differences(expected, b, 0), Is.Empty, "0xff but the status");
+        }
+
+        /// <summary>
+        /// A save that cannot be written (the store full, or 151 missiles) leaves a slot that held a save as it was, every
+        /// file and byte (all or nothing).
+        /// </summary>
+        [Test]
+        public void ASaveThatFailsLeavesTheSlotAsItWas()
+        {
+            var g = TestWorld.QuickStart();
+            var store = QuickStartStore();
+            var before = store.ReadSlot(1);
+            store.Full = true;
+            Assert.That(SaveGames.Save(g, store, 1, "FULL"), Is.False, "the store full");
+            store.Full = false;
+            for (int i = 0; i < 151; i++) g.Missiles.Add(new PlacedObject());
+            g.MissileCount = 151;
+            Assert.That(SaveGames.Save(g, store, 1, "TOO MANY"), Is.False, "151 missiles");
+            var after = store.ReadSlot(1);
+            Assert.That(after.Keys, Is.EquivalentTo(before.Keys), "the files");
+            foreach (var f in before) Assert.That(after[f.Key], Is.EqualTo(f.Value), f.Key);
         }
 
         /// <summary>

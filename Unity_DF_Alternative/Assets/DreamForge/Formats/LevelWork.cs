@@ -46,9 +46,11 @@ namespace DreamForge.Formats
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read (the work file's branch), level_open")]
         [PortedFrom("revenloft-re", "src/res/level_fmt.c", "level_fmt_seek_work, level_fmt_get_header, level_fmt_get_map_row, level_fmt_get_count, level_fmt_get_cell_objects, level_fmt_get_byte, level_fmt_get_objects, level_fmt_get_scripts, level_fmt_skip_automap_size, level_fmt_get_automap_cells, level_fmt_get_notes_length, level_fmt_get_notes")]
-        [OriginalBug("B151", "the header's counts and width were not checked: counts above the figure, fixture and floor item tables or a width above 128 read past them",
-                     "a count above 100, 450 or 300 figures, fixtures or floor items, a width above 128 or a list count below 0 rejects the file with a message", "src/game/level/load.c:421")]
-        [OriginalBugKept("B153", "the count word before the fixtures is read and not used: the header's count says how many fixtures follow (a word that differs is noted in the level's warnings); a file cut short is rejected", "src/game/level/load.c:440")]
+        [OriginalBug("B151", "the header's counts and width were not checked: counts above the figure, fixture and floor item tables or a width above 128 read past them and the map",
+                     "a count above 100, 450 or 300 figures, fixtures or floor items, a width or height above 128 or a list count below 0 rejects the file with a message", "src/game/level/load.c:421")]
+        [OriginalBugKept("B153", "the count word before the fixtures is read and not used: the header's count says how many fixtures follow (a word that differs is noted in the level's warnings)", "src/game/level/load.c:440")]
+        [OriginalBug("B153", "the notes' length was read over the loop counter that held the fixture count word, so a file cut inside the length kept the counter's bytes as the length",
+                     "a file cut short anywhere, inside the notes' length too, is rejected with a message", "src/game/level/load.c:450")]
         public static LevelWork Parse(byte[] data, int index, LevelLayout layout)
         {
             if (layout.HeaderFormat != LevelHeaderFormat.TextureTables)
@@ -61,7 +63,7 @@ namespace DreamForge.Formats
             lv.Header = Level.ReadHeader(lv.HeaderBytes, layout);
             var h = lv.Header;
             int width = h.Width, height = h.Height;
-            if (width <= 0 || height <= 0 || width > MaxWidth)
+            if (width <= 0 || height <= 0 || width > MaxWidth || height > MaxWidth)
                 throw new InvalidDataException($"work file of level {index}: size {width}x{height}");
             if (h.NpcCount < 0 || h.NpcCount > MaxMonsters || h.ObjectCount < 0 || h.ObjectCount > MaxFixtures || h.ItemCount < 0 || h.ItemCount > MaxFloorItems)
                 throw new InvalidDataException($"work file of level {index}: {h.NpcCount} figures, {h.ObjectCount} fixtures, {h.ItemCount} floor items: the file is damaged");
@@ -117,18 +119,22 @@ namespace DreamForge.Formats
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
         [PortedFrom("revenloft-re", "src/res/level_fmt.c", "level_fmt_begin, level_fmt_put_header, level_fmt_put_map, level_fmt_put_cell_list, level_fmt_put_byte, level_fmt_put_objects, level_fmt_put_scripts, level_fmt_put_automap_size, level_fmt_put_automap_cells, level_fmt_put_notes, level_fmt_end")]
         [OriginalBug("B152", "byte 0 of a work file was never written (the writer seeks past it), so it held whatever the file system put there",
-                     "0; the round trip compares from byte 1", "src/res/level_fmt.c:71")]
+                     "0 (a clear fix, the stage's list of 19.12.2026, group 2); the round trip compares from byte 1", "src/res/level_fmt.c:71")]
         public byte[] ToBytes()
         {
             var lv = Level;
             if (lv.Layout.HeaderFormat != LevelHeaderFormat.TextureTables)
                 throw new NotSupportedException("the work file of a level is written for S's level layout only");
+            int monsters = Monsters.Length / LifeRecordSize, items = FloorItems.Length / LifeRecordSize;
+            if (Monsters.Length % LifeRecordSize != 0 || Fixtures.Length % LifeRecordSize != 0 || FloorItems.Length % LifeRecordSize != 0
+                || monsters > MaxMonsters || Fixtures.Length / LifeRecordSize > MaxFixtures || items > MaxFloorItems)
+                throw new InvalidOperationException($"work file of level {lv.Index}: {monsters} figures, {Fixtures.Length / LifeRecordSize} fixtures, {items} floor items do not fit the game's tables");
             var o = new MemoryStream();
             var offsets = new long[Sections];
             o.Write(new byte[Level.PrefixSize], 0, Level.PrefixSize);
             offsets[0] = o.Position;
             int fixtures = Fixtures.Length / LifeRecordSize;
-            Write(o, lv.WriteTextureTablesHeader(Monsters.Length / LifeRecordSize, FloorItems.Length / LifeRecordSize, fixtures));
+            Write(o, lv.WriteTextureTablesHeader(monsters, items, fixtures));
             foreach (var c in lv.Cells) { o.WriteByte(c.Byte0); o.WriteByte(c.Byte1); }
             offsets[1] = o.Position;
             for (int x = 0; x < lv.Width; x++)

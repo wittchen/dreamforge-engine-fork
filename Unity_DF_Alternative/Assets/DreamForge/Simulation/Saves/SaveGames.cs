@@ -47,7 +47,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_write")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
-        [NotOriginal(NotOriginalKind.Addition, "the visited levels live in memory (GameState.Levels): saving writes each one's work file into the slot; the original wrote a level's work file when the party left it and copied the work folder into the slot")]
+        [NotOriginal(NotOriginalKind.Addition, "the visited levels live in memory (GameState.Levels): saving writes each one's work file into the slot; the original wrote a level's work file when the party left it and the current one's before saving, and copied the work folder into the slot")]
         public static Dictionary<string, byte[]> Files(GameState g, string name)
         {
             var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { [SaveFile] = Collect(g, name).ToBytes(g.SaveLayout) };
@@ -118,7 +118,7 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E60", "found in the fork's reading of the original, not in revenloft-re's list: loading emptied the work folder before it knew whether the slot held a save; " +
                                "on an empty or unreadable slot the game went on with every visited level coming back as in LEVELS.DAT (figures alive again, items twice)",
                      "the slot is read whole (SAVE.DAT and every level) before anything of the game changes; an empty or unreadable slot leaves the game as it was (Thomas, 19.12.2026)",
-                     "src/game/save/save.c:454")]
+                     "src/game/save/save.c:367, :457")]
         public static IEnumerable<Request> Load(GameState g, ISaveStore store, int slot, Out<bool> loaded)
         {
             loaded.Value = false;
@@ -131,7 +131,10 @@ namespace DreamForge.Simulation
         }
 
         // The slot read whole: SAVE.DAT with the game's layout and every LEVnnn.DAT as a level; false when there is no
-        // SAVE.DAT or a file does not read.
+        // SAVE.DAT, a file does not read, the containers do not split by the game's capacities or the saved level is
+        // neither in the slot nor in the game.
+        [NotOriginal(NotOriginalKind.Addition, "a slot whose container block does not split by the game's capacities or whose level the game does not have is not loaded " +
+                                               "(the original read such a file over the game's values and entered a level outside LEVELS.DAT's table)")]
         static bool Read(GameState g, ISaveStore store, int slot, out SaveGame save, out List<LevelState> levels)
         {
             save = null;
@@ -154,7 +157,11 @@ namespace DreamForge.Simulation
             }
             catch (InvalidDataException) { return false; }
             catch (ArgumentException) { return false; }
-            return save != null && save.HasGameState;
+            if (save == null || !save.HasGameState) return false;
+            var capacities = Array.ConvertAll(g.Items.Containers, c => c.Capacity);
+            if (capacities.Length > 0 && !save.ReadContainers(capacities)) return false;
+            int saved = save.Level;
+            return levels.Exists(l => l.Number == saved) || g.LevelSource?.Invoke(saved) != null;
         }
 
         // The level number of a work file's name, LEV000.DAT to LEV999.DAT (any case); null for another file.

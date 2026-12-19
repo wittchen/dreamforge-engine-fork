@@ -492,6 +492,10 @@ namespace DreamForge.Formats
             layout ??= Layout ?? Character.DefaultLayout;
             if (layout.QuestFlagsAt < 0 || layout.MissileCountAt < 0 || layout.AmbientFromEnd < 0 || layout.TimeOfDayAt < 0)
                 throw new InvalidOperationException("the game's save layout does not name the game state blocks: the file cannot be written");
+            int charges = layout.AmbientFromEnd - 8 - layout.Tail - layout.BuiltIns * layout.RecordSize;
+            if ((ItemCharges?.Length ?? 0) != charges || (BuiltIn?.Length ?? 0) != layout.BuiltIns || (OpenContainers?.Length ?? 0) != layout.Tail
+                || Array.Exists(Party, c => c == null) || Array.Exists(BuiltIn, c => c == null))
+                throw new InvalidOperationException($"the save's end blocks do not fit the layout ({charges} charges, {layout.BuiltIns} built-in characters, {layout.Tail} bytes of open containers) or a record is missing");
             var o = new MemoryStream();
             var front = new byte[layout.PartyOffset];
             var name = Encoding.GetEncoding(28591).GetBytes(Title ?? "");
@@ -527,9 +531,9 @@ namespace DreamForge.Formats
             else if (ContainerBlock != null) Write(o, ContainerBlock);
             WriteInt(o, Ambient);
             WriteInt(o, LightBoost);
-            foreach (int charge in ItemCharges ?? Array.Empty<int>()) o.WriteByte((byte)charge);
-            foreach (var c in BuiltIn ?? Array.Empty<Character>()) Write(o, c.Encode(layout));
-            for (int i = 0; i < layout.Tail; i++) o.WriteByte((byte)(OpenContainers != null && i < OpenContainers.Length ? OpenContainers[i] : -1));
+            foreach (int charge in ItemCharges) o.WriteByte((byte)charge);
+            foreach (var c in BuiltIn) Write(o, c.Encode(layout));
+            foreach (int v in OpenContainers) o.WriteByte((byte)v);
             return o.ToArray();
         }
 
