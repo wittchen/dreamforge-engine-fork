@@ -172,6 +172,8 @@ decomp_*/
 ghidra/
 story/
 saves/
+# The simulation's save code. Without this, "saves/" hides it where Git ignores case.
+!/Unity_DF_Alternative/Assets/DreamForge/Simulation/Saves/
 cloud_saves/
 re_out/
 extracted/

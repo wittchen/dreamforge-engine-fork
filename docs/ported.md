@@ -781,6 +781,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.MemberEffects.ExpireEffects` | Placeholder | the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
 | `DreamForge.Simulation.MemberEffects.ExpireEffects` | Addition | a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records |
 | `DreamForge.Simulation.MemberEffects.PoisonDiseaseTick` | Addition | a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records |
+| `DreamForge.Simulation.MemorySaveStore` | Addition | the saves in memory for tests (docs/architecture.md, Files: one implementation in memory) |
 | `DreamForge.Simulation.MessageLine.Draw` | Addition | text past column 287 is cut: the original draws it on the drawing page only, outside the region it copies, so it shows on every other frame until the screen is redrawn |
 | `DreamForge.Simulation.Missiles.HitMonsters` | Addition | a missile type the dice table does not hold hurts no figure; the original read past its table. Owners 5 and 6, which nothing launches, count as members without a mage class |
 | `DreamForge.Simulation.Missiles.HitParty` | Addition | a missile type the dice table does not hold hurts nobody; the original read past its table. Owners 5 and 6, which nothing launches, count as members without a mage class |
@@ -829,6 +830,9 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.RestRules.PriestCell` | Addition | the original names the cells of its cures as constants ([0][1], [3][0], [4][0], [5][0], [0][7]); here they come from the game's spell numbers, and a game without the spell has no cell |
 | `DreamForge.Simulation.RestRules.StepAffliction` | Placeholder | the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state |
 | `DreamForge.Simulation.RestRules.StepRecover` | Placeholder | the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state |
+| `DreamForge.Simulation.SaveGames.Load` | Placeholder | the scaffold of the stage's area 1: the body follows |
+| `DreamForge.Simulation.SaveGames.Save` | Placeholder | the scaffold of the stage's area 1: the body follows |
+| `DreamForge.Simulation.SaveGames.SlotName` | Placeholder | the scaffold of the stage's area 1: the body follows |
 | `DreamForge.Simulation.ScreenLayers.PutBlock` | Addition | the block becomes a picture drawn over the rows (cleared first), so the replayed drawing keeps it; see-through pixels stay see-through |
 | `DreamForge.Simulation.ScreenLayers.WipeRandomRows` | Placeholder | the steps' copies from the hidden page are the presentation's: the picture behind the wipe stands at once in the view layer, and the pass of each step is kept for the presentation to play the strips |
 | `DreamForge.Simulation.ScreenLayers.WipeTicks` | Addition | the original's wipe runs at the machine's pace and takes no clock ticks; the presentation plays its strips over the 18 ticks the picture behind it stands |
