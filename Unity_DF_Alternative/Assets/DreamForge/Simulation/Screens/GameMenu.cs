@@ -21,6 +21,8 @@ namespace DreamForge.Simulation
         // ==== Stage "title, menus and character creation", areas 1 and 2 (begin) ====
         /// <summary>The quit entry's question (g_quit_prompt).</summary>
         public string QuitPrompt = "";
+        /// <summary>The options entry's screen (OptionsScreen); null: the entry shows nothing.</summary>
+        public OptionsLayout Options;
         // ==== Stage "title, menus and character creation", areas 1 and 2 (end) ====
     }
 
@@ -189,13 +191,13 @@ namespace DreamForge.Simulation
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 
-        // The options entry: a placard with the entry's word, then the view drawn again.
-        [NotOriginal(NotOriginalKind.Placeholder, "a placard with the entry's word stands in for the options (options_screen is not ported); " +
-                                                  "the original's options draw their stone tiles from the game's random numbers (options_draw_background), " +
-                                                  "the placard from its own (ScreenLayers.PlacardTiles), so after them the game's random numbers run otherwise than the original's")]
+        // The options entry: the options screen, the options written to the options file, then the view drawn again.
+        [NotOriginal(NotOriginalKind.Placeholder, "when the options cannot be written, the message stands on the message line (GameState.PostMessage) instead of the timed message box at the top of the screen (ui_msgbox)")]
+        [NotOriginal(NotOriginalKind.Addition, "without a place for the options file (GameOptions.Store) nothing is written and nothing said; without the game's options layout (GameMenuLayout.Options) no screen is shown")]
         static IEnumerable<Request> OptionsEntry(GameState g, GameMenuLayout l)
         {
-            yield return Request.Call(Placard.Show(g, Options < l.Entries.Length ? l.Entries[Options] : ""));
+            if (l.Options != null) yield return Request.Call(OptionsScreen.Run(g, l.Options));
+            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(l.Options?.SaveFailed ?? "");
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 

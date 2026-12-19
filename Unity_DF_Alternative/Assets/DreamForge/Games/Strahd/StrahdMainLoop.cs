@@ -45,12 +45,13 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_init")]
         [NotOriginal(NotOriginalKind.Placeholder, "the devices, the video mode, the game's tables and the view tables are the presentation's and GameWorld.Create's; " +
-                                                  "the options (options_load, GAME.OPT) come with their screen, the music's volume with the sound")]
+                                                  "the music's volume comes with the sound")]
         [OriginalBug("DF-E82", "found in the fork's reading, not in revenloft-re's list: after a load from the title game_init set the time of day to 14:00, so the saved time was lost; a load from the game menu kept it",
                      "the time of day is set for a new party only; a game loaded from the title keeps its saved time (Thomas, 19.12.2026)", "src/app/code2/main.c:425")]
         public static IEnumerable<Request> GameInit(GameState g, SaveGame startSave, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load = null)
         {
-            // ==== Stage "title, menus and character creation", area 2: options_load (GAME.OPT) goes here ====
+            g.Options.Store = config.Options;
+            OptionsFile.Load(g);                                                        // options_load (GAME.OPT)
             var choice = new Out<int>();
             var party = new Out<Character[]>();
             yield return Request.Call(StrahdTitle.Run(g, config, load ?? GameLoad.Run, choice, party));

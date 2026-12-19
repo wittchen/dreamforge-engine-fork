@@ -154,6 +154,7 @@ namespace DreamForge.World
             screenLog = GetComponent<OnScreenLog>();
             var fx = GetComponent<PortraitEffects>();
             int entry = loader.Profile.Screen?.CursorEntry ?? CursorEntry;
+            cursorsIntensity = loader.PaletteIntensity;
             cursors = fx?.Frames(entry);
             if (fx != null) cursorSize = fx.OriginalSize(entry);
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[MOUSE] " + line));
@@ -768,8 +769,21 @@ namespace DreamForge.World
             }
         }
 
+        /// <summary>The option "Palette Intensity" the cursors were made with (LevelLoader.PaletteIntensity).</summary>
+        int cursorsIntensity;
+
+        /// <summary>Another palette intensity: the cursors made again in it (PortraitEffects makes its frames anew).</summary>
+        void FollowCursorIntensity()
+        {
+            int intensity = loader.PaletteIntensity;
+            if (intensity == cursorsIntensity || cursors == null) return;
+            cursorsIntensity = intensity;
+            cursors = GetComponent<PortraitEffects>()?.Frames(loader.Profile.Screen?.CursorEntry ?? CursorEntry);
+        }
+
         void DrawCursor()
         {
+            FollowCursorIntensity();
             bool locked = pointer.Locked;
             bool ours = cursors != null && cursors.Length > PointerCursor;
             Cursor.visible = !ours && !locked;
@@ -800,8 +814,8 @@ namespace DreamForge.World
         ResFile itemRes;
         ColorsFile itemColors;
         bool itemFilesMissing;
-        readonly Dictionary<(int entry, int set), (Texture2D picture, Vector2Int size)> itemPictures =
-            new Dictionary<(int, int), (Texture2D, Vector2Int)>();
+        readonly Dictionary<(int entry, int set, int intensity), (Texture2D picture, Vector2Int size)> itemPictures =
+            new Dictionary<(int, int, int), (Texture2D, Vector2Int)>();
 
         /// <summary>The RES1 entry of the item the simulation carries on the cursor (GameState.CursorSprite), or -1.</summary>
         int HeldPicture => loader.Host?.State != null && !Busy ? loader.Host.State.CursorSprite : -1;
@@ -821,10 +835,12 @@ namespace DreamForge.World
         }
 
         /// <summary>RES1 entry <paramref name="entry"/>'s first picture in palette set <paramref name="set"/> (an HD override
-        /// in its place when there is one) and its original size, made once; null when it can't be read.</summary>
+        /// in its place when there is one) and its original size, made once per palette intensity (LevelLoader.PaletteIntensity);
+        /// null when it can't be read.</summary>
         (Texture2D, Vector2Int) ItemPicture(int entry, int set)
         {
-            if (itemPictures.TryGetValue((entry, set), out var made)) return made;
+            int intensity = loader.PaletteIntensity;
+            if (itemPictures.TryGetValue((entry, set, intensity), out var made)) return made;
             made = (null, Vector2Int.zero);
             try
             {
@@ -842,7 +858,7 @@ namespace DreamForge.World
                     var t = loader.HdArt?.Texture("RES1", entry, 0, sheet.Count);
                     if (t == null)
                     {
-                        byte[] rgba = sheet.ToRgba(0, itemColors.Get(Mathf.Max(0, set))), flipped = new byte[rgba.Length];
+                        byte[] rgba = sheet.ToRgba(0, ScreenPalettes.Brightened(itemColors.Get(Mathf.Max(0, set)), intensity)), flipped = new byte[rgba.Length];
                         for (int y = 0; y < h; y++) Buffer.BlockCopy(rgba, y * row, flipped, (h - 1 - y) * row, row);
                         t = new Texture2D(w, h, TextureFormat.RGBA32, false)
                         {
@@ -856,7 +872,7 @@ namespace DreamForge.World
                 }
             }
             catch (Exception ex) { Debug.LogWarning($"[MOUSE] RES1 entry {entry}: {ex.Message}"); }
-            itemPictures[(entry, set)] = made;
+            itemPictures[(entry, set, intensity)] = made;
             return made;
         }
 

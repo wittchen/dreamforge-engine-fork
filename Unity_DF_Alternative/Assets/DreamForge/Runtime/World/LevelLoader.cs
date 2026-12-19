@@ -401,6 +401,8 @@ namespace DreamForge.World
         [NonSerialized] ColorsFile colors;
         /// <summary>The COLORS palette the textures are converted with now (<see cref="UsePaletteSet"/>).</summary>
         int paletteSet = Palette3D;
+        /// <summary>The option "Palette Intensity" the textures are converted with now (<see cref="UsePaletteIntensity"/>).</summary>
+        int paletteIntensity;
         [NonSerialized] GameInit init;
         [NonSerialized] ViewTables viewTables;
         [NonSerialized] int backdropTextureBase = int.MinValue;
@@ -928,7 +930,7 @@ namespace DreamForge.World
                     colors = ColorsFile.Open(colorsPath);
                     foreach (var w in colors.Warnings) Debug.LogWarning($"[WALK] COLORS: {w}");
                     paletteSet = Palette3D;
-                    palette = colors.Get(paletteSet);
+                    palette = ScreenPalettes.Brightened(colors.Get(paletteSet), paletteIntensity);
                     init = GameInit.Open(initPath, Profile.Init);
                     foreach (var w in init.Warnings) Debug.LogWarning($"[WALK] INIT: {w}");
                 }
@@ -987,9 +989,53 @@ namespace DreamForge.World
             if (colors == null || set == paletteSet) return;
             if (set < 0 || set >= colors.Count) { Debug.LogWarning($"[WALK] palette set {set} not in COLORS ({colors.Count}); keeping {paletteSet}"); return; }
             paletteSet = set;
-            palette = colors.Get(set);
+            palette = ScreenPalettes.Brightened(colors.Get(set), paletteIntensity);
             CreateTextureCaches();
         }
+
+        // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
+
+        /// <summary>
+        /// The option "Palette Intensity" the game's palettes are shown with: the simulation's (GameOptions.PaletteIntensity),
+        /// 0 without one. Every part that converts the game's pictures with a COLORS palette brightens it by this
+        /// (ScreenPalettes.Brightened), as every palette load of the original does (pal_load).
+        /// </summary>
+        public int PaletteIntensity => Simulated ? host.State.Options.PaletteIntensity : 0;
+
+        /// <summary>
+        /// Converts the 3D art with the palette's intensity <paramref name="intensity"/> from now on (SimulationHost, when the
+        /// options changed): new texture caches when it changes, and the level shown built again with them when it is the
+        /// state's (its doors keep their state, as with <see cref="RebuildWalls"/>), so the walls, figures, floor items,
+        /// decals and the picture behind the view show it; a level still to be shown (a new state, another level) is built
+        /// with them by <see cref="ShowSimulationLevel"/>.
+        /// </summary>
+        public void UsePaletteIntensity(int intensity)
+        {
+            if (intensity == paletteIntensity) return;
+            paletteIntensity = intensity;
+            if (colors == null) return;
+            palette = ScreenPalettes.Brightened(colors.Get(paletteSet), intensity);
+            CreateTextureCaches();
+            if (root != null && Simulated && shownLevelState == host.State.Here) RebuildWalls();
+        }
+
+        /// <summary>
+        /// The options Floors, Ceiling and Sky in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
+        /// decal.c): the picture behind the view fills a half whose option is off with the level's colour
+        /// (ViewBackdrop.FillRows), and the floor or ceiling pictures (decals) of that half go to the view from above only.
+        /// Only with the picture behind (the original's projection); the engine's 3D floor and ceiling show whatever the options.
+        /// </summary>
+        void ApplyViewOptions()
+        {
+            var g = host.State;
+            bool floors = g.Options.Floors != 0, ceiling = g.Options.Ceiling != 0;
+            backdrop.SetOptions(floors, ceiling, g.SkyOption);
+            int eyeAndMap = 0, mapOnly = ViewBackdropView.MapOnlyLayer;
+            if (decalPart != null && decalPart.layer != (floors ? eyeAndMap : mapOnly)) decalPart.layer = floors ? eyeAndMap : mapOnly;
+            if (ceilingDecalPart != null && ceilingDecalPart.layer != (ceiling ? eyeAndMap : mapOnly)) ceilingDecalPart.layer = ceiling ? eyeAndMap : mapOnly;
+        }
+
+        // ==== Stage "title, menus and character creation", area 2: the options (end) ====
 
         /// <summary>SINTAB, where the profile takes the view from it (S). Without it the view falls back to View Angle.</summary>
         void LoadViewTables()
@@ -1160,6 +1206,7 @@ namespace DreamForge.World
             eye.cullingMask &= ~(1 << mapOnly);
             if (topDown != null) topDown.cullingMask &= ~(1 << ViewBackdropView.EyeOnlyLayer);
             backdrop.SetVisible(true);
+            ApplyViewOptions();
             var p = player.transform.position / cellSize;
             int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
             int light = frame.Ambient, dark = frame.LightBoost + frame.PartyLight;     // shade_build_table(ambient, party light + boost)
@@ -1702,11 +1749,20 @@ namespace DreamForge.World
             }
             if (decalTextureBase < 0) return;
             var decals = Decals.Find(Simulated ? host.State.Here.Objects : new CellObjects(parsedLevel), rule, decalTextureBase);
-            var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals);
+            // The floor's and the ceiling's pictures apart, so the options Floors and Ceiling can take either from the eye
+            // (ApplyViewOptions); the ceiling's part is a child of the floor's, which MoveDecalsTowardsCamera moves.
+            var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals.FindAll(d => !d.Ceiling));
             doorMeshes.Add(part.Mesh);
             decalPart = Part("Decals", part, collide: false);
+            var ceilingPart = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals.FindAll(d => d.Ceiling));
+            doorMeshes.Add(ceilingPart.Mesh);
+            ceilingDecalPart = Part("Ceiling decals", ceilingPart, collide: false);
+            ceilingDecalPart.transform.SetParent(decalPart.transform, false);
             DecalCount = decals.Count;
         }
+
+        /// <summary>The ceiling's decals, a child of <see cref="decalPart"/> (the floor's).</summary>
+        GameObject ceilingDecalPart;
 
         /// <summary>Faces that draw nothing in the current level, under the level layout's EmptyFaces rule (S; none in M, P).</summary>
         public int EmptyFaceCount { get; private set; }

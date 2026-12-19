@@ -49,6 +49,14 @@ namespace DreamForge.Simulation
             public Func<int, Picture> SkyPicture;
             /// <summary>The sky set's objects as the hours left them (GameState.SkyObjects); null = the set's own.</summary>
             public SkyObject[] SkyObjects;
+            // ==== Stage "title, menus and character creation", area 2: the options in the picture (begin) ====
+            /// <summary>
+            /// The original's options Floors, Ceiling and Sky (GameOptions.Floors, Ceiling; GameState.SkyOption): one that is
+            /// off draws the level's floor or ceiling colour row by row (<see cref="FillRows"/>) instead of the texture or the
+            /// sky (view_render_scene). All on unless set.
+            /// </summary>
+            public bool FloorsOn = true, CeilingOn = true, SkyOn = true;
+            // ==== Stage "title, menus and character creation", area 2: the options in the picture (end) ====
         }
 
         /// <summary>
@@ -168,14 +176,18 @@ namespace DreamForge.Simulation
             strip.Fill(IndexedCanvas.Clear);
             if (below)
             {
-                if (s.Floor != null) DrawPlaneBeyond(strip, s, s.Floor, ceiling: false);
+                if (!s.FloorsOn) strip.Fill((byte)(s.Header.FloorColour - FillShade(s.Shade, 0)));
+                else if (s.Floor != null) DrawPlaneBeyond(strip, s, s.Floor, ceiling: false);
             }
             else if (s.Header.Sky == ViewLayout.NoSky)
             {
-                if (s.Ceiling != null) DrawPlaneBeyond(strip, s, s.Ceiling, ceiling: true);
+                if (!s.CeilingOn) strip.Fill((byte)(s.Header.CeilingColour - FillShade(s.Shade, 0)));
+                else if (s.Ceiling != null) DrawPlaneBeyond(strip, s, s.Ceiling, ceiling: true);
             }
             else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
                 ViewSky.Fill(strip, s.Layout, s.Shade.Level);
+            else if (!s.SkyOn)
+                strip.Fill((byte)(s.Header.CeilingColour - FillShade(s.Shade, 0)));
             else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
             {
                 ViewSky.Draw(strip, s.Sky, Array.Empty<SkyObject>(), s.SkyPicture, s.Shade.Level, s.Facing, s.Layout.SunPicture);
@@ -198,9 +210,10 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The picture behind the 3D view for <paramref name="s"/>: the ceiling on a level without a sky, else the sky colour
-    /// or the sky set, then the floor,
-        /// with the original's options for floor, ceiling and sky on. The original skips the rows a far wall covers
-        /// (g_plane_row_count); here every row is drawn, the 3D walls cover them.
+        /// or the sky set, then the floor; a ceiling or floor whose option is off (<see cref="Scene.CeilingOn"/>,
+        /// <see cref="Scene.FloorsOn"/>) and the sky with the option Sky off (<see cref="Scene.SkyOn"/>; not the sky colour,
+        /// which the original fills whatever the option) as the level's colour row by row (<see cref="FillRows"/>). The
+        /// original skips the rows a far wall covers (g_plane_row_count); here every row is drawn, the 3D walls cover them.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
         [NotOriginal(NotOriginalKind.Placeholder, "every row of floor and ceiling is drawn; the original stops at the frame's " +
@@ -214,16 +227,51 @@ namespace DreamForge.Simulation
             var table = BuildPlaneTable(s.Tables, s.Facing);
             if (s.Header.Sky == ViewLayout.NoSky)
             {
-                if (s.Ceiling != null) DrawPlane(c, table, s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
+                if (!s.CeilingOn) FillRows(c, s.Header.CeilingColour, s.Shade, ceiling: true);
+                else if (s.Ceiling != null) DrawPlane(c, table, s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
             }
             else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
                 ViewSky.Fill(c, s.Layout, s.Shade.Level);
+            else if (!s.SkyOn)
+                FillRows(c, s.Header.CeilingColour, s.Shade, ceiling: true);
             else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
                 ViewSky.Draw(c, s.Sky, s.SkyObjects ?? s.Sky.Objects, s.SkyPicture, s.Shade.Level,
                              s.Facing, s.Layout.SunPicture);
-            if (s.Floor != null)
+            if (!s.FloorsOn)
+                FillRows(c, s.Header.FloorColour, s.Shade, ceiling: false);
+            else if (s.Floor != null)
                 DrawPlane(c, table, s.Floor, s.Shade, ceiling: false, s.PartyX, s.PartyY);
             return c;
         }
+
+        // ==== Stage "title, menus and character creation", area 2: the options in the picture (begin) ====
+
+        /// <summary>
+        /// A floor or ceiling whose option is off: the 128 rows of the window's half from its edge (<paramref name="ceiling"/>:
+        /// the top edge down, else the bottom edge up) in <paramref name="colour"/> (the level's ceiling or floor colour)
+        /// minus the row's <see cref="FillShade"/>, as a byte.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_fill_floor")]
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_fill_ceiling")]
+        public static void FillRows(IndexedCanvas c, int colour, RowShade shade, bool ceiling)
+        {
+            for (int k = 0; k < Size / 2; k++)
+            {
+                byte v = (byte)(colour - FillShade(shade, k));
+                int row = (ceiling ? k : Size - 1 - k) * c.Width;
+                for (int x = 0; x < Size; x++) c.Px[row + x] = v;
+            }
+        }
+
+        /// <summary>
+        /// The shade of fill row <paramref name="k"/> from the edge (0 to 127): byte 0x80 - k of g_view_row_shade, the second
+        /// half of <see cref="RowShade.Block"/>, for floor and ceiling alike; row 0 reads the byte behind the table (B028),
+        /// the first texture corner of the decal quads, a constant 0.
+        /// </summary>
+        [OriginalBugKept("B028", "the fill reads one byte past the row shade table at the edge row, so that row is unshaded (the byte behind is a constant 0); the rows after take the table's bytes one row later than the textured planes do. Kept: the edge row as the original shows it",
+                         "src/engine/view/floor.c:44-90, src/engine/view/x86/floor.asm:106-122")]
+        public static int FillShade(RowShade shade, int k) => k <= 0 ? 0 : shade.Block[256 - k];
+
+        // ==== Stage "title, menus and character creation", area 2: the options in the picture (end) ====
     }
 }

@@ -76,7 +76,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_intro_and_title")]
         [OriginalBug("DF-E83", "found in the fork's reading, not in revenloft-re's list: intro_done is set only by the copy protection's question, which nothing calls (B073), so the intro played at every title, after a defeat, the ending and the creation left",
                      "the intro plays at the first title of a start of the program (Thomas, 19.12.2026)", "src/game/ui/frontend.c:333")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the sound and music options are not kept and forced on for the intro: the options come with their screen, the sound with its stage")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the sound and music options (GameOptions.Sound, Music) are not kept and forced on for the intro: the sound comes with its stage")]
         [NotOriginal(NotOriginalKind.Addition, "the palette set at the end (gfx_set_palette) shows as a fade in when the screen is dark, since the presentation lifts its cover only with one")]
         public static IEnumerable<Request> IntroAndTitle(GameState g, TitleLayout l, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load, Out<int> choice)
         {

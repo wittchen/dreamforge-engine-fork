@@ -51,6 +51,8 @@ namespace DreamForge.World
         /// <summary>The COLORS entry the whole-screen layer is drawn in instead of the palette set, -1 for none, and whether it is dimmed (GameState.ScreenPalette, ScreenPaletteDimmed).</summary>
         public int ScreenPalette { get; set; } = -1;
         public bool ScreenPaletteDimmed { get; set; }
+        /// <summary>The option "Palette Intensity" every palette here is brightened by (GameOptions.PaletteIntensity; ScreenPalettes.Brightened).</summary>
+        public int PaletteIntensity { get; set; }
         /// <summary>How many palette fades out and in the game ran (GameState.PaletteFadesOut, PaletteFadesIn).</summary>
         public int FadesOut { get; set; }
         public int FadesIn { get; set; }
@@ -61,7 +63,7 @@ namespace DreamForge.World
         GameFrame frame;
         ColorsFile colors;
         Texture2D view, message, page, full;
-        int version = -1, set = -1;
+        int version = -1, set = -1, intensity;
         (int Palette, bool Dimmed) screenSet = (-1, false);
         readonly PaletteFade fade = new PaletteFade();
         bool pageShown, viewShown, fullShown;
@@ -69,7 +71,7 @@ namespace DreamForge.World
         // The whole-screen layer as last drawn: its calls, the palette set, its count of replaced lists, and the last call
         // (a list started again tells by a differing call, fewer calls or a changed count).
         int fullOps, fullResets = -1;
-        (int Set, int Palette, bool Dimmed) fullSet = (-1, -1, false);
+        (int Set, int Palette, bool Dimmed, int Intensity) fullSet = (-1, -1, false, 0);
         IndexedCanvas.Op fullLast;
         // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
         // how long it has played; the view layer as last drawn (bottom row first).
@@ -95,14 +97,14 @@ namespace DreamForge.World
         void Refresh()
         {
             bool fullGrew = Layers.FullOpen && Layers.Full.Ops.Count != fullOps;
-            if (Layers.Version == version && PaletteSet == set && (ScreenPalette, ScreenPaletteDimmed) == screenSet && !fullGrew) return;
+            if (Layers.Version == version && PaletteSet == set && (ScreenPalette, ScreenPaletteDimmed) == screenSet && PaletteIntensity == intensity && !fullGrew) return;
             if (colors == null)
             {
                 string path = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string error);
                 if (path == null) { Debug.LogWarning($"[SCREENS] {error}"); Layers = null; return; }
                 colors = ColorsFile.Open(path);
             }
-            var palette = colors.Get(Mathf.Max(0, PaletteSet));
+            var palette = ScreenPalettes.Brightened(colors.Get(Mathf.Max(0, PaletteSet)), PaletteIntensity);
             viewShown = Layers.ShownViewPicture >= 0;
             if (viewShown) FillView(palette);
             else viewRaw = null;
@@ -111,10 +113,11 @@ namespace DreamForge.World
             if (pageShown) page = Fill(page, Layers.Page, palette);
             bool opened = Layers.FullOpen && !fullShown;
             fullShown = Layers.FullOpen;
-            if (fullShown) FillFull(ScreenPalettes.ForFull(colors.Count, colors.Get, palette, ScreenPalette, ScreenPaletteDimmed), opened);
+            if (fullShown) FillFull(ScreenPalettes.ForFull(colors.Count, colors.Get, palette, ScreenPalette, ScreenPaletteDimmed, PaletteIntensity), opened);
             else fullOps = 0;
             version = Layers.Version;
             set = PaletteSet;
+            intensity = PaletteIntensity;
             screenSet = (ScreenPalette, ScreenPaletteDimmed);
         }
 
@@ -197,7 +200,7 @@ namespace DreamForge.World
                 full = new Texture2D(w, h, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
-            var paletteNow = (PaletteSet, ScreenPalette, ScreenPaletteDimmed);
+            var paletteNow = (PaletteSet, ScreenPalette, ScreenPaletteDimmed, PaletteIntensity);
             bool again = opened || paletteNow != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
                          || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
             fullResets = c.Resets;
@@ -293,7 +296,7 @@ namespace DreamForge.World
         const int ViewPixels = 256, HorizonRow = 4 + 0x80;
 
         Texture2D label;
-        int labelEntry = -1, labelSet = -1;
+        int labelEntry = -1, labelSet = -1, labelIntensity;
         Vector2Int labelSize;
         /// <summary>The picture and palette set the label last failed to be read in; tried again with another one or a new game.</summary>
         (int Entry, int Set) labelFailedFor = (-1, -1);
@@ -340,7 +343,7 @@ namespace DreamForge.World
         {
             int entry = g.Art.HudBase + g.Spells.DetectLabelPicture;
             if (g.Art.HudBase < 0 || g.Spells.DetectLabelPicture < 0 || colors == null || labelFailedFor == (entry, PaletteSet)) return null;
-            if (label != null && entry == labelEntry && PaletteSet == labelSet) return label;
+            if (label != null && entry == labelEntry && PaletteSet == labelSet && PaletteIntensity == labelIntensity) return label;
             try
             {
                 var p = g.Art.Sprite(ViewPicture.HudGroup, entry, 0);
@@ -348,10 +351,11 @@ namespace DreamForge.World
                 var c = new IndexedCanvas(p.Width, p.Height);
                 c.Draw(p, 0, 0);
                 if (label != null && (label.width != p.Width || label.height != p.Height)) { Destroy(label); label = null; }
-                label = Fill(label, c, colors.Get(Mathf.Max(0, PaletteSet)));
+                label = Fill(label, c, ScreenPalettes.Brightened(colors.Get(Mathf.Max(0, PaletteSet)), PaletteIntensity));
                 labelSize = new Vector2Int(p.Width, p.Height);
                 labelEntry = entry;
                 labelSet = PaletteSet;
+                labelIntensity = PaletteIntensity;
                 return label;
             }
             catch (System.Exception ex)

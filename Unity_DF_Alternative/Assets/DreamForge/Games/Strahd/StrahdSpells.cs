@@ -375,10 +375,27 @@ namespace DreamForge.Games
 
         // ==== Stage "title, menus and character creation", areas 1 and 2: the game menu's quit and options (begin) ====
 
-        /// <summary>The game menu's quit question (menu_data.c g_quit_prompt).</summary>
+        /// <summary>
+        /// The game menu's quit question (menu_data.c g_quit_prompt) and the options screen's layout (menu.c options_draw,
+        /// options_draw_background, options_drag_*, options_screen; menu_data.c g_option_labels, g_min, g_max,
+        /// g_options_save_failed): ten lines 30 rows apart from row 15, labels at column 15, controls from column 0x78,
+        /// sliders over 0x90 + 10 per value (distancing 1), framed in colour 0x3d.
+        /// </summary>
         static void TitleStage(SpellTables t)
         {
             t.Menu.QuitPrompt = "do you wish to quit?";
+            t.Menu.Options = new OptionsLayout
+            {
+                Tiles = 0x35, Controls = 0x40,
+                FirstRow = 0xf, RowStep = 0x1e, ClickRows = 0x19, LabelRow = 0x17, LabelCol = 0xf,
+                ControlCol = 0x78, CheckBoxCols = 0xa8, SliderZeroCol = 0x90, SliderStep = 10,
+                ClickSpeedMax = 9, DistancingMax = 0x80, PaletteMax = 14,
+                StripRows = 0x19, StripCols = 0xc8,
+                FrameRows = 0x18, FrameColour = 0x3d, FrameCols = new[] { 0x89, 0xaf, 0xbb },
+                MinCol = 0x7c, MaxRightCols = new[] { 0xfc, 0x122, 0x12d },
+                Min = "MIN", Max = "MAX", SaveFailed = "cannot save game options", Font = 1,
+                Labels = new[] { "Double Click Speed", "Floors", "Ceiling", "Sky", "Sprite Dithering", "Distancing", "Sound", "Music", "Palette Intensity", "Step Movement" },
+            };
         }
 
         // ==== Stage "title, menus and character creation", areas 1 and 2: the game menu's quit and options (end) ====

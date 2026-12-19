@@ -11,7 +11,7 @@ namespace DreamForge.World
     /// behind everything else. The eye then doesn't see the level's floor and ceiling meshes (layer
     /// <see cref="MapOnlyLayer"/>: only the view from above shows them); the view from above doesn't see the quad
     /// (<see cref="EyeOnlyLayer"/>). The picture is drawn again only when the party's spot within its cell, its
-    /// facing, the light, the level or the side mouse look tilts to change. While mouse look tilts the view, a second,
+    /// facing, the light, the level, the options Floors, Ceiling and Sky or the side mouse look tilts to change. While mouse look tilts the view, a second,
     /// taller quad behind the first shows the rows beyond the window (ViewBackdrop.DrawBeyond) on the side it tilts to;
     /// without a tilt it is hidden, so the window's picture reaches the screen exactly as it did without mouse look.
     /// </summary>
@@ -104,6 +104,19 @@ namespace DreamForge.World
             this.palette = palette;
             drawn.level = -1;
             shaded = (-1, -1);
+        }
+
+        /// <summary>
+        /// The original's options Floors, Ceiling and Sky (ViewBackdrop.Scene.FloorsOn, CeilingOn, SkyOn); a change forces
+        /// a redraw.
+        /// </summary>
+        public void SetOptions(bool floors, bool ceiling, bool sky)
+        {
+            if (scene.FloorsOn == floors && scene.CeilingOn == ceiling && scene.SkyOn == sky) return;
+            scene.FloorsOn = floors;
+            scene.CeilingOn = ceiling;
+            scene.SkyOn = sky;
+            drawn.level = -1;
         }
 
         /// <summary>

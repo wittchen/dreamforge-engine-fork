@@ -126,6 +126,8 @@ namespace DreamForge.World
         ColorsFile colors;
         readonly Dictionary<(int, int), SpriteSheet> sheets = new Dictionary<(int, int), SpriteSheet>();
         int composedSet = -1;
+        /// <summary>The option "Palette Intensity" the frame was composed with (LevelLoader.PaletteIntensity).</summary>
+        int composedIntensity;
         SaveGame composedSave;
         short[] composedPx;
         uint composedTick;
@@ -151,6 +153,7 @@ namespace DreamForge.World
         {
             var l = Layout;
             composedSet = PlayScreen.PaletteSet(l, loader.CurrentLevel);
+            composedIntensity = loader.PaletteIntensity;
             composedSave = party != null ? party.Save : null;
             if (res0 == null || res1 == null || colors == null)
             {
@@ -168,7 +171,7 @@ namespace DreamForge.World
             var canvas = PlayScreen.Compose(l, composedSet, Sheet, g != null ? g.Party : composedSave?.Party, ItemIcon, loader.Profile.Text, g);
             if (onlyIfChanged && frame != null && composedPx != null && SamePixels(canvas.Px, composedPx)) return true;
             composedPx = canvas.Px;
-            byte[] rgba = canvas.ToRgba(colors.Get(composedSet), true);   // bottom row first, for the texture
+            byte[] rgba = canvas.ToRgba(ComposedPalette(), true);   // bottom row first, for the texture
             for (int y = Viewport.yMin; y < Viewport.yMax; y++)
                 for (int x = Viewport.xMin; x < Viewport.xMax; x++)
                     if (l.SeeThroughColour < 0 || canvas.Px[y * Width + x] == l.SeeThroughColour)
@@ -179,6 +182,9 @@ namespace DreamForge.World
             LoadError = null;
             return true;
         }
+
+        /// <summary>The composed frame's palette: its palette set, brightened by the palette's intensity (ScreenPalettes.Brightened).</summary>
+        Palette ComposedPalette() => ScreenPalettes.Brightened(colors.Get(composedSet), composedIntensity);
 
         static bool SamePixels(short[] a, short[] b)
         {
@@ -227,14 +233,14 @@ namespace DreamForge.World
             compassKey = key;
             if (hd != null)
             {
-                compassShade ??= ShadeFactors(band, colors.Get(composedSet));
+                compassShade ??= ShadeFactors(band, ComposedPalette());
                 var px = CompassHd(c, hd, Picture.Of(band).Width, angle, compassShade, out int w);
                 SetCompass(px, w, hd.Height, FilterMode.Bilinear, $"RES0 entry {c.Entry} (compass, HD)");
             }
             else
             {
                 var canvas = PlayScreen.Compass(c, band, angle);
-                var rgba = canvas.ToRgba(colors.Get(composedSet), true);
+                var rgba = canvas.ToRgba(ComposedPalette(), true);
                 var px = new Color32[canvas.Width * canvas.Height];
                 for (int i = 0; i < px.Length; i++) px[i] = new Color32(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]);
                 SetCompass(px, canvas.Width, canvas.Height, FilterMode.Point, $"RES0 entry {c.Entry} (compass)");
@@ -399,7 +405,8 @@ namespace DreamForge.World
             var kb = Keyboard.current;
             if (kb != null && kb.hKey.wasPressedThisFrame) show = !show;
             // The level's palette set picks the frame's pictures and palette; the save gives the party strip.
-            if (Composed && (PlayScreen.PaletteSet(Layout, loader.CurrentLevel) != composedSet || (party != null ? party.Save : null) != composedSave))
+            if (Composed && (PlayScreen.PaletteSet(Layout, loader.CurrentLevel) != composedSet || loader.PaletteIntensity != composedIntensity
+                             || (party != null ? party.Save : null) != composedSave))
                 Load();
             else if (Composed) FollowState();
             UpdateCompass();

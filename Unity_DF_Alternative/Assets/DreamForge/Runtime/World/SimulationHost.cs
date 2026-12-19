@@ -70,6 +70,31 @@ namespace DreamForge.World
 
         // ==== Stage "title, menus and character creation", area 1: the start (end) ====
 
+        // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
+
+        /// <summary>The options file's name (the original's g_game_opt_name).</summary>
+        public const string OptionsFileName = "GAME.OPT";
+
+        /// <summary>
+        /// Where <paramref name="profile"/>'s options file is kept: the user's folder (persistentDataPath), in the game's
+        /// own folder there, beside the game's saves; never the game's files (its own GAME.OPT is not read).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "GAME.OPT is kept in the user's folder of the game (persistentDataPath/<game>/), not in the game's folder")]
+        public static string OptionsPath(GameProfile profile) => System.IO.Path.Combine(Application.persistentDataPath, profile.Key, OptionsFileName);
+
+        /// <summary>The program's options file for <paramref name="profile"/> (made once, again only for another game).</summary>
+        static IOptionsStore OptionsStore(GameProfile profile)
+        {
+            string path = OptionsPath(profile);
+            if (!(program.Options is FileOptionsStore f && f.Path == path)) program.Options = new FileOptionsStore(path);
+            return program.Options;
+        }
+
+        /// <summary>The options' count of changes taken over last (GameOptions.Version); -1: none yet.</summary>
+        int optionsVersion = -1;
+
+        // ==== Stage "title, menus and character creation", area 2: the options (end) ====
+
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
         /// <summary>The game has captured the mouse (Space): its motion walks and turns the party, so the pointer is locked and hidden (MouseControls).</summary>
@@ -110,6 +135,7 @@ namespace DreamForge.World
         /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
         /// <paramref name="save"/> or a load). False when the files can't be read (the old state stays).
         /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a load from the engine's list of saves) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
         public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0, bool title = false)
         {
             GameState next;
@@ -117,6 +143,14 @@ namespace DreamForge.World
             try
             {
                 next = GameWorld.Create(profile, levels, read);
+                var store = OptionsStore(profile);   // the title's start reads it in game_init (StrahdMainLoop.GameInit)
+                if (!title)
+                {
+                    // A start without the title (a developer's start, a load from the list of saves) is a new state here:
+                    // it reads the options file again, where the original kept the options it had in memory.
+                    next.Options.Store = store;
+                    OptionsFile.Load(next);
+                }
                 nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
@@ -131,6 +165,7 @@ namespace DreamForge.World
             input = new SimulationInput();
             sceneVersion = -1;
             shownLevel = -1;
+            optionsVersion = -1;
             tickRest = 0;
             Present();
             Debug.Log(title ? $"[SIM] started with the title, raw tick {g.Clock.Ticks}"
@@ -194,6 +229,12 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
+            if (g.Options.Version != optionsVersion)
+            {
+                // the options the presentation shows: the palette's intensity on the 3D art (the screens take it below)
+                optionsVersion = g.Options.Version;
+                loader.UsePaletteIntensity(g.Options.PaletteIntensity);
+            }
             bool clockwise = loader.Profile.AnglesClockwise;
             float yaw = SimulationKeys.CameraYaw(g.Facing, g.Input.TurnHundredths, clockwise);
             between?.Turned(yaw, (clockwise ? lookSent : -lookSent) / 100.0);   // CameraYaw: yaw = facing, or 360 - facing
@@ -231,6 +272,7 @@ namespace DreamForge.World
                 loader.PlaceFigures(between);
             }
             screens.PaletteSet = g.PaletteSet;
+            screens.PaletteIntensity = g.Options.PaletteIntensity;
             screens.ScreenPalette = g.ScreenPalette;
             screens.ScreenPaletteDimmed = g.ScreenPaletteDimmed;
             screens.FadesOut = g.PaletteFadesOut;
