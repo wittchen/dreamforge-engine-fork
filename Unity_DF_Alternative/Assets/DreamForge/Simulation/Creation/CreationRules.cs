@@ -387,6 +387,7 @@ namespace DreamForge.Simulation
         }
 
         // chargen_swap_bytes on the first two class slots.
+        [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_swap_bytes")]
         static void SwapClasses(CreationMember m)
         {
             int c = m.Class(0);
@@ -534,12 +535,12 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_roll_hit_points")]
         [OriginalBug("B008", "the constitution bonus was added once, not per level, while chargen_apply_limits counts it per level in the upper bound",
                      "the bonus counts per level of the highest class level, as in the upper bound (owner's decision of 19.12.2026, against the recommendation to keep it)",
-                     "src/game/chargen/chargen.c:1222-1238")]
+                     "src/game/chargen/chargen.c:1222-1238, :1236")]
         [OriginalBug("B007", "the hit point bonus came from the row of the last class, the upper bound's from the first (or a ranger in the second slot)",
-                     "the roll takes the upper bound's row (owner's decision of 19.12.2026, with B008)", "src/game/chargen/chargen.c:1235, :1204-1206")]
+                     "the roll takes the upper bound's row (owner's decision of 19.12.2026, with B008)", "src/game/chargen/chargen.c:1231, :1236, :1204-1206")]
         [OriginalBug("B006", "the roll read the constitution before the racial limits (3d6 + 3, 6 to 21; 20 and 21 lie past the 19 entries of the table), the upper bound after them",
                      "the roll reads the score the limits leave (racial limits, class minimums) and, as the upper bound, counts a negative bonus as 0 (session's reading of the owner's decision of 19.12.2026)",
-                     "src/game/chargen/chargen.c:1235, :1172-1186, :1207-1208")]
+                     "src/game/chargen/chargen.c:1236, :1168-1183, :1207-1208")]
         public static void RollHitPoints(CreationState s)
         {
             CreationTables t = s.Tables;
@@ -682,13 +683,14 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The line of the stat panel under cursor column <paramref name="col"/>: 0-5 the abilities, 10 the hit points,
-        /// -1 none. The lines are 10 columns apart from 0x60; a column left of 0x60 by less than 10 still gives line 0.
+        /// The line of the stat panel under the cursor's screen row <paramref name="row"/> (the original's x, which
+        /// revenloft-re's statedit.c calls col): 0-5 the abilities, 10 the hit points, -1 none. The lines are 10 rows apart
+        /// from row 0x60; a row above 0x60 by less than 10 still gives line 0.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/statedit.c", "chargen_stat_line_at")]
-        public static int StatLineAt(int col)
+        public static int StatLineAt(int row)
         {
-            int line = (col - 0x60) / 10;
+            int line = (row - 0x60) / 10;
             if (line >= 0 && line < 6 || line == StatLineHitPoints) return line;
             return -1;
         }
@@ -704,10 +706,10 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/chargen/statedit.c", "chargen_stat_adjust")]
         [OriginalBugKept("DF-E94", "session's decision (stage title, menus and character creation, 19.12.2026; found in the fork's port, not in revenloft-re's list), reported to the lead: " +
                          "the left button's lower card does nothing on strength 18 of a member who is not a fighter, paladin or ranger - its percentile is 0, the lower takes it to 255 and the limits clear it again; another button still lowers it",
-                         "src/game/chargen/statedit.c:39-41")]
+                         "src/game/chargen/statedit.c:39-40")]
         [OriginalBugKept("DF-E95", "session's decision (stage title, menus and character creation, 19.12.2026; found in the fork's port, not in revenloft-re's list), reported to the lead: " +
                          "a cleric / ranger with strength 18 keeps an exceptional strength of 01 (the limits give and keep it for the ranger in the second slot), which neither the roll nor the raise card changes, as both look at the first class only",
-                         "src/game/chargen/statedit.c:39, src/game/chargen/chargen.c:1147, :1176-1180")]
+                         "src/game/chargen/statedit.c:39, src/game/chargen/chargen.c:1146-1147, :1174-1179")]
         public static bool AdjustStat(CreationState s, bool raise)
         {
             CreationMember member = s.Current;

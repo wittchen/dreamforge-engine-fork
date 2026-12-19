@@ -522,6 +522,34 @@ namespace DreamForge.Tests.Creation
             }
         }
 
+        // ---- chgen6 init., and the small steps the screens call --------------------------------------------------------
+
+        [Test]
+        public void TheRecordsStartAsChgen6sAndTheSmallStepsSetTheirFields()
+        {
+            var s = NewState();
+            CreationRules.Init(s);
+            // chgen6 "init.s0.party0=5c7f1e48 ffff": every byte 0xFF but the hand cooldowns, temporary hit points and armour absorption (0x10B to 0x11A)
+            Assert.That(RecordCrc(s.Party[1]), Is.EqualTo(0x5c7f1e48u), "a record after chargen_init");
+            Assert.That(s.Party[2].Status, Is.EqualTo(0xFFFF));
+            CreationRules.StartMember(s, 1);
+            var m = s.Current;
+            m.SetClass(0, CreationRules.ClassFighter); m.SetClass(1, CreationRules.ClassMage);
+            CreationRules.ClearClasses(s);
+            Assert.That(new[] { m.Class(0), m.Class(1), m.Class(2) }, Is.EqualTo(new[] { -1, -1, -1 }), "the class screen starts over");
+            m.ArmourClassBase = 10;
+            m.SetAbility(CreationRules.AbilityDexterity, CreationRules.Rolled, 17);
+            Assert.That(CreationRules.ArmourClassShown(s), Is.EqualTo(7), "armour class 10 with dexterity 17 (-3)");
+            m.SetAbility(CreationRules.AbilityDexterity, CreationRules.Rolled, 3);
+            Assert.That(CreationRules.ArmourClassShown(s), Is.EqualTo(14), "armour class 10 with dexterity 3 (+4)");
+            CreationRules.Keep(s);
+            Assert.That(s.Made[1], Is.True);
+            Assert.That(m.Status, Is.EqualTo(0));
+            CreationRules.Discard(s);
+            Assert.That(s.Made[1], Is.False);
+            Assert.That(m.Status, Is.EqualTo(CreationRules.StatusGone));
+        }
+
         // ---- smoke test: two members made the way the screens call the rules, read back with Character.Parse ------------
 
         // The steps of one member: sex, race, classes (taken as the screens take them), alignment, portrait, the review,
