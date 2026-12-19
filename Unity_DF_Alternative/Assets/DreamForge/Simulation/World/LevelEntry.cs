@@ -26,14 +26,13 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "level_save_work keeps the level in memory instead of its work file; the music " +
-                                                  "comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
-                                                  "without a level source there is no current level; after loading a save the level is placed afresh from LEVELS.DAT " +
-                                                  "(hit dice from the game's generator), not read from the save's work file")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the music comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
+                                                  "without a level source there is no current level")]
+        [NotOriginal(NotOriginalKind.Addition, "level_save_work keeps the level in memory (GameState.Levels) instead of its work file, and level_open takes it from there; " +
+                                               "a save's work files are read into GameState.Levels when it is loaded (SaveGames.Load)")]
         [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026: the last frame's draw list is emptied with the level change, so until the next frame no entry " +
                                                "of the old level counts for the new level's sprite of the same number (a click's reach, the pointer, a hand's target); " +
                                                "the original keeps the old level's list until its next frame")]
-        // B153 (the fixture count of a work file) does not arise while no work files are read
         public static IEnumerable<Request> Enter(GameState g, int level)
         {
             g.Story?.LevelEntryFlags(level);

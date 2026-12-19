@@ -343,6 +343,7 @@ namespace DreamForge.Games
                                      DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
                                      Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
+                                     SaveScreen = StrahdSaves.Layout,
                                      Automap = StrahdAutomap.Layout, IsAllyType = StrahdAutomap.IsAlly },
         };
 

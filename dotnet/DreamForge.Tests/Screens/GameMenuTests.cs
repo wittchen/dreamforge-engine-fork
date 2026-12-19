@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game menu (Simulation/Screens/GameMenu, revenloft-re src/game/ui/menu.c game_menu; Thomas, 18.12.2026: the
 // original's menu strip): each hook runs what only it runs (the rest, the priest's and the mage's spell book screens,
-// the placard, the presentation's saves), and the main loop opens the menu on its request.
+// the placard; load and save: SaveSlots/SaveEntriesTests), and the main loop opens the menu on its request.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -135,20 +135,6 @@ namespace DreamForge.Tests.Screens
             });
             Assert.That(shown, Is.True, "the map was shown");
             Assert.That((g.MenuOpen, g.Screen.FullOpen, g.Screen.PageOpen, g.UiScreen), Is.EqualTo((false, false, false, WorldClicks.ScreenView)));
-        }
-
-        /// <summary>Load asks the presentation for its saves and waits until it answers.</summary>
-        [Test]
-        public void LoadWaitsForThePresentationsSaves()
-        {
-            var g = World(GameMenu.Load);
-            int asked = 0;
-            RunMenu(g, (w, r) =>
-            {
-                if (w == 1) g.Input.Buttons = 1;
-                else if (g.LoadRequested && ++asked == 5) { g.LoadRequested = false; g.Input.Buttons = 0; g.Input.PointerRow = 100; }
-            });
-            Assert.That((asked, g.MenuOpen), Is.EqualTo((5, false)));
         }
 
         /// <summary>The main loop runs the menu when the pointer reached the top row: the strip stands and the clock stops until the pointer leaves it.</summary>
