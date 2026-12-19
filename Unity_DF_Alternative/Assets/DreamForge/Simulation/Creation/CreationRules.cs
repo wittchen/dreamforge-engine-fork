@@ -539,7 +539,7 @@ namespace DreamForge.Simulation
         [OriginalBug("B007", "the hit point bonus came from the row of the last class, the upper bound's from the first (or a ranger in the second slot)",
                      "the roll takes the upper bound's row (owner's decision of 19.12.2026, with B008)", "src/game/chargen/chargen.c:1231, :1236, :1204-1206")]
         [OriginalBug("B006", "the roll read the constitution before the racial limits (3d6 + 3, 6 to 21; 20 and 21 lie past the 19 entries of the table), the upper bound after them",
-                     "the roll reads the score the limits leave (racial limits, class minimums) and, as the upper bound, counts a negative bonus as 0 (session's reading of the owner's decision of 19.12.2026)",
+                     "the roll reads the score the limits leave (racial limits, class minimums) and, as the upper bound, counts a negative bonus as 0 (owner's decision of 19.12.2026, this reading confirmed by the owner the same day)",
                      "src/game/chargen/chargen.c:1236, :1168-1183, :1207-1208")]
         public static void RollHitPoints(CreationState s)
         {
