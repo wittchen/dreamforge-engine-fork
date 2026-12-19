@@ -78,6 +78,9 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the presentation sends a typed character, not the key's press and release; the press goes in and the release is left out, " +
                                                "so a key typed while the game draws is still there at its next read")]
+        [OriginalBugKept("DF-E110", "the fork's find, not in revenloft-re's list: a P typed in text entry requests the pause as the original's key does; the game menu " +
+                                    "clears the request when it closes, the automap opened by the Detect Enemies charge does not, so the pause screen follows a note with a P; " +
+                                    "built as the original until the owner decides", "src/engine/input/hwevent.c kbd_hot_key, src/game/items/use.c:974")]
         public static void Typed(GameState g, int code)
         {
             if (code <= 0) return;
