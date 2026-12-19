@@ -42,13 +42,12 @@ namespace DreamForge.Simulation
         /// (<paramref name="mageStartSpells"/>, <see cref="ClearStartSpells"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/newparty.c", "party_init_new")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the records' raw bytes keep their run-time part (unk_11b, unk_1f6), which nothing reads and the creation clears (CODE.1)")]
         [NotOriginal(NotOriginalKind.Addition, "a game without a mage item (ItemTables.MageItem -1) leaves pack slot 0, as the companions' join does")]
         public static void Init(GameState g, int[][] mageStartSpells)
         {
             for (int member = 0; member < GameState.PartySize; member++)
                 g.Party[member].Status = member < Members ? 0 : Gone;
-            for (int member = 0; member < Members; member++) Companions.ClearRunTime(g.Party[member]);
+            for (int member = 0; member < Members; member++) Companions.ClearRunTime(g.Party[member], g.SaveLayout);
             for (int member = 0; member < GameState.PartySize; member++)
             {
                 var m = g.Party[member];

@@ -90,7 +90,7 @@ namespace DreamForge.Games
                 switch ((ushort)code)
                 {
                     case 0x53:
-                        QuickSave(g);
+                        yield return Request.Call(QuickSave(g));
                         break;
                     case 0x149:
                         if (Keyboard.IsDown(g, Keyboard.ScanUp)) Intent(m, 4, 1);
@@ -125,7 +125,7 @@ namespace DreamForge.Games
                         m.IntentA = -1;
                         break;
                     case 0x52:
-                        if (Keyboard.ShiftState(g, Keyboard.ShiftLeft | Keyboard.ShiftRight) != 0) QuickLoad(g);
+                        if (Keyboard.ShiftState(g, Keyboard.ShiftLeft | Keyboard.ShiftRight) != 0) yield return Request.Call(QuickLoad(g));
                         break;
                     case 0x54:
                         ShowTimeOfDay(g);
@@ -234,14 +234,6 @@ namespace DreamForge.Games
                 }
             }
         }
-
-        // ---- the calls not ported yet, at their places ----
-
-        [NotOriginal(NotOriginalKind.Placeholder, "save_quick_save: not ported")]
-        static void QuickSave(GameState g) { }
-
-        [NotOriginal(NotOriginalKind.Placeholder, "save_quick_load: not ported")]
-        static void QuickLoad(GameState g) { }
 
         /// <summary>The key code of P, which ends the pause (the code the event reader gives for scan code 0x19).</summary>
         public const int PauseKey = 0x50;
@@ -396,6 +388,44 @@ namespace DreamForge.Games
         static IEnumerable<Request> GameMenu(GameState g) => Simulation.GameMenu.Run(g);
 
         // ==== Stage "spells and rest", area 4: the game menu (end) ====
+
+        // ==== Stage "saves", area 2: quick save and quick load (begin) ====
+
+        /// <summary>
+        /// The quick save: the game into the quick save's slot (SAVE00) under the quick save's name; when the slot cannot be
+        /// written the message line says so. Without the game's save layout or slots nothing happens.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_quick_save")]
+        [OriginalBug("DF-E63", "after the quick save the level saving stayed inhibited until the game menu closed, so a level left before that came back as it was at the quick save: figures killed stood again, items taken lay there again (the fork's find)",
+                     "no inhibit: every visited level lives in GameState.Levels and is written with each save", "src/game/save/save.c:336-338")]
+        [OriginalBug("B039", "a failure left the slot folder template cut at SAVE00, so the slot lists read every slot as empty until a later success", "each slot's folder is named anew (SaveGames.SlotFolder)", "src/game/save/save.c:342-346")]
+        [NotOriginal(NotOriginalKind.Addition, "the slot is written whole or not at all, so a failure is the original's failed copy (Could not quick save in the message line); " +
+                                               "the original's panel for a SAVE.DAT that could not be written in the work folder (Game not quick saved ...) has no work folder to fail in")]
+        static IEnumerable<Request> QuickSave(GameState g)
+        {
+            var l = g.SaveScreen;
+            if (l == null || g.SaveStore == null) yield break;
+            if (!SaveGames.Save(g, g.SaveStore, SaveGames.QuickSlot, l.QuickName)) g.PostMessage(l.QuickSaveFailed);
+        }
+
+        /// <summary>
+        /// The quick load: the quick save's slot (SAVE00) loaded into the running game; when it holds no save, or none that
+        /// reads, the message line says so and the game stays as it was. Without the game's save layout or slots nothing happens.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_quick_load")]
+        [OriginalBug("B038", "a failure left the slot folder template cut at SAVE00, so the slot lists read every slot as empty until a later success", "each slot's folder is named anew (SaveGames.SlotFolder)", "src/game/save/save.c:358-372")]
+        [OriginalBug("DF-E60", "the work folder was emptied and SAVE00 copied in before it was known that it held a readable save, and a failed read said nothing (the fork's find)",
+                     "the slot is read whole first; when it holds no readable save the game stays as it was and the message line says Could not quick restore", "src/game/save/save.c:367-375")]
+        static IEnumerable<Request> QuickLoad(GameState g)
+        {
+            var l = g.SaveScreen;
+            if (l == null || g.SaveStore == null) yield break;
+            var loaded = new Out<bool>();
+            if (g.SaveStore.Exists(SaveGames.QuickSlot)) yield return Request.Call(SaveGames.Load(g, g.SaveStore, SaveGames.QuickSlot, loaded));
+            if (!loaded.Value) g.PostMessage(l.QuickRestoreFailed);
+        }
+
+        // ==== Stage "saves", area 2: quick save and quick load (end) ====
 
     }
 }
