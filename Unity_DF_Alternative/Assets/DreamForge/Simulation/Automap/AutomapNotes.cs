@@ -3,7 +3,7 @@
 // records in a buffer of 0x800 bytes, each record x, y (map pixels: 8 per map column, 5 per map row, the window's
 // margin included), its length (three little-endian shorts) and that many text bytes, a carriage return (0x0D) between
 // lines; a record of length 0 ends the chain. Each level keeps its own buffer (LevelState.Notes); the original saves it as the
-// automap section of the level's work file (length, then the bytes), which the stage of saves is to write and read here.
+// automap section of the level's work file (length, then the bytes), and so does a save here (LevelState.ToWork, FromWork).
 using System;
 using DreamForge.Core;
 
