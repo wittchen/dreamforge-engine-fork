@@ -12,6 +12,12 @@ namespace DreamForge.Data
         /// <summary>The settings file: always in persistentDataPath, where a player also looks for data-path.txt first.</summary>
         public static string SettingsFile => Path.Combine(Application.persistentDataPath, EngineSettings.FileName);
 
+        /// <summary>
+        /// Where the saves of game <paramref name="gameKey"/> are written (SAVE00 to SAVE10): persistentDataPath/Saves/key,
+        /// beside the settings; never the game's folder (docs/data-setup.md).
+        /// </summary>
+        public static string SavesFolder(string gameKey) => Path.Combine(Application.persistentDataPath, "Saves", gameKey);
+
 #if UNITY_EDITOR
         [UnityEditor.InitializeOnLoadMethod]
 #endif

@@ -590,7 +590,24 @@ namespace DreamForge.World
                 return System.IO.File.ReadAllBytes(path);
             }
             shownLevelState = null;
-            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing);
+            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, Saves());
+        }
+
+        /// <summary>
+        /// The game's slots: written in the player's folder (UnityDataPaths.SavesFolder), read from the game's folder (the
+        /// one with INIT and the game's own SAVEnn) where the player's lacks a slot, so the start save shows in slot 1
+        /// until the player saves there.
+        /// </summary>
+        ISaveStore Saves()
+        {
+            string init = DataPaths.Resolve(game, "INIT", localFolderOverride, out _);
+            string gameFolder = init != null ? System.IO.Path.GetDirectoryName(init) : null;
+            try { return new FolderSaveStore(DreamForge.Data.UnityDataPaths.SavesFolder(Profile.Key), gameFolder); }
+            catch (ArgumentException ex)
+            {
+                Debug.LogWarning($"[SIM] no saving: {ex.Message}");
+                return null;
+            }
         }
 
         LevelState shownLevelState;
