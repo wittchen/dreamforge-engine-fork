@@ -5,6 +5,7 @@
 // GameState.StepMovement. The presentation reads the rest from here (floors, ceiling, the figures' dithering, the
 // palette's intensity); sound and music are only kept until the sound comes.
 using System;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -29,5 +30,74 @@ namespace DreamForge.Simulation
         public IOptionsStore Store;
         /// <summary>Counts each change of an option the presentation shows, so it takes them over once per change.</summary>
         public int Version;
+    }
+
+    /// <summary>The options file (GAME.OPT): its 14 bytes read into the state and written from it.</summary>
+    public static class OptionsFile
+    {
+        /// <summary>
+        /// The 14 bytes in the original's memory order: double-click speed, floors, ceiling, sky, the figures' dithering,
+        /// distancing, sound, music, the view's fog limit (no option), the palette's intensity, step movement, then three
+        /// bytes kept as read (B260).
+        /// </summary>
+        public static byte[] ToBytes(GameState g)
+        {
+            var o = g.Options;
+            var b = new byte[GameOptions.FileBytes];
+            b[0] = (byte)g.Input.DoubleClickSpeed;
+            b[1] = (byte)o.Floors;
+            b[2] = (byte)o.Ceiling;
+            b[3] = (byte)(g.SkyOption ? 1 : 0);
+            b[4] = (byte)o.SpriteDither;
+            b[5] = (byte)g.Distancing;
+            b[6] = (byte)o.Sound;
+            b[7] = (byte)o.Music;
+            b[8] = (byte)g.FogLimit;
+            b[9] = (byte)o.PaletteIntensity;
+            b[10] = (byte)(g.StepMovement ? 1 : 0);
+            Array.Copy(o.Tail, 0, b, 11, 3);
+            return b;
+        }
+
+        /// <summary>Takes the 14 bytes <paramref name="b"/> (<see cref="ToBytes"/>'s order) into the state; the fog limit too, which the next level's entry sets again.</summary>
+        [OriginalBugKept("B260", "the file holds the view's fog limit and three bytes after the options; they are read and written as the original does, and entering a level sets the fog limit again", "src/res/gamefile.c:24-41")]
+        public static void FromBytes(GameState g, byte[] b)
+        {
+            var o = g.Options;
+            g.Input.DoubleClickSpeed = b[0];
+            o.Floors = b[1];
+            o.Ceiling = b[2];
+            g.SkyOption = b[3] != 0;
+            o.SpriteDither = b[4];
+            g.Distancing = b[5];
+            o.Sound = b[6];
+            o.Music = b[7];
+            g.FogLimit = b[8];
+            o.PaletteIntensity = b[9];
+            g.StepMovement = b[10] != 0;
+            Array.Copy(b, 11, o.Tail, 0, 3);
+            o.Version++;
+        }
+
+        /// <summary>
+        /// options_load: the file's bytes into the state when the store has a whole file (the palette's intensity shows at
+        /// once, the presentation taking <see cref="GameOptions.Version"/>); false when there is none and the defaults stay.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_load")]
+        [PortedFrom("revenloft-re", "src/res/gamefile.c", "res_options_read")]
+        [NotOriginal(NotOriginalKind.Placeholder, "sound and music on or off are only kept (snd_sfx_set_enabled, snd_music_set_enabled come with the sound)")]
+        [NotOriginal(NotOriginalKind.Addition, "a file shorter than 14 bytes counts as none; the original read what it held over the defaults")]
+        public static bool Load(GameState g)
+        {
+            var b = g.Options.Store?.Read();
+            if (b == null || b.Length < GameOptions.FileBytes) return false;
+            FromBytes(g, b);
+            return true;
+        }
+
+        /// <summary>options_save: the 14 bytes written through the store; false when they could not be written.</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_save")]
+        [PortedFrom("revenloft-re", "src/res/gamefile.c", "res_options_write")]
+        public static bool Save(GameState g) => g.Options.Store != null && g.Options.Store.Write(ToBytes(g));
     }
 }
