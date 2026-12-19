@@ -153,23 +153,36 @@ namespace DreamForge.Simulation
             yield return Request.Call(Placard.Show(g, Automap < l.Entries.Length ? l.Entries[Automap] : ""));
         }
 
-        // The load entry: the presentation's list of saves, then the view drawn again.
-        [NotOriginal(NotOriginalKind.Placeholder, "the presentation's list of saves (GameState.LoadRequested) stands in for the save screen (save_screen_load); a load that fails is said there, not on the message panel (ui_msg_panel)")]
-        static IEnumerable<Request> LoadEntry(GameState g)
-        {
-            g.Screen.ClosePage();
-            g.LoadRequested = true;
-            while (g.LoadRequested) yield return Request.Frame(1);
-            yield return Request.Call(ViewRedraw.Redraw(g));
-        }
+        // The load entry: the load screen (SlotScreenEntry).
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
+        static IEnumerable<Request> LoadEntry(GameState g) =>
+            SlotScreenEntry(g, (layout, result) => SaveScreens.Load(g, layout, g.SaveStore, result), layout => layout.RestoreFailed);
 
-        // The save entry: a placard with the entry's word, then the view drawn again.
-        [NotOriginal(NotOriginalKind.Placeholder, "a placard with the entry's word stands in for the save screen (save_screen_save is not ported); " +
-                                                  "the level is not stored before saving (level_save_work) and the level saving is not inhibited, as nothing saves levels yet")]
-        static IEnumerable<Request> SaveEntry(GameState g, GameMenuLayout l)
+        // The save entry: the save screen (SlotScreenEntry); the level needs no storing first: every visited level lives in GameState.Levels.
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
+        [NotOriginal(NotOriginalKind.Addition, "the level is not written to the work folder first (level_save_work) and its saving not inhibited: the levels live in GameState.Levels and are written with the save")]
+        static IEnumerable<Request> SaveEntry(GameState g, GameMenuLayout l) =>
+            SlotScreenEntry(g, (layout, result) => SaveScreens.Save(g, layout, g.SaveStore, result), layout => layout.SaveFailed);
+
+        // The load and save entries: the screen, a failure said over it on the message panel, the view drawn again; then
+        // the buttons let go.
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
+        [NotOriginal(NotOriginalKind.Addition, "the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry only waits for the buttons to be let go")]
+        [OriginalBug("DF-E70", "a button still held when the screen ended (a right click, or the click that loaded a slot whose button lies in the strip's rows) ran the entry under the pointer at once after the view was drawn again (the fork's find, from the code)",
+                     "the buttons are let go first, as after the rest", "src/game/ui/menu.c:491-509")]
+        static IEnumerable<Request> SlotScreenEntry(GameState g, Func<SaveScreenLayout, Out<int>, IEnumerable<Request>> screen, Func<SaveScreenLayout, string> failed)
         {
-            yield return Request.Call(Placard.Show(g, Save < l.Entries.Length ? l.Entries[Save] : ""));
-            yield return Request.Call(ViewRedraw.Redraw(g));
+            var layout = g.SaveScreen;
+            if (layout != null && g.SaveStore != null)
+            {
+                g.Screen.ClosePage();
+                var result = new Out<int>();
+                yield return Request.Call(screen(layout, result));
+                if (result.Value == SaveScreens.Failed) yield return Request.Call(MessagePanel.Show(g, failed(layout)));
+                g.Screen.CloseFull();
+                yield return Request.Call(ViewRedraw.Redraw(g));
+            }
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
         }
 
         // The quit entry: a placard with the entry's word, then the view drawn again.
