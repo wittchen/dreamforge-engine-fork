@@ -1,0 +1,16 @@
+<!-- Picture probe for the automap screen of Strahd's Possession: draws it from your game data with the fork's own
+     drawing code, so position, size and colours can be checked on a picture before a screen is built.
+     See tools/picture_probe/README.md. Game files come from data-path.txt via the test project's GameData helper. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS8632;NUnit1032;CS0168;CS0219</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../dotnet/DreamForge.Tests/DreamForge.Tests.csproj" />
+  </ItemGroup>
+</Project>

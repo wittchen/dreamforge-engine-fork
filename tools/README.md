@@ -23,6 +23,14 @@ Python 3, standard library only. Run them with `python3 -I`. They read your own 
 
 `GAME` is `strahd`, `menzo` or `prophet`. Formats are described in [../docs/formats/](../docs/formats/README.md).
 
+## Picture probes
+
+C# console programs, not Python: they reference `dotnet/DreamForge.Tests` and find the game files through `data-path.txt` as the tests do.
+
+| Tool | Purpose |
+|---|---|
+| `picture_probe/spellbooks/`, `picture_probe/automap/` | Draw a 2D screen of *Strahd* (spell screens, map screen) from your game files with the fork's drawing code, to settle position, size and colours on a picture before the screen is built. Run them through `dotnet_lock.sh`; the PNGs are game content. See [picture_probe/README.md](picture_probe/README.md) |
+
 ## Getting the games from Steam
 
 `steam-holen.sh STEAM_USER` (macOS, zsh, needs SteamCMD, e.g. `brew install steamcmd`) downloads the Windows versions of the games you own on Steam to `~/Spiele/dreamforge/`: the main app 1904560 (*Ravenloft Series*: *Strahd's Possession* and *Stone Prophet*) to `ravenloft/`, the main app 1904530 (*Menzoberranzan*) to `menzo/`. Only the main apps can be installed; their depots bring the DLCs you own. The first login asks for the password and a confirmation in the Steam app; after that SteamCMD uses the saved login. SteamCMD runs with a home folder of its own, `~/Spiele/dreamforge/.steamcmd-home`: with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Then point `data-path.txt` at the folders ([../docs/data-setup.md](../docs/data-setup.md#2-write-data-pathtxt)).
