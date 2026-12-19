@@ -73,9 +73,11 @@ namespace DreamForge.Formats
             }
         }
 
-        public static ColorsFile Open(string path)
+        public static ColorsFile Open(string path) => Parse(File.ReadAllBytes(path), path);
+
+        /// <summary>COLORS from its bytes <paramref name="d"/> (a palette count, then 768 bytes of 6-bit components per palette); <paramref name="path"/> only names it.</summary>
+        public static ColorsFile Parse(byte[] d, string path = "COLORS")
         {
-            byte[] d = File.ReadAllBytes(path);
             if (d.Length < 1)
                 throw new InvalidDataException("COLORS is empty");
             int count = d[0];
@@ -106,6 +108,16 @@ namespace DreamForge.Formats
             for (int i = 0; i < PaletteBytes; i++)
                 rgb[i] = Scale6To8(raw[index * PaletteBytes + i]);
             return new Palette(rgb);
+        }
+
+        /// <summary>Palette <paramref name="index"/> as COLORS holds it: 768 components of 6 bits (0 to 63), red, green, blue per colour, a copy.</summary>
+        public byte[] Six(int index)
+        {
+            if (index < 0 || index >= Count)
+                throw new ArgumentOutOfRangeException(nameof(index), $"palette {index} of {Count}");
+            var six = new byte[PaletteBytes];
+            Buffer.BlockCopy(raw, index * PaletteBytes, six, 0, PaletteBytes);
+            return six;
         }
     }
 }

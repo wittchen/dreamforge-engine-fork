@@ -23,6 +23,8 @@ namespace DreamForge.Games
         public Func<GameState, SaveGame, ProgramConfig, IEnumerable<Request>> Main;
         /// <summary>The intro's and the title's layout and the save a new game starts from; null: none.</summary>
         public TitleLayout Title;
+        /// <summary>The character creation's screens (S: StrahdCreation.Layout); the start option of the cards' pace writes into it.</summary>
+        public CreationLayout Creation;   // stage "title, menus and character creation", area 4
         /// <summary>The game's own story rules on the state.</summary>
         public Func<GameState, IStoryHooks> Story;
         /// <summary>The game's rule for hostile figure types, by type number (mon_type_is_hostile).</summary>

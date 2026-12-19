@@ -254,6 +254,50 @@ namespace DreamForge.Games
             AcceptRowCard = 13, AcceptColumnCard = 4,
         };
 
+        // ==== Stage "title, menus and character creation", area 4: the creation's screens (begin) ====
+
+        /// <summary>
+        /// The creation program's screens: its pictures in RES7, its strings in T, the sheet's and the panels' places, the
+        /// portraits, the colour tables' ranges, the title animation, palette 8 and the title's music and sounds.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_deal_cards, chargen_draw_sheet_panel, chargen_step_review, chargen_edit_name, chargen_title_animation")]
+        [PortedFrom("revenloft-re", "src/game/chargen/state.c", "g_chargen")]
+        [PortedFrom("revenloft-re", "src/app/code1/main_data.c", "g_msg_click_accept")]
+        public static readonly CreationLayout Layout = new CreationLayout
+        {
+            Group = 7, FaceGroup = 1, Palette = 8, CardFont = 0, MessageFont = 1,
+            FrameTicks = StrahdMainLoop.FrameTicks,
+            BackgroundUpper = 0x18, BackgroundLower = 0x19, BackgroundLowerRow = 0xc8,
+            MessageBar = 0x2a, MessageRow = 5, MessageCol = 0, MessageSpan = 0x140,
+            CardBlank = 0x15, CardBack = 0x1e, LabelCard = 0x1a, NarrowCard = 0x17,
+            ClassIcon = 6, SexIcon = 0xc, AlignIcon = 0xe, Frame = 0x14, FaceCol = 0x15,
+            Reroll = 0x16, Edit = 0x2e, Plus = 0x2c, Minus = 0x2d, Keep = 0x2f, Delete = 0x30,
+            FlyerFrames = new[] { 0x15, 0x27, 0x28, 0x29, 0x28, 0x27, 0x15, 0x27, 0x28, 0x29, 0x28, 0x27 },
+            FlyerFlip = new[] { false, false, false, false, true, true, false, false, false, false, true, true },
+            SheetRow = 0x114, SheetSexCol = 3, SheetRaceCol = 0x38, SheetClassCol = 0x6d, SheetAlignmentCol = 0xa2, SheetPortraitCol = 0xd7, SheetStatsCol = 0x10c,
+            PanelRow = 0x5b, PanelCol = 0x88, EditCardCol = 0xbd,
+            NameRow = 0x93, NameMax = 15, NameWidth = 0x30, NameBlinkTicks = 9, NameCursorOn = 0, NameCursorOff = 0x5f,
+            Highlight = 0x5a, HighlightFrom = 8,
+            FacesPerSex = 0x17, FaceCount = 0x2e, FacesPerPage = 6, FacesOffered = 0x12, FaceBlocked = 0x11,
+            GreyRamp = 0x1c, MatchRange = 0xf,
+            TextMemberEmpty = 0, TextBothMade = 1, TextLeave = 2,
+            TextBackSex = 8, TextBackRace = 9, TextBackClass = 0xa, TextBackClassAgain = 0xb, TextBackAlignment = 0xc, TextBackPortrait = 0xd, TextBackReview = 0xe,
+            TextAccept = 3, TextMore = 4, TextEditBack = 3,
+            MessageSex = 0x26, MessageRace = 0x27, MessageClass = 0x28, MessageAlignment = 0x29, MessagePortrait = 0x2a,
+            MessageEdit = 0x2c, MessageKeep = 0x2d, MessageName = 0x2e,
+            MessageClickAccept = 0x2b, ClickAccept = "\"CLICK ON ATTRIBUTE CARD TO ACCEPT\"",
+            TextStatLabel = 0x2f,
+            TitleUpper = 0x1b, TitleLower = 0x1c, SignFixed = 0x3b, SignSwing = 0x3c, SignTurn = 0x3d, SignRow = 0xe5,
+            Piece = 0x31, PieceRow = 0x15f, PieceCol = 0x74,
+            LogoFrames = new[] { 0x36, 0x37, 0x38, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a }, LogoRow = 0x96, LogoCol = 0x8c,
+            BandFirst = 0x32, BandSecond = 0x33, BandFirstCol = 0x95, BandSecondCol = 0xb2,
+            TitleGrab = (0xe5, 0, 0xaa, 0x50), BackdropFirst = (0x96, 0x8c, 0xe2, 0x68), BackdropSecond = (0x96, 0x8c, 0xd8, 0x68),
+            TitleTicks = 2, TitleFirst = 0x31, TitleLast = 0x3d,
+            TitleMusic = 0x18, TitleSoundLogo = 0xd, TitleSoundBand = 0xc,
+        };
+
+        // ==== Stage "title, menus and character creation", area 4: the creation's screens (end) ====
+
         // A table of 0 and 1 as the rules read it.
         static bool[,] Flags(int[,] v)
         {
