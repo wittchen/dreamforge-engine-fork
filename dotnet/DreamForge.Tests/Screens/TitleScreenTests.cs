@@ -237,6 +237,33 @@ namespace DreamForge.Tests.Screens
             Assert.That((run.Done, party.Value), Is.EqualTo((false, (Character[])null)), "it stands for good; no party was made");
         }
 
+        /// <summary>
+        /// front2 "menu.intro": the intro entry plays the film again and fades the title in from black; a later create
+        /// then fades out and the creation's screen fades in again, so its placard is not left on a dark screen.
+        /// </summary>
+        [Test]
+        public void TheIntroEntryLeavesTheFadesInStep()
+        {
+            var g = Bare();
+            var choice = new Out<int>();
+            var party = new Out<Character[]>();
+            int phase = 0, outs = 0, ins = 0;
+            bool lastWasIn = true, placardLit = false;
+            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (64, 100, 1);
+            Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 600, t =>
+            {
+                if (g.PaletteFadesOut != outs) { outs = g.PaletteFadesOut; lastWasIn = false; }
+                if (g.PaletteFadesIn != ins) { ins = g.PaletteFadesIn; lastWasIn = true; }
+                if (phase == 0 && ins >= 2) { g.Input.Buttons = 0; phase = 1; }                // the intro entry ran
+                else if (phase == 1) { g.Input.PointerRow = CreateRow; phase = 2; }
+                else if (phase == 2) { g.Input.Buttons = 1; phase = 3; }
+                else if (phase == 3 && g.Screen.PageOpen) { placardLit = lastWasIn; phase = 4; }
+                return null;
+            }, () => phase == 4);
+            Assert.That(phase, Is.EqualTo(4), "the intro entry, then create's placard");
+            Assert.That(placardLit, Is.True, "the last fade before the placard is a fade in");
+        }
+
         // The game menu with the pointer on its quit entry; the test world with the game's tables.
         static GameState MenuWorld()
         {

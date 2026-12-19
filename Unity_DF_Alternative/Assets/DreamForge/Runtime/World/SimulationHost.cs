@@ -270,15 +270,15 @@ namespace DreamForge.World
         /// <summary>
         /// The end of the defeat (CombatFlow.Defeat posts it after the last click) or of the game's ending (GameEnd, after
         /// its film), the original's game_exit(0xc), after which its starter clears the party and starts the program again,
-        /// which shows the title: the game's scene loads anew (GameStart.Begin), which begins with the title (LevelLoader),
-        /// so nothing of this run is kept. <paramref name="why"/> goes to the log.
+        /// which shows the title: the game's scene loads anew (GameStart.Begin), which begins with the title (LevelLoader;
+        /// a developer's start begins at its level again), so nothing of this run is kept. <paramref name="why"/> goes to the log.
         /// </summary>
         void BackToTitle(string why)
         {
             if (leaving) return;
             leaving = true;
             runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
-            Log($"{why}: back to the title");
+            Log($"{why}: the game's scene starts again");
             GameStart.Begin(loader.Game);
         }
 

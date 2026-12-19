@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The intro and the title menu (revenloft-re src/game/ui/frontend.c): the two films, three title cards and the logo's
-// flight, then the title picture with its menu of four entries (the intro again, load a game, create characters, quit).
+// The intro and the title menu (revenloft-re src/game/ui/frontend.c): the films, the title cards and the logo's flight,
+// then the title picture with its menu (the intro again, load a game, create characters, quit).
 // The screens are whole screens (ScreenLayers.Full) in their own palettes; the game brings the pictures, places, palettes
 // and times (TitleLayout). What the menu's choice starts (the creation, the end of the program) is the caller's.
 using System;
@@ -28,7 +28,7 @@ namespace DreamForge.Simulation
         /// <summary>Each card's top left corner, the COLORS entry loaded before it (-1: the one before stays), the ticks it stands from its drawing.</summary>
         public (int Col, int Row)[] CardAt = Array.Empty<(int, int)>();
         public int[] CardPalette = Array.Empty<int>(), CardTicks = Array.Empty<int>();
-        /// <summary>The COLORS entries of the films and the load (0), of the title (12).</summary>
+        /// <summary>The COLORS entries of the films and the load, and of the title.</summary>
         public int FilmPalette, TitlePalette;
         /// <summary>The films (cine_play): the intro and the prologue.</summary>
         public int IntroFilm, PrologueFilm;
@@ -216,6 +216,7 @@ namespace DreamForge.Simulation
                     {
                         case Intro:
                             if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.IntroFilm));
+                            g.PaletteFadesOut++;                                // the palette blacked at once (memset, gfx_set_palette)
                             g.ScreenPalette = l.TitlePalette;
                             DrawTitle(g, l);
                             selected = -1;

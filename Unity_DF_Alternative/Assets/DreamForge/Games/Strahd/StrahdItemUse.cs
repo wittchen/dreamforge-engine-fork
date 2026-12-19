@@ -42,6 +42,8 @@ namespace DreamForge.Games
         /// to the title, as the original's starter does with this exit code.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_exit")]
+        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) after the ending becomes the GameEnd event and a sequence that stands for good: the presentation loads the game's scene anew, " +
+                                               "which begins with the title, where the original's starter started the program again")]
         internal static IEnumerable<Request> ExitAfterEnding(GameState g)
         {
             g.Events.Post(GameEventKind.GameEnd);

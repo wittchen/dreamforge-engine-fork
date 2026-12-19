@@ -52,7 +52,8 @@ namespace DreamForge.Simulation
                                                   "and the pointer hidden over the wipe (cursor_hide, cursor_show) are the presentation's")]
         [NotOriginal(NotOriginalKind.Placeholder, "the picture behind the wipe stands one step long (18 ticks): the original's wipe takes no clock ticks, only the machine's time, " +
                                                   "and the step after it follows at once")]
-        [NotOriginal(NotOriginalKind.Addition, "a wipe step that is the game's last step shows no next picture (the original's table always has one)")]
+        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) becomes the Defeat event and a sequence that stands for good: the presentation loads the game's scene anew, which begins with the title, " +
+                                               "where the original's starter started the program again; a wipe step that is the game's last step shows no next picture (the original's table always has one)")]
         [NotOriginal(NotOriginalKind.Addition, "the last frame of the world and the picture before the wipe stand one frame of the game's main loop (GameState.FrameTicks), " +
                                                "so the presentation shows them; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Defeat(GameState g)

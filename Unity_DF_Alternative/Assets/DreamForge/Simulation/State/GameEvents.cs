@@ -31,7 +31,7 @@ namespace DreamForge.Simulation
         MusicResume,
         /// <summary>
         /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit(0xc)). The
-        /// simulation stands from here on; the presentation goes back to the title, as the original's starter does.
+        /// simulation stands from here on; the presentation goes back to the title (a developer's start to its level), as the original's starter does.
         /// </summary>
         Defeat,
         /// <summary>

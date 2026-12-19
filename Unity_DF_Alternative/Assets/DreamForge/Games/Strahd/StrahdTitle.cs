@@ -112,11 +112,15 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/party/newparty.c", "party_load_chars")]
         [NotOriginal(NotOriginalKind.Addition, "a new game starts from the quick start save with the party replaced (Thomas, 19.12.2026): its quest flags, place, facing, time of day, held item, containers, charges, " +
                                                "lights and eight of the ten templates are the program's start values byte for byte; the game clock and the first template's hit points differ and are set to the program's; " +
-                                               "the original builds a new game from the program's values and the creation's file CHARS")]
+                                               "the original builds a new game from the program's values and the creation's file CHARS; the title's queued clicks and menu request are dropped, " +
+                                               "as the original's new game began in a program started anew")]
         public static IEnumerable<Request> NewGame(GameState g, SaveGame startSave, IReadOnlyList<Character> members)
         {
             if (members == null || members.Count != NewParty.Members) throw new ArgumentException($"a new party has {NewParty.Members} members", nameof(members));
             var enter = g.ReadSave(startSave);                                          // the data now, the level entered last
+            for (int i = 0; i < 4; i++) g.QuestFlags[i] = 0;                            // main: the first four quest flag words
+            WorldClicks.Flush(g);                                                       // the title's clicks and its menu row stay with it:
+            g.MenuRequest = 0;                                                          // the original starts the program anew
             for (int k = 0; k < GameState.PartySize; k++)
                 g.Party[k] = (k < members.Count ? members[k] : startSave.Party[k]).Copy();     // chars_fmt_load
             NewParty.Init(g, MageStartSpells);                                          // party_init_new

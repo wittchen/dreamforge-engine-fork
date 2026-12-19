@@ -48,7 +48,12 @@ namespace DreamForge.Tests.World
         public void ANewGameStartsTheCreatedPartyAtTheStart()
         {
             var (g, save) = Fresh();
+            g.MenuRequest = 1;                                                      // the title's menu row and a click stay with the title
+            save.QuestFlags[0] = 0xFF;                                              // a flag in the first word, which main clears
+            Mouse.ClickPush(g, 100, 100, 1);
             TestWorld.RunClicking(g, StrahdTitle.NewGame(g, save, TestParty(save)));
+            Assert.That((g.Facing, g.QuestFlags[0] | g.QuestFlags[1] | g.QuestFlags[2] | g.QuestFlags[3]), Is.EqualTo((270, 0u)), "facing 270, the first four quest flag words clear");
+            Assert.That((g.MenuRequest, WorldClicks.Pending(g)), Is.EqualTo((0, false)), "no menu request, no click from the title");
             Assert.That((g.Level, g.PartyX, g.PartyY), Is.EqualTo((save.Level, 4 << 16 | 0x8000, 4 << 16 | 0x8000)), "the original's start level and cell");
             Assert.That((g.Party[0].Name, g.Party[1].Name, g.Party[2].IsEmpty, g.Party[3].IsEmpty), Is.EqualTo(("TESTMAGE", "TESTCLERIC", true, true)), "the created party, two slots empty");
             Assert.That((g.Party[0].Items[0], g.Party[0].Caster, g.Party[1].Caster, g.Party[0].BaseArmourClass), Is.EqualTo((0xA6, 2, 1, 10)), "set up as new");
