@@ -342,7 +342,8 @@ namespace DreamForge.Games
                                      ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17,
                                      DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
-                                     Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables },
+                                     Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
+                                     Automap = StrahdAutomap.Layout, IsAllyType = StrahdAutomap.IsAlly },
         };
 
     }

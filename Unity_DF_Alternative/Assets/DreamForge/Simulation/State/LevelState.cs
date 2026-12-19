@@ -136,6 +136,16 @@ namespace DreamForge.Simulation
                                                "from LEVELS.DAT, so on going back to a level the last read level's entries stand; here each level keeps its own, -1 for none")]
         public readonly int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
 
+        // ==== Stage "automap", area 1: the level's notes (begin) ====
+        /// <summary>
+        /// The automap's notes of this level, <see cref="AutomapNotes.BufferSize"/> bytes (g_automap_notes while the level
+        /// is the live one): a chain of records (x, y, length, text), ended by a record of length 0 (<see cref="AutomapNotes"/>).
+        /// Saved with the level: the work file's automap section holds <see cref="AutomapNotes.Size"/> and that many bytes,
+        /// and a chain is read back only when its length is below 0x7FF (revenloft-re src/game/level/load.c:125-129, 448-452).
+        /// </summary>
+        public readonly byte[] Notes = new byte[AutomapNotes.BufferSize];
+        // ==== Stage "automap", area 1: the level's notes (end) ====
+
         public LevelState(int number, Level data)
         {
             Number = number;
