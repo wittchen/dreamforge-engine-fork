@@ -37,29 +37,29 @@ namespace DreamForge.Simulation
     }
 
     /// <summary>
-    /// The name editor of save_edit_slot_name without its drawing: Backspace takes the last character; another key is
-    /// taken while the name is shorter than the most characters and narrower than the width, the first such key clearing
-    /// the old name before; letters, digits, spaces and punctuation are appended. Enter and Escape end it.
+    /// The name editor of save_edit_slot_name without its drawing, on the line editors' shared step
+    /// (<see cref="TextEntry.Step"/>): Backspace takes the last character; another key is taken while the name is shorter
+    /// than the most characters and narrower than the width, the first such key clearing the old name before; letters,
+    /// digits, spaces and punctuation are appended. Enter and Escape end it.
     /// </summary>
     public sealed class NameEditor
     {
-        /// <summary>The key codes the editor knows (the code table's Backspace, Enter, Escape).</summary>
-        public const int Backspace = 8, Enter = 0xd, Escape = 0x1b;
         /// <summary>What a key did: the editing goes on, Enter took the name, Escape left the old one.</summary>
         public const int Going = 0, Entered = 1, Escaped = 2;
 
         readonly int maxChars, maxWidth;
         readonly Func<string, int> width;
+        readonly TextLine line;
         bool firstKey = true;
 
         /// <summary>The name as edited so far (g_save_name_edit).</summary>
-        public string Text { get; private set; }
+        public string Text => line.Text;
         /// <summary>Whether the last key changed what is shown: the name is drawn again.</summary>
         public bool Redraw { get; private set; } = true;
 
         public NameEditor(string text, int maxChars, int maxWidth, Func<string, int> width)
         {
-            Text = text ?? "";
+            line = new TextLine(text);
             this.maxChars = maxChars;
             this.maxWidth = maxWidth;
             this.width = width ?? (s => 0);
@@ -71,35 +71,20 @@ namespace DreamForge.Simulation
         public int Key(int key)
         {
             Redraw = false;
-            if (key == Escape) return Escaped;
-            if (key == Enter) return Entered;
-            if (key == Backspace)
+            if (key == TextEntry.Escape) return Escaped;
+            if (key == TextEntry.Enter) return Entered;
+            if (key != TextEntry.Backspace)
             {
-                if (Text.Length > 0)
-                {
-                    Redraw = true;
-                    Text = Text.Substring(0, Text.Length - 1);
-                }
-            }
-            else if (Text.Length < maxChars && width(Text) < maxWidth)
-            {
-                if (firstKey) Text = "";
-                int c = key & 0xff;                     // a code above 0xFF (cursor and function keys) counts by its low byte, as the original's
-                if (Takes(c))                           // table lookup and its char buffer take it
-                {
-                    Redraw = true;
-                    Text += (char)c;
-                }
-            }
+                if (firstKey && line.Length < maxChars && width(line.Text) < maxWidth) line.Clear();
+                key &= 0xff;                            // a code above 0xFF (cursor and function keys) counts by its low byte, as the original's
+            }                                           // table lookup and its char buffer take it
             firstKey = false;
+            Redraw = TextEntry.Step(line, key, Takes, maxChars, (t, c) => width(t) < maxWidth) == TextEntryResult.Changed;
             return Going;
         }
 
-        // isalnum, isspace, ispunct of the C locale (0 to 255).
-        static bool Takes(int c) =>
-            c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
-            || c == ' ' || c >= 9 && c <= 13
-            || c >= 0x21 && c <= 0x2f || c >= 0x3a && c <= 0x40 || c >= 0x5b && c <= 0x60 || c >= 0x7b && c <= 0x7e;
+        // isalnum, isspace, ispunct of the C locale.
+        static bool Takes(int c) => TextEntry.IsAlnum(c) || TextEntry.IsSpace(c) || TextEntry.IsPunct(c);
     }
 
     public static class SaveScreens
@@ -187,7 +172,7 @@ namespace DreamForge.Simulation
         /// and the name as it was on Escape.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_edit_slot_name")]
-        [NotOriginal(NotOriginalKind.Addition, "the keys come through the game's keyboard (Request.WaitInput), polled once a tick")]
+        [NotOriginal(NotOriginalKind.Addition, "text entry is on while the name is edited (TextEntry.Begin and End): the presentation sends typed keys and none of the game's or the engine's keys")]
         public static IEnumerable<Request> EditName(GameState g, SaveScreenLayout l, SlotList list, int slot, Out<bool> entered)
         {
             var page = g.Screen.Full;
@@ -195,29 +180,36 @@ namespace DreamForge.Simulation
             int row = l.NameRow + slot * l.SlotRows;
             var editor = new NameEditor(list.Names[slot + 1], l.MaxChars, l.MaxWidth, s => TextWrap.Measure(font, s));
             var key = new Out<int>();
-            for (;;)
+            TextEntry.Begin(g);
+            try
             {
-                if (editor.Redraw)
+                for (;;)
                 {
-                    page.Erase(l.NameCol, row, l.StripCols, l.StripRows);
-                    if (!list.Strips[slot].IsEmpty) page.Draw(list.Strips[slot], l.NameCol, row);
-                    if (font != null) page.Text(font, ((char)l.Cursor).ToString(), page.Text(font, editor.Text, l.NameCol, row), row);
-                    g.Screen.Version++;
+                    if (editor.Redraw)
+                    {
+                        page.Erase(l.NameCol, row, l.StripCols, l.StripRows);
+                        if (!list.Strips[slot].IsEmpty) page.Draw(list.Strips[slot], l.NameCol, row);
+                        if (font != null) page.Text(font, ((char)l.Cursor).ToString(), page.Text(font, editor.Text, l.NameCol, row), row);
+                        g.Screen.Version++;
+                    }
+                    yield return Request.Call(TextEntry.WaitKey(key));
+                    int done = editor.Key(key.Value);
+                    if (done == NameEditor.Escaped)
+                    {
+                        entered.Value = false;
+                        yield break;
+                    }
+                    if (done == NameEditor.Entered)
+                    {
+                        list.Names[slot + 1] = editor.Text;
+                        entered.Value = true;
+                        yield break;
+                    }
                 }
-                key.Value = 0;
-                while (key.Value == 0) yield return Request.WaitInput(InputMask.Key, 1, key);
-                int done = editor.Key(key.Value);
-                if (done == NameEditor.Escaped)
-                {
-                    entered.Value = false;
-                    yield break;
-                }
-                if (done == NameEditor.Entered)
-                {
-                    list.Names[slot + 1] = editor.Text;
-                    entered.Value = true;
-                    yield break;
-                }
+            }
+            finally
+            {
+                TextEntry.End(g);                       // on every way out, or the game's keys stay off
             }
         }
 

@@ -155,15 +155,21 @@ namespace DreamForge.Tests.SaveSlots
             }
         }
 
-        /// <summary>Escape in the name editor leaves the save screen with 0 and writes nothing; the slot's name stays.</summary>
+        /// <summary>
+        /// Escape in the name editor leaves the save screen with 0 and writes nothing; the slot's name stays. Text entry is
+        /// on while the name waits for its keys and off again after (TextEntry.Begin and End).
+        /// </summary>
         [Test]
         public void EscapeSavesNothing()
         {
             var g = TestWorld.New();
             var result = new Out<int>();
             var store = new MemorySaveStore();
-            RunScreen(g, SaveScreens.Save(g, L, store, result), ClickThenKeys(g, 1, 0x1e, Keyboard.ScanEsc));
+            var keys = ClickThenKeys(g, 1, 0x1e, Keyboard.ScanEsc);
+            bool textEntryAtTheKeys = false;
+            RunScreen(g, SaveScreens.Save(g, L, store, result), (w, r) => { if (w == 3) textEntryAtTheKeys = g.Input.TextEntry; return keys(w, r); });
             Assert.That((result.Value, store.Exists(2), store.ReadSlot(2)), Is.EqualTo((SaveScreens.Done, false, (IReadOnlyDictionary<string, byte[]>)null)));
+            Assert.That((textEntryAtTheKeys, g.Input.TextEntry), Is.EqualTo((true, false)), "text entry while the name is edited, off after");
         }
 
         /// <summary>DF-E61: the message panel stands until a click (the original's went at once), then its page closes.</summary>
