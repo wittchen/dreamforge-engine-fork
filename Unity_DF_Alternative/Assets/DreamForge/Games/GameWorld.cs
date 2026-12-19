@@ -56,6 +56,12 @@ namespace DreamForge.Games
         public SpellTables Spells;
         /// <summary>The save and load screens' layout (<see cref="GameState.SaveScreen"/>); null: none.</summary>
         public SaveScreenLayout SaveScreen;
+        // ==== Stage "automap", area 1: the automap (begin) ====
+        /// <summary>The automap's pictures, rectangles, tables and strings; null: none.</summary>
+        public AutomapLayout Automap;
+        /// <summary>The game's rule for the figure types the automap shows as allies (mon_type_is_talk_target or mon_type_is_bystander); null: none.</summary>
+        public Func<GameState, int, bool> IsAllyType;
+        // ==== Stage "automap", area 1: the automap (end) ====
     }
 
     public static class GameWorld
@@ -121,6 +127,8 @@ namespace DreamForge.Games
             g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
             g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
+            g.Automap.Layout = w.Automap;          // stage "automap", area 1
+            g.Automap.IsAlly = w.IsAllyType;
             g.Story = w.Story(g);
             return g;
         }

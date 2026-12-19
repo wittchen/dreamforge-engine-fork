@@ -117,6 +117,10 @@ namespace DreamForge.Simulation
         /// </summary>
         public bool LoadRequested;
         // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
+        // ==== Stage "automap", area 1: the automap's state (begin) ====
+        /// <summary>The automap while its screen runs: the level shown, the scroll origin, the class bytes, the title, the frame's seeds, the notes switch; its layout from the game.</summary>
+        public readonly AutomapState Automap = new AutomapState();
+        // ==== Stage "automap", area 1: the automap's state (end) ====
         /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
         public int Ambient, LightBoost;
         /// <summary>The hour the sky was last updated for, -1 for none; the night picture shown (-1 by day) and the next one (g_sky_last_hour, g_sky_night_picture, g_sky_next_night_picture).</summary>

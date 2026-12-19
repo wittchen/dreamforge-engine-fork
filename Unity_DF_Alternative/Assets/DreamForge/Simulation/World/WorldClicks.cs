@@ -51,11 +51,10 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Hands every click in the ring, oldest first, to the screen on show: the play screen's to <see cref="Click"/>, the
-        /// inventory's to <see cref="InventoryScreen.Click"/>.
+        /// inventory's to <see cref="InventoryScreen.Click"/>, the automap's to <see cref="AutomapScreen.Click"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "ui_click_dispatch")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the automap (automap_click) takes no clicks yet, so the world step on leaving it (view_redraw_screen ends with " +
-                                                  "world_step_and_render, automap.c:1123) is missing too; the cursor's saved rectangle is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the cursor's saved rectangle is the presentation's")]
         public static IEnumerable<Request> Dispatch(GameState g)
         {
             var s = g.Input;
@@ -71,6 +70,7 @@ namespace DreamForge.Simulation
                     more = true;
                     if (g.UiScreen == ScreenView) yield return Request.Call(Click(g, e.X, e.Y, e.Flags, e.SightKind, e.SightIndex));
                     else if (g.UiScreen == ScreenInventory) yield return Request.Call(InventoryScreen.Click(g, e.X, e.Y, e.Flags));
+                    else if (g.UiScreen == ScreenAutomap) yield return Request.Call(AutomapScreen.Click(g, e.X, e.Y, e.Flags));
                 }
             } while (more);
         }

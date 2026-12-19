@@ -115,18 +115,26 @@ namespace DreamForge.Tests.Screens
             Assert.That(stripInFade, Is.True, "the strip stood during the fade out");
         }
 
-        /// <summary>Automap shows a placard (its frame draws the placards' own random numbers).</summary>
+        /// <summary>Automap shows the map; a right click leaves it to the play screen, and the menu ends with the pointer off the strip.</summary>
         [Test]
-        public void AutomapShowsAPlacard()
+        public void SmokeAutomapShowsTheMapAndLeavesToThePlayScreen()
         {
             var g = World(GameMenu.Automap);
+            g.Automap.Layout = StrahdAutomap.Layout;
+            g.Automap.IsAlly = StrahdAutomap.IsAlly;
+            bool shown = false;
             RunMenu(g, (w, r) =>
             {
-                if (w <= 4) g.Input.Buttons = w & 1;       // press; the placard waits for the release, a click and its release
-                else { g.Input.Buttons = 0; g.Input.PointerRow = 100; }
+                g.Input.Buttons = w == 1 ? 1 : 0;
+                if (shown || g.UiScreen != WorldClicks.ScreenAutomap) return;
+                shown = g.Screen.FullOpen;
+                g.Input.PointerRow = 100;
+                var s = g.Input;
+                s.ClickRing[s.ClickHead] = new ClickEvent(100, 300, 2);
+                s.ClickHead = (s.ClickHead + 1) % InputState.ClickRingSize;
             });
-            Assert.That(g.Screen.PlacardTiles.Next(), Is.Not.EqualTo(new OriginalRandom(1).Next()), "the placard's frame drew its tiles");
-            Assert.That((g.MenuOpen, g.Screen.PageOpen), Is.EqualTo((false, false)));
+            Assert.That(shown, Is.True, "the map was shown");
+            Assert.That((g.MenuOpen, g.Screen.FullOpen, g.Screen.PageOpen, g.UiScreen), Is.EqualTo((false, false, false, WorldClicks.ScreenView)));
         }
 
         /// <summary>The main loop runs the menu when the pointer reached the top row: the strip stands and the clock stops until the pointer leaves it.</summary>
