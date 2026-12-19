@@ -463,7 +463,10 @@ namespace DreamForge.Simulation
                 case InputKind.Turn:
                     Input.TurnHundredths += e.Code;
                     break;
-                // Key, Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
+                case InputKind.Key:
+                    TextEntry.Typed(this, e.Code);      // a typed key while text entry is on
+                    break;
+                // Mouse and Answer are the kinds of the runner without a game state; an Answer ends an Ask.
             }
         }
 

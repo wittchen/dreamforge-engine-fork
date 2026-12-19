@@ -33,7 +33,7 @@ namespace DreamForge.World
         void Update()
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.lKey.wasPressedThisFrame) visible = !visible;
+            if (kb != null && !SimulationKeys.TextEntry && kb.lKey.wasPressedThisFrame) visible = !visible;
         }
 
         void OnGUI()
