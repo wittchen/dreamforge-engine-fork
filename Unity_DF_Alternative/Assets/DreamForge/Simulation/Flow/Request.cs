@@ -114,7 +114,10 @@ namespace DreamForge.Simulation
     /// <summary>The kind of an <see cref="InputEvent"/>.</summary>
     public enum InputKind
     {
-        /// <summary>A key was pressed; <see cref="InputEvent.Code"/> is the key code the original's event reader returns.</summary>
+        /// <summary>
+        /// A key was pressed; <see cref="InputEvent.Code"/> is the key code the original's event reader returns. With a game
+        /// state it is a key typed in text entry (TextEntry.Typed).
+        /// </summary>
         Key,
         /// <summary>The mouse buttons changed; <see cref="InputEvent.Code"/> is the new button bits (0: all released).</summary>
         Mouse,
