@@ -6,6 +6,7 @@
         "DreamForge.Formats",
         "DreamForge.Simulation",
         "DreamForge.Games",
+        "DreamForge.Audio",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],
