@@ -93,7 +93,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Not yet:** the throw and bow sounds (no sound output yet). Hits of thrown items and arrows came with combat (item 39), spells cast from items with spells (item 41).
 39. S's combat, on the simulation (stage 3 of the Strahd order; see architecture.md, "Simulation", combat):
     - **The party** attacks with its hand buttons or by a click on a hostile figure in reach; thrown items, arrows, stones and burning oil hit. Hits, damage, immunities, loot and experience follow the original's rules.
-    - **Figures** walk, attack, flee, shoot and die by the original's rules, Strahd included; poison and timed effects run and end; a defeat plays its scene, and a click starts again from the game's start save.
+    - **Figures** walk, attack, flee, shoot and die by the original's rules, Strahd included; poison and timed effects run and end; a defeat plays its scene, and a click goes back to the title (item 43; at the combat stage it started again from the game's start save).
     - **First level:** the assassin's four pieces, once picked up, run the closing scene and lead on to level 0x17.
     - **In Unity:** figures and missiles show the picture of their state and view; portraits show the hit, the status tint and the frames.
     - **Own choices** (owner, 17.12.2026): figures and hands run at three quarters of the original's pace (`StrahdsPossession.FigurePace`, `HandPace`), and the assassin walks at a fast figure's step instead of one cell per step. With in-between frames on, a figure glides until its next step. Sprites beyond the fog limit stay visible; the original leaves them out. A pointer outside the window no longer opens the menu.
