@@ -62,8 +62,9 @@ namespace DreamForge.Simulation
             return true;
         }
 
-        // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end (the spell books lie before it and stay).
-        static void ClearRunTime(Character m)
+        // memset(m->hand_cooldown, 0, ...): every field from +0x10b to the record's end (the spell books lie before it and
+        // stay); also a new party's members 0 and 1 (NewParty.Init).
+        internal static void ClearRunTime(Character m)
         {
             System.Array.Clear(m.HandCooldown, 0, m.HandCooldown.Length);
             m.TempHitPoints = 0;

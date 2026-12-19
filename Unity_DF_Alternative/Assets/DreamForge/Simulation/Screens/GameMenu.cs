@@ -172,13 +172,16 @@ namespace DreamForge.Simulation
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 
-        // The quit entry: a placard with the entry's word, then the view drawn again.
-        [NotOriginal(NotOriginalKind.Placeholder, "a placard with the entry's word stands in for the quit question (not ported); " +
-                                                  "the original's quit question draws its stone tiles from the game's random numbers (ui_confirm_dialogue), " +
-                                                  "the placard from its own (ScreenLayers.PlacardTiles), so after it the game's random numbers run otherwise than the original's")]
+        // The quit entry: the game's quit question (TitleLayout.QuitPrompt); yes ends the program (game_exit(-1)), no draws the view again.
         static IEnumerable<Request> QuitEntry(GameState g, GameMenuLayout l)
         {
-            yield return Request.Call(Placard.Show(g, Quit < l.Entries.Length ? l.Entries[Quit] : ""));
+            var answer = new Out<int>();
+            yield return Request.Call(ConfirmDialog.Ask(g, g.TitleLayout?.QuitPrompt ?? "", answer));
+            if (answer.Value != 0)
+            {
+                yield return Request.Call(GameExit.Run(g, -1));
+                yield break;
+            }
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 

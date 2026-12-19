@@ -30,15 +30,20 @@ namespace DreamForge.Simulation
         /// <summary>Bring back the music that played before the conversation began, with its volume and tempo (the presentation keeps it from the conversation's <see cref="MusicFade"/>; the simulation keeps no music).</summary>
         MusicResume,
         /// <summary>
-        /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit). The
-        /// simulation stands from here on; the presentation starts the game again from its start save.
+        /// The defeat is over: its pictures were shown and the player clicked (game_over_sequence's game_exit(0xc)). The
+        /// simulation stands from here on; the presentation goes back to the title, as the original's starter does.
         /// </summary>
         Defeat,
         /// <summary>
-        /// The game's ending is over: its film was shown (the game_exit after it). The simulation stands from here on; the
-        /// presentation starts the game again from its start save, as after the <see cref="Defeat"/>.
+        /// The game's ending is over: its film was shown (the game_exit(0xc) after it). The simulation stands from here on;
+        /// the presentation goes back to the title, as after the <see cref="Defeat"/>.
         /// </summary>
         GameEnd,
+        /// <summary>
+        /// The program ends with exit code <see cref="GameEvent.Value"/> (game_exit: 0 from the title's quit, -1 from the
+        /// game menu's). The simulation stands from here on; the presentation ends the program.
+        /// </summary>
+        Exit,
     }
 
     public readonly struct GameEvent

@@ -42,6 +42,10 @@ namespace DreamForge.Simulation
         public InventoryLayout InventoryLayout;
         /// <summary>The conversation screen's layout; null: none.</summary>
         public DialogueLayout DialogueLayout;
+        // ==== Stage "title, menus and character creation", area 1 (begin) ====
+        /// <summary>The intro's, the title's and the quit question's layout (TitleScreen, GameMenu's quit); null: none.</summary>
+        public TitleLayout TitleLayout;
+        // ==== Stage "title, menus and character creation", area 1 (end) ====
         /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();
         /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>

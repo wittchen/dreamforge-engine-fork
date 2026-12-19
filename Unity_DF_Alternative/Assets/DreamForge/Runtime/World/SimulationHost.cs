@@ -28,7 +28,8 @@ namespace DreamForge.World
     /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them); its load opens
     /// the engine's list of saves (MouseControls). While that list or the view from above is open nothing is pumped.
     /// The presentation never writes the state, except that the list of saves ends the menu's wait for it
-    /// (GameState.LoadRequested).
+    /// (GameState.LoadRequested). A start with the title runs the game's program entry (WorldRules.Main: intro, title,
+    /// new game or load, main loop); the defeat and the ending go back to the title, the game's quit ends the program.
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -54,6 +55,20 @@ namespace DreamForge.World
         int lookSent;
         /// <summary>A key's click on a portrait for the next collection (<see cref="OpenInventory"/>); null for none.</summary>
         Vector2Int? clickNext;
+
+        // ==== Stage "title, menus and character creation", area 1: the start (begin) ====
+
+        /// <summary>
+        /// What the starter keeps for one start of the program (whether the intro has played): it lasts over the loads of
+        /// the game's scene that go back to the title, and a new start of the program begins anew.
+        /// </summary>
+        static ProgramConfig program = new ProgramConfig();
+
+        // Statics survive Play in the editor when "Enter Play Mode" skips the domain reload.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetProgram() => program = new ProgramConfig();
+
+        // ==== Stage "title, menus and character creation", area 1: the start (end) ====
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
@@ -91,17 +106,18 @@ namespace DreamForge.World
 
         /// <summary>
         /// Starts the game anew: the state from the game's files, then <paramref name="save"/> or, for a developer's start
-        /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>. False when the files
-        /// can't be read (the old state stays).
+        /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>;
+        /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
+        /// <paramref name="save"/> or a load). False when the files can't be read (the old state stays).
         /// </summary>
-        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0)
+        public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0, bool title = false)
         {
             GameState next;
             SequenceRunner nextRunner;
             try
             {
                 next = GameWorld.Create(profile, levels, read);
-                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing), next);
+                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
             catch (Exception ex)
@@ -117,13 +133,20 @@ namespace DreamForge.World
             shownLevel = -1;
             tickRest = 0;
             Present();
-            Debug.Log($"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
+            Debug.Log(title ? $"[SIM] started with the title, raw tick {g.Clock.Ticks}"
+                            : $"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
             return true;
         }
 
-        // The game taken over from the save or the developer's start (entering the level may say something), then its main loop.
-        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing)
+        // With the title: the game's program entry (intro, title, a new game from the save or a load, the main loop). Else
+        // the game taken over from the save or the developer's start (entering the level may say something), then its main loop.
+        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing, bool title)
         {
+            if (title && profile.World.Main != null)
+            {
+                yield return Request.Call(profile.World.Main(g, save, program));
+                yield break;
+            }
             yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y, facing));
             yield return Request.Call(profile.World.Loop(g));
         }
@@ -227,10 +250,13 @@ namespace DreamForge.World
                     Log($"dropped the {ItemName(e.Value)} (item {e.Value})");
                     break;
                 case GameEventKind.Defeat:
-                    Restart("defeated");
+                    BackToTitle("defeated");
                     break;
                 case GameEventKind.GameEnd:
-                    Restart("the game is won");
+                    BackToTitle("the game is won");
+                    break;
+                case GameEventKind.Exit:
+                    EndProgram(e.Value);
                     break;
                 case GameEventKind.Sound:
                     Log($"sound {e.Value} at volume {e.Member}");
@@ -243,20 +269,37 @@ namespace DreamForge.World
 
         /// <summary>
         /// The end of the defeat (CombatFlow.Defeat posts it after the last click) or of the game's ending (GameEnd, after
-        /// its film): the game starts again from its start save, as the scene started it, by loading the game's scene anew
-        /// (GameStart.Begin), so nothing of this run is kept. <paramref name="why"/> goes to the log.
+        /// its film), the original's game_exit(0xc), after which its starter clears the party and starts the program again,
+        /// which shows the title: the game's scene loads anew (GameStart.Begin), which begins with the title (LevelLoader),
+        /// so nothing of this run is kept. <paramref name="why"/> goes to the log.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the original's starter clears the party and starts the program again (game_exit(0xc)); here the game's scene loads anew from the start save")]
-        void Restart(string why)
+        void BackToTitle(string why)
         {
-            if (restarting) return;
-            restarting = true;
+            if (leaving) return;
+            leaving = true;
             runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
-            Log($"{why}: the game starts again");
+            Log($"{why}: back to the title");
             GameStart.Begin(loader.Game);
         }
 
-        bool restarting;
+        /// <summary>
+        /// The game's quit (GameExit, the original's game_exit with exit code <paramref name="code"/>): the program ends;
+        /// in the editor, Play stops.
+        /// </summary>
+        void EndProgram(int code)
+        {
+            if (leaving) return;
+            leaving = true;
+            runner = null;
+            Log($"the program ends (exit code {code})");
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(code);
+#endif
+        }
+
+        bool leaving;
 
         /// <summary>
         /// The engine's keys C and 1 to 4 (PartyPanel): a click on member <paramref name="member"/>'s portrait goes to the

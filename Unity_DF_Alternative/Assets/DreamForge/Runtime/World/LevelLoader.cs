@@ -548,7 +548,12 @@ namespace DreamForge.World
                 foreach (string paceError in paceErrors) Debug.LogWarning($"[SIM] {paceError}");
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
-                if (!StartSimulation(save, atSave)) Fail("The game could not start on the simulation; see the console.");
+                // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
+                // The game's title, with its quick start save for a new game, unless the start is a developer's: a level and
+                // cell given (-level, -cell, or this component's start without the save) or a save chosen in the editor
+                bool title = atSave && !party.SaveChosen && Profile.World.Main != null;
+                // ==== Stage "title, menus and character creation", area 1: the title (end) ====
+                if (!StartSimulation(save, atSave, title)) Fail("The game could not start on the simulation; see the console.");
                 return;
             }
             if (startAtSavedPosition && save != null && LoadLevelAt(save.Level, new Vector2((float)save.X, (float)save.Y), SaveAngleToYaw(save.Angle)))
@@ -560,10 +565,11 @@ namespace DreamForge.World
         /// <summary>
         /// Starts a game whose world runs on the simulation (S) anew: from <paramref name="save"/> when
         /// <paramref name="atSave"/>, else the developer's start in <see cref="levelNumber"/> at <see cref="spawnCell"/>
-        /// (or the level's start cell) with the save's party. The host then shows the state's level. False when the
-        /// game's files can't be read.
+        /// (or the level's start cell) with the save's party; with <paramref name="title"/> the game's title first, a new
+        /// game taking <paramref name="save"/>. The host then shows the state's level. False when the game's files can't
+        /// be read.
         /// </summary>
-        public bool StartSimulation(SaveGame save, bool atSave)
+        public bool StartSimulation(SaveGame save, bool atSave, bool title = false)
         {
             int level = -1;
             var cell = Vector2Int.zero;
@@ -590,7 +596,16 @@ namespace DreamForge.World
                 return System.IO.File.ReadAllBytes(path);
             }
             shownLevelState = null;
-            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing);
+            // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
+            // The title has no level yet: the player (the camera and the pointer's way to the game) comes before it, standing
+            // still until the first level is shown
+            if (title && player == null)
+            {
+                CreatePlayer(Vector2Int.zero, 0f);
+                player.Driven = true;
+            }
+            // ==== Stage "title, menus and character creation", area 1: the title (end) ====
+            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, title);
         }
 
         LevelState shownLevelState;

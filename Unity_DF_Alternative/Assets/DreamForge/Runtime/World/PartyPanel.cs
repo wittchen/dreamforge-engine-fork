@@ -77,6 +77,9 @@ namespace DreamForge.World
         /// <summary>Loads the save (and T, RES1, COLORS). Returns false and sets <see cref="LoadError"/> if it can't.</summary>
         public bool Load(string savePath = null) => Load(savePath, null);
 
+        /// <summary>A save folder is chosen in the editor (else the game folder's first save is taken).</summary>
+        public bool SaveChosen => !string.IsNullOrWhiteSpace(saveFolder);
+
         /// <summary>
         /// <see cref="Load(string)"/> with the save at <paramref name="savePath"/> read already (<paramref name="read"/>, the
         /// one the game started from), so the panel shows the same save; null reads the file.
