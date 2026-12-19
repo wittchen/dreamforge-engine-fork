@@ -51,9 +51,6 @@ namespace DreamForge.Games
         /// </summary>
         public const int ProgramHitPointsTemplate = 0, ProgramHitPoints = 30;
 
-        /// <summary>The placard's title while the creation's screens are not built.</summary>
-        public const string CreatePlacard = "Create Characters";
-
         /// <summary>
         /// The title until a game was loaded or a new party made: the intro and the title menu (TitleScreen.IntroAndTitle);
         /// <paramref name="choice"/> gets TitleScreen.Load after a load, TitleScreen.Create with the new party in
@@ -87,17 +84,15 @@ namespace DreamForge.Games
         // ==== Stage "title, menus and character creation", area 4: the creation's entry (begin) ====
 
         /// <summary>
-        /// The character creation (CODE.1, chargen_main_loop): <paramref name="party"/> gets the members made (two), or stays
-        /// null when the player leaves it, and the title comes again.
+        /// The character creation (CODE.1; Simulation's CharacterCreation.Run with the creation program's screens and
+        /// tables): <paramref name="party"/> gets the two members made, or stays null when the player leaves it, and the
+        /// title comes again. A member's starting equipment takes the item kinds of the game's OBJECTS.DAT.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "a placard stands in for the creation's screens (the stage's area 4): no party is made, so the title comes again")]
+        [PortedFrom("revenloft-re", "src/app/code1/main.c", "main")]
         public static IEnumerable<Request> CreateCharacters(GameState g, Out<Character[]> party)
         {
-            g.Screen.Full.Fill(IndexedCanvas.Clear);
-            g.Screen.Version++;
-            TitleScreen.ShowPalette(g, Layout.FilmPalette);
-            yield return Request.Call(Placard.Show(g, CreatePlacard));
-            party.Value = null;
+            yield return Request.Call(CharacterCreation.Run(g, StrahdCreation.Layout, StrahdCreation.Tables, StrahdsPossession.Profile.Saves,
+                                                            item => g.ItemTypes?[item]?.Kind ?? 0, party));
         }
 
         // ==== Stage "title, menus and character creation", area 4: the creation's entry (end) ====

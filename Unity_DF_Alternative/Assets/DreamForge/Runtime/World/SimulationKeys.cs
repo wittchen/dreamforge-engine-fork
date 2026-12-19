@@ -29,6 +29,10 @@ namespace DreamForge.World
             ("Numpad1", 0x4F), ("Numpad2", 0x50), ("Numpad3", 0x51),
             ("T", 0x14), ("R", 0x13), ("Escape", 0x01), ("Space", 0x39), ("LeftShift", 0x2A), ("RightShift", 0x36),
             ("W", 0x48), ("S", 0x50), ("A", 0x4B), ("D", 0x4D), ("B", 0x19), ("Q", 0x1F), ("Delete", 0x20),
+            // ==== Stage "title, menus and character creation", area 4: the keypad's + and - (begin) ====
+            // the character creation's review screen and attribute editor raise and lower with them (codes 0x14E, 0x14A)
+            ("NumpadPlus", 0x4E), ("NumpadMinus", 0x4A),
+            // ==== Stage "title, menus and character creation", area 4: the keypad's + and - (end) ====
         };
 
         /// <summary>

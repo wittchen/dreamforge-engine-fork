@@ -548,6 +548,13 @@ namespace DreamForge.World
                 var paces = GameProfile.SpellPaceFromArguments(Environment.GetCommandLineArgs(), Profile.World.Spells, out var paceErrors);
                 foreach (string pace in paces) Debug.Log($"[SIM] pace given on the command line: {pace}");
                 foreach (string paceError in paceErrors) Debug.LogWarning($"[SIM] {paceError}");
+                // ==== Stage "title, menus and character creation", area 4: the cards' pace (begin) ====
+                // -card-pace: the stand of each picture of the creation's card animations, set in the game's own creation
+                // screens as the spell paces are
+                var cardPace = GameProfile.CreationPaceFromArguments(Environment.GetCommandLineArgs(), Profile.World.Creation, out var cardPaceErrors);
+                foreach (string pace in cardPace) Debug.Log($"[SIM] pace given on the command line: {pace}");
+                foreach (string paceError in cardPaceErrors) Debug.LogWarning($"[SIM] {paceError}");
+                // ==== Stage "title, menus and character creation", area 4: the cards' pace (end) ====
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 // ==== Stage "title, menus and character creation", area 1: the title (begin) ====

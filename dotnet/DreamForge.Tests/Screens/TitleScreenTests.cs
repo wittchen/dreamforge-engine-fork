@@ -251,8 +251,8 @@ namespace DreamForge.Tests.Screens
         }
 
         /// <summary>
-        /// Create runs the creation (today a placard) and comes back to the title, whose quit ends the program with exit
-        /// code 0 (game_exit(0)) and stands.
+        /// Create runs the creation, whose back card before two members are made comes back to the title (DF-E81), whose
+        /// quit ends the program with exit code 0 (game_exit(0)) and stands.
         /// </summary>
         [Test]
         public void CreateShowsTheCreationThenTheTitleQuitsTheProgram()
@@ -262,25 +262,27 @@ namespace DreamForge.Tests.Screens
             var party = new Out<Character[]>();
             int phase = 0;
             (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (CreateRow, 100, 1);
-            var run = Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 600, t =>
+            var run = Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 3000, t =>
             {
-                // the placard: let go, press, let go; then quit
-                if (phase == 0 && g.Screen.PageOpen) phase = 1;
+                // the creation (its palette): let go; the back card pressed for a tick when the member screen waits for a
+                // card (it polls the mouse a tick at a time); the title again (its palette): quit
+                if (phase == 0 && g.ScreenPalette == StrahdCreation.Layout.Palette) phase = 1;
                 if (phase == 1) { g.Input.Buttons = 0; phase = 2; }
-                else if (phase == 2) { g.Input.Buttons = 1; phase = 3; }
+                else if (phase == 2 && g.Input.BetweenPolls) { (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (StrahdCreation.Tables.BackRow, StrahdCreation.Tables.BackColumn, 1); phase = 3; }
                 else if (phase == 3) { g.Input.Buttons = 0; phase = 4; }
-                else if (phase == 4 && !g.Screen.PageOpen) { g.Input.PointerRow = QuitRow; phase = 5; }      // the menu reads the press before the pointer
+                else if (phase == 4 && g.ScreenPalette == L.TitlePalette) { g.Input.PointerRow = QuitRow; phase = 5; }      // the menu reads the press before the pointer
                 else if (phase == 5) { g.Input.Buttons = 1; phase = 6; }
                 return null;
             });
-            Assert.That(phase, Is.EqualTo(6), "the creation's placard was shown and closed");
+            Assert.That(phase, Is.EqualTo(6), "the creation was shown and left");
             Assert.That(run.Events.Where(e => e.Kind == GameEventKind.Exit).Select(e => e.Value), Is.EqualTo(new[] { 0 }), "quit ends the program with code 0");
             Assert.That((run.Done, party.Value), Is.EqualTo((false, (Character[])null)), "it stands for good; no party was made");
         }
 
         /// <summary>
         /// front2 "menu.intro": the intro entry plays the film again and fades the title in from black; a later create
-        /// then fades out and the creation's screen fades in again, so its placard is not left on a dark screen.
+        /// then fades out and the creation's title animation fades its screen in again, so the creation's first screen
+        /// is not left dark.
         /// </summary>
         [Test]
         public void TheIntroEntryLeavesTheFadesInStep()
@@ -289,20 +291,20 @@ namespace DreamForge.Tests.Screens
             var choice = new Out<int>();
             var party = new Out<Character[]>();
             int phase = 0, outs = 0, ins = 0;
-            bool lastWasIn = true, placardLit = false;
+            bool lastWasIn = true, creationLit = false;
             (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (64, 100, 1);
-            Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 600, t =>
+            Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 3000, t =>
             {
                 if (g.PaletteFadesOut != outs) { outs = g.PaletteFadesOut; lastWasIn = false; }
                 if (g.PaletteFadesIn != ins) { ins = g.PaletteFadesIn; lastWasIn = true; }
                 if (phase == 0 && ins >= 2) { g.Input.Buttons = 0; phase = 1; }                // the intro entry ran
                 else if (phase == 1) { g.Input.PointerRow = CreateRow; phase = 2; }
                 else if (phase == 2) { g.Input.Buttons = 1; phase = 3; }
-                else if (phase == 3 && g.Screen.PageOpen) { placardLit = lastWasIn; phase = 4; }
+                else if (phase == 3 && g.ScreenPalette == StrahdCreation.Layout.Palette && g.Input.BetweenPolls) { creationLit = lastWasIn; phase = 4; }   // the member screen waits
                 return null;
             }, () => phase == 4);
-            Assert.That(phase, Is.EqualTo(4), "the intro entry, then create's placard");
-            Assert.That(placardLit, Is.True, "the last fade before the placard is a fade in");
+            Assert.That(phase, Is.EqualTo(4), "the intro entry, then the creation's member screen");
+            Assert.That(creationLit, Is.True, "the last fade before the member screen is a fade in");
         }
 
         /// <summary>
