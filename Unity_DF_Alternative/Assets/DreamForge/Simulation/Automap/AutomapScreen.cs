@@ -120,7 +120,7 @@ namespace DreamForge.Simulation
 
         /// <summary>Draws map cell (x, y) with its top left at (<paramref name="col"/>, <paramref name="row"/>): the tile of its class byte (a wall-like class's tile chosen by its neighbours); nothing for a cell not shown.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_draw_cell")]
-        [OriginalBug("DF-E109", "the cell's two colours of its wall type (level header +0x20A) were put in the sprite colours and set back to 0xB1 and 0xB5 after the tile, but no drawer reads them (the fork's find)",
+        [OriginalBug("DF-E109", "the cell's two colours of its wall type (level header +0x20A) were put in the sprite colours and set back to 0xB1 and 0xB5 after the tile, but no drawer reads them: the map draws its tiles without a remap table, and revenloft-re's globals.csv has no other reference to the two bytes (its unknowns.md calls them substituted colours by guess) (the fork's find)",
                      "not ported: it has no effect", "src/game/ui/automap.c:224-229")]
         public static void DrawCell(GameState g, int x, int y, int row, int col)
         {
