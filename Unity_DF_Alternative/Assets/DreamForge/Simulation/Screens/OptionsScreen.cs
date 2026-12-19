@@ -75,14 +75,15 @@ namespace DreamForge.Simulation
         /// handled and the lines drawn again, until the right button is pressed. Clicks left of the controls' column, or in
         /// the rows between two lines, do nothing (the line is (row - first row) / step, truncating as in C, so the rows
         /// above the first line count as the first). A slider follows the pointer while the button stays held; a check box
-        /// switches only for a click left of its last column; sound and music only switch here (music switched on plays the
-        /// level's music again); step movement switches through the play screen's own way (WorldClicks.ToggleStepMode).
+        /// switches only for a click left of its last column; sound switches the effects (SoundQueue.SetEnabled; off stops
+        /// the sample that plays); music only switches here (music switched on plays the level's music again); step
+        /// movement switches through the play screen's own way (WorldClicks.ToggleStepMode).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_screen")]
         [NotOriginal(NotOriginalKind.Addition, "the screen is the whole-screen layer (ScreenLayers.OpenFull), opened with the page over the play screen (the menu's strip) closed, and closed again on leaving; " +
                                                "the original drew on its two video pages and left the screen standing until the view was drawn again")]
         [NotOriginal(NotOriginalKind.Addition, "the original polls the buttons without pause; here once a tick")]
-        [NotOriginal(NotOriginalKind.Placeholder, "sound and music on or off are only switched (snd_sfx_set_enabled, snd_music_set_enabled come with the sound); music switched on posts the level's music (GameEventKind.Music) without the fade")]
+        [NotOriginal(NotOriginalKind.Placeholder, "music on or off is only switched (snd_music_set_enabled comes with the music); music switched on posts the level's music (GameEventKind.Music) without the fade")]
         [NotOriginal(NotOriginalKind.Addition, "a level's music is posted only when there is a level")]
         [OriginalBug("B034", "only nine of the ten saved strips were freed on leaving", "no strips are grabbed (a slider's strip is drawn again from the background), so none is left", "src/game/ui/menu.c:317")]
         public static IEnumerable<Request> Run(GameState g, OptionsLayout l)
@@ -109,7 +110,13 @@ namespace DreamForge.Simulation
                     case Sky: if (box) { g.SkyOption = !g.SkyOption; g.Options.Version++; } break;
                     case SpriteDither: if (box) { g.Options.SpriteDither ^= 1; g.Options.Version++; } break;
                     case Distancing: yield return Request.Call(DragDistancing(g, l, tiles)); break;
-                    case Sound: if (box) g.Options.Sound ^= 1; break;
+                    case Sound:
+                        if (box)
+                        {
+                            g.Options.Sound ^= 1;
+                            SoundQueue.SetEnabled(g, g.Options.Sound != 0);
+                        }
+                        break;
                     case Music:
                         if (box)
                         {

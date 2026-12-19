@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using DreamForge.Audio;
 using DreamForge.Core;
 using DreamForge.Data;
 using DreamForge.Formats;
@@ -23,7 +24,7 @@ namespace DreamForge.World
     /// (SceneFrame.Version) moves the camera (gliding there with the switch "in-between frames", SceneInBetween) and the
     /// door leaves; a new level, wall or figure version rebuilds that part
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
-    /// through ScreenOverlay; events go to the on-screen log. A click on a portrait goes to the game, whose rules open its
+    /// through ScreenOverlay; events go to the on-screen log, the sound commands also to the sound output (SoundOutput). A click on a portrait goes to the game, whose rules open its
     /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
     /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
@@ -101,6 +102,37 @@ namespace DreamForge.World
         int optionsVersion = -1;
 
         // ==== Stage "title, menus and character creation", area 2: the options (end) ====
+
+        // ==== Stage "sound", area "building block": the sound output (begin) ====
+
+        ISoundOutput soundOutput = SilentSoundOutput.Instance;
+
+        /// <summary>Where the simulation's sound commands go (GameEvent.IsSoundCommand), each logged first; the silent output until one is set, and again when set to null.</summary>
+        public ISoundOutput SoundOutput
+        {
+            get => soundOutput;
+            set => soundOutput = value ?? SilentSoundOutput.Instance;
+        }
+
+        /// <summary>Logs the sound command <paramref name="e"/> and hands it to <see cref="SoundOutput"/>.</summary>
+        void Sound(GameEvent e)
+        {
+            var c = e.Sound;
+            Log("sound: " + c.Describe(e.Kind));
+            switch (e.Kind)
+            {
+                case GameEventKind.PlaySample: soundOutput.PlaySample(c.Sample, c.File, c.Volume); break;
+                case GameEventKind.StopSample: soundOutput.StopSample(); break;
+                case GameEventKind.Beep: soundOutput.Beep(); break;
+                case GameEventKind.PlayMusic: soundOutput.PlayMusic(c.Group, c.Song, c.Fade, c.Volume, c.Tempo, c.Resume); break;
+                case GameEventKind.FadeOutMusic: soundOutput.FadeOutMusic(c.Fade); break;
+                case GameEventKind.StopMusic: soundOutput.StopMusic(); break;
+                case GameEventKind.SetMusicVolume: soundOutput.SetMusicVolume(c.Volume); break;
+                case GameEventKind.SetMusicTempo: soundOutput.SetMusicTempo(c.Tempo); break;
+            }
+        }
+
+        // ==== Stage "sound", area "building block": the sound output (end) ====
 
         /// <summary>The state the presentation shows (read only).</summary>
         public GameState State => g;
@@ -310,6 +342,11 @@ namespace DreamForge.World
 
         void Take(GameEvent e)
         {
+            if (e.IsSoundCommand)
+            {
+                Sound(e);
+                return;
+            }
             switch (e.Kind)
             {
                 case GameEventKind.ItemTaken:
