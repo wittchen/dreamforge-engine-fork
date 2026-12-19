@@ -51,14 +51,15 @@ namespace DreamForge.Tests.State
         /// <summary>
         /// A typed key goes in as the press of the original's key that gives its code (the code table): the event reader
         /// returns that code; the key stays until it is read, and a code no key gives does nothing. P is read as text and
-        /// requests no pause, where the original's key (CODE.2's hot key) does (DF-E110, owner's decision).
+        /// requests no pause, where the original's key (CODE.2's hot key) does (DF-E110), and a space sets no Space latch,
+        /// which the main loop would take to capture the mouse (DF-E111; both the owner's decisions).
         /// </summary>
         [Test]
         public void ATypedKeyIsTheOriginalKeysPress()
         {
             var g = new GameState();
             IRunnerHooks hooks = g;
-            foreach (int code in new[] { 'Q', '1', '-', ' ', TextEntry.Backspace, TextEntry.Enter, TextEntry.Escape, '/' })
+            foreach (int code in new[] { 'Q', '1', '-', ' ', TextEntry.Backspace, TextEntry.Enter, TextEntry.Escape, '/', 9 })
             {
                 hooks.Input(InputEvent.Key(code));
                 Assert.That(Keyboard.Pending(g), Is.True, $"{code:x2} pending");
@@ -69,6 +70,8 @@ namespace DreamForge.Tests.State
             hooks.Input(InputEvent.Key('P'));
             Keyboard.Drain(g);
             Assert.That((g.PauseRequested, Keyboard.NextEvent(g, true)), Is.EqualTo((0, (int)'P')), "P is read, no pause requested");
+            hooks.Input(InputEvent.Key(' '));
+            Assert.That((Keyboard.TakeSpace(g), Keyboard.NextEvent(g, true)), Is.EqualTo((0, (int)' ')), "a space is read, no Space latch");
         }
 
         /// <summary>

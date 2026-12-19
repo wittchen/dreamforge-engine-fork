@@ -34,14 +34,14 @@ namespace DreamForge.World
         /// <summary>
         /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), I, [ and ]
         /// (the engine's inventory), G (its drop), L (log), H (frame), O (portrait test), C and 1 to 4 (character sheet),
-        /// - and = (texel aspect), left Alt (free pointer), P (party strip), E (the engine's use). With the simulation
+        /// - and = (texel aspect), left Alt (free pointer), P (party strip), E (the engine's use), V (the sheet's art). With the simulation
         /// (S) E, G, I, [ and ] do nothing (the game's inventory opens with a click on a portrait), and C and 1 to 4
         /// click the portrait of the first member or of member 1 to 4 (<see cref="PortraitPoint"/>, PartyPanel).
         /// </summary>
         public static readonly string[] EngineKeys =
         {
             "Tab", "M", "I", "LeftBracket", "RightBracket", "G", "L", "H", "O", "C", "Digit1", "Digit2", "Digit3", "Digit4",
-            "Minus", "Equals", "LeftAlt", "P", "E",
+            "Minus", "Equals", "LeftAlt", "P", "E", "V",
         };
 
         /// <summary>
@@ -52,12 +52,14 @@ namespace DreamForge.World
 
         /// <summary>
         /// The keys that go in as their codes while text entry is on (InputState.TextEntry), when pressed: Backspace,
-        /// Enter (both) and Esc, the codes of the original's keys 0x0e, 0x1c and 0x01. The typed characters come from
-        /// the keyboard's text (<see cref="TypedCode"/>).
+        /// Enter (both), Esc and Tab, the codes of the original's keys 0x0e, 0x1c, 0x01 and 0x0f. The typed characters
+        /// come from the keyboard's text (<see cref="TypedCode"/>).
         /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the cursor keys, the keypad's and the function keys do not go in while text entry is on; the original gives them codes " +
+                                               "from 0x13b up, which the line editors' filters refuse, but the save's name is cleared by such a first key")]
         public static readonly (string Key, int Code)[] TextKeys =
         {
-            ("Backspace", 8), ("Enter", 0x0d), ("NumpadEnter", 0x0d), ("Escape", 0x1b),
+            ("Backspace", 8), ("Enter", 0x0d), ("NumpadEnter", 0x0d), ("Escape", 0x1b), ("Tab", 9),
         };
 
         /// <summary>
@@ -146,6 +148,19 @@ namespace DreamForge.World
                     events.Add(InputEvent.KeyDown(scans[i]));
                     events.Add(InputEvent.KeyUp(scans[i]));
                 }
+        }
+
+        /// <summary>
+        /// Text entry ends, or nothing was pumped for a while: the keys of the table that are pressed now
+        /// (<paramref name="pressed"/>) and not down for the game go into <paramref name="swallowed"/>, so they go in
+        /// neither down nor up until let go (the Esc that ended a note does not reach the screen behind it), and the
+        /// characters still waiting in <paramref name="typed"/> are dropped.
+        /// </summary>
+        public static void Swallow(HashSet<int> swallowed, HashSet<int> down, IEnumerable<int> pressed, Queue<int> typed)
+        {
+            typed.Clear();
+            foreach (int sc in pressed)
+                if (!down.Contains(sc)) swallowed.Add(sc);
         }
 
         /// <summary>

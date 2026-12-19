@@ -3,7 +3,8 @@
 // manual check's word; revenloft-re src/game/ui/automap.c automap_edit_note, src/game/chargen/chargen.c
 // chargen_edit_name, src/game/save/save.c save_edit_slot_name, src/game/ui/frontend.c front_manual_word_check). Each
 // waits for a key (eng_next_event with ENG_EVENT_WAIT), appends it when its own filter and limits let it, takes the
-// last character back on Backspace and ends on Enter or Escape; each draws its text and its cursor itself. The editors
+// last character back on Backspace and ends on Enter or Escape (the note on Escape, the name and the manual word on
+// Enter, the save's name on both); each draws its text and its cursor itself. The editors
 // stay with their screens and use this: they switch text entry on (the presentation then sends typed keys,
 // InputEvent.Key, instead of the game's key table), wait with WaitKey, hand each code to Step and switch it off at
 // their end (docs/architecture.md, "Control flow").
@@ -68,27 +69,32 @@ namespace DreamForge.Simulation
         public static void Begin(GameState g) => g.Input.TextEntry = true;
 
         /// <summary>Text entry off: the game's key table goes in again; keys still held from the text stay out until let go.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's keyboard reads every key at all times; the presentation needs to know when keys are text")]
         public static void End(GameState g) => g.Input.TextEntry = false;
 
         /// <summary>
         /// A key typed in text entry (InputEvent.Key): the key of the original's keyboard that gives <paramref name="code"/>
         /// (the first in the code table) goes down. Its release is not sent: the key stays the current key until a read
         /// takes it or the next typed key replaces it, as the original's wait takes it while the key is down. Its hot keys
-        /// work as on that key (Space sets the Space latch), except that P requests no pause (DF-E110). A code no key gives
-        /// does nothing.
+        /// would work as on that key, but typed text requests neither the pause (P, DF-E110) nor the Space latch that
+        /// captures the mouse (Space, DF-E111). A code no key gives does nothing.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the presentation sends a typed character, not the key's press and release; the press goes in and the release is left out, " +
                                                "so a key typed while the game draws is still there at its next read")]
         [OriginalBug("DF-E110", "the fork's find, not in revenloft-re's list: a P typed in a line editor requested the pause as the key does anywhere; the game menu clears " +
                                 "the request when it closes, the automap opened by the Detect Enemies charge did not, so the pause screen followed a note with a P",
                      "a P typed in text entry requests no pause (owner's decision of 19.12.2026)", "src/engine/input/hwevent.c kbd_hot_key, src/game/items/use.c:974")]
+        [OriginalBug("DF-E111", "the fork's find, not in revenloft-re's list: a space typed in a line editor set the Space latch as the key does anywhere; nothing " +
+                                "clears it on the way back, so the main loop's next round took it and captured the mouse (or let it go) after a note or a save's name with a space",
+                     "a space typed in text entry sets no Space latch (owner's decision of 19.12.2026)", "src/engine/input/hwevent.c kbd_on_key, src/app/code2/main.c:347")]
         public static void Typed(GameState g, int code)
         {
             if (code <= 0) return;
             int scan = Array.IndexOf(Keyboard.CodeTable, code);
             if (scan <= 0) return;
             Keyboard.OnKey(g, scan);
-            if (scan == Keyboard.ScanP) g.Input.QueueFlags &= ~Keyboard.QueueKey;   // DF-E110: text, not the pause
+            if (scan == Keyboard.ScanP) g.Input.QueueFlags &= ~Keyboard.QueueKey;       // DF-E110: text, not the pause
+            if (scan == Keyboard.ScanSpace) g.Input.QueueFlags &= ~Keyboard.QueueSpace; // DF-E111: text, not the mouse capture
         }
 
         /// <summary>
@@ -96,6 +102,8 @@ namespace DreamForge.Simulation
         /// <paramref name="code"/> gets the first code that is not 0.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/events.c", "eng_next_event")]
+        [NotOriginal(NotOriginalKind.Addition, "a key without a code (0) is waited over; the original returns 0 for it, which the save's name takes as its first key. " +
+                                               "In text entry no such key comes: the presentation sends only keys with a code")]
         public static IEnumerable<Request> WaitKey(Out<int> code)
         {
             var key = new Out<int>();
@@ -105,7 +113,9 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// One key <paramref name="code"/> for <paramref name="line"/>: Escape and Enter end it (the line unchanged),
+        /// One key <paramref name="code"/> for <paramref name="line"/>: Escape and Enter are reported (the line unchanged;
+        /// which of them ends the line is the editor's: the note ends on Escape, the name and the manual word on Enter,
+        /// the save's name on both),
         /// Backspace takes the last character off, any other code goes on the end when <paramref name="accepts"/> lets the
         /// code in, the line is shorter than <paramref name="maxLength"/> and <paramref name="fits"/> (the text so far, the
         /// code) says there is room (the editor's pixel width, the notes' room). What an editor does beyond this (the note's

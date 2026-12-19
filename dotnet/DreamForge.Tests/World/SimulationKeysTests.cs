@@ -89,8 +89,35 @@ namespace DreamForge.Tests.World
         {
             int Code(string key) => SimulationKeys.TextKeys.Single(e => e.Key == key).Code;
             var table = DreamForge.Simulation.Keyboard.CodeTable;
-            Assert.That((Code("Backspace"), Code("Enter"), Code("NumpadEnter"), Code("Escape")), Is.EqualTo((table[0x0e], table[0x1c], table[0x1c], table[0x01])));
+            Assert.That((Code("Backspace"), Code("Enter"), Code("NumpadEnter"), Code("Escape"), Code("Tab")), Is.EqualTo((table[0x0e], table[0x1c], table[0x1c], table[0x01], table[0x0f])));
             Assert.That((Code("Backspace"), Code("Enter"), Code("Escape")), Is.EqualTo((TextEntry.Backspace, TextEntry.Enter, TextEntry.Escape)));
+        }
+
+        /// <summary>
+        /// When text entry ends with Esc still held (the key that ended the note), Esc goes in neither down nor up until
+        /// it is let go, and pressed again it is the game's Esc; characters still waiting are dropped.
+        /// </summary>
+        [Test]
+        public void AKeyHeldWhenTextEntryEndsStaysOutUntilLetGo()
+        {
+            int esc = Scan("Escape");
+            var scans = SimulationKeys.Table.Select(e => e.Scan).ToArray();
+            var down = new System.Collections.Generic.HashSet<int>();
+            var swallowed = new System.Collections.Generic.HashSet<int>();
+            var typed = new System.Collections.Generic.Queue<int>(new[] { (int)'X' });
+            var events = new System.Collections.Generic.List<InputEvent>();
+            System.Collections.Generic.HashSet<int> Held(params int[] s) => new System.Collections.Generic.HashSet<int>(s);
+            string Frame(System.Collections.Generic.HashSet<int> held)
+            {
+                events.Clear();
+                SimulationFrameInput.Keys(events, scans, down, swallowed, held, Held());
+                return string.Join(" ", events);
+            }
+            SimulationFrameInput.Swallow(swallowed, down, new[] { esc }, typed);
+            Assert.That(typed, Is.Empty, "the characters still waiting are dropped");
+            Assert.That(Frame(Held(esc)), Is.EqualTo(""), "held on: not sent");
+            Assert.That(Frame(Held()), Is.EqualTo(""), "let go: no release either");
+            Assert.That(Frame(Held(esc)), Is.EqualTo($"KeyDown({esc})"), "pressed again: the game's Esc");
         }
 
         /// <summary>Typed keys go in one a frame, in the order typed, and wait while the game has a key left unread.</summary>

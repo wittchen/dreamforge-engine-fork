@@ -81,10 +81,11 @@ namespace DreamForge.World
         /// </summary>
         public void Swallow(Keyboard kb)
         {
-            typed.Clear();
-            if (kb == null) return;
-            for (int i = 0; i < keys.Length; i++)
-                if ((kb[keys[i]].isPressed || kb[keys[i]].wasPressedThisFrame) && !down.Contains(scans[i])) swallowed.Add(scans[i]);
+            var pressed = new List<int>();
+            if (kb != null)
+                for (int i = 0; i < keys.Length; i++)
+                    if (kb[keys[i]].isPressed || kb[keys[i]].wasPressedThisFrame) pressed.Add(scans[i]);
+            SimulationFrameInput.Swallow(swallowed, down, pressed, typed);
         }
 
         /// <summary>
