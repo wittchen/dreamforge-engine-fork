@@ -71,6 +71,7 @@ namespace DreamForge.Tests.Automap
                 return c.Ops.Skip(1).Select(o => (o.X, o.Y)).ToList();
             }
             Assert.That(Pixels(0, 0, 5, 2), Is.EqualTo(new[] { (0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2) }), "flat: along the columns");
+            Assert.That(Pixels(0, 0, 4, 2), Is.EqualTo(new[] { (0, 0), (1, 1), (2, 1), (3, 2), (4, 2) }), "flat: an error of 0 steps the row");
             Assert.That(Pixels(5, 2, 0, 0), Is.EqualTo(new[] { (0, 0), (1, 0), (2, 1), (3, 1), (4, 2), (5, 2) }), "from the left end");
             Assert.That(Pixels(0, 0, 2, 5), Is.EqualTo(new[] { (0, 0), (0, 1), (1, 2), (1, 3), (2, 4), (2, 5) }), "steep: along the rows");
             Assert.That(Pixels(1, 5, 3, 1), Is.EqualTo(new[] { (1, 5), (2, 4), (2, 3), (3, 2), (3, 1) }), "rising: an error of 0 steps the column");

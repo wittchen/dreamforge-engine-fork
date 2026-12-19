@@ -159,8 +159,11 @@ namespace DreamForge.Tests.Automap
             {
                 Assert.That(AutomapCells.FindMonster(WithFigure(5, 5, false, true), 5, 5, 0), Is.EqualTo(0), "in sight, 4 cells from the party");
                 Assert.That(AutomapCells.FindMonster(WithFigure(5, 5, false, false), 5, 5, 0), Is.EqualTo(-1), "not in sight");
+                var near = WithFigure(5, 5, false, true);
+                near.PartyY = TestWorld.Fx(5 + 10, 0);
+                Assert.That(AutomapCells.FindMonster(near, 5, 5, 0), Is.EqualTo(0), "10 rows away");
                 var far = WithFigure(5, 5, false, true);
-                far.PartyY = TestWorld.Fx(5 + AutomapCells.VisibleRadius + 1, 0);
+                far.PartyY = TestWorld.Fx(5 + 11, 0);
                 Assert.That(AutomapCells.FindMonster(far, 5, 5, 0), Is.EqualTo(-1), "11 rows away");
                 var enemies = WithFigure(5, 5, false, false);
                 enemies.DetectEnemies = 1;
