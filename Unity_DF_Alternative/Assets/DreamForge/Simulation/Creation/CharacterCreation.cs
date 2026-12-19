@@ -73,6 +73,7 @@ namespace DreamForge.Simulation
             c.DrawPage = 1;                                             // g_draw_page = 1
             c.ShowPage(c.DrawPage ^ 1);                                 // gfx_set_show_page(g_draw_page ^ 1)
             CreationRules.Init(s);                                      // the four records
+            g.Input.EscapePressed = false;                              // an Escape of the title does not leave the creation
             var result = new Out<int>();
             yield return Request.Call(MainLoop(c, result));
             int code = c.Left ? ExitPlay : result.Value;                // the Esc hook's chargen_finish_and_exit(10)
@@ -501,7 +502,7 @@ namespace DreamForge.Simulation
             {
                 if (!first) for (int k = 0; k < 6; k++) c.Cards[k].Old = c.Cards[k].Next;
                 PortraitsOffered(c, page, offered);
-                for (int k = 0; k < 6; k++) c.Cards[k].Next = offered[k] ? FaceEntry(c, sex, page + k) : l.CardBlank;
+                for (int k = 0; k < 6; k++) c.Cards[k].Next = offered[k] ? CreationCards.FaceEntry(c, sex, page + k) : l.CardBlank;
                 if (first)
                 {
                     yield return Request.Call(CreationCards.SetupScreen(c, 4, Cards(c.Cards[0].Next, c.Cards[1].Next, c.Cards[2].Next, c.Cards[3].Next, c.Cards[4].Next, c.Cards[5].Next),
@@ -522,8 +523,8 @@ namespace DreamForge.Simulation
                         hit = CreationRules.HitTest(c.T, c.Step, g.Input.PointerRow, g.Input.PointerCol);
                         if (prev != hit)
                         {
-                            if (prev > 0 && prev != CreationRules.HitAccept && offered[prev - 1]) DrawPortraitCard(c, prev - 1, FaceEntry(c, sex, page + prev - 1), c.Grey[0]);
-                            if (hit > 0 && hit != CreationRules.HitAccept && offered[hit - 1]) DrawPortraitCard(c, hit - 1, FaceEntry(c, sex, page + hit - 1), null);
+                            if (prev > 0 && prev != CreationRules.HitAccept && offered[prev - 1]) DrawPortraitCard(c, prev - 1, CreationCards.FaceEntry(c, sex, page + prev - 1), c.Grey[0]);
+                            if (hit > 0 && hit != CreationRules.HitAccept && offered[hit - 1]) DrawPortraitCard(c, hit - 1, CreationCards.FaceEntry(c, sex, page + hit - 1), null);
                             prev = hit;
                         }
                         yield return Request.Frame(1);
@@ -565,9 +566,6 @@ namespace DreamForge.Simulation
             }
         }
 
-        // The picture number of portrait `face` of sex `sex` (sex × FACES_PER_SEX + g_face_res_base + face).
-        static int FaceEntry(CreationScreen c, int sex, int face) => sex * c.L.FacesPerSex + c.FaceBase + face;
-
         // Card `card` of the portrait screen drawn anew on the draw page and copied to the page shown: the frame, and the
         // face through `remap` (the grey table) or in its colours.
         static void DrawPortraitCard(CreationScreen c, int card, int face, byte[] remap)
@@ -575,7 +573,7 @@ namespace DreamForge.Simulation
             int row = c.CardRow(card), col = c.CardCol(card);
             c.DrawRes(row, col, c.L.Frame);
             c.DrawRes(row + c.L.FaceRow, col, face, remap);
-            c.CopyRect(row + c.L.FaceRow, col, c.Res(face).Height, c.CardCols);
+            c.CopyRect(row + c.L.FaceRow, col, c.L.FaceCopyRows, c.CardCols);     // cursor_copy_rect(…, x + 0x15, y, 0x50, 0x30)
         }
 
         /// <summary>
@@ -653,13 +651,13 @@ namespace DreamForge.Simulation
         }
 
         // The message bar with the message on the draw page, copied to the page shown (gfx_draw_res(0, 5, 0, 0x2a, 7),
-        // text_draw_centred, gfx_rect_copy(g_draw_page ^ 1, …, 0x14, 0x140)); the bar's rows are its picture's.
+        // text_draw_centred, gfx_rect_copy(g_draw_page ^ 1, …, 0x14, 0x140)).
         static void DrawMessage(CreationScreen c)
         {
             CreationLayout l = c.L;
             c.DrawRes(l.MessageRow, l.MessageCol, l.MessageBar);
             c.TextCentred(l.MessageRow, l.MessageCol, l.MessageSpan, c.Message, l.MessageFont);
-            c.CopyRect(l.MessageRow, l.MessageCol, c.Res(l.MessageBar).Height, l.MessageSpan);
+            c.CopyRect(l.MessageRow, l.MessageCol, l.MessageRows, l.MessageSpan);
         }
 
         /// <summary>

@@ -308,6 +308,35 @@ namespace DreamForge.Tests.Screens
         }
 
         /// <summary>
+        /// The creation left without a party (its back card before two members are made) fades out, and the title's
+        /// palette then fades in, as the entry into the creation fades: the title does not jump in over the creation's
+        /// screen.
+        /// </summary>
+        [Test]
+        public void TheCreationLeftFadesOutBeforeTheTitle()
+        {
+            var g = Bare();
+            var choice = new Out<int>();
+            var party = new Out<Character[]>();
+            int phase = 0, outs = 0, ins = 0, outsAtBack = -1;
+            bool lastWasIn = false, titleLit = false;
+            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (CreateRow, 100, 1);
+            Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 3000, t =>
+            {
+                if (g.PaletteFadesOut != outs) { outs = g.PaletteFadesOut; lastWasIn = false; }
+                if (g.PaletteFadesIn != ins) { ins = g.PaletteFadesIn; lastWasIn = true; }
+                if (phase == 0 && g.ScreenPalette == StrahdCreation.Layout.Palette) phase = 1;
+                if (phase == 1) { g.Input.Buttons = 0; phase = 2; }
+                else if (phase == 2 && g.Input.BetweenPolls) { (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (StrahdCreation.Tables.BackRow, StrahdCreation.Tables.BackColumn, 1); outsAtBack = outs; phase = 3; }
+                else if (phase == 3) { g.Input.Buttons = 0; phase = 4; }
+                else if (phase == 4 && g.ScreenPalette == L.TitlePalette) { titleLit = lastWasIn; phase = 5; }
+                return null;
+            }, () => phase == 5);
+            Assert.That(phase, Is.EqualTo(5), "the creation was shown and left, the title came");
+            Assert.That((outs - outsAtBack, titleLit), Is.EqualTo((1, true)), "one fade out after the creation, then the title faded in");
+        }
+
+        /// <summary>
         /// A new game's save: the game folder's own SAVE.DAT when there is one; else the save folder SAVE01 by its name,
         /// not the first save folder (here SAVE00 comes first).
         /// </summary>

@@ -5,8 +5,8 @@
 // call log). The cases are rebuilt with the drivers' generator; a family's lines are compared by their number and the
 // CRC-32 of the whole text (tests/expected/code1/*.txt), the lines written to the work folder for a diff. A call log of
 // the original (the fakes' "name(args)" entries, their CRC chained over each entry with its NUL) is rebuilt from the
-// drawing calls the canvas recorded. Then the title animation's frames and sounds (chargen.c), the scaled blit as the
-// original reads its sprite (DF-E97), and the smoke test with the game's files.
+// drawing calls the canvas recorded. Then the title animation's frames and sounds (chargen.c), the scaled blit over the
+// picture's own pixels (DF-E97 fixed), and the smoke test with the game's files.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -319,15 +319,15 @@ namespace DreamForge.Tests.Creation
             Assert.That(c.DrawPage, Is.EqualTo(1), "flip.s0.2-4: state page=1");
         }
 
-        // ---- the scaled blit as the original reads the sprite (DF-E97) -------------------------------------------------------
+        // ---- the scaled blit over the picture's own pixels (DF-E97 fixed) -----------------------------------------------------
 
-        // A picture of 2 rows by 16 columns whose pixel is its column + 1 (key colour 0 or none), from a RES file or grabbed.
+        // A picture of 2 rows by 16 columns whose pixel is its column + 1 (key colour 1, column 0's, or none), from a RES file or grabbed.
         static Picture Columns(bool fromRes, bool keyed)
         {
             var px = new byte[2 * 16];
             for (int r = 0; r < 2; r++) for (int col = 0; col < 16; col++) px[r * 16 + col] = (byte)(col + 1);
             if (!fromRes) return ScreenLayers.BlockPicture(px.Select(b => (short)b).ToArray(), 16, 2);
-            var e = new List<byte> { (byte)'E', (byte)'H', SpriteSheet.Type, SpriteSheet.HeaderSize, 0, 1, 0, 2, 0, 2, (byte)(keyed ? 0 : 0xFF), ResCompression.None, 0 };
+            var e = new List<byte> { (byte)'E', (byte)'H', SpriteSheet.Type, SpriteSheet.HeaderSize, 0, 1, 0, 2, 0, 2, (byte)(keyed ? 1 : 0xFF), ResCompression.None, 0 };
             e.AddRange(px);
             var res7 = InventoryScreenTests.Res(e.ToArray());
             return new ScreenArt(name => name == "RES7" ? res7 : throw new FileNotFoundException(name)).Sprite(7, 0, 0);
@@ -336,32 +336,31 @@ namespace DreamForge.Tests.Creation
         static short[] RowAt(CreationScreen c, int row, int cols) => Enumerable.Range(0, cols).Select(k => c.Draw.Px[row * ScreenLayers.Width + k]).ToArray();
 
         /// <summary>
-        /// scaleblt.c blit_xy at ratio 1: a picture with a key colour has the size pixels + 1, so after four columns the
-        /// read steps back to the first four (1 2 3 4 1 2 3 4 …); a grabbed one (no key) is read one byte late, its first
-        /// pixel the key: each column shows the plane's next byte (5 to 16, then the second row's first byte, the key's
-        /// colour, left out, and 2 3 4). Five tenths of 16 columns are 8.
+        /// The scaled blit squeezes the picture's own columns (DF-E97, owner's decision of 19.12.2026): at four tenths the
+        /// column accumulator (from 5, +4 per column, drawn when it reaches 10) draws columns 1, 3, 6, 8, 11 and 13 of a
+        /// card with a key colour (the original showed its first four columns over and over). At ratio 1 the key colour is
+        /// left out unless the blit maps, and a grabbed picture is drawn whole, column by column.
         /// </summary>
         [Test]
-        public void TheScaledBlitReadsTheSpriteAsTheOriginal()
+        public void TheScaledBlitSqueezesThePicturesOwnColumns()
         {
             var c = NewScreen();
             c.Draw.Fill(IndexedCanvas.Clear);
+            c.DrawSpriteScaled(false, 4, 10, 1, 1, Columns(true, true), 0, 0);
+            Assert.That(RowAt(c, 0, 7), Is.EqualTo(new short[] { 2, 4, 7, 9, 12, 14, IndexedCanvas.Clear }), "a card with a key colour squeezed to four tenths");
+
+            c.Draw.Fill(IndexedCanvas.Clear);
             c.DrawSpriteScaled(false, 6, 6, 1, 1, Columns(true, true), 0, 0);
-            Assert.That(RowAt(c, 0, 16), Is.EqualTo(new short[] { 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4 }), "a picture with a key colour");
+            Assert.That(RowAt(c, 0, 16), Is.EqualTo(new short[] { IndexedCanvas.Clear, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }), "the key colour left out");
 
             c.Draw.Fill(IndexedCanvas.Clear);
             c.DrawSpriteScaled(false, 6, 6, 1, 1, Columns(false, false), 0, 0);
-            // the planes hold the columns 1 5 9 13, 2 6 10 14, 3 7 11 15, 4 8 12 16 per row; each read is one byte on
-            Assert.That(RowAt(c, 0, 16), Is.EqualTo(new short[] { 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, IndexedCanvas.Clear, 2, 3, 4 }), "a grabbed picture, first row");
-
-            c.Draw.Fill(IndexedCanvas.Clear);
-            c.DrawSpriteScaled(false, 5, 10, 1, 1, Columns(true, true), 0, 0);
-            Assert.That(RowAt(c, 0, 9).Count(v => v != IndexedCanvas.Clear), Is.EqualTo(8), "16 columns at five tenths");
+            Assert.That(RowAt(c, 0, 16), Is.EqualTo(Enumerable.Range(1, 16).Select(v => (short)v).ToArray()), "a grabbed picture, whole");
 
             c.Draw.Fill(IndexedCanvas.Clear);
             for (int k = 0; k < 256; k++) c.ScaleColourMap[k] = (byte)(k + 100);
             c.DrawSpriteScaled(true, 6, 6, 1, 1, Columns(true, true), 1, 0);
-            Assert.That(RowAt(c, 1, 4), Is.EqualTo(new short[] { 101, 102, 103, 104 }), "mapped through the colour map");
+            Assert.That(RowAt(c, 1, 4), Is.EqualTo(new short[] { 101, 102, 103, 104 }), "mapped through the colour map, the key colour too");
         }
 
         // ---- the title animation -------------------------------------------------------------------------------------------
@@ -403,6 +402,30 @@ namespace DreamForge.Tests.Creation
             for (int t = 1; r.Kind != RequestKind.Done && t < 200; t++) r = run.Advance(1, t == 5 ? new[] { InputEvent.KeyDown(1) } : null);
             Assert.That(esc.Left, Is.True, "Escape leaves");
             Assert.That(esc.G.Clock.Ticks, Is.LessThan(10u), "at once");
+        }
+
+        /// <summary>
+        /// Escape tapped during an animation, pressed and let go within one tick, leaves the creation at the next page shown
+        /// or wait: the press is kept as CODE.1's keyboard keeps its Esc bit (hwevent.c kbd_hot_key, queue.c), not only
+        /// while the key is down.
+        /// </summary>
+        [Test]
+        public void AnEscapeTappedDuringAnAnimationLeaves()
+        {
+            var tap = new[] { InputEvent.KeyDown(Keyboard.ScanEsc), InputEvent.KeyUp(Keyboard.ScanEsc) };
+            foreach (var (name, animation) in new (string, Func<CreationScreen, IEnumerable<Request>>)[]
+                     {
+                         ("the cards dealt", c => CreationCards.DealCards(c, 0)),
+                         ("the title animation", c => CreationCards.TitleAnimation(c)),
+                     })
+            {
+                var c = NewScreen();
+                var runner = new SequenceRunner(animation(c), c.G);
+                var r = runner.Advance(0, null);
+                for (int t = 1; r.Kind != RequestKind.Done && t < 200; t++) r = runner.Advance(1, t == 1 ? tap : null);
+                Assert.That((c.Left, c.G.Input.EscapePressed), Is.EqualTo((true, false)), $"{name}: Escape tapped leaves, the press taken");
+                Assert.That(c.G.Clock.Ticks, Is.LessThan(10u), $"{name}: at once");
+            }
         }
 
         // ---- smoke test with the game's files --------------------------------------------------------------------------------

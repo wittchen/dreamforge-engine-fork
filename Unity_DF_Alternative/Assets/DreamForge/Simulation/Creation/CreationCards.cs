@@ -27,17 +27,8 @@ namespace DreamForge.Simulation
         /// <summary>The card that shows the stat panel or the name on the review and name screens.</summary>
         public const int StatsCard = 7;
 
-        /// <summary>Rows and columns a class icon of the sheet lies above and left of the one of the class slot before.</summary>
-        const int ClassIconRows = 0x14, ClassIconCols = 1;
-
         /// <summary>The colour the stat panel's grab corner is filled with before the panel is drawn there (gfx_rect_fill(…, 0xfe)).</summary>
         const byte GrabFill = 0xfe;
-
-        /// <summary>The flyer's start: a row above the screen and the screen's middle column (fly_x = -0x38, fly_y = 0xa0); its steps.</summary>
-        const int FlyerStartRow = -0x38, FlyerStartCol = ScreenLayers.Width / 2, FlyerSteps = 12;
-
-        /// <summary>The title animation's band pictures per pass and the band picture at which the first pass's second sound plays; the logo's sound at its second picture.</summary>
-        const int TitleBandFrames = 0x19, TitleBandSoundAt = 0xf, TitleLogoSoundAt = 1;
 
         // ---- a card's caption ----------------------------------------------------------------------------------------
 
@@ -119,20 +110,20 @@ namespace DreamForge.Simulation
                 for (int k = 2; k >= 0; k--)
                 {
                     int cls = m.Class(k);
-                    if (cls != CreationRules.ClassNone) c.DrawRes(l.SheetRow - k * ClassIconRows, l.SheetClassCol - k * ClassIconCols, cls + l.ClassIcon, c.Fade[0]);
+                    if (cls != CreationRules.ClassNone) c.DrawRes(l.SheetRow - k * l.SheetClassRowStep, l.SheetClassCol - k * l.SheetClassColStep, cls + l.ClassIcon, c.Fade[0]);
                 }
             if (step >= 4) c.DrawRes(l.SheetRow, l.SheetAlignmentCol, m.Alignment + l.AlignIcon, c.Fade[0]);
             if (step >= 5)
             {
                 c.DrawRes(l.SheetRow, l.SheetPortraitCol, l.Frame);
-                c.DrawRes(l.SheetRow + l.FaceRow, l.SheetPortraitCol, FaceEntry(c, m));
+                c.DrawRes(l.SheetRow + l.FaceRow, l.SheetPortraitCol, FaceEntry(c, m.Sex, m.Face));
                 if (c.S.Made[c.S.Slot]) c.TextCentred(l.SheetRow + 2, l.SheetPortraitCol, l.NameWidth, m.Name, l.CardFont);
             }
             if (step >= 6) DrawStatPanel(c, l.SheetRow, l.SheetStatsCol);
         }
 
-        /// <summary>The portrait entry of <paramref name="m"/>: the portraits' base, then <see cref="CreationLayout.FacesPerSex"/> per sex.</summary>
-        public static int FaceEntry(CreationScreen c, CreationMember m) => m.Sex * c.L.FacesPerSex + (c.G.Art?.PortraitBase ?? -1) + m.Face;
+        /// <summary>The picture number of portrait <paramref name="face"/> of sex <paramref name="sex"/>: the portraits' base, then <see cref="CreationLayout.FacesPerSex"/> per sex (sex × FACES_PER_SEX + g_face_res_base + face).</summary>
+        public static int FaceEntry(CreationScreen c, int sex, int face) => sex * c.L.FacesPerSex + c.FaceBase + face;
 
         /// <summary>
         /// Draws the stat panel of the member at (<paramref name="row"/>, <paramref name="col"/>): the six abilities, age,
@@ -264,7 +255,6 @@ namespace DreamForge.Simulation
             var l = c.L;
             var phase = new int[9];
             int half = c.CardCols / 2;                                  // 0x18
-            int copyTop = l.SheetRow - 2 * ClassIconRows;               // 0xec: the sheet from its third class icon down
             for (int frame = 0; phase[hi - 1] != 11; frame++)
             {
                 if (c.Step == 0 && frame < 2) c.DrawRes(l.BackgroundLowerRow, 0, l.BackgroundLower);
@@ -344,7 +334,7 @@ namespace DreamForge.Simulation
                 if (frame < 2)
                 {
                     DrawCaptions(c);
-                    c.CopyRect(copyTop, 0, ScreenLayers.Height - copyTop, ScreenLayers.Width);     // cursor_copy_rect(…, 0xec, 0, 0xa4, 0x140)
+                    c.CopyRect(l.SheetCopyRow, 0, l.SheetCopyRows, ScreenLayers.Width);         // cursor_copy_rect(…, 0xec, 0, 0xa4, 0x140)
                 }
                 else
                 {
@@ -380,9 +370,9 @@ namespace DreamForge.Simulation
             for (int k = 0; k < 9; k++)
             {
                 if (c.Cards[k].Next == -1) continue;
-                int startRow = FlyerStartRow, startCol = FlyerStartCol, flyRow = startRow, flyCol = startCol;
+                int startRow = l.FlyerStartRow, startCol = l.FlyerStartCol, flyRow = startRow, flyCol = startCol;
                 int targetRow = c.CardRow(k) + c.CardRows / 2, targetCol = c.CardCol(k) + c.CardCols / 2;     // + 0x3d, + 0x18
-                for (int j = 0, frame = 0; j < FlyerSteps; j++)
+                for (int j = 0, frame = 0; j < l.FlyerSteps; j++)
                 {
                     int page = c.DrawPage;
                     if (j >= 2) c.PutBlock(saved[page]);
@@ -391,9 +381,9 @@ namespace DreamForge.Simulation
                     int row = flyRow - sprite.Height / 2, col = flyCol - sprite.Width / 4;    // width / 2, height * 2
                     saved[page] = c.GetBlock(row, col, sprite.Height, sprite.Width);
                     c.DrawImage(row, col, sprite, mirror: mirror);
-                    frame = (frame + 1) % FlyerSteps;
-                    flyCol = startCol + ((targetCol - startCol) * (j + 1) + 6) / 12;
-                    flyRow = startRow + ((targetRow - startRow) * (j + 1) + 6) / 12;
+                    frame = (frame + 1) % l.FlyerSteps;
+                    flyCol = startCol + ((targetCol - startCol) * (j + 1) + l.FlyerSteps / 2) / l.FlyerSteps;
+                    flyRow = startRow + ((targetRow - startRow) * (j + 1) + l.FlyerSteps / 2) / l.FlyerSteps;
                     yield return c.Flip();
                     if (c.Left) yield break;
                 }
@@ -543,7 +533,7 @@ namespace DreamForge.Simulation
                 {
                     var m = c.S.Party[member];
                     c.DrawRes(0, 0, l.Frame);
-                    c.DrawRes(l.FaceRow, 0, FaceEntry(c, m));
+                    c.DrawRes(l.FaceRow, 0, FaceEntry(c, m.Sex, m.Face));
                     c.TextCentred(2, 0, l.NameWidth, m.Name, l.CardFont);
                 }
                 c.CardSprites[CreationScreen.SpriteMember + member] = c.Grab(0, 0, c.CardRows, c.CardCols);
@@ -703,10 +693,10 @@ namespace DreamForge.Simulation
                         if (l.TitleMusic >= 0) g.Events.Post(GameEventKind.Music, l.TitleMusic);     // snd_music_play_fade
                         TitleScreen.ShowPalette(g, l.Palette);                                     // pal_fade_in
                     }
-                    if (j == TitleLogoSoundAt) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + l.TitleSoundLogo);
+                    if (j == l.TitleLogoSoundAt) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + l.TitleSoundLogo);
                     BounceStep(ref signPos, ref signVel);
                 }
-                for (int j = 0; j < TitleBandFrames; j++)
+                for (int j = 0; j < l.TitleBandFrames; j++)
                 {
                     Ticks.FrameMark(g);
                     c.DrawImage(l.LogoRow, l.LogoCol, backdrop);
@@ -719,7 +709,7 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(l.TitleTicks);
                     if (c.PollEscape()) yield break;
                     BounceStep(ref signPos, ref signVel);
-                    if (pass == 0 && j == TitleBandSoundAt) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + l.TitleSoundBand);
+                    if (pass == 0 && j == l.TitleBandSoundAt) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + l.TitleSoundBand);
                 }
                 area = l.BackdropSecond;
                 backdrop = c.Grab(area.Row, area.Col, area.Rows, area.Cols);
@@ -909,60 +899,55 @@ namespace DreamForge.Simulation
         /// Draws <paramref name="p"/> scaled by <paramref name="numX"/> / <paramref name="denX"/> across its columns and
         /// <paramref name="numY"/> / <paramref name="denY"/> down its rows with its top left corner at
         /// (<paramref name="row"/>, <paramref name="col"/>) (gfx_draw_sprite_scaled): <paramref name="mapped"/> draws every
-        /// pixel through <see cref="ScaleColourMap"/>, else the key colour is left out. A source column or row is drawn as
-        /// often as its accumulator, started at half the denominator and growing by the numerator, passes the denominator.
-        /// The pixels are read as the original's blit reads the sprite in memory (DF-E97).
+        /// pixel through <see cref="ScaleColourMap"/>, else the key colour is left out; a grabbed picture has no key colour,
+        /// only the pixels nothing was drawn on stay see-through. A source column or row is drawn as often as its
+        /// accumulator, started at half the denominator and growing by the numerator, passes the denominator. The pixels
+        /// are the picture's own, column by column (DF-E97).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/gfx/scale.c", "gfx_draw_sprite_scaled")]
         [PortedFrom("revenloft-re", "src/engine/gfx/scaleblt.c", "gfx_blit_scaled_xy_keyed")]
         [PortedFrom("revenloft-re", "src/engine/gfx/scaleblt.c", "gfx_blit_scaled_xy_mapped")]
-        [OriginalBugKept("DF-E97", "found in the fork's reading of revenloft-re (src/engine/gfx/scaleblt.c blit_xy, src/res/sprite.c): kept as the original until the owner decides. The blit reads the key colour at byte 8 and the pixels from byte 9 of every sprite and steps back the sprite's size less one after four columns; a picture with a key colour stores size = pixels + 1, so every fourth column is read again from the first four (a squeezed card shows its first four columns over its whole width), and a grabbed picture without one is read one byte late with its first pixel as the key",
-                         "src/engine/gfx/scaleblt.c:79-110")]
+        [OriginalBug("DF-E97", "found in the fork's reading of revenloft-re (src/engine/gfx/scaleblt.c blit_xy, src/res/sprite.c), not in its list: the blit reads the key colour at byte 8 and the pixels from byte 9 of every sprite " +
+                               "and steps back the sprite's size less one after four columns; a picture with a key colour stores size = pixels + 1, so a squeezed card with a key colour shows only its first four columns " +
+                               "over its whole width, and a grabbed picture without one is read one byte late with its first pixel as the key",
+                     "the picture's own pixels are squeezed (owner's decision of 19.12.2026)", "src/engine/gfx/scaleblt.c:79-110")]
+        [OriginalBug("B1100", "the column loop read the source byte of the next column once more than the sprite has, one byte behind it",
+                     "the picture's own pixels are read (DF-E97 fixed), nothing behind it", "src/engine/gfx/scaleblt.c:79-110")]
         public void DrawSpriteScaled(bool mapped, int numX, int denX, int numY, int denY, Picture p, int row, int col)
         {
             if (p.IsEmpty || denX <= 0 || denY <= 0) return;
-            var spr = SpriteInMemory(p, out bool grabbed);
-            ushort size = (ushort)(spr[0] | spr[1] << 8);
-            int w2 = spr[6] << 1, n = (ushort)(w2 << 2), rows = spr[4] | spr[5] << 8;
-            int back = (ushort)(size - 1), colStep = (ushort)(size >> 2);
-            byte key = spr[8];
-            int s = 9, smask = 0x11;
+            bool grabbed = p.Res == null, keyed = p.Transparent != SpriteSheet.NoTransparency;
+            int cols = (p.Width + 7) & ~7, rows = p.Height;             // the sprite's columns (its height × 8) and rows
             int acc = denX >> 1;
             var columns = new List<short[]>();
             int outRows = 0;
-            for (int c = 0; c < n; c++)
+            for (int c = 0; c < cols; c++)
             {
-                int s0 = s;
                 acc += numX;
                 while (acc >= denX)
                 {
                     acc -= denX;
-                    int acc2 = denY >> 1, sp = s;
+                    int acc2 = denY >> 1;
                     var column = new List<short>();
                     for (int r = 0; r < rows; r++)
                     {
                         acc2 += numY;
                         if (acc2 >= denY)
                         {
-                            int raw = sp < spr.Length ? spr[sp] : 0;     // B1100: the last read can lie behind the sprite
-                            short px = mapped ? ScaleColourMap[raw] : (short)raw;
-                            bool clear = !mapped && raw == key || grabbed && p.Transparent != SpriteSheet.NoTransparency && raw == p.Transparent;
+                            bool inside = c < p.Width;
+                            byte raw = inside ? p.Pixels[p.Start + r * p.Width + c] : (byte)0;
+                            short px = mapped ? ScaleColourMap[raw] : raw;
+                            bool clear = !inside || keyed && raw == p.Transparent && (grabbed || !mapped);
                             do
                             {
                                 column.Add(clear ? IndexedCanvas.Clear : px);
                                 acc2 -= denY;
                             } while (acc2 >= denY);
                         }
-                        sp += w2;
                     }
                     outRows = Math.Max(outRows, column.Count);
                     columns.Add(column.ToArray());
                 }
-                s = s0 + colStep;
-                smask = smask << 1 | smask >> 7 & 1;
-                bool carry = (smask & 0x100) != 0;
-                smask &= 0xff;
-                if (carry) s -= back;
             }
             if (columns.Count == 0 || outRows == 0) return;
             var block = new short[outRows * columns.Count];
@@ -970,33 +955,6 @@ namespace DreamForge.Simulation
             for (int c = 0; c < columns.Count; c++)
                 for (int r = 0; r < columns[c].Length; r++) block[r * columns.Count + c] = columns[c][r];
             Draw.Draw(ScreenLayers.BlockPicture(block, columns.Count, outRows), col, row);
-        }
-
-        // The picture as the original holds it in memory: the header (+0 the size of a sprite, +4 its rows, +6 its columns
-        // / 8, +7 bit 7 a key colour), the key colour when it has one, then the pixels plane by plane (column % 4), row by
-        // row, column / 4 within. A picture of the game's files has the key colour its file names; a grabbed picture
-        // (gfx_grab_sprite with 0xff) has none.
-        static byte[] SpriteInMemory(Picture p, out bool grabbed)
-        {
-            grabbed = p.Res == null;
-            bool keyed = !grabbed && p.Transparent != SpriteSheet.NoTransparency;
-            int cols = (p.Width + 7) & ~7, rows = p.Height, pixels = rows * cols, data = keyed ? 9 : 8;
-            var b = new byte[data + pixels];
-            int size = pixels + (keyed ? 1 : 0);
-            b[0] = (byte)size; b[1] = (byte)(size >> 8);
-            b[2] = 1;
-            b[4] = (byte)rows; b[5] = (byte)(rows >> 8);
-            b[6] = (byte)(cols / 8);
-            b[7] = (byte)(keyed ? 0x80 : 0);
-            if (keyed) b[8] = (byte)p.Transparent;
-            int plane = pixels / 4, perRow = cols / 4;
-            for (int r = 0; r < rows; r++)
-                for (int c = 0; c < cols; c++)
-                {
-                    byte v = c < p.Width ? p.Pixels[p.Start + r * p.Width + c] : (byte)p.Transparent;
-                    b[data + (c & 3) * plane + r * perRow + (c >> 2)] = v;
-                }
-            return b;
         }
     }
 }

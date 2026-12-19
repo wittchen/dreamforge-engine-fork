@@ -55,11 +55,12 @@ namespace DreamForge.Games
         /// The title until a game was loaded or a new party made: the intro and the title menu (TitleScreen.IntroAndTitle);
         /// <paramref name="choice"/> gets TitleScreen.Load after a load, TitleScreen.Create with the new party in
         /// <paramref name="party"/>. Create runs the character creation (<see cref="CreateCharacters"/>), and leaving it
-        /// without a party comes back to the title; quit ends the program (game_exit(0)).
+        /// without a party fades out and comes back to the title; quit ends the program (game_exit(0)).
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/sdl/main.c", "main")]
         [NotOriginal(NotOriginalKind.Addition, "the starter's loop in one program: the creation's screens run in the same game, a party made goes back to game_init, and the creation left without one " +
                                                "shows the title again; the original's starter ran the creation's program after exit code 10 and started this one again, with or without the file CHARS")]
+        [NotOriginal(NotOriginalKind.Addition, "the creation left without a party fades out before the title, as its entry did; the original's title came after the intro's fades of a program started anew")]
         public static IEnumerable<Request> Run(GameState g, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load, Out<int> choice, Out<Character[]> party)
         {
             for (;;)
@@ -76,6 +77,8 @@ namespace DreamForge.Games
                         party.Value = null;
                         yield return Request.Call(CreateCharacters(g, party));
                         if (party.Value != null) yield break;
+                        g.PaletteFadesOut++;                                            // the creation's screen fades out (as TitleScreen's fade out);
+                        yield return Request.Frame(TitleScreen.FadeTicks);              // the title's palette then fades in (TitleScreen.ShowPalette)
                         break;
                 }
             }

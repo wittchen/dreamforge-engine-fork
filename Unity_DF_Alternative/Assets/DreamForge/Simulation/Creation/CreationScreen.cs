@@ -24,41 +24,48 @@ namespace DreamForge.Simulation
     public sealed class CreationLayout
     {
         /// <summary>The RES file the creation's pictures are in, and the one of the portraits (RES1, from the portrait base).</summary>
-        public int Group = 7, FaceGroup = 1;
+        public int Group, FaceGroup;
         /// <summary>The COLORS entry the creation and its title are shown in (pal_load_colours(…, 8, …)).</summary>
         public int Palette;
         /// <summary>The fonts of the cards' texts and of the message bar.</summary>
-        public int CardFont, MessageFont = 1;
+        public int CardFont, MessageFont;
 
         /// <summary>
         /// Ticks a picture of the cards' animations stands (dealing, turning, fading, sliding): the original showed them as
         /// fast as it drew them; the fork stands each one frame of the main loop, unless the start option sets another pace.
+        /// Without a game's value 1, so an animation never stands no time at all.
         /// </summary>
-        public int FrameTicks = 2;
+        public int FrameTicks = 1;
 
         // ---- the screens' pictures (entries of Group) ----
         /// <summary>The two halves of the screens' background: the upper only on the member screen, the lower at row <see cref="BackgroundLowerRow"/>.</summary>
         public int BackgroundUpper = -1, BackgroundLower = -1, BackgroundLowerRow;
-        /// <summary>The message bar and its place; its text goes centred over <see cref="MessageSpan"/> columns from <see cref="MessageCol"/>.</summary>
-        public int MessageBar = -1, MessageRow, MessageCol, MessageSpan;
+        /// <summary>The message bar and its place; its text goes centred over <see cref="MessageSpan"/> columns from <see cref="MessageCol"/>; the rows copied to the page shown when it changes (gfx_rect_copy(…, 0x14, 0x140)).</summary>
+        public int MessageBar = -1, MessageRow, MessageCol, MessageSpan, MessageRows;
         /// <summary>An empty card (CARD_BLANK, also what the flyer drops), the first of the nine empty card places (RES_CARD_BACK + k).</summary>
         public int CardBlank = -1, CardBack = -1;
         /// <summary>The caption card (mode 0 to 2, 4) and the narrow card (mode 3) of chargen_draw_card_label.</summary>
         public int LabelCard = -1, NarrowCard = -1;
         /// <summary>The first class, sex and alignment card (+ class, sex, alignment); the races' cards are entries 0 to 5.</summary>
         public int ClassIcon = -1, SexIcon = -1, AlignIcon = -1;
-        /// <summary>The frame of a portrait, the stat panel and the name field; a portrait's face lies <see cref="FaceRow"/> rows into it (x + 0x15 in the original).</summary>
-        public int Frame = -1, FaceRow;
+        /// <summary>The frame of a portrait, the stat panel and the name field; a portrait's face lies <see cref="FaceRow"/> rows into it (x + 0x15 in the original) and <see cref="FaceCopyRows"/> of it are copied to the page shown when it is lit or greyed.</summary>
+        public int Frame = -1, FaceRow, FaceCopyRows;
         /// <summary>The review screen's reroll and edit cards, the editor's plus and minus cards, the keep and delete cards.</summary>
         public int Reroll = -1, Edit = -1, Plus = -1, Minus = -1, Keep = -1, Delete = -1;
-        /// <summary>The flyer that deals the cards: its twelve frames and whether each is drawn mirrored (g_flyer_frames, g_flyer_flip).</summary>
+        /// <summary>The flyer that deals the cards: its frames and whether each is drawn mirrored (g_flyer_frames, g_flyer_flip).</summary>
         public int[] FlyerFrames = Array.Empty<int>();
         public bool[] FlyerFlip = Array.Empty<bool>();
+        /// <summary>The flyer's start, a row above the screen and a column (fly_x, fly_y), and its steps to a card's middle (one frame each).</summary>
+        public int FlyerStartRow, FlyerStartCol, FlyerSteps;
 
         // ---- the character sheet (the column of panels at the foot of the screen) ----
         /// <summary>The sheet's row (SHEET_X) and each panel's column: sex, race, class, alignment, portrait, stats (SHEET_ROW_*).</summary>
         public int SheetRow;
         public int SheetSexCol, SheetRaceCol, SheetClassCol, SheetAlignmentCol, SheetPortraitCol, SheetStatsCol;
+        /// <summary>Rows and columns a class icon of the sheet lies above and left of the one of the class slot before.</summary>
+        public int SheetClassRowStep, SheetClassColStep;
+        /// <summary>The part of the screen the cards' turn copies to the page shown with its first two pictures: from its row, so many rows (cursor_copy_rect(…, 0xec, 0, 0xa4, 0x140)).</summary>
+        public int SheetCopyRow, SheetCopyRows;
         /// <summary>The stat panel and the name field on the review and name screens (card 7's place) and the edit card's.</summary>
         public int PanelRow, PanelCol, EditCardCol;
         /// <summary>Where the name is typed: its row, the most characters, the field's width in pixels, the blink's ticks and colours.</summary>
@@ -95,8 +102,10 @@ namespace DreamForge.Simulation
         public int LogoRow, LogoCol, BandFirst = -1, BandSecond = -1, BandFirstCol, BandSecondCol;
         /// <summary>The title's grabs: the title sprite (row, col, rows, cols), the backdrop of the first and of the second pass.</summary>
         public (int Row, int Col, int Rows, int Cols) TitleGrab, BackdropFirst, BackdropSecond;
-        /// <summary>Ticks per picture of the title animation (clock_wait_ticks(2, 0)), the first and last entry it loads.</summary>
-        public int TitleTicks = 2, TitleFirst = -1, TitleLast = -1;
+        /// <summary>Ticks per picture of the title animation (clock_wait_ticks(2, 0)); without a game's value 1, so it never stands no time at all.</summary>
+        public int TitleTicks = 1;
+        /// <summary>The band's pictures per pass, the band picture after which the first pass's band sound plays, and the logo picture after which each pass's logo sound plays.</summary>
+        public int TitleBandFrames, TitleBandSoundAt, TitleLogoSoundAt;
         /// <summary>The title's music; its two sounds past the sound base (GameState.WorldSoundBase: CODE.1's INIT entry 0xb).</summary>
         public int TitleMusic = -1, TitleSoundLogo = -1, TitleSoundBand = -1;
     }
@@ -277,6 +286,7 @@ namespace DreamForge.Simulation
         /// drawn on stay see-through.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/gfx/grab.c", "gfx_grab_sprite")]
+        [NotOriginal(NotOriginalKind.Addition, "pixels nothing was drawn on stay see-through; the original copied the page's bytes")]
         public Picture Grab(int row, int col, int rows, int cols)
         {
             var block = new short[rows * cols];
@@ -340,19 +350,22 @@ namespace DreamForge.Simulation
         // ---- Escape ----
 
         /// <summary>
-        /// The quit check at a wait of the creation (sys_poll_quit with the creation's Esc hook): a pending Escape is taken
-        /// and leaves the creation (<see cref="Left"/>). Call it where the original polls the mouse, waits or reads a key;
-        /// the original's keyboard sets the Esc bit at the press, which the next such poll finds.
+        /// The quit check at a wait of the creation (sys_poll_quit with the creation's Esc hook): Escape pressed since the
+        /// last check (<see cref="InputState.EscapePressed"/>, set at the press as CODE.1's keyboard sets its Esc bit, so a
+        /// tap during an animation counts too) is taken and leaves the creation (<see cref="Left"/>); the key, when it is
+        /// still the current one, is taken with it, so it does not reach the title. Call it where the original polls the
+        /// mouse, waits or reads a key.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/core/sys.c", "sys_poll_quit")]
         [PortedFrom("revenloft-re", "src/game/chargen/esc_hook.c", "chargen_register_esc")]
-        [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program, whose keyboard handler is CODE.2's: Escape arrives as the current key, taken here at the creation's polls, where CODE.1's handler set its Esc bit")]
+        [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program, whose keyboard handler is CODE.2's: CODE.1's Esc bit is a flag of its own beside it (InputState.EscapePressed), read and cleared here, and the key still current is taken with it")]
         public bool PollEscape()
         {
             if (Left) return true;
-            if (Keyboard.Peek(G) == EscapeKey)
+            if (G.Input.EscapePressed)
             {
-                Keyboard.Take(G);
+                G.Input.EscapePressed = false;
+                if (Keyboard.Peek(G) == EscapeKey) Keyboard.Take(G);
                 Left = true;
             }
             return Left;

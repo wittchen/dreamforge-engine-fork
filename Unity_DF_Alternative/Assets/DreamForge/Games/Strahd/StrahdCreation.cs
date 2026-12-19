@@ -260,7 +260,7 @@ namespace DreamForge.Games
         /// The creation program's screens: its pictures in RES7, its strings in T, the sheet's and the panels' places, the
         /// portraits, the colour tables' ranges, the title animation, palette 8 and the title's music and sounds.
         /// </summary>
-        [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_deal_cards, chargen_draw_sheet_panel, chargen_step_review, chargen_edit_name, chargen_title_animation")]
+        [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_deal_cards, chargen_flip_cards, chargen_draw_sheet_panel, chargen_step_portrait, chargen_step_review, chargen_edit_name, chargen_title_animation")]
         [PortedFrom("revenloft-re", "src/game/chargen/state.c", "g_chargen")]
         [PortedFrom("revenloft-re", "src/app/code1/main_data.c", "g_msg_click_accept")]
         public static readonly CreationLayout Layout = new CreationLayout
@@ -268,13 +268,15 @@ namespace DreamForge.Games
             Group = 7, FaceGroup = 1, Palette = 8, CardFont = 0, MessageFont = 1,
             FrameTicks = StrahdMainLoop.FrameTicks,
             BackgroundUpper = 0x18, BackgroundLower = 0x19, BackgroundLowerRow = 0xc8,
-            MessageBar = 0x2a, MessageRow = 5, MessageCol = 0, MessageSpan = 0x140,
+            MessageBar = 0x2a, MessageRow = 5, MessageCol = 0, MessageSpan = 0x140, MessageRows = 0x14,
             CardBlank = 0x15, CardBack = 0x1e, LabelCard = 0x1a, NarrowCard = 0x17,
-            ClassIcon = 6, SexIcon = 0xc, AlignIcon = 0xe, Frame = 0x14, FaceRow = 0x15,
+            ClassIcon = 6, SexIcon = 0xc, AlignIcon = 0xe, Frame = 0x14, FaceRow = 0x15, FaceCopyRows = 0x50,
             Reroll = 0x16, Edit = 0x2e, Plus = 0x2c, Minus = 0x2d, Keep = 0x2f, Delete = 0x30,
             FlyerFrames = new[] { 0x15, 0x27, 0x28, 0x29, 0x28, 0x27, 0x15, 0x27, 0x28, 0x29, 0x28, 0x27 },
             FlyerFlip = new[] { false, false, false, false, true, true, false, false, false, false, true, true },
+            FlyerStartRow = -0x38, FlyerStartCol = 0xa0, FlyerSteps = 12,                       // chargen_deal_cards: fly_x, fly_y, j < 12
             SheetRow = 0x114, SheetSexCol = 3, SheetRaceCol = 0x38, SheetClassCol = 0x6d, SheetAlignmentCol = 0xa2, SheetPortraitCol = 0xd7, SheetStatsCol = 0x10c,
+            SheetClassRowStep = 0x14, SheetClassColStep = 1, SheetCopyRow = 0xec, SheetCopyRows = 0xa4,   // chargen_draw_sheet_panel (SHEET_X - k * 0x14, SHEET_ROW_CLASS - k), chargen_flip_cards
             PanelRow = 0x5b, PanelCol = 0x88, EditCardCol = 0xbd,
             NameRow = 0x93, NameMax = 15, NameWidth = 0x30, NameBlinkTicks = 9, NameCursorOn = 0, NameCursorOff = 0x5f,
             Highlight = 0x5a, HighlightFrom = 8,
@@ -292,7 +294,7 @@ namespace DreamForge.Games
             LogoFrames = new[] { 0x36, 0x37, 0x38, 0x34, 0x35, 0x36, 0x37, 0x38, 0x39, 0x3a }, LogoRow = 0x96, LogoCol = 0x8c,
             BandFirst = 0x32, BandSecond = 0x33, BandFirstCol = 0x95, BandSecondCol = 0xb2,
             TitleGrab = (0xe5, 0, 0xaa, 0x50), BackdropFirst = (0x96, 0x8c, 0xe2, 0x68), BackdropSecond = (0x96, 0x8c, 0xd8, 0x68),
-            TitleTicks = 2, TitleFirst = 0x31, TitleLast = 0x3d,
+            TitleTicks = 2, TitleBandFrames = 0x19, TitleBandSoundAt = 0xf, TitleLogoSoundAt = 1,   // chargen_title_animation
             TitleMusic = 0x18, TitleSoundLogo = 0xd, TitleSoundBand = 0xc,
         };
 
