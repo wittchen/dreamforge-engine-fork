@@ -21,6 +21,7 @@ namespace DreamForge.Games
             Area2(t);
             Area3(t);
             Area4(t);
+            TitleStage(t);
             return t;
         }
 
@@ -371,5 +372,15 @@ namespace DreamForge.Games
         }
 
         // ==== Stage "spells and rest", area 4: spell book screens, menu, presentation (end) ====
+
+        // ==== Stage "title, menus and character creation", areas 1 and 2: the game menu's quit and options (begin) ====
+
+        /// <summary>The game menu's quit question (menu_data.c g_quit_prompt).</summary>
+        static void TitleStage(SpellTables t)
+        {
+            t.Menu.QuitPrompt = "do you wish to quit?";
+        }
+
+        // ==== Stage "title, menus and character creation", areas 1 and 2: the game menu's quit and options (end) ====
     }
 }

@@ -68,6 +68,17 @@ namespace DreamForge.Tests.World
             Assert.That(g.TimedScriptPhase, Is.EqualTo(0), "the timed scripts have not run yet (the game clock started at 0)");
         }
 
+        /// <summary>The data probe of the stage's lead (19.12.2026): the start save a new game takes is the game copy's own, byte for byte the quick start of SAVE01.</summary>
+        [Test]
+        public void TheStartSaveIsByteForByteTheQuickStart()
+        {
+            GameData.Require(Strahd.Key, "INIT");
+            string start = TitleScreen.FindStartSave(Strahd.Key, null, StrahdTitle.Layout);
+            Assert.That(start, Is.Not.Null, "a start save");
+            Assert.That(System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(start)), Is.Not.EqualTo("SAVE01").IgnoreCase, "the game copy's own, not the save folder");
+            Assert.That(System.IO.File.ReadAllBytes(start).SequenceEqual(System.IO.File.ReadAllBytes(GameData.RequireSave(Strahd.Key))), Is.True, "equal to SAVE01's");
+        }
+
         /// <summary>Smoke test: the title (its pictures drawn), continue asks for the list of saves; the save loaded there starts the game, which runs.</summary>
         [Test]
         public void TitleContinueTheGameRuns()

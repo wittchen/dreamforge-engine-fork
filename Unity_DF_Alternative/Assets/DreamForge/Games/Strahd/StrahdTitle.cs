@@ -14,7 +14,7 @@ namespace DreamForge.Games
     {
         /// <summary>
         /// The intro's and the title's pictures past the HUD base, places (column, row), palettes, times, films and music
-        /// (frontend.c, frontend_data.c), the quit question (menu_data.c g_quit_prompt) and game_init's time of day, 14:00.
+        /// (frontend.c, frontend_data.c), the save a new game starts from and game_init's time of day, 14:00.
         /// </summary>
         public static readonly TitleLayout Layout = new TitleLayout
         {
@@ -35,7 +35,7 @@ namespace DreamForge.Games
                 new TitleMenuItem(0x27, 0x12e, 0x13d), new TitleMenuItem(0x40, 0x13f, 0x18f),
             },
             Version = "Ver 1.2a", VersionFont = 1,
-            QuitPrompt = "do you wish to quit?",
+            StartSaveFile = "SAVE.DAT", StartSaveFolder = "SAVE01",                       // the game copy's root save; the quick start's folder
             StartTimeOfDay = 0xe0000,
         };
 

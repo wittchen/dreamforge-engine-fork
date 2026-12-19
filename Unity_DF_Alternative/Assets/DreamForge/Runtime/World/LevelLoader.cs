@@ -552,6 +552,14 @@ namespace DreamForge.World
                 // The game's title, with its quick start save for a new game, unless the start is a developer's: a level and
                 // cell given (-level, -cell, or this component's start without the save) or a save chosen in the editor
                 bool title = atSave && !party.SaveChosen && Profile.World.Main != null;
+                if (title && Profile.World.Title != null)
+                {
+                    // a new game's save: the game copy's own, else its quick start's folder by name (TitleScreen.FindStartSave)
+                    string start = TitleScreen.FindStartSave(game, localFolderOverride, Profile.World.Title);
+                    try { if (start != null) save = SaveGame.Open(start, Profile.Saves); }
+                    catch (Exception ex) { Debug.LogWarning($"[SIM] the start save is not readable ({ex.GetType().Name}); a new game takes the first save folder's"); }
+                    if (start == null) Debug.LogWarning("[SIM] the game copy has no start save of its own; a new game takes the first save folder's");
+                }
                 // ==== Stage "title, menus and character creation", area 1: the title (end) ====
                 if (!StartSimulation(save, atSave, title)) Fail("The game could not start on the simulation; see the console.");
                 return;

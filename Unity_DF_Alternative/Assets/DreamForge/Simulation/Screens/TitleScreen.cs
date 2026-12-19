@@ -18,8 +18,7 @@ namespace DreamForge.Simulation
 
     /// <summary>
     /// The intro's and the title's pictures, places, palettes, times, films and music (frontend.c, frontend_data.c), the
-    /// game menu's quit question (menu_data.c) and the time of day a new game starts at (game_init); the game brings them
-    /// (WorldRules.Title).
+    /// save a new game starts from and the time of day it starts at (game_init); the game brings them (WorldRules.Title).
     /// </summary>
     public sealed class TitleLayout
     {
@@ -42,8 +41,11 @@ namespace DreamForge.Simulation
         /// <summary>The version text in the title's top left corner and its font.</summary>
         public string Version = "";
         public int VersionFont;
-        /// <summary>The game menu's quit question (g_quit_prompt).</summary>
-        public string QuitPrompt = "";
+        /// <summary>
+        /// The save a new game starts from: the file of that name in the game's folders (the game copy's own, which the
+        /// player cannot save over), else the save file in the save folder of that name.
+        /// </summary>
+        public string StartSaveFile = "", StartSaveFolder = "";
         /// <summary>The time of day (16.16 hours) game_init sets.</summary>
         public int StartTimeOfDay;
     }
@@ -270,6 +272,23 @@ namespace DreamForge.Simulation
                 }
                 yield return Request.Frame(1);
             }
+        }
+
+        /// <summary>
+        /// The path of the save a new game starts from (<see cref="TitleLayout.StartSaveFile"/> in the game's folders, else
+        /// <see cref="TitleLayout.StartSaveFolder"/>'s save file beside the game's INIT); null when neither is there.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "a new game starts from the game copy's own save, never from a save folder the player may have saved over (the stage's lead, 19.12.2026); the original builds it from the program's values")]
+        public static string FindStartSave(string game, string overrideFolder, TitleLayout l)
+        {
+            string path = l.StartSaveFile.Length > 0 ? DataPaths.Resolve(game, l.StartSaveFile, overrideFolder, out _) : null;
+            if (path != null || l.StartSaveFolder.Length == 0) return path;
+            string init = DataPaths.Resolve(game, "INIT", overrideFolder, out _);
+            if (init == null) return null;
+            foreach (var dir in System.IO.Directory.GetDirectories(System.IO.Path.GetDirectoryName(init)))
+                if (string.Equals(System.IO.Path.GetFileName(dir), l.StartSaveFolder, StringComparison.OrdinalIgnoreCase))
+                    return DataPaths.FindFile(new[] { dir }, l.StartSaveFile.Length > 0 ? l.StartSaveFile : "SAVE.DAT");
+            return null;
         }
 
         /// <summary>The entry a pointer in screen row <paramref name="row"/> picks: the first whose last row is not above it; -1 below the last.</summary>

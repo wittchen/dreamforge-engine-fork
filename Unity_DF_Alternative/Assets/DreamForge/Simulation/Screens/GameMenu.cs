@@ -18,6 +18,10 @@ namespace DreamForge.Simulation
         public int EntryCols = 1, StripRows, TextRow, Font;
         /// <summary>The entries' words, in the order of the entries (g_menu_entries).</summary>
         public string[] Entries = Array.Empty<string>();
+        // ==== Stage "title, menus and character creation", areas 1 and 2 (begin) ====
+        /// <summary>The quit entry's question (g_quit_prompt).</summary>
+        public string QuitPrompt = "";
+        // ==== Stage "title, menus and character creation", areas 1 and 2 (end) ====
     }
 
     public static class GameMenu
@@ -172,11 +176,11 @@ namespace DreamForge.Simulation
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 
-        // The quit entry: the game's quit question (TitleLayout.QuitPrompt); yes ends the program (game_exit(-1)), no draws the view again.
+        // The quit entry: the game's quit question (GameMenuLayout.QuitPrompt); yes ends the program (game_exit(-1)), no draws the view again.
         static IEnumerable<Request> QuitEntry(GameState g, GameMenuLayout l)
         {
             var answer = new Out<int>();
-            yield return Request.Call(ConfirmDialog.Ask(g, g.TitleLayout?.QuitPrompt ?? "", answer));
+            yield return Request.Call(ConfirmDialog.Ask(g, l.QuitPrompt, answer));
             if (answer.Value != 0)
             {
                 yield return Request.Call(GameExit.Run(g, -1));

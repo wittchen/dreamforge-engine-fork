@@ -951,6 +951,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.ThrownItems.Step` | Placeholder | the thrower's portrait marked for redrawing (portrait_dirty) is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
 | `DreamForge.Simulation.ThrownItems.Wall` | Addition | a cell off the map counts as a wall (the original read past its map) |
 | `DreamForge.Simulation.TitleScreen.AnimateLogo` | Addition | each step stands one frame of the game's main loop (GameState.FrameTicks); the original flipped its pages as fast as it drew |
+| `DreamForge.Simulation.TitleScreen.FindStartSave` | Addition | a new game starts from the game copy's own save, never from a save folder the player may have saved over (the stage's lead, 19.12.2026); the original builds it from the program's values |
 | `DreamForge.Simulation.TitleScreen.IntroAndTitle` | Placeholder | the sound and music options are not kept and forced on for the intro: the options come with their screen, the sound with its stage |
 | `DreamForge.Simulation.TitleScreen.IntroAndTitle` | Addition | the palette set at the end (gfx_set_palette) shows as a fade in when the screen is dark, since the presentation lifts its cover only with one |
 | `DreamForge.Simulation.TitleScreen.Menu` | Addition | create and quit return the choice to the caller, who starts the creation or ends the program (game_exit(10), game_exit(0)); the original left the program here |

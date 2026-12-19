@@ -264,6 +264,29 @@ namespace DreamForge.Tests.Screens
             Assert.That(placardLit, Is.True, "the last fade before the placard is a fade in");
         }
 
+        /// <summary>
+        /// A new game's save: the game folder's own SAVE.DAT when there is one; else the save folder SAVE01 by its name,
+        /// not the first save folder (here SAVE00 comes first).
+        /// </summary>
+        [Test]
+        public void TheStartSaveIsTheGamesOwnElseSave01ByName()
+        {
+            string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "df-startsave-" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "SAVE00"));
+                System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "save01"));
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "INIT"), new byte[1]);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "SAVE00", "SAVE.DAT"), new byte[1]);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "save01", "save.dat"), new byte[1]);
+                string fallback = TitleScreen.FindStartSave("strahd", dir, L);
+                Assert.That(System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(fallback)), Is.EqualTo("save01"), "without the game's own: SAVE01 by name");
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "SAVE.DAT"), new byte[1]);
+                Assert.That(System.IO.Path.GetDirectoryName(TitleScreen.FindStartSave("strahd", dir, L)), Is.EqualTo(dir), "the game's own SAVE.DAT first");
+            }
+            finally { System.IO.Directory.Delete(dir, true); }
+        }
+
         // The game menu with the pointer on its quit entry; the test world with the game's tables.
         static GameState MenuWorld()
         {
