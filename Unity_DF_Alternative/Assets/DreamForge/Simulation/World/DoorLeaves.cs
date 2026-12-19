@@ -187,10 +187,19 @@ namespace DreamForge.Simulation
         /// <summary>Doors moving now (g_doors_moving).</summary>
         public int Moving { get; private set; }
 
+        [NotOriginal(NotOriginalKind.Inferred, "a level read from LEVELS.DAT counts its moving doors from their step bytes (all 0 in the data); the original starts with the count of the level before")]
         public LevelDoors(CellObjects objects)
         {
             doors = new List<CellRecord>(objects.AllDoors());
             foreach (var d in doors) if (d.Arg7 != 0) Moving++;
+        }
+
+        /// <summary>The doors of a level read from its work file, with the count of moving doors as stored there (g_doors_moving).</summary>
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read (the work file's branch)")]
+        public LevelDoors(CellObjects objects, int moving)
+        {
+            doors = new List<CellRecord>(objects.AllDoors());
+            Moving = moving;
         }
 
         public IReadOnlyList<CellRecord> Doors => doors;

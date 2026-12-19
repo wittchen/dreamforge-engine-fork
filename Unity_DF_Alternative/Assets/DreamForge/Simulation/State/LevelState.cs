@@ -31,6 +31,41 @@ namespace DreamForge.Simulation
             StateBits = System.BitConverter.ToUInt16(b, o + 0x14),
         };
 
+        /// <summary>The record as stored at <paramref name="o"/> of <paramref name="b"/>, <see cref="Size"/> bytes (the state word whole, its bit fields from bit 0 up).</summary>
+        [PortedFrom("revenloft-re", "src/res/record_fmt.c", "fmt_object_encode")]
+        public void Write(byte[] b, int o)
+        {
+            Put(b, o, Row, 4);
+            Put(b, o + 4, Col, 4);
+            Put(b, o + 8, Direction, 4);
+            Put(b, o + 0xC, Cell, 2);
+            Put(b, o + 0xE, Type, 2);
+            Put(b, o + 0x10, Timer, 2);
+            Put(b, o + 0x12, Count, 2);
+            Put(b, o + 0x14, StateBits, 2);
+        }
+
+        /// <summary>The records of <paramref name="list"/> one after the other, as a table is written.</summary>
+        public static byte[] ToBytes(IReadOnlyList<PlacedObject> list)
+        {
+            var b = new byte[list.Count * Size];
+            for (int i = 0; i < list.Count; i++) list[i].Write(b, i * Size);
+            return b;
+        }
+
+        /// <summary>The records of a stored table, <see cref="Size"/> bytes each.</summary>
+        public static List<PlacedObject> ListOf(byte[] b)
+        {
+            var list = new List<PlacedObject>(b.Length / Size);
+            for (int o = 0; o + Size <= b.Length; o += Size) list.Add(Parse(b, o));
+            return list;
+        }
+
+        static void Put(byte[] b, int at, int v, int bytes)
+        {
+            for (int i = 0; i < bytes; i++) b[at + i] = (byte)(v >> 8 * i);
+        }
+
         /// <summary>A figure's flag word: the int at +8 (struct monster, MONSTER_FLAG_WORD).</summary>
         public int Flags { get => Direction; set => Direction = value; }
 
@@ -143,6 +178,65 @@ namespace DreamForge.Simulation
             Objects = new CellObjects(data);
             Doors = new LevelDoors(Objects);
         }
+
+        // ==== Stage "saves", area 1: the level's work file (begin) ====
+        LevelState(int number, LevelWork work)
+        {
+            Number = number;
+            Data = work.Level;
+            Objects = new CellObjects(work.Level);
+            Doors = new LevelDoors(Objects, work.DoorsMoving);
+        }
+
+        /// <summary>
+        /// A level as kept in its work file (a save's LEVnnn.DAT): its records, the doors moving, and its figures, fixtures and
+        /// floor items taken as stored; each fixture group's fixture found again from the fixtures.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read (the work file's branch)")]
+        [OriginalBug("DF-E62", "found in the fork's reading of the original, not in revenloft-re's list: g_view_group_fixture was set only for a level read from LEVELS.DAT, " +
+                               "so a level read from its work file (after loading or going back) showed the composed fixtures of the last level read afresh",
+                     "the group's fixture is found from the level's own fixtures, as a level read afresh finds it", "src/game/level/load.c:490")]
+        public static LevelState FromWork(int number, LevelWork work)
+        {
+            var here = new LevelState(number, work);
+            here.Monsters.AddRange(PlacedObject.ListOf(work.Monsters));
+            here.Fixtures.AddRange(PlacedObject.ListOf(work.Fixtures));
+            here.FloorItems.AddRange(PlacedObject.ListOf(work.FloorItems));
+            for (int k = 0; k < here.Fixtures.Count; k++)
+            {
+                int group = (here.Fixtures[k].Type - 2) / 3;
+                if (group >= 0 && group < 10) here.GroupFixture[group] = k;
+            }
+            return here;
+        }
+
+        /// <summary>
+        /// The level as its work file keeps it (level_save_work): its records in the per-column lists, the doors moving,
+        /// its figures, fixtures and floor items, and the automap cells <paramref name="automapCells"/> (null: the ones the
+        /// level was read with).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
+        public LevelWork ToWork(byte[] automapCells = null)
+        {
+            var w = new LevelWork
+            {
+                Level = Data,
+                WallObjects = new List<CellRecord>[Data.Width],
+                Doors = new List<CellRecord>[Data.Width],
+                DoorsMoving = Doors.Moving,
+                Monsters = PlacedObject.ToBytes(Monsters),
+                Fixtures = PlacedObject.ToBytes(Fixtures),
+                FloorItems = PlacedObject.ToBytes(FloorItems),
+            };
+            for (int x = 0; x < Data.Width; x++)
+            {
+                w.WallObjects[x] = new List<CellRecord>(Objects.WallObjectsOf(x));
+                w.Doors[x] = new List<CellRecord>(Objects.DoorsOf(x));
+            }
+            w.AutomapCells = automapCells;
+            return w;
+        }
+        // ==== Stage "saves", area 1: the level's work file (end) ====
 
         /// <summary>Whether cell (<paramref name="x"/>, <paramref name="y"/>) is in sight this frame: map bit 0x40, the ray caster's mark.</summary>
         public bool InSight(int x, int y) => x >= 0 && y >= 0 && x < Data.Width && y < Data.Height && Data.At(x, y).InView;

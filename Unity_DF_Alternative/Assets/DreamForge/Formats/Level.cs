@@ -259,6 +259,12 @@ namespace DreamForge.Formats
         public TriggerList[] TriggerLists;
         public byte[] Automap;
         public int NotesLength;
+        /// <summary>The level header as stored (<see cref="LevelLayout.HeaderSize"/> bytes), the bytes no field of <see cref="Header"/> names included.</summary>
+        public byte[] HeaderBytes;
+        /// <summary>The 50 trigger lists as stored (<see cref="TriggerListCount"/> x <see cref="TriggerListSize"/> bytes), the bytes behind each list's count included.</summary>
+        public byte[] TriggerBytes;
+        /// <summary>The automap's notes as stored (<see cref="NotesLength"/> bytes).</summary>
+        public byte[] Notes = Array.Empty<byte>();
         public int BytesLeftOver;
         public List<string> Warnings = new List<string>();
 
@@ -295,7 +301,8 @@ namespace DreamForge.Formats
             var lv = new Level { Index = index, Layout = layout };
 
             r.Seek(PrefixSize);
-            lv.Header = ReadHeader(r.Take(layout.HeaderSize), layout);
+            lv.HeaderBytes = r.Take(layout.HeaderSize);
+            lv.Header = ReadHeader(lv.HeaderBytes, layout);
             int w = lv.Width, h = lv.Height;
             if (w <= 0 || h <= 0)
                 throw new InvalidDataException($"level {index}: size {w}x{h}");
@@ -326,21 +333,7 @@ namespace DreamForge.Formats
             lv.ObjectSpawns = ReadSpawns(r, hd.ObjectCount);
             lv.ItemSpawns = ReadSpawns(r, hd.ItemCount);
 
-            lv.TriggerLists = new TriggerList[TriggerListCount];
-            for (int i = 0; i < TriggerListCount; i++)
-            {
-                var t = r.Take(TriggerListSize);
-                var tl = new TriggerList { Count = t[0] };
-                if (t[0] > 5) lv.Warnings.Add($"trigger list {i} has count {t[0]} (expected 0-5)");
-                tl.Actions = new TriggerAction[Math.Min((int)t[0], 5)];
-                for (int a = 0; a < tl.Actions.Length; a++)
-                {
-                    int o = 1 + 5 * a;
-                    tl.Actions[a] = new TriggerAction
-                        { Operation = t[o], Y = t[o + 1], X = t[o + 2], Argument = t[o + 3], Argument2 = t[o + 4] };
-                }
-                lv.TriggerLists[i] = tl;
-            }
+            lv.ReadTriggerLists(r.Take(TriggerListCount * TriggerListSize));
 
             int w2 = r.S16(), h2 = r.S16();
             if (w2 != w || h2 != h) lv.Warnings.Add($"repeated size {w2}x{h2} differs from {w}x{h}");
@@ -348,7 +341,7 @@ namespace DreamForge.Formats
             lv.Automap = r.Take(w * h);
             long notes = r.U32();
             if (notes > r.Remaining) throw new InvalidDataException($"level {index}: {notes} bytes of notes, {r.Remaining} left");
-            r.Take((int)notes);
+            lv.Notes = r.Take((int)notes);
             lv.NotesLength = (int)notes;
 
             lv.BytesLeftOver = r.Remaining;
@@ -356,7 +349,46 @@ namespace DreamForge.Formats
             return lv;
         }
 
-        static LevelHeader ReadHeader(byte[] b, LevelLayout layout)
+        /// <summary>The 50 trigger lists from their stored bytes (kept in <see cref="TriggerBytes"/>): per list a count byte and up to five actions.</summary>
+        internal void ReadTriggerLists(byte[] raw)
+        {
+            TriggerBytes = raw;
+            TriggerLists = new TriggerList[TriggerListCount];
+            for (int i = 0; i < TriggerListCount; i++)
+            {
+                int at = i * TriggerListSize;
+                var tl = new TriggerList { Count = raw[at] };
+                if (raw[at] > 5) Warnings.Add($"trigger list {i} has count {raw[at]} (expected 0-5)");
+                tl.Actions = new TriggerAction[Math.Min((int)raw[at], 5)];
+                for (int a = 0; a < tl.Actions.Length; a++)
+                {
+                    int o = at + 1 + 5 * a;
+                    tl.Actions[a] = new TriggerAction
+                        { Operation = raw[o], Y = raw[o + 1], X = raw[o + 2], Argument = raw[o + 3], Argument2 = raw[o + 4] };
+                }
+                TriggerLists[i] = tl;
+            }
+        }
+
+        /// <summary>The trigger lists as stored: <see cref="TriggerBytes"/> with each list's count and actions put over it.</summary>
+        internal byte[] WriteTriggerLists()
+        {
+            var raw = (byte[])(TriggerBytes ?? new byte[TriggerListCount * TriggerListSize]).Clone();
+            for (int i = 0; i < TriggerListCount && i < TriggerLists.Length; i++)
+            {
+                int at = i * TriggerListSize;
+                raw[at] = TriggerLists[i].Count;
+                for (int a = 0; a < TriggerLists[i].Actions.Length && a < 5; a++)
+                {
+                    var t = TriggerLists[i].Actions[a];
+                    int o = at + 1 + 5 * a;
+                    raw[o] = t.Operation; raw[o + 1] = t.Y; raw[o + 2] = t.X; raw[o + 3] = t.Argument; raw[o + 4] = t.Argument2;
+                }
+            }
+            return raw;
+        }
+
+        internal static LevelHeader ReadHeader(byte[] b, LevelLayout layout)
         {
             var h = new LevelHeader
             {
@@ -420,7 +452,56 @@ namespace DreamForge.Formats
             h.Music = b[0x29C];
         }
 
-        static CellRecord ReadRecord(byte[] q, LevelLayout layout, int column)
+        /// <summary>
+        /// <see cref="HeaderBytes"/> with the fields of S's header put over them (level_fmt_header_encode): size, ceiling
+        /// and floor texture, wall height, the four texture tables, the three counts (<paramref name="npcs"/>,
+        /// <paramref name="items"/>, <paramref name="objects"/>), sky, the returning types, ceiling and floor colour, fog range
+        /// and music; the bytes no field names (0x000, 0x20a to 0x289, 0x291, 0x29d on) as stored.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/res/level_fmt.c", "level_fmt_header_encode")]
+        internal byte[] WriteTextureTablesHeader(int npcs, int items, int objects)
+        {
+            var b = (byte[])(HeaderBytes ?? new byte[Layout.HeaderSize]).Clone();
+            var h = Header;
+            Put16(b, 0x001, h.Width);
+            Put16(b, 0x003, h.Height);
+            Put16(b, 0x005, h.CeilingTexture);
+            Put16(b, 0x007, h.FloorTexture);
+            b[0x009] = h.WallHeightClass;
+            for (int t = 0; t < 4 && t < h.TextureTables.Length; t++)
+                for (int i = 0; i < 64; i++) Put16(b, 0x00A + 0x80 * t + 2 * i, h.TextureTables[t][i]);
+            Put16(b, Layout.CountsOffset, npcs);
+            Put16(b, Layout.CountsOffset + 2, items);
+            Put16(b, Layout.CountsOffset + 4, objects);
+            b[0x290] = h.Sky;
+            for (int i = 0; i < 3; i++) Put16(b, 0x292 + 2 * i, h.RespawnTypes[i]);
+            b[0x298] = h.CeilingColour;
+            b[0x299] = h.FloorColour;
+            Put16(b, 0x29A, h.FogRange);
+            b[0x29C] = h.Music;
+            return b;
+        }
+
+        /// <summary>A cell record as stored: eight bytes, then S's two extra arguments (10 bytes) or M's overlay, click box, face and row (16).</summary>
+        internal static void WriteRecord(CellRecord c, LevelLayout layout, byte[] q, int o)
+        {
+            q[o] = c.Kind; q[o + 1] = c.Flags; q[o + 2] = (byte)c.Trigger; q[o + 3] = (byte)c.Trigger2;
+            q[o + 4] = c.Y; q[o + 5] = c.X; q[o + 6] = c.Arg6; q[o + 7] = c.Arg7;
+            if (layout.RecordSize >= 16)
+            {
+                Put16(q, o + 8, c.Overlay);
+                q[o + 10] = c.ClickX; q[o + 11] = c.ClickY; q[o + 12] = c.ClickWidth; q[o + 13] = c.ClickHeight;
+                q[o + 14] = c.Face; q[o + 15] = c.Row;
+            }
+            else if (layout.RecordSize >= 10)
+            {
+                q[o + 8] = c.ExtraArg0; q[o + 9] = c.ExtraArg1;
+            }
+        }
+
+        static void Put16(byte[] b, int o, int v) { b[o] = (byte)v; b[o + 1] = (byte)(v >> 8); }
+
+        internal static CellRecord ReadRecord(byte[] q, LevelLayout layout, int column)
         {
             var c = new CellRecord
             {
@@ -460,7 +541,7 @@ namespace DreamForge.Formats
         static ushort U16(byte[] b, int o) => (ushort)(b[o] | b[o + 1] << 8);
 
         /// <summary>Bounds-checked sequential reader over one level's bytes.</summary>
-        sealed class Reader
+        internal sealed class Reader
         {
             readonly byte[] b;
             int p;

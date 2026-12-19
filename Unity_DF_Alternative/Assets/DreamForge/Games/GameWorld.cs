@@ -54,6 +54,8 @@ namespace DreamForge.Games
         public DialogueLayout Dialogue;
         /// <summary>The spells' tables and texts of the program (slots, ability tables, names, the spell panels' layout); null: none.</summary>
         public SpellTables Spells;
+        /// <summary>The save and load screens' layout (<see cref="GameState.SaveScreen"/>); null: none.</summary>
+        public SaveScreenLayout SaveScreen;
     }
 
     public static class GameWorld
@@ -70,12 +72,15 @@ namespace DreamForge.Games
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));
             var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls };
             g.LevelSource = n => n >= 0 && n < levels.Count ? levels.ReadLevel(n, profile.Levels) : null;
+            g.SaveLayout = profile.Saves;
+            g.LevelLayout = profile.Levels;
             var npcs = NpcTypes.Parse(read("NPCS.DAT"), profile.NpcTypes);
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.SetItemTables(w.Items);
             g.InventoryLayout = w.Inventory;
             g.DialogueLayout = w.Dialogue;
             g.Spells = w.Spells ?? new SpellTables();
+            g.SaveScreen = w.SaveScreen;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
                 Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
