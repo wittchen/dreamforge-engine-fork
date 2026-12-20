@@ -9,7 +9,7 @@ namespace DreamForge.Audio
 {
     /// <summary>
     /// Plays the simulation's sound commands in Unity. The main thread hands each command to <see cref="SoundPlayback"/>,
-    /// which reads the sample and queues it; Unity's audio thread renders the audio engine's frames in OnAudioFilterRead of
+    /// which reads the sample or the music's group and queues it; Unity's audio thread renders the audio engine's frames in OnAudioFilterRead of
     /// an AudioSource that loops a silent clip, taking the queued commands before each block, as revenloft-re's SDL program
     /// renders in SDL's audio callback. So the engine's 120 Hz clock follows the frames played, and a halt of the main
     /// thread (a level's load) leaves no gap. With <c>-mute</c> there is no AudioSource: nothing renders, the commands are
@@ -69,7 +69,7 @@ namespace DreamForge.Audio
                 rate = 44100;                                  // only the log's lengths use it
             }
             var given = device ? options : AudioOptions.FromArguments(new[] { AudioOptions.MuteOption });
-            playback = new SoundPlayback(rate, given, files.Read, line => Debug.Log(line));
+            playback = Make(given);
             if (given.Mute)
             {
                 if (device) Debug.Log("[SOUND] muted: nothing plays, every command is logged");
@@ -87,9 +87,13 @@ namespace DreamForge.Audio
             Debug.Log($"[SOUND] plays at {rate} Hz on Unity's audio thread, DSP buffer {dsp} frames x {buffers}");
         }
 
+        /// <summary>The engine at the current rate, reading the files of the game that plays.</summary>
+        SoundPlayback Make(AudioOptions given) =>
+            new SoundPlayback(rate, given, files.Read, line => Debug.Log(line), files.ReadMusic, files.Timbres);
+
         /// <summary>
         /// Another output device (headphones, a display's speakers): Unity stops the sources and may change the rate. The
-        /// engine starts anew at the new rate (a sample that played is cut) and the source plays again.
+        /// engine starts anew at the new rate (a sample that played is cut, the song that played starts again from its beginning) and the source plays again.
         /// </summary>
         void DeviceChanged(bool deviceWasChanged)
         {
@@ -99,7 +103,9 @@ namespace DreamForge.Audio
             {
                 Played();
                 rate = now;
-                playback = new SoundPlayback(rate, options, files.Read, line => Debug.Log(line));
+                var old = playback;
+                playback = Make(options);
+                playback.ContinueMusicFrom(old);
             }
             source.Play();
             Debug.Log($"[SOUND] the output device changed: plays at {rate} Hz");
@@ -114,21 +120,21 @@ namespace DreamForge.Audio
         /// <summary>The PC speaker's beep.</summary>
         public void Beep() => playback.Beep();
 
-        /// <summary>A song of a music group: logged until the music plays.</summary>
+        /// <summary>Song <paramref name="song"/> of group <paramref name="group"/> in place of the one that plays (SoundPlayback.PlayMusic).</summary>
         public void PlayMusic(int group, int song, int fade, int volume, int tempo, bool resume) =>
-            playback.Music($"group {group} song {song}, faded in over {fade} ms, volume {volume}, tempo {tempo}{(resume ? ", resumed" : "")}");
+            playback.PlayMusic(group, song, fade, volume, tempo, resume);
 
-        /// <summary>The song fades out: logged until the music plays.</summary>
-        public void FadeOutMusic(int fade) => playback.Music($"fades out over {fade} ms");
+        /// <summary>The song fades out over <paramref name="fade"/> ms.</summary>
+        public void FadeOutMusic(int fade) => playback.FadeOutMusic(fade);
 
-        /// <summary>The song stops: logged until the music plays.</summary>
-        public void StopMusic() => playback.Music("stops");
+        /// <summary>The song stops; its place is kept.</summary>
+        public void StopMusic() => playback.StopMusic();
 
-        /// <summary>The song's volume: logged until the music plays.</summary>
-        public void SetMusicVolume(int volume) => playback.Music($"volume {volume}");
+        /// <summary>The music's volume (0 to 100).</summary>
+        public void SetMusicVolume(int volume) => playback.SetMusicVolume(volume);
 
-        /// <summary>The song's tempo: logged until the music plays.</summary>
-        public void SetMusicTempo(int tempo) => playback.Music($"tempo {tempo}");
+        /// <summary>The music's tempo in percent.</summary>
+        public void SetMusicTempo(int tempo) => playback.SetMusicTempo(tempo);
 
         void OnAudioFilterRead(float[] data, int channels)
         {

@@ -50,7 +50,9 @@ namespace DreamForge.Tests
             const int textureBase = 0x300;
             Assert.That(WallShade.Mode(strahd, true, textureBase, 0x10), Is.EqualTo(0), "a wall: by its size");
             Assert.That(WallShade.Mode(strahd, true, textureBase, 0x242), Is.EqualTo(1), "0x242: the nearest shade");
-            Assert.That(WallShade.Mode(strahd, true, textureBase, textureBase), Is.EqualTo(-1), "floor and ceiling textures: not shaded");
+            Assert.That(WallShade.Mode(strahd, true, textureBase, textureBase + 19), Is.EqualTo(WallShade.ByRow), "from the base on: decals, by the row");
+            Assert.That(WallShade.SpriteMode(strahd, true), Is.EqualTo(WallShade.BySprite), "sprites: by their depth");
+            Assert.That(WallShade.SpriteMode(strahd, false), Is.EqualTo(-1), "sprites without the picture behind the view");
             Assert.That(WallShade.Mode(strahd, false, textureBase, 0x10), Is.EqualTo(-1), "no picture behind the view");
             Assert.That(WallShade.Mode(strahd, true, -1, 0x10), Is.EqualTo(-1), "no texture base");
             foreach (var game in new[] { Menzoberranzan.Profile, StoneProphet.Profile })

@@ -12,9 +12,11 @@ namespace DreamForge.Simulation
     /// shade table (<see cref="RowShade.Walls"/>); the steps alternate from row to row, and odd columns swap them. A step
     /// is subtracted from the palette index.
     /// </summary>
-    [NotOriginal(NotOriginalKind.Placeholder, "sprites and decals are not shaded yet; the original shades decals by the row shade (floor.c quad_span) and sprites by distance")]
     public static class WallShade
     {
+        /// <summary>The shade modes beside a wall's size (0) and the nearest shade (1): by the row (decals), by the sprite's depth.</summary>
+        public const int ByRow = 2, BySprite = 3;
+
         /// <summary>The nearest depth a wall column is sized for (16.16 cells): nearer hits count as this.</summary>
         public const int NearestDepth = 0x1680;
 
@@ -70,17 +72,26 @@ namespace DreamForge.Simulation
             v != null && texture >= v.UnshadedWallFirst && texture <= v.UnshadedWallLast;
 
         /// <summary>
-        /// How the eye shades the wall texture <paramref name="texture"/> (RES4 entry): by its drawn size (0) or always
-        /// with the nearest shade (1, <see cref="Unshaded"/>) when the game shades walls (<see cref="ViewLayout.ShadeWalls"/>),
-        /// the picture behind the view is shown and the texture lies below <paramref name="textureBase"/> (the floor and
-        /// ceiling textures, which the picture behind draws); otherwise not at all (-1). A game without a view layout
-        /// (null) keeps the engine's view of M, unshaded.
+        /// How the eye shades the texture <paramref name="texture"/> (RES4 entry) when the game shades walls
+        /// (<see cref="ViewLayout.ShadeWalls"/>) and the picture behind the view is shown: a wall texture (below
+        /// <paramref name="textureBase"/>) by its drawn size (0) or always with the nearest shade (1, <see cref="Unshaded"/>);
+        /// a texture from the base on by its row (<see cref="ByRow"/>, <see cref="RowShade.DecalRow"/>): the decals' (the
+        /// floor and ceiling textures from there on are the picture behind's, which the eye doesn't draw in 3D). Otherwise
+        /// not at all (-1). A game without a view layout (null) keeps the engine's view of M, unshaded.
         /// </summary>
         public static int Mode(ViewLayout v, bool pictureBehind, int textureBase, int texture)
         {
-            if (v == null || !v.ShadeWalls || !pictureBehind || textureBase < 0 || texture >= textureBase) return -1;
+            if (v == null || !v.ShadeWalls || !pictureBehind || textureBase < 0) return -1;
+            if (texture >= textureBase) return ByRow;
             return Unshaded(v, texture) ? 1 : 0;
         }
+
+        /// <summary>
+        /// How the eye shades a sprite picture (RES3): by its depth (<see cref="BySprite"/>, <see cref="SpriteShade"/>)
+        /// where it shades walls (<see cref="Mode"/>), otherwise not at all (-1).
+        /// </summary>
+        public static int SpriteMode(ViewLayout v, bool pictureBehind) =>
+            v != null && v.ShadeWalls && pictureBehind ? BySprite : -1;
 
         /// <summary>
         /// The first window row of a wall column of <paramref name="size"/> rows, 0 when it is cut at the top: the row

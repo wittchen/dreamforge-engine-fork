@@ -17,8 +17,8 @@ Most entries start with a 5-byte header, followed by `header_length` bytes of ty
 |---|---|
 | 1 | Sprites, see [images.md](images.md) |
 | 2 | Sprites with the 8-byte sprite header at the end of the data |
-| 3 | XMIDI music |
-| 4 | Digital audio |
+| 3 | XMIDI music. Header length 0, then `u32 length` and the file, see [sound.md](sound.md) |
+| 4 | Digital audio, stored like type 3 |
 | 5 | M, P: textures. Header is `u8 compression`, `u32 unpacked_size` |
 | 6 | M, P: column shapes. Header is `u8 compression`, `u16 unpacked_size`, two zero bytes |
 | 6 | **S**: textures. Header length 0, then `u16 unpacked_size` and LZSS data |

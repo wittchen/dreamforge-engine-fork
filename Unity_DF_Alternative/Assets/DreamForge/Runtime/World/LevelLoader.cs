@@ -1013,7 +1013,7 @@ namespace DreamForge.World
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode };
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
-                                                               spriteCanvasHeight: Sprites.CanvasHeight) : null;
+                                                               spriteCanvasHeight: Sprites.CanvasHeight) { WallShading = SpriteShadeMode } : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
         }
 
@@ -1183,6 +1183,9 @@ namespace DreamForge.World
 
         /// <summary>How the eye shades the wall texture <paramref name="key"/> (LevelTextureCache.WallShading): WallShade.Mode.</summary>
         int WallShadeMode(int key) => WallShade.Mode(Profile.View, backdropOn, backdropTextureBase, key);
+
+        /// <summary>How the eye shades the sprite <paramref name="key"/> (LevelTextureCache.WallShading): WallShade.SpriteMode.</summary>
+        int SpriteShadeMode(int key) => WallShade.SpriteMode(Profile.View, backdropOn);
 
         /// <summary>A sky picture (cloud tile, sun, moon, mountain) from the sky pictures' file, or empty.</summary>
         Picture SkyPicture(int entry)
