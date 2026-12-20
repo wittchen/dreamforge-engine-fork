@@ -163,7 +163,7 @@ namespace DreamForge.Games
 
         // The clock ticks sample n of RES file f plays (SoundState.SampleTicks): the entry's Creative Voice File, its
         // length and sample rate (VocFile.Seconds); each file read when first needed and each length once. -1 when the
-        // file (RES10 lies only in the CD folder), the entry or its sound is missing.
+        // file cannot be read (RES10 lies only in the CD folder); 0 when the entry or its sound is missing, so nothing plays.
         static Func<int, int, int> SampleTicks(Func<string, byte[]> read)
         {
             var files = new Dictionary<int, ResFile>();
@@ -179,6 +179,7 @@ namespace DreamForge.Games
                         files[file] = null;     // a file that cannot be read is not tried again
                         files[file] = res = ResFile.Parse(read("RES" + file), "RES" + file);
                     }
+                    if (res != null) ticks = 0;
                     if (res != null && n >= 0 && n < res.Entries.Count)
                     {
                         var entry = res.ReadEntry(res.Entries[n]);

@@ -41,9 +41,13 @@ namespace DreamForge.Simulation
         /// GameWorld.Create.
         /// </summary>
         public System.Func<int, int, int> SampleTicks;
-        /// <summary>The clock tick (<see cref="ClockState.Ticks"/>) at which the sample played last ends; with <see cref="Playing"/> false none plays.</summary>
-        public uint SampleEnds;
-        /// <summary>Whether a sample was played and not stopped; it plays until <see cref="SampleEnds"/>, or until stopped when <see cref="LengthUnknown"/>.</summary>
+        /// <summary>The clock tick (<see cref="ClockState.Ticks"/>) at which the sample played last started, and its length in ticks.</summary>
+        public uint SampleStart;
+        public int SampleLength;
+        /// <summary>
+        /// Whether a sample was played and not stopped; it plays from <see cref="SampleStart"/> for <see cref="SampleLength"/>
+        /// ticks, or until stopped when <see cref="LengthUnknown"/>. A clock set back (a load) ends it.
+        /// </summary>
         public bool Playing;
         /// <summary>The playing sample's length is unknown (<see cref="SampleTicks"/> gave -1): it counts as playing until it is stopped.</summary>
         public bool LengthUnknown;
@@ -124,12 +128,13 @@ namespace DreamForge.Simulation
             int ticks = s.SampleTicks?.Invoke(file, sample) ?? -1;      // stage "sound", area "effects and voices in the simulation"
             s.Playing = true;
             s.LengthUnknown = ticks < 0;
-            s.SampleEnds = g.Clock.Ticks + (uint)System.Math.Max(0, ticks);
+            s.SampleStart = g.Clock.Ticks;
+            s.SampleLength = System.Math.Max(0, ticks);
         }
 
-        /// <summary>Stops the sample that plays, if one does (the presentation knows whether one does).</summary>
+        /// <summary>Stops the sample that plays, if one does.</summary>
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_stop")]
-        [NotOriginal(NotOriginalKind.Addition, "the stop is always told: whether a sample still plays is the presentation's, which ignores the stop when none does")]
+        [NotOriginal(NotOriginalKind.Addition, "the stop is always told: the simulation's IsPlaying is its own measure, and the presentation ignores a stop when nothing sounds")]
         public static void Stop(GameState g)
         {
             g.Sound.Playing = false;          // stage "sound", area "effects and voices in the simulation"
@@ -155,7 +160,7 @@ namespace DreamForge.Simulation
         public static bool IsPlaying(GameState g)
         {
             var s = g.Sound;
-            return s.Playing && (s.LengthUnknown || (int)(s.SampleEnds - g.Clock.Ticks) > 0);
+            return s.Playing && (s.LengthUnknown || unchecked(g.Clock.Ticks - s.SampleStart) < (uint)s.SampleLength);
         }
 
         /// <summary>The clock ticks (1193182 / 65536 per second, the PC timer's) a sample of <paramref name="seconds"/> plays, rounded up.</summary>

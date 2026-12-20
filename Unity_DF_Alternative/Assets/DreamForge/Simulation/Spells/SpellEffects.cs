@@ -346,8 +346,7 @@ namespace DreamForge.Simulation
                 var t = g.Spells;
                 if (Array.IndexOf(t.RayWorldSoundKinds, kind) >= 0) SoundQueue.Queue(g, g.WorldSoundBase + t.RayWorldSound, SoundQueue.FullVolume, 0, 1);
                 else Sound(g, sound);
-                yield return Request.Call(Render(g));
-                SoundQueue.Flush(g);
+                yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));       // the first frame shown, snd_sfx_flush_queue
                 for (int frame = 1; frame < 4; frame++) yield return Request.Call(Render(g));
                 SpellStrikes.MissilesRemoveKind(g, kind);
             }
@@ -369,15 +368,14 @@ namespace DreamForge.Simulation
             if (SpellStrikes.FlameStrikeHit(g, monster, hit))
                 yield return Request.Call(CombatFlow.DamageMonster(g, hit.Monster, hit.Damage, 0));
             Sound(g, sound);
-            yield return Request.Call(Render(g));
-            SoundQueue.Flush(g);
-            yield return Request.Call(Render(g));
-            Sound(g, sound2);
-            SoundQueue.Flush(g);
-            yield return Request.Call(Render(g));
-            SoundQueue.Flush(g);
-            yield return Request.Call(Render(g));
-            SoundQueue.Flush(g);
+            yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));
+            yield return Request.Call(Render(g, () =>
+            {
+                Sound(g, sound2);
+                SoundQueue.Flush(g);
+            }));
+            yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));
+            yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));
             if (g.MissileCount > 0) Missiles.Remove(g, g.MissileCount - 1);
         }
 
@@ -476,9 +474,10 @@ namespace DreamForge.Simulation
         /// then the frame shown for one frame of the main loop.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the frame stands one frame of the game's main loop (GameState.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew")]
-        internal static IEnumerable<Request> Render(GameState g)
+        internal static IEnumerable<Request> Render(GameState g, Action shown = null)
         {
             if (g.Story != null) yield return Request.Call(g.Story.WorldStepAndRender());
+            shown?.Invoke();        // what the original does right after gfx_present_page (the sound queue's flush): with the frame, before its wait
             yield return Request.Frame(g.FrameTicks);
         }
 

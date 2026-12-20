@@ -19,6 +19,19 @@ namespace DreamForge.Games
             public NamedCompanion(string name, int farewell, int voice) { Name = name; Farewell = farewell; Voice = voice; }
         }
 
+        /// <summary>
+        /// The scripted reply to voice <paramref name="voice"/> of conversation <paramref name="conversation"/>: 10 after
+        /// voice 2 in conversation 9, 2 after voice 0 in conversation 0x17, else none (<see cref="DialogueState.VoiceNone"/>).
+        /// Stage "sound", area "effects and voices in the simulation".
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_say_line")]
+        public static int ReplyVoice(int conversation, int voice)
+        {
+            if (conversation == 9) return voice == 2 ? 10 : DialogueState.VoiceNone;
+            if (conversation == 0x17 && voice == 0) return 2;
+            return DialogueState.VoiceNone;
+        }
+
         /// <summary>The ten companions in the order of their templates (g_named_npc_table).</summary>
         public static readonly NamedCompanion[] Named =
         {

@@ -60,8 +60,8 @@ namespace DreamForge.Simulation
         {
             var t = g.Combat;
             yield return Request.Call(g.Story.WorldStepAndRender());
+            SoundQueue.Flush(g);                                                    // snd_sfx_flush_queue, with the frame shown
             yield return Request.Frame(g.FrameTicks);                               // gfx_present_page
-            SoundQueue.Flush(g);                                                    // snd_sfx_flush_queue
             for (int step = 0; step < t.DefeatFrames.Length; step++)
             {
                 Ticks.FrameMark(g);

@@ -122,6 +122,16 @@ namespace DreamForge.Tests.Combat
             Assert.That(DefeatShown(g), Is.True);
         }
 
+        /// <summary>combat_damage_monster (combat.c:529): a figure wounded and alive queues its pain, snd_sfx_queue(hurt, 0xff, 0, 1).</summary>
+        [Test]
+        public void AWoundedFigureQueuesItsPain()
+        {
+            var g = NewWorld();
+            AddFigure(g, Blows);
+            Assert.That(RunFor(CombatFlow.DamageMonster(g, Figure, 1, 0), 5), Is.True);
+            Assert.That((g.Sound.Slots[0].Sample, g.Sound.Slots[0].Priority, g.Sound.Slots[1].Sample), Is.EqualTo((MonsterSounds + HurtSound, 1, SoundState.None)));
+        }
+
         [Test]
         public void AWardStrikesBackAfterTheDamageAndBeforeTheAttackSound()
         {

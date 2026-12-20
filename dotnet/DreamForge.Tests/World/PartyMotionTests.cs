@@ -422,6 +422,7 @@ namespace DreamForge.Tests.World
             public void HideFigures(int word) { }
             public void GiveItem(int type) { }
             public bool ScriptSoundPlays(int sound) => true;
+            public int ReplyVoice(int conversation, int voice) => DialogueState.VoiceNone;
             public IEnumerable<Request> CompanionFarewell(int slot) { yield break; }
             public bool ConversationKeepsMusic(int conversation) => false;
             public bool ConversationSkipsMusic(int conversation) => false;

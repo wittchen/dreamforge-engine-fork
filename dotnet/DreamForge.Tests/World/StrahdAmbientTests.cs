@@ -98,8 +98,8 @@ namespace DreamForge.Tests.World
 
         /// <summary>
         /// The samples' lengths come from the game's data (GameWorld.Create: the RES entry's Creative Voice File): an effect
-        /// of RES6 has a length of some ticks, an entry past the file's end has none (-1), and a voice of RES10 has one when
-        /// the CD folder is there, else none. Only properties: no value of the game's data is written here.
+        /// of RES6 has a length of some ticks, an entry past the file's end has 0 (nothing plays), and a voice of RES10 has
+        /// one when the CD folder is there, else none (-1). Only properties: no value of the game's data is written here.
         /// </summary>
         [Test]
         public void TheGamesDataGiveTheSamplesTheirLength()
@@ -107,7 +107,7 @@ namespace DreamForge.Tests.World
             var g = TestWorld.QuickStart();
             int effect = g.Sound.SampleTicks(SoundQueue.EffectsFile, g.UiSoundBase + StrahdRelics.ClosingSound);
             Assert.That(effect, Is.InRange(1, 30 * 19), "an effect plays some ticks, less than half a minute");
-            Assert.That(g.Sound.SampleTicks(SoundQueue.EffectsFile, 100000), Is.EqualTo(-1), "no such entry");
+            Assert.That(g.Sound.SampleTicks(SoundQueue.EffectsFile, 100000), Is.EqualTo(0), "no such entry: nothing plays");
             int voice = g.Sound.SampleTicks(SoundQueue.VoicesFile, g.Dialogue.VoiceSoundBase);
             Assert.That(voice == -1 || voice > 0, Is.True, "a voice: its length, or none without the CD folder");
         }

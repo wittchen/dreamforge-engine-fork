@@ -540,6 +540,7 @@ namespace DreamForge.Tests.Screens
             d.VoiceBase = 40;
             g.Options.Sound = sound ? 1 : 0;
             g.Sound.SampleTicks = (file, n) => file == SoundQueue.VoicesFile ? 6 : -1;
+            g.Story = new StrahdHooks(g);       // S's reply voices (StrahdConversations.ReplyVoice)
             DialogueScreen.DrawBackground(g);
             var runner = new SequenceRunner(DialogueScreen.SayLine(g, null), g);
             var r = runner.Advance(0, null);

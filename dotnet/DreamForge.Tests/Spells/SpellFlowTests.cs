@@ -136,8 +136,8 @@ namespace DreamForge.Tests.Spells
             Assert.That(m.Hp, Is.EqualTo(50 - damage), "dmgmon with 2 x level + 1d3");
             Assert.That(log.Where(l => l.StartsWith("sound") || l == "frame" + WorldFrame).ToList(), Is.EqualTo(new[]
             {
-                "frame" + WorldFrame, Sound(WorldSounds + 0x19), "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame,
-            }), "the hurt sound's request replaced by sfxq(base_world + 0x19) (slot 0, the same priority), which plays after the first of the four frames (snd_sfx_flush_queue)");
+                Sound(WorldSounds + 0x19), "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame,
+            }), "the hurt sound's request replaced by sfxq(base_world + 0x19) (slot 0, the same priority), which plays with the first of the four frames (snd_sfx_flush_queue after its gfx_present_page)");
             Assert.That(shown.Select(s => s.step), Is.All.False, "step movement off while the rays show");
             Assert.That(shown.Select(s => s.rays), Is.All.GreaterThan(0), "the rays' records shown");
             Assert.That((g.Missiles.Count, g.MissileCount), Is.EqualTo((0, 0)), "spell_missiles_remove_kind(8)");
@@ -169,8 +169,8 @@ namespace DreamForge.Tests.Spells
             Assert.That(m.Hp, Is.EqualTo(100 - damage), "dmgmon with 6d8");
             Assert.That(log.Where(l => l.StartsWith("sound") || l == "frame" + WorldFrame).ToList(), Is.EqualTo(new[]
             {
-                "frame" + WorldFrame, Sound(CombatSounds + 0x20), "frame" + WorldFrame, Sound(CombatSounds + 0x21), "frame" + WorldFrame, "frame" + WorldFrame,
-            }), "dmgmon's hurt sound replaced by sfxq(332); render present, flush, render present, sfxq(333) flush, render present, flush, render present, flush");
+                Sound(CombatSounds + 0x20), "frame" + WorldFrame, Sound(CombatSounds + 0x21), "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame,
+            }), "dmgmon's hurt sound replaced by sfxq(332); render present flush, render present sfxq(333) flush, render present flush, render present flush: each sound with its frame");
             Assert.That(last, Is.EqualTo(new[] { Explosion, Explosion, Explosion, Explosion }), "the explosion record on each frame");
             Assert.That((g.Missiles.Select(x => x.Type), g.MissileCount), Is.EqualTo((new[] { 3 }, 1)), "missile_remove(count - 1)");
         }
@@ -383,11 +383,10 @@ namespace DreamForge.Tests.Spells
             var log = Trace(g, StrahdItemUse.Use(g, 0, 0, -1, new Out<int>()), onFrame: r => { if (r.WaitTicks == WorldFrame) rays.Add(g.Missiles.Count(x => x.Type == Kind)); });
             Assert.That((struck.Hp, other.Hp), Is.EqualTo((8, 10)), "the single-target type loses 2, the other is spared");
             // The item's use does not stop the world (item_use_hand pushes the clock only), so the figures near the party act
-            // in the frames' world steps and their sounds follow; the fan's sound plays at the flush after the first frame.
-            Assert.That(log.TakeWhile(l => l != "frame" + WorldFrame).Where(l => l.StartsWith("sound")), Is.Empty, "nothing before the first frame");
-            Assert.That(log.SkipWhile(l => l != "frame" + WorldFrame).Skip(1).TakeWhile(l => l != "frame" + WorldFrame).Where(l => l.StartsWith("sound")).ToList(),
+            // in the frames' world steps and their sounds follow; only the sounds with the first frame are the fan's.
+            Assert.That(log.TakeWhile(l => l != "frame" + WorldFrame).Where(l => l.StartsWith("sound")).ToList(),
                         Is.EqualTo(new[] { Sound(CombatSounds + 0) }),
-                        "dmgmon(0)'s hurt sound replaced by sfxq(base_combat + 0) (slot 0, the same priority), which plays after the first frame (snd_sfx_flush_queue)");
+                        "dmgmon(0)'s hurt sound replaced by sfxq(base_combat + 0) (slot 0, the same priority), which plays with the first frame (snd_sfx_flush_queue)");
             Assert.That(log.Count(l => l == "frame" + WorldFrame), Is.EqualTo(4), "four frames");
             Assert.That(rays, Is.All.GreaterThan(0), "the ray's records shown");
             Assert.That((g.Missiles.Count, g.StepMovement), Is.EqualTo((0, true)), "the records taken out, step movement back");

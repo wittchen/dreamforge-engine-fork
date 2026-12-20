@@ -20,7 +20,7 @@ namespace DreamForge.Simulation
         ItemTaken,
         /// <summary>An item of type <see cref="GameEvent.Value"/> was laid on the floor.</summary>
         ItemDropped,
-        /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (<see cref="PartySay"/>; for the log, the voice comes with the sound).</summary>
+        /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (<see cref="PartySay"/>; for the log: a voice the caller gives plays as <see cref="PlaySample"/> of RES10).</summary>
         PartySays,
         /// <summary>The figure of the conversation says line <see cref="GameEvent.Value"/> of the game's strings (for the log; the voice comes as <see cref="PlaySample"/> of RES10).</summary>
         FigureSays,

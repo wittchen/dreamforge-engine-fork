@@ -156,8 +156,8 @@ namespace DreamForge.Games
                     {
                         g.WorldActive = 0;   // story_end_game, in line in the original
                         yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                        SoundQueue.Flush(g);                                            // snd_sfx_flush_queue, with the frame shown
                         yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
-                        SoundQueue.Flush(g);                                            // snd_sfx_flush_queue
                         yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
                         yield return Request.Call(ExitAfterEnding(g));                 // game_exit(0xc)
                     }

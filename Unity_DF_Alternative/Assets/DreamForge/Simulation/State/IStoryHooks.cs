@@ -157,8 +157,9 @@ namespace DreamForge.Simulation
         IEnumerable<Request> WorldStepAndRender();
 
         /// <summary>
-        /// The game's ambient sound and music after a frame (snd_update_ambient): run each frame of the main loop and when
-        /// the play screen is drawn again (view_redraw_screen). Stage "sound", area "effects and voices in the simulation".
+        /// The game's ambient sound and music after a frame (snd_update_ambient), when the play screen is drawn again
+        /// (view_redraw_screen); the game's own main loop calls its ambience after each frame itself. Stage "sound", area
+        /// "effects and voices in the simulation".
         /// </summary>
         void UpdateAmbient();
 
@@ -219,6 +220,13 @@ namespace DreamForge.Simulation
 
         /// <summary>Script op 28 plays sound <paramref name="sound"/> of the script sounds; false for the game's sounds it skips (script_step).</summary>
         bool ScriptSoundPlays(int sound);
+
+        /// <summary>
+        /// The scripted reply voice that answers voice <paramref name="voice"/> of conversation
+        /// <paramref name="conversation"/> (dialogue_say_line), or <see cref="DialogueState.VoiceNone"/>. Stage "sound",
+        /// area "effects and voices in the simulation".
+        /// </summary>
+        int ReplyVoice(int conversation, int voice);
 
         /// <summary>
         /// Party slot <paramref name="slot"/> leaves the party in a conversation: if it is one of the game's named
