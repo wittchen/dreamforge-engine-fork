@@ -56,6 +56,7 @@ namespace DreamForge.Games
             var party = new Out<Character[]>();
             yield return Request.Call(StrahdTitle.Run(g, config, load ?? GameLoad.Run, choice, party));
             if (choice.Value == TitleScreen.Load) yield break;                         // DF-E82: the loaded game's time of day stays
+            SoundQueue.SetEnabled(g, g.Options.Sound != 0);                             // the creation's end: the next run's options_load sets the effects' switch (main.c:407)
             yield return Request.Call(StrahdTitle.NewGame(g, startSave, party.Value));
         }
 
@@ -364,11 +365,15 @@ namespace DreamForge.Games
             g.Random.Seed(g.Clock.Ticks);                                              // sky.c:41 rng_seed(pf_ticks())
         }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "snd_sfx_flush_queue: not ported")]
-        static void FlushSounds(GameState g) { }
+        // ==== Stage "sound", area "effects and voices in the simulation": the frame's sound (begin) ====
 
-        [NotOriginal(NotOriginalKind.Placeholder, "snd_update_ambient: not ported")]
-        static void UpdateAmbient(GameState g) { }
+        /// <summary>The frame's queued sound plays (snd_sfx_flush_queue, after the frame is shown).</summary>
+        static void FlushSounds(GameState g) => SoundQueue.Flush(g);
+
+        /// <summary>The ambient sound and music after the frame (snd_update_ambient, StrahdAmbient.Update).</summary>
+        static void UpdateAmbient(GameState g) => StrahdAmbient.Update(g);
+
+        // ==== Stage "sound", area "effects and voices in the simulation": the frame's sound (end) ====
 
         // ==== Stage "title, menus and character creation", area 1: Alt+Q (begin) ====
 

@@ -31,6 +31,13 @@ namespace DreamForge.Tests.Spells
             return g;
         }
 
+        /// <summary>The samples played: the queue flushed as the main loop's frame does, then every PlaySample since the last take, in order.</summary>
+        internal static int[] Played(GameState g)
+        {
+            SoundQueue.Flush(g);
+            return Events(g).Where(e => e.Kind == GameEventKind.PlaySample).Select(e => e.Sound.Sample).ToArray();
+        }
+
         internal static List<GameEvent> Events(GameState g)
         {
             var list = new List<GameEvent>();
@@ -78,7 +85,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(Cast(g, 4, 1), Is.EqualTo(SpellCast.Cast));
             var c = g.Party[1];
             Assert.That((c.Effects & 0x2, c.EffectTimer[1]), Is.EqualTo((0x2, 9772)), "lvl(4,1)=4 clock=9772");
-            Assert.That(Events(g).Select(e => e.Value), Is.EqualTo(new[] { CombatSounds + 0x34 }), "sfxq(352)");
+            Assert.That(Played(g), Is.EqualTo(new[] { CombatSounds + 0x34 }), "sfxq(352)");
             Assert.That(SkyClock.PartyLight(g), Is.EqualTo(8), "light_party_boost");
             Assert.That((g.Clock.Running, g.Clock.Depth, g.WorldActive), Is.EqualTo((running, depth, 1)), "push(0) ... pop, the world active again");
         }
@@ -140,7 +147,7 @@ namespace DreamForge.Tests.Spells
             g.Party[1].Effects = 0x1000 | 0x2000;
             Assert.That(Cast(g, 0x5e, 1), Is.EqualTo(SpellCast.Failed), "strength");
             Assert.That(Cast(g, 0x5f, 1), Is.EqualTo(SpellCast.Failed), "dexterity");
-            Assert.That(Events(g), Is.Empty, "no sound");
+            Assert.That(Played(g), Is.Empty, "no sound");
         }
 
         /// <summary>
@@ -164,7 +171,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(seen, Is.EqualTo(Enumerable.Range(0, 8).Select(f => (1, f, SpellPanels.Closed))), "8 frames of animation 5 over member 0, the panel hidden");
             Assert.That((g.Screen.Fx.Members, g.SpellPanelOpen[0]), Is.EqualTo((0, SpellPanels.Redraw)), "ui_restore_side_panels");
             Assert.That(c.Identified, Is.EqualTo(1 << 0 | 1 << 5 | 1 << PartyInventory.SlotHand0), "every slot holding an item");
-            Assert.That(Events(g).Select(e => e.Value), Is.EqualTo(new[] { CombatSounds + 0x2d }), "sfxq(345)");
+            Assert.That(Played(g), Is.EqualTo(new[] { CombatSounds + 0x2d }), "sfxq(345)");
         }
 
         /// <summary>cast.14, cast.65: Dispel Magic's sound, then every member's effects end.</summary>
@@ -176,7 +183,7 @@ namespace DreamForge.Tests.Spells
             g.Party[3].Effects = 0x100;
             Assert.That(Cast(g, 0x65, 2), Is.EqualTo(SpellCast.Cast));
             Assert.That(g.Party.Select(c => c.Effects), Is.All.Zero);
-            Assert.That(Events(g).First().Value, Is.EqualTo(CombatSounds + 0x17), "sfxq(323) first");
+            Assert.That(Played(g).First(), Is.EqualTo(CombatSounds + 0x17), "sfxq(323) first");
         }
 
         /// <summary>cast.58: Turn Undead is cast without a copy used (-2), also with nothing to turn.</summary>

@@ -14,7 +14,7 @@ namespace DreamForge.Tests.Architecture
     /// </summary>
     public class PortedListTest
     {
-        static readonly string[] Layers = { "DreamForge.Core", "DreamForge.Formats", "DreamForge.Simulation", "DreamForge.Games" };
+        static readonly string[] Layers = { "DreamForge.Core", "DreamForge.Formats", "DreamForge.Simulation", "DreamForge.Games", "DreamForge.Audio" };
 
         [Test]
         public void PortedListIsCurrent()

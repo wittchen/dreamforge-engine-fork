@@ -86,12 +86,12 @@ namespace DreamForge.Tests.Combat
             {
                 r = runner.Advance(r.WaitTicks, null);
                 steps.Add((g.Screen.ShownViewPicture - 0x5D, r.WaitTicks));
-                events.AddRange(Events(g).Select(e => $"{n}:{e.Kind}:{e.Value}"));
+                events.AddRange(Events(g).Select(e => $"{n}:{e.Kind}:{(e.Kind == GameEventKind.PlaySample ? e.Sound.Sample : e.Value)}"));
             }
             // comb2.txt gameover.page0: pictures hud+0x5d + 0 1 0 1 0 2, each waiting 18; 3 presented, then 4 with the wipe; 5 waiting 18.
             Assert.That(steps, Is.EqualTo(new[] { (0, 18), (1, 18), (0, 18), (1, 18), (0, 18), (2, 18), (3, 0), (4, 18), (5, 18) }));
             Assert.That(g.Screen.ShownViewGroup, Is.EqualTo(ViewPicture.HudGroup), "the play screen's pictures");
-            Assert.That(events, Is.EqualTo(new[] { "0:Music:17", $"7:Sound:{UiSounds + 1}" }), "music 0x11 at the start, sound ui + 1 with the wipe");
+            Assert.That(events, Is.EqualTo(new[] { "0:Music:17", $"7:PlaySample:{UiSounds + 1}" }), "music 0x11 at the start, sound ui + 1 with the wipe (snd_sfx_play, not queued)");
             var reference = new OriginalRandom(77);
             for (int k = 0; k < 400 + 400 * 80; k++) reference.Next();
             Assert.That(g.Random.Next(), Is.EqualTo(reference.Next()), "the wipe draws once per strip and once per 4-pixel step: 32400 numbers");
@@ -122,6 +122,16 @@ namespace DreamForge.Tests.Combat
             Assert.That(DefeatShown(g), Is.True);
         }
 
+        /// <summary>combat_damage_monster (combat.c:529): a figure wounded and alive queues its pain, snd_sfx_queue(hurt, 0xff, 0, 1).</summary>
+        [Test]
+        public void AWoundedFigureQueuesItsPain()
+        {
+            var g = NewWorld();
+            AddFigure(g, Blows);
+            Assert.That(RunFor(CombatFlow.DamageMonster(g, Figure, 1, 0), 5), Is.True);
+            Assert.That((g.Sound.Slots[0].Sample, g.Sound.Slots[0].Priority, g.Sound.Slots[1].Sample), Is.EqualTo((MonsterSounds + HurtSound, 1, SoundState.None)));
+        }
+
         [Test]
         public void AWardStrikesBackAfterTheDamageAndBeforeTheAttackSound()
         {
@@ -135,7 +145,8 @@ namespace DreamForge.Tests.Combat
             Assert.That(g.Party[0].HitPoints, Is.EqualTo(5), "5 points of damage");
             Assert.That(m.Hp, Is.InRange(50 - 12, 50 - 2), "2d6 back");
             Assert.That((g.Party[0].Effects & CombatRules.EffectWard, g.Party[0].EffectTimer[CombatRules.WardTimer]), Is.EqualTo((0, 0)), "the ward is spent");
-            Assert.That(Events(g).Select(e => e.Value), Is.EqualTo(new[] { MonsterSounds + HurtSound, MonsterSounds + AttackSound }), "the figure's pain, then the attack sound");
+            Assert.That((g.Sound.Slots[0].Sample, g.Sound.Slots[0].Priority), Is.EqualTo((MonsterSounds + AttackSound, 1)),
+                        "the figure's pain, then the attack sound: queued later at the same priority, the attack sound took slot 0 from the pain");
         }
 
         [Test]

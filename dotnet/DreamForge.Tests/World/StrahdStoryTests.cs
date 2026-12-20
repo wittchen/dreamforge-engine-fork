@@ -452,8 +452,9 @@ namespace DreamForge.Tests.World
             if (gate) g.Here.Fixtures.Add(Fixture(Fx(9, 0x8000), Fx(1, 0x8000), 0xad, 0));
             Taken(g);
             DreamForge.Tests.World.TestWorld.RunClicking(g, PartyMotion.Teleport(g, 1, 9, 4, 4, 0, to));
+            SoundQueue.Flush(g);     // as the main loop's frame does
             var events = Taken(g);
-            Assert.That((events.Any(e => e.Kind == GameEventKind.Sound && e.Value == PartyMotion.TeleportSound), g.Party[1].Status == StrahdParty.Gone,
+            Assert.That((events.Any(e => e.Kind == GameEventKind.PlaySample && e.Sound.Sample == PartyMotion.TeleportSound), g.Party[1].Status == StrahdParty.Gone,
                          events.Any(e => e.Kind == GameEventKind.PartySays && e.Value == 0x2fb)), Is.EqualTo((sound, leaves, leaves)));
         }
 

@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace DreamForge.Tests.Architecture
@@ -25,11 +26,36 @@ namespace DreamForge.Tests.Architecture
             Assert.That(engine, Is.Empty, $"{layer} references Unity");
         }
 
+        static readonly string[] AudioMayUse = { "DreamForge.Core", "DreamForge.Formats" };
+
+        /// <summary>
+        /// The playback engine (DreamForge.Audio) stands beside the four lower layers, not in their row: it uses Core and
+        /// Formats only, none of the four uses it, and Unity is not referenced. The compiled assemblies show the references
+        /// that are used, the assembly definitions the ones Unity is told about; both are checked.
+        /// </summary>
+        [Test]
+        public void AudioUsesCoreAndFormatsOnly()
+        {
+            var refs = Load("DreamForge.Audio").GetReferencedAssemblies().Select(r => r.Name)
+                .Where(n => n.StartsWith("DreamForge.", StringComparison.Ordinal) || n.StartsWith("Unity", StringComparison.Ordinal)).ToArray();
+            Assert.That(refs, Is.SubsetOf(AudioMayUse), "DreamForge.Audio references more than Core and Formats");
+            foreach (string layer in Layers)
+                Assert.That(Load(layer).GetReferencedAssemblies().Select(r => r.Name), Has.No.Member("DreamForge.Audio"), $"{layer} references the playback engine");
+
+            string engine = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge");
+            var audio = JObject.Parse(File.ReadAllText(Path.Combine(engine, "Audio", "DreamForge.Audio.asmdef")));
+            Assert.That((bool?)audio["noEngineReferences"], Is.True, "DreamForge.Audio.asmdef sets noEngineReferences");
+            Assert.That(audio["references"].Select(r => (string)r), Is.SubsetOf(AudioMayUse), "DreamForge.Audio.asmdef references more than Core and Formats");
+            foreach (string asmdef in new[] { "Core/DreamForge.Core.asmdef", "Formats/DreamForge.Formats.asmdef", "Simulation/DreamForge.Simulation.asmdef", "Games/DreamForge.Games.asmdef" })
+                Assert.That(JObject.Parse(File.ReadAllText(Path.Combine(engine, asmdef)))["references"].Select(r => (string)r), Has.No.Member("DreamForge.Audio"), $"{asmdef} references the playback engine");
+        }
+
         static readonly Regex GameName = new Regex(@"Strahd|Menzo|Prophet|Ravenloft|\bAll\s*\[\s*\d|\bAll\s*\.\s*(First|Last|ElementAt|Single)", RegexOptions.IgnoreCase);
 
         [TestCase("DreamForge.Core")]
         [TestCase("DreamForge.Formats")]
         [TestCase("DreamForge.Simulation")]
+        [TestCase("DreamForge.Audio")]
         public void NoGameNamesBelowGames(string layer)
         {
             var named = Load(layer).GetTypes()

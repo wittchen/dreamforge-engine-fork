@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes the OPL register scripts of the tests as text for ymref.cpp, or the port's own hashes (tools/ymfm_ref/README.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../dotnet/DreamForge.Tests/DreamForge.Tests.csproj" />
+  </ItemGroup>
+</Project>

@@ -352,7 +352,7 @@ namespace DreamForge.Simulation
             int sound = t.SwitchSound(WallTypeAt(g, sw.X, sw.Y));
             sw.Flags ^= 0x01;
             g.WallsChanged++;
-            g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + sound, 0xff);
+            SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 2);
             hit.Value = 1;
             yield return Request.Call(TriggerScripts.Run(g, sw.Trigger));
         }
@@ -409,7 +409,7 @@ namespace DreamForge.Simulation
         // The lock opens: the unlock sound, its trigger script, the enabled flag cleared.
         static IEnumerable<Request> Unlock(GameState g, CellRecord lk)
         {
-            g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + g.Clicks.UnlockSound, 0xff);
+            SoundQueue.Queue(g, g.WorldSoundBase + g.Clicks.UnlockSound, SoundQueue.FullVolume, 1, 2);
             yield return Request.Call(TriggerScripts.Run(g, lk.Trigger));
             lk.Flags = (byte)(lk.Flags & ~0x04);
         }
@@ -472,10 +472,12 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The sound of door <paramref name="door"/> starting to move: by the wall type of its cell
         /// (<see cref="ClickTables.DoorSound"/>), its volume falling by 8 of 64 per cell of distance to the party (the larger
-        /// of rows and columns), none from 8 cells on. A door that is not at an end phase with a step pending makes none
-        /// (the original's pan call there is empty).
+        /// of rows and columns), none from 8 cells on; queued in slot 0 with the distance as its priority, so a nearer door
+        /// wins. A door that is not at an end phase with a step pending makes none (the original's pan call there is empty).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "door_play_sound")]
+        [OriginalBugKept("B087", "the second half of B087 is not decided (a question to Thomas through the lead, 20.12.2026; he decided only that a door is quieter with distance): a door between its phases went to the empty snd_sfx_queue_pan_stub and stayed silent",
+                         "src/game/world/interact.c:149")]
         public static void DoorSound(GameState g, CellRecord door)
         {
             int rows = Math.Abs(door.Y - (g.PartyY >> 16)), cols = Math.Abs(door.X - (g.PartyX >> 16));
@@ -484,7 +486,7 @@ namespace DreamForge.Simulation
             if (falloff <= 0) return;
             int volume = (falloff * 0xff + 0x20) / 0x40;
             if ((door.Arg6 == DoorLeaves.Open || door.Arg6 == DoorLeaves.Closed) && door.Arg7 != 0)
-                g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + (g.Clicks?.DoorSound(WallTypeAt(g, door.X, door.Y)) ?? 0), volume);
+                SoundQueue.Queue(g, g.WorldSoundBase + (g.Clicks?.DoorSound(WallTypeAt(g, door.X, door.Y)) ?? 0), volume, 0, dist);
         }
 
         /// <summary>The wall type of cell (<paramref name="x"/>, <paramref name="y"/>): the first texture table's entry for the cell's wall bits (wall_tex0).</summary>

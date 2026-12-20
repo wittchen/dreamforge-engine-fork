@@ -306,8 +306,10 @@ namespace DreamForge.Tests.World
             var g = At55(lv => SetWord(lv, 5, 6, 0x812));
             g.WorldSoundBase = 0x40;
             Move(g, 0, 0x10000);
+            SoundQueue.Flush(g);     // as the main loop's frame does
             Move(g, 0, -0x10000);
-            var sounds = Events(g).Where(e => e.Kind == GameEventKind.Sound).Select(e => (e.Value, e.Member));
+            SoundQueue.Flush(g);
+            var sounds = Events(g).Where(e => e.Kind == GameEventKind.PlaySample).Select(e => (e.Sound.Sample, e.Sound.Volume));
             Assert.That(sounds, Is.EqualTo(new[] { (0x4A, 0xFF), (0x4A, 0xFF) }));
         }
 
@@ -400,6 +402,7 @@ namespace DreamForge.Tests.World
             public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => false;
             public void MemberDied(int member) { }
             public IEnumerable<Request> WorldStepAndRender() { yield break; }
+            public void UpdateAmbient() { }
 
             // (combat sequences' members)
             public IEnumerable<Request> Revived(PlacedObject monster) { yield break; }
@@ -419,6 +422,7 @@ namespace DreamForge.Tests.World
             public void HideFigures(int word) { }
             public void GiveItem(int type) { }
             public bool ScriptSoundPlays(int sound) => true;
+            public int ReplyVoice(int conversation, int voice) => DialogueState.VoiceNone;
             public IEnumerable<Request> CompanionFarewell(int slot) { yield break; }
             public bool ConversationKeepsMusic(int conversation) => false;
             public bool ConversationSkipsMusic(int conversation) => false;

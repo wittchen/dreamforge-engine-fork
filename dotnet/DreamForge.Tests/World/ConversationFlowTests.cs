@@ -163,7 +163,7 @@ namespace DreamForge.Tests.World
             Events(g);
             Step(g, "28 3");
             Step(g, "28 5");
-            Assert.That(Events(g).Select(e => e.ToString()), Is.EqualTo(new[] { "Sound(105)" }), "sound 3 is skipped");
+            Assert.That(Events(g).Select(e => e.ToString()), Is.EqualTo(new[] { "PlaySample(sample 105 of RES6 at volume 255)" }), "sound 3 is skipped; snd_sfx_play, not queued");
             g.Dialogue.Id = StrahdConversations.SkipsMusic;
             Assert.That((Step(g, "29 6"), g.Dialogue.Pc, Events(g).Count), Is.EqualTo((0, 2, 0)), "no music in conversation 0x1a");
             g.Dialogue.Id = 3;

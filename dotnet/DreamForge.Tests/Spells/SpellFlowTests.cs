@@ -50,7 +50,7 @@ namespace DreamForge.Tests.Spells
             {
                 while (g.Events.TryTake(out var e))
                 {
-                    if (e.Kind == GameEventKind.Sound) log.Add("sound " + e.Value);
+                    if (e.Kind == GameEventKind.PlaySample) log.Add("sound " + e.Sound.Sample);
                     else if (e.Kind == GameEventKind.PartySays) log.Add($"says {e.Value:x} by {e.Member}");
                 }
                 if (r.Kind == RequestKind.Frame && !ReferenceEquals(r, last) && r.WaitTicks != 1)
@@ -69,6 +69,8 @@ namespace DreamForge.Tests.Spells
                 req = runner.Advance(1, At(tick));
                 Take(req);
             }
+            SoundQueue.Flush(g);     // what is left in the queue plays at the main loop's next frame
+            Take(req);
             return log;
         }
 
@@ -134,9 +136,8 @@ namespace DreamForge.Tests.Spells
             Assert.That(m.Hp, Is.EqualTo(50 - damage), "dmgmon with 2 x level + 1d3");
             Assert.That(log.Where(l => l.StartsWith("sound") || l == "frame" + WorldFrame).ToList(), Is.EqualTo(new[]
             {
-                Sound(MonsterSounds + g.MonsterTypes[1].HurtSound), Sound(WorldSounds + 0x19),
-                "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame,
-            }), "the hurt sound, sfxq(base_world + 0x19), four frames");
+                Sound(WorldSounds + 0x19), "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame,
+            }), "the hurt sound's request replaced by sfxq(base_world + 0x19) (slot 0, the same priority), which plays with the first of the four frames (snd_sfx_flush_queue after its gfx_present_page)");
             Assert.That(shown.Select(s => s.step), Is.All.False, "step movement off while the rays show");
             Assert.That(shown.Select(s => s.rays), Is.All.GreaterThan(0), "the rays' records shown");
             Assert.That((g.Missiles.Count, g.MissileCount), Is.EqualTo((0, 0)), "spell_missiles_remove_kind(8)");
@@ -168,9 +169,8 @@ namespace DreamForge.Tests.Spells
             Assert.That(m.Hp, Is.EqualTo(100 - damage), "dmgmon with 6d8");
             Assert.That(log.Where(l => l.StartsWith("sound") || l == "frame" + WorldFrame).ToList(), Is.EqualTo(new[]
             {
-                Sound(MonsterSounds + g.MonsterTypes[2].HurtSound), Sound(CombatSounds + 0x20), "frame" + WorldFrame, "frame" + WorldFrame,
-                Sound(CombatSounds + 0x21), "frame" + WorldFrame, "frame" + WorldFrame,
-            }), "dmgmon, sfxq(332), render present x 2, sfxq(333), render present x 2");
+                Sound(CombatSounds + 0x20), "frame" + WorldFrame, Sound(CombatSounds + 0x21), "frame" + WorldFrame, "frame" + WorldFrame, "frame" + WorldFrame,
+            }), "dmgmon's hurt sound replaced by sfxq(332); render present flush, render present sfxq(333) flush, render present flush, render present flush: each sound with its frame");
             Assert.That(last, Is.EqualTo(new[] { Explosion, Explosion, Explosion, Explosion }), "the explosion record on each frame");
             Assert.That((g.Missiles.Select(x => x.Type), g.MissileCount), Is.EqualTo((new[] { 3 }, 1)), "missile_remove(count - 1)");
         }
@@ -194,7 +194,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(result, Is.EqualTo(SpellCast.Cast));
             Assert.That((slain.Absent, slain.Hp <= 0), Is.EqualTo((true, true)), "dmgmon with hp + 1: dead");
             Assert.That((spared.Absent, spared.Hp), Is.EqualTo((false, 10)), "the cell after the party's");
-            Assert.That(Sounds(log), Is.EqualTo(new[] { Sound(CombatSounds + 0x12), Sound(WorldSounds + g.MonsterTypes[1].DeathSound) }), "sfxq(318), then the death sound");
+            Assert.That(Sounds(log), Is.EqualTo(new[] { Sound(WorldSounds + g.MonsterTypes[1].DeathSound) }), "sfxq(318), then the death sound, which takes slot 0 from it (the same priority) and plays at the frame's end");
         }
 
         // ---- the party buff, Invisibility, the boosts (cast.67, cast.1b, cast.5e, cast.5f; boost.c)
@@ -320,7 +320,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(result, Is.EqualTo(SpellCast.Cast));
             Assert.That((lk.Flags, opened.Flags), Is.EqualTo(((byte)0x04, (byte)0x00)), "the lock and the record untouched");
             Assert.That(log.Where(l => l.StartsWith("sound") || l.StartsWith("says")).Select(l => l.Split(" by ")[0]).ToList(),
-                        Is.EqualTo(new[] { Sound(CombatSounds + 0x32), "says 320" }), "sfxq(350), say(member, 320)");
+                        Is.EqualTo(new[] { "says 320", Sound(CombatSounds + 0x32) }), "sfxq(350), say(member, 320): the queued sound plays at the frame's end, after the saying");
         }
 
         /// <summary>cast.1e (SpellForm.Remark): sfxq(321), then the caster says 0x31d.</summary>
@@ -330,7 +330,7 @@ namespace DreamForge.Tests.Spells
             var g = World();
             var log = Cast(g, 0x1e, 0, out int result, ClickAt(15));
             Assert.That(result, Is.EqualTo(SpellCast.Cast));
-            Assert.That(log.Where(l => l.StartsWith("sound") || l.StartsWith("says")).ToList(), Is.EqualTo(new[] { Sound(CombatSounds + 0x15), "says 31d by 0" }), "sfxq(321) say(0,31d)");
+            Assert.That(log.Where(l => l.StartsWith("sound") || l.StartsWith("says")).ToList(), Is.EqualTo(new[] { "says 31d by 0", Sound(CombatSounds + 0x15) }), "sfxq(321) say(0,31d): the queued sound plays at the frame's end, after the saying");
         }
 
         // ---- the items' hooks (use.c: the staff 0x4f, the fan 0x73)
@@ -383,10 +383,10 @@ namespace DreamForge.Tests.Spells
             var log = Trace(g, StrahdItemUse.Use(g, 0, 0, -1, new Out<int>()), onFrame: r => { if (r.WaitTicks == WorldFrame) rays.Add(g.Missiles.Count(x => x.Type == Kind)); });
             Assert.That((struck.Hp, other.Hp), Is.EqualTo((8, 10)), "the single-target type loses 2, the other is spared");
             // The item's use does not stop the world (item_use_hand pushes the clock only), so the figures near the party act
-            // in the frames' world steps and their sounds follow; only the sounds before the first frame are the fan's.
+            // in the frames' world steps and their sounds follow; only the sounds with the first frame are the fan's.
             Assert.That(log.TakeWhile(l => l != "frame" + WorldFrame).Where(l => l.StartsWith("sound")).ToList(),
-                        Is.EqualTo(new[] { Sound(MonsterSounds + g.MonsterTypes[SingleTargetType].HurtSound), Sound(CombatSounds + 0) }),
-                        "dmgmon(0), then sfxq(base_combat + 0) before the first frame");
+                        Is.EqualTo(new[] { Sound(CombatSounds + 0) }),
+                        "dmgmon(0)'s hurt sound replaced by sfxq(base_combat + 0) (slot 0, the same priority), which plays with the first frame (snd_sfx_flush_queue)");
             Assert.That(log.Count(l => l == "frame" + WorldFrame), Is.EqualTo(4), "four frames");
             Assert.That(rays, Is.All.GreaterThan(0), "the ray's records shown");
             Assert.That((g.Missiles.Count, g.StepMovement), Is.EqualTo((0, true)), "the records taken out, step movement back");

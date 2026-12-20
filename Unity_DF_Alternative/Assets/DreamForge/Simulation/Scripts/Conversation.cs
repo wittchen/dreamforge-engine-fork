@@ -32,7 +32,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the answer of op 4 was not checked and wrote behind the four slots",
                      "an answer outside 0 to 3 changes nothing", "src/game/script/dialogue.c:602-606")]
-        [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: op 28's sound and op 29's music go to the events (Sound, MusicFade, Music) without their tempo and volume; " +
+        [NotOriginal(NotOriginalKind.Placeholder, "op 29's music goes to the events (MusicFade, Music) without its tempo and volume; " +
                                                   "op 36's film is the game's placard with its effect; the busy pointer while op 38 draws is the presentation's")]
         public static IEnumerable<Request> Step(GameState g, Out<int> step)
         {
@@ -110,7 +110,7 @@ namespace DreamForge.Simulation
                     break;
                 case DialogueScript.PlaySound:
                     word = DialogueRules.Next(g);
-                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) g.Events.Post(GameEventKind.Sound, d.ScriptSoundBase + word, FullVolume);
+                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) SoundQueue.Play(g, d.ScriptSoundBase + word);
                     break;
                 case DialogueScript.PlayMusic:
                     if (g.Story == null || !g.Story.ConversationSkipsMusic(d.Id))
