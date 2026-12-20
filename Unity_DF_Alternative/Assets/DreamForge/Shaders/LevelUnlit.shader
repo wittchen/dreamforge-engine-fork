@@ -8,7 +8,8 @@
 // unshifted picture (taken from view space), and the step picks a slice of _ShadeTex (the texture darkened by that many
 // palette indices, LevelTextureCache). _ShadeFixed picks how: 0 by the wall's size, 1 the nearest shade always, 2 by the
 // pixel's row on that grid (decals, Simulation.RowShade.DecalRow, table _DFRowShadeTable), 3 by the sprite card's depth
-// (Simulation.SpriteShade: one pair per card, from the wall pairs' even entries; _DFSpriteShade per renderer).
+// (Simulation.SpriteShade: one pair per card, from the wall pairs' even entries; _DFSpriteShade per renderer). In the eye
+// a decal is also drawn 4 rows higher and behind everything but the picture behind the view (DecalPosition).
 Shader "DreamForge/LevelUnlit"
 {
     Properties
@@ -34,6 +35,10 @@ Shader "DreamForge/LevelUnlit"
         CBUFFER_START(UnityPerMaterial)
         float _ShadeFixed;
         CBUFFER_END
+        float4 _DFWallShadeParams;      // on (eye camera), wall scale (view_param_a), 16.16 cells per unit, table entries
+
+        // Simulation.RowShade.DecalRaise: rows the original draws decals above the walls of the same depth.
+        #define DECAL_RAISE 4
 
         struct Attributes
         {
@@ -50,11 +55,26 @@ Shader "DreamForge/LevelUnlit"
             float3 positionWS : TEXCOORD1;
         };
 
+        // A decal in the eye (_WALLSHADE_ON, mode 2): DECAL_RAISE rows of the original's 256-row window higher, and behind
+        // everything but the picture behind the view (pushed along its ray, so it stays where it is drawn), as the original
+        // draws decals after the floor and before the walls and sprites (decal.c decal_draw_square, frame.c).
+        float4 DecalPosition(float3 positionWS)
+        {
+            float3 v = TransformWorldToView(positionWS);
+            v *= (0.85 * _ProjectionParams.z) / max(-v.z, 1e-4);
+            float4 c = TransformWViewToHClip(v);
+            c.y += _ProjectionParams.x * (DECAL_RAISE / 128.0) * c.w;
+            return c;
+        }
+
         Varyings Vert(Attributes input)
         {
             Varyings o;
             o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
             o.positionCS = TransformWorldToHClip(o.positionWS);
+            #if defined(_WALLSHADE_ON)
+            if (_DFWallShadeParams.x > 0.5 && abs(_ShadeFixed - 2.0) < 0.5) o.positionCS = DecalPosition(o.positionWS);
+            #endif
             o.uv = input.uv;
             o.color = input.color;
             return o;
@@ -92,7 +112,6 @@ Shader "DreamForge/LevelUnlit"
             SAMPLER(sampler_ShadeTex);
             TEXTURE2D(_DFWallShadeTable);   // per size, then larger sizes, then unshaded textures: even lo, hi, odd lo, hi
             TEXTURE2D(_DFRowShadeTable);    // the decals' shade per row of the original's window (RowShade.DecalRow), in r
-            float4 _DFWallShadeParams;      // on (eye camera), wall scale (view_param_a), 16.16 cells per unit, table entries
             float4 _DFWallShadeFocal;       // the eye's focal lengths (projection m00, m11) before mouse look shifts the picture
             float4 _DFWallShadeForward;     // the eye's view direction on the ground (xz)
             float4 _DFSpriteShade;          // per sprite card: shade add, size numerator, rounding, denominator; unset: 0, 1, 0, 1
@@ -124,7 +143,14 @@ Shader "DreamForge/LevelUnlit"
                     return (int)round((row & 1) != 0 ? pairS.y : pairS.x);
                 }
                 if (_ShadeFixed > 1.5)
-                    return (int)round(LOAD_TEXTURE2D(_DFRowShadeTable, int2(clamp(row, 0, 255), 0)).r * 255.0);
+                {
+                    // The row it is drawn in (DecalPosition); a floor decal is cut at the horizon, a ceiling decal there
+                    // too (the original's clip rows 0x84 to 0x103 and 4 to 0x83 of the page).
+                    int drawn = row - DECAL_RAISE;
+                    bool floorDecal = input.positionWS.y < _WorldSpaceCameraPos.y;
+                    if (floorDecal ? drawn < 128 : drawn > 127) discard;
+                    return (int)round(LOAD_TEXTURE2D(_DFRowShadeTable, int2(clamp(drawn, 0, 255), 0)).r * 255.0);
+                }
                 int depthW = max((int)along, 0x1680);
                 int heightW = ((int)_DFWallShadeParams.y / (depthW >> 8)) & 0xFFFF;
                 int sizeW = (heightW & 0xFFF8) >> 1;
@@ -170,6 +196,7 @@ Shader "DreamForge/LevelUnlit"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_local _ _ALPHATEST_ON
+            #pragma multi_compile_local _ _WALLSHADE_ON
             half Frag(Varyings input) : SV_Target { Sample(input); return 0; }
             ENDHLSL
         }
