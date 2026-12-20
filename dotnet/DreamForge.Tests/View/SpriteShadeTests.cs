@@ -56,6 +56,7 @@ namespace DreamForge.Tests
             var day = AtHour(14);
             Assert.That((SpriteShade.Pair(day, OneCell, 0), SpriteShade.Pair(day, TwoCells, 0)), Is.EqualTo((0, 0x0101)), "14:00");
             Assert.That(SpriteShade.Pair(night, 500, 0), Is.EqualTo(0x0606), "size 500: entry 248");
+            night.Walls[night.Walls.Length - 1] = 0x0303;   // S's last pair is 0 at every hour; set one that tells them apart
             Assert.That(SpriteShade.Pair(night, 500, 300), Is.EqualTo(0), "entry 548, beyond the table: unshaded, not the last pair as a wall");
         }
     }

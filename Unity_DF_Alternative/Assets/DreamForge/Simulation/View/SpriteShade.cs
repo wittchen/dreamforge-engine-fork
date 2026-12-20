@@ -12,7 +12,7 @@ namespace DreamForge.Simulation
     /// steps from the wall shade table (<see cref="RowShade.Walls"/>), one pair for the whole picture; the steps alternate
     /// from row to row, and every other screen column swaps them (the option Sprite Dithering on).
     /// </summary>
-    [NotOriginal(NotOriginalKind.Inferred, "the steps alternate by the row's parity on the window; the original's column scalers (compiled into SINTAB) are taken to start with the low byte at the picture's first drawn row, as for walls")]
+    [NotOriginal(NotOriginalKind.Placeholder, "the steps alternate by the row's parity on the window; the original's column scalers (compiled into SINTAB) are taken to start with the low byte at the picture's first drawn row, as the engine does for walls")]
     public static class SpriteShade
     {
         /// <summary>The nearest depth view_project_point projects (16.16 cells along the view, less its 1/8 cell): nearer is not drawn.</summary>
