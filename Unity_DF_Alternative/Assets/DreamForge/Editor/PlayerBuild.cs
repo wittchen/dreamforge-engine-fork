@@ -7,7 +7,8 @@
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
 // builds without one.
 // Every build carries NOTICE and LICENSES (BuildLicences): next to the executable, in a macOS app in Contents/Resources.
-// Every build has Unity's online services and engine diagnostics off (BuildServices); it fails when one is on.
+// Every build has Unity's online services and engine diagnostics off and no Unity Cloud binding (BuildServices); it fails
+// when one is on or the project is bound.
 // Builds with the Steam module are for your own use only for now (NOTICE).
 using System;
 using System.Diagnostics;
@@ -136,8 +137,9 @@ namespace DreamForge.Build
         }
 
         /// <summary>
-        /// Reads every switch of <see cref="BuildServices.Switches"/> from the settings in memory, which the build uses.
-        /// Returns the line for the build log; <paramref name="ok"/> is false when one is on or missing.
+        /// Reads every switch of <see cref="BuildServices.Switches"/> and every field of <see cref="BuildServices.Binding"/>
+        /// from the settings in memory, which the build uses. Returns the line for the build log; <paramref name="ok"/> is
+        /// false when a switch is on, a binding field is set, or one of them is missing.
         /// </summary>
         internal static string ServicesCheck(string when, out bool ok)
         {
@@ -149,10 +151,15 @@ namespace DreamForge.Build
                 if (field == null) return null;
                 return field.propertyType == SerializedPropertyType.Boolean ? (field.boolValue ? 1 : 0) : field.intValue;
             });
+            on.AddRange(BuildServices.Bound(s =>
+            {
+                if (!settings.TryGetValue(s.File, out var file)) settings[s.File] = file = Settings(s.File);
+                return file?.FindProperty(s.Path)?.stringValue;
+            }));
             ok = on.Count == 0;
             return ok
-                ? $"[Build] Unity's online services and engine diagnostics are off {when} ({BuildServices.Switches.Count} switches)"
-                : $"[Build] Unity's services are not off {when}, the build fails: {string.Join("; ", on)}";
+                ? $"[Build] Unity's online services and engine diagnostics are off and no Unity Cloud project is bound {when} ({BuildServices.Switches.Count} switches, {BuildServices.Binding.Count} binding fields)"
+                : $"[Build] Unity's services are not off or a Unity Cloud project is bound {when}, the build fails: {string.Join("; ", on)}";
         }
 
         /// <summary>The object of a settings file in ProjectSettings, to read and write its fields; null when there is none.</summary>
