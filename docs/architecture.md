@@ -223,6 +223,7 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 ```
 
 - Each `Source` names one exact program file or revenloft-re commit, pinned by checksum.
+- A third source is ymfm, Aaron Giles' Yamaha FM chip emulators (BSD-3-Clause, commit `30a28718b39e9de98632a1b985ebdff4a1fd8196`, the copy revenloft-re keeps unchanged in `src/thirdparty/ymfm`): `Audio/Opl/` is a C# translation of its OPL2 and OPL3 parts, marked `[PortedFrom("ymfm", "src/<file>", "<function>")]`, and each of its files carries ymfm's notice (`NOTICE`, `LICENSES/ymfm.txt`).
 - The doc comment says in one or two sentences what the function does.
 - Known bugs of the original (revenloft-re `docs/refactor/original-bugs.md`) are marked where the port meets them: `[OriginalBug(id, original, now, where)]` when the port fixes one, `[OriginalBugKept(id, decision, where)]` when it keeps one on purpose. `docs/ported.md` lists both.
 - A bug of the original that the fork finds itself, not in revenloft-re's list, gets the next free id `DF-E<n>` (find the highest with `grep -rhoE "DF-E[0-9]+"` over `Unity_DF_Alternative/Assets`, `docs` and `dotnet`) and is marked the same way; its attribute text says that the find is the fork's. The owner decides it like the known bugs.
