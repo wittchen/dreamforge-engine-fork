@@ -29,11 +29,11 @@ namespace DreamForge.Tests.Sound
 
         /// <summary>
         /// snd_music_switch: the song that plays stops; a song still loaded goes on where it was halted, faded in from silence
-        /// with its own tempo, or at once with the music's tempo; a song not loaded stays silent while it counts as the current
-        /// song (DF-E140, kept; snd "music_switch case 16": only the stop, cur=4).
+        /// with its own tempo, or at once with the music's tempo; a song not loaded fades in from its beginning (DF-E140, fixed;
+        /// the original stayed silent, snd "music_switch case 16": only the stop, cur=4).
         /// </summary>
         [Test]
-        public void SwitchResumesALoadedSongAndLeavesAnUnloadedOneSilent()
+        public void SwitchResumesALoadedSongAndFadesAnUnloadedOneInFromItsStart()
         {
             var g = new GameState();
             MusicPlayer.Play(g, 9, 1);
@@ -51,10 +51,9 @@ namespace DreamForge.Tests.Sound
             MusicPlayer.Play(g, 9, 2);              // as a conversation brings back song 2: the group played anew, only song 2 loaded
             Taken(g);
             MusicPlayer.Switch(g, 1, 2500);
-            Assert.That(Taken(g), Is.EqualTo(new[] { Stop }), "DF-E140: song 1 is not loaded, nothing plays");
-            Assert.That((g.Music.Song, g.Music.Playing), Is.EqualTo((1, false)), "while song 1 counts as the current one");
-            MusicPlayer.Start(g, 2);
-            Assert.That(Taken(g), Is.EqualTo(new[] { "PlayMusic(music group 9 song 2 at volume 100, tempo 100)" }), "the next start plays again, with no song to stop");
+            Assert.That(Taken(g), Is.EqualTo(new[] { Stop, "PlayMusic(music group 9 song 1 at volume 100, tempo 100, faded in over 2500 ms)" }),
+                        "DF-E140 fixed: song 1 is not loaded, so it fades in from its start (the original stayed silent)");
+            Assert.That((g.Music.Song, g.Music.Playing, g.Music.Loaded[1]), Is.EqualTo((1, true, true)), "song 1 plays and is loaded");
         }
 
         /// <summary>

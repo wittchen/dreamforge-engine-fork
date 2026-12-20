@@ -35,7 +35,7 @@ namespace DreamForge.Simulation
         public readonly bool[] Registered = new bool[Songs];
         /// <summary>
         /// Whether <see cref="Song"/> really runs in the driver: false when it was set without a sequence behind it (a slot without
-        /// a handle, or DF-E140); a song that does not run is only forgotten by a fade.
+        /// a handle); a song that does not run is only forgotten by a fade.
         /// </summary>
         public bool Playing;
 
@@ -179,13 +179,14 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Switches to song <paramref name="k"/>: the song that plays is stopped; a song still loaded goes on from where it was
         /// halted at the music's volume (with its tempo set again), or from silence fading in over <paramref name="ms"/>
-        /// milliseconds (its own tempo kept); a song not loaded stays silent (DF-E140). Nothing when the music is off or the song plays already.
+        /// milliseconds (its own tempo kept); a song not loaded starts from its beginning, fading in over <paramref name="ms"/> milliseconds
+        /// (DF-E140, fixed: the original stayed silent). Nothing when the music is off or the song plays already.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_switch")]
-        [OriginalBugKept("DF-E140", "found in the fork's reading, not in revenloft-re's list: a song not loaded was handed to snd_music_start_fade_in after the current song had been set to it, " +
-                                    "so that function saw the song as playing and returned: the music stayed silent with the song counted as playing (revenloft-re's own test, music_switch case 16, shows it); " +
-                                    "in the game when a conversation, a film or a document brought back song 2 (a hostile figure was near) and the figure went away",
-                         "src/engine/audio/music.c:590-596")]
+        [OriginalBug("DF-E140", "found in the fork's reading, not in revenloft-re's list: a song not loaded was handed to snd_music_start_fade_in after the current song had been set to it, " +
+                                "so that function saw the song as playing and returned: the music stayed silent with the song counted as playing (revenloft-re's own test, music_switch case 16, shows it); " +
+                                "in the game when a conversation, a film or a document brought back song 2 (a hostile figure was near) and the figure went away",
+                     "the song not loaded fades in from its beginning (Thomas, 20.12.2026: \"Berichtigen\")", "src/engine/audio/music.c:590-596")]
         public static void Switch(GameState g, int k, int ms)
         {
             var m = g.Music;
@@ -196,7 +197,8 @@ namespace DreamForge.Simulation
             if (!HasHandle(m, k)) return;
             if (!m.Loaded[k])
             {
-                StartFadeIn(g, k, ms);      // returns at once: k is the current song already (DF-E140)
+                m.Song = MusicState.None;   // DF-E140: the original kept k as the current song here, so start_fade_in returned at once
+                StartFadeIn(g, k, ms);
                 return;
             }
             m.Playing = true;
