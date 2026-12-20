@@ -556,6 +556,12 @@ namespace DreamForge.World
                 foreach (string pace in cardPace) Debug.Log($"[SIM] pace given on the command line: {pace}");
                 foreach (string paceError in cardPaceErrors) Debug.LogWarning($"[SIM] {paceError}");
                 // ==== Stage "title, menus and character creation", area 4: the cards' pace (end) ====
+                // ==== Stage "sound", area "music in the simulation": the fades' time (begin) ====
+                // -music-fade: the time of every music fade and of the waits for them, set in the game's world rules
+                var musicFade = GameProfile.MusicFadeFromArguments(Environment.GetCommandLineArgs(), Profile.World, out var musicFadeErrors);
+                foreach (string fade in musicFade) Debug.Log($"[SIM] given on the command line: {fade}");
+                foreach (string fadeError in musicFadeErrors) Debug.LogWarning($"[SIM] {fadeError}");
+                // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 // ==== Stage "title, menus and character creation", area 1: the title (begin) ====

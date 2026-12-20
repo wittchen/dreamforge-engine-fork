@@ -383,12 +383,12 @@ namespace DreamForge.Tests.Creation
             while (r.Kind != RequestKind.Done)
             {
                 r = runner.Advance(1, null);
-                while (g.Events.TryTake(out var e)) events.Add((g.Clock.Ticks - start, e.Kind, e.Kind == GameEventKind.PlaySample ? e.Sound.Sample : e.Value));
+                while (g.Events.TryTake(out var e)) events.Add((g.Clock.Ticks - start, e.Kind, e.Kind == GameEventKind.PlaySample ? e.Sound.Sample : e.Kind == GameEventKind.PlayMusic ? e.Sound.Group : e.Value));
             }
             Assert.That(g.Clock.Ticks - start, Is.EqualTo(140u), "70 pictures of 2 ticks");
             Assert.That(events, Is.EqualTo(new[]
             {
-                (2u, GameEventKind.Music, L.TitleMusic),
+                (2u, GameEventKind.PlayMusic, L.TitleMusic),
                 (4u, GameEventKind.PlaySample, 100 + L.TitleSoundLogo),
                 (52u, GameEventKind.PlaySample, 100 + L.TitleSoundBand),
                 (74u, GameEventKind.PlaySample, 100 + L.TitleSoundLogo),

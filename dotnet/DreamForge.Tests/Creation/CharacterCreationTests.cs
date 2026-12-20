@@ -446,7 +446,7 @@ namespace DreamForge.Tests.Creation
             var start = T.StartEquipment[CreationRules.ClassFighter, CreationRules.RaceHuman];         // a human fighter's row
             Assert.That(party.Value[0].Items.Take(10), Is.EqualTo(start.Pack.Take(10)), "the starting equipment's pack");
             Assert.That(party.Value[0].Items.Skip(14).Take(4), Is.EqualTo(new[] { start.Hand0, start.Hand1, start.Body, start.Head }), "and the hands, body and head");
-            Assert.That(run.Events.Count(e => e.Kind == GameEventKind.MusicFade), Is.EqualTo(1), "the music fades out");
+            Assert.That(run.Events.Count(e => e.Kind == GameEventKind.FadeOutMusic), Is.EqualTo(1), "the music fades out");
             Assert.That((gs.Screen.FullOpen, gs.Screen.FullOverPlay), Is.EqualTo((false, false)), "the pages closed");
         }
 

@@ -168,7 +168,8 @@ namespace DreamForge.Tests.World
             Assert.That((Step(g, "29 6"), g.Dialogue.Pc, Events(g).Count), Is.EqualTo((0, 2, 0)), "no music in conversation 0x1a");
             g.Dialogue.Id = 3;
             Step(g, "29 6");
-            Assert.That(Events(g).Select(e => e.ToString()), Is.EqualTo(new[] { "Music(6)" }), "the music waits for a running fade, it starts none");
+            Assert.That(Events(g).Select(e => e.ToString()), Is.EqualTo(new[] { "PlayMusic(music group 6 song 1 at volume 55, tempo 100, faded in over 2500 ms)" }),
+                        "no music played, so there is no fade to wait for; tempo 100 and volume 0x37, group 6's song 1 faded in (dialogue.c:666-669)");
             Step(g, "6 0x55");
             Assert.That(g.HeldItem, Is.EqualTo(0x55), "op 6 onto the empty cursor");
             Step(g, "40 0x55");
@@ -271,9 +272,10 @@ namespace DreamForge.Tests.World
             g.SetQuestFlag(0x2e);
             RunClicking(g, Conversation.Start(g, 0x13));
             Assert.That(g.Here.Fixtures.Any(x => x.Type == StrahdConversations.DissolvingFixture), Is.False, "after conversation 0x13's script");
+            MusicPlayer.Play(g, 7, MusicPlayer.LevelSong);
             Events(g);
             RunClicking(g, Conversation.Start(g, StrahdConversations.KeepsMusic));
-            Assert.That(Events(g).Any(e => e.Kind == GameEventKind.MusicFade || e.Kind == GameEventKind.MusicResume), Is.False, "Strahd's return keeps the music");
+            Assert.That(Events(g).Any(e => e.Kind == GameEventKind.FadeOutMusic || e.Kind == GameEventKind.PlayMusic || e.Kind == GameEventKind.StopMusic), Is.False, "Strahd's return keeps the music");
         }
 
         [Test]
@@ -289,6 +291,66 @@ namespace DreamForge.Tests.World
             Assert.That((f.Frame, m.Timer, g.Screen.FullOpen), Is.EqualTo((2, 998, false)), "leaving the inventory (inventory.c:1411)");
             RunClicking(g, StrahdStory.PlayScene(g, StrahdStory.PrologueScene));
             Assert.That(f.Frame, Is.EqualTo(2), "no redraw after the prologue");
+        }
+
+        // The music that plays before a conversation or a film: group 7's song 1 at volume 90 and tempo 103.
+        static void MusicBefore(GameState g)
+        {
+            MusicPlayer.Play(g, 7, MusicPlayer.LevelSong);
+            MusicPlayer.SetVolume(g, 90);
+            MusicPlayer.SetTempo(g, 103);
+            Events(g);
+        }
+
+        // The songs' commands (played, stopped, faded out); the redraw at the end runs the ambience, which sets the volume and
+        // tempo by the nearest hostile figure (main.c:157).
+        static string[] MusicEvents(GameState g) => Events(g).Where(e => e.Kind == GameEventKind.PlayMusic || e.Kind == GameEventKind.StopMusic || e.Kind == GameEventKind.FadeOutMusic)
+                                                             .Select(e => e.ToString()).ToArray();
+
+        /// <summary>
+        /// dialogue_start_encounter: the music's group, song, volume and tempo are remembered before it fades out; at the end
+        /// it fades out, the fade is waited for, and the remembered music fades in with its volume and tempo (dialogue.c:937-943).
+        /// </summary>
+        [Test]
+        public void AConversationBringsBackTheMusicWithItsVolumeAndTempo()
+        {
+            var g = World(("A", 0));
+            MusicBefore(g);
+            RunClicking(g, Conversation.Start(g, 0x12));
+            var music = MusicEvents(g);
+            Assert.That(music.First(), Is.EqualTo("FadeOutMusic(the music fades out over 2500 ms)"), "faded out at the start");
+            Assert.That(music.Last(), Is.EqualTo("PlayMusic(music group 7 song 1 at volume 90, tempo 103, faded in over 2500 ms)"), "and back at the end, with its volume and tempo");
+            Assert.That((g.Music.Group, g.Music.Song), Is.EqualTo((7, 1)));
+        }
+
+        /// <summary>
+        /// cine_begin and cine_end: the music is remembered and faded out before a film, faded out again after it, the fade
+        /// waited for, and the remembered music faded in with its volume and tempo; scenes 2 to 7 stop it and enter a level,
+        /// which fades its own music in, and nothing comes back (MUSIC_SCENE_OWN).
+        /// </summary>
+        [Test]
+        public void AFilmBringsBackTheMusicUnlessItsSceneEntersALevel()
+        {
+            var g = World(("A", 0));
+            MusicBefore(g);
+            RunClicking(g, StrahdStory.PlayScene(g, 1));
+            Assert.That(MusicEvents(g), Is.EqualTo(new[]
+            {
+                "FadeOutMusic(the music fades out over 2500 ms)", "FadeOutMusic(the music fades out over 2500 ms)", "FadeOutMusic(the music fades out over 2500 ms)",
+                "StopMusic(the music stops)", "PlayMusic(music group 7 song 1 at volume 90, tempo 103, faded in over 2500 ms)",
+            }), "cine_begin's fade, cine_end's two fades and the wait, then the music back (player.c:397-402)");
+
+            g.LevelSource = n =>
+            {
+                var lv = NewLevel(16, 16);
+                lv.Header.Music = 0x20;
+                return lv;
+            };
+            MusicBefore(g);
+            RunClicking(g, StrahdStory.PlayScene(g, 6));
+            var music = MusicEvents(g);
+            Assert.That(music.Last(), Does.StartWith("PlayMusic(music group 32 song 1 at volume"), "level 0xc's own music");
+            Assert.That(music.Count(e => e.StartsWith("PlayMusic")), Is.EqualTo(1), "and nothing brought back");
         }
 
         [Test]

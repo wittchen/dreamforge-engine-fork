@@ -307,14 +307,18 @@ namespace DreamForge.Games
 
         /// <summary>
         /// Film <paramref name="scene"/> (scene 7 only once, quest flag 0x25): scene 2 is the one for the number of members
-        /// left (2-5), the ending 10 the one without the living (11) when none is left; then its story effect.
+        /// left (2-5), the ending 10 the one without the living (11) when none is left; then its story effect. The music's
+        /// frame of a film (cine_begin, cine_end): before it the music is remembered (group, song, tempo, volume) and faded
+        /// out, the prologue's excepted; after it the music fades out again; after a film in the game the remembered music
+        /// comes back, faded in once the fade is waited for (not after scenes 2 to 7, which stop it and enter a level with its
+        /// own music); after the intro and the prologue only the fade is waited for.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play")]
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_begin")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_end")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log), Thomas, 17.12.2026: films stay placards; the music kept, faded and " +
-                                                  "brought back, and the credits after the endings (cine_story_closed) come with the films")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log), Thomas, 17.12.2026: films stay placards; of the sound only the music's frame is there " +
+                                                  "(Thomas, 20.12.2026), not the film's own music, sounds and voices; the credits after the endings (cine_story_closed) come with the films")]
         public static IEnumerable<Request> PlayScene(GameState g, int scene)
         {
             if (scene == 7 && Q(g, 0x25)) yield break;
@@ -333,12 +337,56 @@ namespace DreamForge.Games
                 if (n == 0) scene = 11;
             }
             g.Events.Post(GameEventKind.Scene, scene);
+            // ==== Stage "sound", area "music in the simulation": the film's frame of the music (begin) ====
+            var music = g.Music;
+            int group = MusicState.None, song = MusicState.None, tempo = music.Tempo, volume = music.Volume;
+            if (scene != PrologueScene)
+            {
+                song = music.Song;                                                                                  // cine_begin
+                group = music.Group;
+                tempo = music.Tempo;
+                volume = music.Volume;
+                MusicPlayer.FadeOut(g, music.FadeTime);
+            }
+            // ==== Stage "sound", area "music in the simulation": the film's frame of the music (end) ====
             Ticks.Push(g, 0);                                                                                       // cine_begin: the clock held
             yield return Request.Call(Placard.Show(g, ScenePlacard + scene));
+            MusicPlayer.FadeOut(g, music.FadeTime);                                                                 // cine_end
             yield return Request.Call(SceneEffect(g, scene));
+            // ==== Stage "sound", area "music in the simulation": the music after the film (begin) ====
+            if (scene != IntroScene && scene != PrologueScene)
+            {
+                if (!SceneEntersOwnMusic(scene))
+                {
+                    if (music.Group != MusicState.None)
+                    {
+                        MusicPlayer.FadeOut(g, music.FadeTime);
+                        yield return Request.Call(MusicPlayer.WaitFade(g));
+                    }
+                    if (group != MusicState.None)                                                                   // MUSIC_KEEP_ALL: no music before the film
+                    {
+                        MusicPlayer.Stop(g);
+                        MusicPlayer.SetTempo(g, tempo);
+                        MusicPlayer.SetVolume(g, volume);
+                        MusicPlayer.PlayFade(g, group, song, music.FadeTime);
+                    }
+                }
+            }
+            else if (music.Group != MusicState.None)
+            {
+                MusicPlayer.FadeOut(g, music.FadeTime);
+                yield return Request.Call(MusicPlayer.WaitFade(g));
+            }
+            // ==== Stage "sound", area "music in the simulation": the music after the film (end) ====
             if (scene != IntroScene && scene != PrologueScene) yield return Request.Call(ViewRedraw.Redraw(g));     // cine_end: the play screen drawn again
             Ticks.Pop(g);
         }
+
+        /// <summary>
+        /// Whether film <paramref name="scene"/>'s story effect stopped the music and entered a level with its own (scenes 2 to 7:
+        /// cine_story_effect gives MUSIC_SCENE_OWN), so cine_end brings back nothing.
+        /// </summary>
+        public static bool SceneEntersOwnMusic(int scene) => scene >= 2 && scene <= 7;     // stage "sound", area "music in the simulation"
 
         /// <summary>The films after which cine_end does not draw the play screen again (CINE_SCENE_INTRO, CINE_SCENE_PROLOGUE).</summary>
         public const int IntroScene = 0, PrologueScene = 12;
@@ -353,10 +401,10 @@ namespace DreamForge.Games
         /// <summary>
         /// What a film does to the game: 1 quest flag 0x2b; 2-5 the party to level 0xc (cell 0x16, 0xd, facing 0); 6 to
         /// level 0xc (0x17, 0x17, facing 0x10e); 7 to level 0xb (2, 0x41, facing 0x10e) with quest flag 0x25, item 0x6e and
-        /// the story door gone; 9 the party to cell (0x15, 0x2b), facing 0xb4.
+        /// the story door gone; 9 the party to cell (0x15, 0x2b), facing 0xb4. Scenes 2 to 7 first wait for the music's fade
+        /// and stop it, so the level they enter fades its own music in.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_effect")]
-        [NotOriginal(NotOriginalKind.Placeholder, "scenes 2 to 7 wait for the music to fade and stop it (snd_music_wait_fade, snd_music_stop): comes with the sound")]
         public static IEnumerable<Request> SceneEffect(GameState g, int scene)
         {
             switch (scene)
@@ -365,12 +413,15 @@ namespace DreamForge.Games
                     g.SetQuestFlag(0x2b);
                     break;
                 case 2: case 3: case 4: case 5:
+                    yield return Request.Call(EndMusic(g));
                     yield return Request.Call(Put(g, 0x16, 0xd, 0, 0xc));
                     break;
                 case 6:
+                    yield return Request.Call(EndMusic(g));
                     yield return Request.Call(Put(g, 0x17, 0x17, 0x10e, 0xc));
                     break;
                 case 7:
+                    yield return Request.Call(EndMusic(g));
                     yield return Request.Call(Put(g, 2, 0x41, 0x10e, 0xb));
                     g.SetQuestFlag(0x25);
                     GiveItem(g, 0x6e);
@@ -382,6 +433,13 @@ namespace DreamForge.Games
                     g.Facing = 0xb4;
                     break;
             }
+        }
+
+        // snd_music_wait_fade, snd_music_stop (stage "sound", area "music in the simulation").
+        static IEnumerable<Request> EndMusic(GameState g)
+        {
+            yield return Request.Call(MusicPlayer.WaitFade(g));
+            MusicPlayer.Stop(g);
         }
 
         static IEnumerable<Request> Put(GameState g, int col, int row, int facing, int level)

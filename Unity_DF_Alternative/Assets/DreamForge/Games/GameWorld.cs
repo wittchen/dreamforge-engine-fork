@@ -71,6 +71,20 @@ namespace DreamForge.Games
         /// <summary>The game's rule for the figure types the automap shows as allies (mon_type_is_talk_target or mon_type_is_bystander); null: none.</summary>
         public Func<GameState, int, bool> IsAllyType;
         // ==== Stage "automap", area 1: the automap (end) ====
+        // ==== Stage "sound", area "music in the simulation": the fades' time (begin) ====
+        /// <summary>
+        /// The time in milliseconds every music fade of the original's takes (<see cref="MusicState.FadeTime"/>), and so the
+        /// waits for them; -1 (not set): the original's 2500 (MUSIC_FADE_TIME). The start option -music-fade writes it
+        /// (GameProfile.MusicFadeFromArguments).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the fades' time as a start option for the acceptance (Thomas, 20.12.2026: the waits as the original's, their time settable)")]
+        public int MusicFade = -1;
+        /// <summary>
+        /// The music's volume the game's program sets at its start (S: game_init's snd_music_set_volume(0x5a)), for every new
+        /// state, the developer's start included; 0: the music module's own 100.
+        /// </summary>
+        public int MusicStartVolume;
+        // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
     }
 
     public static class GameWorld
@@ -131,6 +145,8 @@ namespace DreamForge.Games
             g.FrameTicks = w.FrameTicks;
             g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
             g.HandPace = w.HandPace > 0 ? w.HandPace : 100;
+            g.Music.FadeTime = w.MusicFade >= 0 ? w.MusicFade : MusicState.OriginalFadeTime;    // stage "sound", area "music in the simulation"
+            if (w.MusicStartVolume > 0) MusicPlayer.SetVolume(g, w.MusicStartVolume);          // the program's start (game_init), before anything plays
             g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
             g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
             g.View = ViewTables.Parse(read("SINTAB"));

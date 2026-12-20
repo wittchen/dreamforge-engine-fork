@@ -66,7 +66,7 @@ namespace DreamForge.Simulation
             {
                 Ticks.FrameMark(g);
                 ViewPicture.ShowHud(g, t.DefeatPicture + t.DefeatFrames[step]);    // gfx_draw_resource_picture(4, 0x20, hud + picture + frame, 0), hud_draw_view_frame
-                if (step == 0 && t.DefeatMusic >= 0) g.Events.Post(GameEventKind.Music, t.DefeatMusic);
+                if (step == 0 && t.DefeatMusic >= 0) MusicPlayer.Play(g, t.DefeatMusic, MusicPlayer.LevelSong);     // snd_music_play(0x11, 1)
                 if (step == t.DefeatWipeStep && step + 1 < t.DefeatFrames.Length)
                 {
                     yield return Request.Frame(g.FrameTicks);                       // gfx_present_page
