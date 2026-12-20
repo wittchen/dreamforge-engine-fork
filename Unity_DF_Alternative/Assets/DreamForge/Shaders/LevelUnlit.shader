@@ -6,7 +6,8 @@
 // With _WALLSHADE_ON (S's walls) the eye camera draws the original's distance shade: the wall's drawn size at its depth
 // picks a pair of shade steps (WallShadeView, Simulation.WallShade), dithered on the original's 256 x 256 pixel grid of its
 // unshifted picture (taken from view space), and the step picks a slice of _ShadeTex (the texture darkened by that many
-// palette indices, LevelTextureCache). _ShadeFixed picks how: 0 by the wall's size, 1 the nearest shade always, 2 by the
+// palette indices, LevelTextureCache); decals and sprites are drawn from their palette indices instead, the colour of
+// index - step in the palette (_IndexTex, _PaletteTex, Simulation.PaletteShade). _ShadeFixed picks how: 0 by the wall's size, 1 the nearest shade always, 2 by the
 // pixel's row on that grid (decals, Simulation.RowShade.DecalRow, table _DFRowShadeTable), 3 by the sprite card's depth
 // (Simulation.SpriteShade: one pair per card, from the wall pairs' even entries; _DFSpriteShade per renderer). In the eye
 // a decal is also drawn 4 rows higher and behind everything but the picture behind the view (DecalPosition).
@@ -19,6 +20,8 @@ Shader "DreamForge/LevelUnlit"
         [Enum(UnityEngine.Rendering.ColorWriteMask)] _ColorMask ("Colour mask (0: depth only)", Float) = 15
         [Enum(Off, 0, On, 1)] _ZWrite ("Depth write", Float) = 1
         _ShadeTex ("Shade steps (wall shading)", 2DArray) = "" {}
+        _IndexTex ("Palette index and cover (decals, sprites)", 2D) = "black" {}
+        _PaletteTex ("Palette (decals, sprites)", 2D) = "black" {}
         _ShadeFixed ("Shade mode (0 size, 1 nearest, 2 row, 3 sprite)", Float) = 0
         _SpriteColumns ("Sprite columns (half width, first column, texture width)", Vector) = (0, 0, 1, 0)
     }
@@ -112,6 +115,9 @@ Shader "DreamForge/LevelUnlit"
             #if defined(_WALLSHADE_ON)
             TEXTURE2D_ARRAY(_ShadeTex);
             SAMPLER(sampler_ShadeTex);
+            TEXTURE2D(_IndexTex);           // decals and sprites: palette index in r, cover in g (PaletteShade.Pack)
+            SAMPLER(sampler_IndexTex);
+            TEXTURE2D(_PaletteTex);         // the level's palette, 256 x 1
             TEXTURE2D(_DFWallShadeTable);   // per size, then larger sizes, then unshaded textures: even lo, hi, odd lo, hi
             TEXTURE2D(_DFRowShadeTable);    // the decals' shade per row of the original's window (RowShade.DecalRow), in r
             float4 _DFWallShadeFocal;       // the eye's focal lengths (projection m00, m11) before mouse look shifts the picture
@@ -175,7 +181,16 @@ Shader "DreamForge/LevelUnlit"
                 #if defined(_WALLSHADE_ON)
                 if (_DFWallShadeParams.x > 0.5)
                 {
-                    t = SAMPLE_TEXTURE2D_ARRAY(_ShadeTex, sampler_ShadeTex, input.uv, ShadeStep(input));
+                    int step = ShadeStep(input);
+                    if (_ShadeFixed > 1.5)
+                    {
+                        // Simulation.PaletteShade.Shade: the colour of (index - step) as a byte, black where transparent
+                        float2 ic = SAMPLE_TEXTURE2D(_IndexTex, sampler_IndexTex, input.uv).rg;
+                        int index = (int)round(ic.x * 255.0);
+                        t = half4(LOAD_TEXTURE2D(_PaletteTex, int2((index - step) & 255, 0)).rgb * ic.y, ic.y);
+                    }
+                    else
+                        t = SAMPLE_TEXTURE2D_ARRAY(_ShadeTex, sampler_ShadeTex, input.uv, step);
                     #if defined(_ALPHATEST_ON)
                     clip(t.a - 0.5h);
                     #endif
