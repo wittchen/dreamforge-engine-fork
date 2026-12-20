@@ -25,6 +25,7 @@
     <Compile Include="$(EngineSrc)Runtime/World/ScreenPalettes.cs" Link="World/ScreenPalettes.cs" />
     <!-- The licence notices a player build carries; PlayerBuild (editor only) copies them with it. -->
     <Compile Include="$(EngineSrc)Editor/BuildLicences.cs" Link="Build/BuildLicences.cs" />
+    <Compile Include="$(EngineSrc)Editor/BuildServices.cs" Link="Build/BuildServices.cs" />
     <!-- The sound output's Unity-free half: the command-line options, the playback of the commands across the two threads, the game's sound files. -->
     <Compile Include="$(EngineSrc)Runtime/Audio/AudioOptions.cs" Link="Audio/AudioOptions.cs" />
     <Compile Include="$(EngineSrc)Runtime/Audio/SoundPlayback.cs" Link="Audio/SoundPlayback.cs" />
