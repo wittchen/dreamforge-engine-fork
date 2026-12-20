@@ -25,11 +25,12 @@ namespace DreamForge.World
     /// The figures and missiles of the shown level as cards: <see cref="Take"/> at each new scene (which figures and
     /// missiles there are and where), <see cref="Place"/> every frame (where they stand now, gliding or not). Each figure
     /// has three cards: its picture, the upper layer (the two-layer figure) and the glow; a missile has one.
-    /// The cards show the pictures unshaded (Simulation.WallShade: sprites are not shaded yet), so the option "Sprite
-    /// Dithering" (GameOptions.SpriteDither) changes nothing here: the original draws a figure with a pair of distance
-    /// shade steps and the option alternates the pair per screen column (on) or per drawn picture column (off).
+    /// The eye shades the cards by their depth (Simulation.SpriteShade, shader mode 3): each card tells the shader what
+    /// its figure's type adds to the shade index and how much smaller the two-layer figure's pictures are drawn
+    /// (<see cref="ShadeOf"/>). The shader alternates the pair's two steps per screen column, as the option "Sprite
+    /// Dithering" (GameOptions.SpriteDither) on does; off, the original alternates them per drawn picture column.
     /// </summary>
-    [NotOriginal(NotOriginalKind.Placeholder, "the option Sprite Dithering is kept but not shown: the figures are not shaded by distance yet, and the option only alternates the two shade steps of that shading per screen column (on) or per drawn picture column (off) (sprscale.c draw_run)")]
+    [NotOriginal(NotOriginalKind.Placeholder, "the option Sprite Dithering is kept but not followed: the shade steps alternate per screen column (the option on); off, the original alternates them per drawn picture column (sprscale.c draw_run)")]
     public sealed class FigureCards
     {
         /// <summary>Card layers: the picture, the upper layer, the glow.</summary>
@@ -226,6 +227,21 @@ namespace DreamForge.World
         }
 
         internal bool Drawn(int entry) => entry >= 0 && cache.IsDrawn(entry);
+
+        /// <summary>
+        /// What the shader needs for layer <paramref name="layer"/> of <paramref name="t"/> beyond the card's depth: what
+        /// the figure's type adds to the shade index (type +0x27; 0 for a missile), and the size's numerator, rounding and
+        /// denominator: the two-layer figure's picture and upper layer are drawn at the smaller size, its glow at the
+        /// distance (view_draw_sprites).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
+        internal Vector4 ShadeOf(Thing t, int layer, SpritePicture p)
+        {
+            int add = t.Kind == SpriteKind.Monster && g?.Here != null && t.Index < g.Here.Monsters.Count ? g.TypeOf(t.Index).Shade : 0;
+            bool smaller = layer != Halo && p.Scale != 1;
+            return smaller ? new Vector4(add, DrawList.TwoLayerScaleNum, DrawList.TwoLayerScaleRound, DrawList.TwoLayerScaleDen)
+                           : new Vector4(add, 1, 0, 1);
+        }
         internal Material MaterialOf(int entry) => cache.Material(entry);
 
         /// <summary>
@@ -265,6 +281,8 @@ namespace DreamForge.World
         FigureCards.Thing thing;
         int layer;
         MeshRenderer meshRenderer;
+        MaterialPropertyBlock shadeBlock;
+        static readonly int SpriteShadeId = Shader.PropertyToID("_DFSpriteShade");
 
         /// <summary>The thing's number in the state's list (figures) or missiles.</summary>
         public int Index => thing != null ? thing.Index : -1;
@@ -302,6 +320,9 @@ namespace DreamForge.World
             float size = layer == FigureCards.Halo ? 1f : (float)p.Scale;   // the glow is drawn at the figure's distance (view_draw_sprites)
             meshRenderer.enabled = true;
             meshRenderer.sharedMaterial = owner.MaterialOf(entry);
+            shadeBlock ??= new MaterialPropertyBlock();
+            shadeBlock.SetVector(SpriteShadeId, owner.ShadeOf(thing, layer, p));
+            meshRenderer.SetPropertyBlock(shadeBlock);
             transform.localScale = owner.ScaleOf(entry, size);
             float top = owner.TopOf(size, layer == FigureCards.Upper ? owner.UpperLift : 0);
             var at = new Vector3(Anchor.x, top, Anchor.y);

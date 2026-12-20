@@ -54,8 +54,9 @@ namespace DreamForge.World
         public string OverrideFolder { get; set; }
 
         /// <summary>
-        /// Which entries the original darkens by distance as walls (Simulation.WallShade): -1 not, 0 by the wall's drawn
-        /// size, 1 with the nearest shade always (the textures the original leaves unshaded). Null: none. Such an entry's
+        /// Which entries the original darkens and how (Simulation.WallShade.Mode, SpriteMode): -1 not, 0 by the wall's
+        /// drawn size, 1 with the nearest shade always (the textures the original leaves unshaded), 2 by the row (decals),
+        /// 3 by the sprite card's depth. Null: none. Such an entry's
         /// material gets its palette-index shade steps 0 to WallShade.MostSteps as a texture array (_ShadeTex, keyword
         /// _WALLSHADE_ON); the shader picks the step (WallShadeView). HD overrides are not shaded.
         /// </summary>
@@ -191,7 +192,12 @@ namespace DreamForge.World
                 anisoLevel = 0, hideFlags = HideFlags.DontSave,
             };
             Func<Palette, byte[]> rgbaOf;
-            if (IsMasked(key))
+            if (IsMasked(key) && spriteCanvas)
+            {
+                var shape = SpriteShape(key);
+                rgbaOf = colours => shape != null ? shape.ToRgba(colours) : new byte[4];
+            }
+            else if (IsMasked(key))
             {
                 var shape = MaskedWallShape(key, warn: false);
                 rgbaOf = colours => MaskedWallRgba(shape, colours);
@@ -256,14 +262,20 @@ namespace DreamForge.World
         /// <summary>A column shape on its own canvas (at least the sprite canvas height), top row first.</summary>
         byte[] SpriteRgba(int key, out int w, out int h)
         {
-            var e = res.Entries[key];
-            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
-            if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
-            if (ColumnShape.IsStub(data)) { stubs.Add(key); w = h = 1; return new byte[4]; }
-            var s = ColumnShape.Decode(data, spriteCanvasHeight);
+            var s = SpriteShape(key);
+            if (s == null) { stubs.Add(key); w = h = 1; return new byte[4]; }
             w = s.Width;
             h = s.Height;
             return s.ToRgba(palette);
+        }
+
+        /// <summary>The column shape of sprite <paramref name="key"/> on its own canvas, or null for an empty stub.</summary>
+        ColumnShape SpriteShape(int key)
+        {
+            var e = res.Entries[key];
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
+            if (!r.Ok) throw new System.IO.InvalidDataException($"entry {key}: {r.Message}");
+            return ColumnShape.IsStub(data) ? null : ColumnShape.Decode(data, spriteCanvasHeight);
         }
 
         /// <summary>

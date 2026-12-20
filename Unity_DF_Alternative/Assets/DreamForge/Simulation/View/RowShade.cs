@@ -34,6 +34,21 @@ namespace DreamForge.Simulation
         /// <summary>Shade of ceiling row <paramref name="i"/>, counted from the window's top edge (0) to the horizon (127).</summary>
         public int CeilingRow(int i) => Block[255 - i];
 
+        /// <summary>Rows of the original's 3D window (256 x 256, the horizon at row 128).</summary>
+        public const int WindowRows = 256;
+
+        /// <summary>
+        /// Shade of a decal's pixel in window row <paramref name="row"/> (0 top to 255 bottom): byte <paramref name="row"/>
+        /// of the block. quad_span subtracts byte r of the memory from s_quad_span_dv on, r being the page row; the window
+        /// starts at page row 4, and the block lies behind s_quad_span_dv's 4 bytes (floor.asm). So a floor decal (rows 128
+        /// to 255) takes g_view_row_shade from the horizon down, a ceiling decal (rows 0 to 127) g_view_row_shade_rev; the
+        /// floor itself reads the other half (<see cref="FloorRow"/>). Rows beyond the window, which mouse look shows, take
+        /// the edge's.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/floor.c", "quad_span")]
+        [NotOriginal(NotOriginalKind.Addition, "rows beyond the window that mouse look shows take the edge row's shade; the original's decals end at the window's edge")]
+        public int DecalRow(int row) => Block[Math.Max(0, Math.Min(WindowRows - 1, row))];
+
         /// <summary>
         /// Builds the tables for <paramref name="lightLevel"/> (0..10) and extra darkness <paramref name="dark"/> (party
         /// light plus the scripted boost, at most 8), with the game's <paramref name="lightLevelScale"/> (11 values).

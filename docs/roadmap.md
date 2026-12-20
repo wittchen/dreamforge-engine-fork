@@ -71,7 +71,8 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Checked** without Unity: shading and rows on worked examples, S's floors and ceilings are tiles, and the quick-start picture matches the DOSBox screenshot on 97.7 % of the free floor at the same pixels (`dotnet/DreamForge.Tests/ViewBackdropTests.cs`).
     - **Sky:** on the 11 levels with one, the sky colour of the light level (9 levels) or the sky set's clouds, sun or moon and mountains (levels 11 and 22), placed by compass angle as in the original; the sky of the quick start matches the DOSBox screenshot (`ViewSkyTests`, formats/sintab.md, "Sky").
     - **Walls:** darkened by their drawn size as the original does, dithered on its pixel grid (`WallShade`, formats/sintab.md, "Walls").
-    - **Open:** the scripted boost on levels with a sky; the shade of sprites and decals.
+    - **Sprites and decals:** decals darkened by their row, figures, fixtures, floor items and missiles by their projected size, as the original does (`RowShade.DecalRow`, `SpriteShade`, formats/sintab.md, "Sprites and decals"); Sprite Dithering off is not followed.
+    - **Open:** the scripted boost on levels with a sky.
 36. Game list (issue #2; see data-setup.md, sections 3 and 5):
     - **List:** a player build opens with a tile per game: the title picture from the game's own files, the title, Ready, a warning or why it can't start, and Play. `-game <key>` skips the list. Without `data-path.txt` the list says where it looked; **Open folder** opens the folder for it. A settings row sits under the tiles.
     - **Check:** each game's line in `data-path.txt`, `LEVELS.DAT`, `COLORS` and `RES4`, and the level count (a different count is a warning); S's sky pictures `RES8` (missing: a warning).
