@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The sound in Unity: the audio engine's frames through an AudioSource's filter (docs/architecture.md, "Presentation").
 using System;
-using System.Collections.Generic;
 using DreamForge.Core;
-using DreamForge.Formats;
 using DreamForge.Simulation;
 using UnityEngine;
 
@@ -16,6 +14,9 @@ namespace DreamForge.Audio
     /// renders in SDL's audio callback. So the engine's 120 Hz clock follows the frames played, and a halt of the main
     /// thread (a level's load) leaves no gap. With <c>-mute</c> there is no AudioSource: nothing renders, the commands are
     /// logged. The log says at the start the rate and Unity's DSP buffer, and at the end what was played and what it cost.
+    /// One output lasts the whole run of the program on an object of its own that a scene's load doesn't destroy: a sample
+    /// that plays goes on across a change of scene, as in the original across a change of level, and every new
+    /// SimulationHost gets the same output.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "Unity's side of the sound output; revenloft-re's SDL program pulls the frames on SDL's audio thread (audio.c)")]
     public sealed class SoundOutput : MonoBehaviour, ISoundOutput
@@ -23,17 +24,20 @@ namespace DreamForge.Audio
         /// <summary>The sound options of this start of the program, read once.</summary>
         static AudioOptions options;
 
+        /// <summary>The output of this run of the program; null before the first game and after its object is gone (Unity's null).</summary>
+        static SoundOutput current;
+
         volatile SoundPlayback playback; // rendered by the audio thread; replaced when the output device changes
         volatile bool rendering;         // an AudioSource feeds the audio thread
         AudioSource source;
         int rate;
-        string game, dataOverride;
-        readonly Dictionary<int, ResFile> files = new Dictionary<int, ResFile>();
-        readonly HashSet<int> missingFiles = new HashSet<int>();
+        SoundFiles files;
 
         /// <summary>
-        /// The sound output of the game <paramref name="gameKey"/> on <paramref name="host"/> (the object of the game's
-        /// LevelLoader); the game's files come from its data folder (<paramref name="dataFolderOverride"/> as the loader has it).
+        /// The sound output for the game <paramref name="gameKey"/>, whose files come from its data folder
+        /// (<paramref name="dataFolderOverride"/> as its LevelLoader has it). The first call of a run makes the output on an
+        /// object of its own that outlasts the scenes; every later one gives the same output and only names the game that
+        /// plays now. <paramref name="host"/> is the object of the LevelLoader that asks; the output doesn't live on it.
         /// </summary>
         public static SoundOutput Attach(GameObject host, string gameKey, string dataFolderOverride)
         {
@@ -43,16 +47,20 @@ namespace DreamForge.Audio
                 foreach (string given in options.Given) Debug.Log($"[SOUND] given on the command line: {given}");
                 foreach (string error in options.Errors) Debug.LogWarning($"[SOUND] {error}");
             }
-            var output = host.GetComponent<SoundOutput>() ?? host.AddComponent<SoundOutput>();
-            output.Begin(gameKey, dataFolderOverride);
-            return output;
+            if (current == null)
+            {
+                var keep = new GameObject("DreamForge sound output");
+                DontDestroyOnLoad(keep);
+                current = keep.AddComponent<SoundOutput>();
+                current.Begin();
+            }
+            current.files.Use(gameKey, dataFolderOverride);
+            return current;
         }
 
-        void Begin(string gameKey, string dataFolderOverride)
+        void Begin()
         {
-            if (playback != null) return;                      // one output per host
-            game = gameKey;
-            dataOverride = dataFolderOverride;
+            files = new SoundFiles((string g, string name, string over, out string error) => DataPaths.Resolve(g, name, over, out error), line => Debug.LogWarning(line));
             rate = AudioSettings.outputSampleRate;
             bool device = rate >= AudioContext.MinRate && rate <= AudioContext.MaxRate;
             if (!device)
@@ -61,7 +69,7 @@ namespace DreamForge.Audio
                 rate = 44100;                                  // only the log's lengths use it
             }
             var given = device ? options : AudioOptions.FromArguments(new[] { AudioOptions.MuteOption });
-            playback = new SoundPlayback(rate, given, ReadEntry, line => Debug.Log(line));
+            playback = new SoundPlayback(rate, given, files.Read, line => Debug.Log(line));
             if (given.Mute)
             {
                 if (device) Debug.Log("[SOUND] muted: nothing plays, every command is logged");
@@ -91,42 +99,10 @@ namespace DreamForge.Audio
             {
                 Played();
                 rate = now;
-                playback = new SoundPlayback(rate, options, ReadEntry, line => Debug.Log(line));
+                playback = new SoundPlayback(rate, options, files.Read, line => Debug.Log(line));
             }
             source.Play();
             Debug.Log($"[SOUND] the output device changed: plays at {rate} Hz");
-        }
-
-        /// <summary>
-        /// The whole entry <paramref name="sample"/> of RES file <paramref name="file"/> when it is a digital sound (type
-        /// 4), or null; a file that isn't there or can't be read is logged once and stays silent.
-        /// </summary>
-        byte[] ReadEntry(int file, int sample)
-        {
-            if (missingFiles.Contains(file)) return null;
-            try
-            {
-                if (!files.TryGetValue(file, out var res))
-                {
-                    string path = DataPaths.Resolve(game, "RES" + file, dataOverride, out string error);
-                    if (path == null)
-                    {
-                        missingFiles.Add(file);
-                        Debug.LogWarning($"[SOUND] RES{file} not found ({error}): its sounds stay silent");
-                        return null;
-                    }
-                    files[file] = res = ResFile.Open(path);
-                }
-                if (sample < 0 || sample >= res.Entries.Count) return null;
-                var e = res.Entries[sample];
-                return e.Kind == ResEntryKind.Eh && e.Type == 4 ? res.ReadEntry(e) : null;
-            }
-            catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is UnauthorizedAccessException)
-            {
-                missingFiles.Add(file);
-                Debug.LogWarning($"[SOUND] RES{file} can't be read ({ex.Message}): its sounds stay silent");
-                return null;
-            }
         }
 
         /// <summary>Plays sample <paramref name="sample"/> of RES file <paramref name="file"/> at <paramref name="volume"/> (0 to 255), cutting the one that plays.</summary>

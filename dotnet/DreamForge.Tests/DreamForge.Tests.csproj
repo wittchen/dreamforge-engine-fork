@@ -25,9 +25,10 @@
     <Compile Include="$(EngineSrc)Runtime/World/ScreenPalettes.cs" Link="World/ScreenPalettes.cs" />
     <!-- The licence notices a player build carries; PlayerBuild (editor only) copies them with it. -->
     <Compile Include="$(EngineSrc)Editor/BuildLicences.cs" Link="Build/BuildLicences.cs" />
-    <!-- The sound output's Unity-free half: the command-line options and the playback of the commands across the two threads. -->
+    <!-- The sound output's Unity-free half: the command-line options, the playback of the commands across the two threads, the game's sound files. -->
     <Compile Include="$(EngineSrc)Runtime/Audio/AudioOptions.cs" Link="Audio/AudioOptions.cs" />
     <Compile Include="$(EngineSrc)Runtime/Audio/SoundPlayback.cs" Link="Audio/SoundPlayback.cs" />
+    <Compile Include="$(EngineSrc)Runtime/Audio/SoundFiles.cs" Link="Audio/SoundFiles.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />
