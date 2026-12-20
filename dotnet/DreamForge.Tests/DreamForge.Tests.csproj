@@ -23,6 +23,8 @@
     <Compile Include="$(EngineSrc)Runtime/World/SceneInBetween.cs" Link="World/SceneInBetween.cs" />
     <!-- A screen's own palette, dimmed, and the palette's fades: ScreenOverlay draws with them. -->
     <Compile Include="$(EngineSrc)Runtime/World/ScreenPalettes.cs" Link="World/ScreenPalettes.cs" />
+    <!-- The licence notices a player build carries; PlayerBuild (editor only) copies them with it. -->
+    <Compile Include="$(EngineSrc)Editor/BuildLicences.cs" Link="Build/BuildLicences.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../DreamForge.Core/DreamForge.Core.csproj" />
