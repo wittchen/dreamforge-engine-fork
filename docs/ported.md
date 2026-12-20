@@ -1289,6 +1289,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdsPossession.HandPace` | Addition | Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; half the original's pace was 'etwas zu langsam', three quarters 'passt jetzt' |
 | `DreamForge.Games.WorldRules.FigurePace` | Addition | the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 | `DreamForge.Games.WorldRules.HandPace` | Addition | the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
+| `DreamForge.Audio.AudioContext..ctor` | Placeholder | the form of the audio context for the sessions that build against it; the stage's display area fills it in |
+| `DreamForge.Audio.AudioContext.Render` | Placeholder | the form of the audio context for the sessions that build against it; the stage's display area fills it in |
 
 ## Original bugs fixed
 

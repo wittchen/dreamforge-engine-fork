@@ -29,5 +29,6 @@
     <ProjectReference Include="../DreamForge.Formats/DreamForge.Formats.csproj" />
     <ProjectReference Include="../DreamForge.Simulation/DreamForge.Simulation.csproj" />
     <ProjectReference Include="../DreamForge.Games/DreamForge.Games.csproj" />
+    <ProjectReference Include="../DreamForge.Audio/DreamForge.Audio.csproj" />
   </ItemGroup>
 </Project>
