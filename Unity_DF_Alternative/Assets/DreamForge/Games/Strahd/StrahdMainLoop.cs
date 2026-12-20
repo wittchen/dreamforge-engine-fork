@@ -44,21 +44,29 @@ namespace DreamForge.Games
         /// <paramref name="startSave"/> with game_init's time of day and the start level entered (StrahdTitle.NewGame).
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_init")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the devices, the video mode, the game's tables and the view tables are the presentation's and GameWorld.Create's; " +
-                                                  "the music's volume comes with the sound")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the devices, the video mode, the game's tables and the view tables are the presentation's and GameWorld.Create's")]
         [OriginalBug("DF-E82", "found in the fork's reading, not in revenloft-re's list: after a load from the title game_init set the time of day to 14:00, so the saved time was lost; a load from the game menu kept it",
                      "the time of day is set for a new party only; a game loaded from the title keeps its saved time (Thomas, 19.12.2026)", "src/app/code2/main.c:425")]
         public static IEnumerable<Request> GameInit(GameState g, SaveGame startSave, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load = null)
         {
             g.Options.Store = config.Options;
             OptionsFile.Load(g);                                                        // options_load (GAME.OPT)
+            MusicPlayer.SetVolume(g, GameInitVolume);                                   // snd_music_set_volume(0x5a)
             var choice = new Out<int>();
             var party = new Out<Character[]>();
             yield return Request.Call(StrahdTitle.Run(g, config, load ?? GameLoad.Run, choice, party));
             if (choice.Value == TitleScreen.Load) yield break;                         // DF-E82: the loaded game's time of day stays
             SoundQueue.SetEnabled(g, g.Options.Sound != 0);                             // the creation's end: the next run's options_load sets the effects' switch (main.c:407)
+            // ==== Stage "sound", area "music in the simulation": the next run's music (begin) ====
+            MusicPlayer.ProgramStart(g);                                                // the game's program starts again after the creation's
+            MusicPlayer.SetEnabled(g, g.Options.Music != 0);                            // options_load
+            MusicPlayer.SetVolume(g, GameInitVolume);                                   // snd_music_set_volume(0x5a)
+            // ==== Stage "sound", area "music in the simulation": the next run's music (end) ====
             yield return Request.Call(StrahdTitle.NewGame(g, startSave, party.Value));
         }
+
+        /// <summary>The music's volume game_init sets after the options (snd_music_set_volume(0x5a)); the ambience sets its own from the first frame on.</summary>
+        public const int GameInitVolume = 0x5a;     // stage "sound", area "music in the simulation"
 
         // ==== Stage "title, menus and character creation", area 1: the program's start (end) ====
 

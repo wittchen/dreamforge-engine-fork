@@ -92,10 +92,10 @@ namespace DreamForge.Tests.State
             g.TimedScriptPhase = phase0;
             g.TimedScriptMark = 1000;
             g.Clock.GameClock = 1000 + after;
-            TestWorld.Run(StrahdMainLoop.RunTimedTriggers(g));
+            TestWorld.RunClicking(g, StrahdMainLoop.RunTimedTriggers(g));        // a second music waits for the first one's fade
             var ran = new List<int>();
             while (g.Events.TryTake(out var e))
-                if (e.Kind == GameEventKind.Music) ran.Add(e.Value);
+                if (e.Kind == GameEventKind.PlayMusic) ran.Add(e.Sound.Group);
             Assert.That((g.TimedScriptPhase, g.TimedScriptMark, ran), Is.EqualTo((phase, mark, scripts.ToList())));
         }
 

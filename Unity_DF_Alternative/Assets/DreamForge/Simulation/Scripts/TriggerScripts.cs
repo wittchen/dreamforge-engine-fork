@@ -65,8 +65,9 @@ namespace DreamForge.Simulation
                         SoundQueue.Queue(g, op.Argument | op.Argument2 << 8, SoundQueue.FullVolume, 0, 0);      // snd_sfx_queue(id, 0xff, 0, 0); B180
                         break;
                     case 6:
-                        g.Events.Post(GameEventKind.MusicFade);                                         // snd_music_fade_out, snd_music_wait_fade
-                        g.Events.Post(GameEventKind.Music, op.Argument | op.Argument2 << 8);            // snd_music_play(id, 1); B180
+                        MusicPlayer.FadeOut(g, g.Music.FadeTime);                                       // snd_music_fade_out(0x9c4)
+                        yield return Request.Call(MusicPlayer.WaitFade(g));                             // snd_music_wait_fade
+                        MusicPlayer.Play(g, op.Argument | op.Argument2 << 8, MusicPlayer.LevelSong);    // snd_music_play(id, 1); B180
                         break;
                     case 7:
                         yield return Request.Call(TextPage.Show(g, op.Argument));

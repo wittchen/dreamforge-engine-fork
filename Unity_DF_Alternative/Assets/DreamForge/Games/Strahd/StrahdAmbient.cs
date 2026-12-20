@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's ambience after each frame (revenloft-re src/app/code2/main.c, snd_update_ambient and snd_start_area_music):
 // the level's music follows the distance to the nearest hostile figure, and now and then a random ambient sound of the
-// level and the time of day is queued. The effects' half is here; the music's half belongs to the stage "sound", area
-// "music in the simulation".
+// level and the time of day is queued.
 using DreamForge.Core;
 using DreamForge.Simulation;
 
@@ -18,18 +17,37 @@ namespace DreamForge.Games
         public const int SoundSlot = 1, SoundPriority = 6;
 
         /// <summary>
-        /// After a frame: the music by the nearest hostile figure's distance (the music's half), then with a chance of 32
+        /// After a frame: the music by the distance n to the nearest hostile figure: farther than one cell the level's song 1
+        /// (from song 2 it goes on where it was halted, faded in; else from its start), at volume 100 - (n - 1) and tempo
+        /// 107 - (n - 1) / 2, closer and louder and faster; within one cell song 2 at volume and tempo 100 (MusicPlayer: the
+        /// volume reaches a song only at the driver's full volume, as the original's). Then with a chance of 32
         /// in 32768 (a random number times 1000, shifted right by 15, above 0x3e6) the level's random ambient sound
         /// (<see cref="StartAreaSound"/>). The random number is drawn every time, music or not.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "snd_update_ambient")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the music's half (song 1 or 2 by the nearest hostile figure, with its volume and tempo) comes with the stage \"sound\", area \"music in the simulation\"; the distance is measured already")]
         public static void Update(GameState g)
         {
             if (g.Here == null) return;     // no level: nothing to hear (the original always has one)
             int n = NearestHostileDistance(g);
             // ==== Stage "sound", area "music in the simulation": song 1 or 2 by the distance n (begin) ====
-            _ = n;
+            var music = g.Music;
+            if (n > 1)
+            {
+                if (music.Song != MusicPlayer.LevelSong)
+                {
+                    if (music.Song == MusicPlayer.NearSong) MusicPlayer.Switch(g, MusicPlayer.LevelSong, music.FadeTime);
+                    else MusicPlayer.Start(g, MusicPlayer.LevelSong);
+                }
+                n--;
+                MusicPlayer.SetVolume(g, 100 - n);
+                MusicPlayer.SetTempo(g, 107 - n / 2);
+            }
+            else if (music.Song != MusicPlayer.NearSong)
+            {
+                MusicPlayer.Start(g, MusicPlayer.NearSong);
+                MusicPlayer.SetVolume(g, 100);
+                MusicPlayer.SetTempo(g, 100);
+            }
             // ==== Stage "sound", area "music in the simulation": song 1 or 2 by the distance n (end) ====
             if ((int)((uint)(g.Random.Next() * 1000) >> 15) > 0x3e6) StartAreaSound(g);
         }
