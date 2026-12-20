@@ -110,7 +110,7 @@ namespace DreamForge.Simulation
                     break;
                 case DialogueScript.PlaySound:
                     word = DialogueRules.Next(g);
-                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) g.Events.Post(GameEventKind.Sound, d.ScriptSoundBase + word, FullVolume);
+                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) SoundQueue.Play(g, d.ScriptSoundBase + word);
                     break;
                 case DialogueScript.PlayMusic:
                     if (g.Story == null || !g.Story.ConversationSkipsMusic(d.Id))

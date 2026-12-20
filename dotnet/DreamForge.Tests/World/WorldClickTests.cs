@@ -47,8 +47,12 @@ namespace DreamForge.Tests.World
             return list;
         }
 
-        static string Sounds(GameState g) =>
-            string.Join(" ", Events(g).Where(e => e.Kind == GameEventKind.Sound).Select(e => $"{e.Value},{e.Member}"));
+        // The sound the queue plays at the frame's end (as the main loop flushes it): sample and volume.
+        static string Sounds(GameState g)
+        {
+            SoundQueue.Flush(g);
+            return string.Join(" ", Events(g).Where(e => e.Kind == GameEventKind.PlaySample).Select(e => $"{e.Sound.Sample},{e.Sound.Volume}"));
+        }
 
         static int Switch(GameState g, int row, int col, int texture, CellRecord sw)
         {
@@ -77,14 +81,17 @@ namespace DreamForge.Tests.World
             var g = World();
             var sw = TestWorld.Record(g.Here.Data, 4, 3, CellObjects.KindSwitch);
             string s = "";
+            var played = new List<string>();
             foreach (int r in rows)
                 foreach (int c in cols)
                 {
                     sw.Flags = 0x04;
                     s += Switch(g, r, c, texture, sw);
+                    string sound = Sounds(g);       // each click is a frame of its own, whose end plays the queue
+                    if (sound != "") played.Add(sound);
                 }
             Assert.That(s, Is.EqualTo("0000011001100000"), $"sw.grid tex={texture:x}");
-            Assert.That(Sounds(g), Is.EqualTo("303,255 303,255 303,255 303,255"));
+            Assert.That(string.Join(" ", played), Is.EqualTo("303,255 303,255 303,255 303,255"), "one sound a hit");
         }
 
         // sw.entry k: every entry's centre, texture id + (k & 1), the switch's cell of wall type stypes[k]: bits and sound.

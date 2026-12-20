@@ -508,14 +508,48 @@ namespace DreamForge.Tests.Screens
             Assert.That(insideOnly, "gfx_page_copy_region(1,8,160,210,160): only the speech box's part reaches the page shown, the rest stands as before");
             var events = new List<GameEvent>();
             while (g.Events.TryTake(out var e)) events.Add(e);
-            Assert.That(events.Where(e => e.Kind == GameEventKind.FigureSays || e.Kind == GameEventKind.Voice).Select(e => (e.Kind, e.Value)),
-                        Is.EqualTo(new[] { (GameEventKind.FigureSays, 541), (GameEventKind.Voice, 1047) }), "res_string_get(541); the voice snd_sfx_play(1047) as an event");
+            Assert.That(events.Where(e => e.Kind == GameEventKind.FigureSays || e.Kind == GameEventKind.PlaySample).Select(e => (e.Kind, e.Kind == GameEventKind.PlaySample ? e.Sound.Sample * 100 + e.Sound.File : e.Value)),
+                        Is.EqualTo(new[] { (GameEventKind.FigureSays, 541), (GameEventKind.PlaySample, 1047 * 100 + SoundQueue.VoicesFile) }), "res_string_get(541); the voice snd_sfx_play(1047) from RES10");
             Assert.That(d.Pc, Is.EqualTo(6), "pc=6: the voice word read, the variant list passed (condition 0 holds for speaker 0, lawful good)");
             Assert.That(runner.Advance(10, null).Kind, Is.Not.EqualTo(RequestKind.Done), "the held button does not end it");
             Assert.That(runner.Advance(2, new[] { InputEvent.Pointer(0, 10, 10) }).Kind, Is.Not.EqualTo(RequestKind.Done), "nor its release");
             var r = runner.Advance(2, new[] { InputEvent.Pointer(1, 10, 10) });
             for (int i = 0; i < 3 && r.Kind != RequestKind.Done; i++) r = runner.Advance(2, null);
             Assert.That(r.Kind, Is.EqualTo(RequestKind.Done), "a new press ends it");
+        }
+
+        /// <summary>
+        /// dialogue_say_line with the sound option on: the voice plays from RES10 and the line ends at its end without a
+        /// click, then it stops; in conversation 9 voice 2 is answered by voice 10, in conversation 0x17 voice 0 by voice 2,
+        /// each waited for alike. With the option off nothing plays and only a click ends the line.
+        /// </summary>
+        [TestCase(9, 2, true, "1042 1050")]
+        [TestCase(9, 3, true, "1043")]
+        [TestCase(0x17, 0, true, "1040 1042")]
+        [TestCase(0x17, 1, true, "1041")]
+        [TestCase(9, 2, false, "")]
+        public void ASpokenLineEndsWithItsVoice(int conversation, int voice, bool sound, string voices)
+        {
+            var g = World();
+            var d = g.Dialogue;
+            d.Id = conversation;
+            d.Script = new ushort[] { 0, (ushort)voice, 0, 41, 0x21, 0 };
+            d.Pc = 1;
+            d.TextBase = 500;
+            d.VoiceSoundBase = 1000;
+            d.VoiceBase = 40;
+            g.Options.Sound = sound ? 1 : 0;
+            g.Sound.SampleTicks = (file, n) => file == SoundQueue.VoicesFile ? 6 : -1;
+            DialogueScreen.DrawBackground(g);
+            var runner = new SequenceRunner(DialogueScreen.SayLine(g, null), g);
+            var r = runner.Advance(0, null);
+            for (int t = 0; t < 40 && r.Kind != RequestKind.Done; t++) r = runner.Advance(1, null);
+            Assert.That(r.Kind == RequestKind.Done, Is.EqualTo(sound), sound ? "the voices' ends end it, no click" : "without sound only a click ends it");
+            var events = new List<GameEvent>();
+            while (g.Events.TryTake(out var e)) events.Add(e);
+            var played = events.Where(e => e.Kind == GameEventKind.PlaySample && e.Sound.File == SoundQueue.VoicesFile).Select(e => e.Sound.Sample);
+            Assert.That(string.Join(" ", played), Is.EqualTo(voices), "snd_base_dialogue + the voice base + the voice, then the reply");
+            Assert.That(events.Count(e => e.Kind == GameEventKind.StopSample), Is.EqualTo(played.Count()), "snd_sfx_stop after each");
         }
 
         [TestCase(false)]

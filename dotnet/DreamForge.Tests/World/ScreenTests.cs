@@ -182,6 +182,32 @@ namespace DreamForge.Tests.World
 
         // ---- a member's sentence (hud_party_say)
 
+        /// <summary>
+        /// hud_party_say with g_speech_voice: the member's voice plays from RES10 (the voice sound base plus it) while the
+        /// page shows, the click alone ends the wait, and the voice stops then; without a voice nothing plays.
+        /// </summary>
+        [TestCase(0x43, "PlaySample(sample 1067 of RES10 at volume 255) StopSample(the sample stops)")]
+        [TestCase(0, "")]
+        public void AMemberSpeaksWithItsVoiceUntilTheClick(int voice, string sounds)
+        {
+            var g = WithArt();
+            g.Party[1] = new Character { Name = "GLORIANNA", Sex = 1, Portrait = 3 };
+            g.Dialogue.VoiceSoundBase = 1000;
+            g.Sound.SampleTicks = (file, n) => 1;
+            var runner = new SequenceRunner(PartySay.Say(g, 1, 0x181, voice), g);
+            var r = runner.Advance(0, null);
+            for (int t = 0; t < 30; t++) r = runner.Advance(1, null);
+            Assert.That(r.Kind, Is.Not.EqualTo(RequestKind.Done), "the voice's end does not end the wait");
+            g.Input.Buttons = 1;
+            r = runner.Advance(1, null);
+            g.Input.Buttons = 0;
+            for (int t = 0; t < 3 && r.Kind != RequestKind.Done; t++) r = runner.Advance(1, null);
+            Assert.That(r.Kind, Is.EqualTo(RequestKind.Done), "pressed and let go");
+            var taken = new List<string>();
+            while (g.Events.TryTake(out var e)) if (e.IsSoundCommand) taken.Add(e.ToString());
+            Assert.That(string.Join(" ", taken), Is.EqualTo(sounds));
+        }
+
         [Test]
         public void AMemberSpeaksWithPortraitAndWaitsForAClick()
         {

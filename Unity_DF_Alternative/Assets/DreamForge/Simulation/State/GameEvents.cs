@@ -8,8 +8,6 @@ namespace DreamForge.Simulation
 {
     public enum GameEventKind
     {
-        /// <summary>Play sound effect <see cref="GameEvent.Value"/> at volume <see cref="GameEvent.Member"/> (0 to 255).</summary>
-        Sound,
         /// <summary>Play music group <see cref="GameEvent.Value"/>.</summary>
         Music,
         /// <summary>Fade the music out.</summary>
@@ -24,9 +22,7 @@ namespace DreamForge.Simulation
         ItemDropped,
         /// <summary>Member <see cref="GameEvent.Member"/> says line <see cref="GameEvent.Value"/> of the game's strings (<see cref="PartySay"/>; for the log, the voice comes with the sound).</summary>
         PartySays,
-        /// <summary>Play voice sample <see cref="GameEvent.Value"/> (a RES10 entry: the voice base of the conversations plus the script's numbers) with a line of a conversation.</summary>
-        Voice,
-        /// <summary>The figure of the conversation says line <see cref="GameEvent.Value"/> of the game's strings (for the log; the voice comes as <see cref="Voice"/>).</summary>
+        /// <summary>The figure of the conversation says line <see cref="GameEvent.Value"/> of the game's strings (for the log; the voice comes as <see cref="PlaySample"/> of RES10).</summary>
         FigureSays,
         /// <summary>Bring back the music that played before the conversation began, with its volume and tempo (the presentation keeps it from the conversation's <see cref="MusicFade"/>; the simulation keeps no music).</summary>
         MusicResume,
@@ -45,8 +41,7 @@ namespace DreamForge.Simulation
         /// game menu's). The simulation stands from here on; the presentation ends the program.
         /// </summary>
         Exit,
-        /// <summary>The PC speaker's short beep (sys_beep: a tone of about 1140 Hz for six clock ticks), as when the automap's text file cannot be written.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the sound output does not sound the beep yet (SilentSoundOutput); it is logged")]
+        /// <summary>The PC speaker's short beep (sys_beep: pf_speaker_on(0x416), a tone of 1046 Hz, for six clock ticks), as when the automap's text file cannot be written; whatever the sound option.</summary>
         Beep,
 
         // ==== Stage "sound", area "building block": the sound commands (begin) ====

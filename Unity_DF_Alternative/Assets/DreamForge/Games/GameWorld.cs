@@ -126,6 +126,7 @@ namespace DreamForge.Games
             g.Dialogue.VoiceSoundBase = Decals.TextureBase(init, w.VoiceSoundEntry);
             g.Dialogue.ScriptBase = Math.Max(0, Decals.TextureBase(init, w.DialogueScriptEntry));    // B700: 16 bits, as the original reads it
             g.DialogueSource = DialogueScripts(read);
+            g.Sound.SampleTicks = SampleTicks(read);       // stage "sound", area "effects and voices in the simulation"
             g.Combat = w.Combat ?? new CombatTables();
             g.FrameTicks = w.FrameTicks;
             g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
@@ -157,6 +158,43 @@ namespace DreamForge.Games
                 catch (Exception) { return null; }
             };
         }
+
+        // ==== Stage "sound", area "effects and voices in the simulation": the samples' lengths (begin) ====
+
+        // The clock ticks sample n of RES file f plays (SoundState.SampleTicks): the entry's Creative Voice File, its
+        // length and sample rate (VocFile.Seconds); each file read when first needed and each length once. -1 when the
+        // file (RES10 lies only in the CD folder), the entry or its sound is missing.
+        static Func<int, int, int> SampleTicks(Func<string, byte[]> read)
+        {
+            var files = new Dictionary<int, ResFile>();
+            var lengths = new Dictionary<(int, int), int>();
+            return (file, n) =>
+            {
+                if (lengths.TryGetValue((file, n), out int known)) return known;
+                int ticks = -1;
+                try
+                {
+                    if (!files.TryGetValue(file, out var res))
+                    {
+                        files[file] = null;     // a file that cannot be read is not tried again
+                        files[file] = res = ResFile.Parse(read("RES" + file), "RES" + file);
+                    }
+                    if (res != null && n >= 0 && n < res.Entries.Count)
+                    {
+                        var entry = res.ReadEntry(res.Entries[n]);
+                        if (VocFile.SoundPayload(entry, out int offset, out int count))
+                        {
+                            var stats = VocFile.Scan(entry, offset, count);
+                            if (stats != null && stats.RateCount > 0) ticks = SoundQueue.TicksOf(VocFile.Seconds(stats));
+                        }
+                    }
+                }
+                catch (Exception) { }
+                return lengths[(file, n)] = ticks;
+            };
+        }
+
+        // ==== Stage "sound", area "effects and voices in the simulation": the samples' lengths (end) ====
 
         /// <summary>
         /// Takes the game over from <paramref name="save"/> (<see cref="GameState.ReadSave"/>). A developer's start puts

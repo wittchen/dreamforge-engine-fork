@@ -48,7 +48,7 @@ namespace DreamForge.Simulation
         /// the presentation goes back to the title (SimulationHost loads the game's scene anew, which begins with it).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "game_over_sequence")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the party panels drawn twice, the sound queue flushed and the pages shown (hud_draw_party_panels, snd_sfx_flush_queue, gfx_page_show_back) " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the party panels drawn twice and the pages shown (hud_draw_party_panels, gfx_page_show_back) " +
                                                   "and the pointer hidden over the wipe (cursor_hide, cursor_show) are the presentation's")]
         [NotOriginal(NotOriginalKind.Placeholder, "the picture behind the wipe stands one step long (18 ticks): the original's wipe takes no clock ticks, only the machine's time, " +
                                                   "and the step after it follows at once")]
@@ -61,6 +61,7 @@ namespace DreamForge.Simulation
             var t = g.Combat;
             yield return Request.Call(g.Story.WorldStepAndRender());
             yield return Request.Frame(g.FrameTicks);                               // gfx_present_page
+            SoundQueue.Flush(g);                                                    // snd_sfx_flush_queue
             for (int step = 0; step < t.DefeatFrames.Length; step++)
             {
                 Ticks.FrameMark(g);
@@ -70,7 +71,7 @@ namespace DreamForge.Simulation
                 {
                     yield return Request.Frame(g.FrameTicks);                       // gfx_present_page
                     ViewPicture.ShowHud(g, t.DefeatPicture + t.DefeatFrames[step + 1]);
-                    if (t.DefeatSound >= 0) g.Events.Post(GameEventKind.Sound, g.UiSoundBase + t.DefeatSound, FullVolume);
+                    if (t.DefeatSound >= 0) SoundQueue.Play(g, g.UiSoundBase + t.DefeatSound);
                     step++;
                     g.Screen.WipeRandomRows(g.Random);
                     yield return Request.Frame(DefeatStepTicks);                    // the wipe's own time (see NotOriginal)
@@ -101,7 +102,7 @@ namespace DreamForge.Simulation
             switch (CombatRules.TakeDamage(g, monster, type, damage, mode == 0))
             {
                 case MonsterDamage.Hurt:
-                    g.Events.Post(GameEventKind.Sound, type.HurtSound + g.MonsterSoundBase, FullVolume);
+                    SoundQueue.Queue(g, type.HurtSound + g.MonsterSoundBase, FullVolume, 0, 1);
                     yield break;
                 case MonsterDamage.Revived:
                     g.WorldActive = 0;
@@ -115,7 +116,7 @@ namespace DreamForge.Simulation
                     break;
             }
             var record = g.TypeNumbered(monster.Type);
-            g.Events.Post(GameEventKind.Sound, record.DeathSound != 0 ? record.DeathSound + g.WorldSoundBase : g.WorldSoundBase, FullVolume);
+            SoundQueue.Queue(g, record.DeathSound != 0 ? record.DeathSound + g.WorldSoundBase : g.WorldSoundBase, FullVolume, 0, 1);
             CombatRules.RemoveMonster(g, index);
             CombatRules.AwardXp(g, type.Xp);
         }
@@ -141,7 +142,7 @@ namespace DreamForge.Simulation
                 case MonsterStrike.Slay:
                     for (int k = 0; k < GameState.PartySize; k++)
                         if (CombatRules.MonsterSlays(g, k, out int slain)) yield return Request.Call(DamageMember(g, k, slain));
-                    g.Events.Post(GameEventKind.Sound, type.AttackSound + g.MonsterSoundBase, FullVolume);
+                    SoundQueue.Queue(g, type.AttackSound + g.MonsterSoundBase, FullVolume, 0, 1);
                     yield break;
                 case MonsterStrike.Shoot:
                     yield return Request.Call(Missiles.Launch(g, g.Combat.ShotMissile, blow.Angle, -1, monster.Row, monster.Col));
@@ -153,7 +154,7 @@ namespace DreamForge.Simulation
                     g.PostMessage(string.Format(g.Combat.Texts.FigureMisses, g.TypeNumbered(monster.Type).Name));
                     goto case MonsterStrike.Nobody;
                 case MonsterStrike.Nobody:
-                    if (g.Combat.MissSound >= 0) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + g.Combat.MissSound, FullVolume);
+                    if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, FullVolume, 0, 1);
                     yield break;
             }
             if (blow.Drain) Advancement.DrainLevel(g, blow.Target);
@@ -164,7 +165,7 @@ namespace DreamForge.Simulation
                 yield return Request.Call(DamageMonster(g, index, CombatRules.WardDamage(g), 0));
                 CombatRules.WardSpent(g, blow.Target);
             }
-            g.Events.Post(GameEventKind.Sound, type.AttackSound + g.MonsterSoundBase, FullVolume);
+            SoundQueue.Queue(g, type.AttackSound + g.MonsterSoundBase, FullVolume, 0, 1);
             yield return Request.Call(CheckAllDown(g));
         }
 
@@ -183,14 +184,14 @@ namespace DreamForge.Simulation
             CombatRules.AttackResolve(g, member, weapon, target, blow, pickTarget);
             if (blow.Hit)
             {
-                if (blow.Sound != -1) g.Events.Post(GameEventKind.Sound, g.CombatSoundBase + blow.Sound, FullVolume);
+                if (blow.Sound != -1) SoundQueue.Queue(g, g.CombatSoundBase + blow.Sound, FullVolume, 0, 0);
                 yield return Request.Call(DamageMonster(g, blow.Monster, blow.Damage, 0));
             }
             else
             {
                 if (blow.Monster != -1)
                     g.PostMessage(string.Format(g.Combat.Texts.MemberMisses, g.Party[member].Name, g.TypeNumbered(g.Here.Monsters[blow.Monster].Type).Name));
-                if (g.Combat.MissSound >= 0) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + g.Combat.MissSound, FullVolume);
+                if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, FullVolume, 1, 1);
             }
             HandUse.SetHandCooldown(g, member, hand, CombatRules.AttackRecovery(g, member, hand, weapon, blow));
             if (hit != null) hit.Value = blow.Hit ? 1 : 0;

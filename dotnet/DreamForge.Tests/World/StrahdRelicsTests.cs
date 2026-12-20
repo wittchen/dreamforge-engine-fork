@@ -73,6 +73,30 @@ namespace DreamForge.Tests.World
             Assert.That(frames, Is.GreaterThan(2));
         }
 
+        /// <summary>
+        /// B082 fixed (Thomas, 20.12.2026: lay the sound on when none plays): before each of the 22 closing pictures UI
+        /// sound 5 is queued when no sample plays, and each picture flushes the queue. A sound of 20 ticks over pictures of
+        /// 9 ticks is laid on at every third picture: 0, 3, ... 21, eight times. The original never queued it.
+        /// </summary>
+        [Test]
+        public void TheClosingPicturesLayTheirSoundOnWhenNonePlays()
+        {
+            var g = WithRelics(0x87, 0x88, 0x74);
+            g.Sound.SampleTicks = (file, n) => 20;
+            int closing = g.UiSoundBase + StrahdRelics.ClosingSound;
+            var runner = new SequenceRunner(StrahdSprites.ItemPickedUp(g, 0xe9), g);
+            int waits = 0, plays = 0;
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(1, null))
+            {
+                if (++waits > 20000) Assert.Fail("the scene never ends");
+                while (g.Events.TryTake(out var e)) if (e.Kind == GameEventKind.PlaySample && e.Sound.Sample == closing) plays++;
+                g.Input.Buttons = waits % 2;
+            }
+            g.Input.Buttons = 0;
+            Assert.That(g.Level, Is.EqualTo(0x17), "the scene ran to its end");
+            Assert.That(plays, Is.EqualTo(8), "UI sound 5 at the pictures 0, 3, 6, 9, 12, 15, 18, 21");
+        }
+
         [Test]
         public void ThreeRelicsDoNothing()
         {

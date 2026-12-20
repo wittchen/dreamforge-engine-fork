@@ -95,6 +95,36 @@ namespace DreamForge.Tests.Sound
             Assert.That((e.Kind, e.Sound.Sample, e.Sound.File, e.Sound.Volume), Is.EqualTo((GameEventKind.PlaySample, 8, SoundQueue.EffectsFile, 0xff)));
         }
 
+        /// <summary>
+        /// snd_sfx_is_playing on the simulation's clock: a sample plays from its start for its length in ticks (the game
+        /// data's), a stop ends it at once; a sample of unknown length plays until it is stopped; with the effects off
+        /// nothing plays, and a voice is a sample of RES10.
+        /// </summary>
+        [Test]
+        public void ASamplePlaysForItsLengthOrUntilItIsStopped()
+        {
+            var g = new GameState();
+            g.Sound.SampleTicks = (file, n) => file == SoundQueue.EffectsFile && n == 1 ? 5 : -1;
+            g.Clock.Ticks = 100;
+            SoundQueue.Play(g, 1);
+            g.Clock.Ticks = 104;
+            Assert.That(SoundQueue.IsPlaying(g), Is.True, "4 of its 5 ticks");
+            g.Clock.Ticks = 105;
+            Assert.That(SoundQueue.IsPlaying(g), Is.False, "its 5 ticks are over");
+            SoundQueue.PlayVoice(g, 1);
+            g.Clock.Ticks = 5000;
+            Assert.That(SoundQueue.IsPlaying(g), Is.True, "RES10 entry 1 has no known length: it plays until stopped");
+            SoundQueue.Stop(g);
+            Assert.That(SoundQueue.IsPlaying(g), Is.False, "stopped");
+            SoundQueue.Play(g, 1);
+            SoundQueue.SetEnabled(g, false);
+            Assert.That(SoundQueue.IsPlaying(g), Is.False, "switched off, it stops");
+            SoundQueue.Play(g, 1);
+            Assert.That(SoundQueue.IsPlaying(g), Is.False, "off, nothing plays");
+            var played = Taken(g).Where(e => e.Kind == GameEventKind.PlaySample).Select(e => (e.Sound.Sample, e.Sound.File));
+            Assert.That(played, Is.EqualTo(new[] { (1, SoundQueue.EffectsFile), (1, SoundQueue.VoicesFile), (1, SoundQueue.EffectsFile) }));
+        }
+
         /// <summary>The sound output gets the seven sound commands and the beep (SimulationHost hands it exactly these); the older kinds go to the log only.</summary>
         [Test]
         public void TheSoundOutputTakesTheSoundCommandsAndTheBeep()

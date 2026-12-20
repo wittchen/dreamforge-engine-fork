@@ -35,7 +35,6 @@ namespace DreamForge.Games
         /// Nothing for any other name.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "npc_leave_farewell")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the farewell's voice (g_speech_voice) is not played: no sound in this stage")]
         public static IEnumerable<Request> Farewell(GameState g, int slot)
         {
             var member = g.Party[slot];
@@ -43,7 +42,7 @@ namespace DreamForge.Games
             {
                 if (Named[n].Name != member.Name) continue;
                 bool dead = (member.Status & StrahdParty.Dead) != 0;
-                if (!dead) yield return Request.Call(PartySay.Say(g, slot, Named[n].Farewell));
+                if (!dead) yield return Request.Call(PartySay.Say(g, slot, Named[n].Farewell, Named[n].Voice));    // g_speech_voice
                 g.ClearQuestFlag(n + 4);
                 if (dead) g.SetQuestFlag(n + 0xf);
                 switch (n)

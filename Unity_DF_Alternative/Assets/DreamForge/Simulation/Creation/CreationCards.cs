@@ -693,7 +693,7 @@ namespace DreamForge.Simulation
                         if (l.TitleMusic >= 0) g.Events.Post(GameEventKind.Music, l.TitleMusic);     // snd_music_play_fade
                         TitleScreen.ShowPalette(g, l.Palette);                                     // pal_fade_in
                     }
-                    if (j == l.TitleLogoSoundAt) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + l.TitleSoundLogo);
+                    if (j == l.TitleLogoSoundAt) SoundQueue.Play(g, g.WorldSoundBase + l.TitleSoundLogo);
                     BounceStep(ref signPos, ref signVel);
                 }
                 for (int j = 0; j < l.TitleBandFrames; j++)
@@ -709,7 +709,7 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(l.TitleTicks);
                     if (c.PollEscape()) yield break;
                     BounceStep(ref signPos, ref signVel);
-                    if (pass == 0 && j == l.TitleBandSoundAt) g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + l.TitleSoundBand);
+                    if (pass == 0 && j == l.TitleBandSoundAt) SoundQueue.Play(g, g.WorldSoundBase + l.TitleSoundBand);
                 }
                 area = l.BackdropSecond;
                 backdrop = c.Grab(area.Row, area.Col, area.Rows, area.Cols);

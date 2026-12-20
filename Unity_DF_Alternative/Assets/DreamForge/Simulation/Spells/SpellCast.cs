@@ -177,7 +177,7 @@ namespace DreamForge.Simulation
         // snd_sfx_queue(combat base + sound, 0xff, 0, 1); -1 none.
         static void Sound(GameState g, int sound)
         {
-            if (sound >= 0) g.Events.Post(GameEventKind.Sound, g.CombatSoundBase + sound, 0xFF);
+            if (sound >= 0) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);
         }
     }
 }

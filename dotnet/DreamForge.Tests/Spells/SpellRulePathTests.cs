@@ -63,7 +63,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(SpellCastTests.Cast(g, 0x29, 1, ClickOnFigure(2)), Is.EqualTo(SpellCast.Cast));
             var m = g.Here.Monsters[2];
             Assert.That((m.Flags & PlacedObject.GlowBit, m.Timer), Is.EqualTo((PlacedObject.GlowBit, 5 * 0x438)));
-            Assert.That(SpellCastTests.Events(g).Select(e => e.Value), Does.Contain(SpellCastTests.CombatSounds + 0x29));
+            Assert.That(SpellCastTests.Played(g), Does.Contain(SpellCastTests.CombatSounds + 0x29));
             Assert.That(WorldClicks.Pending(g), Is.False, "clickflush");
         }
 
@@ -106,7 +106,7 @@ namespace DreamForge.Tests.Spells
             };
             Assert.That(SpellCastTests.Cast(g, 0, 2, input), Is.EqualTo(SpellCast.Cast));
             Assert.That((g.Party[1].Effects & 1, g.Party[1].ArmourAbsorb), Is.EqualTo((1, 5 + 8)));
-            Assert.That(SpellCastTests.Events(g).Select(e => e.Value).First(), Is.EqualTo(SpellCastTests.CombatSounds + 3), "sfxq(303)");
+            Assert.That(SpellCastTests.Played(g).First(), Is.EqualTo(SpellCastTests.CombatSounds + 3), "sfxq(303)");
         }
     }
 }

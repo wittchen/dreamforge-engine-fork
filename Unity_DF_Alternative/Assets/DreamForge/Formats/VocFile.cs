@@ -100,6 +100,13 @@ namespace DreamForge.Formats
             return st;
         }
 
+        /// <summary>
+        /// How long the file of <paramref name="st"/> plays in seconds: its sample bytes and silence samples at its first
+        /// sample rate (8-bit mono, as the game's files are); 0 without a rate or without stats.
+        /// </summary>
+        public static double Seconds(VocStats st) =>
+            st == null || st.RateCount == 0 || st.Rates[0] <= 0 ? 0 : (st.PcmBytes + st.SilenceSamples) / (double)st.Rates[0];
+
         static void AddRate(VocStats st, long hz)
         {
             for (long k = 0; k < st.RateCount && k < 4; k++) if (st.Rates[k] == hz) return;

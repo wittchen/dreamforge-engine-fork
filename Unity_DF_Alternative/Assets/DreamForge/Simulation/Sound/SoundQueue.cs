@@ -32,6 +32,23 @@ namespace DreamForge.Simulation
             new SoundRequest { Sample = None, Volume = SoundQueue.FullVolume, Priority = None },
             new SoundRequest { Sample = None, Volume = SoundQueue.FullVolume, Priority = None },
         };
+
+        // ==== Stage "sound", area "effects and voices in the simulation": whether a sample plays (begin) ====
+
+        /// <summary>
+        /// The ticks sample n of RES file f plays (its length and sample rate, read from the game's data), or -1 when the
+        /// file or the entry is missing (RES10 lies only in the CD folder); null: no data, every length unknown. Set by
+        /// GameWorld.Create.
+        /// </summary>
+        public System.Func<int, int, int> SampleTicks;
+        /// <summary>The clock tick (<see cref="ClockState.Ticks"/>) at which the sample played last ends; with <see cref="Playing"/> false none plays.</summary>
+        public uint SampleEnds;
+        /// <summary>Whether a sample was played and not stopped; it plays until <see cref="SampleEnds"/>, or until stopped when <see cref="LengthUnknown"/>.</summary>
+        public bool Playing;
+        /// <summary>The playing sample's length is unknown (<see cref="SampleTicks"/> gave -1): it counts as playing until it is stopped.</summary>
+        public bool LengthUnknown;
+
+        // ==== Stage "sound", area "effects and voices in the simulation": whether a sample plays (end) ====
     }
 
     public static class SoundQueue
@@ -101,14 +118,50 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the RES file and the volume go with the sample (the original set the file beforehand, snd_sfx_set_res_type, and had no volume, B087)")]
         public static void Play(GameState g, int sample, int volume = FullVolume, int file = EffectsFile)
         {
-            if (!g.Sound.Enabled) return;
+            var s = g.Sound;
+            if (!s.Enabled) return;
             g.Events.Post(GameEventKind.PlaySample, SoundCommand.ForSample(sample, file, volume));
+            int ticks = s.SampleTicks?.Invoke(file, sample) ?? -1;      // stage "sound", area "effects and voices in the simulation"
+            s.Playing = true;
+            s.LengthUnknown = ticks < 0;
+            s.SampleEnds = g.Clock.Ticks + (uint)System.Math.Max(0, ticks);
         }
 
         /// <summary>Stops the sample that plays, if one does (the presentation knows whether one does).</summary>
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_stop")]
         [NotOriginal(NotOriginalKind.Addition, "the stop is always told: whether a sample still plays is the presentation's, which ignores the stop when none does")]
-        public static void Stop(GameState g) => g.Events.Post(GameEventKind.StopSample, default(SoundCommand));
+        public static void Stop(GameState g)
+        {
+            g.Sound.Playing = false;          // stage "sound", area "effects and voices in the simulation"
+            g.Events.Post(GameEventKind.StopSample, default(SoundCommand));
+        }
+
+        // ==== Stage "sound", area "effects and voices in the simulation": voices and the sample's end (begin) ====
+
+        /// <summary>
+        /// Plays voice sample <paramref name="sample"/> of RES10 on the effects' one channel (it cuts an effect, an effect
+        /// cuts it, and "Sound off" silences it too).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/audio/voice.c", "snd_play_voice")]
+        public static void PlayVoice(GameState g, int sample) => Play(g, sample, FullVolume, VoicesFile);
+
+        /// <summary>
+        /// Whether the sample played last still plays: from its start until its length (the game data's, in clock ticks)
+        /// has passed, until it was stopped or the effects were switched off; a sample whose length is unknown plays
+        /// until it is stopped.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_is_playing")]
+        [NotOriginal(NotOriginalKind.Addition, "the driver's status is the length the game's data give the sample, counted on the simulation's clock (Thomas, 20.12.2026: the duration from the entry's length and sample rate, computed in the simulation), so the end does not depend on the presentation")]
+        public static bool IsPlaying(GameState g)
+        {
+            var s = g.Sound;
+            return s.Playing && (s.LengthUnknown || (int)(s.SampleEnds - g.Clock.Ticks) > 0);
+        }
+
+        /// <summary>The clock ticks (1193182 / 65536 per second, the PC timer's) a sample of <paramref name="seconds"/> plays, rounded up.</summary>
+        public static int TicksOf(double seconds) => (int)System.Math.Ceiling(seconds * 1193182.0 / 65536.0);
+
+        // ==== Stage "sound", area "effects and voices in the simulation": voices and the sample's end (end) ====
 
         /// <summary>Switches the effects on or off (<see cref="SoundState.Enabled"/>); off stops the sample that plays.</summary>
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_set_enabled")]

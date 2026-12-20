@@ -163,12 +163,16 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The figure's line (script op 2): the voice number from the script, the text variant for the speaker, the speech
-        /// box with the text wrapped in it; its part of the screen is shown, and the timers run while the player lets go of
-        /// the buttons and until a click; the part is shown again.
+        /// box with the text wrapped in it; its part of the screen is shown. With a voice and the sound option on, the voice
+        /// plays (<see cref="SoundQueue.PlayVoice"/>) and the timers run while the player lets go of the buttons and until a
+        /// click or the voice's end, which stops it; in conversation 9 voice 2 and in conversation 0x17 voice 0 are answered
+        /// by a scripted reply voice (<see cref="ReplyVoice"/>), waited for alike. Without, the timers run until a click.
+        /// The part is shown again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_say_line")]
-        [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: the voice goes to the events (Voice) and the wait ends with the click alone; " +
-                                                  "the scripted reply voices of conversations 9 and 0x17 come with the sound")]
+        [NotOriginal(NotOriginalKind.Addition, "the sound device always counts as ready (g_snd_sfx_ready): whether one plays the voice is the presentation's; " +
+                                               "a voice whose length the game's data do not give (RES10 lies only in the CD folder) plays until the click")]
+        [NotOriginal(NotOriginalKind.Addition, "a game without voices (no voice sound base) speaks no line")]
         public static IEnumerable<Request> SayLine(GameState g, DialogueCalls calls)
         {
             var l = L(g);
@@ -181,20 +185,67 @@ namespace DreamForge.Simulation
             string line = g.Art?.Text(text + d.TextBase) ?? "";
             TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.SpeechTextRow, l.SpeechTextCol, l.SpeechLineStep, l.SpeechTextWidth, line);
             g.Events.Post(GameEventKind.FigureSays, text + d.TextBase);
-            if (voice != DialogueState.VoiceNone && d.VoiceSoundBase >= 0) g.Events.Post(GameEventKind.Voice, d.VoiceSoundBase + d.VoiceBase + voice);
+            if (voice != DialogueState.VoiceNone && g.Options.Sound != 0 && d.VoiceSoundBase >= 0)
+            {
+                SoundQueue.PlayVoice(g, d.VoiceSoundBase + d.VoiceBase + voice);
+                p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
+                foreach (var r in WaitForVoice(g, calls)) yield return r;
+                int reply = ReplyVoice(d.Id, voice);
+                if (reply != DialogueState.VoiceNone)
+                {
+                    SoundQueue.PlayVoice(g, d.VoiceSoundBase + d.VoiceBase + reply);
+                    foreach (var r in WaitForVoice(g, calls)) yield return r;
+                }
+            }
+            else
+            {
+                p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
+                while (Mouse.PollButtons(g) != 0)
+                {
+                    foreach (var r in Timers(g, calls)) yield return r;
+                    yield return Request.Frame(1);
+                }
+                while (Mouse.PollButtons(g) == 0)
+                {
+                    foreach (var r in Timers(g, calls)) yield return r;
+                    yield return Request.Frame(1);
+                }
+            }
             p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
+        }
+
+        // ==== Stage "sound", area "effects and voices in the simulation": the spoken line (begin) ====
+
+        /// <summary>
+        /// The scripted reply to voice <paramref name="voice"/> of conversation <paramref name="conversation"/>: 10 after
+        /// voice 2 in conversation 9, 2 after voice 0 in conversation 0x17, else none (<see cref="DialogueState.VoiceNone"/>).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_say_line")]
+        public static int ReplyVoice(int conversation, int voice)
+        {
+            if (conversation == 9) return voice == 2 ? 10 : DialogueState.VoiceNone;
+            if (conversation == 0x17 && voice == 0) return 2;
+            return DialogueState.VoiceNone;
+        }
+
+        // The wait of a spoken line: the timers run while the buttons are held, then until a click or the voice's end;
+        // then the voice stops (dialogue.c:221-223).
+        static IEnumerable<Request> WaitForVoice(GameState g, DialogueCalls calls)
+        {
             while (Mouse.PollButtons(g) != 0)
             {
                 foreach (var r in Timers(g, calls)) yield return r;
                 yield return Request.Frame(1);
             }
-            while (Mouse.PollButtons(g) == 0)
+            while (Mouse.PollButtons(g) == 0 && SoundQueue.IsPlaying(g))
             {
                 foreach (var r in Timers(g, calls)) yield return r;
                 yield return Request.Frame(1);
             }
-            p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
+            SoundQueue.Stop(g);
         }
+
+        // ==== Stage "sound", area "effects and voices in the simulation": the spoken line (end) ====
 
         /// <summary>
         /// The answer menu: the answers loaded and drawn, the whole page shown, the menu marked active. Until a right click

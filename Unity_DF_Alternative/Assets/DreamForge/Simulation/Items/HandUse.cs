@@ -240,7 +240,7 @@ namespace DreamForge.Simulation
                 g.PostMessage(string.Format(g.Items.Texts.NoHealingNeeded, c.Name));
                 return;
             }
-            g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 2, 0xff);
+            SoundQueue.Queue(g, g.WorldSoundBase + 2, SoundQueue.FullVolume, 1, 1);
             g.PostMessage(string.Format(g.Items.Texts.FeelsBetter, c.Name));
             HandRules.Heal(g, member, amount);
             ClearHand(g, member, hand);
@@ -267,7 +267,7 @@ namespace DreamForge.Simulation
             for (k = 0; k < capacity; k++)
                 if (slots[k] != -1)
                 {
-                    g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 8, 0xff);
+                    SoundQueue.Queue(g, g.WorldSoundBase + 8, SoundQueue.FullVolume, 1, 2);
                     yield return Request.Call(ThrownItems.Throw(g, slots[k], Containers.SlotIdentified(g, type, k), ThrownItems.StraightAhead, member));
                     slots[k] = -1;
                     Containers.SetSlotIdentified(g, type, k, 0);

@@ -85,7 +85,7 @@ namespace DreamForge.Simulation
                 }
             } while (e.Flying);
             g.FiguresChanged++;
-            g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 1, 0xff);
+            SoundQueue.Queue(g, g.WorldSoundBase + 1, SoundQueue.FullVolume, 1, 3);
         }
 
         /// <summary>

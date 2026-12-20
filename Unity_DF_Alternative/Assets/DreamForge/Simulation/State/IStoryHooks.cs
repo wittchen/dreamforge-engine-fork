@@ -156,6 +156,12 @@ namespace DreamForge.Simulation
         /// </summary>
         IEnumerable<Request> WorldStepAndRender();
 
+        /// <summary>
+        /// The game's ambient sound and music after a frame (snd_update_ambient): run each frame of the main loop and when
+        /// the play screen is drawn again (view_redraw_screen). Stage "sound", area "effects and voices in the simulation".
+        /// </summary>
+        void UpdateAmbient();
+
         // Combat sequences: the game's parts of the party's and the figures' attacks, the deaths and the defeat
         // (revenloft-re src/game/combat/combat.c, src/game/party/party.c, src/game/spells/cast.c).
 

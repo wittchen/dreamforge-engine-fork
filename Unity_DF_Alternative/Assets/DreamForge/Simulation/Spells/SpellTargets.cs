@@ -168,7 +168,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_cast_on_member")]
         [OriginalBug("B045", "(c) giving up the choice of member returned 0, a failed cast, so the spell was used up",
                      "giving up returns -1, aborted, and nothing is used, as when the choice of a figure is given up (Thomas, 18.12.2026: fix)", "src/game/spells/cast.c:526-528")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing, hud_draw_party_panels and the sound queue are the presentation's: it draws the party strip from the state")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing and hud_draw_party_panels are the presentation's: it draws the party strip from the state")]
         public static IEnumerable<Request> CastOnMember(GameState g, int effectMask, int spellOrEffect, int anim, int duration, int sound, int caster, bool isCure, int tickUnit,
                                                         Out<int> result)
         {
@@ -195,7 +195,7 @@ namespace DreamForge.Simulation
                     int target = SpellRules.MemberAtClick(g, g.Input.PointerRow, g.Input.PointerCol);
                     if (target != -1 && SpellRules.MemberTargetable(g, spellOrEffect, target))
                     {
-                        if (sound >= 0) g.Events.Post(GameEventKind.Sound, g.CombatSoundBase + sound, 0xFF);   // snd_sfx_queue(sound, 0xff, 0, 1)
+                        if (sound >= 0) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);   // snd_sfx_queue(sound, 0xff, 0, 1)
                         if (anim >= 0)
                         {
                             yield return Request.Call(SpellFx.PlayFx(g, target, anim, false));

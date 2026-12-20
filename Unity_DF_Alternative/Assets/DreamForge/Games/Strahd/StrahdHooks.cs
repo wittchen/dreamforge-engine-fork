@@ -160,6 +160,8 @@ namespace DreamForge.Games
             yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
         }
 
+        public void UpdateAmbient() => StrahdAmbient.Update(g);     // stage "sound", area "effects and voices in the simulation"
+
         // Combat sequences: StrahdCombat.
         public IEnumerable<Request> Revived(PlacedObject monster) => StrahdCombat.Revived(g, monster);
 

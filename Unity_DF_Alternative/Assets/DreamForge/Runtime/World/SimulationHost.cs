@@ -365,9 +365,6 @@ namespace DreamForge.World
                 case GameEventKind.Exit:
                     EndProgram(e.Value);
                     break;
-                case GameEventKind.Sound:
-                    Log($"sound {e.Value} at volume {e.Member}");
-                    break;
                 default:
                     Log($"{e.Kind} {e.Value}{(e.Member >= 0 ? $" (member {e.Member})" : "")}");
                     break;
