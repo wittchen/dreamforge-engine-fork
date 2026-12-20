@@ -263,10 +263,11 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_deal_cards, chargen_flip_cards, chargen_draw_sheet_panel, chargen_step_portrait, chargen_step_review, chargen_edit_name, chargen_title_animation")]
         [PortedFrom("revenloft-re", "src/game/chargen/state.c", "g_chargen")]
         [PortedFrom("revenloft-re", "src/app/code1/main_data.c", "g_msg_click_accept")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026 (after -card-pace 1 in the player build): each picture of the cards' animations stands 1 tick, half a frame of the main loop; the original showed them as fast as it drew them")]
         public static readonly CreationLayout Layout = new CreationLayout
         {
             Group = 7, FaceGroup = 1, Palette = 8, CardFont = 0, MessageFont = 1,
-            FrameTicks = StrahdMainLoop.FrameTicks,
+            FrameTicks = 1,
             BackgroundUpper = 0x18, BackgroundLower = 0x19, BackgroundLowerRow = 0xc8,
             MessageBar = 0x2a, MessageRow = 5, MessageCol = 0, MessageSpan = 0x140, MessageRows = 0x14,
             CardBlank = 0x15, CardBack = 0x1e, LabelCard = 0x1a, NarrowCard = 0x17,

@@ -304,13 +304,15 @@ namespace DreamForge.Tests.Automap
             Assert.That(AutomapScreen.NoteAt(g, notes, 20, 51), Is.EqualTo(second), "the last row and column inside");
         }
 
-        /// <summary>notemode: a click opens the input with the lines that fit above row 392 (1 at row 380); none at row 387 or right of column 206; the add button ends the mode.</summary>
+        /// <summary>
+        /// notemode: a click opens the input with the lines that fit above row 392 (1 at row 380); none at row 387 or right
+        /// of column 206, which leave the mode on; the input's end ends the mode (the owner's decision, 20.12.2026).
+        /// </summary>
         [Test]
         public void TheAddModeOpensTheInputWhereItFits()
         {
             var g = World();
-            var (buttonRow, buttonCol) = Middle(AutomapScreen.ButtonAddNote);
-            (int row, int col)[] clicks = { (0x17C, 50), (0x183, 50), (100, 0xCF), (buttonRow, buttonCol) };
+            (int row, int col)[] clicks = { (0x183, 50), (100, 0xCF), (0x17C, 50) };
             int click = 0, opened = 0;
             bool typing = false;
             var keys = new Queue<int>();
@@ -327,8 +329,99 @@ namespace DreamForge.Tests.Automap
                 if (click < clicks.Length) (g.Input.Buttons, g.Input.PointerRow, g.Input.PointerCol) = (1, clicks[click].row, clicks[click++].col);
             }, keys: w => g.Input.TextEntry && keys.Count > 0 ? new[] { InputEvent.Key(keys.Dequeue()) } : null);
             var notes = g.Here.Notes;
-            Assert.That((opened, Text(notes, 0), AutomapNotes.Size(notes)), Is.EqualTo((1, "A", AutomapNotes.HeadSize + 1)),
-                        "one input of one line: its Enter ended it");
+            Assert.That((click, opened, Text(notes, 0), AutomapNotes.Size(notes)), Is.EqualTo((clicks.Length, 1, "A", AutomapNotes.HeadSize + 1)),
+                        "one input of one line, opened by the last click: its Enter ended it and the mode");
+        }
+
+        // The automap screen of the quick start, run on its own until the map shows.
+        static SequenceRunner OpenScreen(GameState g)
+        {
+            var runner = new SequenceRunner(AutomapScreen.Screen(g), g);
+            runner.Advance(0, null);
+            Assert.That(g.UiScreen, Is.EqualTo(WorldClicks.ScreenAutomap), "the map is shown");
+            return runner;
+        }
+
+        // A click as the host gives it: pressed, two ticks, let go, two ticks.
+        static void PointerClick(SequenceRunner runner, int row, int col)
+        {
+            runner.Advance(0, new[] { InputEvent.Pointer(1, col, row) });
+            runner.Advance(2, null);
+            runner.Advance(0, new[] { InputEvent.Pointer(0, col, row) });
+            runner.Advance(2, null);
+        }
+
+        static string TempFolder() => System.IO.Path.Combine(System.IO.Path.GetTempPath(), "automap-flow-" + System.Guid.NewGuid().ToString("N"));
+
+        /// <summary>
+        /// The owner's decision, 20.12.2026: the quill, a click in the window, "BAUM" and Escape end the add mode, so SAVE
+        /// right after writes the map with the note, without the quill clicked again (the original's mode went on).
+        /// </summary>
+        [Test]
+        public void ANoteDoneEndsTheAddModeSoSaveWritesItAtOnce()
+        {
+            var g = TestWorld.QuickStart();
+            string folder = TempFolder();
+            g.Automap.FileFolder = folder;
+            try
+            {
+                var runner = OpenScreen(g);
+                var (row, col) = Middle(AutomapScreen.ButtonAddNote);
+                PointerClick(runner, row, col);
+                PointerClick(runner, 200, 100);
+                Assert.That(g.Input.TextEntry, Is.True, "the click in the window opened the input");
+                foreach (int code in new[] { 'B', 'A', 'U', 'M', TextEntry.Escape }) runner.Advance(1, new[] { InputEvent.Key(code) });
+                runner.Advance(2, null);
+                (row, col) = Middle(AutomapScreen.ButtonSaveFile);
+                PointerClick(runner, row, col);
+                string path = AutomapPrint.FilePath(g.Automap, g.Level);
+                Assert.That(System.IO.File.Exists(path) && System.IO.File.ReadAllText(path).Contains("BAUM"), Is.True, "SAVE wrote the map with the note");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>
+        /// The owner's decision, 20.12.2026: SAVE, the file written, shows the notice in the title's place on the screen
+        /// shown, for about a second (18 ticks), then the title again; not written (no folder), nothing shows.
+        /// </summary>
+        [Test]
+        public void SaveShowsItsNoticeInTheTitlesPlaceForASecond()
+        {
+            var g = TestWorld.QuickStart();
+            string folder = TempFolder();
+            g.Automap.FileFolder = null;
+            try
+            {
+                var runner = OpenScreen(g);
+                var title = TitleBand(g);
+                var (row, col) = Middle(AutomapScreen.ButtonSaveFile);
+                PointerClick(runner, row, col);
+                Assert.That((g.Automap.Notice, TitleBand(g).SequenceEqual(title)), Is.EqualTo(("", true)), "not written: no notice");
+                g.Automap.FileFolder = folder;
+                PointerClick(runner, row, col);
+                Assert.That((g.Automap.Notice, TitleBand(g).SequenceEqual(title)), Is.EqualTo((StrahdAutomap.Layout.SavedNotice, false)),
+                            "written: the notice stands in the title's place");
+                runner.Advance(AutomapScreen.NoticeTicks, null);
+                Assert.That((g.Automap.Notice, TitleBand(g).SequenceEqual(title)), Is.EqualTo(("", true)), "after its ticks the title again");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
+            }
+        }
+
+        // The rows of the screen shown around the title (row 0x26), across the window.
+        static short[] TitleBand(GameState g)
+        {
+            var full = g.Screen.Full;
+            var w = AutomapScreen.Window;
+            var band = new List<short>();
+            for (int r = 0x20; r < 0x38; r++)
+                for (int c = w.X; c < w.X + w.W; c++) band.Add(full.Px[r * full.Width + c]);
+            return band.ToArray();
         }
     }
 }

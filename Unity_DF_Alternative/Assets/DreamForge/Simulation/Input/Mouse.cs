@@ -35,7 +35,7 @@ namespace DreamForge.Simulation
             var s = g.Input;
             int mask = EventMask(s.Buttons, buttons, row != s.DriverRow || col != s.DriverCol);
             if (s.BetweenPolls) s.PressedBetweenPolls |= buttons & ~s.Buttons & 3;     // for the polls after it (PollButtons)
-            if ((buttons & ~s.Buttons & 3) != 0) { s.PressRow = row; s.PressCol = col; }   // where it went down (DialogueScreen.AnswerMenu)
+            if ((buttons & ~s.Buttons & 3) != 0) { s.PressRow = row; s.PressCol = col; }   // where it went down (PollButtons, DialogueScreen.AnswerMenu)
             s.Buttons = buttons;
             s.DriverRow = row;
             s.DriverCol = col;
@@ -167,19 +167,29 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The buttons the driver reports now, kept as the pointer's buttons; returns the left and right bits. A button
         /// pressed in the one-tick wait right after a poll counts as pressed even when it was let go again, for every poll
-        /// until the next wait begins (<see cref="WaitStarts"/>).
+        /// until the next wait begins (<see cref="WaitStarts"/>). Such a press already let go is read where it went down: the
+        /// pointer stands at the press's place (<see cref="InputState.PressRow"/>, <see cref="InputState.PressCol"/>) for the
+        /// caller that reads it after the poll, until the next pointer event moves it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/mouse.c", "mouse_poll_buttons")]
         [NotOriginal(NotOriginalKind.Addition, "the original's wait loops poll the buttons without pause (while (mouse_poll_buttons()), hud.c:139-141), " +
                                                "the simulation's once a tick; so a press let go within the tick between two polls is kept for the polls " +
                                                "after it and a quick click answers the wait. Only a press in a one-tick wait right after a poll counts: " +
                                                "a press before the wait began does not end it")]
+        [NotOriginal(NotOriginalKind.Addition, "the session's fix, 20.12.2026, of the port's own deviation (found in the owner's check of the automap in the app): a press kept between two polls and already let go is " +
+                                               "read at the place it went down, not where the pointer was moved before the poll, as the original's poll without pause " +
+                                               "reads it right after the press (automap.c:693-694); a press still held is read where the pointer is")]
         public static int PollButtons(GameState g)
         {
             Keyboard.Drain(g);      // sys_poll_quit
             var s = g.Input;
             s.PointerButtons = s.Buttons;
             s.PolledSinceWait = true;
+            if ((s.PressedBetweenPolls & ~s.Buttons & 3) != 0 && s.PointerShown && s.PointerMode == 1)
+            {
+                s.PointerRow = s.PressRow;      // the click's place, as the original reads it right after the press
+                s.PointerCol = s.PressCol;
+            }
             return (s.Buttons | s.PressedBetweenPolls) & 3;
         }
 

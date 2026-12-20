@@ -32,8 +32,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Ticks a picture of the cards' animations stands (dealing, turning, fading, sliding): the original showed them as
-        /// fast as it drew them; the fork stands each one frame of the main loop, unless the start option sets another pace.
-        /// Without a game's value 1, so an animation never stands no time at all.
+        /// fast as it drew them; the fork stands each the game's pace (S: 1 tick, the owner's decision of 20.12.2026), unless
+        /// the start option sets another. Without a game's value 1, so an animation never stands no time at all.
         /// </summary>
         public int FrameTicks = 1;
 
@@ -191,7 +191,7 @@ namespace DreamForge.Simulation
         /// middle of an animation too: a loop that flips ends when <see cref="Left"/> is set after the flip.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/gfx/cursor.c", "cursor_flip_page")]
-        [NotOriginal(NotOriginalKind.Addition, "each page shown stands the cards' pace (CreationLayout.FrameTicks, one frame of the main loop unless a start option sets another): the original showed its pages as fast as it drew them")]
+        [NotOriginal(NotOriginalKind.Addition, "each page shown stands the cards' pace (CreationLayout.FrameTicks, the game's value unless a start option sets another): the original showed its pages as fast as it drew them")]
         public Request Flip()
         {
             PollEscape();

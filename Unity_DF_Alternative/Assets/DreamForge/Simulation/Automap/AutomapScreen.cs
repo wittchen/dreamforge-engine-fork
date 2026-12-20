@@ -276,9 +276,11 @@ namespace DreamForge.Simulation
         /// Draws the window for the map columns <paramref name="x0"/> to <paramref name="x0"/> + <paramref name="cols"/> - 1
         /// (down) and rows <paramref name="y0"/> to <paramref name="y0"/> + <paramref name="rows"/> - 1 (across), cells off
         /// the map left out: the backdrop, every cell's tile, then what stands on the cells, the notes when shown, and with
-        /// <paramref name="withTitle"/> the level's title and the pieces over the window.
+        /// <paramref name="withTitle"/> the level's title (the notice instead while it shows, <see cref="NoticeShows"/>) and
+        /// the pieces over the window.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_redraw_window")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026: while the notice after writing the map's file shows, it is drawn in the title's place in the title's font")]
         public static void RedrawWindow(GameState g, int x0, int y0, int cols, int rows, bool withTitle)
         {
             var a = g.Automap;
@@ -306,10 +308,22 @@ namespace DreamForge.Simulation
             if (withTitle)
             {
                 if (a.Title.Length == 0 && g.Art != null) a.Title = g.Art.Text(a.Layout.TitleText + a.Level);
+                string title = NoticeShows(g) ? a.Notice : a.Title;
                 var font = g.Art?.Font(a.Layout.Font);
-                if (font != null) g.Screen.Pages.Draw.Text(font, a.Title, Window.X + ((Window.W - font.Measure(a.Title)) >> 1), 0x26);
+                if (font != null) g.Screen.Pages.Draw.Text(font, title, Window.X + ((Window.W - font.Measure(title)) >> 1), 0x26);
                 DrawOverlayFrame(g);
             }
+        }
+
+        /// <summary>The ticks the notice after writing the map's file stands in the title's place: about a second.</summary>
+        public const int NoticeTicks = 18;
+
+        /// <summary>Whether the notice (<see cref="AutomapState.Notice"/>) is set and has stood fewer than <see cref="NoticeTicks"/> ticks.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026: the notice after writing the map's file; the original showed nothing")]
+        public static bool NoticeShows(GameState g)
+        {
+            var a = g.Automap;
+            return a.Notice.Length != 0 && unchecked(g.Clock.Ticks - a.NoticeSince) < NoticeTicks;
         }
 
         /// <summary>Shows the draw page and makes the other one the draw page (gfx_page_show(g_draw_page); g_draw_page ^= 1).</summary>
@@ -428,20 +442,22 @@ namespace DreamForge.Simulation
         /// The automap screen: the clock stands, the map of the party's level is built around the party and the screen
         /// drawn and shown; then, while the screen stays the automap, each pass runs a pending scroll, clears the scroll
         /// command when no button is held (a held arrow goes on scrolling, a click scrolls once) and hands the queued clicks
-        /// to <see cref="Click"/>. Leaving (<see cref="ButtonExit"/>) draws the view again, which ends the loop; the clock
-        /// runs again.
+        /// to <see cref="Click"/>; a notice that has stood its time (<see cref="NoticeShows"/>) goes, the window drawn again
+        /// with the title. Leaving (<see cref="ButtonExit"/>) draws the view again, which ends the loop; the clock runs again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_screen")]
         [NotOriginal(NotOriginalKind.Addition, "the screen opens the whole-screen layer (ScreenPages.Open) over the play screen, after closing the page over it (the menu's strip), and leaving closes it before the view is drawn again")]
         [NotOriginal(NotOriginalKind.Addition, "the original runs its loop without pause, so a held arrow scrolls as fast as the machine draws; each pass waits a tick, and a pass that scrolled one frame of the main loop (GameState.FrameTicks; the session's choice W7, the pace is asked in the acceptance)")]
         [NotOriginal(NotOriginalKind.Addition, "the identity table the original writes to g_text_buf is left out: nothing on the automap reads it (B261, which writes past that buffer, so does not arise); each level keeps its notes and fixtures in memory, so nothing is restored or freed after the loop")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's automap layout (WorldRules.Automap) there is no screen")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026: the notice after writing the map's file goes after its time, the title drawn again")]
         public static IEnumerable<Request> Screen(GameState g)
         {
             var a = g.Automap;
             if (a.Layout == null) yield break;
             Ticks.Push(g, 0);
             a.Title = "";
+            a.Notice = "";
             if (g.Screen.PageOpen) g.Screen.ClosePage();
             var pages = g.Screen.Pages;
             pages.Open();
@@ -458,6 +474,11 @@ namespace DreamForge.Simulation
             g.UiScreen = WorldClicks.ScreenAutomap;
             while (g.UiScreen == WorldClicks.ScreenAutomap)
             {
+                if (a.Notice.Length != 0 && !NoticeShows(g))
+                {
+                    a.Notice = "";
+                    ShowWindow(g);
+                }
                 bool scrolled = false;
                 if (a.ScrollCommand != 0)
                 {
@@ -478,11 +499,13 @@ namespace DreamForge.Simulation
         /// left click outside every button does nothing. Add and delete a note run their mode (<see cref="NoteMode"/>,
         /// <see cref="DeleteNoteMode"/>) only on the party's level with the notes shown; the next and the previous level go on
         /// round levels 0 to the last until one can be shown; notes on and off; print and save write the map's text file
-        /// (<see cref="AutomapPrint.SaveFile"/>) on the party's level only; leave draws the view again. A button is drawn
+        /// (<see cref="AutomapPrint.SaveFile"/>) on the party's level only and, written, show the game's notice in the title's
+        /// place for <see cref="NoticeTicks"/> ticks (a failure only beeps); leave draws the view again. A button is drawn
         /// pressed while its action runs.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_click")]
         [NotOriginal(NotOriginalKind.Addition, "print writes the same text file as save (the owner's choice W1 B, 19.12.2026); the original sent the map to the printer and beeped when it was not ready")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026: print and save, the file written, show the layout's notice (S: MAP SAVED) in the title's place for about a second; the original showed nothing, and a failure still only beeps")]
         [NotOriginal(NotOriginalKind.Addition, "the exit button's pressed picture is not seen: the whole-screen layer closes before the view is drawn again, where the original showed it during the world step")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int buttons)
         {
@@ -557,9 +580,15 @@ namespace DreamForge.Simulation
                         int up = button == ButtonPrint ? 2 : 4;
                         Res(g, l.Buttons, up + 1, box.Row0, box.Col0);
                         CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
-                        AutomapPrint.SaveFile(g, g.Level);
+                        bool written = AutomapPrint.SaveFile(g, g.Level);
                         Res(g, l.Buttons, up, box.Row0, box.Col0);
                         CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
+                        if (written && l.SavedNotice.Length != 0)
+                        {
+                            a.Notice = l.SavedNotice;
+                            a.NoticeSince = g.Clock.Ticks;
+                            ShowWindow(g);
+                        }
                     }
                     break;
                 case ButtonExit:
@@ -577,13 +606,17 @@ namespace DreamForge.Simulation
         static bool InButton(AutomapButton b, int x, int y) => x >= b.Row0 && x < b.Row1 && y >= b.Col0 && y < b.Col1;
 
         /// <summary>
-        /// The "add note" mode: the page drawn again without its title, then clicks until the add button is clicked again;
-        /// a click in rows 8 to 392 and columns 4 to 206 opens the note input there (<see cref="EditNote"/>) with as many
-        /// lines, at most 4, as fit above row 392, the screen under it kept. The page is drawn again when the mode ends.
+        /// The "add note" mode: the page drawn again without its title, then clicks until the add button is clicked again
+        /// or a note's input ends; a click in rows 8 to 392 and columns 4 to 206 opens the note input there
+        /// (<see cref="EditNote"/>) with as many lines, at most 4, as fit above row 392, the screen under it kept, and the
+        /// mode ends when that input ends (Escape, or Enter on its last line). A click that opens no input leaves the mode
+        /// on. The page is drawn again when the mode ends and the clicks queued meanwhile are dropped.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_note_mode")]
         [NotOriginal(NotOriginalKind.Addition, "the original polls without pause; each poll that finds no button waits a tick, and so does each pass after a click")]
         [NotOriginal(NotOriginalKind.Addition, "hiding and showing the cursor around the input is the presentation's")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026: the mode ends by itself when a note's input ends (Escape, or Enter on its last line), as when the add button " +
+                                               "is clicked again; the original's mode went on until the add button was clicked again, so a click on another button did nothing meanwhile")]
         public static IEnumerable<Request> NoteMode(GameState g)
         {
             var a = g.Automap;
@@ -607,7 +640,9 @@ namespace DreamForge.Simulation
                         var kept = new ScreenBox(left, x, ScreenLayers.Width - left, maxLines * NoteLineRows);
                         var saved = new IndexedCanvas(ScreenLayers.Width, ScreenLayers.Height);
                         saved.CopyRegion(pages.Draw, kept);     // gfx_grab_sprite
-                        yield return Request.Call(EditNote(g, x, y, maxLines, saved, kept));
+                        var typed = new Out<bool>();
+                        yield return Request.Call(EditNote(g, x, y, maxLines, saved, kept, typed));
+                        if (typed.Value) break;                 // the note is done: the mode ends (the owner's decision, 20.12.2026)
                     }
                 }
                 yield return Request.Frame(1);
@@ -638,11 +673,12 @@ namespace DreamForge.Simulation
         /// left of column 227; Backspace takes the last character away; Enter starts a new line while the chain has room,
         /// and on the last line ends the input; Escape ends it. A note left empty is taken out again. The screen kept under
         /// the input (<paramref name="saved"/>, <paramref name="kept"/>) is put back before each drawing.
+        /// <paramref name="ended"/>, when given, is set when an input was open and has ended.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_edit_note")]
         [OriginalBugKept("DF-E106", "kept, the fork's find: Backspace over a line break takes the break away but does not count the line back, so fewer lines remain for the note", "src/game/ui/automap.c:624-636")]
         [NotOriginal(NotOriginalKind.Addition, "the keys come through the shared text entry (TextEntry): the game's keys stay off while the note is typed, and a typed P or space is only text")]
-        public static IEnumerable<Request> EditNote(GameState g, int x, int y, int maxLines, IndexedCanvas saved, ScreenBox kept)
+        public static IEnumerable<Request> EditNote(GameState g, int x, int y, int maxLines, IndexedCanvas saved, ScreenBox kept, Out<bool> ended = null)
         {
             var a = g.Automap;
             var notes = AutomapCells.Shown(g).Notes;
@@ -689,6 +725,7 @@ namespace DreamForge.Simulation
             TextEntry.End(g);
             AutomapNotes.End(notes, note);
             DrawNoteInput(g, notes, note, x, y, maxLines, saved, kept, false);
+            if (ended != null) ended.Value = true;
         }
 
         /// <summary>

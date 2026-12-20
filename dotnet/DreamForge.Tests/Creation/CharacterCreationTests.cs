@@ -57,8 +57,9 @@ namespace DreamForge.Tests.Creation
         }
 
         // Runs `sequence` a tick at a time for at most `ticks` ticks. Whenever it polls the mouse a tick at a time (a wait
-        // for a click: the last wait began right after a poll), the next input goes in within one tick: a click (pressed
-        // and let go at its place) or a key tapped (Escape, the keypad's + and -, another key).
+        // for a click: the last two waits each began right after a poll; a card's picture of one tick right after a poll
+        // is not one), the next input goes in within one tick: a click (pressed and let go at its place) or a key tapped
+        // (Escape, the keypad's + and -, another key).
         static Run Drive(GameState g, IEnumerable<Request> sequence, IEnumerable<(int Row, int Col, int Buttons)> inputs, int ticks = 30000)
         {
             var queue = new Queue<(int Row, int Col, int Buttons)>(inputs);
@@ -66,16 +67,19 @@ namespace DreamForge.Tests.Creation
             var runner = new SequenceRunner(sequence, g);
             var r = runner.Advance(0, null);
             int last = -2;
+            bool polledBefore = false;
             for (int t = 1; r.Kind != RequestKind.Done && t <= ticks; t++)
             {
                 while (g.Events.TryTake(out var e)) run.Events.Add(e);
                 InputEvent[] input = null;
+                bool polling = g.Input.BetweenPolls && polledBefore;
+                polledBefore = g.Input.BetweenPolls;
                 if (g.Input.TextEntry && g.Input.Key == 0 && queue.Count > 0 && queue.Peek().Buttons == Typed && t > last + 1)
                 {
                     input = new[] { InputEvent.Key(queue.Dequeue().Row) };     // a character typed while the name is entered
                     last = t;
                 }
-                else if (g.Input.BetweenPolls && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
+                else if (polling && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
                 {
                     var (row, col, buttons) = queue.Dequeue();
                     int scan = buttons switch { Escape => Keyboard.ScanEsc, KeyPlus => 0x4E, KeyMinus => 0x4A, KeyOther => 0x4B, _ => 0 };
@@ -398,16 +402,19 @@ namespace DreamForge.Tests.Creation
             var run = new Run();
             var r = runner.Advance(0, null);
             int last = -2;
+            bool polledBefore = false;
             for (int t = 1; r.Kind != RequestKind.Done && t <= ticks; t++)
             {
                 InputEvent[] input = null;
+                bool polling = g.Input.BetweenPolls && polledBefore;           // a wait for a click, as in Drive
+                polledBefore = g.Input.BetweenPolls;
                 if (t == escapeAt) input = new[] { InputEvent.Key(CreationScreen.EscapeKey) };   // Escape typed: the presentation sends it so in text entry
                 else if (g.Input.TextEntry && g.Input.Key == 0 && queue.Count > 0 && queue.Peek().Buttons == Typed && t > last + 1)
                 {
                     input = new[] { InputEvent.Key(queue.Dequeue().Row) };
                     last = t;
                 }
-                else if (g.Input.BetweenPolls && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
+                else if (polling && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
                 {
                     var (row, col, buttons) = queue.Dequeue();
                     input = new[] { InputEvent.Pointer(buttons, col, row), InputEvent.Pointer(0, col, row) };
