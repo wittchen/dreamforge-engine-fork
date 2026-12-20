@@ -129,6 +129,7 @@ namespace DreamForge.World
                 case GameEventKind.StopMusic: soundOutput.StopMusic(); break;
                 case GameEventKind.SetMusicVolume: soundOutput.SetMusicVolume(c.Volume); break;
                 case GameEventKind.SetMusicTempo: soundOutput.SetMusicTempo(c.Tempo); break;
+                default: Debug.LogError($"[SIM] the sound command {e.Kind} has no call to the sound output"); break;
             }
         }
 

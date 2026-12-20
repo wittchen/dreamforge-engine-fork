@@ -20,13 +20,14 @@ namespace DreamForge.Audio
         void Beep();
         /// <summary>
         /// GameEventKind.PlayMusic: song <paramref name="song"/> of group <paramref name="group"/> (an entry of RES file 5)
-        /// at <paramref name="volume"/> (0 to 100) and <paramref name="tempo"/> percent in place of the song that plays,
-        /// faded in from silence over <paramref name="fade"/> ms (0: at once), from where it was halted when <paramref name="resume"/>.
+        /// at <paramref name="volume"/> (0 to 100) and <paramref name="tempo"/> percent (-1, SoundCommand.KeepTempo: the
+        /// song's own tempo) in place of the song that plays, faded in from silence over <paramref name="fade"/> ms (0: at
+        /// once), from where it was halted when <paramref name="resume"/>.
         /// </summary>
         void PlayMusic(int group, int song, int fade, int volume, int tempo, bool resume);
         /// <summary>GameEventKind.FadeOutMusic: the song fades out to silence over <paramref name="fade"/> ms and plays on silently.</summary>
         void FadeOutMusic(int fade);
-        /// <summary>GameEventKind.StopMusic: the song stops at once.</summary>
+        /// <summary>GameEventKind.StopMusic: the song stops at once; its place is kept for a later PlayMusic that resumes it.</summary>
         void StopMusic();
         /// <summary>GameEventKind.SetMusicVolume: the song's volume, 0 to 100, at once.</summary>
         void SetMusicVolume(int volume);

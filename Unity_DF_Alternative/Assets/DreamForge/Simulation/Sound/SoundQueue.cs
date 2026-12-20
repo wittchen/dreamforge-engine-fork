@@ -66,7 +66,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_flush_queue")]
         [NotOriginal(NotOriginalKind.Addition, "the effects always count as running (g_snd_sfx_ready): whether a sound device plays them is the presentation's, which has a silent output")]
         [OriginalBug("B087", "the volume a request was queued with was stored and never used, so every sample played at full volume (a door far away as loud as one close by)",
-                     "the request's volume goes with the sample to the presentation (Thomas, 20.12.2026)", "src/engine/audio/sfx.c:371")]
+                     "the request's volume goes with the sample to the presentation (Thomas, 20.12.2026); the bug's other half, the empty snd_sfx_queue_pan_stub that leaves a door between its phases silent, is not part of this fix",
+                     "src/engine/audio/sfx.c:371")]
         public static void Flush(GameState g)
         {
             var q = g.Sound.Slots;

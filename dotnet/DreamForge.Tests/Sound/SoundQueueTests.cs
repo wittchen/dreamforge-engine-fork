@@ -52,7 +52,7 @@ namespace DreamForge.Tests.Sound
 
         /// <summary>
         /// snd "flush q0=… q1=…": both slots filled, the smaller number plays, slot 1 on a tie (the template's cases all end
-        /// at slot 1; slot 0 winning is sfx.c:430's other branch); one slot filled, that one; none, nothing. The queue is
+        /// at slot 1; slot 0 winning is sfx.c:434's other branch); one slot filled, that one; none, nothing. The queue is
         /// empty afterwards; the sample goes with its slot's volume (B087).
         /// </summary>
         [TestCase(-1, -1, 3, 3, "")]
@@ -93,6 +93,19 @@ namespace DreamForge.Tests.Sound
             SoundQueue.Flush(g);
             var e = Taken(g).Single();
             Assert.That((e.Kind, e.Sound.Sample, e.Sound.File, e.Sound.Volume), Is.EqualTo((GameEventKind.PlaySample, 8, SoundQueue.EffectsFile, 0xff)));
+        }
+
+        /// <summary>The sound output gets the seven sound commands and the beep (SimulationHost hands it exactly these); the older kinds go to the log only.</summary>
+        [Test]
+        public void TheSoundOutputTakesTheSoundCommandsAndTheBeep()
+        {
+            var commands = new[]
+            {
+                GameEventKind.PlaySample, GameEventKind.StopSample, GameEventKind.PlayMusic, GameEventKind.FadeOutMusic,
+                GameEventKind.StopMusic, GameEventKind.SetMusicVolume, GameEventKind.SetMusicTempo, GameEventKind.Beep,
+            };
+            var taken = System.Enum.GetValues(typeof(GameEventKind)).Cast<GameEventKind>().Where(k => new GameEvent(k).IsSoundCommand);
+            Assert.That(taken, Is.EquivalentTo(commands));
         }
 
         sealed class Bytes : IOptionsStore

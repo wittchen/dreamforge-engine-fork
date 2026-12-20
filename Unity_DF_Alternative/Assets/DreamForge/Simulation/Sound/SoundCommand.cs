@@ -28,7 +28,8 @@ namespace DreamForge.Simulation
         public int Group { get; }
         /// <summary>
         /// <see cref="GameEventKind.PlayMusic"/>: the song in the group: 0 the silent song, 1 a level's or a scene's music,
-        /// 2 the music when an enemy is near, n + 1 a film's song n (revenloft-re src/engine/audio/music.c).
+        /// 2 the music when an enemy is near, n + 1 a film's song n (revenloft-re music.c:678, src/app/code2/main.c:77-88,
+        /// src/game/level/load.c:285, src/engine/cine/player.c:217).
         /// </summary>
         public int Song { get; }
         /// <summary>
@@ -37,8 +38,15 @@ namespace DreamForge.Simulation
         /// (revenloft-re include/pf_audio.h); the original's usual value is 2500 (MUSIC_FADE_TIME).
         /// </summary>
         public int Fade { get; }
-        /// <summary><see cref="GameEventKind.PlayMusic"/> and <see cref="GameEventKind.SetMusicTempo"/>: the tempo in percent, 100 as composed.</summary>
+        /// <summary>
+        /// <see cref="GameEventKind.PlayMusic"/> and <see cref="GameEventKind.SetMusicTempo"/>: the tempo in percent, 100 as
+        /// composed; for <see cref="GameEventKind.PlayMusic"/> <see cref="KeepTempo"/> leaves the song's own tempo, as
+        /// snd_music_switch does when it resumes a song with a fade (music.c:597-608: no tempo call).
+        /// </summary>
         public int Tempo { get; }
+
+        /// <summary><see cref="Tempo"/> of a <see cref="GameEventKind.PlayMusic"/> that leaves the song's tempo as it was when it was halted.</summary>
+        public const int KeepTempo = -1;
         /// <summary>
         /// <see cref="GameEventKind.PlayMusic"/>: the song goes on from where it was halted (snd_music_switch to a song
         /// still loaded: resume_sequence) instead of from its start.
@@ -62,7 +70,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// For <see cref="GameEventKind.PlayMusic"/>: song <paramref name="song"/> of group <paramref name="group"/> at
-        /// <paramref name="volume"/> (0 to 100) and <paramref name="tempo"/> percent, faded in over <paramref name="fade"/>
+        /// <paramref name="volume"/> (0 to 100) and <paramref name="tempo"/> percent (<see cref="KeepTempo"/>: the song's own), faded in over <paramref name="fade"/>
         /// milliseconds (0: at once), from where it was halted when <paramref name="resume"/>.
         /// </summary>
         public static SoundCommand ForMusic(int group, int song, int fade, int volume, int tempo, bool resume = false) =>
@@ -85,7 +93,7 @@ namespace DreamForge.Simulation
                 case GameEventKind.PlaySample: return $"sample {Sample} of RES{File} at volume {Volume}";
                 case GameEventKind.StopSample: return "the sample stops";
                 case GameEventKind.PlayMusic:
-                    return $"music group {Group} song {Song}{(Resume ? " resumed" : "")} at volume {Volume}, tempo {Tempo}" +
+                    return $"music group {Group} song {Song}{(Resume ? " resumed" : "")} at volume {Volume}, {(Tempo == KeepTempo ? "its tempo kept" : $"tempo {Tempo}")}" +
                            (Fade != 0 ? $", faded in over {Fade} ms" : "");
                 case GameEventKind.FadeOutMusic: return $"the music fades out over {Fade} ms";
                 case GameEventKind.StopMusic: return "the music stops";
