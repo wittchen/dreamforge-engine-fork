@@ -7,8 +7,9 @@ using UnityEngine.Rendering;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The original's distance shading of walls (S): the shade pairs of WallShade.Table as a texture the wall shader reads
-    /// (shader keyword _WALLSHADE_ON, LevelTextureCache.WallShading), and per camera the values it needs: only the eye
+    /// The original's distance shading of walls, decals and sprites (S): the shade pairs of WallShade.Table and the decals'
+    /// row shade (RowShade.DecalRow) as textures the level shader reads (shader keyword _WALLSHADE_ON,
+    /// LevelTextureCache.WallShading), and per camera the values it needs: only the eye
     /// shades (the view from above shows the walls as they are), the eye's view direction, its focal lengths (the
     /// original's 256 x 256 pixel grid for the dithering, from view space, so mouse look's shift of the picture moves the
     /// grid with the walls) and the projection's wall scale.
@@ -16,13 +17,15 @@ namespace DreamForge.World
     public sealed class WallShadeView
     {
         static readonly int TableId = Shader.PropertyToID("_DFWallShadeTable");
+        static readonly int RowTableId = Shader.PropertyToID("_DFRowShadeTable");
         static readonly int ParamsId = Shader.PropertyToID("_DFWallShadeParams");
         static readonly int FocalId = Shader.PropertyToID("_DFWallShadeFocal");
         static readonly int ForwardId = Shader.PropertyToID("_DFWallShadeForward");
 
         readonly Camera eye;
         readonly ViewTables tables;
-        readonly Texture2D table;
+        readonly Texture2D table, rowTable;
+        readonly byte[] rows = new byte[RowShade.WindowRows];
         (int light, int dark) built = (-1, -1);
         float cellsPerUnit;
 
@@ -38,11 +41,16 @@ namespace DreamForge.World
             {
                 name = "Wall shade pairs", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
+            rowTable = new Texture2D(RowShade.WindowRows, 1, TextureFormat.R8, mipChain: false, linear: true)
+            {
+                name = "Decal row shade", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            };
             Shader.SetGlobalTexture(TableId, table);
+            Shader.SetGlobalTexture(RowTableId, rowTable);
             RenderPipelineManager.beginCameraRendering += OnBeginCamera;
         }
 
-        /// <summary>The pairs for <paramref name="light"/> and <paramref name="dark"/> (built again only when they change).</summary>
+        /// <summary>The pairs and row shades for <paramref name="light"/> and <paramref name="dark"/> (built again only when they change).</summary>
         public void Refresh(int light, int dark, int[] lightLevelScale, float cellSize)
         {
             cellsPerUnit = 1f / cellSize;
@@ -50,7 +58,11 @@ namespace DreamForge.World
             var s = RowShade.Build(tables, lightLevelScale, light, dark);
             table.SetPixelData(WallShade.Table(s, shadeClass: 0), 0);   // S's map has class 0 on every wall cell
             table.Apply(false, false);
+            for (int r = 0; r < rows.Length; r++) rows[r] = (byte)s.DecalRow(r);
+            rowTable.SetPixelData(rows, 0);
+            rowTable.Apply(false, false);
             Shader.SetGlobalTexture(TableId, table);
+            Shader.SetGlobalTexture(RowTableId, rowTable);
             built = (light, dark);
         }
 
@@ -72,6 +84,7 @@ namespace DreamForge.World
             RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
             Shader.SetGlobalVector(ParamsId, Vector4.zero);
             Object.Destroy(table);
+            Object.Destroy(rowTable);
         }
     }
 }

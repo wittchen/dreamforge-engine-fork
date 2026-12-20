@@ -284,6 +284,7 @@ namespace DreamForge.Tests.Screens
             var g = TestWorld.New();
             g.Here.Data.Header.Music = 5;
             SetOpts(g, 2, 1, 0, 1, 0, 40, 1, 0, 7, 0);
+            g.Music.Enabled = false;        // as options_load leaves it with the music option off
             // per wait: the click, the dragged columns, let go, the right button
             var script = new List<(int buttons, int col, int row)> { (1, col, row) };
             script.AddRange(drag.Select(c => (1, c, 0)));
@@ -294,16 +295,18 @@ namespace DreamForge.Tests.Screens
                 var s = script[System.Math.Min(w - 1, script.Count - 1)];
                 (g.Input.Buttons, g.Input.PointerCol, g.Input.PointerRow) = s;
             });
-            var music = new List<int>();
+            var music = new List<(int, int, int)>();
             int stops = 0;
             while (g.Events.TryTake(out var e))
             {
-                if (e.Kind == GameEventKind.Music) music.Add(e.Value);
+                if (e.Kind == GameEventKind.PlayMusic) music.Add((e.Sound.Group, e.Sound.Song, e.Sound.Fade));
                 if (e.Kind == GameEventKind.StopSample) stops++;
             }
             Assert.That((ended, g.Screen.FullOpen), Is.EqualTo((true, false)), "the right button left the screen");
             Assert.That(Opts(g), Is.EqualTo(want));
-            Assert.That(music, Is.EqualTo(want == "2 1 0 1 0 40 1 1 7 0" ? new[] { 5 } : new int[0]), "music switched on plays the level's music");
+            bool musicOn = want == "2 1 0 1 0 40 1 1 7 0";
+            Assert.That(music, Is.EqualTo(musicOn ? new[] { (5, 1, 2500) } : new (int, int, int)[0]), "music switched on fades the level's music (its song 1) in over 2500 ms (menu.c:306)");
+            Assert.That(g.Music.Enabled, Is.EqualTo(musicOn), "the music follows the music option");
             bool soundOff = want == "2 1 0 1 0 40 0 0 7 0";
             Assert.That((g.Sound.Enabled, stops), Is.EqualTo((!soundOff, soundOff ? 1 : 0)), "the effects follow the sound option");
         }

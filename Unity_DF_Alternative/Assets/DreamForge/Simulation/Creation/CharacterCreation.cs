@@ -41,8 +41,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The character creation in the game's program: its set-up (chargen_init's screen part: the pages, the palette,
-        /// the colour tables, the records), the main loop with the title animation, and leaving it
-        /// (chargen_finish_and_exit): <paramref name="party"/> gets the two members made, with their starting equipment
+        /// the colour tables, the records; the music begins afresh, as in the creation's own program), the main loop with the
+        /// title animation, and leaving it (chargen_finish_and_exit: the music faded out and its fade waited for): <paramref name="party"/> gets the two members made, with their starting equipment
         /// (<paramref name="itemKind"/>: an item's kind, OBJECTS.DAT +0x2F), when both were made, else stays null and the
         /// caller shows the title again.
         /// </summary>
@@ -55,10 +55,11 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program on the two pages (ScreenPages), opened without the play screen under them and closed when it is left; " +
                                                "the two members go to the caller instead of the file CHARS, and the program goes on where the original's creation program ended; " +
                                                "the clicks queued and a menu request made while it ran are dropped when it is left, as the original's program ended with them")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the music's fade is only the event, without its wait (snd_music_wait_fade), until the sound comes with its stage; the cursor (cursor_init, cursor_show) is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the cursor (cursor_init, cursor_show) is the presentation's")]
         public static IEnumerable<Request> Run(GameState g, CreationLayout l, CreationTables t, SaveLayout layout, Func<int, int> itemKind, Out<Character[]> party)
         {
             party.Value = null;
+            MusicPlayer.ProgramStart(g);                                // the creation's own program: the title's music ends, the music's start values (stage "sound", area "music in the simulation")
             var s = new CreationState(t, layout);
             var c = new CreationScreen(g, l, s);
             // chargen_init: the pages; the palette set while the screen is dark (the title animation fades it in)
@@ -78,7 +79,8 @@ namespace DreamForge.Simulation
             yield return Request.Call(MainLoop(c, result));
             int code = c.Left ? ExitPlay : result.Value;                // the Esc hook's chargen_finish_and_exit(10)
             // chargen_finish_and_exit(code)
-            g.Events.Post(GameEventKind.MusicFade);                     // snd_music_fade_out(0x9c4)
+            MusicPlayer.FadeOut(g, g.Music.FadeTime);                   // snd_music_fade_out(0x9c4)
+            yield return Request.Call(MusicPlayer.WaitFade(g));         // snd_music_wait_fade
             c.Pages.Close();
             WorldClicks.Flush(g);                                       // the creation's clicks and a menu request stay with it:
             g.MenuRequest = 0;                                          // the original's creation was a program of its own

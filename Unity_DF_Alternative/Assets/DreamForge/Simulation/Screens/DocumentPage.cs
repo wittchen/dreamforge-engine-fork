@@ -14,17 +14,20 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Shows document <paramref name="picture"/> centred on the page with caption <paramref name="caption"/> (1-based,
         /// 0: none) at (<paramref name="textDx"/>, <paramref name="textDy"/>) from the picture's corner, music group
-        /// <paramref name="music"/> meanwhile; waits until the buttons are released, then a button or key, then all
-        /// released and no key held; then the play screen shows again and the queued clicks are dropped.
+        /// <paramref name="music"/>'s song 1 meanwhile (the music before it faded out and the fade waited for); waits until the
+        /// buttons are released, then a button or key, then all released and no key held; then the play screen shows again,
+        /// the queued clicks are dropped, and the music fades out, the fade is waited for, and the group and song that played
+        /// before start again from their beginning.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_document")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the music that played before the document comes back with the sound (snd_music_get_group, snd_music_get_song, snd_music_play)")]
         public static IEnumerable<Request> Show(GameState g, int picture, int caption, int textDx, int textDy, int music)
         {
             var l = g.InventoryLayout;
             if (l == null || l.DocumentGroup < 0) yield break;
-            g.Events.Post(GameEventKind.MusicFade);
-            g.Events.Post(GameEventKind.Music, music);
+            int savedGroup = g.Music.Group, savedSong = g.Music.Song;
+            MusicPlayer.FadeOut(g, g.Music.FadeTime);
+            yield return Request.Call(MusicPlayer.WaitFade(g));
+            MusicPlayer.Play(g, music, MusicPlayer.LevelSong);
             var page = g.Screen.OpenPage();
             var at = DrawPicture(g, page, picture);
             caption--;
@@ -42,24 +45,37 @@ namespace DreamForge.Simulation
             while (Mouse.PollButtons(g) != 0 || Keyboard.NextEvent(g, false) != 0) yield return Request.Frame(1);
             g.Screen.ClosePage();
             WorldClicks.Flush(g);
-            g.Events.Post(GameEventKind.MusicFade);
+            yield return Request.Call(BringBack(g, savedGroup, savedSong));
+        }
+
+        // The music before the document: faded out, waited for, then the group and song that played before from their start
+        // (snd_music_fade_out(0x9c4) unless the glass did it, snd_music_wait_fade, snd_music_play(saved group, saved song)).
+        static IEnumerable<Request> BringBack(GameState g, int savedGroup, int savedSong, bool fadeOut = true)
+        {
+            if (fadeOut) MusicPlayer.FadeOut(g, g.Music.FadeTime);
+            yield return Request.Call(MusicPlayer.WaitFade(g));
+            if (savedGroup != MusicState.None) MusicPlayer.Play(g, savedGroup, savedSong);
         }
 
         /// <summary>
         /// Reads document <paramref name="picture"/> through the magnifying glass: the picture and caption
         /// <paramref name="caption"/> on a black page, a second page with both tinted and the caption in the glass's other
-        /// font behind it; the lens (<see cref="Magnifier.Run"/>) shows the second page until a click. Then the play
-        /// screen shows again and the queued clicks are dropped.
+        /// font behind it; the lens (<see cref="Magnifier.Run"/>) shows the second page until a click. Music group
+        /// <paramref name="music"/>'s song 1 fades in meanwhile (the music before it faded out and the fade waited for). Then
+        /// the music fades out, the play screen shows again, the queued clicks are dropped, the fade is waited for, and the
+        /// group and song that played before start again from their beginning.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_with_glass")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the palette fades out and in come with the presentation; the music that played before comes back with the sound")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the palette fades out and in come with the presentation")]
         [NotOriginal(NotOriginalKind.Addition, "the lens starts once the buttons are released, as after the original's music wait and palette fade; else the click that used the item ends it at once")]
         public static IEnumerable<Request> ReadWithGlass(GameState g, int picture, int caption, int textDx, int textDy, int music)
         {
             var l = g.InventoryLayout;
             if (l == null || l.DocumentGroup < 0) yield break;
-            g.Events.Post(GameEventKind.MusicFade);
-            g.Events.Post(GameEventKind.Music, music);
+            int savedGroup = g.Music.Group, savedSong = g.Music.Song;
+            MusicPlayer.FadeOut(g, g.Music.FadeTime);
+            yield return Request.Call(MusicPlayer.WaitFade(g));
+            MusicPlayer.PlayFade(g, music, MusicPlayer.LevelSong, g.Music.FadeTime);
             caption--;
             var page = g.Screen.OpenPage();
             page.Fill((short)l.GlassBackground);
@@ -72,10 +88,11 @@ namespace DreamForge.Simulation
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             yield return Request.Call(Magnifier.Run(g, back));
-            g.Events.Post(GameEventKind.MusicFade);
+            MusicPlayer.FadeOut(g, g.Music.FadeTime);
             g.Screen.ClosePage();
             yield return Request.Call(ViewRedraw.Redraw(g));      // the play screen drawn again with a world step (use.c:431)
             WorldClicks.Flush(g);
+            yield return Request.Call(BringBack(g, savedGroup, savedSong, fadeOut: false));
         }
 
         /// <summary>Where a document's picture lies: its top row and left column, its width in columns.</summary>

@@ -76,15 +76,15 @@ namespace DreamForge.Simulation
         /// the rows between two lines, do nothing (the line is (row - first row) / step, truncating as in C, so the rows
         /// above the first line count as the first). A slider follows the pointer while the button stays held; a check box
         /// switches only for a click left of its last column; sound switches the effects (SoundQueue.SetEnabled; off stops
-        /// the sample that plays); music only switches here (music switched on plays the level's music again); step
+        /// the sample that plays); music switches the music (MusicPlayer.SetEnabled; off stops the song that plays, on fades the
+        /// level's music in again); step
         /// movement switches through the play screen's own way (WorldClicks.ToggleStepMode).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_screen")]
         [NotOriginal(NotOriginalKind.Addition, "the screen is the whole-screen layer (ScreenLayers.OpenFull), opened with the page over the play screen (the menu's strip) closed, and closed again on leaving; " +
                                                "the original drew on its two video pages and left the screen standing until the view was drawn again")]
         [NotOriginal(NotOriginalKind.Addition, "the original polls the buttons without pause; here once a tick")]
-        [NotOriginal(NotOriginalKind.Placeholder, "music on or off is only switched (snd_music_set_enabled comes with the music); music switched on posts the level's music (GameEventKind.Music) without the fade")]
-        [NotOriginal(NotOriginalKind.Addition, "a level's music is posted only when there is a level")]
+        [NotOriginal(NotOriginalKind.Addition, "a level's music fades in only when there is a level")]
         [OriginalBug("B034", "only nine of the ten saved strips were freed on leaving", "no strips are grabbed (a slider's strip is drawn again from the background), so none is left", "src/game/ui/menu.c:317")]
         public static IEnumerable<Request> Run(GameState g, OptionsLayout l)
         {
@@ -121,7 +121,8 @@ namespace DreamForge.Simulation
                         if (box)
                         {
                             g.Options.Music ^= 1;
-                            if (g.Options.Music != 0 && g.Here != null) g.Events.Post(GameEventKind.Music, g.Here.Data.Header.Music);   // snd_music_play_fade of the level's music
+                            MusicPlayer.SetEnabled(g, g.Options.Music != 0);
+                            if (g.Options.Music != 0 && g.Here != null) MusicPlayer.PlayFade(g, g.Here.Data.Header.Music, MusicPlayer.LevelSong, g.Music.FadeTime);
                         }
                         break;
                     case Palette: yield return Request.Call(DragPalette(g, l, tiles)); break;

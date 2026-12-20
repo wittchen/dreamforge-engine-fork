@@ -86,12 +86,12 @@ namespace DreamForge.Tests.Combat
             {
                 r = runner.Advance(r.WaitTicks, null);
                 steps.Add((g.Screen.ShownViewPicture - 0x5D, r.WaitTicks));
-                events.AddRange(Events(g).Select(e => $"{n}:{e.Kind}:{(e.Kind == GameEventKind.PlaySample ? e.Sound.Sample : e.Value)}"));
+                events.AddRange(Events(g).Select(e => $"{n}:{e.Kind}:{(e.Kind == GameEventKind.PlaySample ? e.Sound.Sample : e.Kind == GameEventKind.PlayMusic ? e.Sound.Group : e.Value)}"));
             }
             // comb2.txt gameover.page0: pictures hud+0x5d + 0 1 0 1 0 2, each waiting 18; 3 presented, then 4 with the wipe; 5 waiting 18.
             Assert.That(steps, Is.EqualTo(new[] { (0, 18), (1, 18), (0, 18), (1, 18), (0, 18), (2, 18), (3, 0), (4, 18), (5, 18) }));
             Assert.That(g.Screen.ShownViewGroup, Is.EqualTo(ViewPicture.HudGroup), "the play screen's pictures");
-            Assert.That(events, Is.EqualTo(new[] { "0:Music:17", $"7:PlaySample:{UiSounds + 1}" }), "music 0x11 at the start, sound ui + 1 with the wipe (snd_sfx_play, not queued)");
+            Assert.That(events, Is.EqualTo(new[] { "0:PlayMusic:17", $"7:PlaySample:{UiSounds + 1}" }), "music 0x11 at the start, sound ui + 1 with the wipe (snd_sfx_play, not queued)");
             var reference = new OriginalRandom(77);
             for (int k = 0; k < 400 + 400 * 80; k++) reference.Next();
             Assert.That(g.Random.Next(), Is.EqualTo(reference.Next()), "the wipe draws once per strip and once per 4-pixel step: 32400 numbers");

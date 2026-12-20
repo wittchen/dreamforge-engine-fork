@@ -44,6 +44,43 @@ namespace DreamForge.Tests.World
         }
 
         /// <summary>
+        /// snd_update_ambient's music: farther than one cell song 1 at volume 100 - (n - 1) and tempo 107 - (n - 1) / 2; within
+        /// one cell song 2 at volume and tempo 100, which reach it (the driver's start rewinds the song to 100, so the volume
+        /// passes music.c:815); away again, song 1 goes on where it was halted, faded in, and its volume waits for the fade's end.
+        /// </summary>
+        [Test]
+        public void TheMusicFollowsTheNearestHostileFigure()
+        {
+            var g = MonsterTests.World();
+            g.PartyX = 10 << 16 | Centre;
+            g.PartyY = 10 << 16 | Centre;
+            MusicPlayer.Play(g, 7, MusicPlayer.LevelSong);
+            var figure = Figure(1, 10 << 16 | Centre, 15 << 16 | Centre);
+            g.Here.Monsters.Add(figure);
+            Music(g);
+            StrahdAmbient.Update(g);
+            Assert.That(Music(g), Is.EqualTo(new[] { "SetMusicVolume(music volume 96)", "SetMusicTempo(music tempo 105)" }), "5 cells: volume 96, tempo 105");
+            figure.Col = 11 << 16 | Centre;
+            StrahdAmbient.Update(g);
+            Assert.That(Music(g), Is.EqualTo(new[] { "StopMusic(the music stops)", "PlayMusic(music group 7 song 2 at volume 96, tempo 105)", "SetMusicVolume(music volume 100)", "SetMusicTempo(music tempo 100)" }),
+                        "1 cell: song 2, started at the driver's 100, so volume and tempo 100 reach it");
+            Assert.That((g.Music.Song, g.Music.Volume, g.Music.Tempo), Is.EqualTo((2, 100, 100)));
+            StrahdAmbient.Update(g);
+            Assert.That(Music(g), Is.Empty, "song 2 plays already");
+            figure.Col = 20 << 16 | Centre;
+            StrahdAmbient.Update(g);
+            Assert.That(Music(g), Is.EqualTo(new[] { "StopMusic(the music stops)", "PlayMusic(music group 7 song 1 resumed at volume 100, its tempo kept, faded in over 2500 ms)", "SetMusicTempo(music tempo 103)" }),
+                        "10 cells: song 1 again, faded in; volume 91 kept only while it fades");
+        }
+
+        static string[] Music(GameState g)
+        {
+            var list = new List<string>();
+            while (g.Events.TryTake(out var e)) if (e.IsSoundCommand) list.Add(e.ToString());
+            return list.ToArray();
+        }
+
+        /// <summary>
         /// snd_start_area_music: the level's range, another at night from 21 to 4 o'clock, one of k by a random number
         /// ((unsigned)rng_next() * k / 0x8000), queued in slot 1 with priority 6; a level with one sound draws no number,
         /// a level without any queues nothing.

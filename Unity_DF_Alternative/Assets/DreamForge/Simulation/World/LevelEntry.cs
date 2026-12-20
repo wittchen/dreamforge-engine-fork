@@ -4,7 +4,8 @@
 // figures, fixtures and floor items placed in life records, or taken as it was left; then the light and the sky
 // (SkyClock), the fog limit, the palette set and the timed scripts' phase; in step movement the figures snap to the grid,
 // and a party that is down meets its defeat (CombatFlow). Which figures are present and what arriving starts are the
-// game's (IStoryHooks). The music comes with its port.
+// game's (IStoryHooks). Unless its music already plays (its group, song 1), the music fades out while the level is read,
+// and the game waits for the fade before the level's music fades in.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -20,13 +21,15 @@ namespace DreamForge.Simulation
         /// one met before is taken as it was left; then the game decides which of its figures are present, and in step
         /// movement they snap to the grid (<see cref="Monsters.SnapToGrid"/>). The clock stands while the level is read; the
         /// missiles of the old level are gone, and so is the last frame's draw list. After the palette set the game's arrival rules run; at the end a party that is
-        /// down meets its defeat (<see cref="CombatFlow.CheckAllDown"/>). What the game's rules say on the way is said where
+        /// down meets its defeat (<see cref="CombatFlow.CheckAllDown"/>). Unless the level's music (its header's group, song
+        /// 1) plays already, the music fades out before the level is read, and after it is settled the entry waits for the
+        /// fade and fades the level's music in (<see cref="MusicPlayer"/>). What the game's rules say on the way is said where
         /// they say it: the entry is a sequence.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_open")]
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the music comes with its port; the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
+        [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when; " +
                                                   "without a level source there is no current level")]
         [NotOriginal(NotOriginalKind.Addition, "level_save_work keeps the level in memory (GameState.Levels) instead of its work file, and level_open takes it from there; " +
                                                "a save's work files are read into GameState.Levels when it is loaded (SaveGames.Load)")]
@@ -52,12 +55,20 @@ namespace DreamForge.Simulation
                 }
             }
             g.Here = here;
+            if (here != null && !LevelMusicPlays(g, here)) MusicPlayer.FadeOut(g, g.Music.FadeTime);     // stage "sound", area "music in the simulation"
             g.DrawList.Build(new DrawScene());      // empty: the old level's entries are gone
             if (here != null && g.Story != null) yield return Request.Call(g.Story.SetPresence());     // level_read, after the figures are read or taken back
             if (here != null && g.StepMovement) Monsters.SnapToGrid(g);                                 // level_read
             SkyClock.EnterLevel(g, level);
             if (here != null) Settle(g, here);
             else Ticks.Pop(g);
+            // ==== Stage "sound", area "music in the simulation": the level's music (begin) ====
+            if (here != null && !LevelMusicPlays(g, here))
+            {
+                yield return Request.Call(MusicPlayer.WaitFade(g));
+                MusicPlayer.PlayFade(g, here.Data.Header.Music, MusicPlayer.LevelSong, g.Music.FadeTime);
+            }
+            // ==== Stage "sound", area "music in the simulation": the level's music (end) ====
             int set = level >= 0 && level < g.PaletteSetByLevel.Length ? g.PaletteSetByLevel[level] : 0;
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
             yield return Request.Call(SetPaletteSet(g, set));
@@ -67,6 +78,9 @@ namespace DreamForge.Simulation
             g.TimedScriptMark = 0;
             yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
+
+        // Whether the level's music plays: its group is the loaded one and song 1 the current (snd_music_get_group, _get_song).
+        static bool LevelMusicPlays(GameState g, LevelState here) => g.Music.Group == here.Data.Header.Music && g.Music.Song == MusicPlayer.LevelSong;
 
         /// <summary>The life records of a level read for the first time: its figures, fixtures and floor items.</summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]

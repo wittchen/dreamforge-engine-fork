@@ -102,7 +102,28 @@ namespace DreamForge.Tests.Items
                         "items2 read_document k=3 and k=9: the marks of flags 0 and 2, not those of 1 and 3");
             Assert.That(TestWorld.RunClicking(g, Rest(run)), Is.GreaterThan(0));
             Assert.That(g.Screen.PageOpen, Is.False, "a click closes it");
-            Assert.That(Events(g).Where(e => e.Kind == GameEventKind.Music).Select(e => e.Value), Is.EqualTo(new[] { 0x16 }), "its music");
+            Assert.That(Events(g).Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => e.Sound.Group), Is.EqualTo(new[] { 0x16 }), "its music (none played before, so none comes back)");
+        }
+
+        /// <summary>
+        /// item_read_document: the music that played is remembered (group, song), faded out and waited for before the
+        /// document's own plays; after the click it fades out, is waited for, and the remembered group and song start again
+        /// from their beginning (snd_music_play, use.c:477-481).
+        /// </summary>
+        [Test]
+        public void TheMusicBeforeTheDocumentComesBackAfterIt()
+        {
+            var g = WithArt(TestWorld.New());
+            MusicPlayer.Play(g, 9, MusicPlayer.LevelSong);
+            Events(g);
+            Assert.That(TestWorld.RunClicking(g, DocumentPage.Show(g, 5, 0, 0x20, 0x1e, 0x16)), Is.GreaterThan(0));
+            var music = Events(g).Where(e => e.Kind == GameEventKind.PlayMusic || e.Kind == GameEventKind.StopMusic || e.Kind == GameEventKind.FadeOutMusic)
+                                 .Select(e => e.ToString()).ToArray();
+            Assert.That(music, Is.EqualTo(new[]
+            {
+                "FadeOutMusic(the music fades out over 2500 ms)", "StopMusic(the music stops)", "PlayMusic(music group 22 song 1 at volume 100, tempo 100)",
+                "FadeOutMusic(the music fades out over 2500 ms)", "StopMusic(the music stops)", "PlayMusic(music group 9 song 1 at volume 100, tempo 100)",
+            }), "the document's group 0x16 at once, then group 9 again");
         }
 
         // The rest of a started sequence.

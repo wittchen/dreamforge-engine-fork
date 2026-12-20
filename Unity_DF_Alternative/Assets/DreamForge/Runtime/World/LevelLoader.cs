@@ -556,6 +556,12 @@ namespace DreamForge.World
                 foreach (string pace in cardPace) Debug.Log($"[SIM] pace given on the command line: {pace}");
                 foreach (string paceError in cardPaceErrors) Debug.LogWarning($"[SIM] {paceError}");
                 // ==== Stage "title, menus and character creation", area 4: the cards' pace (end) ====
+                // ==== Stage "sound", area "music in the simulation": the fades' time (begin) ====
+                // -music-fade: the time of every music fade and of the waits for them, set in the game's world rules
+                var musicFade = GameProfile.MusicFadeFromArguments(Environment.GetCommandLineArgs(), Profile.World, out var musicFadeErrors);
+                foreach (string fade in musicFade) Debug.Log($"[SIM] given on the command line: {fade}");
+                foreach (string fadeError in musicFadeErrors) Debug.LogWarning($"[SIM] {fadeError}");
+                // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
@@ -1007,7 +1013,7 @@ namespace DreamForge.World
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode };
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
-                                                               spriteCanvasHeight: Sprites.CanvasHeight) : null;
+                                                               spriteCanvasHeight: Sprites.CanvasHeight) { WallShading = SpriteShadeMode } : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
         }
 
@@ -1059,7 +1065,7 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The options Floors, Ceiling and Sky in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
+        /// The options Floors, Ceiling, Sky and Sprite Dithering in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
         /// decal.c): the picture behind the view fills a half whose option is off with the level's colour
         /// (ViewBackdrop.FillRows), and the floor or ceiling pictures (decals) of that half go to the view from above only.
         /// Only with the picture behind (the original's projection); the engine's 3D floor and ceiling show whatever the options.
@@ -1072,7 +1078,10 @@ namespace DreamForge.World
             int eyeAndMap = 0, mapOnly = ViewBackdropView.MapOnlyLayer;
             if (decalPart != null && decalPart.layer != (floors ? eyeAndMap : mapOnly)) decalPart.layer = floors ? eyeAndMap : mapOnly;
             if (ceilingDecalPart != null && ceilingDecalPart.layer != (ceiling ? eyeAndMap : mapOnly)) ceilingDecalPart.layer = ceiling ? eyeAndMap : mapOnly;
+            Shader.SetGlobalFloat(SpriteDitherId, g.Options.SpriteDither != 0 ? 1f : 0f);   // SpriteShade.Swapped in the level shader
         }
+
+        static readonly int SpriteDitherId = Shader.PropertyToID("_DFSpriteDither");
 
         // ==== Stage "title, menus and character creation", area 2: the options (end) ====
 
@@ -1177,6 +1186,9 @@ namespace DreamForge.World
 
         /// <summary>How the eye shades the wall texture <paramref name="key"/> (LevelTextureCache.WallShading): WallShade.Mode.</summary>
         int WallShadeMode(int key) => WallShade.Mode(Profile.View, backdropOn, backdropTextureBase, key);
+
+        /// <summary>How the eye shades the sprite <paramref name="key"/> (LevelTextureCache.WallShading): WallShade.SpriteMode.</summary>
+        int SpriteShadeMode(int key) => WallShade.SpriteMode(Profile.View, backdropOn);
 
         /// <summary>A sky picture (cloud tile, sun, moon, mountain) from the sky pictures' file, or empty.</summary>
         Picture SkyPicture(int entry)

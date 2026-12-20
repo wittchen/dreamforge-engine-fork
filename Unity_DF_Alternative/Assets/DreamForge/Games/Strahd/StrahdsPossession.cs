@@ -339,7 +339,7 @@ namespace DreamForge.Games
             World = new WorldRules { Loop = StrahdMainLoop.Loop, Main = StrahdMainLoop.Main, Title = StrahdTitle.Layout, Creation = StrahdCreation.Layout, Story = g => new StrahdHooks(g), IsHostileType = StrahdHooks.IsHostileType,
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
-                                     ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17,
+                                     ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17, MusicStartVolume = StrahdMainLoop.GameInitVolume,
                                      DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
                                      Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
