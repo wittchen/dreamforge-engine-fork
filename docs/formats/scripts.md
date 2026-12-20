@@ -72,9 +72,9 @@ Five repeating timers (opcode 15) run while the script waits for a click (the NP
 
 ## Speech, sound and music (S)
 
-The engine has no sound output yet: speech, sounds and music go out as events. What the original does, read from revenloft-re `src/game/script/dialogue.c`:
+Since the sound stage the engine plays them as the original does (roadmap item 45; `DialogueScreen.SayLine`, `Conversation`, `MusicPlayer`). What the original does, read from revenloft-re `src/game/script/dialogue.c`:
 
-- **Speech.** 173 lines (op 2); 171 carry a speech (not `0xFFFF`), 28 of them speech 0; the two without are in scripts 3 and 7. Op 39 is in every script but 24. With sound a line ends at a click or when its speech ends; without sound it waits for the click, as the engine does. Conversations 9 and 0x17 follow speech 2 and speech 0 with a reply speech, 10 and 2 *(as read, not checked)*. A companion who leaves says its farewell text with its speech (`npc_leave_farewell`).
+- **Speech.** 173 lines (op 2); 171 carry a speech (not `0xFFFF`), 28 of them speech 0; the two without are in scripts 3 and 7. Op 39 is in every script but 24. With sound a line ends at a click or when its speech ends; without sound it waits for the click. Conversations 9 and 0x17 follow speech 2 and speech 0 with a reply speech, 10 and 2 (ported as read, `StrahdConversations.ReplyVoice`; not compared with the running original). A companion who leaves says its farewell text with its speech (`npc_leave_farewell`).
 - **Music.** A conversation remembers the music's group, song, volume and tempo, fades it out and puts it back at its end; conversation 0x1c (Strahd's return) does neither, and after conversation 0x14 has changed the level the music is not put back. Op 29 waits for a running fade, then fades its group in at tempo 0x64 and volume 0x37. S has 36 ops 29, one in every script but 24 and 28, with music 26–33.
 - **Sounds.** Op 28 occurs in no script of S.
 

@@ -89,3 +89,12 @@ A 2-operator timbre (offsets from the start of the timbre, bytes 0 and 1 being t
 A 4-operator timbre adds bytes 14 to 24 for the second operator pair: 14 to 18 as 3 to 7 and 20 to 24 as 9 to 13 (byte 19 is not read); bit 7 of byte 8 is its second connection bit.
 
 What **S** has: 233 timbres, all different, all 14 bytes: bank 0 128 times, bank 1 52 times, bank 127 (rhythm) 53 times; the same file in the install and CD folders.
+
+## Another game (M, P)
+
+What the S stage leaves to check for *Menzoberranzan* and *Stone Prophet*; none of it is read in their files or code yet.
+
+- **Creative Voice Files.** Whether M's and P's effects and speech use the same block types: the data test `EverySampleOfTheGamePlaysToItsEnd` (`dotnet/DreamForge.Tests/Audio/DigitalChannelTests.cs`) run with their game key shows it.
+- **XMIDI and the timbre library** are formats of the Audio Interface Library, and their readers and the driver model name no game. Whether M and P bring a `SAMPLE.AD` (or another timbre file) and split their song groups between FM and MT-32 by an INIT value as S does (INIT byte 16) is not checked; nor whether their banks hold a patch or bank from 128 to 254, which the original's signed lookup never finds (above).
+- **Fade times** are milliseconds on every game that uses AIL 2: the driver's ramp counts 100 µs units, 83 per 120 Hz service (revenloft-re `src/platform/audio/pfa_seq.c`, `pfa.h`); revenloft-re's comments in `music.c` that call them driver ticks are inexact. S passes 2500 (0x9C4) everywhere.
+- **The OPL chip** is the same for every game whose music an AIL FM driver writes to it; assumed, not checked, that M and P use AIL 2 FM drivers, so they would need only their song groups and their timbre library.

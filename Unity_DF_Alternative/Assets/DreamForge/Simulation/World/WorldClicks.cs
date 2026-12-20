@@ -476,7 +476,7 @@ namespace DreamForge.Simulation
         /// wins. A door that is not at an end phase with a step pending makes none (the original's pan call there is empty).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "door_play_sound")]
-        [OriginalBugKept("B087", "the second half of B087 is not decided (a question to Thomas through the lead, 20.12.2026; he decided only that a door is quieter with distance): a door between its phases went to the empty snd_sfx_queue_pan_stub and stayed silent",
+        [OriginalBugKept("B087", "the second half of B087: a door between its phases went to the empty snd_sfx_queue_pan_stub and stayed silent; kept as the original (the lead's decision, 20.12.2026: in the listening session the case could not be brought about at an open door, which takes no click, and the owner accepted the doors' sound; his own decision was that a door is quieter with distance)",
                          "src/game/world/interact.c:149")]
         public static void DoorSound(GameState g, CellRecord door)
         {

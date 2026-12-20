@@ -1,0 +1,2 @@
+# The repository ignores *.c (decompiler output, root .gitignore); this probe is source written for the fork.
+!p32probe.c
