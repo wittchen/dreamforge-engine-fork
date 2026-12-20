@@ -35,6 +35,8 @@ namespace DreamForge.Formats
         public long UnpackedSize = -1;
         /// <summary>Absolute file offset of the (possibly compressed) data, or -1.</summary>
         public long PayloadOffset = -1;
+        /// <summary>Bytes of the data when the entry states them (types 3 and 4: the u32 length), or -1: the data runs to the entry's end.</summary>
+        public long PayloadLength = -1;
         /// <summary>Problem found while reading the directory, or null.</summary>
         public string Problem;
 
@@ -199,6 +201,23 @@ namespace DreamForge.Formats
                 e.UnpackedSize = (ushort)(p[5] | p[6] << 8);
                 e.PayloadOffset = e.Offset + 7;
             }
+            // Type 3 (XMIDI music) and type 4 (Creative Voice File): header length 0, then u32 length and the file.
+            else if ((e.Type == 3 || e.Type == 4) && e.HeaderLength == 0)
+            {
+                if (got < 9)
+                {
+                    e.Problem = "entry ends inside the sound's length";
+                    return;
+                }
+                long length = (uint)(p[5] | p[6] << 8 | p[7] << 16 | p[8] << 24);
+                if (length > e.Size - 9)
+                {
+                    e.Problem = $"sound length {length} runs past the entry end";
+                    return;
+                }
+                e.PayloadOffset = e.Offset + 9;
+                e.PayloadLength = length;
+            }
         }
 
         /// <summary>The whole entry, from its offset to where the next one begins.</summary>
@@ -209,11 +228,12 @@ namespace DreamForge.Formats
             return ReadRange(e.Offset, e.Size);
         }
 
+        /// <summary>The entry's data after its headers: <see cref="ResEntry.PayloadLength"/> bytes when the entry states them, else up to its end.</summary>
         public byte[] ReadPayload(ResEntry e)
         {
             if (e.PayloadOffset < 0)
                 throw new InvalidOperationException($"entry {e.Index} has no known payload");
-            return ReadRange(e.PayloadOffset, e.End - e.PayloadOffset);
+            return ReadRange(e.PayloadOffset, e.PayloadLength >= 0 ? e.PayloadLength : e.End - e.PayloadOffset);
         }
 
         byte[] ReadRange(long start, long n)

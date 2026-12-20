@@ -29,7 +29,7 @@ namespace DreamForge.Audio
         void FadeOutMusic(int fade);
         /// <summary>GameEventKind.StopMusic: the song stops at once; its place is kept for a later PlayMusic that resumes it.</summary>
         void StopMusic();
-        /// <summary>GameEventKind.SetMusicVolume: the song's volume, 0 to 100, at once.</summary>
+        /// <summary>GameEventKind.SetMusicVolume: the song's volume, 0 to 100, at once, when the song plays at full sequence volume (100) as snd_music_set_volume checks it on the driver; else nothing.</summary>
         void SetMusicVolume(int volume);
         /// <summary>GameEventKind.SetMusicTempo: the song's tempo in percent, at once.</summary>
         void SetMusicTempo(int tempo);
