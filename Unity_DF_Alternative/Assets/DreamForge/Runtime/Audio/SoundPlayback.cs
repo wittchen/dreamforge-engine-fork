@@ -53,7 +53,8 @@ namespace DreamForge.Audio
         /// <summary>
         /// Plays sample <paramref name="sample"/> of RES file <paramref name="file"/> (6 the effects, 10 the speech) at
         /// <paramref name="volume"/> (0 to 255), cutting the one that plays (snd_sfx_play). An entry that isn't there or no
-        /// sound entry stops the channel and is logged as such.
+        /// sound entry stops the channel and is logged as such. Muted, the sample is logged and not started, as the
+        /// original plays nothing with its sound off, so the channel never reads as playing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_play")]
         public void PlaySample(int sample, int file, int volume)
@@ -71,7 +72,7 @@ namespace DreamForge.Audio
                 return;
             }
             voc.Volume = volume;
-            voc.Start();
+            if (!Mute) voc.Start();
             log($"[SOUND] sample {sample} of RES{file} at volume {volume}, {Describe(entry, at, n)}{Muted}");
         }
 
@@ -99,7 +100,7 @@ namespace DreamForge.Audio
         static string Describe(byte[] entry, int at, int n)
         {
             var st = VocFile.Scan(entry, at, n);
-            if (st == null || st.RateCount == 0) return "no voice data";
+            if (st == null || st.RateCount == 0 || st.Blocks[1] + st.Blocks[2] + st.Blocks[3] == 0) return "no playable voice data";
             double seconds = (st.PcmBytes + st.SilenceSamples) / (double)st.Rates[0];
             return FormattableString.Invariant($"{st.Rates[0]} Hz, {seconds:0.00} s");
         }

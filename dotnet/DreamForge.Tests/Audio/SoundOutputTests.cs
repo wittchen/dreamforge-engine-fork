@@ -52,7 +52,8 @@ namespace DreamForge.Tests.Audio
                 }
             });
             var pcm = new short[2 * 16];
-            for (int next = 0; next < total;)
+            var deadline = System.DateTime.UtcNow.AddSeconds(20);
+            for (int next = 0; next < total && !reader.IsCompleted && System.DateTime.UtcNow < deadline;)
             {
                 int n = 0;
                 for (; n < 16; n++) { pcm[2 * n] = (short)((next + n) % 30000); pcm[2 * n + 1] = 0; }
@@ -105,6 +106,9 @@ namespace DreamForge.Tests.Audio
             p.PlaySample(9, 10, 255);
             Assert.That(p.SampleStatus, Is.Not.EqualTo(DigitalStatus.Playing), "a missing entry stops the channel");
             p.Beep();
+            p.Fill(ring, 2);
+            ring.Read(data, 2);
+            Assert.That((data[0], data[1]), Is.EqualTo((SquareTone.Level / 32768f, SquareTone.Level / 32768f)), "the beep sounds in the frames rendered");
             p.StopSample();
             Assert.That(log, Has.Count.EqualTo(5));
             Assert.That(log[0], Does.StartWith("[SOUND] sample 3 of RES6 at volume 255, 10000 Hz, 0.00 s"));
@@ -112,6 +116,7 @@ namespace DreamForge.Tests.Audio
 
             var muted = new SoundPlayback(20000, AudioOptions.FromArguments(new[] { "-mute" }), (f, s) => entry, log.Add);
             muted.PlaySample(3, 6, 255);
+            Assert.That(muted.SampleStatus, Is.Not.EqualTo(DigitalStatus.Playing), "muted: the channel doesn't play, as with the original's sound off");
             Assert.That(muted.Fill(ring, 10), Is.EqualTo(0), "muted: nothing rendered");
             Assert.That(log.Last(), Does.EndWith("(muted)"));
         }

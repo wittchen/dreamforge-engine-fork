@@ -39,7 +39,7 @@
 | Formats | `DreamForge.Formats` | no | Core |
 | Simulation | `DreamForge.Simulation` | no | Core, Formats |
 | Games | `DreamForge.Games` | no | Core, Formats, Simulation |
-| Audio | `DreamForge.Audio` | no (`noEngineReferences: true`) | Core, Formats; the playback engine under Presentation, after revenloft-re's `src/platform/audio/`: the digital channel (VOC player) and the context with the 120 Hz service clock and the mixer in `Audio/Digital/` and `Audio/Mix/`, the XMIDI sequencer and FM driver model in `Audio/Music/`, the OPL chip in `Audio/Opl/`; their interfaces (`IOplChip`, `IMusicSource`, `IDigitalChannel`) in `Audio/`. Presentation only hands its frames to Unity |
+| Audio | `DreamForge.Audio` | no (`noEngineReferences: true`) | Core, Formats; the playback engine under Presentation, after revenloft-re's `src/platform/audio/`: the digital channel (VOC player) and the context with the 120 Hz service clock and the mixer in `Audio/Digital/` and `Audio/Mix/`, the XMIDI sequencer and FM driver model go into `Audio/Music/`, the OPL chip into `Audio/Opl/`; their interfaces (`IOplChip`, `IMusicSource`, `IDigitalChannel`) in `Audio/`. Presentation only hands its frames to Unity |
 | Presentation | `DreamForge.Presentation` | yes | all of the above |
 | Steam | `DreamForge.Steam` | yes | Core, Games, Presentation, Steamworks.NET; nothing uses it (see "Presentation") |
 | Diagnostics | `DreamForge.Diagnostics` | compiled in the editor only (`defineConstraints: UNITY_EDITOR`; `includePlatforms: Editor` would make it an editor assembly whose components scenes can't hold) | all; developer tools in `Runtime/Diagnostics/`, never in a player build (no scene of the build may use them) |

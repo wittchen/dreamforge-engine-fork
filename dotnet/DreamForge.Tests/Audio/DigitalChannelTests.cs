@@ -136,6 +136,31 @@ namespace DreamForge.Tests.Audio
         }
 
         /// <summary>
+        /// A repeat for ever (block 6 with 0xFFFF) whose body gives nothing is passed over, and the chain plays on: the
+        /// original would loop there for ever and stop the engine's main thread.
+        /// </summary>
+        [Test]
+        public void AnEmptyEndlessRepeatIsPassedOver()
+        {
+            var v = new List<byte>();
+            foreach (char c in VocFile.Signature) v.Add((byte)c);
+            v.AddRange(new byte[] { 26, 0, 0x0A, 0x01, 0x29, 0x11 });
+            v.AddRange(new byte[] { 6, 2, 0, 0, 0xFF, 0xFF, 5, 1, 0, 0, 0, 7, 0, 0, 0 });   // repeat for ever: a text block only
+            v.AddRange(new byte[] { 1, 3, 0, 0, 156, 0, 255, 0 });                           // then one sample
+            var voc = v.ToArray();
+            var a = Make(20000, out var ch);
+            Assert.That(ch.Load(voc, 0, voc.Length, -1), Is.True);
+            var task = System.Threading.Tasks.Task.Run(() =>
+            {
+                ch.Start();
+                var o = Render(a, 3);
+                return (o[0], o[2], ch.Status);
+            });
+            Assert.That(task.Wait(10000), Is.True, "the channel comes back");
+            Assert.That(task.Result, Is.EqualTo(((short)32512, (short)32512, DigitalStatus.Done)), "the sample after the repeat plays, then Done");
+        }
+
+        /// <summary>
         /// t_audio_data.c with the game's own samples: every entry of RES6 and RES10 is a terminated Creative Voice File and
         /// plays to Done in the frames its blocks give, src × 22050 × (256 − tc) / 10^6, within the chunk after them (a block
         /// 9 alone plays nothing). Nothing derived from the data is kept.

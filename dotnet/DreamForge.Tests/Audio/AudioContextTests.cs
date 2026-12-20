@@ -49,18 +49,19 @@ namespace DreamForge.Tests.Audio
         }
 
         /// <summary>t_audio.c test_pcm: one second of output is 120 services at 22050, 44100 and 48000 Hz, with or without a chip.</summary>
-        [TestCase(22050)]
-        [TestCase(44100)]
-        [TestCase(48000)]
-        public void OneSecondIs120Services(int rate)
+        [TestCase(22050, false)]
+        [TestCase(44100, false)]
+        [TestCase(48000, false)]
+        [TestCase(44100, true)]
+        public void OneSecondIs120Services(int rate, bool withChip)
         {
-            var music = new CountingMusic();
+            var music = new CountingMusic { Chip = withChip ? new RampChip { Clock = 3579545, Divider = 72, Step = 0 } : null };
             var a = new AudioContext(rate, music, new VocPlayer(rate));
             var buf = new short[2 * 1000];
             for (int left = rate; left > 0; left -= 1000) a.Render(buf, 0, System.Math.Min(1000, left));
             Assert.That(music.Services, Is.EqualTo(120));
             Assert.That(a.Services, Is.EqualTo(120u));
-            Assert.That(buf, Is.All.EqualTo((short)0), "no chip, no sample: silence");
+            if (!withChip) Assert.That(buf, Is.All.EqualTo((short)0), "no chip, no sample: silence");
         }
 
         /// <summary>
@@ -99,6 +100,7 @@ namespace DreamForge.Tests.Audio
         public void TheBeepIsASquareWaveOfSixTicks()
         {
             const int rate = 44100;
+            Assert.That(SquareTone.BeepHertz, Is.EqualTo(1046), "sys_beep: pf_speaker_on(0x416)");
             var tone = new SquareTone(rate);
             tone.Beep();
             long frames = 6L * 65536 * rate / 1193182;   // 14533

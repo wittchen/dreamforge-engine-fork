@@ -20,6 +20,7 @@ namespace DreamForge.Audio
         /// <summary>The lowest and highest output rate the context takes (pfa_create).</summary>
         public const int MinRate = 4000, MaxRate = 192000;
 
+        readonly IOplChip chip;          // the music source's chip when the context was made (pfa.c: a->chip)
         readonly ulong chipSample;       // one chip sample in units of the resampling phase: divider x rate
         readonly uint chipClock;         // one output frame in the same units
         uint serviceCounter;
@@ -28,7 +29,8 @@ namespace DreamForge.Audio
 
         /// <summary>
         /// A context at <paramref name="rate"/> frames per second (<see cref="MinRate"/> to <see cref="MaxRate"/>);
-        /// <paramref name="music"/> may be null (no music at all), its chip may be null (sequences run, nothing sounds).
+        /// <paramref name="music"/> may be null (no music at all), its chip may be null (sequences run, nothing sounds);
+        /// the chip it has now is the context's for good.
         /// The music source is set up already, so the chip's first two samples are read here, as pfa_create does after
         /// the driver's initialisation.
         /// </summary>
@@ -39,7 +41,7 @@ namespace DreamForge.Audio
             Rate = rate;
             Music = music;
             Digital = digital ?? throw new ArgumentNullException(nameof(digital));
-            var chip = music?.Chip;
+            chip = music?.Chip;
             if (chip != null)
             {
                 chipSample = (ulong)chip.Divider * (ulong)rate;
@@ -90,7 +92,6 @@ namespace DreamForge.Audio
                 int l = 0, r = 0;
                 serviceCounter += ServicesPerSecond;
                 if (serviceCounter >= (uint)Rate) { serviceCounter -= (uint)Rate; Service(); }
-                var chip = Music?.Chip;
                 if (chip != null && chipSample != 0)
                 {
                     while (fmPos >= chipSample)

@@ -26,7 +26,7 @@ namespace DreamForge.Audio
         static AudioOptions options;
 
         SoundPlayback playback;
-        PcmRing ring;
+        volatile PcmRing ring;           // read by the audio thread; replaced when the output device changes
         AudioSource source;
         int rate, target;
         string game, dataOverride;
@@ -55,14 +55,21 @@ namespace DreamForge.Audio
 
         void Begin(string gameKey, string dataFolderOverride)
         {
+            if (playback != null) return;                      // one output per host
             game = gameKey;
             dataOverride = dataFolderOverride;
             rate = AudioSettings.outputSampleRate;
-            if (rate < AudioContext.MinRate || rate > AudioContext.MaxRate) rate = 44100;   // no audio device: the rate only paces the log's lengths
-            playback = new SoundPlayback(rate, options, ReadEntry, line => Debug.Log(line));
-            if (options.Mute)
+            bool device = rate >= AudioContext.MinRate && rate <= AudioContext.MaxRate;
+            if (!device)
             {
-                Debug.Log("[SOUND] muted: nothing plays, every command is logged");
+                Debug.LogWarning($"[SOUND] Unity gives an output rate of {rate} Hz: no sound device, every command is logged");
+                rate = 44100;                                  // only the log's lengths use it
+            }
+            var given = device ? options : AudioOptions.FromArguments(new[] { AudioOptions.MuteOption });
+            playback = new SoundPlayback(rate, given, ReadEntry, line => Debug.Log(line));
+            if (given.Mute)
+            {
+                if (device) Debug.Log("[SOUND] muted: nothing plays, every command is logged");
                 return;
             }
             target = (int)((long)options.LatencyMs * rate / 1000);
@@ -74,28 +81,63 @@ namespace DreamForge.Audio
             source.loop = true;
             source.clip = AudioClip.Create("DreamForge sound", rate, 2, rate, false);   // silent: the filter writes the frames
             source.Play();
+            AudioSettings.OnAudioConfigurationChanged += DeviceChanged;
             AudioSettings.GetDSPBufferSize(out int dsp, out int buffers);
             Debug.Log($"[SOUND] plays at {rate} Hz, rendered {options.LatencyMs} ms ahead ({target} frames), Unity's DSP buffer {dsp} frames x {buffers}");
         }
 
-        /// <summary>The whole entry <paramref name="sample"/> of RES file <paramref name="file"/>, or null; a file that isn't there is logged once.</summary>
+        /// <summary>
+        /// Another output device (headphones, a display's speakers): Unity stops the sources and may change the rate. The
+        /// engine starts anew at the new rate (a sample that played is cut) and the source plays again.
+        /// </summary>
+        void DeviceChanged(bool deviceWasChanged)
+        {
+            if (source == null) return;
+            int now = AudioSettings.outputSampleRate;
+            if (now >= AudioContext.MinRate && now <= AudioContext.MaxRate && now != rate)
+            {
+                rate = now;
+                target = (int)((long)options.LatencyMs * rate / 1000);
+                playback = new SoundPlayback(rate, options, ReadEntry, line => Debug.Log(line));
+                ring = new PcmRing(Math.Max(rate, 2 * target));
+                missedLogged = 0;
+                renderedFrames = 0;
+                Fill();
+            }
+            source.Play();
+            Debug.Log($"[SOUND] the output device changed: plays at {rate} Hz");
+        }
+
+        /// <summary>
+        /// The whole entry <paramref name="sample"/> of RES file <paramref name="file"/> when it is a digital sound (type
+        /// 4), or null; a file that isn't there or can't be read is logged once and stays silent.
+        /// </summary>
         byte[] ReadEntry(int file, int sample)
         {
-            if (!files.TryGetValue(file, out var res))
+            if (missingFiles.Contains(file)) return null;
+            try
             {
-                if (missingFiles.Contains(file)) return null;
-                string path = DataPaths.Resolve(game, "RES" + file, dataOverride, out string error);
-                if (path == null)
+                if (!files.TryGetValue(file, out var res))
                 {
-                    missingFiles.Add(file);
-                    Debug.LogWarning($"[SOUND] RES{file} not found ({error}): its sounds stay silent");
-                    return null;
+                    string path = DataPaths.Resolve(game, "RES" + file, dataOverride, out string error);
+                    if (path == null)
+                    {
+                        missingFiles.Add(file);
+                        Debug.LogWarning($"[SOUND] RES{file} not found ({error}): its sounds stay silent");
+                        return null;
+                    }
+                    files[file] = res = ResFile.Open(path);
                 }
-                files[file] = res = ResFile.Open(path);
+                if (sample < 0 || sample >= res.Entries.Count) return null;
+                var e = res.Entries[sample];
+                return e.Kind == ResEntryKind.Eh && e.Type == 4 ? res.ReadEntry(e) : null;
             }
-            if (sample < 0 || sample >= res.Entries.Count) return null;
-            var e = res.Entries[sample];
-            return e.Kind == ResEntryKind.Eh ? res.ReadEntry(e) : null;
+            catch (Exception ex) when (ex is System.IO.IOException || ex is System.IO.InvalidDataException || ex is UnauthorizedAccessException)
+            {
+                missingFiles.Add(file);
+                Debug.LogWarning($"[SOUND] RES{file} can't be read ({ex.Message}): its sounds stay silent");
+                return null;
+            }
         }
 
         /// <summary>Plays sample <paramref name="sample"/> of RES file <paramref name="file"/> at <paramref name="volume"/> (0 to 255), cutting the one that plays.</summary>
@@ -146,6 +188,7 @@ namespace DreamForge.Audio
 
         void OnDestroy()
         {
+            AudioSettings.OnAudioConfigurationChanged -= DeviceChanged;
             if (ring == null) return;
             if (source != null) source.Stop();
             Debug.Log(FormattableString.Invariant($"[SOUND] played {ring.Played * 1.0 / rate:0.0} s, missed {ring.Missed * 1000.0 / rate:0} ms; rendering {renderedFrames * 1.0 / rate:0.0} s took {renderTime.Elapsed.TotalMilliseconds:0} ms"));

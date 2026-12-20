@@ -30,6 +30,7 @@ namespace DreamForge.Audio
         ulong phase;                     // between s0 and s1 as a 32-bit fraction
         int s0, s1;
         bool hasS1;                      // false: s0 is the last sample of the chain
+        bool givenSinceRepeat;           // a block gave samples or a silence since the last block 6
 
         /// <summary>A channel that plays at <paramref name="outputRate"/> frames per second.</summary>
         [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "pfa_dac_init")]
@@ -52,10 +53,19 @@ namespace DreamForge.Audio
         public int Volume { get => volume; set => volume = Math.Max(0, Math.Min(255, value)); }
         int volume = 255;
 
+        /// <summary>A u16 at <paramref name="at"/> of the file.</summary>
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "le16")]
         int Le16(int at) => file[start + at] | file[start + at + 1] << 8;
+
+        /// <summary>A block's 24-bit length at <paramref name="at"/> of the file.</summary>
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "len24")]
         int Len24(int at) => file[start + at] | file[start + at + 1] << 8 | file[start + at + 2] << 16;
+
+        /// <summary>Whether <paramref name="need"/> bytes from offset <paramref name="b"/> lie inside the file.</summary>
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "block_ok")]
         bool BlockOk(int b, int need) => file != null && b < size && size - b >= need;
 
+        /// <summary>Moves to the block after the current one; past the end when its header doesn't fit.</summary>
         [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "next_block")]
         void NextBlock()
         {
@@ -63,6 +73,8 @@ namespace DreamForge.Audio
             block += 4 + Len24(block + 1);
         }
 
+        /// <summary>The source rate as the fraction <paramref name="num"/> / <paramref name="den"/> Hz (a denominator 0 counts as 1).</summary>
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "set_rate")]
         void SetRate(uint num, uint den)
         {
             rateNum = num;
@@ -71,6 +83,7 @@ namespace DreamForge.Audio
 
         /// <summary>Sets up the output of the current block, skipping and looping as the driver does; false when the chain has ended.</summary>
         [PortedFrom("revenloft-re", "src/platform/audio/pfa_voc.c", "process_block")]
+        [NotOriginal(NotOriginalKind.Addition, "a repeat whose body gives nothing (block 6, then block 7 at once or after blocks without samples) is passed over; with the count 0xFFFF the original's driver and revenloft-re loop there for ever, which would stop the engine's main thread; no file of S has blocks 6 or 7")]
         bool ProcessBlock()
         {
             for (;;)
@@ -90,16 +103,19 @@ namespace DreamForge.Audio
                         SetRate(1000000u, (uint)(256 - tc));
                         if (pack != 0 || len <= 2) break;            // packed or stereo: not played; empty: the next block
                         pcm = b + 6; pcmLen = len - 2; pcmPos = 0;
+                        givenSinceRepeat = true;
                         return true;
                     }
                     case 2:
                         if (len == 0) break;
                         pcm = b + 4; pcmLen = len; pcmPos = 0;
+                        givenSinceRepeat = true;
                         return true;
                     case 3:
                         if (len < 3) break;
                         SetRate(1000000u, (uint)(256 - file[b + 6]));
                         pcm = -1; pcmLen = (file[b + 4] | file[b + 5] << 8) + 1; pcmPos = 0;
+                        givenSinceRepeat = true;
                         return true;
                     case 4:
                         return false;                                // a marker ends the playback
@@ -107,9 +123,12 @@ namespace DreamForge.Audio
                         loopCount = len >= 2 ? Le16(block + 4) : 0;
                         NextBlock();
                         loopAt = block;
+                        givenSinceRepeat = false;
                         continue;
                     case 7:
                         if (loopCount == 0) break;
+                        if (!givenSinceRepeat) break;            // an empty body: passed over, as its passes would give nothing
+                        givenSinceRepeat = false;
                         block = loopAt;
                         if (loopCount != 0xFFFF) loopCount--;
                         continue;

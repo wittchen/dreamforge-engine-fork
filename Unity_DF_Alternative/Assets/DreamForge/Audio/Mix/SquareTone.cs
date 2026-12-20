@@ -16,7 +16,10 @@ namespace DreamForge.Audio
     {
         /// <summary>The beep's pitch in Hz (sys_beep: 0x416).</summary>
         public const int BeepHertz = 0x416;
-        /// <summary>The beep's length in ticks of the game clock (sys_beep: clock_wait_ticks(6)).</summary>
+        /// <summary>
+        /// The beep's length in ticks of the game clock (sys_beep: clock_wait_ticks(6)); in the original up to 6, since the
+        /// wait counts from the tick under way (or from the frame's mark), here always the full 6.
+        /// </summary>
         public const int BeepTicks = 6;
         /// <summary>The wave's height either side of 0, a quarter of the 16-bit range.</summary>
         public const int Level = 8192;
@@ -41,6 +44,7 @@ namespace DreamForge.Audio
         /// Starts the beep: <see cref="BeepHertz"/> for <see cref="BeepTicks"/> ticks of the 1193182 / 65536 Hz clock,
         /// from the start of a cycle; a beep that still sounds begins anew.
         /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/core/sys.c", "sys_beep")]
         public void Beep() => Start(BeepHertz, (long)BeepTicks * 65536 * rate / 1193182);
 
         /// <summary>Starts a square wave of <paramref name="hz"/> Hz for <paramref name="frames"/> output frames.</summary>
