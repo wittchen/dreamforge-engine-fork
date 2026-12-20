@@ -13,10 +13,10 @@ namespace DreamForge.Games
     {
         /// <summary>
         /// Every member who is possessed and not gone loses state 0x40; outside the safe levels (which depend on quest
-        /// flag 0x37) it says one of four lines (0x15f + a random 0-3) and gets state 0x40 again.
+        /// flag 0x37) it says one of four lines (0x15f + a random 0-3) with its voice (0x32 + the same number) and gets
+        /// state 0x40 again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "story_possessed_speaks")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the voice (0x32 + the same number) comes with the sound")]
         public static IEnumerable<Request> PossessedSpeaks(GameState g)
         {
             for (int member = 0; member < 4; member++)
@@ -30,7 +30,7 @@ namespace DreamForge.Games
                     : l == 0x15 || l == 0x14 || l == 10 || l == 0xb || l == 0xc || l == 0x18 || l == 5 || l == 0x12 || l == 8 || l == 0xf;
                 if (safe) continue;
                 int voice = g.Random.Next() * 4 >> 15;
-                yield return Request.Call(Say(g, member, voice + 0x15f));
+                yield return Request.Call(Say(g, member, voice + 0x15f, voice + 0x32));     // g_speech_voice = voice + 0x32
                 m.Status |= State40;
             }
         }

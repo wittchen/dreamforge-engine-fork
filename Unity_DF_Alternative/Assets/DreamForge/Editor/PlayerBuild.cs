@@ -6,14 +6,20 @@
 // Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/..., ignored by git).
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
 // builds without one.
+// Every build carries NOTICE and LICENSES (BuildLicences): next to the executable, in a macOS app in Contents/Resources.
+// Every build has Unity's online services and engine diagnostics off and no Unity Cloud binding (BuildServices); it fails
+// when one is on or the project is bound.
 // Builds with the Steam module are for your own use only for now (NOTICE).
 using System;
 using System.Diagnostics;
 using System.IO;
 using DreamForge.Games;
 using UnityEditor;
+using UnityEditor.Analytics;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.CrashReporting;
+using UnityEditor.EngineDiagnostics;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -50,6 +56,13 @@ namespace DreamForge.Build
                 Finish(false, $"[Build] {target}: {problem}");
                 return;
             }
+            string services = ServicesOff(out bool servicesOff);
+            if (!servicesOff)
+            {
+                Finish(false, services);
+                return;
+            }
+            Debug.Log(services);
 
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
@@ -61,6 +74,21 @@ namespace DreamForge.Build
             });
             var summary = report.summary;
             bool built = summary.result == BuildResult.Succeeded;
+            if (built)
+            {
+                // The build itself has turned UnityConnectSettings m_Enabled on before (December 2026): look again.
+                services = ServicesCheck("after the build", out servicesOff);
+                if (servicesOff) Debug.Log(services);
+                else Debug.LogError(services);
+                built = servicesOff;
+            }
+            if (built)
+            {
+                string licences = Licences(output, target, out bool licencesOk);
+                if (licencesOk) Debug.Log(licences);
+                else Debug.LogError(licences);
+                built = licencesOk;
+            }
             if (built && target == BuildTarget.StandaloneOSX)
             {
                 string icon = MacAppIcon(output, out bool iconOk);
@@ -68,6 +96,107 @@ namespace DreamForge.Build
                 else Debug.LogWarning(icon);
             }
             Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, {output}");
+        }
+
+        /// <summary>
+        /// Turns every switch of <see cref="BuildServices.Switches"/> off, through Unity's setters where there is one and
+        /// the serialized field otherwise, saves the settings and looks at them again (<see cref="ServicesCheck"/>).
+        /// Returns the line for the build log; <paramref name="ok"/> is false when a switch is still on or missing.
+        /// </summary>
+        internal static string ServicesOff(out bool ok)
+        {
+            ok = false;
+            try
+            {
+                AnalyticsSettings.enabled = false;
+                PerformanceReportingSettings.enabled = false;
+                CrashReportingSettings.enabled = false;
+                EngineDiagnosticsSettings.enabled = false;
+                PlayerSettings.enableCrashReportAPI = false;
+                foreach (string file in new[] { BuildServices.ConnectFile, BuildServices.PlayerFile })
+                {
+                    var settings = Settings(file);
+                    if (settings == null) continue;   // reported by the check
+                    foreach (var s in BuildServices.Switches)
+                    {
+                        if (s.File != file) continue;
+                        var field = settings.FindProperty(s.Path);
+                        if (field == null) continue;
+                        if (field.propertyType == SerializedPropertyType.Boolean) field.boolValue = false;
+                        else field.intValue = 0;
+                    }
+                    settings.ApplyModifiedPropertiesWithoutUndo();
+                }
+                AssetDatabase.SaveAssets();
+            }
+            catch (Exception e)
+            {
+                return $"[Build] Unity's services could not be turned off, the build fails: {e.GetType().Name}: {e.Message}";
+            }
+            return ServicesCheck("before the build", out ok);
+        }
+
+        /// <summary>
+        /// Reads every switch of <see cref="BuildServices.Switches"/> and every field of <see cref="BuildServices.Binding"/>
+        /// from the settings in memory, which the build uses. Returns the line for the build log; <paramref name="ok"/> is
+        /// false when a switch is on, a binding field is set, or one of them is missing.
+        /// </summary>
+        internal static string ServicesCheck(string when, out bool ok)
+        {
+            var settings = new System.Collections.Generic.Dictionary<string, SerializedObject>();
+            var on = BuildServices.On(s =>
+            {
+                if (!settings.TryGetValue(s.File, out var file)) settings[s.File] = file = Settings(s.File);
+                var field = file?.FindProperty(s.Path);
+                if (field == null) return null;
+                return field.propertyType == SerializedPropertyType.Boolean ? (field.boolValue ? 1 : 0) : field.intValue;
+            });
+            on.AddRange(BuildServices.Bound(s =>
+            {
+                if (!settings.TryGetValue(s.File, out var file)) settings[s.File] = file = Settings(s.File);
+                return file?.FindProperty(s.Path)?.stringValue;
+            }));
+            ok = on.Count == 0;
+            return ok
+                ? $"[Build] Unity's online services and engine diagnostics are off and no Unity Cloud project is bound {when} ({BuildServices.Switches.Count} switches, {BuildServices.Binding.Count} binding fields)"
+                : $"[Build] Unity's services are not off or a Unity Cloud project is bound {when}, the build fails: {string.Join("; ", on)}";
+        }
+
+        /// <summary>The object of a settings file in ProjectSettings, to read and write its fields; null when there is none.</summary>
+        static SerializedObject Settings(string file)
+        {
+            var objects = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/" + file);
+            return objects.Length > 0 && objects[0] != null ? new SerializedObject(objects[0]) : null;
+        }
+
+        /// <summary>
+        /// Puts NOTICE and LICENSES from the repository root into the build at <paramref name="output"/>
+        /// (<see cref="BuildLicences"/>); a macOS app that Unity had signed is signed anew ad hoc, as adding files breaks the
+        /// seal. Returns the line for the build log; <paramref name="ok"/> is false when a step failed, and the build
+        /// then counts as failed: it must not go out without the notices.
+        /// </summary>
+        internal static string Licences(string output, BuildTarget target, out bool ok)
+        {
+            ok = false;
+            try
+            {
+                string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+                string destination = BuildLicences.Destination(output);
+                var copied = BuildLicences.Copy(root, destination);
+                string seal = "";
+                if (target == BuildTarget.StandaloneOSX && Directory.Exists(Path.Combine(output, "Contents", "_CodeSignature")))
+                {
+                    string said = Tool("/usr/bin/codesign", out int exit, "--force", "--sign", "-", output);
+                    if (exit != 0) return $"[Build] licence notices copied, but signing the app anew failed (exit {exit}): {said.Trim()}";
+                    seal = ", signed anew ad hoc";
+                }
+                ok = true;
+                return $"[Build] licence notices: {string.Join(", ", copied)} in {destination}{seal}";
+            }
+            catch (Exception e)
+            {
+                return $"[Build] licence notices not copied: {e.GetType().Name}: {e.Message}";
+            }
         }
 
         /// <summary>

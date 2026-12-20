@@ -294,7 +294,7 @@ namespace DreamForge.Simulation
                 {
                     m.Top = 0;
                     if (Below(g, 1000) > 0x3DE)
-                        g.Events.Post(GameEventKind.Sound, g.TypeNumbered(m.Type).Growl + g.MonsterSoundBase, 0xFF);    // snd_sfx_queue(growl, 0xff, 0, 1)
+                        SoundQueue.Queue(g, g.TypeNumbered(m.Type).Growl + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);    // snd_sfx_queue(growl, 0xff, 0, 1)
                     if (Math.Abs(dcol) <= AttackDistance && Math.Abs(drow) <= AttackDistance && choice == 0 && m.Face == want)
                     {
                         m.State = 1;
@@ -466,7 +466,7 @@ namespace DreamForge.Simulation
                         m.MovePending = true;
                         m.Frame = 0;
                         int sound = g.Story?.FigureWakeSound(m.Type) ?? -1;
-                        if (sound >= 0) g.Events.Post(GameEventKind.Sound, sound, 0xFF);    // snd_sfx_queue(sound, 0xff, 0, 1)
+                        if (sound >= 0) SoundQueue.Queue(g, sound, SoundQueue.FullVolume, 0, 1);    // snd_sfx_queue(sound, 0xff, 0, 1)
                     }
                 }
                 return;

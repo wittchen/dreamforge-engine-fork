@@ -14,6 +14,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>The screen number of a conversation (g_ui_screen 2).</summary>
         public const int ScreenConversation = 2;
+        /// <summary>The music's volume of a conversation's own music (op 29: snd_music_set_volume(0x37)).</summary>
+        public const int ConversationVolume = 0x37;     // stage "sound", area "music in the simulation"
         // The sound effects' volume (snd_sfx_play: full).
         const int FullVolume = 0xff;
 
@@ -25,15 +27,15 @@ namespace DreamForge.Simulation
         /// (<see cref="DialogueRules.RuleOp"/>), or what is shown, played or asked: 2 the figure's line, 5 a companion
         /// joins, 6 an item given, 40 one taken, 4 an answer's text, 19 and 26 an answer added, 20 one removed, 16, 35, 37
         /// and 38 pictures (35 one of several from the game's random numbers), 17 the picture field shown (in a sub-script
-        /// then 4 ticks waited and the frame marked), 18 a sub-script run to its stop code, 28 a sound, 29 music, 36 a
+        /// then 4 ticks waited and the frame marked), 18 a sub-script run to its stop code, 28 a sound, 29 music (the fade
+        /// waited for, tempo 100, volume 0x37, the group's song 1 faded in), 36 a
         /// film that ends the conversation. <paramref name="step"/> gets <see cref="DialogueState.StepContinue"/> or the
         /// stop code; an unknown opcode does nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the answer of op 4 was not checked and wrote behind the four slots",
                      "an answer outside 0 to 3 changes nothing", "src/game/script/dialogue.c:602-606")]
-        [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: op 28's sound and op 29's music go to the events (Sound, MusicFade, Music) without their tempo and volume; " +
-                                                  "op 36's film is the game's placard with its effect; the busy pointer while op 38 draws is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "op 36's film is the game's placard with its effect; the busy pointer while op 38 draws is the presentation's")]
         public static IEnumerable<Request> Step(GameState g, Out<int> step)
         {
             var d = g.Dialogue;
@@ -110,12 +112,15 @@ namespace DreamForge.Simulation
                     break;
                 case DialogueScript.PlaySound:
                     word = DialogueRules.Next(g);
-                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) g.Events.Post(GameEventKind.Sound, d.ScriptSoundBase + word, FullVolume);
+                    if (g.Story == null || g.Story.ScriptSoundPlays(word)) SoundQueue.Play(g, d.ScriptSoundBase + word);
                     break;
                 case DialogueScript.PlayMusic:
                     if (g.Story == null || !g.Story.ConversationSkipsMusic(d.Id))
                     {
-                        g.Events.Post(GameEventKind.Music, DialogueRules.Next(g));     // snd_music_wait_fade (a fade running), then the group faded in
+                        yield return Request.Call(MusicPlayer.WaitFade(g));                                          // snd_music_wait_fade
+                        MusicPlayer.SetTempo(g, 100);
+                        MusicPlayer.SetVolume(g, ConversationVolume);
+                        MusicPlayer.PlayFade(g, DialogueRules.Next(g), MusicPlayer.LevelSong, g.Music.FadeTime);
                     }
                     else d.Pc++;
                     break;
@@ -208,16 +213,17 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Conversation <paramref name="encounter"/>: the music faded out (not for the game's conversations that keep it),
+        /// Conversation <paramref name="encounter"/>: the music remembered (group, song, volume, tempo) and faded out (not
+        /// for the game's conversations that keep it),
         /// the world stopped and the game clock held; the run's state reset (flags, picture and voice bases, menu, call,
         /// local flags, timers, the highlight colour map, the answers; the text base, the answer count and the speaker are
         /// not, DF-E17, DF-E18); the conversation screen opened with its background and party panel, the script loaded and
         /// played (<see cref="Play"/>); then the game's consequences (<see cref="IStoryHooks.ConversationEnded"/>), the music
-        /// back, the screen closed and the play screen drawn again while the world still stands, the clicks dropped, the
+        /// back (faded out, the fade waited for, its volume and tempo, faded in; not when there was none or the consequences
+        /// say so), the screen closed and the play screen drawn again while the world still stands, the clicks dropped, the
         /// world, the screen and the clock as before.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_start_encounter")]
-        [NotOriginal(NotOriginalKind.Placeholder, "no sound in this stage: the music's group, song, volume and tempo are not kept; the fade and its return go to the events (MusicFade, MusicResume)")]
         [NotOriginal(NotOriginalKind.Addition, "the conversation screen closes when its script has run, before the consequences, so a level entry's redraw and the redraw at the end show the play screen; " +
                                                "the Conversation event for the log")]
         public static IEnumerable<Request> Start(GameState g, int encounter)
@@ -225,7 +231,9 @@ namespace DreamForge.Simulation
             var d = g.Dialogue;
             bool keepsMusic = g.Story != null && g.Story.ConversationKeepsMusic(encounter);
             g.Events.Post(GameEventKind.Conversation, encounter);
-            if (!keepsMusic) g.Events.Post(GameEventKind.MusicFade);
+            var music = g.Music;
+            int musicGroup = music.Group, musicSong = music.Song, musicVolume = music.Volume, musicTempo = music.Tempo;
+            if (!keepsMusic) MusicPlayer.FadeOut(g, music.FadeTime);
             int savedWorld = g.WorldActive;
             g.WorldActive = 0;
             var flagsAtStart = (uint[])g.QuestFlags.Clone();
@@ -254,7 +262,14 @@ namespace DreamForge.Simulation
             g.Screen.Pages.Close();       // what follows draws the play screen over the pages (a level entry's redraw, the redraw below)
             var musicBack = new Out<int> { Value = 1 };
             if (g.Story != null) yield return Request.Call(g.Story.ConversationEnded(encounter, flagsAtStart, musicBack));
-            if (!keepsMusic && musicBack.Value != 0) g.Events.Post(GameEventKind.MusicResume, -1);
+            if (!keepsMusic && musicBack.Value != 0 && musicGroup != MusicState.None && musicSong != MusicState.None)
+            {
+                MusicPlayer.FadeOut(g, music.FadeTime);
+                yield return Request.Call(MusicPlayer.WaitFade(g));
+                MusicPlayer.SetVolume(g, musicVolume);
+                MusicPlayer.SetTempo(g, musicTempo);
+                MusicPlayer.PlayFade(g, musicGroup, musicSong, music.FadeTime);
+            }
             yield return Request.Call(ViewRedraw.Redraw(g));      // still with the world stopped (dialogue.c:945 before :947)
             WorldClicks.Flush(g);
             g.WorldActive = savedWorld;

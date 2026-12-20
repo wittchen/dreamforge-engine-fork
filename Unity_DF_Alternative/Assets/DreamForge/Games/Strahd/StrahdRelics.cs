@@ -49,8 +49,9 @@ namespace DreamForge.Games
         /// facing 180. Relics 0x87, 0x88 and 0x74 are taken away and the clock runs as before.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "story_gather_relics_scene")]
-        [OriginalBugKept("B082", "kept as revenloft-re by the lead's order, 17.12.2026: snd_sfx_is_playing is tested without a call, so the closing pictures' sound (UI sound 5) is never queued and no sound event is raised",
-                         "src/game/world/interact.c:827")]
+        [OriginalBug("B082", "snd_sfx_is_playing was tested without a call (the function's address, never 0), so the closing pictures' sound (UI sound 5) was never queued and the scene stayed silent",
+                     "before each closing picture the sound is queued when none plays (Thomas, 20.12.2026: 'Ton nachlegen, wenn keiner läuft'), and the queue is flushed with the picture as in the original",
+                     "src/game/world/interact.c:827")]
         public static IEnumerable<Request> Scene(GameState g)
         {
             g.RedrawOverlayGroup = ViewPicture.HudGroup;      // g_view_overlay_mode 1: a screen redraw puts play screen picture 0x7b over the view
@@ -190,10 +191,11 @@ namespace DreamForge.Games
             }
             for (int i = 0; i < Pictures; i++)
             {
-                // B082: the sound (UI sound 5) would be queued here; the original never does
+                if (!SoundQueue.IsPlaying(g)) SoundQueue.Queue(g, g.UiSoundBase + ClosingSound, SoundQueue.FullVolume, 0, 1);    // B082
                 Ticks.FrameMark(g);
                 ShowClosingPicture(g, i);
-                yield return Request.Frame(PictureTicks);     // gfx_present_page, snd_sfx_flush_queue (nothing queued), clock_wait_ticks(9)
+                SoundQueue.Flush(g);                          // snd_sfx_flush_queue, after gfx_present_page
+                yield return Request.Frame(PictureTicks);     // gfx_present_page, clock_wait_ticks(9)
                 if (i == ArrivalPicture)
                 {
                     g.Facing = ArrivalFacing;
@@ -206,6 +208,9 @@ namespace DreamForge.Games
             Ticks.Pop(g);
             g.RedrawOverlayGroup = -1;                        // g_view_overlay_mode 0
         }
+
+        /// <summary>The UI sound of the closing pictures (gd->snd_base_ui + 5), laid on again whenever none plays (B082).</summary>
+        public const int ClosingSound = 5;
 
         /// <summary>The play screen picture a screen redraw puts over the view during the scene (g_view_overlay_mode 1).</summary>
         public const int RedrawPicture = 0x7b;

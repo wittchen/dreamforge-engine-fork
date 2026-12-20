@@ -294,7 +294,7 @@ namespace DreamForge.Simulation
             }
             if (oldLevel == g.Level) sound = true;
             if (g.Story != null) yield return Request.Call(g.Story.Teleported(oldLevel));
-            if (sound) g.Events.Post(GameEventKind.Sound, TeleportSound, 0xff);     // snd_sfx_queue(7, 0xff, 1, 1)
+            if (sound) SoundQueue.Queue(g, TeleportSound, SoundQueue.FullVolume, 1, 1);     // snd_sfx_queue(7, 0xff, 1, 1)
         }
 
         /// <summary>The teleport's sound effect.</summary>
@@ -408,7 +408,7 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>The world's sound 10 at full volume, as a marked cell is entered or left.</summary>
-        static void MarkedCellSound(GameState g) => g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 10, 0xff);     // snd_sfx_queue(base + 10, 0xff, 1, 4)
+        static void MarkedCellSound(GameState g) => SoundQueue.Queue(g, g.WorldSoundBase + 10, SoundQueue.FullVolume, 1, 4);     // snd_sfx_queue(base + 10, 0xff, 1, 4)
 
         /// <summary>The status bits of a member who cannot act (MEMBER_CANNOT_ACT).</summary>
         public const int CannotAct = 0xF240;

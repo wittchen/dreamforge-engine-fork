@@ -59,7 +59,6 @@ namespace DreamForge.Games
                                    "same text as the glass used with that half in the other hand, but only the glass sets quest flag 0x4f, on which a later story event depends " +
                                    "(Thomas, 18.12.2026: as the original, marked)", "src/game/items/use.c:945-956")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the sound queue's flush before the ending film is the presentation's")]
         [NotOriginal(NotOriginalKind.Addition, "the ending's last frame of the world before the film stands one frame of the main loop (StrahdMainLoop.FrameTicks), " +
                                                "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Use(GameState g, int member, int hand, int target, Out<int> handled)
@@ -157,6 +156,7 @@ namespace DreamForge.Games
                     {
                         g.WorldActive = 0;   // story_end_game, in line in the original
                         yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
+                        SoundQueue.Flush(g);                                            // snd_sfx_flush_queue, with the frame shown
                         yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
                         yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
                         yield return Request.Call(ExitAfterEnding(g));                 // game_exit(0xc)
@@ -221,7 +221,7 @@ namespace DreamForge.Games
                     HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
                     break;
                 case StrahdItems.PotionFireResistance: case StrahdItems.PotionGiantStrength: case StrahdItems.PotionSpeed:
-                    g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 2, 0xff);
+                    SoundQueue.Queue(g, g.WorldSoundBase + 2, SoundQueue.FullVolume, 1, 1);
                     StrahdItems.PotionDrink(g, member, id);
                     HandUse.ClearHand(g, member, hand);
                     break;
@@ -246,7 +246,7 @@ namespace DreamForge.Games
                     yield return Request.Call(StrahdStoryItems.GoldenDust(g, member, hand));
                     break;
                 case 0x7b:
-                    g.Events.Post(GameEventKind.Sound, g.WorldSoundBase + 2, 0xff);
+                    SoundQueue.Queue(g, g.WorldSoundBase + 2, SoundQueue.FullVolume, 1, 1);
                     HandUse.ClearHand(g, member, hand);
                     g.SetQuestFlag(0x3e);
                     yield return Request.Call(PartySay.Say(g, member, 0x31e));

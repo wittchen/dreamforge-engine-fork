@@ -100,7 +100,7 @@ namespace DreamForge.Games
         }
 
         /// <summary>Member <paramref name="member"/> says line <paramref name="line"/> of the game's strings and the game waits for a click (<see cref="PartySay.Say"/>).</summary>
-        public static IEnumerable<Request> Say(GameState g, int member, int line) => PartySay.Say(g, member, line);
+        public static IEnumerable<Request> Say(GameState g, int member, int line, int voice = 0) => PartySay.Say(g, member, line, voice);
 
         /// <summary>Does the party hold an item of type <paramref name="type"/> (in the hand, a slot or a container)?</summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_has_item")]

@@ -71,7 +71,7 @@ namespace DreamForge.Tests.Spells
             Assert.That(Conjure(g, 0x82, 1, bit: 0x100, slot: 8), Is.EqualTo((1, 0x82, 28)));
             Assert.That(PartyInventory.SlotIdentified(g, 1, PartyInventory.SlotHand0), Is.Zero, "not identified");
             Assert.That((g.Party[1].ItemEffects & 0x100, g.Party[1].ItemTimer[8]), Is.EqualTo((0x100, 1200)), "2 x 100 ticks from now");
-            Assert.That(SpellCastTests.Events(g).Select(e => e.Value), Is.EqualTo(new[] { SpellCastTests.CombatSounds + 8 }));
+            Assert.That(SpellCastTests.Played(g), Is.EqualTo(new[] { SpellCastTests.CombatSounds + 8 }));
 
             Hands(g, 2, 0x7c, -1);
             g.OpenContainers[2] = new OpenContainer { Kind = 1, Type = 2, State = 3, Item = 4 };
@@ -149,7 +149,7 @@ namespace DreamForge.Tests.Spells
             var (g, door) = DoorWorld();
             SpellEffects.LockDoor(g, 0x40, 0x49);
             Assert.That(door.Locked, Is.True);
-            Assert.That(SpellCastTests.Events(g).Select(e => e.Value), Is.EqualTo(new[] { SpellCastTests.CombatSounds + 0x49 }), "sfxq(373)");
+            Assert.That(SpellCastTests.Played(g), Is.EqualTo(new[] { SpellCastTests.CombatSounds + 0x49 }), "sfxq(373)");
         }
 
         /// <summary>door.s4 (B048): Knock unlocks the locked door of the cell seen in the view column.</summary>

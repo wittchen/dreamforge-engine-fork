@@ -69,15 +69,20 @@ namespace DreamForge.Simulation
         public const int KeyEscape = 0x1b;
 
         /// <summary>
-        /// The sound and music options kept and both switched on, the intro, when it has not played in this start of the
-        /// program (<paramref name="config"/>), then the title in its palette and the title menu (<see cref="Menu"/>):
-        /// <paramref name="choice"/> gets <see cref="Load"/> when a game was loaded or <see cref="Create"/>, and the kept
-        /// options come back; <see cref="Quit"/> leaves both on, as the original does.
+        /// The sound and music options kept and both switched on, with the effects and the music (SoundQueue.SetEnabled,
+        /// MusicPlayer.SetEnabled), the intro, when
+        /// it has not played in this start of the program (<paramref name="config"/>), then the title in its palette and
+        /// the title menu (<see cref="Menu"/>): <paramref name="choice"/> gets <see cref="Load"/> when a game was loaded or
+        /// <see cref="Create"/>, and the kept options come back; after a load the effects and the music follow the kept
+        /// options again, for the creation they stay on; <see cref="Quit"/> leaves both on, as the original does.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_intro_and_title")]
         [OriginalBug("DF-E83", "found in the fork's reading, not in revenloft-re's list: intro_done is set only by the copy protection's question, which nothing calls (B073), so the intro played at every title, after a defeat, the ending and the creation left",
                      "the intro plays at the first title of a start of the program (Thomas, 19.12.2026)", "src/game/ui/frontend.c:333")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the sound and music options (GameOptions.Sound, Music) are only switched in the state; nothing plays or stops by them before the sound comes with its stage")]
+        [OriginalBug("DF-E117", "found in the fork's reading, not in revenloft-re's list: the title switched the sound and music options on for the intro and put them back after a load, " +
+                                "but only in the option bytes, not in the sound modules (snd_sfx_set_enabled, snd_music_set_enabled), so with sound or music off in GAME.OPT the intro and the title stayed silent",
+                     "the effects and the music are on for the intro, the title and the creation, as the creation's own program had them, and a load from the title gives them the kept options again (Thomas, 20.12.2026)",
+                     "src/game/ui/frontend.c:329-332")]
         [NotOriginal(NotOriginalKind.Addition, "after create the kept sound and music options come back too: the original's creation left the program, whose next run read them from GAME.OPT again (options_load)")]
         [NotOriginal(NotOriginalKind.Addition, "the palette set at the end (gfx_set_palette) shows as a fade in when the screen is dark, since the presentation lifts its cover only with one")]
         public static IEnumerable<Request> IntroAndTitle(GameState g, TitleLayout l, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load, Out<int> choice)
@@ -85,6 +90,8 @@ namespace DreamForge.Simulation
             int savedMusic = g.Options.Music, savedSound = g.Options.Sound;   // g_saved_opt_music, g_saved_opt_sound
             g.Options.Music = 1;
             g.Options.Sound = 1;
+            SoundQueue.SetEnabled(g, true);                             // DF-E117
+            MusicPlayer.SetEnabled(g, true);                            // DF-E117
             if (!config.IntroDone)
             {
                 yield return Request.Call(PlayIntro(g, l));
@@ -97,6 +104,11 @@ namespace DreamForge.Simulation
                 // front_title_menu, right after the load (and, for create, the next run's options_load): the options as they were before the intro
                 g.Options.Music = savedMusic;
                 g.Options.Sound = savedSound;
+            }
+            if (choice.Value == Load)
+            {
+                SoundQueue.SetEnabled(g, savedSound != 0);              // DF-E117; the creation keeps the effects and the music on
+                MusicPlayer.SetEnabled(g, savedMusic != 0);
             }
         }
 
@@ -113,9 +125,13 @@ namespace DreamForge.Simulation
             var page = g.Screen.OpenFull();                             // gfx_clear_both_pages
             g.ScreenPalette = l.FilmPalette;
             if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.IntroFilm));
-            if (l.PrologueMusic >= 0) g.Events.Post(GameEventKind.Music, l.PrologueMusic);    // snd_music_stop, snd_music_play_fade(0x19)
+            if (l.PrologueMusic >= 0)
+            {
+                MusicPlayer.Stop(g);                                    // snd_music_stop
+                MusicPlayer.PlayFade(g, l.PrologueMusic, MusicPlayer.LevelSong, g.Music.FadeTime);    // snd_music_play_fade(0x19, 1, 0x9c4)
+            }
             if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.PrologueFilm));
-            if (l.CardMusic >= 0) g.Events.Post(GameEventKind.Music, l.CardMusic);
+            if (l.CardMusic >= 0) MusicPlayer.PlayFade(g, l.CardMusic, MusicPlayer.LevelSong, g.Music.FadeTime);    // snd_music_play_fade(0x2c, 1, 0x9c4)
             Ticks.FrameMark(g);
             yield return Request.Frame(l.CardWait);                     // clock_wait_ticks(0x78, 0)
             page.Fill(IndexedCanvas.Clear);
@@ -148,7 +164,7 @@ namespace DreamForge.Simulation
                 skipped = esc.Value != 0;
             }
             if (!skipped) yield return Request.Call(AnimateLogo(g, l));
-            else g.Events.Post(GameEventKind.MusicFade);               // snd_music_stop
+            else MusicPlayer.Stop(g);                                   // snd_music_stop
         }
 
         // The wait of a card: until the deadline, Escape peeked ends it at once (escaped gets 1).
@@ -263,7 +279,7 @@ namespace DreamForge.Simulation
                         case Create:
                         case Quit:
                             yield return Request.Call(FadeOut(g));
-                            if (selected == Quit) g.Events.Post(GameEventKind.MusicFade);     // snd_music_stop
+                            if (selected == Quit) MusicPlayer.Stop(g);                          // snd_music_stop
                             choice.Value = selected;
                             yield break;
                     }

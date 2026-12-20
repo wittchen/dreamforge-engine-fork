@@ -45,7 +45,7 @@ Each chunk draws over the previous frame. The frame buffer holds **four planes o
 
 ### What starts a film (S)
 
-The engine shows a placard for a film and runs what the film does to the game (`StrahdStory.PlayScene`, `SceneEffect`). From revenloft-re and S's data:
+The engine shows a placard for a film and runs what the film does to the game (`StrahdStory.PlayScene`, `SceneEffect`). Of the film's sound only the music's frame plays (the music remembered and faded out before the placard, brought back after it; roadmap item 45); the film's own music, sounds and voices are not played. From revenloft-re and S's data:
 
 - **Trigger lists:** operation 11 with a film number: film 7 on level 0x0c, 9 on 0x0d, 2 on 0x1f, each run by a floor trigger; the film ends the list ([levels.md](levels.md#trigger-lists)).
 - **Conversations:** op 36 in script 16 starts film 6, in script 32 film 1, and ends the conversation.

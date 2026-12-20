@@ -252,6 +252,45 @@ namespace DreamForge.Games
 
         // ==== Stage "title, menus and character creation", area 4: the cards' pace (end) ====
 
+        // ==== Stage "sound", area "music in the simulation": the fades' time (begin) ====
+
+        /// <summary>The start option of the music fades' time in milliseconds (WorldRules.MusicFade).</summary>
+        public const string MusicFadeOption = "-music-fade";
+        /// <summary>The longest fade time the option takes, in milliseconds.</summary>
+        public const int LongestMusicFade = 60000;
+
+        /// <summary>
+        /// Sets in the game's world rules <paramref name="world"/> the music fades' time given on the command line
+        /// (<see cref="MusicFadeOption"/>, milliseconds 0 to <see cref="LongestMusicFade"/>) and returns a line for the value
+        /// set. <paramref name="errors"/> gets a line for a bad value and for a game without a world; the original's 2500 ms
+        /// hold then. Without the option nothing changes.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the fades' time given on the command line (Thomas, 20.12.2026: the waits for the fades as the original's, their time settable); the original's is fixed")]
+        public static List<string> MusicFadeFromArguments(string[] args, WorldRules world, out List<string> errors)
+        {
+            var set = new List<string>();
+            errors = new List<string>();
+            if (args == null) return set;
+            int at = Array.FindIndex(args, a => string.Equals(a, MusicFadeOption, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) return set;
+            string value = at + 1 < args.Length ? args[at + 1]?.Trim() : null;
+            if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int ms) || ms > LongestMusicFade)
+            {
+                errors.Add($"{MusicFadeOption} needs milliseconds (0 to {LongestMusicFade}); the original's 2500 hold");
+                return set;
+            }
+            if (world == null)
+            {
+                errors.Add($"{MusicFadeOption}: the game has no world of its own");
+                return set;
+            }
+            world.MusicFade = ms;
+            set.Add($"{MusicFadeOption} {ms}: every music fade takes {ms} ms, and the game waits for it (WorldRules.MusicFade)");
+            return set;
+        }
+
+        // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
+
         /// <summary>
         /// The game key given with <see cref="GameOption"/> on the command line, normalised as <see cref="ForKey"/>
         /// takes it. Null without the option. Null and an <paramref name="error"/> when the option has no value or

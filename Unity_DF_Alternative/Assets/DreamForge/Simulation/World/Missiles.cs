@@ -85,7 +85,7 @@ namespace DreamForge.Simulation
                 || (Math.Abs((m.Row >> 16) - (g.PartyY >> 16)) < HearingCells && Math.Abs((m.Col >> 16) - (g.PartyX >> 16)) < HearingCells))
             {
                 if (type >= 0 && type < t.MissileSounds.Length)
-                    g.Events.Post(GameEventKind.Sound, g.CombatSoundBase + t.MissileSounds[type], 0xFF);    // snd_sfx_queue(sound, 0xff, 0, 1)
+                    SoundQueue.Queue(g, g.CombatSoundBase + t.MissileSounds[type], SoundQueue.FullVolume, 0, 1);    // snd_sfx_queue(sound, 0xff, 0, 1)
             }
             angle += HalfSector;
             if (angle >= 360) angle -= 360;
@@ -299,7 +299,7 @@ namespace DreamForge.Simulation
             int dx = Math.Abs((missile.Col >> 16) - (g.PartyX >> 16));
             int sound = missile.Type >= 0 && missile.Type < t.MissileImpactSounds.Length ? t.MissileImpactSounds[missile.Type] : -1;
             if (missile.Owner >= CasterTrap && !Monsters.InView(g, missile.Cell) && (dy >= HearingCells || dx >= HearingCells)) return;
-            if (sound != -1) g.Events.Post(GameEventKind.Sound, g.CombatSoundBase + sound, 0xFF);      // snd_sfx_queue(sound, 0xff, 1, 1)
+            if (sound != -1) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 1, 1);      // snd_sfx_queue(sound, 0xff, 1, 1)
         }
 
         /// <summary>

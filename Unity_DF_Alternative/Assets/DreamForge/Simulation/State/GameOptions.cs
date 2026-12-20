@@ -3,7 +3,7 @@
 // does not hold elsewhere, and where the game's options file (GAME.OPT) is kept. The double-click speed, the sky, the
 // distancing and the step movement are InputState.DoubleClickSpeed, GameState.SkyOption, GameState.Distancing and
 // GameState.StepMovement. The presentation reads the rest from here (floors, ceiling, the figures' dithering, the
-// palette's intensity); sound and music are only kept until the sound comes.
+// palette's intensity); sound is handed to the effects' switch (SoundQueue.SetEnabled), music is only kept until the music comes.
 using System;
 using DreamForge.Core;
 
@@ -81,17 +81,20 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// options_load: the file's bytes into the state when the store has a whole file (the palette's intensity shows at
-        /// once, the presentation taking <see cref="GameOptions.Version"/>); false when there is none and the defaults stay.
+        /// once, the presentation taking <see cref="GameOptions.Version"/>), the sound option switches the effects
+        /// (SoundQueue.SetEnabled) and the music option the music (MusicPlayer.SetEnabled); false when there is none and the
+        /// defaults stay.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_load")]
         [PortedFrom("revenloft-re", "src/res/gamefile.c", "res_options_read")]
-        [NotOriginal(NotOriginalKind.Placeholder, "sound and music on or off are only kept (snd_sfx_set_enabled, snd_music_set_enabled come with the sound)")]
         [NotOriginal(NotOriginalKind.Addition, "a file shorter than 14 bytes counts as none; the original read what it held over the defaults")]
         public static bool Load(GameState g)
         {
             var b = g.Options.Store?.Read();
             if (b == null || b.Length < GameOptions.FileBytes) return false;
             FromBytes(g, b);
+            SoundQueue.SetEnabled(g, g.Options.Sound != 0);
+            MusicPlayer.SetEnabled(g, g.Options.Music != 0);       // stage "sound", area "music in the simulation"
             return true;
         }
 

@@ -1,0 +1,17 @@
+{
+    "name": "DreamForge.Audio",
+    "rootNamespace": "DreamForge.Audio",
+    "references": [
+        "DreamForge.Core",
+        "DreamForge.Formats"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

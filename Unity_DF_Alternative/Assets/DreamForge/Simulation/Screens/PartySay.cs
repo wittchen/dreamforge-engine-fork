@@ -23,11 +23,13 @@ namespace DreamForge.Simulation
         /// groups resolved: the text is wrapped once to count its lines (one more for the frame), the stone frame drawn
         /// over it, the portrait, the text again. The page is shown; then 9 ticks, and the buttons released, pressed and
         /// released before the page closes and the queued clicks are dropped. The line also goes to the presentation's log
-        /// as an event.
+        /// as an event. With <paramref name="voice"/> (g_speech_voice, 0 none) the member speaks it from the voices
+        /// (<see cref="SoundQueue.PlayVoice"/>, the voice sound base plus it) while the page shows, and it stops at the
+        /// click; the wait is the click's alone, with or without sound.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_party_say")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the voice (snd_play_voice when g_speech_voice is set) comes with the sound")]
-        public static IEnumerable<Request> Say(GameState g, int member, int line)
+        [NotOriginal(NotOriginalKind.Addition, "g_speech_voice, which the callers set before and hud_party_say cleared after, is a parameter; a game without voices (no voice sound base) speaks none")]
+        public static IEnumerable<Request> Say(GameState g, int member, int line, int voice = 0)
         {
             g.Events.Post(GameEventKind.PartySays, line, member);
             var art = g.Art;
@@ -39,6 +41,8 @@ namespace DreamForge.Simulation
             var c = member >= 0 && member < g.Party.Length ? g.Party[member] : null;
             if (art != null && c != null && art.PortraitBase >= 0) page.Draw(art.Sprite(1, Portrait(art, c), 0), PortraitCol, PortraitRow);
             TextWrap.Draw(page, font, true, TextRow, TextCol, LineStep, TextWidth, text);
+            bool speaks = voice != 0 && g.Dialogue.VoiceSoundBase >= 0;
+            if (speaks) SoundQueue.PlayVoice(g, g.Dialogue.VoiceSoundBase + voice);     // snd_play_voice
             g.Screen.Version++;
             g.Input.MovePanelActive = 0;
             g.Input.ViewZoneActive = 0;
@@ -49,6 +53,7 @@ namespace DreamForge.Simulation
             g.Screen.ClosePage();
             g.Screen.Pages.ShowBack();      // the page shown copied to the draw page, as hud_party_say leaves the two pages
             WorldClicks.Flush(g);
+            if (speaks) SoundQueue.Stop(g);
         }
 
         /// <summary>The RES1 entry of <paramref name="c"/>'s portrait: per sex a set of faces, the possessed ones further on.</summary>

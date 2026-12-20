@@ -78,7 +78,9 @@ namespace DreamForge.Tests.World
             var g = World(null, Op(5, 1, 1, 3, 1), Op(6, 7, 2, 0x12, 0));
             Run(TriggerScripts.Run(g, 4));
             // B180: the original read 0x0706_0103 for the sound (with the next operation's opcode and row) and 0x0403_0012 for the music
-            Assert.That(Events(g), Is.EqualTo(new[] { "Sound(259,255)", "MusicFade(0,-1)", "Music(18,-1)" }));
+            Assert.That(Events(g), Is.EqualTo(new[] { "PlayMusic(0,-1)" }), "no music played before: nothing to fade or wait for");
+            Assert.That((g.Music.Group, g.Music.Song), Is.EqualTo((0x12, 1)), "snd_music_play(0x12, 1): the music's two argument bytes");
+            Assert.That((g.Sound.Slots[0].Sample, g.Sound.Slots[0].Volume, g.Sound.Slots[0].Priority), Is.EqualTo((259, 0xff, 0)), "snd_sfx_queue(259, 0xff, 0, 0): queued for the frame's end");
         }
 
         /// <summary>

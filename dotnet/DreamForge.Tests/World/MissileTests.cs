@@ -25,7 +25,8 @@ namespace DreamForge.Tests.World
         static int[] Sounds(GameState g)
         {
             var list = new System.Collections.Generic.List<int>();
-            while (g.Events.TryTake(out var e)) if (e.Kind == GameEventKind.Sound) list.Add(e.Value);
+            SoundQueue.Flush(g);     // as the main loop's frame does
+            while (g.Events.TryTake(out var e)) if (e.Kind == GameEventKind.PlaySample) list.Add(e.Sound.Sample);
             return list.ToArray();
         }
 

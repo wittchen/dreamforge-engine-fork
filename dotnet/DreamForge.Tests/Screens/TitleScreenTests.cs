@@ -125,7 +125,8 @@ namespace DreamForge.Tests.Screens
             Assert.That(run.Done, Is.True, "the intro ended");
             Assert.That(g.PaletteFadesIn, Is.EqualTo(card + 1), "no card or background after it");
             Assert.That(run.Ticks - pressedAt, Is.LessThanOrEqualTo(TitleScreen.FadeTicks + 1), "at once: only the fade out after the key");
-            Assert.That(run.Events.Count(e => e.Kind == GameEventKind.MusicFade), Is.EqualTo(1), "the music stopped");
+            Assert.That(run.Events.Last(e => e.IsSoundCommand).Kind, Is.EqualTo(GameEventKind.StopMusic), "the music stopped (snd_music_stop)");
+            Assert.That(g.Music.Song, Is.EqualTo(MusicState.None));
         }
 
         // The intro and title with the pointer on `row` and the button held from the start (the intro takes no clicks; the
@@ -146,15 +147,15 @@ namespace DreamForge.Tests.Screens
             var first = Title(Bare(), config, QuitRow);
             var second = Title(Bare(), config, QuitRow);
             Assert.That((first.choice, second.choice), Is.EqualTo((TitleScreen.Quit, TitleScreen.Quit)), "both titles reach the menu and quit");
-            Assert.That(first.run.Events.Count(e => e.Kind == GameEventKind.Music && e.Value == L.CardMusic), Is.EqualTo(1), "the first title plays the intro");
-            Assert.That(second.run.Events.Count(e => e.Kind == GameEventKind.Music && e.Value == L.CardMusic), Is.EqualTo(0), "the second does not");
+            Assert.That(first.run.Events.Count(e => e.Kind == GameEventKind.PlayMusic && e.Sound.Group == L.CardMusic), Is.EqualTo(1), "the first title plays the intro");
+            Assert.That(second.run.Events.Count(e => e.Kind == GameEventKind.PlayMusic && e.Sound.Group == L.CardMusic), Is.EqualTo(0), "the second does not");
             Assert.That(config.IntroDone, Is.True);
         }
 
         /// <summary>
         /// frontend.c:329-332 and 240-241: the title keeps the sound and music options and switches both on for the intro;
         /// a load from the title puts them back as they were, quit leaves them on (here both were off before); create:
-        /// CreateGivesTheSoundAndMusicOptionsBack.
+        /// CreateGivesTheSoundAndMusicOptionsBack. The effects' switch goes with the sound option (DF-E117).
         /// </summary>
         [TestCase(QuitRow, false, TitleScreen.Quit, 1)]
         [TestCase(LoadRow, true, TitleScreen.Load, 0)]
@@ -162,22 +163,27 @@ namespace DreamForge.Tests.Screens
         {
             var g = Bare();
             (g.Options.Sound, g.Options.Music) = (0, 0);
+            g.Sound.Enabled = false;
+            g.Music.Enabled = false;
             IEnumerable<Request> LoadInto(GameState s, Out<int> loaded)
             {
                 loaded.Value = 1;
                 yield break;
             }
             int duringSound = -1, duringMusic = -1;
+            bool duringEffects = false, duringMusicOn = false;
             var choice = new Out<int> { Value = -1 };
             (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (row, 100, 1);
             var run = Drive(g, TitleScreen.IntroAndTitle(g, L, new ProgramConfig { IntroDone = introDone }, LoadInto, choice), 3000, t =>
             {
-                if (t == 1) (duringSound, duringMusic) = (g.Options.Sound, g.Options.Music);
+                if (t == 1) (duringSound, duringMusic, duringEffects, duringMusicOn) = (g.Options.Sound, g.Options.Music, g.Sound.Enabled, g.Music.Enabled);
                 return null;
             });
             Assert.That((run.Done, choice.Value), Is.EqualTo((true, entry)));
             Assert.That((duringSound, duringMusic), Is.EqualTo((1, 1)), "both on from the start of the title");
             Assert.That((g.Options.Sound, g.Options.Music), Is.EqualTo((after, after)), "after the title's choice");
+            Assert.That((duringEffects, g.Sound.Enabled), Is.EqualTo((true, after != 0)), "the effects on in the title, then as the option (DF-E117)");
+            Assert.That((duringMusicOn, g.Music.Enabled), Is.EqualTo((true, after != 0)), "the music on in the title, then as the option (DF-E117)");
         }
 
         /// <summary>front2 "menu.create", "menu.quit": a press on create or quit fades the screen out and returns the entry; quit stops the music.</summary>
@@ -186,19 +192,25 @@ namespace DreamForge.Tests.Screens
         public void CreateAndQuitLeaveTheMenu(int row, int entry)
         {
             var g = Bare();
+            MusicPlayer.Play(g, L.CardMusic, MusicPlayer.LevelSong);       // the intro's music still plays
             var (run, choice) = Title(g, new ProgramConfig { IntroDone = true }, row);
             Assert.That((run.Done, choice, g.PaletteFadesOut), Is.EqualTo((true, entry, 1)), "the entry, after one fade out");
-            Assert.That(run.Events.Count(e => e.Kind == GameEventKind.MusicFade), Is.EqualTo(entry == TitleScreen.Quit ? 1 : 0), "only quit stops the music");
+            Assert.That(run.Events.Count(e => e.Kind == GameEventKind.StopMusic), Is.EqualTo(entry == TitleScreen.Quit ? 1 : 0), "only quit stops the music");
         }
 
-        /// <summary>The intro forces sound and music on; create gives the player's options back, as the original's next run read them again.</summary>
+        /// <summary>
+        /// The intro forces sound and music on; create gives the player's options back, as the original's next run read
+        /// them again, and leaves the effects on for the creation, as the creation's own program had them (DF-E117).
+        /// </summary>
         [Test]
         public void CreateGivesTheSoundAndMusicOptionsBack()
         {
             var g = Bare();
             (g.Options.Sound, g.Options.Music) = (0, 0);
+            g.Sound.Enabled = false;
             var (run, choice) = Title(g, new ProgramConfig { IntroDone = true }, CreateRow);
             Assert.That((choice, g.Options.Sound, g.Options.Music), Is.EqualTo((TitleScreen.Create, 0, 0)), "the options as before the title");
+            Assert.That(g.Sound.Enabled, Is.True, "the effects stay on for the creation");
         }
 
         /// <summary>

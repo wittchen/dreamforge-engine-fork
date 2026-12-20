@@ -48,7 +48,7 @@ namespace DreamForge.Simulation
         [OriginalBug("B1084", "with every member and none alive the closing copy of the panels used an unset panel row",
                      "the picture over the portraits is taken away whole; the presentation draws the strip from the state", "src/game/spells/cast.c:387-389")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing, hud_draw_party_panels and the copies to the shown page are the presentation's: " +
-                                                  "it draws the party strip and the animation's picture (ScreenLayers.Fx) from the state; the sound queue's flush is the presentation's")]
+                                                  "it draws the party strip and the animation's picture (ScreenLayers.Fx) from the state")]
         [NotOriginal(NotOriginalKind.Addition, "an animation number the game's table does not hold plays nothing")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: the ticks per picture are the spell tables' (SpellTables.FxFrameTicks, the original's 3 by default), so the player build's command line can set them at the acceptance")]
         public static IEnumerable<Request> PlayFx(GameState g, int who, int animIndex, bool allMembers)
@@ -71,6 +71,7 @@ namespace DreamForge.Simulation
                         if (g.Party[member] != null && g.Party[member].Status < CombatRules.StatusDead) members |= 1 << member;
                 fx.Members = members;
                 fx.Frame = anim.Frames[step];
+                SoundQueue.Flush(g);                             // snd_sfx_flush_queue
                 yield return Request.Frame(t.FxFrameTicks);      // clock_wait_ticks(3, 0)
             }
             fx.Members = 0;                                      // hud_draw_party_panels: the portraits without it

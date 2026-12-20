@@ -310,17 +310,17 @@ namespace DreamForge.Games
         }
 
         /// <summary>
-        /// Strahd is dead: trigger scripts 0x1f, 0x20 and 0x21 run, the music fades out and the level's music fades in
-        /// again; then the death goes on as any other.
+        /// Strahd is dead: trigger scripts 0x1f, 0x20 and 0x21 run, the music fades out, the fade is waited for, and the
+        /// level's music fades in again; then the death goes on as any other.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_damage_monster")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the fades' 0x9c4 and the wait for the fade out (snd_music_wait_fade) come with the sound stage: the music changes are events")]
         public static System.Collections.Generic.IEnumerable<Request> DeathScripts(GameState g, PlacedObject m)
         {
             for (int script = StrahdDeathScriptFirst; script <= StrahdDeathScriptLast; script++)
                 yield return Request.Call(TriggerScripts.Run(g, script));                  // script_run_trigger
-            g.Events.Post(GameEventKind.MusicFade);                                         // snd_music_fade_out(0x9c4), snd_music_wait_fade
-            g.Events.Post(GameEventKind.Music, g.Here.Data.Header.Music);                   // snd_music_play_fade(level music, 1, 0x9c4)
+            MusicPlayer.FadeOut(g, g.Music.FadeTime);                                       // snd_music_fade_out(0x9c4)
+            yield return Request.Call(MusicPlayer.WaitFade(g));                             // snd_music_wait_fade
+            MusicPlayer.PlayFade(g, g.Here.Data.Header.Music, MusicPlayer.LevelSong, g.Music.FadeTime);   // snd_music_play_fade(level music, 1, 0x9c4)
         }
 
         // (end of the combat sequences' rules)
