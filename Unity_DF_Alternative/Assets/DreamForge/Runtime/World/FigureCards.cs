@@ -27,10 +27,9 @@ namespace DreamForge.World
     /// has three cards: its picture, the upper layer (the two-layer figure) and the glow; a missile has one.
     /// The eye shades the cards by their depth (Simulation.SpriteShade, shader mode 3): each card tells the shader what
     /// its figure's type adds to the shade index and how much smaller the two-layer figure's pictures are drawn
-    /// (<see cref="ShadeOf"/>). The shader alternates the pair's two steps per screen column, as the option "Sprite
-    /// Dithering" (GameOptions.SpriteDither) on does; off, the original alternates them per drawn picture column.
+    /// (<see cref="ShadeOf"/>). The option "Sprite Dithering" (GameOptions.SpriteDither) swaps the pair per screen column
+    /// (on) or per drawn picture column (off), SpriteShade.Swapped.
     /// </summary>
-    [NotOriginal(NotOriginalKind.Placeholder, "the option Sprite Dithering is kept but not followed: the shade steps alternate per screen column (the option on); off, the original alternates them per drawn picture column (sprscale.c draw_run)")]
     public sealed class FigureCards
     {
         /// <summary>Card layers: the picture, the upper layer, the glow.</summary>

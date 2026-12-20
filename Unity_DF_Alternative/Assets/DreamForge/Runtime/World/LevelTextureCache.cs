@@ -113,6 +113,12 @@ namespace DreamForge.World
                 m.SetTexture("_ShadeTex", ShadeSteps(key));
                 m.SetFloat("_ShadeFixed", shading);
                 m.EnableKeyword("_WALLSHADE_ON");
+                if (spriteCanvas && IsMasked(key))
+                {
+                    // the picture's half width, first column and the texture's width, for SpriteShade.Swapped in the shader
+                    var shape = SpriteShape(key);
+                    if (shape != null) m.SetVector("_SpriteColumns", new Vector4(shape.CanvasWidth >> 1, shape.FirstColumn, shape.Width, 0));
+                }
             }
             if (IsMasked(key))
             {

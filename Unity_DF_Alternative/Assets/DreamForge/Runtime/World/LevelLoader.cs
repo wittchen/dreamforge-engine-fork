@@ -1059,7 +1059,7 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The options Floors, Ceiling and Sky in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
+        /// The options Floors, Ceiling, Sky and Sprite Dithering in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
         /// decal.c): the picture behind the view fills a half whose option is off with the level's colour
         /// (ViewBackdrop.FillRows), and the floor or ceiling pictures (decals) of that half go to the view from above only.
         /// Only with the picture behind (the original's projection); the engine's 3D floor and ceiling show whatever the options.
@@ -1072,7 +1072,10 @@ namespace DreamForge.World
             int eyeAndMap = 0, mapOnly = ViewBackdropView.MapOnlyLayer;
             if (decalPart != null && decalPart.layer != (floors ? eyeAndMap : mapOnly)) decalPart.layer = floors ? eyeAndMap : mapOnly;
             if (ceilingDecalPart != null && ceilingDecalPart.layer != (ceiling ? eyeAndMap : mapOnly)) ceilingDecalPart.layer = ceiling ? eyeAndMap : mapOnly;
+            Shader.SetGlobalFloat(SpriteDitherId, g.Options.SpriteDither != 0 ? 1f : 0f);   // SpriteShade.Swapped in the level shader
         }
+
+        static readonly int SpriteDitherId = Shader.PropertyToID("_DFSpriteDither");
 
         // ==== Stage "title, menus and character creation", area 2: the options (end) ====
 

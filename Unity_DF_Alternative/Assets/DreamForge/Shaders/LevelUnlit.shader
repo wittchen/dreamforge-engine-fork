@@ -20,6 +20,7 @@ Shader "DreamForge/LevelUnlit"
         [Enum(Off, 0, On, 1)] _ZWrite ("Depth write", Float) = 1
         _ShadeTex ("Shade steps (wall shading)", 2DArray) = "" {}
         _ShadeFixed ("Shade mode (0 size, 1 nearest, 2 row, 3 sprite)", Float) = 0
+        _SpriteColumns ("Sprite columns (half width, first column, texture width)", Vector) = (0, 0, 1, 0)
     }
 
     SubShader
@@ -34,6 +35,7 @@ Shader "DreamForge/LevelUnlit"
 
         CBUFFER_START(UnityPerMaterial)
         float _ShadeFixed;
+        float4 _SpriteColumns;
         CBUFFER_END
         float4 _DFWallShadeParams;      // on (eye camera), wall scale (view_param_a), 16.16 cells per unit, table entries
 
@@ -115,6 +117,7 @@ Shader "DreamForge/LevelUnlit"
             float4 _DFWallShadeFocal;       // the eye's focal lengths (projection m00, m11) before mouse look shifts the picture
             float4 _DFWallShadeForward;     // the eye's view direction on the ground (xz)
             float4 _DFSpriteShade;          // per sprite card: shade add, size numerator, rounding, denominator; unset: 0, 1, 0, 1
+            float _DFSpriteDither;          // the option Sprite Dithering: 1 on (swap by window column), 0 off (by picture column)
 
             // Simulation.WallShade.Size, Pair (through the table) and Top: the step of this pixel; for decals
             // RowShade.DecalRow, for sprites SpriteShade.Size and Pair.
@@ -139,7 +142,11 @@ Shader "DreamForge/LevelUnlit"
                     int k = ((size & 0xFFF8) >> 1) + (int)sp.x;
                     if (k > entries - 3) return 0;   // beyond the table: unshaded
                     float2 even = LOAD_TEXTURE2D(_DFWallShadeTable, int2(k, 0)).xy * 255.0;
-                    float2 pairS = (column & 1) != 0 ? even.yx : even;
+                    // SpriteShade.Swapped
+                    int pc = (int)floor(input.uv.x * _SpriteColumns.z), mid = (int)_SpriteColumns.x;
+                    int drawnBefore = pc < mid ? mid - 1 - pc : pc - (int)_SpriteColumns.y;
+                    bool swapped = _DFSpriteDither > 0.5 ? (column & 1) != 0 : (drawnBefore & 1) != 0;
+                    float2 pairS = swapped ? even.yx : even;
                     return (int)round((row & 1) != 0 ? pairS.y : pairS.x);
                 }
                 if (_ShadeFixed > 1.5)
