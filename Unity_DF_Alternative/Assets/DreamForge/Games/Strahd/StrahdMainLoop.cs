@@ -57,16 +57,29 @@ namespace DreamForge.Games
             yield return Request.Call(StrahdTitle.Run(g, config, load ?? GameLoad.Run, choice, party));
             if (choice.Value == TitleScreen.Load) yield break;                         // DF-E82: the loaded game's time of day stays
             SoundQueue.SetEnabled(g, g.Options.Sound != 0);                             // the creation's end: the next run's options_load sets the effects' switch (main.c:407)
-            // ==== Stage "sound", area "music in the simulation": the next run's music (begin) ====
-            MusicPlayer.ProgramStart(g);                                                // the game's program starts again after the creation's
-            MusicPlayer.SetEnabled(g, g.Options.Music != 0);                            // options_load
-            MusicPlayer.SetVolume(g, GameInitVolume);                                   // snd_music_set_volume(0x5a)
-            // ==== Stage "sound", area "music in the simulation": the next run's music (end) ====
+            NextRunMusic(g);                                                            // stage "sound", area "music in the simulation"
             yield return Request.Call(StrahdTitle.NewGame(g, startSave, party.Value));
         }
 
-        /// <summary>The music's volume game_init sets after the options (snd_music_set_volume(0x5a)); the ambience sets its own from the first frame on.</summary>
-        public const int GameInitVolume = 0x5a;     // stage "sound", area "music in the simulation"
+        // ==== Stage "sound", area "music in the simulation": the next run's music (begin) ====
+
+        /// <summary>The music's volume game_init sets after the options (snd_music_set_volume(0x5a)); the ambience's volume reaches a song only at the driver's full volume.</summary>
+        public const int GameInitVolume = 0x5a;
+
+        /// <summary>
+        /// The music as the game's program finds it when the starter runs it again after the creation's program, with or without
+        /// a party: the music module begins afresh, options_load switches it by GAME.OPT, game_init sets the volume 0x5a.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_init")]
+        [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program; leaving it starts the game's music module afresh, as the starter's next run of the game's program did")]
+        public static void NextRunMusic(GameState g)
+        {
+            MusicPlayer.ProgramStart(g);
+            MusicPlayer.SetEnabled(g, g.Options.Music != 0);
+            MusicPlayer.SetVolume(g, GameInitVolume);
+        }
+
+        // ==== Stage "sound", area "music in the simulation": the next run's music (end) ====
 
         // ==== Stage "title, menus and character creation", area 1: the program's start (end) ====
 

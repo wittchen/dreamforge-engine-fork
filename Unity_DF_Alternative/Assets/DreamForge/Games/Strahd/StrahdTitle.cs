@@ -77,6 +77,7 @@ namespace DreamForge.Games
                         party.Value = null;
                         yield return Request.Call(CreateCharacters(g, party));
                         if (party.Value != null) yield break;
+                        StrahdMainLoop.NextRunMusic(g);                                 // the game's program runs again (stage "sound", area "music in the simulation")
                         g.PaletteFadesOut++;                                            // the creation's screen fades out (as TitleScreen's fade out);
                         yield return Request.Frame(TitleScreen.FadeTicks);              // the title's palette then fades in (TitleScreen.ShowPalette)
                         break;

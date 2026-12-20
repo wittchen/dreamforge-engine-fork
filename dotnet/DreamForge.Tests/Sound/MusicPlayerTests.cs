@@ -59,7 +59,7 @@ namespace DreamForge.Tests.Sound
 
         /// <summary>
         /// snd_music_set_volume (music.c:810-821, Thomas, 20.12.2026: as the original's): the volume is kept, but the driver
-        /// takes it only when the song plays at its full volume 100: not while a fade runs, not after a start below 100.
+        /// takes it only when the song plays at its full volume 100: not while a fade runs, not after a fade in to less than 100.
         /// </summary>
         [Test]
         public void TheVolumeReachesTheSongOnlyAtTheDriversFullVolume()
@@ -106,7 +106,9 @@ namespace DreamForge.Tests.Sound
             MusicPlayer.FadeOut(g, 2500);
             Assert.That(Taken(g).Last(), Is.EqualTo("FadeOutMusic(the music fades out over 2500 ms)"));
             g.Clock.Ticks += 20;
-            Assert.That(Wait(g), Is.EqualTo(26), "the 26 ticks left of the fade");
+            g.Clock.FrameMark = 505;                // a frame marked before the fade began
+            Assert.That(Wait(g), Is.EqualTo(26), "the 26 ticks left of the fade, not counted from the frame mark");
+            Assert.That(g.Clock.FrameMark, Is.EqualTo(505u), "the frame mark stays for the frame's own wait");
             Assert.That(Taken(g), Is.EqualTo(new[] { Stop }), "then the song stops");
             Assert.That(g.Music.Song, Is.EqualTo(MusicState.None));
             Assert.That(Wait(g), Is.EqualTo(0), "no song: nothing to wait for");
@@ -115,6 +117,11 @@ namespace DreamForge.Tests.Sound
             MusicPlayer.Play(g, 9, 1);
             MusicPlayer.FadeOut(g, g.Music.FadeTime);
             Assert.That(Wait(g), Is.EqualTo(19), "1000 ms: 19 ticks");
+            g.Music.FadeTime = 0;                   // -music-fade 0: the fade in reads as a start, the volume follows at once
+            MusicPlayer.SetVolume(g, 90);
+            Taken(g);
+            MusicPlayer.PlayFade(g, 9, 1, g.Music.FadeTime);
+            Assert.That(Taken(g), Is.EqualTo(new[] { "PlayMusic(music group 9 song 1 at volume 90, tempo 100)", "SetMusicVolume(music volume 90)" }));
 
             MusicPlayer.Play(g, 9, 1);
             MusicPlayer.FadeOut(g, 2500);
@@ -245,6 +252,7 @@ namespace DreamForge.Tests.Sound
         {
             var g = TestWorld.QuickStart();
             Assert.That((g.Music.Group, g.Music.Song), Is.EqualTo((g.Here.Data.Header.Music, MusicPlayer.LevelSong)), "the quick start's level music");
+            Assert.That(Songs(g).Last(), Does.Contain("song 1 at volume 90,"), "at game_init's volume 0x5a, which every new state of S starts with");
             TestWorld.RunClicking(g, g.EnterLevel(5));
             int five = g.Here.Data.Header.Music;
             var store = new MemorySaveStore();

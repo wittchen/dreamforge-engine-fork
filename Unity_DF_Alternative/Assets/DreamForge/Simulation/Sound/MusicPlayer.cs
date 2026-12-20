@@ -131,10 +131,10 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Starts song <paramref name="k"/> of the loaded group at the music's volume and tempo, unless the music is off or the song
-        /// already plays; the song that plays is stopped first (<see cref="Stop"/>). The driver's start rewinds the sequence to
-        /// volume and tempo 100 after both were set, so the song plays at the driver's full volume (and a later
-        /// <see cref="SetVolume"/> reaches it), as in the original.
+        /// Starts song <paramref name="k"/> of the loaded group, unless the music is off or the song already plays; the song that
+        /// plays is stopped first (<see cref="Stop"/>). The music's volume and tempo are sent, but the driver's start rewinds the
+        /// sequence to volume and tempo 100, so the song plays at the driver's full volume (and a later <see cref="SetVolume"/>
+        /// reaches it), as in the original.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_start")]
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_volume_scaled")]
@@ -171,6 +171,9 @@ namespace DreamForge.Simulation
             Ramp(g, 0, 0);
             Ramp(g, m.Volume, ms);
             g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, ms, m.Volume, m.Tempo));
+            // Without a fade (the start option -music-fade 0) the command reads as a plain start, which rewinds to 100; the
+            // original then set the volume at once (set_sequence_volume(v, 0)), and the presentation takes it at 100.
+            if (ms <= 0 && m.Volume != StartedVolume) g.Events.Post(GameEventKind.SetMusicVolume, SoundCommand.ForVolume(m.Volume));
         }
 
         /// <summary>
@@ -292,14 +295,21 @@ namespace DreamForge.Simulation
             {
                 int left = unchecked((int)(m.RampStart + (uint)m.RampTicks - g.Clock.Ticks));
                 if (left > m.RampTicks) left = 0;      // the clock was set back (a load): the fade is over
-                if (left > 0) yield return Request.WaitInput(InputMask.None, left);
+                if (left > 0)
+                {
+                    // the original's loop leaves the frame mark alone; the runner's wait counts from it and clears it
+                    uint mark = g.Clock.FrameMark;
+                    g.Clock.FrameMark = 0;
+                    yield return Request.WaitInput(InputMask.None, left);
+                    g.Clock.FrameMark = mark;
+                }
             }
             Stop(g);
         }
 
         /// <summary>
         /// Sets the music's volume (0 to 100); the playing song takes it at once only when it plays at the driver's full volume
-        /// (100), so not in the middle of a fade nor after a start below 100 (Thomas, 20.12.2026: as the original's).
+        /// (100), so not in the middle of a fade nor after a fade in to less than 100 (Thomas, 20.12.2026: as the original's).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_set_volume")]
         public static void SetVolume(GameState g, int volume)
@@ -335,10 +345,10 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The music module as a program of the game starts it: what plays is cut (the program before ended, snd_music_shutdown)
         /// and the start values hold (music_data.c: no group, no song, volume and tempo 100, the music on). The creation was a
-        /// program of its own (CODE.1), after which the game's program (CODE.2) started again.
+        /// program of its own (CODE.1), after which the starter ran the game's program (CODE.2) again (StrahdMainLoop.NextRunMusic).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_shutdown")]
-        [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program; its start and its end begin the music module afresh, as the original's programs did")]
+        [NotOriginal(NotOriginalKind.Addition, "the creation runs in the game's program; entering it and leaving it begin the music module afresh, as the original's programs did")]
         public static void ProgramStart(GameState g)
         {
             Stop(g);
