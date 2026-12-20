@@ -402,7 +402,7 @@ namespace DreamForge.World
 
         void Update()
         {
-            var kb = Keyboard.current;
+            var kb = SystemKeys.EngineKeyboard;
             if (kb != null && !SimulationKeys.TextEntry && kb.hKey.wasPressedThisFrame) show = !show;
             // The level's palette set picks the frame's pictures and palette; the save gives the party strip.
             if (Composed && (PlayScreen.PaletteSet(Layout, loader.CurrentLevel) != composedSet || loader.ArtIntensity != composedIntensity

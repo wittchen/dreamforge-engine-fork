@@ -100,6 +100,72 @@ namespace DreamForge.Formats
             }
         }
 
+        /// <summary>
+        /// How long <paramref name="sequence"/> of <paramref name="data"/> plays at tempo 100, in the driver's intervals (1/120 s):
+        /// the sum of its delay bytes, each holding max(d, 1) intervals, up to the end of track (meta 0x2F). -1 when it does
+        /// not end that way: it has a loop (FOR, controller 116; a count of 0 loops for ever, a counted loop is not counted
+        /// out), or its events run past the chunk (the driver then ended it as an overrun). A NEXT without its FOR is ignored,
+        /// as by the driver. The driver services the first events at once, so the end of track comes one service later.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_seq.c", "run_events")]
+        [NotOriginal(NotOriginalKind.Addition, "the driver learns a song's end by playing it (its status DONE, pfa_seq.c end_sequence); the simulation, which plays no sequence, counts it ahead from the events")]
+        public static int Intervals(byte[] data, XmidiSequence sequence)
+        {
+            int at = sequence.EvntAt, n = sequence.EvntSize;
+            if (data == null || at < 0 || n <= 0 || n > data.Length - at) return -1;
+            long intervals = 0;
+            for (int p = 0; p < n;)
+            {
+                int b = data[at + p];
+                if (b < 0x80) { intervals += b == 0 ? 1 : b; p++; continue; }
+                int st = b & 0xF0, size;
+                if (b == 0xFF)
+                {
+                    if (p + 2 > n) return -1;
+                    int type = data[at + p + 1], q = p + 2;
+                    if (!ReadVln(data, at, n, ref q, out long len) || len > n - q) return -1;
+                    if (type == 0x2F) return intervals > int.MaxValue ? -1 : (int)intervals;
+                    size = q - p + (int)len;
+                }
+                else if (st == 0xF0)
+                {
+                    int q = p + 1;
+                    if (!ReadVln(data, at, n, ref q, out long len) || len > n - q) return -1;
+                    size = q - p + (int)len;
+                }
+                else if (st == 0xB0)
+                {
+                    if (p + 3 > n) return -1;
+                    if (data[at + p + 1] == 116) return -1;            // FOR: a loop
+                    size = 3;
+                }
+                else if (st == 0xC0 || st == 0xD0) size = 2;
+                else if (st == 0xA0 || st == 0xE0) size = 3;
+                else
+                {                                                       // a note (0x80 and 0x90 alike): key, velocity, its duration
+                    int q = p + 3;
+                    if (q > n || !ReadVln(data, at, n, ref q, out _)) return -1;
+                    size = q - p;
+                }
+                if (p + size > n) return -1;
+                p += size;
+            }
+            return -1;
+        }
+
+        // A variable-length number of up to five bytes at p (from the chunk's start at), as the driver reads it.
+        static bool ReadVln(byte[] d, int at, int n, ref int p, out long v)
+        {
+            long x = 0; v = 0;
+            for (int k = 0; k < 5 && p < n; k++)
+            {
+                byte b = d[at + p++];
+                x = x << 7 | (long)(b & 0x7F);
+                if ((b & 0x80) == 0) { v = x; return true; }
+            }
+            return false;
+        }
+
         static bool InRange(byte[] data, int offset, int count) => data != null && offset >= 0 && count >= 0 && count <= data.Length - offset;
 
         static long Be32(byte[] d, long at) => (long)d[at] << 24 | (long)d[at + 1] << 16 | (long)d[at + 2] << 8 | d[at + 3];

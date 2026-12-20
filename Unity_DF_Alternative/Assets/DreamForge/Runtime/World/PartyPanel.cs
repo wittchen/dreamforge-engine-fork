@@ -276,7 +276,7 @@ namespace DreamForge.World
         void Update()
         {
             FollowPaletteSet();
-            var kb = Keyboard.current;
+            var kb = SystemKeys.EngineKeyboard;   // none while Cmd is held: Cmd and a key is the system's
             var host = loader.Host;
             if (SimulationKeys.TextEntry) { FreeMouseWhileSheetOpen(); return; }   // the keys are the game's text
             if (kb != null && host != null && host.State != null)

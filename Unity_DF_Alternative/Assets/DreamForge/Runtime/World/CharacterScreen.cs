@@ -339,7 +339,7 @@ namespace DreamForge.World
         void Update()
         {
             if (!(party != null && party.SheetVisible)) { LetGo(); return; }
-            var kb = Keyboard.current;
+            var kb = SystemKeys.EngineKeyboard;
             if (kb != null && !SimulationKeys.TextEntry && kb.vKey.wasPressedThisFrame) { UseGameArt = !useGameArt; LetGo(); }
         }
 

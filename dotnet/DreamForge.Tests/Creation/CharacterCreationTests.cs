@@ -528,6 +528,31 @@ namespace DreamForge.Tests.Creation
             Assert.That(g.Screen.FullOpen, Is.False, "the title and the creation closed");
         }
 
+        /// <summary>
+        /// game_init after a creation on Strahd's real data: the effects' and the music's switches as GAME.OPT has them
+        /// (SoundQueue.SetEnabled, StrahdMainLoop.NextRunMusic), though the creation had the effects on (DF-E117); with the
+        /// music on the start level's song (group 0, song 1) at game_init's volume 90, with it off none; with the effects
+        /// off a sample asked for plays nothing.
+        /// </summary>
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void ANewGameTakesTheSoundAndMusicSwitchesFromTheOptions(int sound, int music)
+        {
+            var profile = StrahdsPossession.Profile;
+            var levels = LevelsFile.Open(GameData.Require(profile.Key, "LEVELS.DAT"));
+            var g = GameWorld.Create(profile, levels, name => System.IO.File.ReadAllBytes(GameData.Require(profile.Key, name)));
+            var save = SaveGame.Open(GameData.RequireSave(profile.Key), profile.Saves);
+            var store = new Screens.OptionsScreenTests.MemoryStore { File = new byte[] { 3, 1, 0, 1, 1, 70, (byte)sound, (byte)music, 9, 1, 1, 0, 0, 0 } };
+            var run = Drive(g, StrahdMainLoop.GameInit(g, save, new ProgramConfig { IntroDone = true, Options = store }), Create().Concat(TwoMembers()).Append(At(Back)), 30000);
+            Assert.That((run.Done, run.Left, g.Party[1].Name), Is.EqualTo((true, 0, "MEMBER 2")), "the creation made the party, the new game began");
+            var afterCreation = run.Events.Skip(run.Events.FindLastIndex(e => e.Kind == GameEventKind.FadeOutMusic) + 1);
+            Assert.That(afterCreation.Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => (e.Sound.Group, e.Sound.Song, e.Sound.Volume)),
+                        Is.EqualTo(music != 0 ? new[] { (0, 1, StrahdMainLoop.GameInitVolume) } : new (int, int, int)[0]), "the start level's song after the creation's music faded");
+            Assert.That((g.Sound.Enabled, g.Music.Enabled), Is.EqualTo((sound != 0, music != 0)), "the switches as GAME.OPT");
+            SoundQueue.Play(g, 1);
+            Assert.That(g.Events.TryTake(out var played) && played.Kind == GameEventKind.PlaySample, Is.EqualTo(sound != 0), "a sample plays only with the effects on");
+        }
+
         // The title menu's create entry: the pointer there first (the menu reads the press before the pointer), then the click.
         static IEnumerable<(int, int, int)> Create() => new[] { (310, 100, 0), (310, 100, 1) };
 

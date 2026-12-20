@@ -133,6 +133,54 @@ namespace DreamForge.Tests.Sound
             Assert.That(Taken(g), Is.EqualTo(new[] { Stop }), "the song stops at once");
         }
 
+        /// <summary>
+        /// A song that has played to its end by itself (the driver's status DONE; in S the songs 1 of the groups 16, 17, 25, 30
+        /// and 44 have no loop) is only forgotten by snd_music_fade_out and snd_music_wait_fade: no fade, no stop, no wait
+        /// (music.c:698, :771), also when a load set the clock back on the way. A song before its end, and one that loops, are
+        /// faded out and waited for (46 ticks of 2500 ms).
+        /// </summary>
+        [Test]
+        public void ASongThatEndedByItselfIsForgottenWithoutAWait()
+        {
+            var g = new GameState();
+            g.Music.SongIntervals = (group, k) => group == 44 && k == 1 ? 120 : -1;     // one second, then its end of track; the rest loop
+            g.Clock.Ticks = 1000;
+
+            MusicPlayer.PlayFade(g, 44, 1, 2500);
+            g.Clock.Ticks += 19;                    // 120 intervals, the first service and one for its phase: 122 services, 18.5 ticks
+            Taken(g);
+            MusicPlayer.FadeOut(g, 2500);
+            Assert.That(Wait(g), Is.EqualTo(0), "the song has ended: nothing to wait for (the fork waited 46 ticks)");
+            Assert.That(Taken(g), Is.Empty, "no fade, no stop: the song ended by itself");
+            Assert.That((g.Music.Song, g.Music.Playing), Is.EqualTo((MusicState.None, false)), "forgotten");
+
+            MusicPlayer.PlayFade(g, 44, 1, 2500);   // the title's music, then a load from the menu
+            g.Clock.Ticks += 15;
+            g.Clock.RebaseBootTicks(7);
+            g.Clock.Ticks = 7;                      // the save's clock (GameState.Load)
+            g.Clock.Ticks += 4;
+            MusicPlayer.FadeOut(g, 2500);
+            Assert.That(Wait(g), Is.EqualTo(0), "ended after 19 ticks of real time, though the load set the clock back");
+
+            MusicPlayer.PlayFade(g, 44, 1, 2500);
+            g.Clock.Ticks += 18;
+            MusicPlayer.FadeOut(g, 2500);
+            Assert.That(Wait(g), Is.EqualTo(46), "a tick before its end: the fade is waited for");
+
+            MusicPlayer.PlayFade(g, 44, 1, 2500);
+            g.Clock.Ticks += 5;
+            g.Clock.RebaseBootTicks(2);
+            g.Clock.Ticks = 2;                      // a load right after the song began
+            MusicPlayer.FadeOut(g, 2500);
+            Assert.That(Wait(g), Is.EqualTo(46), "5 ticks of real time: still playing, though the clock went back");
+
+            MusicPlayer.PlayFade(g, 9, 1, 2500);
+            g.Clock.Ticks += 100000;
+            MusicPlayer.FadeOut(g, 2500);
+            Assert.That(Wait(g), Is.EqualTo(46), "a song that loops never ends by itself");
+            Assert.That(Taken(g).Last(), Is.EqualTo(Stop), "it stops after the wait");
+        }
+
         // Runs snd_music_wait_fade; the ticks it stood.
         static int Wait(GameState g)
         {

@@ -379,7 +379,7 @@ namespace DreamForge.World
             if (player == null) return;
             player.TurnSpeed = turnSpeed;
             player.ExternalMoveScale = moveSpeed;
-            var kb = SimulationKeys.TextEntry ? null : Keyboard.current;   // text entry: M, Esc and Alt are the game's text
+            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // text entry: M, Esc and Alt are the game's text
             if (kb != null && kb.mKey.wasPressedThisFrame) mouseLook = !mouseLook;   // this game only; settings.json stays
             if (kb != null && kb.escapeKey.wasPressedThisFrame && menuOpen) CloseMenu();
 
