@@ -79,8 +79,23 @@ namespace DreamForge.Simulation
             return m.RampFrom + (m.RampTo - m.RampFrom) * (int)passed / m.RampTicks;
         }
 
-        /// <summary>The clock ticks a fade of <paramref name="ms"/> milliseconds takes, rounded up (SoundQueue.TicksOf).</summary>
-        public static int FadeTicks(int ms) => ms <= 0 ? 0 : SoundQueue.TicksOf(ms / 1000.0);
+        /// <summary>
+        /// The clock ticks until the driver's fade of <paramref name="ms"/> milliseconds over <paramref name="delta"/> volume steps
+        /// has surely ended: the driver takes a step each 10 · ms / delta units of 100 µs and counts 83 units a service (1/120 s),
+        /// so the last step comes after ceil(delta · period / 83) services; one service more for the first one's phase, rounded up to
+        /// whole ticks. A wait that long never ends before the presentation's fade (2500 ms over 100 steps: 46 ticks).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_seq.c", "set_ramp")]
+        [PortedFrom("revenloft-re", "src/platform/audio/pfa_seq.c", "ramp")]
+        public static int FadeTicks(int ms, int delta = 100)
+        {
+            if (ms <= 0 || delta == 0) return 0;
+            if (delta < 0) delta = -delta;
+            long period = 10L * ms / delta;
+            if (period == 0) period = 1;
+            long services = (delta * period + 82) / 83;
+            return (int)System.Math.Ceiling((services + 1) * 1193182.0 / (120 * 65536.0));
+        }
 
         // pf_audio_set_sequence_volume(drv, handle, volume, ms) on the playing song: the ramp from its volume now.
         static void Ramp(GameState g, int volume, int ms)
@@ -89,7 +104,7 @@ namespace DreamForge.Simulation
             m.RampFrom = ms > 0 ? SequenceVolume(g) : volume;
             m.RampTo = volume;
             m.RampStart = g.Clock.Ticks;
-            m.RampTicks = FadeTicks(ms);
+            m.RampTicks = FadeTicks(ms, volume - m.RampFrom);
         }
 
         /// <summary>

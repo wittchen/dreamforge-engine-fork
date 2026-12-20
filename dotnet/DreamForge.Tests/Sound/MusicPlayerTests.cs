@@ -96,7 +96,10 @@ namespace DreamForge.Tests.Sound
         [Test]
         public void TheWaitForAFadeLastsWhatIsLeftOfItThenTheSongStops()
         {
-            Assert.That(MusicPlayer.FadeTicks(2500), Is.EqualTo(46), "2500 ms");
+            Assert.That(MusicPlayer.FadeTicks(2500), Is.EqualTo(46), "2500 ms over 100 steps: 302 driver services and one, 2.53 s");
+            Assert.That(MusicPlayer.FadeTicks(2500, 55), Is.EqualTo(46), "a conversation's volume 0x37: 301 services and one");
+            Assert.That(MusicPlayer.FadeTicks(50), Is.EqualTo(2), "50 ms: 7 services of 83 units for 100 steps of 5, and one: 67 ms, two ticks (pfa_seq.c ramp)");
+            Assert.That(MusicPlayer.FadeTicks(2500, 0), Is.EqualTo(0), "no step: at once");
             var g = new GameState();
             g.Clock.Ticks = 500;
             MusicPlayer.Play(g, 9, 1);
