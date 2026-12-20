@@ -4,6 +4,7 @@
 // src/engine/view/sky.c (shade_build_table), floor.c (quad_span reads byte r from s_quad_span_dv; the window starts at page
 // row 4; floor.asm keeps g_view_row_shade_rev and g_view_row_shade behind its 4 bytes) and sprscale.c
 // (view_draw_scaled_sprite: entry (size & 0xFFF8) / 2 + shade_add of the wall table, 0 beyond it, capped at 0x808).
+using System.Linq;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using NUnit.Framework;
@@ -58,6 +59,18 @@ namespace DreamForge.Tests
             Assert.That(SpriteShade.Pair(night, 500, 0), Is.EqualTo(0x0606), "size 500: entry 248");
             night.Walls[night.Walls.Length - 1] = 0x0303;   // S's last pair is 0 at every hour; set one that tells them apart
             Assert.That(SpriteShade.Pair(night, 500, 300), Is.EqualTo(0), "entry 548, beyond the table: unshaded, not the last pair as a wall");
+        }
+
+        [Test]
+        public void WithoutDitheringThePairSwapsAfterEveryDrawnPictureColumn()
+        {
+            // Half width 52, first column 10: the left half draws 51 down to 10 (42 columns), the right half goes on at 52.
+            Assert.That(new[] { 51, 50, 10, 52, 53 }.Select(c => SpriteShade.Swapped(false, 0, c, 52, 10)),
+                        Is.EqualTo(new[] { false, true, true, false, true }));
+            // The first column right of the middle: the right half starts there, unswapped.
+            Assert.That((SpriteShade.Swapped(false, 0, 25, 20, 25), SpriteShade.Swapped(false, 0, 26, 20, 25)), Is.EqualTo((false, true)));
+            // With dithering by the window column, whatever the picture column.
+            Assert.That((SpriteShade.Swapped(true, 7, 51, 52, 10), SpriteShade.Swapped(true, 8, 50, 52, 10)), Is.EqualTo((true, false)));
         }
     }
 }

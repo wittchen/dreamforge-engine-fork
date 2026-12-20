@@ -10,7 +10,7 @@ namespace DreamForge.Simulation
     /// <summary>
     /// How dark the original draws a sprite: its projected size, plus what its figure's type adds, picks a pair of shade
     /// steps from the wall shade table (<see cref="RowShade.Walls"/>), one pair for the whole picture; the steps alternate
-    /// from row to row, and every other screen column swaps them (the option Sprite Dithering on).
+    /// from row to row, and the pair is swapped by screen column or by drawn picture column (<see cref="Swapped"/>).
     /// </summary>
     [NotOriginal(NotOriginalKind.Placeholder, "the steps alternate by the row's parity on the window; the original's column scalers (compiled into SINTAB) are taken to start with the low byte at the picture's first drawn row, as the engine does for walls")]
     public static class SpriteShade
@@ -43,6 +43,23 @@ namespace DreamForge.Simulation
             int k = ((size & 0xFFF8) >> 1) + shadeAdd;
             int sh = k >= 0 && k < s.Walls.Length ? s.Walls[k] : 0;
             return sh > 0x808 ? 0x808 : sh;
+        }
+
+        /// <summary>
+        /// Whether the pair is swapped for picture column <paramref name="column"/> drawn at window column
+        /// <paramref name="screenColumn"/>. With the option Sprite Dithering on, on odd window columns. Off, after every
+        /// drawn picture column: the original draws columns <paramref name="half"/> - 1 down to the picture's first
+        /// (<paramref name="first"/>), then on from <paramref name="half"/> (or the first, if that lies right of it), the
+        /// first drawn with the pair as it is, so a column is swapped when the columns drawn before it are odd in number.
+        /// <paramref name="half"/> is the picture's width (its word +0) halved.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprscale.c", "draw_run, view_draw_scaled_sprite")]
+        [NotOriginal(NotOriginalKind.Placeholder, "with Sprite Dithering off every picture column counts as drawn; the original skips the columns its scaler leaves out at small sizes and those hidden by walls, which don't swap the pair")]
+        public static bool Swapped(bool dither, int screenColumn, int column, int half, int first)
+        {
+            if (dither) return (screenColumn & 1) != 0;
+            int drawnBefore = column < half ? half - 1 - column : column - first;
+            return (drawnBefore & 1) != 0;
         }
     }
 }

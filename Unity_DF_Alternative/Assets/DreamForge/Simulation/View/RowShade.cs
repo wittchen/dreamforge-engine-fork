@@ -38,7 +38,16 @@ namespace DreamForge.Simulation
         public const int WindowRows = 256;
 
         /// <summary>
-        /// Shade of a decal's pixel in window row <paramref name="row"/> (0 top to 255 bottom): byte <paramref name="row"/>
+        /// Rows the original draws decals above the walls of the same depth: a decal's corners lie about page row 0x80
+        /// (decal_draw_square: 0x80 + size / 8 ± size / 2), a wall's about window row 128, which is page row 0x84 (the walls
+        /// start at SINTAB's param5, 0x148 in S: page row 4). The floor decals' clip starts at page row 0x84, so the
+        /// original cuts them at the horizon. The level shader draws decals this many rows higher (DecalPosition).
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/decal.c", "decal_draw_square")]
+        public const int DecalRaise = 4;
+
+        /// <summary>
+        /// Shade of a decal's pixel drawn in window row <paramref name="row"/> (0 top to 255 bottom): byte <paramref name="row"/>
         /// of the block. quad_span subtracts byte r of the memory from s_quad_span_dv on, r being the page row; the window
         /// starts at page row 4, and the block lies behind s_quad_span_dv's 4 bytes (floor.asm). So a floor decal (rows 128
         /// to 255) takes g_view_row_shade from the horizon down, a ceiling decal (rows 0 to 127) g_view_row_shade_rev; the
