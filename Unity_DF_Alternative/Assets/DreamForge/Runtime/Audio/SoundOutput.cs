@@ -20,7 +20,7 @@ namespace DreamForge.Audio
     /// The log says once a second when the audio thread found the ring empty, and at the end what was played.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "Unity's side of the sound output; revenloft-re's SDL program pulls the frames on SDL's audio thread (audio.c)")]
-    public sealed class SoundOutput : MonoBehaviour
+    public sealed class SoundOutput : MonoBehaviour, ISoundOutput
     {
         /// <summary>The sound options of this start of the program, read once.</summary>
         static AudioOptions options;

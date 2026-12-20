@@ -530,6 +530,7 @@ namespace DreamForge.World
             if (Profile.World != null)
             {
                 host = GetComponent<SimulationHost>() ?? gameObject.AddComponent<SimulationHost>();
+                host.SoundOutput = DreamForge.Audio.SoundOutput.Attach(gameObject, game, localFolderOverride);   // the sound commands to Unity's audio (-mute: logged only)
                 bool atSave = startAtSavedPosition && save != null;
                 if (GameProfile.StartFromArguments(Environment.GetCommandLineArgs(), out int startLevel, out int startX, out int startY, out string startError))
                 {
