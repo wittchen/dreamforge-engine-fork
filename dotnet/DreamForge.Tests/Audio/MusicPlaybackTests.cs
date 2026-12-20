@@ -34,9 +34,11 @@ namespace DreamForge.Tests.Audio
             new SeqDef(Endless(0x3c), Timb),
             new SeqDef(Endless(0x43), Timb));
 
-        static SoundPlayback Make(List<string> log, params string[] args) =>
+        static SoundPlayback Make(List<string> log, params string[] args) => Make(Xmidi, log, args);
+
+        static SoundPlayback Make(byte[] xmidi, List<string> log, params string[] args) =>
             new SoundPlayback(Rate, AudioOptions.FromArguments(args), (file, sample) => null, log.Add,
-                group => group == Group ? Xmidi : null, () => new TimbreLibrary(MakeLibrary((0, 5, T1))));
+                group => group == Group ? xmidi : null, () => new TimbreLibrary(MakeLibrary((0, 5, T1))));
 
         /// <summary>The audio thread renders <paramref name="frames"/> frames; their mean square.</summary>
         static double Play(SoundPlayback p, int frames)
@@ -76,7 +78,7 @@ namespace DreamForge.Tests.Audio
             Assert.That(p.MusicVolume, Is.EqualTo(90), "the fade's end");
             p.SetMusicVolume(50);
             Play(p, 1);
-            Assert.That(p.MusicVolume, Is.EqualTo(90), "faded in to 90: the volume no longer follows (the original's fault 4)");
+            Assert.That(p.MusicVolume, Is.EqualTo(90), "faded in to 90: the volume no longer follows (music.c:815, kept)");
 
             p.FadeOutMusic(500);
             Seconds(p, 1);
@@ -125,10 +127,82 @@ namespace DreamForge.Tests.Audio
             Assert.That(log.Count(l => l.Contains("loaded")), Is.EqualTo(1), "the group loaded once");
             Assert.That(log.Last(), Is.EqualTo("[SOUND] music group 4 song 1 resumed at volume 80, tempo 100"));
 
+            p.StopMusic();                                          // as the game switches back: resumed, faded in, no tempo
+            p.PlayMusic(Group, 1, 2500, 80, -1, true);
+            Seconds(p, 1);
+            Assert.That(p.MusicState, Is.EqualTo(SequenceStatus.Playing));
+            Assert.That(p.MusicVolume, Is.InRange(20, 45), "from silence: a second into 2.5 s to 80");
+            Seconds(p, 2);
+            Assert.That(p.MusicVolume, Is.EqualTo(80));
+
             p.PlayMusic(Group + 1, 1, 0, 100, 100, false);
             Seconds(p, 0.2);
             Assert.That(log.Last(), Does.EndWith("; group 5: no such music entry"));
             Assert.That((p.MusicSong, p.MusicState), Is.EqualTo((1, SequenceStatus.Stopped)), "no group: the old one released, nothing plays");
+        }
+
+        /// <summary>
+        /// The tempo as music.c sends it: at once to the song that plays; a start rewinds it to 100 (pfa_seq_start); a song
+        /// resumed without a fade gets the tempo after the resume, one resumed with a fade keeps the tempo it was halted at.
+        /// </summary>
+        [Test]
+        public void TheTempoGoesWhereMusicCSendsIt()
+        {
+            var p = Make(new List<string>());
+            p.PlayMusic(Group, 1, 0, 100, 104, false);
+            p.SetMusicTempo(102);
+            Play(p, 1);
+            Assert.That(p.MusicTempo, Is.EqualTo(102), "at once");
+            p.PlayMusic(Group, 2, 0, 100, 106, false);
+            Seconds(p, 0.1);
+            Assert.That(p.MusicTempo, Is.EqualTo(100), "the start rewinds the tempo set before it");
+            p.StopMusic();
+            p.PlayMusic(Group, 2, 0, 100, 106, true);
+            Seconds(p, 0.1);
+            Assert.That(p.MusicTempo, Is.EqualTo(106), "resumed: the tempo after it");
+            p.SetMusicTempo(103);
+            p.StopMusic();
+            p.PlayMusic(Group, 2, 2500, 100, -1, true);
+            Seconds(p, 0.1);
+            Assert.That(p.MusicTempo, Is.EqualTo(103), "resumed with a fade: the tempo it was halted at");
+        }
+
+        /// <summary>A song 0 that never ends holds the commands after it for one second, then lets them go (the engine's bound; the original would hang).</summary>
+        [Test]
+        public void ASilentSongThatNeverEndsHoldsTheCommandsForASecondOnly()
+        {
+            byte[] endless = MakeXmidi(new SeqDef(Endless(0x30), Timb), new SeqDef(Endless(0x3c), Timb), new SeqDef(Endless(0x43), Timb));
+            var p = Make(endless, new List<string>());
+            p.PlayMusic(Group, 1, 0, 100, 100, false);
+            Seconds(p, 0.1);
+            long taken = p.Applied;
+            p.PlayMusic(Group, 2, 0, 100, 100, false);
+            Seconds(p, 0.9);
+            Assert.That(p.Applied, Is.EqualTo(taken + 1), "the start still waits");
+            Seconds(p, 0.2);
+            Assert.That((p.Applied, p.MusicSong), Is.EqualTo((taken + 2, 2)), "after 120 services it goes");
+        }
+
+        /// <summary>After another output device made a new engine, the song that sounded starts again there; a stopped one doesn't.</summary>
+        [Test]
+        public void ANewEngineContinuesTheSongThatSounded()
+        {
+            var log = new List<string>();
+            var old = Make(log);
+            old.PlayMusic(Group, 2, 2500, 90, 104, false);
+            old.SetMusicTempo(105);
+            Seconds(old, 0.2);
+            var now = Make(log);
+            now.ContinueMusicFrom(old);
+            Seconds(now, 0.2);
+            Assert.That((now.MusicSong, now.MusicState, now.MusicTempo), Is.EqualTo((2, SequenceStatus.Playing, 100)), "song 2 started anew (the start rewinds the tempo)");
+            Assert.That(log.Last(), Is.EqualTo("[SOUND] music group 4 song 2 at volume 90, tempo 105; group 4 loaded, 3 songs"));
+
+            now.StopMusic();
+            var third = Make(log);
+            third.ContinueMusicFrom(now);
+            Seconds(third, 0.1);
+            Assert.That(third.MusicSong, Is.EqualTo(-1), "nothing sounded");
         }
 
         /// <summary>Muted, every music command is logged and nothing is queued.</summary>

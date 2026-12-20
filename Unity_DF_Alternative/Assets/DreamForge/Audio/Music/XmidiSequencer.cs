@@ -101,7 +101,7 @@ namespace DreamForge.Audio.Music
 
         /// <summary>
         /// The timbre library a group's missing timbres come from when <see cref="LoadGroup"/> runs (null: none installed),
-        /// as music.c reads g_snd_timbre_bank; a program that plays several games sets the one of the game that plays.
+        /// as music.c reads g_snd_timbre_bank. Timbres already installed stay in the driver's cache: a run plays one game's music.
         /// </summary>
         public TimbreLibrary Library { get => library; set => library = value; }
 

@@ -75,7 +75,12 @@ namespace DreamForge.Audio
         {
             if (groups.TryGetValue(group, out byte[] known)) return known;
             var e = Entry(MusicFile, group, 3, out var res);
-            if (e == null || e.PayloadOffset < 0) return null;
+            if (e == null) return null;
+            if (e.PayloadOffset < 0)
+            {
+                warn($"[SOUND] RES{MusicFile} entry {group}: {e.Problem ?? "no music data"}");
+                return null;
+            }
             byte[] data = Guard(MusicFile, () => res.ReadPayload(e));
             if (data != null) groups[group] = data;
             return data;

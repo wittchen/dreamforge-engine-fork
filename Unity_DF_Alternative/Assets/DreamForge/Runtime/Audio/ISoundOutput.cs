@@ -22,7 +22,9 @@ namespace DreamForge.Audio
         /// GameEventKind.PlayMusic: song <paramref name="song"/> of group <paramref name="group"/> (an entry of RES file 5)
         /// at <paramref name="volume"/> (0 to 100) and <paramref name="tempo"/> percent (-1, SoundCommand.KeepTempo: the
         /// song's own tempo) in place of the song that plays, faded in from silence over <paramref name="fade"/> ms (0: at
-        /// once), from where it was halted when <paramref name="resume"/>.
+        /// once), from where it was halted when <paramref name="resume"/>. Each one makes the driver calls of revenloft-re's music.c
+        /// in their order, the stop with the silent song 0 first; the music's state (which songs are still loaded, so may be
+        /// resumed) is the simulation's.
         /// </summary>
         void PlayMusic(int group, int song, int fade, int volume, int tempo, bool resume);
         /// <summary>GameEventKind.FadeOutMusic: the song fades out to silence over <paramref name="fade"/> ms and plays on silently.</summary>

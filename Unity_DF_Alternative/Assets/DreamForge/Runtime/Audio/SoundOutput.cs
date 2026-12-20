@@ -93,7 +93,7 @@ namespace DreamForge.Audio
 
         /// <summary>
         /// Another output device (headphones, a display's speakers): Unity stops the sources and may change the rate. The
-        /// engine starts anew at the new rate (a sample that played is cut, the music stops until the simulation starts the next song) and the source plays again.
+        /// engine starts anew at the new rate (a sample that played is cut, the song that played starts again from its beginning) and the source plays again.
         /// </summary>
         void DeviceChanged(bool deviceWasChanged)
         {
@@ -103,7 +103,9 @@ namespace DreamForge.Audio
             {
                 Played();
                 rate = now;
+                var old = playback;
                 playback = Make(options);
+                playback.ContinueMusicFrom(old);
             }
             source.Play();
             Debug.Log($"[SOUND] the output device changed: plays at {rate} Hz");

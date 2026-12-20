@@ -62,7 +62,7 @@ namespace DreamForge.Audio
         readonly XmidiSequencer music;   // likewise
         short[] pcm = new short[0];      // the audio thread's block buffer
         int status = (int)DigitalStatus.Stopped;
-        int snapSong = -1, snapState, snapVolume;
+        int snapSong = -1, snapState, snapVolume, snapTempo;
         long renderedFrames, renderTicks, applied;
 
         // the audio thread's: the song the music commands address (g_snd_cur_song), the tempo last sent
@@ -70,8 +70,9 @@ namespace DreamForge.Audio
         int curSong = -1, musicTempo = 100, silentLeft;
         bool silent;
 
-        // the main thread's: the group and timbre library last queued, to load a group only when it changes
+        // the main thread's: the group last queued, to load a group only when it changes; the song that sounds, for another device
         byte[] sentGroup;
+        (int group, int song, int volume, int tempo)? sounding;
 
         /// <summary>
         /// Sound at <paramref name="rate"/> frames per second. <paramref name="readEntry"/> gives the whole entry
@@ -107,8 +108,11 @@ namespace DreamForge.Audio
         /// <summary>The state of <see cref="MusicSong"/> after the last block.</summary>
         public SequenceStatus MusicState => (SequenceStatus)Volatile.Read(ref snapState);
 
-        /// <summary>The volume of <see cref="MusicSong"/> in percent after the last block, during a fade its step (pfa_seq_volume).</summary>
+        /// <summary>The volume of <see cref="MusicSong"/> in percent after the last block, during a fade its step (pfa_seq_volume); -1 for a song the group doesn't have.</summary>
         public int MusicVolume => Volatile.Read(ref snapVolume);
+
+        /// <summary>The tempo of <see cref="MusicSong"/> in percent after the last block (pfa_seq_tempo); -1 for a song the group doesn't have.</summary>
+        public int MusicTempo => Volatile.Read(ref snapTempo);
 
         /// <summary>Frames the audio thread has rendered.</summary>
         public long RenderedFrames => Interlocked.Read(ref renderedFrames);
@@ -189,13 +193,26 @@ namespace DreamForge.Audio
                 Song = song, Fade = fade, Volume = volume, Tempo = tempo, Resume = resume,
             });
             if (!Mute) sentGroup = xmidi;
+            sounding = (group, song, volume, tempo >= 0 ? tempo : sounding?.tempo ?? -1);
             log(what + Muted);
+        }
+
+        /// <summary>
+        /// The song the music of <paramref name="old"/> plays, started here from its beginning: after another output device
+        /// has made a new engine (SoundOutput), the music goes on at once instead of when the simulation starts the next song.
+        /// Nothing when no song sounds there (none started, or stopped or faded out since).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the music across a change of output device, which the original never met; the song starts again, its place is lost")]
+        public void ContinueMusicFrom(SoundPlayback old)
+        {
+            if (old?.sounding is (int group, int song, int volume, int tempo)) PlayMusic(group, song, 0, volume, tempo, false);
         }
 
         /// <summary>The song fades out to silence over <paramref name="fade"/> ms and plays on silently (snd_music_fade_out).</summary>
         public void FadeOutMusic(int fade)
         {
             Queue(new Command { Kind = Kind.MusicFadeOut, Fade = fade });
+            sounding = null;
             log($"[SOUND] music fades out over {fade} ms{Muted}");
         }
 
@@ -203,6 +220,7 @@ namespace DreamForge.Audio
         public void StopMusic()
         {
             Queue(new Command { Kind = Kind.MusicStop });
+            sounding = null;
             log($"[SOUND] music stops{Muted}");
         }
 
@@ -217,6 +235,7 @@ namespace DreamForge.Audio
         public void SetMusicTempo(int tempo)
         {
             Queue(new Command { Kind = Kind.MusicTempo, Tempo = tempo });
+            if (sounding is (int g, int k, int v, int _)) sounding = (g, k, v, tempo);
             log($"[SOUND] music tempo {tempo}{Muted}");
         }
 
@@ -328,6 +347,7 @@ namespace DreamForge.Audio
         void FadeOut(int fade)
         {
             if (curSong == -1) return;
+            if (music.Volume(curSong) < 0) return;                         // not in the group: pfa_seq_status answers -1, the song is kept
             if (music.Status(curSong) != SequenceStatus.Playing) curSong = -1;
             else music.SetVolume(curSong, 0, fade);
         }
@@ -389,6 +409,7 @@ namespace DreamForge.Audio
             Volatile.Write(ref status, (int)voc.Status);
             Volatile.Write(ref snapState, curSong == -1 ? (int)SequenceStatus.Stopped : (int)music.Status(curSong));
             Volatile.Write(ref snapVolume, curSong == -1 ? 0 : music.Volume(curSong));
+            Volatile.Write(ref snapTempo, curSong == -1 ? 0 : music.Tempo(curSong));
             Volatile.Write(ref snapSong, curSong);
             Interlocked.Add(ref renderedFrames, frames);
             Interlocked.Add(ref renderTicks, Stopwatch.GetTimestamp() - t0);
