@@ -69,15 +69,20 @@ namespace DreamForge.Simulation
         public const int KeyEscape = 0x1b;
 
         /// <summary>
-        /// The sound and music options kept and both switched on, the intro, when it has not played in this start of the
-        /// program (<paramref name="config"/>), then the title in its palette and the title menu (<see cref="Menu"/>):
-        /// <paramref name="choice"/> gets <see cref="Load"/> when a game was loaded or <see cref="Create"/>, and the kept
-        /// options come back; <see cref="Quit"/> leaves both on, as the original does.
+        /// The sound and music options kept and both switched on, with the effects (SoundQueue.SetEnabled), the intro, when
+        /// it has not played in this start of the program (<paramref name="config"/>), then the title in its palette and
+        /// the title menu (<see cref="Menu"/>): <paramref name="choice"/> gets <see cref="Load"/> when a game was loaded or
+        /// <see cref="Create"/>, and the kept options come back; after a load the effects follow the kept option again,
+        /// for the creation they stay on; <see cref="Quit"/> leaves both on, as the original does.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_intro_and_title")]
         [OriginalBug("DF-E83", "found in the fork's reading, not in revenloft-re's list: intro_done is set only by the copy protection's question, which nothing calls (B073), so the intro played at every title, after a defeat, the ending and the creation left",
                      "the intro plays at the first title of a start of the program (Thomas, 19.12.2026)", "src/game/ui/frontend.c:333")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the sound and music options (GameOptions.Sound, Music) are only switched in the state; nothing plays or stops by them before the sound comes with its stage")]
+        [OriginalBug("DF-E117", "found in the fork's reading, not in revenloft-re's list: the title switched the sound and music options on for the intro and put them back after a load, " +
+                                "but only in the option bytes, not in the sound modules (snd_sfx_set_enabled, snd_music_set_enabled), so with sound or music off in GAME.OPT the intro and the title stayed silent",
+                     "the effects are on for the intro, the title and the creation, as the creation's own program had them, and a load from the title gives them the kept option again (Thomas, 20.12.2026)",
+                     "src/game/ui/frontend.c:329-332")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the music option (GameOptions.Music) is only switched in the state; nothing plays or stops by it before the music comes with its stage")]
         [NotOriginal(NotOriginalKind.Addition, "after create the kept sound and music options come back too: the original's creation left the program, whose next run read them from GAME.OPT again (options_load)")]
         [NotOriginal(NotOriginalKind.Addition, "the palette set at the end (gfx_set_palette) shows as a fade in when the screen is dark, since the presentation lifts its cover only with one")]
         public static IEnumerable<Request> IntroAndTitle(GameState g, TitleLayout l, ProgramConfig config, Func<GameState, Out<int>, IEnumerable<Request>> load, Out<int> choice)
@@ -85,6 +90,7 @@ namespace DreamForge.Simulation
             int savedMusic = g.Options.Music, savedSound = g.Options.Sound;   // g_saved_opt_music, g_saved_opt_sound
             g.Options.Music = 1;
             g.Options.Sound = 1;
+            SoundQueue.SetEnabled(g, true);                             // DF-E117
             if (!config.IntroDone)
             {
                 yield return Request.Call(PlayIntro(g, l));
@@ -98,6 +104,7 @@ namespace DreamForge.Simulation
                 g.Options.Music = savedMusic;
                 g.Options.Sound = savedSound;
             }
+            if (choice.Value == Load) SoundQueue.SetEnabled(g, savedSound != 0);   // DF-E117; the creation keeps the effects on
         }
 
         /// <summary>

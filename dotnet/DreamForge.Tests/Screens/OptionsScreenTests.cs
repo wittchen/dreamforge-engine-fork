@@ -275,8 +275,8 @@ namespace DreamForge.Tests.Screens
         /// <summary>
         /// opts1 screen.0 to 14: the line is (row - 15) / 30 with C's division (row 10 is line 0), the rows 25 to 29 of a
         /// line take no click, nor do the columns left of 0x78; a check box only left of column 0xa8; a slider follows
-        /// the columns dragged after the click; switching the music on plays the level's music; the right button leaves
-        /// the screen, which closes.
+        /// the columns dragged after the click; switching the music on plays the level's music; switching the sound off
+        /// switches the effects off and stops the sample (snd_sfx_set_enabled); the right button leaves the screen, which closes.
         /// </summary>
         [TestCaseSource(nameof(ScreenClicks))]
         public void ClicksPickTheLineByRowAndColumn(int col, int row, int[] drag, string want)
@@ -295,10 +295,17 @@ namespace DreamForge.Tests.Screens
                 (g.Input.Buttons, g.Input.PointerCol, g.Input.PointerRow) = s;
             });
             var music = new List<int>();
-            while (g.Events.TryTake(out var e)) if (e.Kind == GameEventKind.Music) music.Add(e.Value);
+            int stops = 0;
+            while (g.Events.TryTake(out var e))
+            {
+                if (e.Kind == GameEventKind.Music) music.Add(e.Value);
+                if (e.Kind == GameEventKind.StopSample) stops++;
+            }
             Assert.That((ended, g.Screen.FullOpen), Is.EqualTo((true, false)), "the right button left the screen");
             Assert.That(Opts(g), Is.EqualTo(want));
             Assert.That(music, Is.EqualTo(want == "2 1 0 1 0 40 1 1 7 0" ? new[] { 5 } : new int[0]), "music switched on plays the level's music");
+            bool soundOff = want == "2 1 0 1 0 40 0 0 7 0";
+            Assert.That((g.Sound.Enabled, stops), Is.EqualTo((!soundOff, soundOff ? 1 : 0)), "the effects follow the sound option");
         }
 
         // The game menu with the pointer on its options entry; the test world with the game's tables.
