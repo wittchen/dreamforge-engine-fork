@@ -62,6 +62,8 @@ namespace DreamForge.Simulation
         public const int NearSong = 2;
         /// <summary>The silent song snd_music_stop runs to quieten the driver.</summary>
         public const int SilentSong = 0;
+        /// <summary>The driver's volume of a sequence just started: its start rewinds it to 100 (revenloft-re pfa_seq.c, rewind_seq, DEF_SYNTH_VOL).</summary>
+        public const int StartedVolume = 100;
 
         /// <summary>
         /// The driver's volume of the playing song now (pf_audio_sequence_volume): the ramp's end once its time has passed (or the
@@ -115,7 +117,9 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Starts song <paramref name="k"/> of the loaded group at the music's volume and tempo, unless the music is off or the song
-        /// already plays; the song that plays is stopped first (<see cref="Stop"/>).
+        /// already plays; the song that plays is stopped first (<see cref="Stop"/>). The driver's start rewinds the sequence to
+        /// volume and tempo 100 after both were set, so the song plays at the driver's full volume (and a later
+        /// <see cref="SetVolume"/> reaches it), as in the original.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_start")]
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_volume_scaled")]
@@ -130,7 +134,7 @@ namespace DreamForge.Simulation
             m.Playing = false;
             if (!HasHandle(m, k)) return;
             m.Playing = true;
-            Ramp(g, m.Volume, 0);
+            Ramp(g, StartedVolume, 0);         // set_sequence_volume(v), set_sequence_tempo(t), start_sequence: the start sets 100 (pfa_seq.c rewind_seq)
             g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, 0, m.Volume, m.Tempo));
         }
 
