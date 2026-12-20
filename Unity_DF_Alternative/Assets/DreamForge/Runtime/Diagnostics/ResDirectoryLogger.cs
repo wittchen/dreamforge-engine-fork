@@ -84,7 +84,7 @@ namespace DreamForge.Diagnostics
             {
                 foreach (var e in entries)
                 {
-                    if (e.Problem != null || e.PayloadOffset < 0) continue;
+                    if (e.Problem != null || e.PayloadOffset < 0 || e.UnpackedSize < 0) continue;
                     checkedCount++;
                     string msg = res.CheckPayload(e);
                     if (msg != null)

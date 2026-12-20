@@ -58,7 +58,7 @@ namespace DreamForge.Audio.Music
 
         readonly SeqState[] seq = new SeqState[Sequences];
         readonly FmDriver fm;
-        readonly TimbreLibrary library;
+        TimbreLibrary library;
         byte[] data;
         bool serviceActive;
 
@@ -98,6 +98,12 @@ namespace DreamForge.Audio.Music
                 if (PrgDefault[ch - 1] >= 0) MidiOut(0xC0 | ch, PrgDefault[ch - 1], 0);
             }
         }
+
+        /// <summary>
+        /// The timbre library a group's missing timbres come from when <see cref="LoadGroup"/> runs (null: none installed),
+        /// as music.c reads g_snd_timbre_bank. Timbres already installed stay in the driver's cache: a run plays one game's music.
+        /// </summary>
+        public TimbreLibrary Library { get => library; set => library = value; }
 
         /// <summary>The FM driver model, for tests (timbre cache) and tools.</summary>
         public FmDriver Fm => fm;
