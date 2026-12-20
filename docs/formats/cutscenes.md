@@ -37,11 +37,34 @@ Each chunk draws over the previous frame. The frame buffer holds **four planes o
 | 2 | 320 × 400 screen, RLE, each row separately |
 | 3 | `u16` columns. Per column: `u16` columns to move right, `u16` runs. Per run: `u16` rows to skip, `u16` length, bytes going down |
 | 4 | loop: `u16` count, `u32` offset (never used) |
-| 5 | music: `u16` track, `u16` mode |
-| 6 | sound: `u16` |
+| 5 | music: `u16` song group in `RES5`, `u16` song (played as song + 1) |
+| 6 | sound: `u16`, counted from INIT entry 9; 3, 0xF and 0x88 are skipped |
 | 7 | caption: `u16` text or 0, `u16` |
 | 8 | 320 × 256 picture as four planes of 0x5000 bytes, starting at byte 0xFF0 of each plane (80 bytes a row) |
-| 9 | speech: `u16` |
+| 9 | speech: `u16`, the `RES10` entry itself |
+
+### Sound in S's films
+
+What the 13 films of S carry, counted with the fork's readers (December 2026) after revenloft-re `src/engine/cine/player.c`. The films (`CINE00.ANM` to `CINE12.ANM`) are only in the CD folder; all 13 read to the end with no byte left over and no loop chunk (type 4).
+
+| Film | Frames | Music (group/song) | Sounds (+ skipped) | Speech | Captions |
+|---|---|---|---|---|---|
+| 00 | 405 | 1 (23/1) | 1 (+1) | 11 | 12 |
+| 01 | 453 | 1 (18/1) | 2 | 8 | 8 |
+| 02, 03, 04, 05 (same size) | 128 each | 1 each (19/1) | 0 | 2 each | 2 each |
+| 06 | 181 | 1 (19/1) | 2 | 3 | 4 |
+| 07 | 551 | 1 (20/1) | 0 | 9 | 16 |
+| 08 | 182 | 0 | 1 | 4 | 5 |
+| 09 | 112 | 0 | 1 | 1 | 2 |
+| 10 | 826 | 2 (21/1, 22/1) | 1 (+4) | 6 | 12 |
+| 11 | 836 | 2 (21/1, 22/1) | 1 (+4) | 6 | 12 |
+| 12 | 91 | 0 | 0 | 0 | 0 |
+
+- In all: 12 music, 9 played and 9 skipped sound (numbers 3, 0xF, 0x88) and 56 speech events.
+- **Sounds:** number + INIT entry 9 gives 7 different `RES6` entries (49, 56, 63, 65, 67, 68, 172), all present.
+- **Speech:** 46 different `RES10` entries (0–17, 20–47), all present.
+- **Music:** groups 18 to 23, always song 1 (data word + 1); in the ending with no survivors the game turns group 0x15 into 0x30 (48) (revenloft-re `player.c`).
+- So a film needs effects, speech and music changes with fades, frame by frame. The engine plays none of them yet (see "What starts a film").
 
 ### What starts a film (S)
 

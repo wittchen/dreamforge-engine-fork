@@ -20,6 +20,7 @@ Most entries start with a 5-byte header, followed by `header_length` bytes of ty
 | 3 | XMIDI music. Header length 0, then `u32 length` and the file, see [sound.md](sound.md) |
 | 4 | Digital audio, stored like type 3 |
 | 5 | M, P: textures. Header is `u8 compression`, `u32 unpacked_size` |
+| 5 | **S**: a sound block, which the game reads with a loader of its own (`res_load_sound_block`, header 0x1C bytes; revenloft-re `src/res/resfile.c`). Whether S has entries of this type is not checked; `RES5`, `RES6` and `RES10` hold none |
 | 6 | M, P: column shapes. Header is `u8 compression`, `u16 unpacked_size`, two zero bytes |
 | 6 | **S**: textures. Header length 0, then `u16 unpacked_size` and LZSS data |
 | 7 | **S**: column shapes, stored like its type 6 |
