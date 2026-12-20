@@ -432,3 +432,9 @@ gog.game
 !/tools/picture_probe/*/*.csproj
 /tools/picture_probe/*/bin/
 /tools/picture_probe/*/obj/
+
+# --- Reference hashes of the OPL core from ymfm itself (tools/ymfm_ref/): the ymfm copy and binaries stay local ---
+!/tools/ymfm_ref/dump/*.csproj
+/tools/ymfm_ref/build/
+/tools/ymfm_ref/dump/bin/
+/tools/ymfm_ref/dump/obj/

@@ -12,6 +12,14 @@ revenloft-re -- https://github.com/eDOSmancer/revenloft-re
     Copyright (c) 2026 eDOSmancer. MIT License, full text in
     LICENSES/revenloft-re.txt.
 
+ymfm -- https://github.com/aaronsgiles/ymfm
+    Yamaha FM sound chip emulators by Aaron Giles. The OPL2 and OPL3 parts
+    (commit 30a28718b39e9de98632a1b985ebdff4a1fd8196, as revenloft-re keeps
+    it unchanged in src/thirdparty/ymfm) are translated to C# in
+    Unity_DF_Alternative/Assets/DreamForge/Audio/Opl; each file there says so
+    and carries ymfm's notice. Copyright (c) 2021, Aaron Giles.
+    BSD 3-Clause License, full text in LICENSES/ymfm.txt.
+
 le2elf.py
     Converts an LE executable (DOS/4GW) to a 32-bit ELF file. It was used
     during the analysis and is NOT included here. Nothing in this

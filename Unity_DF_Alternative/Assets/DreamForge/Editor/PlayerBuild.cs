@@ -6,6 +6,7 @@
 // Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/..., ignored by git).
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
 // builds without one.
+// Every build carries NOTICE and LICENSES (BuildLicences): next to the executable, in a macOS app in Contents/Resources.
 // Builds with the Steam module are for your own use only for now (NOTICE).
 using System;
 using System.Diagnostics;
@@ -61,6 +62,13 @@ namespace DreamForge.Build
             });
             var summary = report.summary;
             bool built = summary.result == BuildResult.Succeeded;
+            if (built)
+            {
+                string licences = Licences(output, target, out bool licencesOk);
+                if (licencesOk) Debug.Log(licences);
+                else Debug.LogError(licences);
+                built = licencesOk;
+            }
             if (built && target == BuildTarget.StandaloneOSX)
             {
                 string icon = MacAppIcon(output, out bool iconOk);
@@ -68,6 +76,36 @@ namespace DreamForge.Build
                 else Debug.LogWarning(icon);
             }
             Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, {output}");
+        }
+
+        /// <summary>
+        /// Puts NOTICE and LICENSES from the repository root into the build at <paramref name="output"/>
+        /// (<see cref="BuildLicences"/>); a macOS app that Unity had signed is signed anew ad hoc, as adding files breaks the
+        /// seal. Returns the line for the build log; <paramref name="ok"/> is false when a step failed, and the build
+        /// then counts as failed: it must not go out without the notices.
+        /// </summary>
+        internal static string Licences(string output, BuildTarget target, out bool ok)
+        {
+            ok = false;
+            try
+            {
+                string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+                string destination = BuildLicences.Destination(output);
+                var copied = BuildLicences.Copy(root, destination);
+                string seal = "";
+                if (target == BuildTarget.StandaloneOSX && Directory.Exists(Path.Combine(output, "Contents", "_CodeSignature")))
+                {
+                    string said = Tool("/usr/bin/codesign", out int exit, "--force", "--sign", "-", output);
+                    if (exit != 0) return $"[Build] licence notices copied, but signing the app anew failed (exit {exit}): {said.Trim()}";
+                    seal = ", signed anew ad hoc";
+                }
+                ok = true;
+                return $"[Build] licence notices: {string.Join(", ", copied)} in {destination}{seal}";
+            }
+            catch (Exception e)
+            {
+                return $"[Build] licence notices not copied: {e.GetType().Name}: {e.Message}";
+            }
         }
 
         /// <summary>

@@ -1,0 +1,11 @@
+opl2-fm-note a0b4d13abc47a951
+opl2-additive-waveforms 48fa275ab7e68ba9
+opl2-lfo-ksl-ksr 4f2d47641f7cc611
+opl2-rhythm 1a381d73c6ceadb9
+opl2-loud 90ac5380de215a9d
+opl2-edges ad1ace7aa5d7bc71
+opl3-2op-pan-waveforms df42165f69ec94fd
+opl3-4op 1113e19c272affd9
+opl3-rhythm 2b4b5753de5647f9
+opl3-before-new faf19157cb6095c9
+opl3-loud 8ff8802424611459

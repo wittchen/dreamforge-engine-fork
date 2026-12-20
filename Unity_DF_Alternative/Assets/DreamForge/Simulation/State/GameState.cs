@@ -189,6 +189,8 @@ namespace DreamForge.Simulation
         public readonly Dictionary<int, LevelState> Levels = new Dictionary<int, LevelState>();
         public LevelState Here;
         public readonly GameEvents Events = new GameEvents();
+        /// <summary>The sound effects' switch and request queue (SoundQueue; revenloft-re sfx_data.c).</summary>
+        public readonly SoundState Sound = new SoundState();
         public readonly SceneFrame Scene = new SceneFrame();
         /// <summary>The conversation's state: script, answers, timers, bases, speaker (g_dialogue_*).</summary>
         public readonly DialogueState Dialogue = new DialogueState();

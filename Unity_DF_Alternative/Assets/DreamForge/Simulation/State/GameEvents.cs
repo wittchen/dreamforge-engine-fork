@@ -46,8 +46,41 @@ namespace DreamForge.Simulation
         /// </summary>
         Exit,
         /// <summary>The PC speaker's short beep (sys_beep: a tone of about 1140 Hz for six clock ticks), as when the automap's text file cannot be written.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the presentation does not sound the beep yet; it only logs the event")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the sound output does not sound the beep yet (SilentSoundOutput); it is logged")]
         Beep,
+
+        // ==== Stage "sound", area "building block": the sound commands (begin) ====
+        // What the presentation's sound output does (ISoundOutput); the values are in GameEvent.Sound (SoundCommand). A new
+        // sound command goes into GameEvent.IsSoundCommand and SimulationHost.Sound too.
+
+        /// <summary>
+        /// Play a sample on the one channel, cutting the one that plays (snd_sfx_play): <see cref="SoundCommand.Sample"/>
+        /// of RES file <see cref="SoundCommand.File"/> at <see cref="SoundCommand.Volume"/> (0 to 255). Posted by
+        /// SoundQueue.Play when the effects are on.
+        /// </summary>
+        PlaySample,
+        /// <summary>Stop the sample that plays, if one does (snd_sfx_stop).</summary>
+        StopSample,
+        /// <summary>
+        /// Play song <see cref="SoundCommand.Song"/> of group <see cref="SoundCommand.Group"/> at
+        /// <see cref="SoundCommand.Volume"/> (0 to 100) and <see cref="SoundCommand.Tempo"/> (or its own tempo, SoundCommand.KeepTempo), in place of the song that
+        /// plays: faded in from silence over <see cref="SoundCommand.Fade"/> ms (0: at once), and from where it was halted
+        /// when <see cref="SoundCommand.Resume"/> (snd_music_start, start_fade_in, switch, play, play_fade).
+        /// </summary>
+        PlayMusic,
+        /// <summary>Fade the song that plays out to silence over <see cref="SoundCommand.Fade"/> ms; it plays on silently (snd_music_fade_out).</summary>
+        FadeOutMusic,
+        /// <summary>Stop the song that plays at once (snd_music_stop); its place is kept for a later <see cref="PlayMusic"/> with <see cref="SoundCommand.Resume"/>.</summary>
+        StopMusic,
+        /// <summary>
+        /// Set the song's volume to <see cref="SoundCommand.Volume"/> (0 to 100) at once: the driver call of
+        /// snd_music_set_volume, posted only where the original makes it (music.c:815, the simulation keeps that rule).
+        /// </summary>
+        SetMusicVolume,
+        /// <summary>Set the song's tempo to <see cref="SoundCommand.Tempo"/> percent at once (snd_music_set_tempo).</summary>
+        SetMusicTempo,
+
+        // ==== Stage "sound", area "building block": the sound commands (end) ====
     }
 
     public readonly struct GameEvent
@@ -55,15 +88,49 @@ namespace DreamForge.Simulation
         public GameEventKind Kind { get; }
         public int Value { get; }
         public int Member { get; }
+        /// <summary>The values of a sound command (<see cref="IsSoundCommand"/>); all 0 for the other kinds.</summary>
+        public SoundCommand Sound { get; }
 
         public GameEvent(GameEventKind kind, int value = 0, int member = -1)
         {
             Kind = kind;
             Value = value;
             Member = member;
+            Sound = default;
         }
 
-        public override string ToString() => $"{Kind}({Value})";
+        /// <summary>A sound command of <paramref name="kind"/> with its values <paramref name="sound"/>.</summary>
+        public GameEvent(GameEventKind kind, SoundCommand sound)
+        {
+            Kind = kind;
+            Value = 0;
+            Member = -1;
+            Sound = sound;
+        }
+
+        /// <summary>Whether the event is one of the sound output's commands (the sound commands and <see cref="GameEventKind.Beep"/>).</summary>
+        public bool IsSoundCommand
+        {
+            get
+            {
+                switch (Kind)
+                {
+                    case GameEventKind.PlaySample:
+                    case GameEventKind.StopSample:
+                    case GameEventKind.PlayMusic:
+                    case GameEventKind.FadeOutMusic:
+                    case GameEventKind.StopMusic:
+                    case GameEventKind.SetMusicVolume:
+                    case GameEventKind.SetMusicTempo:
+                    case GameEventKind.Beep:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        }
+
+        public override string ToString() => IsSoundCommand ? $"{Kind}({Sound.Describe(Kind)})" : $"{Kind}({Value})";
     }
 
     /// <summary>The events of the frames since the presentation last took them, oldest first.</summary>
@@ -74,6 +141,9 @@ namespace DreamForge.Simulation
         public int Count => queue.Count;
 
         public void Post(GameEventKind kind, int value = 0, int member = -1) => queue.Enqueue(new GameEvent(kind, value, member));
+
+        /// <summary>Posts the sound command <paramref name="kind"/> with its values <paramref name="sound"/> (SoundCommand's <c>For…</c> methods).</summary>
+        public void Post(GameEventKind kind, SoundCommand sound) => queue.Enqueue(new GameEvent(kind, sound));
 
         public bool TryTake(out GameEvent e)
         {

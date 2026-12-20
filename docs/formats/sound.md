@@ -27,7 +27,7 @@ The game's effects and speech are Creative Voice Files as Creative's tools wrote
 | 8 | extended: `u16` time constant (its high byte is used), `u8` packing, `u8` mode (1 = stereo) for the next block 1 |
 | 9 | voice data of version 1.20: `u32` rate, `u8` bits, `u8` channels, `u16` format, 4 reserved bytes, then the samples. The game's drivers skip it |
 
-What **S** has: 266 effects in `RES6`, 265 of version 1.10 with blocks 1 and 0 only (8-bit unsigned mono at 11,111 Hz, 10,989 Hz in six files, 11,025 Hz in one), and effect 64, which holds a block 9 only and so stays silent in the original. 219 speech entries in `RES10` (only in the CD folder), each one block 1 at 11,111 Hz and a terminator.
+What **S** has: 266 effects in `RES6`, 265 of version 1.10 with blocks 1 and 0 only (8-bit unsigned mono at 11,111 Hz, 10,989 Hz in six files), and effect 64, which holds a block 9 only (11,025 Hz) and so stays silent in the original. 219 speech entries in `RES10` (only in the CD folder), each one block 1 at 11,111 Hz and a terminator.
 
 ## XMIDI (type 3)
 

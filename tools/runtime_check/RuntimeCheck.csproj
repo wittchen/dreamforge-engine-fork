@@ -7,7 +7,7 @@
                    only a checkout where the editor has compiled once has one)
      UnityEditor   the editor install (default: the Unity Hub folder of the version in ProjectVersion.txt)
 
-     Build dotnet/ first: the Unity-free assemblies come from dotnet/DreamForge.Games/bin of $(Wt). -->
+     Build dotnet/ first: the Unity-free assemblies come from dotnet/DreamForge.Games/bin and dotnet/DreamForge.Audio/bin of $(Wt). -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
@@ -34,5 +34,7 @@
     <Reference Include="$(UnityLibrary)/ScriptAssemblies/com.rlabrecque.steamworks.net.dll" />
     <Reference Include="$(UnityLibrary)/PackageCache/com.unity.nuget.newtonsoft-json@*/Runtime/Newtonsoft.Json.dll" />
     <Reference Include="$(Root)dotnet/DreamForge.Games/bin/Debug/netstandard2.1/DreamForge.*.dll" />
+    <!-- The playback engine: no lower layer references it, so its DLL is not in DreamForge.Games/bin. -->
+    <Reference Include="$(Root)dotnet/DreamForge.Audio/bin/Debug/netstandard2.1/DreamForge.Audio.dll" />
   </ItemGroup>
 </Project>

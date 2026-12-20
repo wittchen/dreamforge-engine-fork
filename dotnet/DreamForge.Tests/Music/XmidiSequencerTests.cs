@@ -10,7 +10,7 @@ namespace DreamForge.Tests.Music
 {
     public class XmidiSequencerTests
     {
-        static readonly byte[] S1 =
+        internal static readonly byte[] S1 =
         {
             0xc1, 0x05,                         //  0 program 5 on channel 2 (index 1)
             0xb1, 0x07, 0x64,                   //  2 volume 100
