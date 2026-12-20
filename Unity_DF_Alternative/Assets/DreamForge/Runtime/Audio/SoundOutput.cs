@@ -2,22 +2,20 @@
 // The sound in Unity: the audio engine's frames through an AudioSource's filter (docs/architecture.md, "Presentation").
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 
 namespace DreamForge.Audio
 {
     /// <summary>
-    /// Plays the simulation's sound commands in Unity. The main thread runs the audio engine (<see cref="SoundPlayback"/>)
-    /// and renders ahead into a ring (<see cref="PcmRing"/>) up to the latency of <c>-audio-latency</c> once a frame;
-    /// Unity's audio thread takes the frames in OnAudioFilterRead of an AudioSource that loops a silent clip. So the
-    /// engine's 120 Hz clock follows the frames rendered, as in revenloft-re, and the commands reach it on the thread the
-    /// simulation runs on. With <c>-mute</c> there is no AudioSource: nothing renders, the commands are logged.
-    /// The log says once a second when the audio thread found the ring empty, and at the end what was played.
+    /// Plays the simulation's sound commands in Unity. The main thread hands each command to <see cref="SoundPlayback"/>,
+    /// which reads the sample and queues it; Unity's audio thread renders the audio engine's frames in OnAudioFilterRead of
+    /// an AudioSource that loops a silent clip, taking the queued commands before each block, as revenloft-re's SDL program
+    /// renders in SDL's audio callback. So the engine's 120 Hz clock follows the frames played, and a halt of the main
+    /// thread (a level's load) leaves no gap. With <c>-mute</c> there is no AudioSource: nothing renders, the commands are
+    /// logged. The log says at the start the rate and Unity's DSP buffer, and at the end what was played and what it cost.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "Unity's side of the sound output; revenloft-re's SDL program pulls the frames on SDL's audio thread (audio.c)")]
     public sealed class SoundOutput : MonoBehaviour, ISoundOutput
@@ -25,16 +23,13 @@ namespace DreamForge.Audio
         /// <summary>The sound options of this start of the program, read once.</summary>
         static AudioOptions options;
 
-        SoundPlayback playback;
-        volatile PcmRing ring;           // read by the audio thread; replaced when the output device changes
+        volatile SoundPlayback playback; // rendered by the audio thread; replaced when the output device changes
+        volatile bool rendering;         // an AudioSource feeds the audio thread
         AudioSource source;
-        int rate, target;
+        int rate;
         string game, dataOverride;
         readonly Dictionary<int, ResFile> files = new Dictionary<int, ResFile>();
         readonly HashSet<int> missingFiles = new HashSet<int>();
-        long missedLogged, renderedFrames;
-        float nextMissCheck;
-        readonly Stopwatch renderTime = new Stopwatch();
 
         /// <summary>
         /// The sound output of the game <paramref name="gameKey"/> on <paramref name="host"/> (the object of the game's
@@ -72,9 +67,7 @@ namespace DreamForge.Audio
                 if (device) Debug.Log("[SOUND] muted: nothing plays, every command is logged");
                 return;
             }
-            target = (int)((long)options.LatencyMs * rate / 1000);
-            ring = new PcmRing(Math.Max(rate, 2 * target));
-            Fill();                                            // the first frames before the audio thread asks
+            rendering = true;
             source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
             source.spatialBlend = 0;
@@ -83,7 +76,7 @@ namespace DreamForge.Audio
             source.Play();
             AudioSettings.OnAudioConfigurationChanged += DeviceChanged;
             AudioSettings.GetDSPBufferSize(out int dsp, out int buffers);
-            Debug.Log($"[SOUND] plays at {rate} Hz, rendered {options.LatencyMs} ms ahead ({target} frames), Unity's DSP buffer {dsp} frames x {buffers}");
+            Debug.Log($"[SOUND] plays at {rate} Hz on Unity's audio thread, DSP buffer {dsp} frames x {buffers}");
         }
 
         /// <summary>
@@ -96,13 +89,9 @@ namespace DreamForge.Audio
             int now = AudioSettings.outputSampleRate;
             if (now >= AudioContext.MinRate && now <= AudioContext.MaxRate && now != rate)
             {
+                Played();
                 rate = now;
-                target = (int)((long)options.LatencyMs * rate / 1000);
                 playback = new SoundPlayback(rate, options, ReadEntry, line => Debug.Log(line));
-                ring = new PcmRing(Math.Max(rate, 2 * target));
-                missedLogged = 0;
-                renderedFrames = 0;
-                Fill();
             }
             source.Play();
             Debug.Log($"[SOUND] the output device changed: plays at {rate} Hz");
@@ -165,33 +154,25 @@ namespace DreamForge.Audio
         /// <summary>The song's tempo: logged until the music plays.</summary>
         public void SetMusicTempo(int tempo) => playback.Music($"tempo {tempo}");
 
-        void Fill()
+        void OnAudioFilterRead(float[] data, int channels)
         {
-            renderTime.Start();
-            renderedFrames += playback.Fill(ring, target);
-            renderTime.Stop();
+            if (rendering) playback?.Render(data, channels);
         }
 
-        void Update()
+        /// <summary>The log line of what the audio thread played and what rendering cost.</summary>
+        void Played()
         {
-            if (ring == null) return;
-            Fill();
-            if (Time.unscaledTime < nextMissCheck) return;
-            nextMissCheck = Time.unscaledTime + 1;
-            long missed = ring.Missed;
-            if (missed == missedLogged) return;
-            Debug.LogWarning(FormattableString.Invariant($"[SOUND] the audio thread found no frames for {(missed - missedLogged) * 1000.0 / rate:0} ms: the main thread came late (-audio-latency raises the margin)"));
-            missedLogged = missed;
+            var p = playback;
+            if (!rendering || p == null) return;
+            Debug.Log(FormattableString.Invariant($"[SOUND] played {p.RenderedFrames * 1.0 / rate:0.0} s at {rate} Hz, {p.Applied} commands; rendering took {p.RenderTime.TotalMilliseconds:0} ms"));
         }
-
-        void OnAudioFilterRead(float[] data, int channels) => ring?.Read(data, channels);
 
         void OnDestroy()
         {
             AudioSettings.OnAudioConfigurationChanged -= DeviceChanged;
-            if (ring == null) return;
             if (source != null) source.Stop();
-            Debug.Log(FormattableString.Invariant($"[SOUND] played {ring.Played * 1.0 / rate:0.0} s, missed {ring.Missed * 1000.0 / rate:0} ms; rendering {renderedFrames * 1.0 / rate:0.0} s took {renderTime.Elapsed.TotalMilliseconds:0} ms"));
+            Played();
+            rendering = false;
         }
     }
 }

@@ -23,8 +23,7 @@
     <Compile Include="$(EngineSrc)Runtime/World/SceneInBetween.cs" Link="World/SceneInBetween.cs" />
     <!-- A screen's own palette, dimmed, and the palette's fades: ScreenOverlay draws with them. -->
     <Compile Include="$(EngineSrc)Runtime/World/ScreenPalettes.cs" Link="World/ScreenPalettes.cs" />
-    <!-- The sound output's Unity-free half: the ring to Unity's audio thread, the command-line options, the playback of the commands. -->
-    <Compile Include="$(EngineSrc)Runtime/Audio/PcmRing.cs" Link="Audio/PcmRing.cs" />
+    <!-- The sound output's Unity-free half: the command-line options and the playback of the commands across the two threads. -->
     <Compile Include="$(EngineSrc)Runtime/Audio/AudioOptions.cs" Link="Audio/AudioOptions.cs" />
     <Compile Include="$(EngineSrc)Runtime/Audio/SoundPlayback.cs" Link="Audio/SoundPlayback.cs" />
   </ItemGroup>
