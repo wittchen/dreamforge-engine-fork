@@ -11,7 +11,7 @@
 | [text.md](text.md) | `T` |
 | [saves.md](saves.md) | `SAVE.DAT`, character records |
 | [cutscenes.md](cutscenes.md) | `.DFA`, `.ANM`, `.ACT` |
-| [sound.md](sound.md) | sound entries of `RES5`, `RES6`, `RES10`: Creative Voice File |
+| [sound.md](sound.md) | sound entries of `RES5`, `RES6`, `RES10`: Creative Voice File, XMIDI; the timbre library `SAMPLE.AD` |
 
 ## Conventions
 
