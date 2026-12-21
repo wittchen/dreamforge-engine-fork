@@ -2,14 +2,18 @@
 # Checks whether a macOS player build opens network connections: starts it muted, windowed and throttled,
 # looks at its sockets once a second, records nettop's count, then quits it the regular way.
 # Usage: tools/net_probe.sh <DreamForge.app> <seconds> <log folder> [app args...]
-#   e.g. tools/net_probe.sh Unity_DF_Alternative/Builds/macOS/DreamForge.app 60 .arbeit/netprobe -game strahd
-# The app finds data-path.txt as usual (DREAMFORGE_DATA_PATH or its persistentDataPath folder, docs/data-setup.md).
+#   e.g. tools/net_probe.sh Unity_DF_Alternative/Builds/macOS/DreamForge.app 60 .arbeit/netprobe
+# The app gets the game data through DREAMFORGE_DATA_PATH, set to the data-path.txt at the root of this checkout
+# (docs/data-setup.md); without that file the probe stops (exit 5), since an app without game data only shows the game
+# list and the probe would prove nothing about a game. Without app args it starts Strahd's Possession (-game strahd),
+# which plays its intro film.
 # Writes into the log folder: player.log (the app's own log, -logFile), lsof.txt (every poll that saw a socket),
 # polls.txt (one line per second, child processes), nettop.txt and summary.txt.
 # Exit code: 0 no socket seen, 1 a socket seen, 2 bad arguments, 3 the positive probe failed (lsof sees nothing),
-# 4 the app was still running 30 s after the quit request. Read nettop.txt too: lsof only sees sockets open at a poll.
-# The run is muted (-mute) and throttled (taskpolicy -b nice -n 15); DREAMFORGE_STEAM and DREAMFORGE_STEAM_APPID
-# are removed from its environment.
+# 4 the app was still running 30 s after the quit request, 5 no data-path.txt at the root of this checkout.
+# Read nettop.txt too: lsof only sees sockets open at a poll.
+# The run is muted (-mute) and throttled (taskpolicy -b nice -n 15), with Steam off (DREAMFORGE_STEAM=0; a player build
+# has the Steam module on by default, which talks to the local Steam client) and DREAMFORGE_STEAM_APPID removed.
 set -euo pipefail
 
 # --- arguments: app bundle or executable, seconds, log folder ---
@@ -26,6 +30,13 @@ else
   exe=$app
 fi
 [ -x "$exe" ] || { echo "not an executable: $exe" >&2; exit 2; }
+# --- game data: the data-path.txt of this checkout, checked for, never read ---
+data_path="$(cd "$(dirname "$0")/.." && pwd)/data-path.txt"
+if [ ! -e "$data_path" ]; then
+  echo "no data-path.txt at the root of this checkout ($data_path): an app without game data only shows the game list" >&2
+  exit 5
+fi
+[ $# -gt 0 ] || set -- -game strahd
 mkdir -p "$logdir"
 logdir=$(cd "$logdir" && pwd)
 polls="$logdir/polls.txt" sockets="$logdir/lsof.txt"
@@ -51,9 +62,9 @@ if [ -z "$probe_seen" ]; then
 fi
 echo "positive probe: lsof saw the test listener's socket" >>"$polls"
 
-# --- start the app muted, windowed, throttled, without Steam ---
+# --- start the app muted, windowed, throttled, with the game data, without Steam ---
 # env, taskpolicy and nice each replace themselves with the next program, so $! is the app's own process id.
-env -u DREAMFORGE_STEAM -u DREAMFORGE_STEAM_APPID taskpolicy -b nice -n 15 "$exe" "$@" -mute \
+env -u DREAMFORGE_STEAM_APPID DREAMFORGE_STEAM=0 DREAMFORGE_DATA_PATH="$data_path" taskpolicy -b nice -n 15 "$exe" "$@" -mute \
   -screen-fullscreen 0 -screen-width 1280 -screen-height 800 -logFile "$logdir/player.log" \
   </dev/null >/dev/null 2>&1 &
 pid=$!
