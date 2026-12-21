@@ -7,16 +7,17 @@ Python 3, standard library only. Run them with `python3 -I`. They read your own 
 | Tool | Purpose |
 |---|---|
 | `iso_extract.py IMAGE OUT [--list]` | Extract an ISO 9660 image, such as the GOG disc images |
+| `res_list.py RESFILE [--no-header]` | The directory of a RES file as a table: index, offset, size, kind, `EH` type, header length, compression, unpacked size. Prints no entry contents. Its rows are those of the engine's `ResDirectoryLogger`, so the two can be diffed. Any of the games |
 | `res_sprites.py RES OUT --colors COLORS [--palette N]` | 2D pictures to indexed PNG |
 | `res_fonts.py RES [--out DIR --colors COLORS] [--hash]` | Fonts (type 2): glyph sheets and width tables; `--hash` for cross-checking the engine |
 | `res_textures.py RES4 OUT --colors COLORS [--palette N]` | Walls and floor/ceiling tiles to PNG |
 | `res_shapes.py RES OUT --colors COLORS [--palette N] [--canvas-h 128] [--crop]` | Column shapes to RGBA PNG (`--canvas-h 128` for *Strahd*) |
-| `res3_groups.py SHAPES OUT --gamedir DIR [--names CSV]` | Sort exported shapes by type, frame and view |
+| `res3_groups.py SHAPES OUT --gamedir [GAME=]DIR [--names CSV]` | Sort exported shapes by type, frame and view. With `GAME` it checks that `NPCS.DAT` has that game's record size; without it the layout is told from `NPCS.DAT` |
 | `overview_sheet.py KIND_DIR OUTPREFIX` | Labelled contact sheets of the groups |
 | `dfa_dump.py info\|check\|frames\|raw ...` | `.DFA` cutscenes (*Menzoberranzan*, *Stone Prophet*) |
 | `anm_dump.py check\|frames ...` | `.ANM` cutscenes (*Strahd*) |
-| `level_dump.py GAMEDIR check\|level N\|savelev FILE` | *Menzoberranzan* levels and saved levels |
-| `save_dump.py SAVE.DAT [--all]` | *Menzoberranzan* party and built-in characters (fields only) |
+| `level_dump.py [GAME=]GAMEDIR check\|level N\|map N\|textures\|savelev FILE` | Levels and saved levels of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`) |
+| `save_dump.py [GAME=]SAVE.DAT [--all]` | Party and built-in characters (fields only) of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`; not yet run on a save of that game) |
 | `level_cross.py GAME=DIR ...` | Check `LEVELS.DAT` of any of the games |
 | `script_cross.py check\|table GAME=RES9 ...` | Check the dialogue scripts' structure (no text) |
 | `hd_upscale.py HD_FOLDER --models DIR [--force]` | Upscale the engine's HD export 4× with transparency kept (fonts skipped). **Not stdlib-only:** needs PyTorch with GPU support (written and run with CUDA on NVIDIA; on AMD the ROCm build is the documented route, not measured yet), spandrel, numpy, Pillow, and model files you download. See [../docs/hd-textures.md](../docs/hd-textures.md#upscaling-the-exports) |

@@ -1,6 +1,6 @@
 # Levels (`LEVELS.DAT`)
 
-`u32 count`, then `count` × `u32` offsets. Levels: S 32, M 56 (21 of them identical placeholders), P 43.
+`u32 count`, then `count` × `u32` offsets. Levels: S 32, M 56 (21 of them identical placeholders, 12 × 12), P 43 (13 of them identical placeholders, 1 × 1; counted with `tools/level_dump.py prophet=DIR check`, 21.12.2026).
 
 ## Parts of a level, in order
 
@@ -186,7 +186,7 @@ Kinds: 0 decal, 1 door, 2 switch, 3 floor marker, 4 lock, 6 spinner, 8 teleporte
 | 10 | examine | – |
 | 11 | used up | examine |
 
-Target level 99 in M is the world map.
+Target level 99 in M is the world map. In P all 275 exits (kind 9) land inside their target level on an open cell, with the target in the same bytes as M's (`tools/level_dump.py prophet=DIR check`, 21.12.2026).
 
 ## Spawns
 

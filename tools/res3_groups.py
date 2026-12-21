@@ -4,16 +4,20 @@
 
 Index formula:
     shape = kind_base[kind] + type_base + frame * views + view
-  kind_base: INIT u16 at 0x0E (NPC=25), 0x10 (object=1946), 0x12 (item=2726), 0x14 (decoration=2976)
+Menzoberranzan and Stone Prophet have the same layout (docs/formats/types.md); Strahd's is in load_defs_strahd.
+  kind_base: INIT u16 at 0x0E (NPC: M 25, P 3), 0x10 (object: M 1946, P 1565), 0x12 (item: M 2726, P 2110),
+             0x14 (decoration: M 2976, P 2383)
   NPC   : NPCS.DAT  (u32 n, n x 0x58)  base +0x14, views byte +0x1a, walk frames byte +0x1b
   object: INIT @0x5C (u16 n, n x 10)   base +0,    views byte +4
   item  : OBJECTS.DAT (u32 n, n x 0x41) base +0x28, views byte +0x2a
-  Shapes 0..24 (before the NPC base) are shared effects; decoration types are not in INIT and are
+  Shapes before the NPC base are shared effects; decoration types are not in INIT and are
   listed one per shape. A group spans from its base to the next known base in the same kind.
 
-usage: res3_groups.py SHAPES_DIR OUTDIR --gamedir DIR [--names CSV]
+usage: res3_groups.py SHAPES_DIR OUTDIR --gamedir [GAME=]DIR [--names CSV]
+  --gamedir: GAME as in level_cross.py (strahd, menzo or prophet); it checks that NPCS.DAT has that game's
+           record size. Without it the layout is told from NPCS.DAT: 0x45-byte records are Strahd's
   --names: your own names for object types (the data has none); keep the file out of the repository
-  SHAPES_DIR = output of res_shapes.py RES3 (full-canvas PNGs named NNNN_WxH.png)
+  SHAPES_DIR = output of res_shapes.py RES3 (full-canvas PNGs named NNNN_WxH.png; --canvas-h 128 for Strahd)
 Writes OUTDIR/<kind>/<base>_<name>/fFF_vV_NNNN.png (copies), OUTDIR/manifest.csv and a
 contact sheet OUTDIR/<kind>/<base>_<name>.png per group (rows = frames, columns = views).
 """
@@ -70,10 +74,19 @@ def load_defs_strahd(gd, init, npcs):
             add('item', kb['item'] + struct.unpack_from('<H', r, 0x28)[0], name, r[0x2a])
     return kb, groups
 
-def load_defs(gd):
+NPC_RECORD = {'strahd': 0x45, 'menzo': 0x58, 'prophet': 0x58}
+
+def game_dir(arg):
+    """'prophet=DIR' etc. as in level_cross.py; a bare DIR leaves the game to load_defs."""
+    name, eq, rest = arg.partition('=')
+    return (name, rest) if eq and name in NPC_RECORD else (None, arg)
+
+def load_defs(gd, game=None):
     init = open(os.path.join(gd, 'INIT'), 'rb').read()
     npcs = open(os.path.join(gd, 'NPCS.DAT'), 'rb').read()
     n = struct.unpack_from('<I', npcs, 0)[0]
+    if game is not None and (len(npcs) - 4) != n * NPC_RECORD[game]:
+        sys.exit(f'{game}: NPCS.DAT is not {n} records of 0x{NPC_RECORD[game]:x} bytes; wrong game or folder')
     if n and (len(npcs) - 4) == n * 0x45:
         return load_defs_strahd(gd, init, npcs)
     kb = dict(npc=struct.unpack_from('<h', init, 0x0E)[0], object=struct.unpack_from('<h', init, 0x10)[0],
@@ -107,10 +120,11 @@ def load_defs(gd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('shapes'); ap.add_argument('out')
-    ap.add_argument('--gamedir', required=True, help='directory with INIT, NPCS.DAT and OBJECTS.DAT')
+    ap.add_argument('--gamedir', required=True, help='[GAME=]DIR: directory with INIT, NPCS.DAT and OBJECTS.DAT')
     ap.add_argument('--names', help='CSV kind,base,name of hand-assigned names (base = absolute RES3 index)')
     a = ap.parse_args()
-    kb, groups = load_defs(a.gamedir)
+    game, gamedir = game_dir(a.gamedir)
+    kb, groups = load_defs(gamedir, game)
     if a.names:
         with open(a.names, newline='') as f:
             for r in csv.DictReader(f):

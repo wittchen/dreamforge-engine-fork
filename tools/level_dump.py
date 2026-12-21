@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Parse Menzoberranzan LEVELS.DAT / saved LEVnnn.DAT and check every cross-reference.
+"""Parse LEVELS.DAT / saved LEVnnn.DAT of Menzoberranzan or Stone Prophet and check every cross-reference.
 
-usage: level_dump.py GAMEDIR check            validate all 56 levels (summary)
-       level_dump.py GAMEDIR level N          print one level's spawns, records and trigger lists
-       level_dump.py GAMEDIR map N            print one level's header, ASCII map, wall types and records
-                                             (same text as the Unity LevelMapLogger, for diffing)
-       level_dump.py GAMEDIR textures         resolve every real level's wall faces and tiles through INIT
-                                             (same text as the Unity TextureResolutionLogger, for diffing)
-       level_dump.py GAMEDIR savelev FILE     parse a saved LEVnnn.DAT
+usage: level_dump.py [GAME=]GAMEDIR check            validate all levels (summary)
+       level_dump.py [GAME=]GAMEDIR level N          print one level's spawns, records and trigger lists
+       level_dump.py [GAME=]GAMEDIR map N            print one level's header, ASCII map, wall types and records
+                                                    (same text as the Unity LevelMapLogger, for diffing)
+       level_dump.py [GAME=]GAMEDIR textures         resolve every real level's wall faces and tiles through INIT
+                                                    (same text as the Unity TextureResolutionLogger, for diffing)
+       level_dump.py [GAME=]GAMEDIR savelev FILE     parse a saved LEVnnn.DAT
+
+GAME: menzo (the default) or prophet. Both have the same sizes; what differs is the meaning of some record
+kinds and the size of a saved level's state records. The map's letters follow M's record kinds for both
+games, as the Unity LevelMapLogger's do. INIT's wall-set table that textures reads is checked in M only.
+Strahd's levels have other sizes: level_cross.py reads them.
 
 Layouts: docs/formats/levels.md.
 The per-entry section table is NOT trusted: the engine reads the sections in sequence, so this does too.
@@ -18,6 +23,14 @@ import struct, sys, os, collections
 OPS = {0: 'open/enable', 1: 'close/disable', 2: 'toggle', 3: 'fire_effect', 4: 'set_wall', 5: 'sound', 6: 'music',
        7: 'show_text', 8: 'flag_set', 9: 'flag_clear', 10: 'flag_toggle', 11: 'cinematic', 12: 'event', 13: 'spawn_npc'}
 KINDS = {0: 'decal', 1: 'door', 2: 'wall_switch', 3: 'floor_trigger', 4: 'lock', 6: 'spinner', 8: 'exit', 10: 'examine', 11: 'used'}
+KINDS_P = {0: 'decal', 1: 'door', 2: 'wall_switch', 3: 'floor_trigger', 4: 'lock', 6: 'spinner', 7: 'forced_move', 8: 'pit',
+           9: 'exit', 11: 'examine'}
+
+# Per game (docs/formats/levels.md, "Cell records" and "Saved levels"): record kind names, the exit's kind, and the
+# state record sizes of a saved level's NPCs and of its objects and items, and the size of the placeholder levels.
+GAMES = {'menzo': dict(kinds=KINDS, exit=8, npc_state=0x2e, thing_state=0x24, placeholder=(12, 12)),
+         'prophet': dict(kinds=KINDS_P, exit=9, npc_state=0x32, thing_state=0x2c, placeholder=(1, 1))}
+GAME = GAMES['menzo']
 
 
 class R:
@@ -73,12 +86,12 @@ def level(b, saved=False):
         def ents(n, isz):
             e = [struct.unpack('<iiII', r.take(16)) for _ in range(n)]
             return list(zip(e, [r.take(isz) for _ in range(n)]))
-        L['npc'] = ents(H['npcs'], 0x2e)
+        L['npc'] = ents(H['npcs'], GAME['npc_state'])
         real.append(r.p)
-        n, = r.u('h'); L['objcount2'] = n; L['obj'] = ents(n, 0x24)
+        n, = r.u('h'); L['objcount2'] = n; L['obj'] = ents(n, GAME['thing_state'])
         real.append(r.p)
         e = [struct.unpack('<iiII', r.take(16)) for _ in range(H['items'])]
-        L['item'] = list(zip(e, [r.take(0x24) for _ in range(H['items'])]))
+        L['item'] = list(zip(e, [r.take(GAME['thing_state']) for _ in range(H['items'])]))
     real.append(r.p); t = r.take(0x514); real.append(r.p); L['real'] = real
     L['trig'] = [[tuple(t[26 * i + 1 + 5 * k:26 * i + 6 + 5 * k]) for k in range(min(t[26 * i], 5))] for i in range(50)]
     L['trig_count_ok'] = all(t[26 * i] <= 5 or t[26 * i] == 0xff for i in range(50))
@@ -109,7 +122,7 @@ def check(gd):
         H = L['hdr']; w, h = H['w'], H['h']
         c['levels'] += 1; c['bytes left over'] += L['left']; c['levels whose section table is stale (unused by the engine)'] += L['real'] != list(L['sect'])
         c['dims repeated ok'] += L['dims2'] == (w, h)
-        c['placeholder'] += (w, h) == (12, 12) and not (H['npcs'] or H['items'] or H['objects'])
+        c['placeholder'] += (w, h) == GAME['placeholder'] and not (H['npcs'] or H['items'] or H['objects'])
         for x, q in L['recs']:
             kinds[q['kind']] += 1
             c['records'] += 1; c['record x == column'] += q['x'] == x; c['record y in map'] += q['y'] < h
@@ -118,7 +131,7 @@ def check(gd):
                 c['trigger refs to non-empty list'] += ok and q['trig'] >= 0 and bool(L['trig'][q['trig']])
             if q['kind'] == 4:
                 c['locks'] += 1; key = q['a6']; c['lock key is a key item'] += key < len(items) and 'KEY' in items[key]; bad['lock keys'].append(items[key])
-            if q['kind'] == 8: exits.append((i, q))
+            if q['kind'] == GAME['exit']: exits.append((i, q))
         for L2, lim, nm in ((L['npc'], len(npcs), 'npc'), (L['obj'], nobj, 'object'), (L['item'], len(items), 'item')):
             for s in L2:
                 c[nm + ' spawns'] += 1; c[nm + ' type valid'] += 0 <= s['type'] < lim and (nm != 'npc' or bool(npcs[s['type']]))
@@ -136,7 +149,7 @@ def check(gd):
                 if a[0] in (3, 4): c['cell actions'] += 1; c['  ...cell in map'] += a[2] < w and a[1] < h
     for i, q in exits:
         dl, dx, dy, dir_ = q['a6'], q['a7'], q['raw'][8], q['raw'][9]
-        c['exits'] += 1; c['exit level < 56'] += dl < len(P)
+        c['exits'] += 1; c['exit level < %d' % len(P)] += dl < len(P)
         if dl < len(P):
             D = P[dl]['hdr']; inside = dx < D['w'] and dy < D['h']
             c['exit lands inside target map'] += inside
@@ -144,7 +157,7 @@ def check(gd):
             c['exits with a matching exit back'] += any(a == dl and b['a6'] == i for a, b in exits)
         else: bad['exit level'].append((i, dl))
     for k, v in c.items(): print('%-46s %d' % (k, v))
-    print('record kinds', {KINDS.get(k, k): v for k, v in sorted(kinds.items())})
+    print('record kinds', {GAME['kinds'].get(k, k): v for k, v in sorted(kinds.items())})
     print('action ops  ', {OPS.get(k, k): v for k, v in sorted(ops.items())})
     print('lock keys   ', collections.Counter(bad['lock keys']).most_common(12)); print('exits out of range', bad['exit level'][:10])
 
@@ -156,7 +169,7 @@ def show(gd, L, i):
     for s in L['item']: print('  item', items[s['type']], (s['x'], s['y']))
     for x, q in L['recs']:
         if q['kind'] == 2 and not q['flags'] & 4: continue
-        print('  rec ', KINDS.get(q['kind'], q['kind']), (q['x'], q['y']), 'flags %02x' % q['flags'], 'trig', q['trig'], q['trig2'], q['raw'][6:].hex(' '))
+        print('  rec ', GAME['kinds'].get(q['kind'], q['kind']), (q['x'], q['y']), 'flags %02x' % q['flags'], 'trig', q['trig'], q['trig2'], q['raw'][6:].hex(' '))
     for k, t in enumerate(L['trig']):
         for a in t: print('  trig', k, OPS.get(a[0], a[0]), 'cell', (a[2], a[1]), 'args', a[3:])
 
@@ -218,7 +231,7 @@ def textures_report(gd):
     all_levels = levels(gd)
     copies = collections.Counter(all_levels)
     for i, raw in enumerate(all_levels):
-        if copies[raw] > 1:  # placeholders: identical copies of one level (21 in M); real 12 x 12 levels exist
+        if copies[raw] > 1:  # placeholders: identical copies of one level (21 in M, 13 of 1 x 1 in P); real 12 x 12 levels exist
             continue
         L = level(raw); H = L['hdr']
         ws = H['wallset']; rows = 2 if H['one_story'] == 0 else 1
@@ -247,8 +260,16 @@ def textures_report(gd):
             H['floor'], tile(H['floor']), H['ceiling'], tile(H['ceiling']), digest))
     return '\n'.join(out)
 
+def game_dir(arg):
+    """'prophet=DIR' or 'menzo=DIR' as in level_cross.py; a bare DIR is Menzoberranzan."""
+    name, eq, rest = arg.partition('=')
+    if eq and name == 'strahd': sys.exit("Strahd's levels have other sizes: use level_cross.py strahd=DIR")
+    return (GAMES[name], rest) if eq and name in GAMES else (GAMES['menzo'], arg)
+
+
 if __name__ == '__main__':
-    gd, cmd = sys.argv[1], sys.argv[2]
+    if len(sys.argv) < 3: sys.exit(__doc__)
+    GAME, gd = game_dir(sys.argv[1]); cmd = sys.argv[2]
     if cmd == 'check': check(gd)
     elif cmd == 'level': show(gd, level(levels(gd)[int(sys.argv[3])]), int(sys.argv[3]))
     elif cmd == 'map': print(map_text(level(levels(gd)[int(sys.argv[3])]), int(sys.argv[3])))
