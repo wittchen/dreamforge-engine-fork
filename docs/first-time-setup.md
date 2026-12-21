@@ -110,5 +110,5 @@ Unity is to pass `persistentDataPath/cd` as `cdFolders` and `persistentDataPath/
 - An image whose files span several extents is refused (none of the games' images has one).
 - A file unpacked before from the same image is judged by its size, not by its bytes.
 - The tests run on .NET, the engine on Unity's Mono. Not tried under Mono yet: `File.Replace` and `DriveInfo` on macOS and Linux, whether Mono marks symbolic links as `ReparsePoint`, and how Mono's `Path.GetFullPath` treats names on Windows (the strict names above keep the risk small). A run in the editor, and later in the first Windows build, settles it.
-- The Windows paths are not tried on Windows yet. Whether a player build keeps `Microsoft.Win32.Registry` is to be checked in the first Windows build; if it doesn't, a `link.xml` that preserves it would help.
+- The Windows paths are not tried on Windows yet. A Windows player build of Unity 6000.7.1f1 keeps `Microsoft.Win32.Registry` with `GetValue(string, string, object)` in its `mscorlib.dll`, which is not stripped (checked on the build of 21 December 2026); reading the registry on Windows itself is not tried.
 - GOG's images go by the same names as in data-setup.md, section 1, but the setup has only been tried with the Steam release.

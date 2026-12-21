@@ -46,8 +46,8 @@ namespace DreamForge.Build
 
         /// <summary>
         /// Windows x64 with Mono, the only Windows backend a macOS editor builds. Since Unity 6.7 the player links the
-        /// Visual C++ runtime dynamically and the build carries its DLLs (vcruntime140.dll, vcruntime140_1.dll,
-        /// msvcp140.dll) beside UnityPlayer.dll; they belong to every copy of the build that is passed on.
+        /// Visual C++ runtime dynamically, and the build carries its DLLs and more beside UnityPlayer.dll (the list:
+        /// docs/data-setup.md, section 7): pass on the whole folder.
         /// </summary>
         [MenuItem("DreamForge/Build/Windows 64-bit player (Mono)")]
         public static void Windows64() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows64/DreamForge.exe");
