@@ -16,10 +16,14 @@
 # Read nettop.txt too: lsof only sees sockets open at a poll.
 # --allow-github is for an installed release build, whose game list looks for updates on GitHub (docs/distribution.md):
 # no -game is added, so the list opens, and the update check's connections are allowed, and only they. A helper looks at
-# the sockets of the app and its child processes about every 20 ms (the check's connections last well under a second,
-# and the polls once a second missed them) and allows peers in GitHub's address ranges and the addresses of GitHub's
-# API and download hosts, as tools/net_probe_linux.py does. It writes connections.txt (each peer seen: time, process,
-# protocol, peer, verdict) and allowed.txt; the exit code is then 1 only for a peer outside them.
+# the sockets of the app and its child processes with lsof about 20 times a second (the check's connections last well under a
+# second, and the polls once a second missed them; netstat is quicker but cuts IPv6 addresses short) and allows peers in
+# GitHub's address ranges and the addresses of GitHub's API and download hosts, as tools/net_probe_linux.py does. Before
+# that it must see a connection of its own (exit 3 otherwise). It is not throttled, so it keeps up with the app. It
+# writes connections.txt (each socket seen: time, process, protocol, peer, verdict), allowed.txt and watcher.txt (its
+# polls per second). The exit code is then 1 for any socket other than the update check's (a peer outside them, or a
+# socket that never connected, such as a listener), and 6 when the app ended before the time was up (that proves
+# nothing; net_probe_linux.py says 5, which here means no data-path.txt).
 # The run is muted (-mute) and throttled (taskpolicy -b nice -n 15), with Steam off (DREAMFORGE_STEAM=0; a player build
 # has the Steam module on by default, which talks to the local Steam client) and DREAMFORGE_STEAM_APPID removed.
 set -euo pipefail
@@ -79,20 +83,22 @@ env -u DREAMFORGE_STEAM_APPID DREAMFORGE_STEAM=0 DREAMFORGE_DATA_PATH="$data_pat
   </dev/null >/dev/null 2>&1 &
 pid=$!
 # Interrupted (Ctrl+C, kill): don't leave the app running.
-trap 'kill "$pid" 2>/dev/null || true; exit 130' INT TERM HUP
+trap 'kill "$pid" 2>/dev/null || true; [ -z "${watcher:-}" ] || kill "$watcher" 2>/dev/null || true; exit 130' INT TERM HUP
 
 # --- with --allow-github: the helper that sees the update check's short connections (see the head of this file) ---
-# It runs as long as the app does, at most the probe's time and the quit's 40 s, and leaves its verdict in watcher.txt.
+# It runs as long as the app does (the script below ends the app or stops with exit 4), at most twice the probe's time
+# and two minutes, and leaves its verdict in watcher.txt.
 watcher=
 if [ -n "$allow_github" ]; then
-  python3 -I - "$(cd "$(dirname "$0")" && pwd)" "$pid" "$((seconds + 45))" "$logdir" <<'PY' &
-import ipaddress, os, subprocess, sys, threading, time
+  python3 -I - "$(cd "$(dirname "$0")" && pwd)" "$pid" "$((2 * seconds + 120))" "$logdir" <<'PY' &
+import ipaddress, os, socket, subprocess, sys, threading, time
 tools, root, limit, logdir = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
 sys.path.insert(0, tools)
 from net_probe_linux import github_ranges, resolve   # the same allowed peers as on Linux
 
-addresses = set()
-threading.Thread(target=lambda: addresses.update(resolve()), daemon=True).start()   # GitHub's addresses at the start
+started = set()
+lookup = threading.Thread(target=lambda: started.update(resolve()), daemon=True)   # GitHub's addresses at the start
+lookup.start()
 
 
 def alive(pid):
@@ -132,18 +138,14 @@ def parse(peer):
     return address, int(port) if port.isdigit() else 0
 
 
-seen = {}   # (pid, protocol, name) -> (time, command, peer or None)
-pids, next_tree, polls = [root], 0.0, 0
-end = time.monotonic() + limit
-while time.monotonic() < end and alive(root):
-    now = time.monotonic()
-    if now >= next_tree:
-        pids = tree(root)
-        next_tree = now + 0.5
-    polls += 1
-    out = subprocess.run(["lsof", "-nP", "-i", "-a", "-p", ",".join(map(str, pids)), "-F", "pcPn"],
+connected = {}   # (pid, fd, peer) -> (time, process, protocol)
+waiting = {}     # (pid, fd) -> (time, process, protocol, name): a socket without a peer, so far
+
+
+def poll(pids):
+    out = subprocess.run(["lsof", "-nP", "-i", "-a", "-p", ",".join(map(str, pids)), "-F", "pcfPn"],
                          capture_output=True, text=True).stdout
-    pid = command = protocol = None
+    pid = command = fd = protocol = None
     for line in out.splitlines():
         if not line:
             continue
@@ -152,39 +154,81 @@ while time.monotonic() < end and alive(root):
             pid = value
         elif field == "c":
             command = value
+        elif field == "f":
+            fd = value
         elif field == "P":
             protocol = value
         elif field == "n":
-            peer = value.split("->", 1)[1] if "->" in value else None
-            seen.setdefault((pid, protocol, value), (time.strftime("%H:%M:%S"), f"{command}[{pid}]", peer))
+            when, who = time.strftime("%H:%M:%S"), f"{command}[{pid}]"
+            if "->" in value:
+                connected.setdefault((pid, fd, value.split("->", 1)[1]), (when, who, protocol))
+            else:   # listening, or caught between socket() and connect(): judged at the end
+                waiting.setdefault((pid, fd), (when, who, protocol, value))
+
+
+# --- positive probe: a connection of this helper's own must be seen and read the same way ---
+listener = socket.socket()
+listener.bind(("127.0.0.1", 0))
+listener.listen()
+client = socket.create_connection(listener.getsockname())
+own, port = str(os.getpid()), listener.getsockname()[1]
+poll([os.getpid()])
+seen = [peer for (p, fd, peer) in connected if p == own]
+ok = any(parse(peer) == (ipaddress.ip_address("127.0.0.1"), port) for peer in seen)
+client.close()
+listener.close()
+connected.clear()
+waiting.clear()
+if not ok:
+    with open(os.path.join(logdir, "watcher.txt"), "w") as f:
+        f.write(f"positive probe failed: lsof showed no connection to 127.0.0.1:{port} of this helper ({seen})\n")
+    sys.exit(3)
+
+pids, next_tree, polls = [root], 0.0, 0
+begin = time.monotonic()
+end = begin + limit
+while time.monotonic() < end and alive(root):
+    now = time.monotonic()
+    if now >= next_tree:
+        pids = tree(root)
+        next_tree = now + 0.1
+    polls += 1
+    poll(pids)
     time.sleep(0.02)
+took = max(time.monotonic() - begin, 0.001)
 
 notes = []
 ranges = github_ranges(notes)
-addresses |= resolve()   # and at the end: GitHub hands out changing addresses
+lookup.join(30)
+if lookup.is_alive():
+    notes.append("the name lookup at the start had not finished")
+addresses = set(started) | resolve()   # and at the end: GitHub hands out changing addresses
 with open(os.path.join(logdir, "allowed.txt"), "w") as f:
     f.writelines(f"{r}\n" for r in ranges)
     f.writelines(f"{a}\n" for a in sorted(addresses))
 outside, lines = 0, []
-for (pid, protocol, name), (when, who, peer) in sorted(seen.items(), key=lambda e: e[1][0]):
-    if peer is None:
-        verdict = "not connected"   # a listening or unconnected socket: the app has no business with one either
+for (pid, fd, peer), (when, who, protocol) in connected.items():
+    address, port = parse(peer)
+    if address.is_loopback and port == 53:
+        verdict = "allowed (DNS)"
+    elif str(address) in addresses or any(address in r for r in ranges if r.version == address.version):
+        verdict = "allowed (GitHub)"
     else:
-        address, port = parse(peer)
-        if address.is_loopback and port == 53:
-            verdict = "allowed (DNS)"
-        elif str(address) in addresses or any(address in r for r in ranges if r.version == address.version):
-            verdict = "allowed (GitHub)"
-        else:
-            verdict = "outside"
-    if not verdict.startswith("allowed"):
-        outside += 1
-    lines.append(f"{when} {who} {protocol} {peer or name} {verdict}\n")
+        verdict = "outside"
+    lines.append((when, f"{when} {who} {protocol} {peer} {verdict}\n", verdict))
+for (pid, fd), (when, who, protocol, name) in waiting.items():
+    if any(p == pid and f == fd for (p, f, _) in connected):
+        continue   # it connected later: judged by its peer above
+    # never connected while seen: a listener or an unconnected socket, which the app has no business with either
+    lines.append((when, f"{when} {who} {protocol} {name} not connected\n", "not connected"))
+lines.sort()
+outside = sum(1 for _, _, verdict in lines if not verdict.startswith("allowed"))
 with open(os.path.join(logdir, "connections.txt"), "w") as f:
-    f.writelines(lines)
+    f.writelines(line for _, line, _ in lines)
 with open(os.path.join(logdir, "watcher.txt"), "w") as f:
-    f.write(f"watcher polls {polls} connections {len(lines)} outside {outside} allowed {len(ranges)} ranges "
-            f"{len(addresses)} addresses" + "".join(f"; {n}" for n in notes) + "\n")
+    f.write(f"watcher positive probe ok, polls {polls} ({polls / took:.0f} a second), sockets {len(lines)} "
+            f"outside {outside}, allowed {len(ranges)} ranges {len(addresses)} addresses"
+            + "".join(f"; {n}" for n in notes) + "\n")
 sys.exit(1 if outside else 0)
 PY
   watcher=$!
@@ -261,7 +305,7 @@ fi
 end=$(date '+%H:%M:%S')
 
 # --- summary line and exit code ---
-summary="pid $pid start $start end $end exit $rc polls $asked with-socket $with_socket child-hits $child_hits"
+summary="pid $pid start $start end $end exit $rc polls $asked with-socket $with_socket child-hits $child_hits${gone_early:+ gone-early after $gone_early s}"
 watched=0
 if [ -n "$watcher" ]; then
   wait "$watcher" || watched=$?
@@ -272,7 +316,9 @@ cat "$logdir/summary.txt"
 [ "$rc" != running ] || exit 4
 if [ -n "$watcher" ]; then
   # GitHub's sockets are allowed here, so the polls' count doesn't decide; the watcher's verdict does.
+  [ "$watched" -ne 3 ] || exit 3
   [ "$watched" -eq 0 ] || exit 1
+  [ -z "$gone_early" ] || exit 6
   exit 0
 fi
 [ "$with_socket" -eq 0 ] || exit 1

@@ -12,8 +12,8 @@ State of December 2026: the releases v0.1.0 and v0.1.1 are published on the fork
 installed release build for Windows or Linux looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
-owner ordered a macOS package that updates itself as well on 21 December 2026; it is built and tried on a Mac (section
-*Tried*), not yet in a release.
+owner ordered a macOS package that updates itself as well on 21 December 2026; what was tried
+of it on a Mac is in section *Tried*; it is not in a release yet.
 
 ## Tools (on the Mac that builds)
 
@@ -33,7 +33,7 @@ tools/velopack/pack.sh osx   <version> Unity_DF_Alternative/Builds/Release/macOS
 ```
 
 - `<version>` is the build's version (bundleVersion, or `-buildVersion` of the build; [data-setup.md](data-setup.md#5-player-builds)), a semantic version such as `0.2.0`.
-- What comes out, for Windows: `DreamForge-<version>-full.nupkg`, from the second version on `DreamForge-<version>-delta.nupkg`, `DreamForge-win-Setup.exe`, `releases.win.json` (the list the updater reads), `assets.win.json` and `RELEASES`. vpk also makes `DreamForge-win-Portable.zip` (the program without installing); `pack.sh` removes it and leaves it out of `assets.win.json`, since the owner wants the installer only (21.12.2026), and vpk 1.2.161 has no switch against it; for Linux `DreamForge.AppImage`, `DreamForge-<version>-linux-full.nupkg` and `releases.linux.json`; for macOS `DreamForge-osx-Setup.pkg` (the installer), `DreamForge-<version>-osx-full.nupkg`, from the second version on `DreamForge-<version>-osx-delta.nupkg`, and `releases.osx.json` (beside them `assets.osx.json` and `RELEASES-osx`); no zip (`--noPortable`).
+- What comes out, for Windows: `DreamForge-<version>-full.nupkg`, from the second version on `DreamForge-<version>-delta.nupkg`, `DreamForge-win-Setup.exe`, `releases.win.json` (the list the updater reads), `assets.win.json` and `RELEASES`. vpk also makes `DreamForge-win-Portable.zip` (the program without installing); `pack.sh` removes it and leaves it out of `assets.win.json`, since the owner wants the installer only (21.12.2026); vpk 1.2.161 has a hidden switch against it, `--noPortable`, which the macOS branch uses and the Windows branch has not tried yet; for Linux `DreamForge.AppImage`, `DreamForge-<version>-linux-full.nupkg` and `releases.linux.json`; for macOS `DreamForge-osx-Setup.pkg` (the installer), `DreamForge-<version>-osx-full.nupkg`, from the second version on `DreamForge-<version>-osx-delta.nupkg`, and `releases.osx.json` (beside them `assets.osx.json` and `RELEASES-osx`); no zip (`--noPortable`).
 - A delta package comes out when the previous version's full package lies in the output folder; so pack each version into the same folder. Measured on 21.12.2026: 0.1.0 to 0.1.1 (the same code, only the version differs) gave a full package of 56.2 MB and a delta of 150 KB; 4 of 222 files patched (`vpk delta patch` of the delta on 0.1.0 gave a package with the same contents as the full package of 0.1.1).
 - Before packing, the script refuses a build that holds a file or folder with `steam` in its name or a folder Unity marks as not to be shipped (`…_BackUpThisFolder_ButDontShipItWithYourGame`, `…_DoNotShip`), and a build whose `globalgamemanagers` doesn't carry `<version>`: so a plain build, or a release build whose own check failed, never goes out.
 - **Windows start program**: Velopack's `Setup.exe` and `Update.exe` start the main program with `--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete` or `--veloapp-uninstall` and wait for it, up to 30 seconds by Velopack's source ([hooks](https://docs.velopack.io/integrating/hooks)); Unity's own `DreamForge.exe` would open the game's window each time, and the installer warns when the program does not answer. `launcher.c` takes the place of Unity's exe under the same name: it answers these calls at once and otherwise loads `UnityPlayer.dll` and calls `UnityMain`, as Unity's exe does (Velopack's Unity sample does the same in C++ with Visual Studio). It also gives Windows what Unity's exe gives: the same exports (`NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, so that laptops with two graphics chips use the fast one; `D3D12SDKVersion` and `D3D12SDKPath`, so that Windows loads the Agility SDK the build carries in `D3D12/`) and the same manifest (DPI awareness per monitor, Common Controls). `tools/velopack/unity_exe.py` reads both from the build's own exe, the script compiles them in, reads them back from the start program and stops when they differ; it also stops when Unity's exe exports anything it doesn't know. It is built on macOS with mingw-w64 and carries the release icon. Right after installing, `Setup.exe` starts the program once with the environment variable `VELOPACK_FIRSTRUN` set; the start program then asks "DreamForge is installed. Start it now?" and quits on *No* instead of opening the game unasked. The start after an update (`Update.exe`, `VELOPACK_RESTART`) is not asked about. The other way was a C# start program (`dotnet publish -r win-x64`, self-contained): about 60 MB in every full package, and Native AOT can't be built for Windows on macOS; the owner chose the C stub (21.12.2026).
@@ -57,10 +57,11 @@ of the list, no switch to turn it off, downloading only on a click).
   Windows install from `Setup.exe` (`current\` beside `Update.exe`), the Linux AppImage
   (`APPIMAGE`, `UpdateNix` inside it) and the macOS app from `DreamForge-osx-Setup.pkg` (`Contents/MacOS/UpdateMac` and
   `sq.version` in it). Velopack finds the macOS app by cutting the program's path after `.app/`; it takes that path from
-  `Process.MainModule` by default, which Unity's Mono is not known to fill with the app's program, so the engine gives
+  `Process.MainModule` by default, which is not checked under Unity's Mono, so the engine gives
   it the path from the player's `Contents` folder (`Application.dataPath`; `Runtime/Update/MacBundleProcess.cs`,
   checked against Velopack's own locator by `MacBundleProcessTests`), and Velopack's messages go into the player's log
-  as `[Update] Velopack: …`. A build folder or app copied by hand gets no update check. The check runs off the main
+  as `[Update] Velopack: …`. A build folder or app copied by hand gets no update check (on macOS its log then says `[Update] Velopack: Failed to
+  initialise OsxVelopackLocator …` and Velopack writes `~/Library/Logs/velopack.log`). The check runs off the main
   thread each time the game list opens; a start with `-game` skips the list and with it the check.
 - **What the line shows:** *Looking for a new version …*; *Version x is out* with the button *Update*; *Downloading x:
   n %, then DreamForge starts again* with a bar; *Couldn't look for a new version: no connection* (or the reason); after a failed download or hand-over *Couldn't update
@@ -76,10 +77,11 @@ of the list, no switch to turn it off, downloading only on a click).
   old version). So the engine copies it first to `$XDG_CACHE_HOME/DreamForge/updater/usr/bin/UpdateNix` (or `~/.cache/…`;
   not `/tmp`, which may forbid running programs), with the package's `sq.version` beside it, since the updater finds its
   app from its own path and refuses a path without `/usr/bin/`, and has Velopack start the copy (a locator of its own,
-  `AppImageLocator`). On macOS `UpdateMac` swaps the whole app for the new one in one step (`renamex_np`, as the Sparkle
-  updater does) and starts it with `open`. When it may not write there (an app installed for all users into
-  `/Applications` belongs to `root`), it asks for an administrator's password through `osascript` (Velopack's source,
-  `apply_osx_impl.rs`); installed *for me only* into `~/Applications` the app belongs to the user. Velopack keeps its
+  `AppImageLocator`). On macOS, by Velopack's source (`apply_osx_impl.rs`), `UpdateMac` swaps the whole app for the new
+  one in one step (`renamex_np`, as the Sparkle updater does) and starts it with `open`; when the swap is refused for
+  want of rights, it asks for an administrator's password through `osascript`. An app installed for all users into
+  `/Applications` belongs to `root`, so an update there may ask for the password (not tried); installed *for me only*
+  into `~/Applications` the app belongs to the user. Velopack keeps its
   packages in `~/Library/Caches/velopack/DreamForge/packages/` and its log in
   `~/Library/Logs/velopack_DreamForge.log`. Saves, `settings.json` and
   `data-path.txt` lie outside the program folder (`persistentDataPath`) and stay.
@@ -123,7 +125,8 @@ macOS Sequoia):
 2. *System Settings > Privacy & Security*, scroll down: *"DreamForge-osx-Setup.pkg" was blocked …* with *Open Anyway*;
    click it and confirm with the password or Touch ID.
 3. The installer opens. Under *Destination* choose *Install for me only* (into `~/Applications`): then updates need no
-   password. *Install for all users* puts it into `/Applications`, and each update asks for an administrator's password.
+   password. *Install for all users* puts it into `/Applications`, owned by `root`, where an update may ask for an
+   administrator's password (section *Updates in the engine*).
 4. After installing, the installer starts DreamForge once (its game list).
 
 Steps 1 and 2 follow Apple's guide; with this installer, downloaded from GitHub, they are not tried yet (the owner's
@@ -131,7 +134,11 @@ acceptance). Installing from the command line (`installer -pkg … -target Curre
 the app into `~/Applications`, owned by the user, and its script started it (21.12.2026). Whether the app carries the
 download's quarantine after installing, and so asks once more at its own first start, is not tried yet. The app needs macOS 12 or later
 (`macOSTargetOSVersion`). Removing it: drag `DreamForge.app` to the Bin; saves, `settings.json` and `data-path.txt`
-stay in `~/Library/Application Support/wittchen/DreamForge/`, Velopack's files in `~/Library/Caches/velopack/DreamForge/`.
+stay in `~/Library/Application Support/wittchen/DreamForge/`, Velopack's files in `~/Library/Caches/velopack/DreamForge/`
+and its log in `~/Library/Logs/velopack_DreamForge.log`, and the installer's receipt (`pkgutil --pkgs`, removed with
+`pkgutil --forget com.github.wittchen.dreamforge`, for an install *for me only* with `--volume ~`). The app's ad hoc
+signature changes with each update, so a permission macOS asked for (a folder the game data lie in, for example) may be
+asked for again after an update (not tried).
 
 ## Tried
 

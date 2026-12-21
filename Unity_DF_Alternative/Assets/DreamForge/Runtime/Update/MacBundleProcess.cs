@@ -12,7 +12,7 @@ namespace DreamForge.Update
     /// <summary>
     /// The process as Velopack's macOS locator (OsxVelopackLocator) sees it. The locator finds the installed app by cutting
     /// the program's path after ".app/" and reads Contents/MacOS/UpdateMac and sq.version from there; by default it takes
-    /// that path from Process.MainModule, which Unity's Mono is not known to fill with the bundle's executable. This one
+    /// that path from Process.MainModule, which is not checked under Unity's Mono. This one
     /// gives the path from the player's own Contents folder (Application.dataPath in a macOS player); starting a program and
     /// the process id stay Velopack's.
     /// </summary>

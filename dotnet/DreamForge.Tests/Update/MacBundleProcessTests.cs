@@ -44,6 +44,7 @@ namespace DreamForge.Tests.Update
                     "<version>0.1.0</version><channel>osx</channel><mainExe>Contents/MacOS/DreamForge</mainExe><os>osx</os><rid>osx</rid>" +
                     "</metadata></package>");
 
+                // The locator keeps its log file open in the test's home; deleting the folder at the end is harmless on macOS.
                 var locator = new OsxVelopackLocator(new MacBundleProcess(Path.Combine(app, "Contents"), "DreamForge", null), null);
 
                 Assert.That(locator.AppId, Is.EqualTo("DreamForge"), "the package's id from sq.version");
@@ -51,6 +52,13 @@ namespace DreamForge.Tests.Update
                 Assert.That(locator.CurrentlyInstalledVersion?.ToString(), Is.EqualTo("0.1.0"));
                 Assert.That(locator.UpdateExePath, Is.EqualTo(Path.Combine(macos, "UpdateMac")));
                 Assert.That(locator.Channel, Is.EqualTo("osx"), "the releases file it reads: releases.osx.json");
+
+                // The path decides: the same layout outside an app bundle is no installed copy.
+                string loose = Path.Combine(root, "loose", "Contents");
+                Directory.CreateDirectory(Path.Combine(loose, "MacOS"));
+                File.Copy(Path.Combine(macos, "UpdateMac"), Path.Combine(loose, "MacOS", "UpdateMac"));
+                File.Copy(Path.Combine(app, "Contents", "Resources", "sq.version"), Path.Combine(loose, "MacOS", "sq.version"));
+                Assert.That(new OsxVelopackLocator(new MacBundleProcess(loose, "DreamForge", null), null).AppId, Is.Null, "not in a .app");
             }
             finally
             {
