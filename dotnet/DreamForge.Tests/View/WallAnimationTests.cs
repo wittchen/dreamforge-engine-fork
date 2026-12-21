@@ -69,6 +69,8 @@ namespace DreamForge.Tests.View
             var g = TestWorld.New(lv => { lv.Header.TextureTables = Tables(); lv.Header.TextureTables[0][1] = 0x242; });
             TestWorld.Run(g.Story.WorldStepAndRender());
             Assert.That(g.Here.Data.Header.TextureTables[0][1], Is.EqualTo((short)0x243));
+            g.Here.Data.Header.TextureTables[0][1] = 0x244;
+            Assert.That(g.Scene.WallTextures[0][1], Is.EqualTo((short)0x243), "the scene frame keeps what it drew");
         }
     }
 }

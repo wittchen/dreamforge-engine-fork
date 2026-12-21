@@ -1143,6 +1143,7 @@ namespace DreamForge.World
         // ==== Stage "missing functions", area E: wall texture frames (begin) ====
 
         int wallClassesVersion = -1;   // the scene frame whose wall classes the wall shade shows
+        int wallFramesVersion = -1;    // the scene frame whose wall textures the faces show
         static readonly Dictionary<int, int> NoClasses = new Dictionary<int, int>();
 
         short[][] builtTables;          // the level's texture tables when its faces were built
@@ -1160,20 +1161,24 @@ namespace DreamForge.World
                     if (kv.Value != kv.Key) textureCache.Show(kv.Key, kv.Key);
             appliedTextures.Clear();
             framesCache = textureCache;
+            wallFramesVersion = -1;
             var t = parsedLevel.Header.TextureTables;
             builtTables = t.Length >= 4 ? WallTextureFrames.Copy(t) : null;
         }
 
         /// <summary>
-        /// The wall textures the simulation changed since the level's faces were built show on those faces
+        /// The wall textures the scene frame draws otherwise than the level's faces were built show on those faces
         /// (level_animate_wall_textures: the mirrors and their kin, the swapped textures), by changing the textures of the
         /// built keys' materials.
         /// </summary>
         void ShowWallFrames()
         {
-            if (builtTables == null || textureCache == null || !IsTextured) return;
-            if (framesCache != textureCache) { appliedTextures.Clear(); framesCache = textureCache; }
-            WallTextureFrames.Shown(builtTables, parsedLevel.Header.TextureTables, shownTextures);
+            if (builtTables == null || textureCache == null || !IsTextured || !Simulated || host.State == null) return;
+            if (framesCache != textureCache) { appliedTextures.Clear(); framesCache = textureCache; wallFramesVersion = -1; }
+            var frame = host.State.Scene;
+            if (frame.Version == wallFramesVersion || frame.Level != currentLevel || frame.WallTextures == null) return;
+            wallFramesVersion = frame.Version;
+            WallTextureFrames.Shown(builtTables, frame.WallTextures, shownTextures);
             foreach (var kv in shownTextures)
             {
                 int was = appliedTextures.TryGetValue(kv.Key, out int w) ? w : kv.Key;

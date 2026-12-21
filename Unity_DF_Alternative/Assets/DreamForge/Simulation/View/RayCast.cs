@@ -42,6 +42,8 @@ namespace DreamForge.Simulation
         /// step moves or turns the party after the cast.
         /// </summary>
         public ViewCamera Camera;
+        /// <summary>The level the last cast ran on, -1 before one: its cell numbers mean nothing on another level.</summary>
+        public int Level = -1;
     }
 
     /// <summary>The wall under a click (view_pick_wall_point).</summary>
@@ -170,6 +172,7 @@ namespace DreamForge.Simulation
                 originX = (int)((uint)g.PartyX + (uint)d);
                 fracX = originX & 0xFFFF;
                 fracXNeg = (int)(0u - (uint)fracX);
+                s.Level = g.Level;
                 s.Camera = new ViewCamera(originX, originY, viewSin, viewCos, t.MiddleColumn, t.FocalColumns, t.WallScale);
                 originRow = Hi(originY);
                 originCol = Hi(originX);

@@ -130,12 +130,15 @@ Shader "DreamForge/LevelUnlit"
             float4 _DFWallLightSize;        // the map's width and height in cells
 
             // The shade class of the wall cell behind this pixel of a wall face (Simulation.DrawList.AddLight: the map's
-            // class plus the frame's lights): the cell just beyond the face along the eye's ray, as the ray cast meets it.
+            // class plus the frame's lights): the cell just beyond the face, straight into the wall away from the eye, so a
+            // face seen along its length still finds its own cell.
             int WallClass(Varyings input)
             {
                 if (_DFWallLight.w < 0.5) return 0;
                 float2 d = input.positionWS.xz - _WorldSpaceCameraPos.xz;
-                float2 ahead = dot(d, d) > 1e-12 ? normalize(d) * 0.01 : float2(0.0, 0.0);
+                float2 n = cross(ddy(input.positionWS), ddx(input.positionWS)).xz;
+                n = dot(n, n) > 0.0 ? normalize(n) : float2(0.0, 0.0);
+                float2 ahead = (dot(n, d) < 0.0 ? -n : n) * 0.01;
                 int2 c = (int2)floor((input.positionWS.xz - _DFWallLight.xy) * _DFWallLight.z + ahead);
                 if (c.x < 0 || c.y < 0 || c.x >= (int)_DFWallLightSize.x || c.y >= (int)_DFWallLightSize.y) return 0;
                 return (int)round(LOAD_TEXTURE2D(_DFWallLightCells, c).r * 255.0);

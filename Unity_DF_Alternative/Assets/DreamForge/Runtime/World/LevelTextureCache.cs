@@ -109,8 +109,17 @@ namespace DreamForge.World
             int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
             if (materials.TryGetValue((key, shading), out var m)) return m;
             m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
-            m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
             if (key == DepthOnly) m.SetFloat("_ColorMask", 0f);
+            Dress(m, key, shading);
+            materials[(key, shading)] = m;
+            return m;
+        }
+
+        // Gives a material everything that depends on the picture it draws: the texture (an HD file's when there is one), the
+        // shade steps or palette indices (an HD picture is not shaded) and the cut-out of a masked wall.
+        void Dress(Material m, int key, int shading)
+        {
+            m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
             if (shading >= 0 && key != LevelTextures.Placeholder && !originals.ContainsKey(key) && res != null && palette != null)
             {
                 if (shading >= DreamForge.Simulation.WallShade.ByRow)
@@ -129,34 +138,23 @@ namespace DreamForge.World
                     if (shape != null) m.SetVector("_SpriteColumns", new Vector4(shape.CanvasWidth >> 1, shape.FirstColumn, shape.Width, 0));
                 }
             }
-            if (IsMasked(key))
-            {
-                m.EnableKeyword("_ALPHATEST_ON");
-                m.SetFloat("_AlphaClip", 1f);
-                m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
-            }
-            materials[(key, shading)] = m;
-            return m;
+            else m.DisableKeyword("_WALLSHADE_ON");
+            bool masked = IsMasked(key);
+            if (masked) m.EnableKeyword("_ALPHATEST_ON"); else m.DisableKeyword("_ALPHATEST_ON");
+            m.SetFloat("_AlphaClip", masked ? 1f : 0f);
+            m.renderQueue = masked ? (int)UnityEngine.Rendering.RenderQueue.AlphaTest : baseMaterial.renderQueue;
         }
 
         /// <summary>
-        /// Draws the faces of <paramref name="key"/> with the picture of <paramref name="shown"/> (and its shade steps or
-        /// indices): a level's faces keep the keys they were built with while the original changes their wall textures
-        /// every frame (level_animate_wall_textures, Simulation.WallTextureFrames). <paramref name="shown"/> equal to
-        /// <paramref name="key"/> draws its own picture again.
+        /// Draws the faces of <paramref name="key"/> as those of <paramref name="shown"/>: a level's faces keep the keys they
+        /// were built with while the original changes their wall textures every frame (level_animate_wall_textures,
+        /// Simulation.WallTextureFrames). <paramref name="shown"/> equal to <paramref name="key"/> draws its own again.
         /// </summary>
         public void Show(int key, int shown)
         {
             if (key < 0 || shown < 0 || res == null || shown >= res.Entries.Count) return;
             foreach (var kv in materials)
-            {
-                if (kv.Key.Key != key) continue;
-                var m = kv.Value;
-                m.mainTexture = Texture(shown);
-                if (!m.IsKeywordEnabled("_WALLSHADE_ON") || originals.ContainsKey(shown)) continue;
-                if (kv.Key.Shading >= DreamForge.Simulation.WallShade.ByRow) m.SetTexture("_IndexTex", IndexTexture(shown));
-                else m.SetTexture("_ShadeTex", ShadeSteps(shown));
-            }
+                if (kv.Key.Key == key) Dress(kv.Value, shown, kv.Key.Shading);
         }
 
         /// <summary>The texture key of a material this cache made (<see cref="Material"/>); false for any other material.</summary>

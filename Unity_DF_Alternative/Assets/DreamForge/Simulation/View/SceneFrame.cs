@@ -13,8 +13,8 @@ namespace DreamForge.Simulation
         /// <summary>The hour (time of day's integer part), ambient light, light boost, the party's light and the palette set of the level.
         /// The shading is built from the ambient light and the boost plus the party's light (shade_build_table).</summary>
         public int Hour, Ambient, LightBoost, PartyLight, PaletteSet;
-        /// <summary>Raised when walls (types, switch positions, animated textures), doors or figures changed. The doors' phases are
-        /// read at every capture, so DoorsVersion stays 0.</summary>
+        /// <summary>Raised when walls (types, switch positions), doors or figures changed. The doors' phases are read at every
+        /// capture, so DoorsVersion stays 0; the wall textures that change every frame are <see cref="WallTextures"/> and raise nothing.</summary>
         public int WallsVersion, DoorsVersion, FiguresVersion;
         /// <summary>The picture over the view (g_view_overlay_mode, the mirror flight) and the pointer's picture; -1 for none.</summary>
         public int ViewOverlay = -1, Pointer = -1;
@@ -22,9 +22,13 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The shade class each wall cell the view's columns met is drawn with, where it is not 0: the map's class plus the
         /// light the frame's sources add (view_add_light_source, <see cref="DrawList.AddLight"/>), by map cell (row * width
-        /// + column). Taken anew at each capture.
+        /// + column). Taken anew at each capture; empty when the world step changed the level after the frame's cast, whose
+        /// cells are the old level's.
         /// </summary>
         public readonly System.Collections.Generic.Dictionary<int, int> WallClasses = new System.Collections.Generic.Dictionary<int, int>();
+
+        /// <summary>The level's four wall texture tables as this frame draws them (level_animate_wall_textures); null on a level without them.</summary>
+        public short[][] WallTextures;
 
         /// <summary>Holds the state's view as the original draws it now.</summary>
         public void Capture(GameState g)
@@ -42,8 +46,11 @@ namespace DreamForge.Simulation
             FiguresVersion = g.FiguresChanged;
             ViewOverlay = g.ViewOverlay;
             WallClasses.Clear();
-            foreach (var c in g.Rays.Columns)
-                if (c.Height != 0 && c.Shade != 0) WallClasses[c.Cell] = c.Shade;
+            if (g.Rays.Level == g.Level)
+                foreach (var c in g.Rays.Columns)
+                    if (c.Height != 0 && c.Shade != 0) WallClasses[c.Cell] = c.Shade;
+            var tables = g.Here?.Data.Header.TextureTables;
+            WallTextures = tables != null && tables.Length >= 4 ? WallTextureFrames.Copy(tables) : null;
             ViewPicture.Show(g, g.ViewOverlay);   // drawn over the scene as the original draws it after the render
             Version++;
         }
