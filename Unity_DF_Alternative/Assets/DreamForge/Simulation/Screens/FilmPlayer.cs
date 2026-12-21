@@ -48,8 +48,10 @@ namespace DreamForge.Simulation
         /// the whole screen opened; each frame runs its commands (a voice at once; the music's change after the old song's
         /// fade is waited for; a sound queued), then the caption band, then the picture is shown with the queued sound and a
         /// new palette, then the frame stands its ticks, then a peeked Esc ends the film. With <paramref name="end"/> the
-        /// film's part of cine_end follows (<see cref="End"/>), after Esc too; without it the caller calls <see cref="End"/>
-        /// itself, as after the endings, where the credits come first (cine_story_closed).
+        /// film's part of cine_end follows (<see cref="End"/>), after Esc too; without it, and only when a film ran (Played or
+        /// Aborted), the caller calls <see cref="End"/> itself, as after the endings, where the credits come first
+        /// (cine_story_closed): till then the film's last picture, its palette (<see cref="GameState.FilmPalette"/>, by which
+        /// the presentation knows a film) and the hidden pointer stand, so the credits set the palette to null themselves.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play_frames")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_run_command")]
@@ -64,6 +66,8 @@ namespace DreamForge.Simulation
                                     "so after an ending it ends the credits at once; a second key before the check hides it", "src/engine/cine/player.c:288")]
         [OriginalBugKept("DF-E149", "kept, the fork's find: a music command waits for the old song's fade out to end (up to 2.5 s) before its frame is shown, and Esc is not looked at meanwhile",
                          "src/engine/cine/player.c:213-214")]
+        [NotOriginal(NotOriginalKind.Addition, "the reader decodes a frame's commands at once, so command 1's black palette shows with the frame, not at the command: " +
+                                               "it differs only where a music command waits in the same frame after it (not counted in the films; each has one command 1)")]
         public static IEnumerable<Request> Play(GameState g, int film, Out<FilmResult> result, bool end = true)
         {
             result.Value = FilmResult.None;
@@ -75,7 +79,8 @@ namespace DreamForge.Simulation
                 int timed = film == PrologueFilm ? PrologueTimedTicks : TimedTicks;
                 int untimed = Math.Max(1, file.TicksPerFrame);                                    // DF-E146
                 var events = new List<AnmEvent>();
-                var frame = new short[AnmFile.Width * AnmFile.Height];
+                // one picture for the film, its pixels written anew each frame (the page's fill drops the call that drew the last)
+                var frame = ScreenLayers.BlockPicture(new short[AnmFile.Width * AnmFile.Height], AnmFile.Width, AnmFile.Height);
                 var palette = new byte[AnmFile.PaletteBytes];
                 int paletteVersion = playback.PaletteVersion;
                 bool captionOn = false;
@@ -86,7 +91,7 @@ namespace DreamForge.Simulation
                 g.FilmPalette = palette;                                                          // black, as the reader starts
                 g.FilmPaletteVersion++;
                 result.Value = FilmResult.Played;
-                while (true)
+                while (playback.Frame < file.Frames)                                              // no mark after the last frame
                 {
                     Ticks.FrameMark(g);
                     if (!playback.Next(events)) break;
@@ -172,11 +177,11 @@ namespace DreamForge.Simulation
         // with a caption, the band filled with colour 0 and the caption's lines centred from its first row, in the glyphs' own
         // colours read in the film's palette (no text colour is set, g_text_colour 0).
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play_frames")]
-        static void Show(GameState g, IndexedCanvas page, byte[] pixels, short[] frame, string caption, int font)
+        static void Show(GameState g, IndexedCanvas page, byte[] pixels, Picture frame, string caption, int font)
         {
-            for (int i = 0; i < frame.Length; i++) frame[i] = pixels[i];
+            Array.Copy(pixels, 0, frame.Pixels, frame.Start, pixels.Length);
             page.Fill(IndexedCanvas.Clear);
-            page.Draw(ScreenLayers.BlockPicture(frame, AnmFile.Width, AnmFile.Height), 0, 0);
+            page.Draw(frame, 0, 0);
             if (caption != null)
             {
                 page.Rect(0, CaptionRow, AnmFile.Width, CaptionRows, 0);                          // pf_video_fill_rect(0x140, 0, 0x50, 0x140, 0)

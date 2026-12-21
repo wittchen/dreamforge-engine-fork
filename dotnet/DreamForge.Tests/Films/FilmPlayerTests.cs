@@ -98,7 +98,7 @@ namespace DreamForge.Tests.Films
         }
 
         /// <summary>
-        /// t_cine play_frames and run_command: a voice plays at its command, before the frame is shown; a music command fades
+        /// t_cine play_frames.1 and .7, run_command: a voice plays at its command, before the frame is shown; a music command fades
         /// the old song out and waits for it (the old picture stands meanwhile), then starts its group with a fade; only then
         /// the new picture shows, the queued sound plays and the new palette is set, in the same tick; the frame's wait counts
         /// from its start, the fade included; the end stops the sound.
@@ -135,10 +135,10 @@ namespace DreamForge.Tests.Films
         }
 
         /// <summary>
-        /// t_cine play_frames.2: a frame with a picture command 3 or 8 stands 6 ticks (the prologue 2), any other the
-        /// header's ticks, and 0 in the header as 1 (DF-E146); the film's palette is black from the start, set again only
-        /// when it changed and let go at the end, and the whole screen keeps its picture and fill as its only calls however
-        /// many frames run.
+        /// t_cine play_frames.2 and .5: a frame with a picture command 3 or 8 stands 6 ticks (the prologue 2), any other the
+        /// header's ticks, and 0 in the header as 1 (DF-E146); no frame mark is left after the last frame (the caller's next
+        /// wait counts from its own start); the film's palette is black from the start, set again only when it changed and let
+        /// go at the end, and the whole screen keeps its picture and fill as its only calls however many frames run.
         /// </summary>
         [TestCase(1, 3, 3, 6)]
         [TestCase(12, 3, 3, 2)]
@@ -159,6 +159,7 @@ namespace DreamForge.Tests.Films
             var at = run.Shown.Select(s => s.tick).ToList();
             Assert.That(at.Zip(at.Skip(1), (a, b) => b - a).Take(4), Is.EqualTo(new[] { untimed, timed, timed, untimed }), "the waits of frames 0 to 3");
             Assert.That(run.Ticks - at[4], Is.EqualTo(untimed), "the last frame stands its ticks too");
+            Assert.That(g.Clock.FrameMark, Is.EqualTo(0u), "no frame mark left");
             Assert.That(run.Palettes, Is.EqualTo(new[] { (0, 0), (at[3], 1), (run.Ticks, -1) }), "black from the start, set with frame 3, let go at the end");
             Assert.That(run.MostCalls, Is.EqualTo(2), "the fill and the picture");
         }
@@ -194,7 +195,7 @@ namespace DreamForge.Tests.Films
         }
 
         /// <summary>
-        /// t_cine play_frames.5: a key other than Esc, a click, or Esc let go before the frame's wait ends do nothing; the
+        /// t_cine play_frames.3: a key other than Esc, a click, or Esc let go before the frame's wait ends do nothing; the
         /// film runs to its end.
         /// </summary>
         [TestCase("key")]
@@ -221,7 +222,7 @@ namespace DreamForge.Tests.Films
         }
 
         /// <summary>
-        /// t_cine play_frames.6 and .7: from a caption command on, every frame fills the band (rows 320 to 399) with colour 0
+        /// t_cine play_frames.2 and .6: from a caption command on, every frame fills the band (rows 320 to 399) with colour 0
         /// and prints string 0x324 + index centred from row 320, a line each 16 rows, in the command's font, over the picture;
         /// the caption off leaves the band cleared and prints nothing.
         /// </summary>
@@ -307,18 +308,17 @@ namespace DreamForge.Tests.Films
             Assert.That((g.Music.Tempo, g.Music.Volume), Is.EqualTo((100, 100)));
         }
 
-        /// <summary>t_cine run_command (sound): sounds 3, 0xf and 0x88 are not played; the others from the UI sounds' base, the last of a frame.</summary>
+        /// <summary>t_cine run_command (sound): sounds 3, 0xf and 0x88 are not played; the others from the UI sounds' base.</summary>
         [Test]
         public void SoundsThreeFifteenAndHex88AreLeftOut()
         {
             var film = new AnmWriter(1)
-                .Frame(Anm.Sound(3)).Frame(Anm.Sound(0xf)).Frame(Anm.Sound(0x88)).Frame(Anm.Sound(4))
-                .Frame(Anm.Sound(5), Anm.Sound(6));
+                .Frame(Anm.Sound(3)).Frame(Anm.Sound(0xf)).Frame(Anm.Sound(0x88)).Frame(Anm.Sound(4));
             var g = State(film);
             var run = Drive(g, 1, new Out<FilmResult>());
 
             var samples = run.Sound.Where(e => e.Kind == GameEventKind.PlaySample).Select(e => (e.Sound.File, e.Sound.Sample));
-            Assert.That(samples, Is.EqualTo(new[] { (SoundQueue.EffectsFile, SoundBase + 4), (SoundQueue.EffectsFile, SoundBase + 6) }));
+            Assert.That(samples, Is.EqualTo(new[] { (SoundQueue.EffectsFile, SoundBase + 4) }));
         }
 
         /// <summary>DF-E147: without a source, with a source that gives nothing, or with the file not found, no film runs and nothing changes.</summary>
