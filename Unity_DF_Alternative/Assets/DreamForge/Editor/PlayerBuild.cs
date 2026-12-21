@@ -7,6 +7,7 @@
 // Release builds, the ones to pass on, without anything of Steam (BuildRelease; docs/data-setup.md, section 5):
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.ReleaseWindows64 -logFile -
 //   (likewise ReleaseLinux64 and ReleaseMacOS)
+// Optional: -buildVersion <version> builds under that version instead of bundleVersion (BuildVersion).
 // Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/... or Builds/Release/<platform>/...,
 // ignored by git).
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
@@ -72,8 +73,11 @@ namespace DreamForge.Build
         static void Build(BuildTarget target, string defaultOutput, bool release = false)
         {
             string output = OptionValue(OutputOption) ?? defaultOutput;
+            string version = BuildVersion.Choose(OptionValue(BuildVersion.Option), PlayerSettings.bundleVersion, out string versionProblem);
             string problem = null;
-            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
+            if (version == null)
+                problem = versionProblem;
+            else if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
                 problem = $"{target} is not installed in this Unity editor (Unity Hub > Installs > Add modules)";
             else if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) != ScriptingImplementation.Mono2x)
                 problem = "the Standalone scripting backend is not Mono (Project Settings > Player > Other Settings)";
@@ -104,9 +108,12 @@ namespace DreamForge.Build
             Debug.Log(services);
 
             BuildReport report;
+            string bundleVersion = PlayerSettings.bundleVersion;
             releasing = release;
             try
             {
+                PlayerSettings.bundleVersion = version;   // the player's Application.version
+                Debug.Log($"[Build] version {version}" + (version != bundleVersion ? $" ({BuildVersion.Option}; bundleVersion stays {bundleVersion})" : ""));
                 if (release) LeaveOutSteamPlugins();
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -122,6 +129,9 @@ namespace DreamForge.Build
             finally
             {
                 releasing = false;
+                PlayerSettings.bundleVersion = bundleVersion;
+                // The build writes ProjectSettings.asset while it holds this build's version: write it back.
+                AssetDatabase.SaveAssets();
             }
             var summary = report.summary;
             bool built = summary.result == BuildResult.Succeeded;
@@ -153,7 +163,7 @@ namespace DreamForge.Build
                 if (iconOk) Debug.Log(icon);
                 else Debug.LogWarning(icon);
             }
-            Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, {output}");
+            Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, version {version}, {output}");
         }
 
         /// <summary>
@@ -384,12 +394,13 @@ namespace DreamForge.Build
             if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
         }
 
+        /// <summary>The value after <paramref name="option"/> on the command line; "" when it is the last word, null without it.</summary>
         static string OptionValue(string option)
         {
             string[] args = Environment.GetCommandLineArgs();
-            for (int i = 0; i + 1 < args.Length; i++)
+            for (int i = 0; i < args.Length; i++)
                 if (string.Equals(args[i], option, StringComparison.OrdinalIgnoreCase))
-                    return args[i + 1];
+                    return i + 1 < args.Length ? args[i + 1] : "";
             return null;
         }
     }
