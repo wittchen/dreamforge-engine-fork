@@ -198,6 +198,11 @@ On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and 
 - **Full update:** the list showed *Version 0.0.2 is out*; a click on *Update* (the owner's) loaded the full package (58.2 MB;
   the installer leaves no base package, so the first update has no delta), the list quit, `UpdateMac` swapped the app in
   two seconds and started 0.0.2, which found nothing newer; the app's signature was whole afterwards.
+- **Delta update** from there to 0.0.3, a build of its own: the delta (156 KB) was patched onto the full package 0.0.2 from the first update; the
+  result held the same 221 files as the full package 0.0.3, and the app came back as 0.0.3, signed whole.
+- **Window:** it opened at 1280 × 800 points on a Retina display, Unity remembered the size, and the game list (dragged by
+  the owner) and *Strahd's Possession* (enlarged with the green button, which fills the screen without going to full
+  screen) followed the new size.
 - **Network** (`tools/net_probe.sh --allow-github`): the installed app, looking at the fork's GitHub releases, opened one
   connection, to GitHub (exit 0), and found nothing newer, since they hold no macOS package; the same build not installed opened none.
 
