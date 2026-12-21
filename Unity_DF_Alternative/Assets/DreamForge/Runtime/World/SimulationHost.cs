@@ -335,6 +335,8 @@ namespace DreamForge.World
             screens.PaletteIntensity = g.Options.PaletteIntensity;
             screens.ScreenPalette = g.ScreenPalette;
             screens.ScreenPaletteDimmed = g.ScreenPaletteDimmed;
+            screens.FilmPalette = g.FilmPalette;   // while a film runs the whole screen shows in its palette
+            screens.FilmPaletteVersion = g.FilmPaletteVersion;
             screens.FadesOut = g.PaletteFadesOut;
             screens.FadesIn = g.PaletteFadesIn;
             screens.Clock = (runner != null ? runner.Ticks : 0) + tickRest;   // the defeat's wipe plays on the game's clock

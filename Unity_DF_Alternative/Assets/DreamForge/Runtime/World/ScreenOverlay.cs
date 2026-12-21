@@ -14,7 +14,8 @@ namespace DreamForge.World
     /// on black, also when the frame is hidden, with the page over it; the conversation's pages (ScreenLayers.FullOverPlay)
     /// lie over the standing play screen with its view picture and message line instead, with the window around the
     /// screen black when the frame is hidden. A spell book screen shows in its own palette, dimmed under its list
-    /// (GameState.ScreenPalette, ScreenPaletteDimmed; <see cref="ScreenPalettes"/>), and the palette's fades between the
+    /// (GameState.ScreenPalette, ScreenPaletteDimmed; <see cref="ScreenPalettes"/>), a film's pictures in the film's own
+    /// palette (GameState.FilmPalette), redrawn with each new picture and each change of that palette, and the palette's fades between the
     /// screens darken the whole window (<see cref="PaletteFade"/>). The view picture (with the defeat's wipe) and the page
     /// (the game menu's strip too) show also while the frame is hidden (H), in the screen's place, since the game waits
     /// for a click on them; not in the view from above, where nothing is pumped; the message line shows with the frame.
@@ -56,6 +57,13 @@ namespace DreamForge.World
         /// <summary>How many palette fades out and in the game ran (GameState.PaletteFadesOut, PaletteFadesIn).</summary>
         public int FadesOut { get; set; }
         public int FadesIn { get; set; }
+        /// <summary>
+        /// The film's palette while a film runs (GameState.FilmPalette: 768 bytes, 6 bits per component; null for none) and the
+        /// count of its changes (FilmPaletteVersion): the whole-screen layer shows in it, without the palette's intensity and
+        /// without dimming (<see cref="ScreenPalettes"/>), at the screen's own size, never composed with HD overrides.
+        /// </summary>
+        public byte[] FilmPalette { get; set; }
+        public int FilmPaletteVersion { get; set; }
 
         [SerializeField, Range(1, 8)] int hdScale = 4;
 
@@ -73,6 +81,10 @@ namespace DreamForge.World
         int fullOps, fullResets = -1;
         (int Set, int Palette, bool Dimmed, int Intensity) fullSet = (-1, -1, false, 0);
         IndexedCanvas.Op fullLast;
+        // While a film runs: the film's palette version and the whole-screen layer's count of replaced lists as last drawn
+        // (each film picture draws the layer anew), and whether the whole-screen layer last showed a film's picture.
+        (bool On, int Version, int Resets) filmSeen = (false, 0, 0);
+        bool fullFilm;
         // The defeat's wipe (ScreenLayers.WipeRandomRows): the view layer before and after it, the passes of its steps,
         // how long it has played; the view layer as last drawn (bottom row first).
         byte[] viewRaw, wipeFrom, wipeTo, wipeMix;
@@ -97,7 +109,12 @@ namespace DreamForge.World
         void Refresh()
         {
             bool fullGrew = Layers.FullOpen && Layers.Full.Ops.Count != fullOps;
-            if (Layers.Version == version && PaletteSet == set && (ScreenPalette, ScreenPaletteDimmed) == screenSet && PaletteIntensity == intensity && !fullGrew) return;
+            bool film = FilmPalette != null;
+            // A film draws each picture anew on the whole-screen layer (its list starts again: Full.Resets) and fades through
+            // its palette alone (FilmPaletteVersion); neither counts the layers' version.
+            var filmNow = (film, film ? FilmPaletteVersion : 0, film && Layers.FullOpen ? Layers.Full.Resets : 0);
+            bool changed = Layers.Version != version || PaletteSet != set || (ScreenPalette, ScreenPaletteDimmed) != screenSet || PaletteIntensity != intensity;
+            if (!changed && !fullGrew && filmNow == filmSeen) return;
             if (colors == null)
             {
                 string path = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string error);
@@ -105,16 +122,20 @@ namespace DreamForge.World
                 colors = ColorsFile.Open(path);
             }
             var palette = ScreenPalettes.Brightened(colors.Get(Mathf.Max(0, PaletteSet)), PaletteIntensity);
-            viewShown = Layers.ShownViewPicture >= 0;
-            if (viewShown) FillView(palette);
-            else viewRaw = null;
-            message = Fill(message, Layers.Message, palette);
-            pageShown = Layers.PageOpen;
-            if (pageShown) page = Fill(page, Layers.Page, palette);
+            if (changed || fullGrew)   // a film's new picture or palette alone redraws only the whole-screen layer
+            {
+                viewShown = Layers.ShownViewPicture >= 0;
+                if (viewShown) FillView(palette);
+                else viewRaw = null;
+                message = Fill(message, Layers.Message, palette);
+                pageShown = Layers.PageOpen;
+                if (pageShown) page = Fill(page, Layers.Page, palette);
+            }
             bool opened = Layers.FullOpen && !fullShown;
             fullShown = Layers.FullOpen;
-            if (fullShown) FillFull(ScreenPalettes.ForFull(colors.Count, colors.Get, palette, ScreenPalette, ScreenPaletteDimmed, PaletteIntensity), opened);
+            if (fullShown) FillFull(ScreenPalettes.ForFull(colors.Count, colors.Get, palette, ScreenPalette, ScreenPaletteDimmed, PaletteIntensity, FilmPalette), opened);
             else fullOps = 0;
+            filmSeen = filmNow;
             version = Layers.Version;
             set = PaletteSet;
             intensity = PaletteIntensity;
@@ -188,10 +209,14 @@ namespace DreamForge.World
         void FillFull(Palette palette, bool opened)
         {
             var c = Layers.Full;
-            if (!UsesHd)
+            bool film = FilmPalette != null;
+            if (!UsesHd || film)
             {
+                // A film's pictures have no HD overrides: at the screen's size, never composed at hdScale times it.
+                if (full != null && full.width != c.Width) { Destroy(full); full = null; }
                 full = Fill(full, c, palette);
                 fullOps = c.Ops.Count;
+                fullFilm = film;
                 return;
             }
             int w = c.Width * hdScale, h = c.Height * hdScale;
@@ -201,9 +226,10 @@ namespace DreamForge.World
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
             var paletteNow = (PaletteSet, ScreenPalette, ScreenPaletteDimmed, PaletteIntensity);
-            bool again = opened || paletteNow != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
+            bool again = opened || fullFilm || paletteNow != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
                          || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
             fullResets = c.Resets;
+            fullFilm = false;
             fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps);
             fullOps = c.Ops.Count;
             fullLast = c.Ops[fullOps - 1];

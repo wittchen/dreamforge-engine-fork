@@ -749,6 +749,11 @@ namespace DreamForge.World
 
         void DrawCursor()
         {
+            if (loader.Host?.State != null && loader.Host.State.FilmHidesPointer)
+            {
+                Cursor.visible = false;   // a film hides the pointer while it runs (GameState.FilmHidesPointer), the system's too
+                return;
+            }
             FollowCursorIntensity();
             bool locked = pointer.Locked;
             bool ours = cursors != null && cursors.Length > PointerCursor;

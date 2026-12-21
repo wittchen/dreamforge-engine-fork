@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The palette a spell book screen is shown in and the palette's fades (Runtime/World/ScreenPalettes.cs, drawn by
 // ScreenOverlay): the screen's own COLORS entry dimmed as the original dims it on the 6-bit values (revenloft-re
-// src/game/ui/menu.c, pal_blend_toward(g_palette, 0, 0xec, 6, 3, black)); the fades in eight steps, black between a fade
+// src/game/ui/menu.c, pal_blend_toward(g_palette, 0, 0xec, 6, 3, black)); a film's own palette over all of that; the fades in eight steps, black between a fade
 // out and the next fade in; and the game menu's memorize played through them ends bright again.
 using System;
 using DreamForge.Core;
@@ -54,6 +54,32 @@ namespace DreamForge.Tests.World
             Assert.That(ScreenPalettes.ForFull(13, get, set, 11, true).Rgb, Is.EqualTo(ScreenPalettes.Dimmed(FromSix(11)).Rgb), "dimmed");
             Assert.That(ScreenPalettes.ForFull(13, get, set, SpellBookScreen.NoPalette, true), Is.SameAs(set), "no screen palette: the level's set");
             Assert.That(ScreenPalettes.ForFull(11, get, set, 11, false), Is.SameAs(set), "an entry COLORS doesn't have: the level's set");
+        }
+
+        /// <summary>
+        /// While a film runs the whole screen shows in the film's palette, its 6-bit values made 8 bits by v * 255 / 63: over a
+        /// screen's own COLORS entry, without the option "Palette Intensity" and without dimming (Thomas, 21.12.2026: "Nein,
+        /// wie im Original"); the film's bytes changed in place (a fade in the film) show at the next call. Without a film's
+        /// palette the screen's palette stays as before.
+        /// </summary>
+        [Test]
+        public void AFilmsPaletteBeatsTheScreensPaletteTheIntensityAndTheDimming()
+        {
+            var set = FromSix(100);
+            Func<int, Palette> get = k => FromSix(k);
+            var six = new byte[AnmFile.PaletteBytes];
+            for (int i = 0; i < six.Length; i++) six[i] = (byte)((i * 5 + 1) % 64);
+            byte[] Want(byte[] s) { var w = new byte[s.Length]; for (int i = 0; i < s.Length; i++) w[i] = (byte)(s[i] * 255 / 63); return w; }
+
+            Assert.That(ScreenPalettes.ForFull(13, get, set, 11, true, 4, six).Rgb, Is.EqualTo(Want(six)), "over the mage's screen, dimmed and brightened");
+            Assert.That(ScreenPalettes.ForFull(13, get, set, SpellBookScreen.NoPalette, false, 0, six).Rgb, Is.EqualTo(Want(six)), "over the level's set");
+            for (int i = 0; i < six.Length; i++) six[i] = (byte)(six[i] / 2);
+            Assert.That(ScreenPalettes.ForFull(13, get, set, 11, false, 2, six).Rgb, Is.EqualTo(Want(six)), "the same bytes changed: the new values");
+
+            Assert.That(ScreenPalettes.ForFull(13, get, set, 11, true, 4, null).Rgb,
+                        Is.EqualTo(ScreenPalettes.Dimmed(ScreenPalettes.Brightened(FromSix(11), 4)).Rgb), "no film: the screen's own, brightened and dimmed");
+            Assert.That(ScreenPalettes.ForFull(13, get, set, SpellBookScreen.NoPalette, false, 4, null), Is.SameAs(set), "no film: the level's set");
+            Assert.Throws<ArgumentException>(() => ScreenPalettes.ForFull(13, get, set, 11, false, 0, new byte[767]));
         }
 
         /// <summary>A fade out darkens in eight steps (7/8 first) over the fade's ticks and stays black; a fade in brightens from 1/8.</summary>
