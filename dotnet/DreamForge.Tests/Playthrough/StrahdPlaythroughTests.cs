@@ -3,6 +3,7 @@
 // section, each doing what the player does there (a conversation, an item, a place, a fight) through the game's rules,
 // with the quest flags and their readers checked on the way. The sections are the story's (Sections), run one after
 // another in one world.
+using System;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using NUnit.Framework;
@@ -11,12 +12,28 @@ namespace DreamForge.Tests.Playthrough
 {
     public class StrahdPlaythroughTests
     {
+        /// <summary>
+        /// The whole story in one world: every section finds what it needs from the ones before it (StrahdPlayer.Needs only
+        /// checks here). Set on the state are the party's places, its health between and in the fights and the order of its
+        /// packs; everything else comes from the game's rules.
+        /// </summary>
         [Test]
-        public void TheOpeningLeadsToTheFirstVillage()
+        public void FromTheQuickStartToTheEnding([Values(true, false)] bool living)
         {
             var p = StrahdPlayer.QuickStart();
-            Sections.Opening(p);
-            Sections.FirstVillage(p);
+            foreach (var section in new Action<StrahdPlayer>[]
+            {
+                Sections.Opening, Sections.FirstVillage, Sections.IrmgardeJoins, Sections.SecondVillage, Sections.House14Asks,
+                Sections.IrmgardeLeavesForLevelB, Sections.Level5AndVladislav, Sections.IrmgardeAgain, Sections.IrmgardesWall,
+                Sections.Mansion, Sections.FilmSevenOpensLevelB,
+                Sections.Level9Relic, Sections.CompanionsFoundAgain, Sections.TownCompanions, Sections.TownTalk, Sections.TownRelic,
+                Sections.TheWallOpens, Sections.FifteenPieces, Sections.GlassAndLetter, Sections.PiecesPaid, Sections.Mirrors,
+                Sections.Level1AAndRyszard, Sections.GhostsAndDust, Sections.Level4And3, Sections.TomeOfEvil, Sections.RodOfRebirth,
+                Sections.Possession, Sections.DocumentOfLevel1, Sections.SpecialScrolls, Sections.SeedPuzzle,
+                Sections.CompanionsOfTheFinale, Sections.ThroughTheIllusion, Sections.Finale,
+                Sections.TheFogHidesWhatIsFar, Sections.StrahdReturnsAndFalls,
+                living ? Sections.Ending : Sections.EndingWithoutTheLiving,
+            }) section(p);
         }
     }
 

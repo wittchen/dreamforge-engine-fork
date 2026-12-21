@@ -28,6 +28,7 @@ namespace DreamForge.Tests.Playthrough
             var g = p.G;
             p.Section = "Strahd's return";
             p.Needs(items: new[] { Rays });
+            p.MakeRoom(8, atTheEnd: true);
             p.Go(0x1d, 70, 52, 90);
             Assert.That(p.Figure(8), Is.EqualTo(-1), "Strahd's return: away before (quest flag 0x3a clear)");
             p.AnswerPolicy = n => -1;         // its one answer comes back each time; the right button leaves
@@ -109,6 +110,34 @@ namespace DreamForge.Tests.Playthrough
             Assert.That(Shown(), Is.EqualTo(inFog), "view distance: hidden again");
         }
 
+        /// <summary>Irmgarde, who left for level 0xb, waits where she was met (figure 0x52 of level 0x18; quest flag 9 is clear again) and joins once more.</summary>
+        public static void IrmgardeAgain(StrahdPlayer p)
+        {
+            p.Section = "Irmgarde again";
+            p.Needs(flags: new[] { 0x45, 0x50 });
+            p.AssertNotFlags("she had left", 9);
+            p.Go(0x18, 25, 4, 180);
+            p.Join(0x52, new[] { 1, 0 }, "IRMGARDE");
+            p.AssertFlags("Irmgarde in the party", 9);
+        }
+
+        /// <summary>
+        /// Tatian (figure 0x26 of level 0xa) and Vladislav (0x3d of level 5) taken into the party for the finale, each in the
+        /// place of the companion who is with it, unless they are in it already.
+        /// </summary>
+        public static void CompanionsOfTheFinale(StrahdPlayer p)
+        {
+            p.Section = "companions of the finale";
+            string[] Others() => p.G.Party.Where(m => m != null && (m.Status & Companions.Guest) != 0 && (m.Status & Companions.Gone) == 0 && m.Name != "TATIAN").Select(m => m.Name).ToArray();
+            if (StrahdParty.FindNpc(p.G, "TATIAN") == -1)
+            {
+                p.Go(0xa, 91, 46, 0);
+                p.Join(0x26, new[] { 0, 1 }, "TATIAN", Others());
+            }
+            p.Go(5, 21, 51, 0);
+            p.Join(0x3d, new[] { 2 }, "VLADISLAV", Others());
+        }
+
         /// <summary>
         /// Level 5: a step into the fixture of type 0x7a at (55, 9) starts the finale: the party at the gate of level 0x18
         /// (cell 0x26, 0x37, facing 90), story event 0x12; Vladislav and Tatian leave with their quest flags (0x17 set and 0xc
@@ -157,14 +186,16 @@ namespace DreamForge.Tests.Playthrough
         }
 
         /// <summary>
-        /// The other ending: item 0x79 used by a companion while none of the party's own members lives: film 11 instead of
-        /// 10, then the credits and the end of the program.
+        /// The other ending: Anshelm joins where he waits (figure 0x44 of level 0x18) and uses item 0x79 while none of the
+        /// party's own members lives: film 11 instead of 10, then the credits and the end of the program.
         /// </summary>
         public static void EndingWithoutTheLiving(StrahdPlayer p)
         {
             var g = p.G;
             p.Section = "ending without the living";
-            p.Needs(items: EndingRelics.Append(EndingItem).ToArray(), companions: new[] { "ANSHELM" });
+            p.Needs(flags: new[] { 0x23 }, items: EndingRelics.Append(EndingItem).ToArray());
+            p.Go(0x18, 21, 57, 0);
+            p.Join(0x44, new[] { 0, 0 }, "ANSHELM");
             int companion = StrahdParty.FindNpc(g, "ANSHELM");
             for (int k = 0; k < GameState.PartySize; k++)
                 if (k != companion && g.Party[k] != null && (g.Party[k].Status & Companions.Gone) == 0)

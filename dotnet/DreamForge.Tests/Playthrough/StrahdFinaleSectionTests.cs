@@ -25,11 +25,5 @@ namespace DreamForge.Tests.Playthrough
 
         [Test]
         public void TheFinaleTakesThePartyToTheGate() => Sections.Finale(Alone());
-
-        [Test]
-        public void TheEndingPlaysItsFilmAndTheCreditsEndTheProgram() => Sections.Ending(Alone());
-
-        [Test]
-        public void WithoutTheLivingTheOtherFilmPlays() => Sections.EndingWithoutTheLiving(Alone());
     }
 }

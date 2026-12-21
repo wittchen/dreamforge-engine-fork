@@ -215,11 +215,22 @@ namespace DreamForge.Tests.Playthrough
             return tried;
         }
 
-        /// <summary>Whether the party can stand in cell (col, row): 1 free, 0 blocked, -1 a fixture moves it (the probe triggers nothing).</summary>
+        /// <summary>
+        /// Whether the party can stand in cell (col, row): 1 free, else not. The probe is asked first: asked as the party, a
+        /// teleporter, a mirror or the finale's fixture there would take it along. The probe takes no doorway, so a door's
+        /// cell is asked as the party at once.
+        /// </summary>
         int CanStandAt(int col, int row)
         {
+            bool door = G.Here.Objects.Find(col, row) is { Kind: CellObjects.KindDoor };
+            int probe = door ? 1 : Ask(col, row, PartyMotion.MoverProbe);
+            return probe == 1 ? Ask(col, row, PartyMotion.MoverParty) : probe;
+        }
+
+        int Ask(int col, int row, int who)
+        {
             var result = new Out<int>();
-            RunToEnd(PartyMotion.CanStandAt(G, row << 16 | PartyMotion.CellCentre, col << 16 | PartyMotion.CellCentre, -1, result));
+            RunToEnd(PartyMotion.CanStandAt(G, row << 16 | PartyMotion.CellCentre, col << 16 | PartyMotion.CellCentre, who, result));
             return result.Value;
         }
 
@@ -317,7 +328,6 @@ namespace DreamForge.Tests.Playthrough
         public Func<int, int> AnswerPolicy;
 
         int answersUsed;
-        public Action<string> Trace;
 
         /// <summary>As above, the answer chosen by <paramref name="choose"/> from the number shown (-1: the right button, which leaves the answers).</summary>
         public void Converse(Func<int, int> choose, int drop = -1, int expectedAnswers = -1)
@@ -327,7 +337,6 @@ namespace DreamForge.Tests.Playthrough
             for (int guard = 0; G.UiScreen == Conversation.ScreenConversation && !Ended; guard++)
             {
                 Assert.That(guard, Is.LessThan(300), $"{Section}: conversation {id:x} never ends");
-                Trace?.Invoke($"{guard}: pc {G.Dialogue.Pc} menu {G.Dialogue.MenuActive} answers {InAnswers()} page {G.Screen.PageOpen} screen {G.UiScreen} buttons {G.Input.Buttons} last {last.Kind}/{last.WaitTicks}");
                 if (InAnswers())
                 {
                     int pc = G.Dialogue.Pc, n = G.Dialogue.AnswerCount;
@@ -446,10 +455,14 @@ namespace DreamForge.Tests.Playthrough
             Assert.That(done(), Is.True, $"{Section}: {what}");
         }
 
-        /// <summary>The item on the cursor into the first free pack slot (on the state).</summary>
+        /// <summary>
+        /// The item on the cursor into the first free pack slot (on the state); with every pack full something the story does
+        /// not ask for is laid down first (<see cref="MakeRoom"/>).
+        /// </summary>
         public void Stow()
         {
             if (G.HeldItem == -1) return;
+            if (FreePackSlots == 0) MakeRoom(1);
             int item = G.HeldItem, identified = G.HeldFlag;
             for (int m = 0; m < GameState.PartySize; m++)
             {
@@ -664,7 +677,7 @@ namespace DreamForge.Tests.Playthrough
 
         // ---- the flags
 
-        public bool Flag(int flag) => G.TestQuestFlag(flag) == 1;
+        public bool Flag(int flag) => G.TestQuestFlag(flag) != 0;        // 31 and 63 answer -1, as in the original
 
         public void AssertFlags(string what, params int[] flags)
         {
