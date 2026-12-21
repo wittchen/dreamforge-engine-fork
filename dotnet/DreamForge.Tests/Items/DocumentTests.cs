@@ -287,7 +287,7 @@ namespace DreamForge.Tests.Items
             Assert.That(g.TestQuestFlag(0x40), Is.EqualTo(0), "row 0x76 is outside 0x77 to 0x79");
             g.PartyY = TestWorld.Fx(0x78, 0x8000);
             TestWorld.RunClicking(g, StrahdStoryItems.DigWithPick(g));
-            Assert.That((g.TestQuestFlag(0x40), g.TestQuestFlag(0x9d)), Is.EqualTo((1, 1)), "column 3, row 0x78 on level 0xb");
+            Assert.That((g.TestQuestFlag(0x40), g.TestQuestFlag(0xbb), g.TestQuestFlag(0x9d)), Is.EqualTo((1, 1, 0)), "column 3, row 0x78 on level 0xb; remark 59 counts as said, not 29: DF-E157");
             Assert.That(g.Here.FloorItems.Select(o => (int)o.Type), Does.Contain(0x71), "item 0x71 out of the ground");
         }
 

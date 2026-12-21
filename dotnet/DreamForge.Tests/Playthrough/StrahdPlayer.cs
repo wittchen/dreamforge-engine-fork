@@ -54,11 +54,15 @@ namespace DreamForge.Tests.Playthrough
             }
         }
 
-        /// <summary>The quick start as SimulationHost begins it, its opening remark closed.</summary>
-        public static StrahdPlayer QuickStart()
+        /// <summary>
+        /// The quick start as SimulationHost begins it, its opening remark closed. The figures' chance follows the time the
+        /// machine started (Monsters.Think), so <paramref name="bootTicks"/> fixes it: the same number, the same run.
+        /// </summary>
+        public static StrahdPlayer QuickStart(uint bootTicks = 0x12345)
         {
             levels ??= LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
             var g = GameWorld.Create(Strahd, levels, Read);
+            g.Clock.BootTicksAtZero = bootTicks;
             var save = SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
             IEnumerable<Request> StartThenLoop()
             {
@@ -119,7 +123,7 @@ namespace DreamForge.Tests.Playthrough
         public void FramesUntil(Func<bool> done, int max, string what)
         {
             for (int i = 0; i < max && !done(); i++) Frames(1);
-            Assert.That(done(), Is.True, $"{Section}: {what}");
+            Assert.That(done(), Is.True, $"{Section}: {what} ({State()})");
         }
 
         /// <summary>
@@ -357,6 +361,14 @@ namespace DreamForge.Tests.Playthrough
 
         // ---- hands and items
 
+        /// <summary>The first of the party's own members who can act: a section may leave one dead, as a fight may.</summary>
+        public int Able()
+        {
+            int k = Array.FindIndex(G.Party, c => c != null && (c.Status & (Companions.Guest | PartyMotion.CannotAct)) == 0);
+            Assert.That(k, Is.Not.EqualTo(-1), $"{Section}: one of the party's own members can act ({State()})");
+            return k;
+        }
+
         /// <summary>A click on hand <paramref name="hand"/> of member <paramref name="member"/>: its item is used, or swapped with the one on the cursor.</summary>
         public void ClickHand(int member, int hand)
         {
@@ -452,7 +464,7 @@ namespace DreamForge.Tests.Playthrough
                 else if (G.Screen.PageOpen || last.Kind == RequestKind.WaitInput) Click(ViewCol, ViewRow);
                 Frames(1);
             }
-            Assert.That(done(), Is.True, $"{Section}: {what}");
+            Assert.That(done(), Is.True, $"{Section}: {what} ({State()})");
         }
 
         /// <summary>
@@ -589,8 +601,8 @@ namespace DreamForge.Tests.Playthrough
         }
 
         /// <summary>
-        /// While set, the living members stand every blow, lose no level to a draining one and no paralysis holds them (on
-        /// the state, before each frame); cleared, they are at full hit points. A fight's outcome is the combat tests': the
+        /// While set, the members living at that moment stand every blow, lose no level to a draining one (which kills on the
+        /// last) and no paralysis holds them (on the state, before each frame); cleared, they are at full hit points. A fight's outcome is the combat tests': the
         /// sections need its story.
         /// </summary>
         public bool Unharmed
@@ -598,7 +610,7 @@ namespace DreamForge.Tests.Playthrough
             get => unharmed;
             set
             {
-                if (value) whole = G.Party.Select(c => c == null ? default : ((int[])c.Levels.Clone(), c.MaxHitPoints)).ToArray();
+                if (value) whole = G.Party.Select(c => c == null || (c.Status & (Companions.Gone | Companions.Dead)) != 0 ? default : ((int[])c.Levels.Clone(), c.MaxHitPoints)).ToArray();
                 Heal(value);
                 unharmed = value;
             }
@@ -612,11 +624,11 @@ namespace DreamForge.Tests.Playthrough
             for (int k = 0; k < whole.Length; k++)
             {
                 var c = G.Party[k];
-                if (c == null || whole[k].levels == null || (c.Status & (Companions.Gone | Companions.Dead)) != 0) continue;
+                if (c == null || whole[k].levels == null || (c.Status & Companions.Gone) != 0) continue;
                 whole[k].levels.CopyTo(c.Levels, 0);
                 c.MaxHitPoints = whole[k].maxHitPoints;
                 c.HitPoints = shielded ? 1000 : c.MaxHitPoints;
-                c.Status &= ~StrahdParty.Paralysed;
+                c.Status &= ~(StrahdParty.Paralysed | Companions.Dead);     // the last level drained kills at once
             }
         }
 
@@ -640,7 +652,8 @@ namespace DreamForge.Tests.Playthrough
 
         /// <summary>The state for a message: place, screen, what waits, the message line and the last events.</summary>
         string State() => $"level {G.Level:x} ({G.PartyX >> 16}, {G.PartyY >> 16}) facing {G.Facing}, page {G.Screen.PageOpen}, screen {G.UiScreen}, story event {G.PendingStoryEvent}, world {G.WorldActive}, " +
-                          $"waits {last.Kind} {last.WaitTicks}, clicks {G.Input.ClickHead}/{G.Input.ClickTail}, message '{G.MessageText}', events {string.Join(", ", Events.Skip(Math.Max(0, Events.Count - 6)))}";
+                          $"waits {last.Kind} {last.WaitTicks}, clicks {G.Input.ClickHead}/{G.Input.ClickTail}, " +
+                          $"party {string.Join(" ", G.Party.Select(c => c == null ? "-" : $"{c.Status:x}:{c.HitPoints}"))}, message '{G.MessageText}', events {string.Join(", ", Events.Skip(Math.Max(0, Events.Count - 6)))}";
 
         /// <summary>Whether a question stands that looks for a click each tick (the main loop waits a whole frame).</summary>
         bool Asks => last.Kind == RequestKind.Frame && last.WaitTicks == 1;

@@ -26,13 +26,12 @@ namespace DreamForge.Tests.Playthrough
         }
 
         /// <summary>
-        /// The ten. Number 3's farewell sets quest flag 0x21, but its waiting figure (type 0x2f) looks for 0x1b, which
-        /// nothing sets: it waits nowhere (a slip of the original, PUBLISHABLE_FINDINGS.md F-51).
+        /// The ten. Number 3 waits in level 0x14 only since DF-E156: the original set flag 0x21 alone, which nothing reads.
         /// </summary>
         public static readonly CompanionsWay[] Ways =
         {
             new CompanionsWay(0, 0x2d, 0x15, 0x43, 0x14, 0x19), new CompanionsWay(1, 0x3f, 0x19, 0x45, 0x0a, 0x1c),
-            new CompanionsWay(2, 0x2c, 0x00, 0, 0, 0x11), new CompanionsWay(3, 0x2e, 0x08, 0, 0, 0x21),
+            new CompanionsWay(2, 0x2c, 0x00, 0, 0, 0x11), new CompanionsWay(3, 0x2e, 0x08, 0x2f, 0x14, 0x1b),
             new CompanionsWay(4, 0x26, 0x0a, 0x26, 0x0a, -1), new CompanionsWay(5, 0x52, 0x18, 0x52, 0x18, -1),
             new CompanionsWay(6, 0x31, 0x09, 0x44, 0x18, 0x23), new CompanionsWay(7, 0x40, 0x1b, 0x40, 0x1b, -1),
             new CompanionsWay(8, 0x3d, 0x05, 0x3d, 0x05, -1), new CompanionsWay(9, 0x27, 0x17, 0x28, 0x0a, 0x0e),
@@ -76,9 +75,17 @@ namespace DreamForge.Tests.Playthrough
                 p.Go(way.MetLevel, 3, 3, 0);
                 Assert.That(p.Figure(way.Met), Is.EqualTo(-1), $"{p.Section}: the dead is not met again");
             }
+            if (way.Waits != way.Met && !dead)
+            {
+                p.Go(way.MetLevel, 3, 3, 0);
+                Assert.That(p.Figure(way.Met), Is.EqualTo(-1), $"{p.Section}: not where it was first met");
+            }
             if (way.Waits == 0) return;
             p.Go(way.WaitsLevel, 3, 3, 0);
             Assert.That(p.Figure(way.Waits) != -1, Is.EqualTo(!dead), $"{p.Section}: figure {way.Waits:x} in level {way.WaitsLevel:x}");
+            if (dead || way.Number != 3) return;
+            p.Join(way.Waits, new[] { 0, 0 }, way.Name, other, "ANSHELM");     // conversation 0xd, which the original never reached
+            p.AssertFlags("in the party again", 4 + way.Number);
         }
     }
 }

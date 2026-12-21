@@ -44,10 +44,13 @@ namespace DreamForge.Games
         /// <summary>
         /// Party slot <paramref name="slot"/> leaves in a conversation: one of the ten named companions, if living, says its
         /// farewell and the game waits for a click; its "in the party" quest flag (4 + n) is cleared, a dead one sets its
-        /// "died" flag (0xf + n), and six of them set a story flag (0: 0x19, 1: 0x1c, 2: 0x11, 3: 0x21, 6: 0x23, 9: 0xe).
+        /// "died" flag (0xf + n), and six of them set a story flag (0: 0x19, 1: 0x1c, 2: 0x11, 3: 0x21 and 0x1b, 6: 0x23, 9: 0xe).
         /// Nothing for any other name.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "npc_leave_farewell")]
+        [OriginalBug("DF-E156", "companion 3's farewell set quest flag 0x21, which nothing reads, where its waiting figure (type 0x2f of level 0x14) looks for 0x1b: the figure never came and its " +
+                                "conversation 0xd could not happen (PUBLISHABLE_FINDINGS.md F-51); the companion was back where it was first met",
+                     "0x1b is set too, so it waits in level 0x14; a farewell saved without it stays as it was (Thomas, 21.12.2026: \"Beheben\")", "src/game/script/dialogue.c:312")]
         public static IEnumerable<Request> Farewell(GameState g, int slot)
         {
             var member = g.Party[slot];
@@ -63,7 +66,7 @@ namespace DreamForge.Games
                     case 0: g.SetQuestFlag(0x19); break;
                     case 1: g.SetQuestFlag(0x1c); break;
                     case 2: g.SetQuestFlag(0x11); break;
-                    case 3: g.SetQuestFlag(0x21); break;
+                    case 3: g.SetQuestFlag(0x21); g.SetQuestFlag(0x1b); break;     // DF-E156
                     case 6: g.SetQuestFlag(0x23); break;
                     case 9: g.SetQuestFlag(0xe); break;
                 }

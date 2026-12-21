@@ -34,7 +34,7 @@ namespace DreamForge.Tests.World
             Assert.That(waits, Is.GreaterThan(0), "the farewell waits for a click");
             var said = Taken(g).Where(e => e.Kind == GameEventKind.PartySays).ToArray();
             Assert.That(said.Select(e => (e.Member, e.Value)), Is.EqualTo(new[] { (1, 0x18b) }));
-            Assert.That((g.TestQuestFlag(7), g.TestQuestFlag(0x21), g.TestQuestFlag(0xf + 3)), Is.EqualTo((0, 1, 0)));
+            Assert.That((g.TestQuestFlag(7), g.TestQuestFlag(0x21), g.TestQuestFlag(0x1b), g.TestQuestFlag(0xf + 3)), Is.EqualTo((0, 1, 1, 0)), "0x1b too: DF-E156");
         }
 
         [Test]

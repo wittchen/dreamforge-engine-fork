@@ -21,19 +21,9 @@ namespace DreamForge.Tests.Playthrough
         public void FromTheQuickStartToTheEnding([Values(true, false)] bool living)
         {
             var p = StrahdPlayer.QuickStart();
-            foreach (var section in new Action<StrahdPlayer>[]
-            {
-                Sections.Opening, Sections.FirstVillage, Sections.IrmgardeJoins, Sections.SecondVillage, Sections.House14Asks,
-                Sections.IrmgardeLeavesForLevelB, Sections.Level5AndVladislav, Sections.IrmgardeAgain, Sections.IrmgardesWall,
-                Sections.Mansion, Sections.FilmSevenOpensLevelB,
-                Sections.Level9Relic, Sections.CompanionsFoundAgain, Sections.TownCompanions, Sections.TownTalk, Sections.TownRelic,
-                Sections.TheWallOpens, Sections.FifteenPieces, Sections.GlassAndLetter, Sections.PiecesPaid, Sections.Mirrors,
-                Sections.Level1AAndRyszard, Sections.GhostsAndDust, Sections.Level4And3, Sections.TomeOfEvil, Sections.RodOfRebirth,
-                Sections.Possession, Sections.DocumentOfLevel1, Sections.SpecialScrolls, Sections.SeedPuzzle,
-                Sections.CompanionsOfTheFinale, Sections.ThroughTheIllusion, Sections.Finale,
-                Sections.TheFogHidesWhatIsFar, Sections.StrahdReturnsAndFalls,
-                living ? Sections.Ending : Sections.EndingWithoutTheLiving,
-            }) section(p);
+            foreach (var section in Sections.UpToTheEnding) section(p);
+            if (living) Sections.Ending(p);
+            else Sections.EndingWithoutTheLiving(p);
         }
     }
 
@@ -43,6 +33,20 @@ namespace DreamForge.Tests.Playthrough
     /// </summary>
     public static partial class Sections
     {
+        /// <summary>The story in the order played, all but the ending.</summary>
+        public static readonly Action<StrahdPlayer>[] UpToTheEnding =
+        {
+            Opening, FirstVillage, IrmgardeJoins, SecondVillage, House14Asks,
+            IrmgardeLeavesForLevelB, Level5AndVladislav, IrmgardeAgain, IrmgardesWall,
+            Mansion, FilmSevenOpensLevelB,
+            Level9Relic, CompanionsFoundAgain, TownCompanions, TownTalk, TownRelic,
+            TheWallOpens, FifteenPieces, GlassAndLetter, PiecesPaid, Mirrors,
+            Level1AAndRyszard, GhostsAndDust, Level4And3, TomeOfEvil, RodOfRebirth,
+            Possession, DocumentOfLevel1, SpecialScrolls, SeedPuzzle,
+            CompanionsOfTheFinale, ThroughTheIllusion, Finale,
+            TheFogHidesWhatIsFar, StrahdReturnsAndFalls,
+        };
+
         /// <summary>
         /// The quick start: the assassin struck down where his walk ends, his four pieces picked up, the closing scene,
         /// and the party in level 0x17.

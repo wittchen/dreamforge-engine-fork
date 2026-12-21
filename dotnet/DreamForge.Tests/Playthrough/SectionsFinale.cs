@@ -29,6 +29,7 @@ namespace DreamForge.Tests.Playthrough
             p.Section = "Strahd's return";
             p.Needs(items: new[] { Rays });
             p.MakeRoom(8, atTheEnd: true);
+            p.Unharmed = true;
             p.Go(0x1d, 70, 52, 90);
             Assert.That(p.Figure(8), Is.EqualTo(-1), "Strahd's return: away before (quest flag 0x3a clear)");
             p.AnswerPolicy = n => -1;         // its one answer comes back each time; the right button leaves
@@ -41,15 +42,15 @@ namespace DreamForge.Tests.Playthrough
             Assert.That(p.Figure(8), Is.Not.EqualTo(-1), "Strahd's return: present after the level's presence ran again");
 
             p.Section = "Strahd's fall";
-            p.Unharmed = true;
             var strahd = g.Here.Monsters[p.Figure(8)];
             strahd.Hp = 12;                   // the long fight is the combat tests'
             p.Strike(8, () => strahd.Hp == 10);
             p.Strike(8, null, 6);
             Assert.That((strahd.Hp, p.Flag(0x51)), Is.EqualTo((10, false)), "Strahd's fall: no weapon takes the last 10 hit points");
-            p.Hold(Rays, 0, 1);
+            int who = p.Able();
+            p.Hold(Rays, who, 1);
             int shots = 0;
-            for (; shots < 20 && !p.Flag(0x51); shots++) p.Shoot(0, 1, 8);
+            for (; shots < 20 && !p.Flag(0x51); shots++) p.Shoot(who, 1, 8);
             p.Settle();
             p.Unharmed = false;
             Assert.That(p.Flag(0x51), Is.True, $"Strahd's fall: the rays of item 0x73 take his last hit points (quest flag 0x51): {strahd.Hp} left after {shots}");
@@ -172,14 +173,15 @@ namespace DreamForge.Tests.Playthrough
             var g = p.G;
             p.Section = "ending";
             p.Needs(items: EndingRelics.Append(EndingItem).ToArray());
-            p.Hold(EndingItem, 0, 0);
+            int who = p.Able();
+            p.Hold(EndingItem, who, 0);
             int missing = p.TakeAway(0x77);
             int said = p.Events.Count;
-            p.Use(0, 0);
+            p.Use(who, 0);
             Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.Scene), Is.False, "ending: no film while a relic is missing");
             Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.PartySays), Is.True, "ending: story event 0x35 says what is missing");
             p.GiveBack(0x77, missing);
-            p.ClickHand(0, 0);
+            p.ClickHand(who, 0);
             p.WatchTheEnding();
             Assert.That(p.Events.Any(e => e.Kind == GameEventKind.Scene && e.Value == StrahdStory.EndingScene), Is.True, "ending: film 10");
             Assert.That(p.Events.Last(e => e.Kind == GameEventKind.Exit).Value, Is.EqualTo(0), "ending: the credits end the program with exit code 0");

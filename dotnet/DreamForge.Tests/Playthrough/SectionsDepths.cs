@@ -411,14 +411,11 @@ namespace DreamForge.Tests.Playthrough
         {
             var g = p.G;
             p.Section = "level b";
-            p.Needs(items: new[] { 0x65 });
-            if (p.Alone)
-            {
-                p.Visit(0x19);
-                Assert.That(p.Figure(0x24), Is.Not.EqualTo(-1), "level b: figure 24 is in level 19 before");
-                p.Visit(0x14);
-                Assert.That(p.Figure(0x42), Is.EqualTo(-1), "level b: figure 42 is not in level 14 before");
-            }
+            p.Needs(flags: new[] { 0x38 }, items: new[] { 0x65 });
+            p.Visit(0x19);
+            Assert.That(p.Figure(0x24), Is.Not.EqualTo(-1), "level b: figure 24 is in level 19 before");
+            p.Visit(0x14);
+            Assert.That(p.Figure(0x42), Is.EqualTo(-1), "level b: figure 42 is not in level 14 before");
             p.Visit(0xb);
             p.AssertFlags("level b entered", 0x1e);
             p.UseItem(0x65);
@@ -428,6 +425,11 @@ namespace DreamForge.Tests.Playthrough
             p.AssertFlags("digging in the field", 0x40);
             p.UseItem(0x65);
             Assert.That(g.Here.FloorItems.Count(f => f.Type == 0x71), Is.EqualTo(1), "level b: item 71 comes up once");
+            int from = p.Events.Count;
+            p.Step(3, 121);
+            Assert.That(p.LinesSince(from), Has.None.EqualTo(Remarks + 93), "level b: no more remark on the ground dug up (DF-E157)");
+            p.Step(22, 91);
+            Assert.That(p.LinesSince(from), Does.Contain(Remarks + 55), "level b: remark 29 of the level is still to come (DF-E157)");
             p.Take(0x71);
             p.ClickFixture(0x6e, 2, 117);
             p.AssertFlags("the picture", 0x53);
