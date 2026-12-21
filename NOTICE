@@ -32,6 +32,15 @@ Velopack -- https://github.com/velopack/velopack
     inside those packages. Copyright (c) 2021 Caelan Sayler, (c) 2024
     Velopack Ltd. MIT License, full text in LICENSES/velopack.txt.
 
+Newtonsoft.Json -- https://github.com/JamesNK/Newtonsoft.Json
+    JSON library in every player build (Newtonsoft.Json.dll), from Unity's
+    package com.unity.nuget.newtonsoft-json 3.2.2, which builds it from
+    Newtonsoft.Json-for-Unity and Json.Net.Unity3D; used by the settings
+    and by Velopack's library. Copyright (c) 2007 James Newton-King,
+    (c) 2016 SaladLab, (c) 2019 Kalle Jillheden, (c) 2019 Mike Wuetherick.
+    MIT License, the
+    package's notices for all four parts in LICENSES/newtonsoft-json.txt.
+
 AppImage type2-runtime -- https://github.com/AppImage/type2-runtime
     The runtime at the start of the Linux AppImage, which vpk puts there.
     Copyright (c) 2004-23 probonopd. MIT License, full text in

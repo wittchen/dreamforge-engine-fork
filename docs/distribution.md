@@ -101,8 +101,8 @@ the packages in a local folder (`DREAMFORGE_UPDATE_FEED`), on an invisible displ
   Besides Unity's `prefs` a release build leaves Velopack's folder `/var/tmp/velopack/DreamForge/` (its packages and an
   id for staged rollouts), its log `velopack_DreamForge.log` in the temporary folder and, after an update, the copied
   updater in `~/.cache/DreamForge/updater/`.
-- **First-time setup** in the same run, after the update, with Steam's real library (`/daten/SteamLibrary`, both
-  collections): *Found on Steam* named all three games, *Set up* unpacked 21, 70 and 87 files (298, 305 and 389 MB) in
+- **First-time setup** in the same run, after the update, with a real Steam library holding both
+  collections: *Found on Steam* named all three games, *Set up* unpacked 21, 70 and 87 files (298, 305 and 389 MB) in
   under five seconds, and all three tiles turned *Ready*.
 - **Windows through Proton** (GE-Proton11-19, a new prefix, the portable zip 0.1.0, Direct3D 12 off for Xvfb): the same
   way from *Version 0.1.1 is out* to the restart; `Update.exe` applied the package and started `current\DreamForge.exe`,
