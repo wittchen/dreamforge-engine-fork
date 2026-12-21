@@ -12,7 +12,7 @@ An open-source reimplementation of the engine behind three DreamForge role-playi
 
 Releases are on [GitHub](https://github.com/wittchen/dreamforge-engine-fork/releases/latest). Windows comes first:
 
-- **Windows (10 or 11, x64):** `DreamForge-win-Setup.exe` installs DreamForge for your user, with shortcuts on the desktop and in the start menu; `DreamForge-win-Portable.zip` runs without installing. Nothing is signed, so Edge warns at the download and Windows SmartScreen before the first start; how to get past both, and what Smart App Control does, is in [docs/distribution.md](docs/distribution.md).
+- **Windows (10 or 11, x64):** `DreamForge-win-Setup.exe` installs DreamForge for your user, with shortcuts on the desktop and in the start menu. Nothing is signed, so Edge warns at the download and Windows SmartScreen before the first start; how to get past both, and what Smart App Control does, is in [docs/distribution.md](docs/distribution.md).
 - **Linux (x64):** `DreamForge.AppImage`, made executable.
 - **macOS:** no package yet; build it from source ([docs/data-setup.md](docs/data-setup.md#5-player-builds)).
 

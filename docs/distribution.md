@@ -30,7 +30,7 @@ tools/velopack/pack.sh linux <version> Unity_DF_Alternative/Builds/Release/Linux
 ```
 
 - `<version>` is the build's version (bundleVersion, or `-buildVersion` of the build; [data-setup.md](data-setup.md#5-player-builds)), a semantic version such as `0.2.0`.
-- What comes out, for Windows: `DreamForge-<version>-full.nupkg`, from the second version on `DreamForge-<version>-delta.nupkg`, `DreamForge-win-Setup.exe`, `DreamForge-win-Portable.zip` (the program without installing), `releases.win.json` (the list the updater reads), `assets.win.json` and `RELEASES`; for Linux `DreamForge.AppImage`, `DreamForge-<version>-linux-full.nupkg` and `releases.linux.json`.
+- What comes out, for Windows: `DreamForge-<version>-full.nupkg`, from the second version on `DreamForge-<version>-delta.nupkg`, `DreamForge-win-Setup.exe`, `releases.win.json` (the list the updater reads), `assets.win.json` and `RELEASES`. vpk also makes `DreamForge-win-Portable.zip` (the program without installing); `pack.sh` removes it and leaves it out of `assets.win.json`, since the owner wants the installer only (21.12.2026), and vpk 1.2.161 has no switch against it; for Linux `DreamForge.AppImage`, `DreamForge-<version>-linux-full.nupkg` and `releases.linux.json`.
 - A delta package comes out when the previous version's full package lies in the output folder; so pack each version into the same folder. Measured on 21.12.2026: 0.1.0 to 0.1.1 (the same code, only the version differs) gave a full package of 56.2 MB and a delta of 150 KB; 4 of 222 files patched (`vpk delta patch` of the delta on 0.1.0 gave a package with the same contents as the full package of 0.1.1).
 - Before packing, the script refuses a build that holds a file or folder with `steam` in its name or a folder Unity marks as not to be shipped (`…_BackUpThisFolder_ButDontShipItWithYourGame`, `…_DoNotShip`), and a build whose `globalgamemanagers` doesn't carry `<version>`: so a plain build, or a release build whose own check failed, never goes out.
 - **Windows start program**: Velopack's `Setup.exe` and `Update.exe` start the main program with `--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete` or `--veloapp-uninstall` and wait for it, up to 30 seconds by Velopack's source ([hooks](https://docs.velopack.io/integrating/hooks)); Unity's own `DreamForge.exe` would open the game's window each time, and the installer warns when the program does not answer. `launcher.c` takes the place of Unity's exe under the same name: it answers these calls at once and otherwise loads `UnityPlayer.dll` and calls `UnityMain`, as Unity's exe does (Velopack's Unity sample does the same in C++ with Visual Studio). It also gives Windows what Unity's exe gives: the same exports (`NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, so that laptops with two graphics chips use the fast one; `D3D12SDKVersion` and `D3D12SDKPath`, so that Windows loads the Agility SDK the build carries in `D3D12/`) and the same manifest (DPI awareness per monitor, Common Controls). `tools/velopack/unity_exe.py` reads both from the build's own exe, the script compiles them in, reads them back from the start program and stops when they differ; it also stops when Unity's exe exports anything it doesn't know. It is built on macOS with mingw-w64 and carries the release icon. Right after installing, `Setup.exe` starts the program once with the environment variable `VELOPACK_FIRSTRUN` set; the start program then asks "DreamForge is installed. Start it now?" and quits on *No* instead of opening the game unasked. The start after an update (`Update.exe`, `VELOPACK_RESTART`) is not asked about. The other way was a C# start program (`dotnet publish -r win-x64`, self-contained): about 60 MB in every full package, and Native AOT can't be built for Windows on macOS; the owner chose the C stub (21.12.2026).
@@ -50,7 +50,7 @@ of the list, no switch to turn it off, downloading only on a click).
   without the module (the editor, a plain build, macOS) nothing sets `AppUpdate.Updater` and the line stays empty.
 - **When:** at start the module runs Velopack's start code (`VelopackApp.Build().Run()`, with Velopack's own apply at
   start turned off: it would end the process with `Environment.Exit`). It only acts in a copy Velopack installed: the
-  Windows install from `Setup.exe` (`current\` beside `Update.exe`) or the portable zip, and the Linux AppImage
+  Windows install from `Setup.exe` (`current\` beside `Update.exe`) and the Linux AppImage
   (`APPIMAGE`, `UpdateNix` inside it). A build folder copied by hand gets no update check. The check runs off the main
   thread each time the game list opens; a start with `-game` skips the list and with it the check.
 - **What the line shows:** *Looking for a new version …*; *Version x is out* with the button *Update*; *Downloading x:
@@ -78,11 +78,13 @@ of the list, no switch to turn it off, downloading only on a click).
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
 - **What a release needs:** one GitHub release per version, not marked as pre-release (`GithubSource` is made with
   `prerelease: false` and skips those) whose assets are the output of `pack.sh` for both systems: `releases.win.json`, `releases.linux.json`, the
-  full and delta packages, `DreamForge-win-Setup.exe`, `DreamForge-win-Portable.zip` and `DreamForge.AppImage`. Velopack
+  full and delta packages, `DreamForge-win-Setup.exe` and `DreamForge.AppImage`; for people only the Setup and the
+  AppImage, the rest is what the self-update reads. Velopack
   finds a package by the name the `releases` file gives it, so the files keep `pack.sh`'s names. Pack each new version
   into the folder that holds the previous version's full package, or there is no delta. v0.1.0 and v0.1.1 were
-  published with `gh release create` (not `vpk upload github`), with exactly these files: for v0.1.0 seven (both full
-  packages, both `releases` files, Setup, Portable zip, AppImage), for v0.1.1 nine (the two delta packages added).
+  published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
+  packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
+  that was in them at first is deleted.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `assets.*.json`) is not needed by the engine and not
   uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
@@ -118,7 +120,8 @@ the packages in a local folder (`DREAMFORGE_UPDATE_FEED`), on an invisible displ
 - **First-time setup** in the same run, after the update, with a real Steam library holding both
   collections: *Found on Steam* named all three games, *Set up* unpacked 21, 70 and 87 files (298, 305 and 389 MB) in
   under five seconds, and all three tiles turned *Ready*.
-- **Windows through Proton** (GE-Proton11-19, a new prefix, the portable zip 0.1.0, Direct3D 12 off for Xvfb): the same
+- **Windows through Proton** (GE-Proton11-19, a new prefix, the portable zip 0.1.0, a form no longer shipped, Direct3D
+  12 off for Xvfb): the same
   way from *Version 0.1.1 is out* to the restart; `Update.exe` applied the package and started `current\DreamForge.exe`,
   the start program, which opened 0.1.1 without asking. Velopack found the install from the start program's path.
 - **Network** (`tools/net_probe_linux.py`): the installed 0.1.1 AppImage, looking at the fork's GitHub releases (none

@@ -64,6 +64,17 @@ case "$platform" in
         "$vpk" "[win]" pack --runtime win-x64 --packId DreamForge --packVersion "$version" --packTitle DreamForge \
             --packAuthors wittchen --packDir "$work/app" --mainExe DreamForge.exe --icon "$work/DreamForge.ico" \
             --outputDir "$output"
+        # No portable zip: the owner wants the installer only (21.12.2026). vpk 1.2.161 has no switch against it, so the
+        # zip goes again, and assets.win.json, the list of files to upload, leaves it out.
+        rm -f "$output/DreamForge-win-Portable.zip"
+        python3 -I - "$output/assets.win.json" <<'PY'
+import json, sys
+path = sys.argv[1]
+with open(path) as f:
+    assets = json.load(f)
+with open(path, "w") as f:
+    json.dump([a for a in assets if a.get("Type") != "Portable"], f)
+PY
         ;;
     linux)
         [ -f "$build/DreamForge.x86_64" ] && [ -f "$build/UnityPlayer.so" ] || { echo "not a Linux build: $build" >&2; exit 1; }
