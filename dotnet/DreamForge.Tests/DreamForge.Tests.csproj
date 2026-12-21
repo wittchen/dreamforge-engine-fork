@@ -22,6 +22,7 @@
     <Compile Include="$(EngineSrc)Runtime/Update/UpdaterCopy.cs" Link="Update/UpdaterCopy.cs" />
     <!-- macOS: the bundle's path for Velopack's locator, tried against Velopack's own locator. -->
     <Compile Include="$(EngineSrc)Runtime/Update/MacBundleProcess.cs" Link="Update/MacBundleProcess.cs" />
+    <Compile Include="$(EngineSrc)Runtime/Update/MacUpdateLock.cs" Link="Update/MacUpdateLock.cs" />
     <!-- The settings file's reader and writer; the game list and the game read it through Unity's persistentDataPath. -->
     <Compile Include="$(EngineSrc)Runtime/Settings/EngineSettings.cs" Link="Settings/EngineSettings.cs" />
     <!-- The key table and mouse look's turn for the simulation; the Unity half (SimulationInput) reads the keys. -->

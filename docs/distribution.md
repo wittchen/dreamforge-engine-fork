@@ -83,7 +83,11 @@ of the list, no switch to turn it off, downloading only on a click).
   `/Applications` belongs to `root`, so an update there may ask for the password (not tried); installed *for me only*
   into `~/Applications` the app belongs to the user. Velopack keeps its
   packages in `~/Library/Caches/velopack/DreamForge/packages/` and its log in
-  `~/Library/Logs/velopack_DreamForge.log`. Saves, `settings.json` and
+  `~/Library/Logs/velopack_DreamForge.log`. While it downloads, it locks the file `.velopack_lock` there; on macOS the
+  engine takes that lock itself (`Runtime/Update/MacUpdateLock.cs`), because Velopack 1.2.161 passes the path without its
+  closing zero byte, and under Unity's Mono that failed for every path whose length is a multiple of 8 (every user name
+  of 6 or 14 letters): *Couldn't update … creat failed, errno: 92*. Windows locks another way, and on Linux the path is
+  always 52 bytes long, so neither is affected. Saves, `settings.json` and
   `data-path.txt` lie outside the program folder (`persistentDataPath`) and stay.
 - **Network:** the check reads the release list from `api.github.com` (60 requests an hour per address without a token;
   no token in the engine, none needed for a public repository) and, for each of the newest ten releases, its file

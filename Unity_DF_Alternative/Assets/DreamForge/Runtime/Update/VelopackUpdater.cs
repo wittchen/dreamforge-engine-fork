@@ -79,8 +79,8 @@ namespace DreamForge.Update
                 app.Run();
                 string feed = Environment.GetEnvironmentVariable(FeedVariable);
                 var manager = string.IsNullOrEmpty(feed)
-                    ? new UpdateManager(new GithubSource(Repository, null, false, new QuickChecks()), null, locator)
-                    : new UpdateManager(feed, null, locator);
+                    ? new Manager(new GithubSource(Repository, null, false, new QuickChecks()), null, locator)
+                    : new Manager(feed, null, locator);
                 if (!manager.IsInstalled)
                 {
                     Debug.Log("[Update] not a copy Velopack installed: no update check");
@@ -180,6 +180,17 @@ namespace DreamForge.Update
 
             public override Task<string> DownloadString(string url, IDictionary<string, string> headers, double timeout) =>
                 base.DownloadString(url, headers, Math.Min(timeout, Minutes));
+        }
+
+        /// <summary>Velopack's manager, on macOS with a lock of its own on the package folder: Velopack's fails there for every eighth path length (MacUpdateLock).</summary>
+        sealed class Manager : UpdateManager
+        {
+            public Manager(IUpdateSource source, UpdateOptions options, IVelopackLocator locator) : base(source, options, locator) { }
+            public Manager(string feed, UpdateOptions options, IVelopackLocator locator) : base(feed, options, locator) { }
+
+            protected override Task<IDisposable> AcquireUpdateLock() => Locator is OsxVelopackLocator && Locator.PackagesDir != null
+                ? Task.FromResult<IDisposable>(new MacUpdateLock(Locator.PackagesDir))
+                : base.AcquireUpdateLock();
         }
 
         /// <summary>
