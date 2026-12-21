@@ -49,8 +49,11 @@ Steamworks SDK libraries (steam_api, libsteam_api) -- Valve Corporation
     https://partner.steamgames.com/documentation/sdk_access_agreement
     Builds that contain the Steam module are for your own use only for
     now: whether such builds may be passed on under the GPL is not
-    settled, because these libraries are proprietary. To build without
-    them, see docs/data-setup.md, section 4.
+    settled, because these libraries are proprietary. The release builds
+    (DreamForge > Build > Release (to pass on), PlayerBuild.Release*)
+    hold no file of the Steam module, of Steamworks.NET or of these
+    libraries and fail when one is still in them; only they are to be
+    passed on. See docs/data-setup.md, section 5.
 
 Unity .gitignore template -- https://github.com/github/gitignore
     Part of .gitignore is based on Unity.gitignore (CC0-1.0).

@@ -117,7 +117,8 @@ namespace DreamForge.Tests.Architecture
 
         /// <summary>
         /// Only the Steam module (Runtime/Steam) uses Steamworks.NET; no other assembly definition references it or
-        /// the module, and no other source names it. Unity would compile such a reference without complaint.
+        /// the module, and no other source names it but the release build's list of what it leaves out. Unity would
+        /// compile such a reference without complaint.
         /// </summary>
         [Test]
         public void OnlyTheSteamModuleUsesSteamworks()
@@ -128,7 +129,10 @@ namespace DreamForge.Tests.Architecture
                 .Concat(Directory.EnumerateFiles(engine, "*.asmdef", SearchOption.AllDirectories))
                 .Where(f => SteamworksUse.IsMatch(File.ReadAllText(f)))
                 .ToArray();
-            var outside = files.Where(f => !f.StartsWith(module, StringComparison.Ordinal)).Select(f => Path.GetRelativePath(engine, f)).ToArray();
+            // The release build's list of what it leaves out names the package, and uses nothing of it (BuildRelease.SteamPackage).
+            string leftOut = Path.Combine("Editor", "BuildRelease.cs");
+            var outside = files.Where(f => !f.StartsWith(module, StringComparison.Ordinal)).Select(f => Path.GetRelativePath(engine, f))
+                .Where(f => f != leftOut).ToArray();
             Assert.That(files.Length - outside.Length, Is.GreaterThanOrEqualTo(2), "the search finds the module itself (asmdef and SteamPresence.cs)");
             Assert.That(outside, Is.Empty, "Steamworks.NET belongs in Runtime/Steam only");
         }
