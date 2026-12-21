@@ -130,12 +130,14 @@ namespace DreamForge.Tests.Screens
         }
 
         /// <summary>
-        /// front_intro_and_title: Escape in the intro film (cine_play(0) gives 1) skips the prologue film and the cards; the
-        /// intro ends without the logo's flight. Without it the prologue plays, then the three cards and the background.
+        /// front_intro_and_title: Escape in the intro film (cine_play(0) gives 1) skips the prologue film and the cards,
+        /// Escape in the prologue the cards; the intro ends without the logo's flight. Without it the prologue plays, then the
+        /// three cards and the background.
         /// </summary>
-        [TestCase(true, new[] { 0 }, 0)]
-        [TestCase(false, new[] { 0, 12 }, 4)]
-        public void EscapeInTheIntroFilmSkipsThePrologueAndTheCards(bool escape, int[] films, int fadesIn)
+        [TestCase(0, new[] { 0 }, 0)]
+        [TestCase(12, new[] { 0, 12 }, 0)]
+        [TestCase(-1, new[] { 0, 12 }, 4)]
+        public void EscapeInAnIntroFilmSkipsWhatFollowsOfTheIntro(int escapeIn, int[] films, int fadesIn)
         {
             var g = Bare();
             g.Story = new StrahdHooks(g);
@@ -145,7 +147,13 @@ namespace DreamForge.Tests.Screens
                 opened.Add(n);
                 return new Films.AnmWriter(1).Frame(Films.Anm.Clear(), Films.Anm.PaletteRamp()).Frame().ToStream();
             };
-            var run = Drive(g, TitleScreen.PlayIntro(g, L), 3000, t => escape && t == 1 ? new[] { InputEvent.KeyDown(ScanEscape) } : null);
+            bool pressed = false;
+            var run = Drive(g, TitleScreen.PlayIntro(g, L), 3000, t =>
+            {
+                if (pressed || opened.Count == 0 || opened[opened.Count - 1] != escapeIn) return null;
+                pressed = true;
+                return new[] { InputEvent.KeyDown(ScanEscape) };
+            });
             Assert.That(run.Done, Is.True, "the intro ended");
             Assert.That(opened, Is.EqualTo(films), "the films played");
             Assert.That(g.PaletteFadesIn, Is.EqualTo(fadesIn), "the cards and the background faded in, or none");

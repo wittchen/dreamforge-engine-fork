@@ -315,7 +315,8 @@ namespace DreamForge.Games
         /// (<see cref="FilmPlayer"/>); without one a placard stands in. <paramref name="result"/>, when given, gets whether the
         /// film ran and whether Esc ended it (cine_play's return). After the endings (10, 11) the credits follow, even after
         /// Esc, and end the program (cine_story_closed): the rest of cine_end never runs, so the film's music plays on into
-        /// them, nothing fades, no effect and no redraw follow, the clock stays held and the pointer hidden.
+        /// them, nothing fades, no effect and no redraw follow, the clock stays held and, after a film, the pointer hidden. Clicks
+        /// made during a film are dropped by the redraw after it (view_redraw_screen's ui_click_flush), as in the original.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play")]
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]

@@ -3,8 +3,8 @@
 // which buffer and where it is drawn, the underlines and the wrap, one pass a tick, the end by a click or a pending key,
 // and the end of the program without music of the credits' own. Made-up art, no game data: font 5 with 6 columns a
 // character and glyphs 10 rows high, string n is "S<n>" (as revenloft-re's tests/game/ui/t_cred1.c), the two pictures
-// are opaque. The places at 100 and 392 passes are the ones of the pictures 7a and 7b the owner accepted
-// (.arbeit/filme-bilder/befund.md).
+// are opaque. The places at 100 passes (scroll 0xbb6) and 392 passes (0x1fe) are the ones of the two pictures of the
+// credits the owner accepted before the build.
 using System;
 using System.Collections.Generic;
 using System.IO;

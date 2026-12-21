@@ -449,6 +449,7 @@ namespace DreamForge.Tests.World
             Assert.That(events.Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => e.Sound.Group), Is.EqualTo(new[] { 22 }), "only the film's music; the music from before does not come back");
             Assert.That((g.Music.Group, g.Music.Playing), Is.EqualTo((22, true)), "the film's music plays on into the credits");
             Assert.That((g.Clock.Depth, g.FilmHidesPointer), Is.EqualTo((1, true)), "the clock stays held and the pointer hidden");
+            Assert.That(g.FilmPalette, Is.Null, "the credits' palette took the film's place");
         }
 
         /// <summary>Escape in an ending's film still leads into the credits, which the Escape still held ends at once (DF-E155): the program ends.</summary>

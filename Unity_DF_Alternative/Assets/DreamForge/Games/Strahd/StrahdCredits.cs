@@ -54,7 +54,7 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/ui/credits.c", "credits_run")]
         [PortedFrom("revenloft-re", "src/game/ui/credits.c", "credits_alloc_lines")]
         [OriginalBugKept("DF-E155", "found in the fork's reading, not in revenloft-re's list: the key that ends the credits is only looked at (ENG_EVENT_PEEK), and the film before looks at Escape without taking it, " +
-                                    "so Escape still held from skipping the ending's film ends the credits at once (Thomas, 21.12.2026: \"Wie im Original\")", "src/game/ui/credits.c:89")]
+                                    "so Escape still held from skipping the ending's film ends the credits at once (the film's side: DF-E148; Thomas, 21.12.2026: \"Wie im Original\")", "src/game/ui/credits.c:89")]
         [NotOriginal(NotOriginalKind.Addition, "the pages start empty and the screen is one of its own (no play screen shows through where a picture leaves a pixel see-through); the original's pages held the ending film's last picture")]
         [NotOriginal(NotOriginalKind.Addition, "the whole screen fades in from black over the fades' ticks (TitleScreen.FadeTicks): the original set the credits' palette with entries 0x90 to 0xfe black and faded in only 0x90 to 0xff, " +
                                                "but the presentation fades the whole window; the film's palette (GameState.FilmPalette) is put aside, as the original's palette replaced it")]
