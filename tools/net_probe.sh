@@ -1,7 +1,7 @@
 #!/bin/bash
 # Checks whether a macOS player build opens network connections: starts it muted, windowed and throttled,
 # looks at its sockets once a second, records nettop's count, then quits it the regular way.
-# Usage: tools/net_probe.sh <DreamForge.app> <seconds> <log folder> [app args...]
+# Usage: tools/net_probe.sh [--allow-github] <DreamForge.app> <seconds> <log folder> [app args...]
 #   e.g. tools/net_probe.sh Unity_DF_Alternative/Builds/macOS/DreamForge.app 60 .arbeit/netprobe
 # The app gets the game data through DREAMFORGE_DATA_PATH, set to the data-path.txt at the root of this checkout
 # (docs/data-setup.md); without that file the probe stops (exit 5), since an app without game data only shows the game
@@ -14,12 +14,20 @@
 # 4 the app was still running 10 s after a SIGTERM that follows 30 s after the quit request (a run with -batchmode has
 # no window for the quit request, so the signal ends it), 5 no data-path.txt at the root of this checkout.
 # Read nettop.txt too: lsof only sees sockets open at a poll.
+# --allow-github is for an installed release build, whose game list looks for updates on GitHub (docs/distribution.md):
+# no -game is added, so the list opens, and the update check's connections are allowed, and only they. A helper looks at
+# the sockets of the app and its child processes about every 20 ms (the check's connections last well under a second,
+# and the polls once a second missed them) and allows peers in GitHub's address ranges and the addresses of GitHub's
+# API and download hosts, as tools/net_probe_linux.py does. It writes connections.txt (each peer seen: time, process,
+# protocol, peer, verdict) and allowed.txt; the exit code is then 1 only for a peer outside them.
 # The run is muted (-mute) and throttled (taskpolicy -b nice -n 15), with Steam off (DREAMFORGE_STEAM=0; a player build
 # has the Steam module on by default, which talks to the local Steam client) and DREAMFORGE_STEAM_APPID removed.
 set -euo pipefail
 
 # --- arguments: app bundle or executable, seconds, log folder ---
-usage() { echo "usage: $0 <DreamForge.app or its executable> <seconds> <log folder> [app args...]" >&2; exit 2; }
+usage() { echo "usage: $0 [--allow-github] <DreamForge.app or its executable> <seconds> <log folder> [app args...]" >&2; exit 2; }
+allow_github=
+if [ "${1:-}" = --allow-github ]; then allow_github=1; shift; fi
 [ $# -ge 3 ] || usage
 app=$1 seconds=$2 logdir=$3
 shift 3
@@ -38,7 +46,7 @@ if [ ! -e "$data_path" ]; then
   echo "no data-path.txt at the root of this checkout ($data_path): an app without game data only shows the game list" >&2
   exit 5
 fi
-case " $* " in *" -game "*) ;; *) set -- -game strahd "$@" ;; esac
+[ -n "$allow_github" ] || case " $* " in *" -game "*) ;; *) set -- -game strahd "$@" ;; esac
 mkdir -p "$logdir"
 logdir=$(cd "$logdir" && pwd)
 polls="$logdir/polls.txt" sockets="$logdir/lsof.txt"
@@ -72,6 +80,115 @@ env -u DREAMFORGE_STEAM_APPID DREAMFORGE_STEAM=0 DREAMFORGE_DATA_PATH="$data_pat
 pid=$!
 # Interrupted (Ctrl+C, kill): don't leave the app running.
 trap 'kill "$pid" 2>/dev/null || true; exit 130' INT TERM HUP
+
+# --- with --allow-github: the helper that sees the update check's short connections (see the head of this file) ---
+# It runs as long as the app does, at most the probe's time and the quit's 40 s, and leaves its verdict in watcher.txt.
+watcher=
+if [ -n "$allow_github" ]; then
+  python3 -I - "$(cd "$(dirname "$0")" && pwd)" "$pid" "$((seconds + 45))" "$logdir" <<'PY' &
+import ipaddress, os, subprocess, sys, threading, time
+tools, root, limit, logdir = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
+sys.path.insert(0, tools)
+from net_probe_linux import github_ranges, resolve   # the same allowed peers as on Linux
+
+addresses = set()
+threading.Thread(target=lambda: addresses.update(resolve()), daemon=True).start()   # GitHub's addresses at the start
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def tree(pid):
+    """pid and all its descendants, from ps."""
+    children = {}
+    for line in subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            children.setdefault(int(parts[1]), []).append(int(parts[0]))
+    found, todo = [pid], [pid]
+    while todo:
+        for child in children.get(todo.pop(), []):
+            found.append(child)
+            todo.append(child)
+    return found
+
+
+def parse(peer):
+    """"1.2.3.4:443" or "[2606:50c0::1]:443" as (address, port)."""
+    if peer.startswith("["):
+        host, port = peer[1:].split("]:", 1)
+    else:
+        host, port = peer.rsplit(":", 1)
+    address = ipaddress.ip_address(host)
+    if address.version == 6 and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return address, int(port) if port.isdigit() else 0
+
+
+seen = {}   # (pid, protocol, name) -> (time, command, peer or None)
+pids, next_tree, polls = [root], 0.0, 0
+end = time.monotonic() + limit
+while time.monotonic() < end and alive(root):
+    now = time.monotonic()
+    if now >= next_tree:
+        pids = tree(root)
+        next_tree = now + 0.5
+    polls += 1
+    out = subprocess.run(["lsof", "-nP", "-i", "-a", "-p", ",".join(map(str, pids)), "-F", "pcPn"],
+                         capture_output=True, text=True).stdout
+    pid = command = protocol = None
+    for line in out.splitlines():
+        if not line:
+            continue
+        field, value = line[0], line[1:]
+        if field == "p":
+            pid = value
+        elif field == "c":
+            command = value
+        elif field == "P":
+            protocol = value
+        elif field == "n":
+            peer = value.split("->", 1)[1] if "->" in value else None
+            seen.setdefault((pid, protocol, value), (time.strftime("%H:%M:%S"), f"{command}[{pid}]", peer))
+    time.sleep(0.02)
+
+notes = []
+ranges = github_ranges(notes)
+addresses |= resolve()   # and at the end: GitHub hands out changing addresses
+with open(os.path.join(logdir, "allowed.txt"), "w") as f:
+    f.writelines(f"{r}\n" for r in ranges)
+    f.writelines(f"{a}\n" for a in sorted(addresses))
+outside, lines = 0, []
+for (pid, protocol, name), (when, who, peer) in sorted(seen.items(), key=lambda e: e[1][0]):
+    if peer is None:
+        verdict = "not connected"   # a listening or unconnected socket: the app has no business with one either
+    else:
+        address, port = parse(peer)
+        if address.is_loopback and port == 53:
+            verdict = "allowed (DNS)"
+        elif str(address) in addresses or any(address in r for r in ranges if r.version == address.version):
+            verdict = "allowed (GitHub)"
+        else:
+            verdict = "outside"
+    if not verdict.startswith("allowed"):
+        outside += 1
+    lines.append(f"{when} {who} {protocol} {peer or name} {verdict}\n")
+with open(os.path.join(logdir, "connections.txt"), "w") as f:
+    f.writelines(lines)
+with open(os.path.join(logdir, "watcher.txt"), "w") as f:
+    f.write(f"watcher polls {polls} connections {len(lines)} outside {outside} allowed {len(ranges)} ranges "
+            f"{len(addresses)} addresses" + "".join(f"; {n}" for n in notes) + "\n")
+sys.exit(1 if outside else 0)
+PY
+  watcher=$!
+fi
 start=$(date '+%H:%M:%S')
 sleep 0.5
 echo "pid $pid: $(ps -o comm= -p "$pid" 2>/dev/null || echo 'already gone')" >>"$polls"
@@ -145,8 +262,18 @@ end=$(date '+%H:%M:%S')
 
 # --- summary line and exit code ---
 summary="pid $pid start $start end $end exit $rc polls $asked with-socket $with_socket child-hits $child_hits"
+watched=0
+if [ -n "$watcher" ]; then
+  wait "$watcher" || watched=$?
+  summary="$summary; $(cat "$logdir/watcher.txt" 2>/dev/null || echo "no verdict from the watcher (exit $watched)")"
+fi
 echo "$summary" | tee -a "$polls" >"$logdir/summary.txt"
 cat "$logdir/summary.txt"
 [ "$rc" != running ] || exit 4
+if [ -n "$watcher" ]; then
+  # GitHub's sockets are allowed here, so the polls' count doesn't decide; the watcher's verdict does.
+  [ "$watched" -eq 0 ] || exit 1
+  exit 0
+fi
 [ "$with_socket" -eq 0 ] || exit 1
 exit 0
