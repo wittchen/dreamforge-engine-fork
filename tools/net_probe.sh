@@ -11,7 +11,8 @@
 # Writes into the log folder: player.log (the app's own log, -logFile), lsof.txt (every poll that saw a socket),
 # polls.txt (one line per second, child processes), nettop.txt and summary.txt.
 # Exit code: 0 no socket seen, 1 a socket seen, 2 bad arguments, 3 the positive probe failed (lsof sees nothing),
-# 4 the app was still running 30 s after the quit request, 5 no data-path.txt at the root of this checkout.
+# 4 the app was still running 10 s after a SIGTERM that follows 30 s after the quit request (a run with -batchmode has
+# no window for the quit request, so the signal ends it), 5 no data-path.txt at the root of this checkout.
 # Read nettop.txt too: lsof only sees sockets open at a poll.
 # The run is muted (-mute) and throttled (taskpolicy -b nice -n 15), with Steam off (DREAMFORGE_STEAM=0; a player build
 # has the Steam module on by default, which talks to the local Steam client) and DREAMFORGE_STEAM_APPID removed.
@@ -124,7 +125,17 @@ while [ "$j" -lt 30 ] && kill -0 "$pid" 2>/dev/null; do
   sleep 1
 done
 if kill -0 "$pid" 2>/dev/null; then
-  echo "still running 30 s after the quit request" >>"$polls"
+  # No window takes the quit request (-batchmode): a signal to this run's process, which may cut its log short.
+  echo "still running 30 s after the quit request: SIGTERM" >>"$polls"
+  kill -TERM "$pid" 2>/dev/null || true
+  k=0
+  while [ "$k" -lt 10 ] && kill -0 "$pid" 2>/dev/null; do
+    k=$((k + 1))
+    sleep 1
+  done
+fi
+if kill -0 "$pid" 2>/dev/null; then
+  echo "still running 10 s after the SIGTERM" >>"$polls"
   rc=running
 else
   rc=0
