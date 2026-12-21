@@ -20,6 +20,22 @@ ymfm -- https://github.com/aaronsgiles/ymfm
     and carries ymfm's notice. Copyright (c) 2021, Aaron Giles.
     BSD 3-Clause License, full text in LICENSES/ymfm.txt.
 
+Velopack -- https://github.com/velopack/velopack
+    Installer and updater of the Windows and Linux packages that
+    tools/velopack/pack.sh makes (docs/distribution.md). Not in this
+    repository: its Setup.exe, its Update.exe (in the package named
+    Squirrel.exe), its start stub (DreamForge_ExecutionStub.exe) and, in the
+    Linux AppImage, its updater come from vpk 1.2.161 and are shipped
+    inside those packages. Copyright (c) 2021 Caelan Sayler, (c) 2024
+    Velopack Ltd. MIT License, full text in LICENSES/velopack.txt.
+
+AppImage type2-runtime -- https://github.com/AppImage/type2-runtime
+    The runtime at the start of the Linux AppImage, which vpk puts there.
+    Copyright (c) 2004-23 probonopd. MIT License, full text in
+    LICENSES/appimage-type2-runtime.txt, which also names the libraries it
+    links statically (musl libc, libfuse under the LGPL 2, squashfuse,
+    libzstd, zlib) with links to their terms.
+
 le2elf.py
     Converts an LE executable (DOS/4GW) to a 32-bit ELF file. It was used
     during the analysis and is NOT included here. Nothing in this

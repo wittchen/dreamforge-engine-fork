@@ -442,3 +442,6 @@ gog.game
 # --- The release builds' app icon (PlayerBuild.ReleaseIcon): drawn for the engine from tools/release_icon.svg, no picture of a game ---
 !/Unity_DF_Alternative/Assets/DreamForge/Editor/ReleaseIcon.png
 !/Unity_DF_Alternative/Assets/DreamForge/Editor/ReleaseIcon.png.meta
+
+# --- The Windows start program of the Velopack packages (tools/velopack/): written for the fork, not decompiled ---
+!/tools/velopack/launcher.c
