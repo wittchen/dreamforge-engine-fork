@@ -70,7 +70,7 @@ of the list, no switch to turn it off, downloading only on a click).
 - **Network:** the check reads the release list from `api.github.com` (60 requests an hour per address without a token;
   no token in the engine, none needed for a public repository) and, for each of the newest ten releases, its file
   `releases.<win|linux>.json`; the download comes from `github.com`, which redirects to GitHub's download hosts. Velopack keeps an id of its
-  own for staged rollouts locally; it sends none. These are the engine's only connections: `tools/net_probe_linux.py
+  own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. These are the engine's only connections: `tools/net_probe_linux.py
   --allow-github` checks that a Linux build opens no other (`tools/README.md`).
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.

@@ -4,6 +4,7 @@
 // releases, downloads a newer version (a delta when it can) and hands it to Velopack's updater, which applies it after the
 // program has quit and starts the new version. It acts only in a copy Velopack installed (Setup.exe, AppImage).
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -68,7 +69,7 @@ namespace DreamForge.Update
                 app.Run();
                 string feed = Environment.GetEnvironmentVariable(FeedVariable);
                 var manager = string.IsNullOrEmpty(feed)
-                    ? new UpdateManager(new GithubSource(Repository, null, false), null, appImage)
+                    ? new UpdateManager(new GithubSource(Repository, null, false, new QuickChecks()), null, appImage)
                     : new UpdateManager(feed, null, appImage);
                 if (!manager.IsInstalled)
                 {
@@ -153,6 +154,22 @@ namespace DreamForge.Update
                 status = Failed("apply", info.TargetFullRelease.Version.ToString(), e);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The check's requests (the release list, each release's releases file) give up after a minute instead of
+        /// Velopack's 30, so a hanging connection ends in "no connection" (owner's choice, 21.12.2026). Downloading the
+        /// package keeps Velopack's limit: it may take long on a slow line.
+        /// </summary>
+        sealed class QuickChecks : HttpClientFileDownloader
+        {
+            const double Minutes = 1;
+
+            public override Task<byte[]> DownloadBytes(string url, IDictionary<string, string> headers, double timeout) =>
+                base.DownloadBytes(url, headers, Math.Min(timeout, Minutes));
+
+            public override Task<string> DownloadString(string url, IDictionary<string, string> headers, double timeout) =>
+                base.DownloadString(url, headers, Math.Min(timeout, Minutes));
         }
 
         /// <summary>

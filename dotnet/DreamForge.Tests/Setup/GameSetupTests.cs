@@ -109,6 +109,23 @@ namespace DreamForge.Tests.Setup
             Assert.That(GameSetup.FindOnSteam(Key, 201, new uint[] { Collection }, new[] { steam }).Problem, Does.Contain("doesn't list app 201"));
         }
 
+        /// <summary>
+        /// When the game's own collection is installed but its folder is gone, the source says why for the screen; a
+        /// collection that only carries the game's catalog entry (every collection carries the whole catalog) says nothing,
+        /// so a game the player doesn't own reads "not found", not a broken install.
+        /// </summary>
+        [Test]
+        public void SaysWhyAnInstalledGameCantBeSetUp()
+        {
+            Directory.Delete(english, true);
+            var own = GameSetup.FindOnSteam(Key, GameApp, new uint[] { OtherCollection, Collection }, new[] { steam });
+            Assert.That(own.CanSetUp, Is.False);
+            Assert.That(own.OnSteamBut, Is.Not.Null.And.Contain("isn't there"), "the reason for the tile");
+            var other = GameSetup.FindOnSteam(Key, GameApp, new uint[] { OtherCollection }, new[] { steam });
+            Assert.That(other.CanSetUp, Is.False);
+            Assert.That(other.OnSteamBut, Is.Null, "only the game's own collection counts");
+        }
+
         /// <summary>Smoke test of the game list's way: looking on Steam, then setting up what was found, writes the game's lines into data-path.txt.</summary>
         [Test]
         public void TheGameListSetsUpWhatSteamHas()

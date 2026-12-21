@@ -33,6 +33,12 @@ namespace DreamForge.Simulation
         public string Problem;
         /// <summary>Something the player should know that doesn't stop the setup (another language than English, no CD image), or null.</summary>
         public string Warning;
+        /// <summary>
+        /// Set by <see cref="GameSetup.FindOnSteam"/> when the game's own collection is installed and lists it, but the
+        /// game can't be set up from it: why (the folder isn't there, no CD image readable, ...). Null when Steam simply
+        /// doesn't have the game on this computer; the screen then says "not found" instead of this.
+        /// </summary>
+        public string OnSteamBut;
 
         public bool CanSetUp => Problem == null;
     }
@@ -103,6 +109,7 @@ namespace DreamForge.Simulation
                 var libraries = SteamLibraries.Libraries(steamPlaces ?? SteamLibraries.Candidates());
                 if (libraries.Count == 0) return Fail(key, "no Steam library found on this computer");
                 var problems = new List<string>();
+                string onSteamBut = null;
                 foreach (uint collection in collectionAppIds ?? Array.Empty<uint>())
                 {
                     string folder = SteamLibraries.AppFolder(libraries, collection, out string problem);
@@ -116,8 +123,12 @@ namespace DreamForge.Simulation
                     var source = FromCatalog(key, game, $"Steam ({folder})", folder);
                     if (source.CanSetUp) return source;
                     problems.Add($"{folder}: {source.Problem}");
+                    // Only the game's own collection counts: the others carry its entry in their catalog, not its folder.
+                    if (game.ParentAppId == collection) onSteamBut = source.Problem;
                 }
-                return Fail(key, problems.Count == 0 ? "no Steam collection to look in" : $"not found on Steam: {string.Join("; ", problems)}");
+                var failed = Fail(key, problems.Count == 0 ? "no Steam collection to look in" : $"not found on Steam: {string.Join("; ", problems)}");
+                failed.OnSteamBut = onSteamBut;
+                return failed;
             }
             catch (Exception e) { return Fail(key, $"Steam can't be looked through: {e.GetType().Name}: {e.Message}"); }
         }

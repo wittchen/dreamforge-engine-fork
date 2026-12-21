@@ -21,8 +21,11 @@ namespace DreamForge.Simulation
     {
         /// <summary>The games found, in the order asked, each with a source that can be set up.</summary>
         public readonly List<(SetupGame Game, GameSource Source)> Found = new List<(SetupGame, GameSource)>();
-        /// <summary>The games not found, each with the reason for the log (the screen says <see cref="FirstTimeSetup.NotOnSteam"/>).</summary>
-        public readonly List<(SetupGame Game, string Detail)> NotFound = new List<(SetupGame, string)>();
+        /// <summary>
+        /// The games not found, each with the reason for the log and, when Steam has the game but it can't be set up from
+        /// there, the reason for the screen (<see cref="GameSource.OnSteamBut"/>; null: the screen says <see cref="FirstTimeSetup.NotOnSteam"/>).
+        /// </summary>
+        public readonly List<(SetupGame Game, string Detail, string OnSteamBut)> NotFound = new List<(SetupGame, string, string)>();
     }
 
     /// <summary>How far <see cref="FirstTimeSetup.Run"/> is: the game it is on (from 1, of all), and that game's own progress.</summary>
@@ -75,9 +78,9 @@ namespace DreamForge.Simulation
             {
                 GameSource source;
                 try { source = game.SteamAppId == null ? null : find(game); }
-                catch (Exception e) { scan.NotFound.Add((game, $"Steam can't be looked through: {e.GetType().Name}: {e.Message}")); continue; }
-                if (source == null) scan.NotFound.Add((game, "Steam doesn't sell it"));
-                else if (!source.CanSetUp) scan.NotFound.Add((game, source.Problem));
+                catch (Exception e) { scan.NotFound.Add((game, $"Steam can't be looked through: {e.GetType().Name}: {e.Message}", null)); continue; }
+                if (source == null) scan.NotFound.Add((game, "Steam doesn't sell it", null));
+                else if (!source.CanSetUp) scan.NotFound.Add((game, source.Problem, source.OnSteamBut));
                 else scan.Found.Add((game, source));
             }
             return scan;

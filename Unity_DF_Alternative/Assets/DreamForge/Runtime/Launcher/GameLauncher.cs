@@ -198,7 +198,7 @@ namespace DreamForge.Launcher
                     catch (Exception e) { Debug.LogWarning($"[Setup] Steam's libraries can't be read: {e.GetType().Name}: {e.Message}"); }
                     var scan = FirstTimeSetup.Look(wanted, g => SteamCollections.Find(profiles[g.Key], libraries));
                     foreach (var (g, source) in scan.Found) Debug.Log($"[Setup] {g.Key}: found, {source.Origin}" + (source.Warning != null ? $"; {source.Warning}" : ""));
-                    foreach (var (g, detail) in scan.NotFound) Debug.Log($"[Setup] {g.Key}: not found: {detail}");
+                    foreach (var (g, detail, _) in scan.NotFound) Debug.Log($"[Setup] {g.Key}: not found: {detail}");
                     setup = new SetupView { Stage = scan.Found.Count > 0 ? SetupStage.Found : SetupStage.NothingFound, Scan = scan };
                 }
                 catch (Exception e)
@@ -289,10 +289,16 @@ namespace DreamForge.Launcher
             string key = game.Profile.Key;
             if (FirstTimeSetup.Named(dataPathMap, key)) return "Not set up: " + game.Check.Message;
             var scan = setup.Scan;
-            if (scan != null && scan.Found.Any(f => f.Game.Key == key)) return "Found on Steam, not set up yet";
-            if (scan != null && scan.NotFound.Any(f => f.Game.Key == key)) return FirstTimeSetup.NotOnSteam;
+            var found = scan?.Found.FirstOrDefault(f => f.Game.Key == key) ?? default;
+            if (found.Game != null) return "Found on Steam, not set up yet" + (Note(found.Source) is string note ? "\n" + note : "");
+            var missing = scan?.NotFound.FirstOrDefault(n => n.Game.Key == key) ?? default;
+            if (missing.Game != null) return missing.OnSteamBut != null ? "On Steam, but " + missing.OnSteamBut : FirstTimeSetup.NotOnSteam;
             return "Not set up";
         }
+
+        /// <summary>What a player should know of a source that can be set up (GameSource.Warning), short; null when nothing.</summary>
+        static string Note(GameSource source) =>
+            source.Warning == null ? null : source.Image == null ? "No CD image: only the installed files are used" : source.Warning;
 
         static string Titles(IEnumerable<SetupGame> games)
         {
@@ -313,8 +319,11 @@ namespace DreamForge.Launcher
             }
             var view = setup;
             var scan = view.Scan;
-            string missing = scan == null || scan.NotFound.Count == 0 ? ""
-                           : $" {Titles(scan.NotFound.Select(n => n.Game))} {(scan.NotFound.Count == 1 ? "isn't" : "aren't")} installed in Steam.";
+            // Games Steam doesn't have, and games Steam has but that can't be set up from there (their tiles say why).
+            var absent = scan?.NotFound.Where(n => n.OnSteamBut == null).Select(n => n.Game).ToList() ?? new List<SetupGame>();
+            var broken = scan?.NotFound.Where(n => n.OnSteamBut != null).Select(n => n.Game).ToList() ?? new List<SetupGame>();
+            string missing = (absent.Count == 0 ? "" : $" {Titles(absent)} {(absent.Count == 1 ? "isn't" : "aren't")} installed in Steam.")
+                           + (broken.Count == 0 ? "" : $" {Titles(broken)} can't be set up from Steam; {(broken.Count == 1 ? "its tile says" : "their tiles say")} why.");
             switch (view.Stage)
             {
                 case SetupStage.Looking:
@@ -349,7 +358,14 @@ namespace DreamForge.Launcher
                     if (GUI.Button(buttonRect, "Try again", button)) StartSetup();
                     break;
                 case SetupStage.Done:
-                    if (view.Message != null) GUI.Label(text, "Set up, but " + view.Message, Colour(small, WarningColour));
+                    // What the setup or the sources want the player to know, then the games still missing, with Look again.
+                    var notes = new List<string>();
+                    if (view.Message != null) notes.Add("Set up, but " + view.Message + ".");
+                    if (scan != null)
+                        notes.AddRange(scan.Found.Where(f => Note(f.Source) != null).Select(f => $"{f.Game.Title}: {Note(f.Source)}."));
+                    string done = string.Join(" ", notes) + missing;
+                    if (done.Length > 0) GUI.Label(text, done.Trim(), Colour(small, notes.Count > 0 ? WarningColour : Dim));
+                    if (scan != null && scan.NotFound.Count > 0 && GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
                     break;
             }
         }
