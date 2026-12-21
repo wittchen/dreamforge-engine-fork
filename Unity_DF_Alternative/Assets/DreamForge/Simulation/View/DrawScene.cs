@@ -96,6 +96,9 @@ namespace DreamForge.Simulation
         /// <summary>The game's random generator and the raw tick count it is seeded from (pf_ticks).</summary>
         public OriginalRandom Random = new OriginalRandom();
         public Func<uint> Ticks = () => 0;
+        /// <summary>The column records of the last ray cast, which the lights the collectors meet brighten (g_view.columns), and the map's width.</summary>
+        public ViewColumn[] Columns = Array.Empty<ViewColumn>();
+        public int MapWidth;
 
         /// <summary>
         /// The scene of the current level as the state holds it, projected with the camera of the last ray cast
@@ -124,6 +127,8 @@ namespace DreamForge.Simulation
                 Project = camera.Project,
                 Random = g.Random,
                 Ticks = () => g.Clock.Ticks,
+                Columns = g.Rays.Columns,
+                MapWidth = map.Width,
             };
         }
 

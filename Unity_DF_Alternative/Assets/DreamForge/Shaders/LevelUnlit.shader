@@ -4,7 +4,8 @@
 // With _ALPHATEST_ON (masked walls: column shapes used as faces) pixels with alpha < 0.5 are cut out.
 // _ColorMask 0 draws depth only (LevelTextureCache.DepthOnly); _ZWrite 0 for the picture behind the level (ViewBackdropView).
 // With _WALLSHADE_ON (S's walls) the eye camera draws the original's distance shade: the wall's drawn size at its depth
-// picks a pair of shade steps (WallShadeView, Simulation.WallShade), dithered on the original's 256 x 256 pixel grid of its
+// picks a pair of shade steps (WallShadeView, Simulation.WallShade) from the row of the wall cell's shade class (the map's
+// class plus the frame's lights, _DFWallLightCells, Simulation.DrawList.AddLight), dithered on the original's 256 x 256 pixel grid of its
 // unshifted picture (taken from view space), and the step picks a slice of _ShadeTex (the texture darkened by that many
 // palette indices, LevelTextureCache); decals and sprites are drawn from their palette indices instead, the colour of
 // index - step in the palette (_IndexTex, _PaletteTex, Simulation.PaletteShade). _ShadeFixed picks how: 0 by the wall's size, 1 the nearest shade always, 2 by the
@@ -124,6 +125,21 @@ Shader "DreamForge/LevelUnlit"
             float4 _DFWallShadeForward;     // the eye's view direction on the ground (xz)
             float4 _DFSpriteShade;          // per sprite card: shade add, size numerator, rounding, denominator; unset: 0, 1, 0, 1
             float _DFSpriteDither;          // the option Sprite Dithering: 1 on (swap by window column), 0 off (by picture column)
+            TEXTURE2D(_DFWallLightCells);   // the shade class of each map cell in this frame, in r (WallShadeView.SetCells)
+            float4 _DFWallLight;            // the map's origin x, z, cells per unit, 1 when set
+            float4 _DFWallLightSize;        // the map's width and height in cells
+
+            // The shade class of the wall cell behind this pixel of a wall face (Simulation.DrawList.AddLight: the map's
+            // class plus the frame's lights): the cell just beyond the face along the eye's ray, as the ray cast meets it.
+            int WallClass(Varyings input)
+            {
+                if (_DFWallLight.w < 0.5) return 0;
+                float2 d = input.positionWS.xz - _WorldSpaceCameraPos.xz;
+                float2 ahead = dot(d, d) > 1e-12 ? normalize(d) * 0.01 : float2(0.0, 0.0);
+                int2 c = (int2)floor((input.positionWS.xz - _DFWallLight.xy) * _DFWallLight.z + ahead);
+                if (c.x < 0 || c.y < 0 || c.x >= (int)_DFWallLightSize.x || c.y >= (int)_DFWallLightSize.y) return 0;
+                return (int)round(LOAD_TEXTURE2D(_DFWallLightCells, c).r * 255.0);
+            }
 
             // Simulation.WallShade.Size, Pair (through the table) and Top: the step of this pixel; for decals
             // RowShade.DecalRow, for sprites SpriteShade.Size and Pair.
@@ -168,7 +184,7 @@ Shader "DreamForge/LevelUnlit"
                 int heightW = ((int)_DFWallShadeParams.y / (depthW >> 8)) & 0xFFFF;
                 int sizeW = (heightW & 0xFFF8) >> 1;
                 int entry = _ShadeFixed > 0.5 ? entries - 1 : min(sizeW, entries - 2);
-                float4 pairs = LOAD_TEXTURE2D(_DFWallShadeTable, int2(entry, 0)) * 255.0;
+                float4 pairs = LOAD_TEXTURE2D(_DFWallShadeTable, int2(entry, WallClass(input))) * 255.0;
                 float2 pair = (column & 1) != 0 ? pairs.zw : pairs.xy;
                 int top = max(0, ((256 - sizeW) >> 1) + (sizeW >> 3));
                 return (int)round(((row - top) & 1) != 0 ? pair.y : pair.x);

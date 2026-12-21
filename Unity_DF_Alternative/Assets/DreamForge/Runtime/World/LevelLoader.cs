@@ -1142,6 +1142,9 @@ namespace DreamForge.World
 
         // ==== Stage "missing functions", area E: wall texture frames (begin) ====
 
+        int wallClassesVersion = -1;   // the scene frame whose wall classes the wall shade shows
+        static readonly Dictionary<int, int> NoClasses = new Dictionary<int, int>();
+
         short[][] builtTables;          // the level's texture tables when its faces were built
         LevelTextureCache framesCache;  // the cache whose materials the frames below were put on
         readonly Dictionary<int, int> shownTextures = new Dictionary<int, int>(), appliedTextures = new Dictionary<int, int>();
@@ -1306,9 +1309,15 @@ namespace DreamForge.World
             int light = frame.Ambient, dark = frame.LightBoost + frame.PartyLight;     // shade_build_table(ambient, party light + boost)
             if (Profile.View.ShadeWalls)
             {
-                if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); }
+                if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); wallClassesVersion = -1; }
                 wallShade.On = true;
                 wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize);
+                if (frame.Version != wallClassesVersion)   // the frame's lights on the walls (view_add_light_source)
+                {
+                    var none = (System.Collections.Generic.IReadOnlyDictionary<int, int>)NoClasses;
+                    wallShade.SetCells(parsedLevel.Width, parsedLevel.Height, frame.Level == currentLevel ? frame.WallClasses : none, transform.position, cellSize);
+                    wallClassesVersion = frame.Version;
+                }
             }
             backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye,
                              System.Math.Sign(player.Pitch));

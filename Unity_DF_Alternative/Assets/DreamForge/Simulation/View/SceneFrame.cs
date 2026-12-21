@@ -19,6 +19,13 @@ namespace DreamForge.Simulation
         /// <summary>The picture over the view (g_view_overlay_mode, the mirror flight) and the pointer's picture; -1 for none.</summary>
         public int ViewOverlay = -1, Pointer = -1;
 
+        /// <summary>
+        /// The shade class each wall cell the view's columns met is drawn with, where it is not 0: the map's class plus the
+        /// light the frame's sources add (view_add_light_source, <see cref="DrawList.AddLight"/>), by map cell (row * width
+        /// + column). Taken anew at each capture.
+        /// </summary>
+        public readonly System.Collections.Generic.Dictionary<int, int> WallClasses = new System.Collections.Generic.Dictionary<int, int>();
+
         /// <summary>Holds the state's view as the original draws it now.</summary>
         public void Capture(GameState g)
         {
@@ -34,6 +41,9 @@ namespace DreamForge.Simulation
             WallsVersion = g.WallsChanged;
             FiguresVersion = g.FiguresChanged;
             ViewOverlay = g.ViewOverlay;
+            WallClasses.Clear();
+            foreach (var c in g.Rays.Columns)
+                if (c.Height != 0 && c.Shade != 0) WallClasses[c.Cell] = c.Shade;
             ViewPicture.Show(g, g.ViewOverlay);   // drawn over the scene as the original draws it after the render
             Version++;
         }
