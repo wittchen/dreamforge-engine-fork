@@ -22,7 +22,7 @@
 # that it must see a connection of its own (exit 3 otherwise). It is not throttled, so it keeps up with the app. It
 # writes connections.txt (each socket seen: time, process, protocol, peer, verdict), allowed.txt and watcher.txt (its
 # polls per second). The exit code is then 1 for any socket other than the update check's (a peer outside them, or a
-# socket that never connected, such as a listener), and 6 when the app ended before the time was up (that proves
+# socket with a port but no peer, such as a listener; one without address and port carried nothing and is only listed), and 6 when the app ended before the time was up (that proves
 # nothing; net_probe_linux.py says 5, which here means no data-path.txt).
 # The run is muted (-mute) and throttled (taskpolicy -b nice -n 15), with Steam off (DREAMFORGE_STEAM=0; a player build
 # has the Steam module on by default, which talks to the local Steam client) and DREAMFORGE_STEAM_APPID removed.
@@ -206,7 +206,7 @@ addresses = set(started) | resolve()   # and at the end: GitHub hands out changi
 with open(os.path.join(logdir, "allowed.txt"), "w") as f:
     f.writelines(f"{r}\n" for r in ranges)
     f.writelines(f"{a}\n" for a in sorted(addresses))
-outside, lines = 0, []
+unused, lines = 0, []
 for (pid, fd, peer), (when, who, protocol) in connected.items():
     address, port = parse(peer)
     if address.is_loopback and port == 53:
@@ -219,7 +219,13 @@ for (pid, fd, peer), (when, who, protocol) in connected.items():
 for (pid, fd), (when, who, protocol, name) in waiting.items():
     if any(p == pid and f == fd for (p, f, _) in connected):
         continue   # it connected later: judged by its peer above
-    # never connected while seen: a listener or an unconnected socket, which the app has no business with either
+    if name == "*:*":
+        # Made but never given an address or a port, so nothing went through it (Unity's Mono makes one before the update
+        # check's first connection). Listed, not counted: on Linux such a socket isn't even in /proc/net/tcp.
+        unused += 1
+        lines.append((when, f"{when} {who} {protocol} {name} unused\n", "allowed"))
+        continue
+    # It has a port but no peer: a listener or a bound socket, which the app has no business with.
     lines.append((when, f"{when} {who} {protocol} {name} not connected\n", "not connected"))
 lines.sort()
 outside = sum(1 for _, _, verdict in lines if not verdict.startswith("allowed"))
@@ -227,7 +233,7 @@ with open(os.path.join(logdir, "connections.txt"), "w") as f:
     f.writelines(line for _, line, _ in lines)
 with open(os.path.join(logdir, "watcher.txt"), "w") as f:
     f.write(f"watcher positive probe ok, polls {polls} ({polls / took:.0f} a second), sockets {len(lines)} "
-            f"outside {outside}, allowed {len(ranges)} ranges {len(addresses)} addresses"
+            f"outside {outside} unused {unused}, allowed {len(ranges)} ranges {len(addresses)} addresses"
             + "".join(f"; {n}" for n in notes) + "\n")
 sys.exit(1 if outside else 0)
 PY
