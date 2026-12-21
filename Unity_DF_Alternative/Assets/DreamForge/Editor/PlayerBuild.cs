@@ -4,13 +4,19 @@
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.Linux64 -logFile -
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.MacOS -logFile -
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.Windows64 -logFile -
-// Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/..., ignored by git).
+// Release builds, the ones to pass on, without anything of Steam (BuildRelease; docs/data-setup.md, section 5):
+//   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.ReleaseWindows64 -logFile -
+//   (likewise ReleaseLinux64 and ReleaseMacOS)
+// Optional: -buildVersion <version> builds under that version instead of bundleVersion (BuildVersion).
+// Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/... or Builds/Release/<platform>/...,
+// ignored by git).
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
 // builds without one.
 // Every build carries NOTICE and LICENSES (BuildLicences): next to the executable, in a macOS app in Contents/Resources.
 // Every build has Unity's online services and engine diagnostics off and no Unity Cloud binding (BuildServices); it fails
 // when one is on or the project is bound.
-// Builds with the Steam module are for your own use only for now (NOTICE).
+// Builds with the Steam module are for your own use only for now (NOTICE); the release builds leave Steam out and fail
+// when a file of Steam is still in them.
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -28,12 +34,21 @@ namespace DreamForge.Build
 {
     public static class PlayerBuild
     {
+        /// <summary>True while a release build runs, for <see cref="SteamAssemblyFilter"/> and the plugins' delegate.</summary>
+        static bool releasing;
+
         /// <summary>
         /// The scenes in a player build: the enabled ones of the editor's scene list (ProjectSettings/EditorBuildSettings.asset),
         /// so there is one list. The game list starts, the game scene follows it (Launcher.GameStart.GameSceneIndex).
         /// "-game" on the player's command line skips the list.
         /// </summary>
         static string[] Scenes() => Array.ConvertAll(Array.FindAll(EditorBuildSettings.scenes, s => s.enabled), s => s.path);
+
+        /// <summary>
+        /// The app icon of a release build: drawn for the engine (source tools/release_icon.svg), no picture of a game. The
+        /// builds for your own use keep theirs (on macOS the game's title picture, <see cref="MacAppIcon"/>).
+        /// </summary>
+        const string ReleaseIcon = "Assets/DreamForge/Editor/ReleaseIcon.png";
 
         /// <summary>Command-line option for the output path (relative paths start at the Unity project folder).</summary>
         const string OutputOption = "-buildOutput";
@@ -52,11 +67,26 @@ namespace DreamForge.Build
         [MenuItem("DreamForge/Build/Windows 64-bit player (Mono)")]
         public static void Windows64() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows64/DreamForge.exe");
 
-        static void Build(BuildTarget target, string defaultOutput)
+        [MenuItem("DreamForge/Build/Release (to pass on)/Linux 64-bit player (Mono)")]
+        public static void ReleaseLinux64() => Build(BuildTarget.StandaloneLinux64, "Builds/Release/Linux64/DreamForge.x86_64", true);
+
+        [MenuItem("DreamForge/Build/Release (to pass on)/macOS player (Mono)")]
+        public static void ReleaseMacOS() => Build(BuildTarget.StandaloneOSX, "Builds/Release/macOS/DreamForge.app", true);
+
+        [MenuItem("DreamForge/Build/Release (to pass on)/Windows 64-bit player (Mono)")]
+        public static void ReleaseWindows64() => Build(BuildTarget.StandaloneWindows64, "Builds/Release/Windows64/DreamForge.exe", true);
+
+        static void Build(BuildTarget target, string defaultOutput, bool release = false)
         {
             string output = OptionValue(OutputOption) ?? defaultOutput;
+            string version = BuildVersion.Choose(OptionValue(BuildVersion.Option), PlayerSettings.bundleVersion, out string versionProblem);
             string problem = null;
-            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
+            var releaseIcon = release ? AssetDatabase.LoadAssetAtPath<Texture2D>(ReleaseIcon) : null;
+            if (version == null)
+                problem = versionProblem;
+            else if (release && releaseIcon == null)
+                problem = $"the release icon {ReleaseIcon} is missing";
+            else if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
                 problem = $"{target} is not installed in this Unity editor (Unity Hub > Installs > Add modules)";
             else if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) != ScriptingImplementation.Mono2x)
                 problem = "the Standalone scripting backend is not Mono (Project Settings > Player > Other Settings)";
@@ -86,14 +116,40 @@ namespace DreamForge.Build
             }
             Debug.Log(services);
 
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            BuildReport report;
+            string bundleVersion = PlayerSettings.bundleVersion;
+            Texture2D[] defaultIcons = null;
+            releasing = release;
+            try
             {
-                scenes = Scenes(),
-                locationPathName = output,
-                target = target,
-                targetGroup = BuildTargetGroup.Standalone,
-                options = BuildOptions.None,   // uncompressed (no LZ4): an update only needs the files that changed
-            });
+                if (release)
+                {
+                    // Unity's default icon, which every platform uses that has none of its own (none in this project).
+                    defaultIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+                    PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { releaseIcon }, IconKind.Any);
+                }
+                PlayerSettings.bundleVersion = version;   // the player's Application.version
+                Debug.Log($"[Build] version {version}" + (version != bundleVersion ? $" ({BuildVersion.Option}; bundleVersion stays {bundleVersion})" : ""));
+                if (release) LeaveOutSteamPlugins();
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = Scenes(),
+                    locationPathName = output,
+                    target = target,
+                    targetGroup = BuildTargetGroup.Standalone,
+                    options = BuildOptions.None,   // uncompressed (no LZ4): an update only needs the files that changed
+                    // The Steam module's assembly definition has the release define as its "not" constraint.
+                    extraScriptingDefines = release ? new[] { BuildRelease.Define } : null,
+                });
+            }
+            finally
+            {
+                releasing = false;
+                PlayerSettings.bundleVersion = bundleVersion;
+                if (defaultIcons != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, defaultIcons, IconKind.Any);
+                // The build writes ProjectSettings.asset while it holds this build's version and icon: write it back.
+                AssetDatabase.SaveAssets();
+            }
             var summary = report.summary;
             bool built = summary.result == BuildResult.Succeeded;
             if (built)
@@ -104,6 +160,13 @@ namespace DreamForge.Build
                 else Debug.LogError(services);
                 built = servicesOff;
             }
+            if (built && release)
+            {
+                string steam = SteamLeftOut(output, out bool steamOut);
+                if (steamOut) Debug.Log(steam);
+                else Debug.LogError(steam);
+                built = steamOut;
+            }
             if (built)
             {
                 string licences = Licences(output, target, out bool licencesOk);
@@ -111,13 +174,64 @@ namespace DreamForge.Build
                 else Debug.LogError(licences);
                 built = licencesOk;
             }
-            if (built && target == BuildTarget.StandaloneOSX)
+            if (built && target == BuildTarget.StandaloneOSX && !release)   // the game's picture stays out of a build passed on
             {
                 string icon = MacAppIcon(output, out bool iconOk);
                 if (iconOk) Debug.Log(icon);
                 else Debug.LogWarning(icon);
             }
-            Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, {output}");
+            Finish(built, $"[Build] {target}: {summary.result}, {summary.totalErrors} errors, {summary.totalSize} bytes, version {version}, {output}");
+        }
+
+        /// <summary>
+        /// Keeps Steamworks.NET's native libraries (steam_api, steam_api64, libsteam_api, steam_api.bundle) out of a
+        /// release build: the package is read-only, so its plugins can't take a define constraint; the delegate asks
+        /// <see cref="releasing"/>, so the builds for your own use keep them.
+        /// </summary>
+        static void LeaveOutSteamPlugins()
+        {
+            foreach (var plugin in PluginImporter.GetAllImporters())
+                if (plugin.assetPath.StartsWith("Packages/" + BuildRelease.SteamPackage + "/"))
+                    plugin.SetIncludeInBuildDelegate(_ => !releasing);
+        }
+
+        /// <summary>Keeps the managed assemblies of Steam (<see cref="BuildRelease.IsSteamName"/>) out of a release build.</summary>
+        sealed class SteamAssemblyFilter : IFilterBuildAssemblies
+        {
+            public int callbackOrder => 0;
+
+            public string[] OnFilterAssemblies(BuildOptions options, string[] assemblies) =>
+                releasing ? Array.FindAll(assemblies, a => !BuildRelease.IsSteamName(Path.GetFileName(a))) : assemblies;
+        }
+
+        /// <summary>
+        /// After a release build: deletes the note Steamworks.NET's build step writes into every Windows and Linux build
+        /// (Plugins/Steamworks.NET.txt) and Unity's folder of debug information that is not to be shipped
+        /// (…_BackUpThisFolder_ButDontShipItWithYourGame), then looks through the whole build for a file of Steam
+        /// (<see cref="BuildRelease.SteamFiles"/>). Returns the line for the build log; <paramref name="ok"/> is false when
+        /// one is left, and the build then counts as failed.
+        /// </summary>
+        internal static string SteamLeftOut(string output, out bool ok)
+        {
+            ok = false;
+            try
+            {
+                string folder = BuildRelease.BuildFolder(output);
+                string data = Path.Combine(folder, Path.GetFileNameWithoutExtension(output) + "_Data");
+                string note = Path.Combine(data, "Plugins", "Steamworks.NET.txt");
+                if (File.Exists(note)) File.Delete(note);
+                string debug = Path.Combine(folder, Path.GetFileNameWithoutExtension(output) + "_BackUpThisFolder_ButDontShipItWithYourGame");
+                if (Directory.Exists(debug)) Directory.Delete(debug, true);
+                var left = BuildRelease.SteamFiles(folder);
+                if (left.Count > 0)
+                    return $"[Build] release build: files of Steam are still in it, the build fails: {string.Join(", ", left)}";
+                ok = true;
+                return $"[Build] release build: no file of Steam in {folder}";
+            }
+            catch (Exception e)
+            {
+                return $"[Build] release build not checked for files of Steam, the build fails: {e.GetType().Name}: {e.Message}";
+            }
         }
 
         /// <summary>
@@ -297,12 +411,13 @@ namespace DreamForge.Build
             if (Application.isBatchMode) EditorApplication.Exit(ok ? 0 : 1);
         }
 
+        /// <summary>The value after <paramref name="option"/> on the command line; "" when it is the last word, null without it.</summary>
         static string OptionValue(string option)
         {
             string[] args = Environment.GetCommandLineArgs();
-            for (int i = 0; i + 1 < args.Length; i++)
+            for (int i = 0; i < args.Length; i++)
                 if (string.Equals(args[i], option, StringComparison.OrdinalIgnoreCase))
-                    return args[i + 1];
+                    return i + 1 < args.Length ? args[i + 1] : "";
             return null;
         }
     }

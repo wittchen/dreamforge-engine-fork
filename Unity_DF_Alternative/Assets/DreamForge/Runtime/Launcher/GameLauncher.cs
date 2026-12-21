@@ -48,7 +48,7 @@ namespace DreamForge.Launcher
         EngineSettings engineSettings;
         /// <summary>Set when settings.json couldn't be read or written: shown in the settings row.</summary>
         string settingsError;
-        GUIStyle heading, subheading, title, status, button, buttonOff, small;
+        GUIStyle heading, subheading, title, status, button, buttonOff, small, version;
 
         void Awake()
         {
@@ -156,6 +156,8 @@ namespace DreamForge.Launcher
                                        Quaternion.identity, new Vector3(scale, scale, 1));
 
             GUI.Label(new Rect(Left, 70, 1200, 100), "DreamForge", heading);
+            // The player's version is the project's bundleVersion (PlayerSettings, set by the build: Editor/BuildVersion.cs).
+            GUI.Label(new Rect(Left, 100, ListWidth, 40), "Version " + Application.version, version);
             GUI.Label(new Rect(Left, 175, 1200, 50), "Choose a game", subheading);
             if (argumentError != null) GUI.Label(new Rect(Left, 220, ListWidth, 36), argumentError, Colour(small, WarningColour));
 
@@ -286,6 +288,8 @@ namespace DreamForge.Launcher
             title = Text(30);
             status = Text(24);
             small = Text(26);
+            version = Colour(Text(26), Dim);
+            version.alignment = TextAnchor.UpperRight;
             button = Button(ButtonColour, 34);
             buttonOff = Button(ButtonOff, 30);
         }
