@@ -20,8 +20,10 @@ namespace DreamForge.Tests.Playthrough
         /// <summary>
         /// Level 0x1d: absent before (quest flag 0x3a, read by the level's presence), Strahd (figure type 8) comes back when
         /// the party steps onto the cell (68, 52) (trigger operation 11, argument 11: conversation 0x1c, 0x3a, every figure
-        /// of type 8 present). Weapons take him down to 10 hit points and no further; the ray of item 0x73 takes the rest.
-        /// His end sets 0x51 and drops item 0x74, and picking it up with 0x51 set raises story event 0x2f, a remark.
+        /// of type 8 present). Above 10 hit points a weapon takes its damage, at 10 and below a hit takes none (one that would
+        /// kill leaves 10, which is not played here); the ray of item 0x73 takes the rest. His end sets 0x51 and drops item
+        /// 0x74, and picking it up with 0x51 set raises story event 0x2f: two remarks, the second for all five relics with the
+        /// party (in the playthrough) or not.
         /// </summary>
         public static void StrahdReturnsAndFalls(StrahdPlayer p)
         {
@@ -32,21 +34,22 @@ namespace DreamForge.Tests.Playthrough
             p.Unharmed = true;
             p.Go(0x1d, 70, 52, 90);
             Assert.That(p.Figure(8), Is.EqualTo(-1), "Strahd's return: away before (quest flag 0x3a clear)");
-            p.AnswerPolicy = n => -1;         // its one answer comes back each time; the right button leaves
-            int conversations = p.Events.Count(e => e.Kind == GameEventKind.Conversation && e.Value == 0x1c);
-            p.Step(68, 52);
+            int mark = p.Mark;
+            p.Step(68, 52, Leave);            // its one answer comes back each time
             p.AssertFlags("the cell (68, 52)", 0x3a);
-            Assert.That(p.Events.Count(e => e.Kind == GameEventKind.Conversation && e.Value == 0x1c), Is.EqualTo(conversations + 1), "Strahd's return: conversation 0x1c");
+            Assert.That(p.Since(mark, GameEventKind.Conversation), Is.EqualTo(new[] { 0x1c }), "Strahd's return: conversation 0x1c");
             Assert.That(p.Figure(8), Is.Not.EqualTo(-1), "Strahd's return: present (quest flag 0x3a)");
             p.SetHour(14);
             Assert.That(p.Figure(8), Is.Not.EqualTo(-1), "Strahd's return: present after the level's presence ran again");
 
             p.Section = "Strahd's fall";
             var strahd = g.Here.Monsters[p.Figure(8)];
-            strahd.Hp = 12;                   // the long fight is the combat tests'
-            p.Strike(8, () => strahd.Hp == 10);
-            p.Strike(8, null, 6);
-            Assert.That((strahd.Hp, p.Flag(0x51)), Is.EqualTo((10, false)), "Strahd's fall: no weapon takes the last 10 hit points");
+            strahd.Hp = 11;                   // the long fight is the combat tests'
+            p.Strike(8, () => strahd.Hp <= 10);
+            strahd.Hp = 10;
+            strahd.State = 0;
+            p.Strike(8, () => strahd.State == 3 && strahd.Top != 3);     // hit, and not in the mode that no blow harms
+            Assert.That((strahd.Hp, p.Flag(0x51)), Is.EqualTo((10, false)), "Strahd's fall: a hit takes nothing of the last 10 hit points");
             int who = p.Able();
             p.Hold(Rays, who, 1);
             int shots = 0;
@@ -55,14 +58,9 @@ namespace DreamForge.Tests.Playthrough
             p.Unharmed = false;
             Assert.That(p.Flag(0x51), Is.True, $"Strahd's fall: the rays of item 0x73 take his last hit points (quest flag 0x51): {strahd.Hp} left after {shots}");
             Assert.That(g.Here.FloorItems.Exists(f => f.Type == 0x74), Is.True, "Strahd's fall: item 0x74 lies where he fell");
-            int said = p.Events.Count;
-            p.TakeLast(0x74);
-            p.Settle();
-            Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.PartySays && e.Value == 0x292 + 78), Is.True,
-                        "Strahd's fall: the pick-up with quest flag 0x51 raises story event 0x2f (remark 78)");
-            p.Stow();
-            Assert.That(p.Has(0x74), Is.True, "Strahd's fall: item 0x74 with the party");
-            p.AnswerPolicy = null;
+            mark = p.Mark;
+            p.Take(0x74);
+            p.AssertSaid(mark, "the pick-up with quest flag 0x51 raises story event 0x2f", 78, p.Alone ? 80 : 79);
         }
 
         /// <summary>
@@ -141,9 +139,9 @@ namespace DreamForge.Tests.Playthrough
 
         /// <summary>
         /// Level 5: a step into the fixture of type 0x7a at (55, 9) starts the finale: the party at the gate of level 0x18
-        /// (cell 0x26, 0x37, facing 90), story event 0x12; Vladislav and Tatian leave with their quest flags (0x17 set and 0xc
+        /// (cell 0x26, 0x37, facing 90); Vladislav and Tatian leave with their quest flags (0x17 set and 0xc
         /// cleared, 0x13 set and 8 cleared, story event 0x11). Read back: their figures (types 0x3d in level 5, 0x26 in level
-        /// 0xa) stay away.
+        /// 0xa) stay away. Not played: with quest flag 0x47 Vladislav's leaving moves Tatian's flags too; nothing sets 0x47.
         /// </summary>
         public static void Finale(StrahdPlayer p)
         {
@@ -151,17 +149,37 @@ namespace DreamForge.Tests.Playthrough
             p.Section = "finale";
             p.Needs(companions: new[] { "VLADISLAV", "TATIAN" });
             p.Go(5, 55, 11, 180);
-            int said = p.Events.Count;
+            int mark = p.Mark;
             p.Step(55, 9);
             Assert.That((g.Level, g.PartyX >> 16, g.PartyY >> 16, g.Facing), Is.EqualTo((0x18, 0x26, 0x37, 90)), "finale: the party at the gate");
             p.AssertFlags("Vladislav and Tatian left", 0x17, 0x13);
             p.AssertNotFlags("their 'in the party' flags", 0xc, 8);
             Assert.That((StrahdParty.FindNpc(g, "VLADISLAV"), StrahdParty.FindNpc(g, "TATIAN")), Is.EqualTo((-1, -1)), "finale: both have left");
-            Assert.That(p.Events.Skip(said).Count(e => e.Kind == GameEventKind.PartySays), Is.Positive, "finale: the story's lines at the gate");
+            p.AssertSaid(mark, "story event 0x11 at the gate", 37, 38);
             p.Go(5, 55, 11, 180);
             Assert.That(p.Figure(0x3d), Is.EqualTo(-1), "finale: Vladislav's figure stays away (quest flags 0xc, 0x17)");
             p.Go(0xa, 91, 46, 0);
             Assert.That(p.Figure(0x26), Is.EqualTo(-1), "finale: Tatian's figure stays away (quest flags 8, 0x13)");
+        }
+
+        /// <summary>
+        /// The finale with Irmgarde, run alone and not part of the playthrough: she leaves with her quest flags (0x14 set and
+        /// 9 cleared), and without Tatian story event 0x12 comes, with one remark. Read back: her figure (type 0x52 of level
+        /// 0x18) stays away.
+        /// </summary>
+        public static void FinaleWithIrmgarde(StrahdPlayer p)
+        {
+            p.Section = "finale with Irmgarde";
+            p.Needs(companions: new[] { "IRMGARDE" });
+            p.Go(5, 55, 11, 180);
+            int mark = p.Mark;
+            p.Step(55, 9);
+            Assert.That(p.Said(mark), Is.EqualTo(new[] { 37 }), "finale with Irmgarde: story event 0x12 at the gate");
+            p.AssertFlags("Irmgarde left", 0x14);
+            p.AssertNotFlags("Irmgarde left", 9);
+            Assert.That(StrahdParty.FindNpc(p.G, "IRMGARDE"), Is.EqualTo(-1), "finale with Irmgarde: she has left");
+            p.SetHour(14);
+            p.AssertGone("with 14", 0x52);
         }
 
         /// <summary>
@@ -176,10 +194,10 @@ namespace DreamForge.Tests.Playthrough
             int who = p.Able();
             p.Hold(EndingItem, who, 0);
             int missing = p.TakeAway(0x77);
-            int said = p.Events.Count;
+            int mark = p.Mark;
             p.Use(who, 0);
-            Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.Scene), Is.False, "ending: no film while a relic is missing");
-            Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.PartySays), Is.True, "ending: story event 0x35 says what is missing");
+            Assert.That(p.Since(mark, GameEventKind.Scene), Is.Empty, "ending: no film while a relic is missing");
+            p.AssertSaid(mark, "story event 0x35 says what is missing", 86);
             p.GiveBack(0x77, missing);
             p.ClickHand(who, 0);
             p.WatchTheEnding();

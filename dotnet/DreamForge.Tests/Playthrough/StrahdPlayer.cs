@@ -35,8 +35,15 @@ namespace DreamForge.Tests.Playthrough
         Request last;
         /// <summary>Every event the game posted since the start, in order.</summary>
         public readonly List<GameEvent> Events = new List<GameEvent>();
-        /// <summary>The section that runs, for the messages.</summary>
-        public string Section = "start";
+        /// <summary>The section that runs, for the messages; naming it notes the quest flags set before it (<see cref="AssertFlags(string, int[])"/>).</summary>
+        public string Section
+        {
+            get => section;
+            set { section = value; setBefore = new HashSet<int>(Enumerable.Range(0, 256).Where(Flag)); }
+        }
+
+        string section = "start";
+        HashSet<int> setBefore = new HashSet<int>();
 
         StrahdPlayer(GameState g, IEnumerable<Request> main)
         {
@@ -94,7 +101,7 @@ namespace DreamForge.Tests.Playthrough
         {
             for (int i = 0; i < n && !Ended; i++)
             {
-                if (unharmed) Heal(true);
+                if (unharmed) Shield();
                 Advance(StrahdMainLoop.FrameTicks, null);
             }
         }
@@ -137,7 +144,7 @@ namespace DreamForge.Tests.Playthrough
             {
                 if (!Busy) { idle++; Frames(1); continue; }
                 idle = 0;
-                if (G.UiScreen == Conversation.ScreenConversation) Converse();
+                if (G.UiScreen == Conversation.ScreenConversation) Converse(Array.Empty<int>());
                 else if (G.Screen.PageOpen || last.Kind == RequestKind.WaitInput) Click(ViewCol, ViewRow);
                 Frames(1);
             }
@@ -208,7 +215,7 @@ namespace DreamForge.Tests.Playthrough
             foreach (var (dc, dr) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0), (0, 2), (0, -2), (2, 0), (-2, 0) })
             {
                 int c = col + dc, r = row + dr;
-                if (c < 0 || r < 0 || c >= G.Here.Data.Width || r >= G.Here.Data.Height) continue;
+                if (!OnTheMap(c, r)) continue;
                 int stand = CanStandAt(c, r);
                 if (stand != 1) { tried.Add($"({c},{r}) blocked {stand}"); continue; }
                 Go(G.Level, c, r, FacingTo(-Math.Sign(dc), -Math.Sign(dr)));
@@ -238,61 +245,96 @@ namespace DreamForge.Tests.Playthrough
             return result.Value;
         }
 
-        /// <summary>
-        /// The party steps onto cell (<paramref name="col"/>, <paramref name="row"/>) from a free neighbour, by the move
-        /// panel's forward arrow held until it stands there (the cell's triggers run as they do for a walk).
-        /// </summary>
-        public void Step(int col, int row)
+        bool OnTheMap(int col, int row) => col >= 0 && row >= 0 && col < G.Here.Data.Width && row < G.Here.Data.Height;
+
+        /// <summary>The party put into a free cell beside (<paramref name="col"/>, <paramref name="row"/>), facing it.</summary>
+        void StandBeside(int col, int row)
         {
             foreach (var (dc, dr) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
             {
-                int c = col + dc, r = row + dr;
-                if (c < 0 || r < 0 || c >= G.Here.Data.Width || r >= G.Here.Data.Height || CanStandAt(c, r) != 1) continue;
-                Go(G.Level, c, r, FacingTo(-dc, -dr));
-                int level = G.Level, ev = Events.Count;
-                Advance(0, new[] { InputEvent.Pointer(1, 160, 340) });
-                for (int i = 0; i < 60 && !Ended && G.Level == level && (G.PartyX >> 16 != col || G.PartyY >> 16 != row) && !G.Screen.PageOpen; i++) Frames(1);
-                Advance(0, new[] { InputEvent.Pointer(0, 160, 340) });
-                Assert.That(G.Level != level || (G.PartyX >> 16, G.PartyY >> 16) == (col, row), Is.True,
-                            $"{Section}: the party steps onto ({col}, {row}): stands at ({G.PartyX >> 16}, {G.PartyY >> 16}) facing {G.Facing}, " +
-                            $"page {G.Screen.PageOpen}, world {G.WorldActive}, screen {G.UiScreen}, hour {G.Clock.TimeOfDay >> 16}, events {string.Join(",", Events.Skip(ev))}");
-                Settle();
+                if (!OnTheMap(col + dc, row + dr) || CanStandAt(col + dc, row + dr) != 1) continue;
+                Go(G.Level, col + dc, row + dr, FacingTo(-dc, -dr));
+                Frames(1);
                 return;
             }
-            Assert.Fail($"{Section}: no free cell next to ({col}, {row})");
+            Assert.Fail($"{Section}: no free cell beside ({col}, {row}) of level {G.Level:x}");
+        }
+
+        /// <summary>
+        /// The party steps onto cell (<paramref name="col"/>, <paramref name="row"/>) from a free cell beside it, where it is
+        /// put, by the move panel's forward arrow held until it stands there: the cell's triggers run as they do for a walk.
+        /// What they start runs to its end, a conversation's answers chosen by <paramref name="choose"/> (null: it must not ask).
+        /// </summary>
+        public void Step(int col, int row, Func<int, int> choose = null)
+        {
+            StandBeside(col, row);
+            int level = G.Level, mark = Mark;
+            Advance(0, new[] { InputEvent.Pointer(1, 160, 340) });
+            for (int i = 0; i < 60 && !Ended && G.Level == level && (G.PartyX >> 16, G.PartyY >> 16) != (col, row) && !Busy; i++) Frames(1);
+            Advance(0, new[] { InputEvent.Pointer(0, 160, 340) });
+            Assert.That(G.Level != level || (G.PartyX >> 16, G.PartyY >> 16) == (col, row), Is.True,
+                        $"{Section}: the party steps onto ({col}, {row}) of level {level:x} ({State()}; since: {string.Join(", ", Events.Skip(mark))})");
+            if (choose == null) Settle();
+            else SettleAll(choose);
+        }
+
+        /// <summary>As above, in level <paramref name="level"/>, which is entered when it is not the current one.</summary>
+        public void Step(int level, int col, int row)
+        {
+            if (G.Level != level) Go(level, col, row, 0);
+            Step(col, row);
         }
 
         public int Figure(int type) => G.Here.Monsters.FindIndex(m => m.Type == type && !m.Absent);
+
+        /// <summary>As <see cref="Figure"/>, for a figure that must be there.</summary>
+        int Present(int type)
+        {
+            int i = Figure(type);
+            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: figure {type:x} is present in level {G.Level:x}");
+            return i;
+        }
 
         // ---- conversations
 
         /// <summary>
         /// A click on the figure of type <paramref name="type"/> (present in the level) and its conversation with the
-        /// answers <paramref name="answers"/> (0 the first) chosen in turn; <paramref name="drop"/> is the member given up
-        /// when a companion joins a full party. Every answer is used.
+        /// answers <paramref name="answers"/> (0 the first, -1 the right button, which leaves them) chosen in turn, every one
+        /// used; <paramref name="drop"/> is the member given up when a companion joins a full party. What the conversation
+        /// gives goes into a pack. Returns how many answers each choice had.
         /// </summary>
-        public void Talk(int type, int[] answers, int drop = -1)
+        public int[] Talk(int type, int[] answers, int drop = -1)
         {
             StartTalk(type);
-            Converse(answers, drop);
-            Settle();
+            return TalkEnds(Converse(answers, drop));
         }
 
-        /// <summary>As above, each answer chosen by <paramref name="choose"/> from the number shown (-1: the right button).</summary>
-        public void Talk(int type, Func<int, int> choose, int drop = -1)
+        /// <summary>As above, each answer chosen by <paramref name="choose"/> from the number shown.</summary>
+        public int[] Talk(int type, Func<int, int> choose, int drop = -1)
         {
             StartTalk(type);
-            Converse(choose, drop);
+            return TalkEnds(Converse(choose, drop));
+        }
+
+        int[] TalkEnds(int[] shown)
+        {
             Settle();
+            Stow();
+            return shown;
+        }
+
+        /// <summary>The figure of type <paramref name="type"/> clicked from the cell next to it, whether it answers or not.</summary>
+        public void ClickFigure(int type)
+        {
+            int i = Present(type);
+            var m = G.Here.Monsters[i];
+            Approach(m.Col >> 16, m.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.Monster, i) >= DrawList.ClickMinScale, $"figure {type:x}");
+            Click(ViewCol, ViewRow, WorldClicks.SightFigure, i);
         }
 
         void StartTalk(int type)
         {
-            int i = Figure(type);
-            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: figure {type:x} is present");
-            var m = G.Here.Monsters[i];
-            Approach(m.Col >> 16, m.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.Monster, i) >= DrawList.ClickMinScale, $"figure {type:x}");
-            Click(ViewCol, ViewRow, WorldClicks.SightFigure, i);
+            ClickFigure(type);
             FramesUntil(() => G.UiScreen == Conversation.ScreenConversation, 20, $"the click on figure {type:x} starts its conversation");
         }
 
@@ -313,50 +355,50 @@ namespace DreamForge.Tests.Playthrough
 
         (ushort[] script, HashSet<int> set) starts;
 
-        /// <summary>
-        /// Runs the conversation on screen to its end: in its answers the next of <paramref name="answers"/> is clicked
-        /// (-1 the right button, which leaves them), any other wait goes on with a click (on the portrait of
-        /// <paramref name="drop"/>, when given).
-        /// </summary>
-        public void Converse(int[] answers = null, int drop = -1)
+        /// <summary>The conversation on screen run to its end with <paramref name="answers"/>, each used; returns how many answers each choice had.</summary>
+        public int[] Converse(int[] answers, int drop = -1)
         {
-            if (answers == null && AnswerPolicy != null) { Converse(AnswerPolicy, drop); return; }
-            Converse(n =>
+            int used = 0, id = G.Dialogue.Id;
+            var shown = Converse(n =>
             {
-                Assert.That(answers != null && answersUsed < answers.Length, Is.True, $"{Section}: conversation {G.Dialogue.Id:x} asks again ({n} answers) after {answersUsed} answers");
-                return answers[answersUsed++];
-            }, drop, answers?.Length ?? 0);
+                Assert.That(used, Is.LessThan(answers.Length), $"{Section}: conversation {id:x} asks again ({n} answers) after {used} answers");
+                return answers[used++];
+            }, drop);
+            Assert.That(used, Is.EqualTo(answers.Length), $"{Section}: conversation {id:x} used every answer given");
+            return shown;
         }
 
-        /// <summary>The answers chosen in a conversation the story starts by itself (a step, an item, a fight); null: such a conversation must not ask.</summary>
-        public Func<int, int> AnswerPolicy;
+        /// <summary>The text number of the first answer at each choice of the last conversation.</summary>
+        public readonly List<int> FirstAnswers = new List<int>();
 
-        int answersUsed;
-
-        /// <summary>As above, the answer chosen by <paramref name="choose"/> from the number shown (-1: the right button, which leaves the answers).</summary>
-        public void Converse(Func<int, int> choose, int drop = -1, int expectedAnswers = -1)
+        /// <summary>
+        /// Runs the conversation on screen to its end: in its answers the one <paramref name="choose"/> names from the number
+        /// shown is clicked (-1 the right button, which leaves them), a film at its end is watched, any other wait goes on with
+        /// a click (on the portrait of <paramref name="drop"/>, when given). Returns how many answers each choice had.
+        /// </summary>
+        public int[] Converse(Func<int, int> choose, int drop = -1)
         {
-            answersUsed = 0;
-            int id = G.Dialogue.Id;
+            var shown = new List<int>();
+            FirstAnswers.Clear();
+            int id = G.Dialogue.Id, mark = Mark;
             for (int guard = 0; G.UiScreen == Conversation.ScreenConversation && !Ended; guard++)
             {
-                Assert.That(guard, Is.LessThan(300), $"{Section}: conversation {id:x} never ends");
-                if (InAnswers())
+                Assert.That(guard, Is.LessThan(8000), $"{Section}: conversation {id:x} never ends");
+                if (Since(mark, GameEventKind.Scene).Length > 0) { if (last.Kind == RequestKind.WaitInput) Click(NeutralCol, NeutralRow); }
+                else if (InAnswers())
                 {
-                    int pc = G.Dialogue.Pc, n = G.Dialogue.AnswerCount;
-                    int k = choose(n);
-                    if (k < 0) { Click(NeutralCol, NeutralRow, buttons: 2); Frames(1); continue; }
+                    int n = G.Dialogue.AnswerCount, k = choose(n);
                     Assert.That(k, Is.LessThan(n), $"{Section}: conversation {id:x} shows {n} answers");
-                    Click(80, 0xdd + k * 0x16 + 2);
-                    Frames(1);
-                    continue;
+                    shown.Add(n);
+                    FirstAnswers.Add(G.Dialogue.Answers[0].TextId);
+                    if (k < 0) Click(NeutralCol, NeutralRow, buttons: 2);
+                    else Click(80, 0xdd + k * 0x16 + 2);
                 }
-                if (drop >= 0) Click(drop * 0x50 + 0xd + 4, 0x136 + 4);
+                else if (drop >= 0) Click(drop * 0x50 + 0xd + 4, 0x136 + 4);
                 else Click(NeutralCol, NeutralRow);
                 Frames(1);
             }
-            if (expectedAnswers >= 0)
-                Assert.That(answersUsed, Is.EqualTo(expectedAnswers), $"{Section}: conversation {id:x} used every answer given");
+            return shown.ToArray();
         }
 
         // ---- hands and items
@@ -388,37 +430,14 @@ namespace DreamForge.Tests.Playthrough
             Frames(2);
         }
 
-        /// <summary>Item <paramref name="item"/> put into hand <paramref name="hand"/> of member <paramref name="member"/> (on the state: the inventory is not this test's).</summary>
-        public void PutInHand(int member, int hand, int item)
-        {
-            var slot = PartyInventory.SlotHand0 + hand;
-            PartyInventory.SlotStore(G, member, slot, item, 1);
-        }
-
-        /// <summary>Item <paramref name="item"/> used from hand <paramref name="hand"/> of member <paramref name="member"/>, the pages it opens closed.</summary>
-        public void Use(int member, int hand, int item)
-        {
-            PutInHand(member, hand, item);
-            ClickHand(member, hand);
-            Settle();
-        }
-
         /// <summary>
         /// The floor item of type <paramref name="type"/> picked up by a click from the cell next to it; it goes from the
         /// cursor into the pack (on the state), after the game's rules for the pick-up ran.
         /// </summary>
         public void Take(int type)
         {
-            int i = G.Here.FloorItems.FindIndex(f => f.Type == type);
-            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: item {type:x} lies in level {G.Level:x}");
-            var f = G.Here.FloorItems[i];
-            Approach(f.Col >> 16, f.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.FloorItem, i) >= DrawList.ClickMinScale, $"item {type:x}");
-            int scale = G.DrawList.ScaleOf(SpriteKind.FloorItem, i);
-            Click(ViewCol, 208, WorldClicks.SightFloorItem, i);
-            Frames(1);
-            Assert.That(G.HeldItem, Is.EqualTo(type), $"{Section}: item {type:x} is on the cursor (scale {scale:x}, at ({f.Col >> 16},{f.Row >> 16}) " +
-                        $"party ({G.PartyX >> 16},{G.PartyY >> 16}) facing {G.Facing}, held {G.HeldItem:x}, page {G.Screen.PageOpen}, screen {G.UiScreen}, " +
-                        $"message '{G.MessageText}', events {string.Join(",", Events.Skip(Math.Max(0, Events.Count - 6)))})");
+            TakeLast(type);
+            Assert.That(G.HeldItem, Is.EqualTo(type), $"{Section}: item {type:x} is on the cursor ({State()}, held {G.HeldItem:x})");
             Settle();
             Stow();
         }
@@ -460,7 +479,7 @@ namespace DreamForge.Tests.Playthrough
         {
             for (int i = 0; i < max && !done() && !Ended; i++)
             {
-                if (G.UiScreen == Conversation.ScreenConversation) Converse();
+                if (G.UiScreen == Conversation.ScreenConversation) Converse(Array.Empty<int>());
                 else if (G.Screen.PageOpen || last.Kind == RequestKind.WaitInput) Click(ViewCol, ViewRow);
                 Frames(1);
             }
@@ -526,29 +545,6 @@ namespace DreamForge.Tests.Playthrough
         /// <summary>Item <paramref name="item"/> put back where <see cref="TakeAway"/> found it.</summary>
         public void GiveBack(int item, int at) => PartyInventory.SlotStore(G, at / 100, at % 100, item, 1);
 
-        // ---- fights
-
-        /// <summary>
-        /// The figure of type <paramref name="type"/> struck down by clicks from the cell next to it (its hit points set to
-        /// 1 first: the fight itself is the combat tests').
-        /// </summary>
-        public void Kill(int type)
-        {
-            int i = Figure(type);
-            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: figure {type:x} is present");
-            var m = G.Here.Monsters[i];
-            m.Hp = 1;
-            Approach(m.Col >> 16, m.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.Monster, i) >= DrawList.AttackMinScale, $"figure {type:x}");
-            for (int k = 0; k < 60 && !m.Absent && m.Hp > 0; k++)
-            {
-                m.Hp = Math.Min(m.Hp, 1);
-                Click(ViewCol, ViewRow, WorldClicks.SightFigure, i);
-                Frames(6);
-                if (G.Screen.PageOpen || G.UiScreen != WorldClicks.ScreenView) break;
-            }
-            Settle();
-        }
-
         // ---- what a section needs
 
         /// <summary>
@@ -566,7 +562,7 @@ namespace DreamForge.Tests.Playthrough
         {
             foreach (int f in flags ?? Array.Empty<int>())
             {
-                if (Alone) G.SetQuestFlag(f);
+                if (Alone) { G.SetQuestFlag(f); setBefore.Add(f); }
                 else Assert.That(Flag(f), Is.True, $"{Section}: needs quest flag {f:x} from an earlier section");
             }
             foreach (int item in items ?? Array.Empty<int>())
@@ -584,6 +580,7 @@ namespace DreamForge.Tests.Playthrough
                     G.Dialogue.Pc = 0;
                     Assert.That(Companions.JoinFreeSlot(G), Is.True, $"{Section}: a free place for {name}");
                     G.SetQuestFlag(n + 4);
+                    setBefore.Add(n + 4);
                 }
                 else Assert.That(StrahdParty.FindNpc(G, name), Is.Not.EqualTo(-1), $"{Section}: needs {name} in the party from an earlier section");
             }
@@ -592,8 +589,7 @@ namespace DreamForge.Tests.Playthrough
         /// <summary>The party put next to the figure of type <paramref name="type"/>, facing it within reach; one that moves off meanwhile is followed.</summary>
         public void Face(int type)
         {
-            int i = Figure(type);
-            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: figure {type:x} is present");
+            int i = Present(type);
             var m = G.Here.Monsters[i];
             for (int k = 0; k < 20; k++)
                 if (TryApproach(m.Col >> 16, m.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.Monster, i) >= DrawList.AttackMinScale) == null) return;
@@ -601,9 +597,24 @@ namespace DreamForge.Tests.Playthrough
         }
 
         /// <summary>
+        /// The living members rested (on the state): full hit points, no paralysis, poison, disease or the like (bits 0x200 to
+        /// 0x2000). The way through the levels is not walked, so neither are the camps on it; the possession stays.
+        /// </summary>
+        public void Recover()
+        {
+            const int Ailments = 0x3e00;
+            foreach (var c in G.Party)
+            {
+                if (c == null || (c.Status & (Companions.Dead | Companions.Gone)) != 0) continue;
+                c.HitPoints = c.MaxHitPoints;
+                c.Status &= ~Ailments;
+            }
+        }
+
+        /// <summary>
         /// While set, the members living at that moment stand every blow, lose no level to a draining one (which kills on the
-        /// last) and no paralysis holds them (on the state, before each frame); cleared, they are at full hit points. A fight's outcome is the combat tests': the
-        /// sections need its story.
+        /// last) and nothing holds them (on the state, before each frame); cleared, they are rested. A fight's outcome is the
+        /// combat tests': the sections need its story.
         /// </summary>
         public bool Unharmed
         {
@@ -611,7 +622,8 @@ namespace DreamForge.Tests.Playthrough
             set
             {
                 if (value) whole = G.Party.Select(c => c == null || (c.Status & (Companions.Gone | Companions.Dead)) != 0 ? default : ((int[])c.Levels.Clone(), c.MaxHitPoints)).ToArray();
-                Heal(value);
+                Shield();
+                if (!value) Recover();
                 unharmed = value;
             }
         }
@@ -619,16 +631,17 @@ namespace DreamForge.Tests.Playthrough
         bool unharmed;
         (int[] levels, int maxHitPoints)[] whole;
 
-        void Heal(bool shielded)
+        void Shield()
         {
+            Recover();
             for (int k = 0; k < whole.Length; k++)
             {
                 var c = G.Party[k];
                 if (c == null || whole[k].levels == null || (c.Status & Companions.Gone) != 0) continue;
                 whole[k].levels.CopyTo(c.Levels, 0);
                 c.MaxHitPoints = whole[k].maxHitPoints;
-                c.HitPoints = shielded ? 1000 : c.MaxHitPoints;
-                c.Status &= ~(StrahdParty.Paralysed | Companions.Dead);     // the last level drained kills at once
+                c.HitPoints = 1000;
+                c.Status &= ~Companions.Dead;     // the last level drained kills at once
             }
         }
 
@@ -660,17 +673,17 @@ namespace DreamForge.Tests.Playthrough
 
         /// <summary>
         /// Clicks on the figure of type <paramref name="type"/> from the cell next to it, until <paramref name="done"/>
-        /// holds (null: all <paramref name="blows"/> are struck).
+        /// holds, which is asked after every frame.
         /// </summary>
         public void Strike(int type, Func<bool> done, int blows = 60)
         {
-            for (int k = 0; k < blows && (done == null || !done()); k++)
+            for (int k = 0; k < blows && !done(); k++)
             {
                 Face(type);
                 Click(ViewCol, ViewRow, WorldClicks.SightFigure, Figure(type));
-                Frames(6);
+                for (int f = 0; f < 6 && !done(); f++) Frames(1);
             }
-            if (done != null) Assert.That(done(), Is.True, $"{Section}: {blows} blows at figure {type:x} do it");
+            Assert.That(done(), Is.True, $"{Section}: {blows} blows at figure {type:x} do it");
         }
 
         // ---- the endings
@@ -692,14 +705,26 @@ namespace DreamForge.Tests.Playthrough
 
         public bool Flag(int flag) => G.TestQuestFlag(flag) != 0;        // 31 and 63 answer -1, as in the original
 
-        public void AssertFlags(string what, params int[] flags)
+        /// <summary>The flags are set now and were not when the section began or was last asked about them.</summary>
+        public void AssertFlags(string what, params int[] flags) => AssertFlags(what, true, flags);
+
+        /// <summary>As above; with <paramref name="first"/> false an earlier section had set them already (what sets them here shows nothing new).</summary>
+        public void AssertFlags(string what, bool first, params int[] flags)
         {
-            foreach (int f in flags) Assert.That(Flag(f), Is.True, $"{Section}: {what}: quest flag {f:x}");
+            foreach (int f in flags)
+            {
+                Assert.That(Flag(f), Is.True, $"{Section}: {what}: quest flag {f:x}");
+                Assert.That(setBefore.Add(f), Is.EqualTo(first), $"{Section}: {what}: quest flag {f:x} set for the first time");
+            }
         }
 
         public void AssertNotFlags(string what, params int[] flags)
         {
-            foreach (int f in flags) Assert.That(Flag(f), Is.False, $"{Section}: {what}: quest flag {f:x} not set");
+            foreach (int f in flags)
+            {
+                Assert.That(Flag(f), Is.False, $"{Section}: {what}: quest flag {f:x} not set");
+                setBefore.Remove(f);
+            }
         }
     }
 }

@@ -16,6 +16,19 @@ namespace DreamForge.Tests.Combat
 {
     public class CombatRuleTests
     {
+        /// <summary>
+        /// A blow takes from Strahd (type 8) only while he has more than 10 hit points, and one that would fell him leaves
+        /// 10; in mode 3 none counts. Another figure loses them all.
+        /// </summary>
+        [TestCase(8, 0, 55, 5, 50)]
+        [TestCase(8, 0, 12, 5, 7)]
+        [TestCase(8, 0, 12, 12, 10)]
+        [TestCase(8, 0, 10, 5, 10)]
+        [TestCase(8, 3, 55, 5, 55)]
+        [TestCase(5, 0, 12, 12, 0)]
+        public void NoBlowFellsStrahd(int type, int mode, int hp, int damage, int left) =>
+            Assert.That(StrahdCombat.HitPointsAfter(new PlacedObject { Type = (ushort)type, Top = mode, Hp = hp }, damage), Is.EqualTo(left));
+
         const int Weapon = 0x40, PlainWeapon = 0x41, Rod = StrahdCombat.RodOfSmiting;
 
         static GameState World(bool dungeon = false, params ItemWorld.Def[] items)

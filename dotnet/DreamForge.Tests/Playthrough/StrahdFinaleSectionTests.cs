@@ -25,5 +25,8 @@ namespace DreamForge.Tests.Playthrough
 
         [Test]
         public void TheFinaleTakesThePartyToTheGate() => Sections.Finale(Alone());
+
+        [Test]
+        public void IrmgardeLeavesInTheFinale() => Sections.FinaleWithIrmgarde(Alone());
     }
 }

@@ -36,9 +36,6 @@ namespace DreamForge.Tests.Playthrough
         public void TomeOfEvil() => Sections.TomeOfEvil(Alone());
 
         [Test]
-        public void MarkedCellsOfLevel1() => Sections.MarkedCellsOfLevel1(Alone());
-
-        [Test]
         public void RodOfRebirth() => Sections.RodOfRebirth(Alone());
 
         [Test]

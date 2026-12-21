@@ -14,8 +14,11 @@ namespace DreamForge.Tests.Playthrough
     {
         /// <summary>
         /// The whole story in one world: every section finds what it needs from the ones before it (StrahdPlayer.Needs only
-        /// checks here). Set on the state are the party's places, its health between and in the fights and the order of its
-        /// packs; everything else comes from the game's rules.
+        /// checks here), and every flag, conversation, item and film comes from the game's rules. Places are set, no way is
+        /// walked: the party is put next to what it clicks or steps onto, so nothing here shows that a place can be reached.
+        /// Also set on the state are the hour, the enemies' hit points (the fights are the combat tests'), the party's health,
+        /// what is in the hands and the order of the packs, the fog limit for a look without it, and before the ending
+        /// without the living the members' deaths.
         /// </summary>
         [Test]
         public void FromTheQuickStartToTheEnding([Values(true, false)] bool living)

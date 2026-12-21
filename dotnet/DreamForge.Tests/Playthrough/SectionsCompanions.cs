@@ -70,12 +70,7 @@ namespace DreamForge.Tests.Playthrough
             p.AssertNotFlags("in the party", 4 + way.Number);
             Assert.That(p.Flag(0xf + way.Number), Is.EqualTo(dead || way.LeftFlag == 0xf + way.Number), $"{p.Section}: the flag of the dead ({0xf + way.Number:x})");
             if (way.LeftFlag != -1) p.AssertFlags("left the party", way.LeftFlag);
-            if (dead)
-            {
-                p.Go(way.MetLevel, 3, 3, 0);
-                Assert.That(p.Figure(way.Met), Is.EqualTo(-1), $"{p.Section}: the dead is not met again");
-            }
-            if (way.Waits != way.Met && !dead)
+            if (dead || way.Waits != way.Met)       // one who waits nowhere is gone too
             {
                 p.Go(way.MetLevel, 3, 3, 0);
                 Assert.That(p.Figure(way.Met), Is.EqualTo(-1), $"{p.Section}: not where it was first met");

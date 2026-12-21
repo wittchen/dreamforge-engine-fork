@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The player of the playthrough tests, further means: an item used from the hand where the party holds it, the
 // inventory screen (a portrait's click, the pack's slots), an item laid on a given cell, a place from which given cells
-// are in sight, a fixture's click, a push against a wall, and what was said since a moment.
+// are in sight, a fixture's click, a push against a wall.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,15 +20,6 @@ namespace DreamForge.Tests.Playthrough
         const int MemberWidth = 0x50, PackCol = 5 + 8, PackRow = 0x129 + 16, PackColStep = 0x12, PackRowStep = 0x22, PackSlotsInRow = 4;
         /// <summary>A row of the view below which a click lays the cursor's item down.</summary>
         const int LayRow = 220;
-
-        // ---- what was said
-
-        /// <summary>The lines of the game's strings the party and the figures said since event <paramref name="from"/> (an earlier <c>Events.Count</c>).</summary>
-        public int[] LinesSince(int from) =>
-            Events.Skip(from).Where(e => e.Kind == GameEventKind.PartySays || e.Kind == GameEventKind.FigureSays).Select(e => e.Value).ToArray();
-
-        /// <summary>The conversations started since event <paramref name="from"/>.</summary>
-        public int[] ConversationsSince(int from) => Events.Skip(from).Where(e => e.Kind == GameEventKind.Conversation).Select(e => e.Value).ToArray();
 
         /// <summary>
         /// As <see cref="Settle"/>, for what a used item opens: a conversation's answers are chosen by
@@ -63,21 +54,6 @@ namespace DreamForge.Tests.Playthrough
             [0x10] = (38, 25), [0x11] = (4, 20), [0x12] = (5, 60), [0x17] = (9, 58), [0x18] = (26, 2), [0x1e] = (22, 11),
         };
 
-        /// <summary>
-        /// The living members rested (on the state): full hit points, no paralysis, poison, disease or the like (bits 0x200 to
-        /// 0x2000). The way through the levels is not walked, so neither are the camps on it; the possession stays.
-        /// </summary>
-        public void Recover()
-        {
-            const int Ailments = 0x3e00;
-            foreach (var c in G.Party)
-            {
-                if (c == null || (c.Status & (Companions.Dead | Companions.Gone)) != 0) continue;
-                c.HitPoints = c.MaxHitPoints;
-                c.Status &= ~Ailments;
-            }
-        }
-
         /// <summary>The party rested (<see cref="Recover"/>) in level <paramref name="level"/>, entered from another one (from itself by way of level 0x17).</summary>
         public void Visit(int level)
         {
@@ -97,7 +73,7 @@ namespace DreamForge.Tests.Playthrough
             const int Reach = 8;
             var places = from c in Enumerable.Range(c0 - Reach, 2 * Reach + 1)
                          from r in Enumerable.Range(r0 - Reach, 2 * Reach + 1)
-                         where c >= 0 && r >= 0 && c < G.Here.Data.Width && r < G.Here.Data.Height && (c, r) != (c0, r0)
+                         where OnTheMap(c, r) && (c, r) != (c0, r0)
                          orderby Math.Abs(c - c0) + Math.Abs(r - r0)
                          select (c, r);
             foreach (var (c, r) in places)
@@ -153,26 +129,6 @@ namespace DreamForge.Tests.Playthrough
             Assert.That(done(), Is.True, $"{Section}: {what} (party ({G.PartyX >> 16},{G.PartyY >> 16}) facing {G.Facing}, level {G.Level:x})");
         }
 
-        /// <summary>
-        /// The party walks from a free neighbour onto cell (<paramref name="col"/>, <paramref name="row"/>), until it stands
-        /// there, is in another level or a conversation or page has come up; what came up stays for the caller.
-        /// </summary>
-        public void WalkOnto(int col, int row)
-        {
-            int level = G.Level;
-            foreach (var (dc, dr) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
-            {
-                int c = col + dc, r = row + dr;
-                if (c < 0 || r < 0 || c >= G.Here.Data.Width || r >= G.Here.Data.Height || !IsFree(c, r)) continue;
-                WalkUntil(c, r, FacingTo(-dc, -dr),
-                          () => G.Level != level || (G.PartyX >> 16, G.PartyY >> 16) == (col, row) || G.UiScreen != WorldClicks.ScreenView || G.Screen.PageOpen,
-                          $"the party walks onto ({col}, {row})");
-                Frames(2);
-                return;
-            }
-            Assert.Fail($"{Section}: no free cell next to ({col}, {row})");
-        }
-
         /// <summary>A free cell of row <paramref name="row"/> with nothing on it (for a wall beside it).</summary>
         public int FreeColumn(int row)
         {
@@ -196,17 +152,6 @@ namespace DreamForge.Tests.Playthrough
                 if ((c.Status & Companions.Guest) != 0 && c.Name != "IRMGARDE") drop = m;
             }
             return drop;
-        }
-
-        /// <summary>The figure of type <paramref name="type"/> clicked from the cell next to it, whether it answers or not.</summary>
-        public void ClickFigure(int type)
-        {
-            int i = Figure(type);
-            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: figure {type:x} is present");
-            var m = G.Here.Monsters[i];
-            Approach(m.Col >> 16, m.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.Monster, i) >= DrawList.ClickMinScale, $"figure {type:x}");
-            Click(ViewCol, ViewRow, WorldClicks.SightFigure, i);
-            Frames(10);
         }
 
         /// <summary>The fixture of type <paramref name="type"/> at (<paramref name="col"/>, <paramref name="row"/>) clicked from the cell next to it, the pages it opens closed.</summary>
@@ -246,19 +191,16 @@ namespace DreamForge.Tests.Playthrough
             PartyInventory.SlotStore(G, memberB, slotB, a, ida);
         }
 
-        /// <summary>The ordinary items (weapons, armour, potions ...): those below the first piece of the tome but the story's own.</summary>
-        static bool IsOrdinary(int item) => item < 0x61 && !new[] { 0x35, 0x38, 0x49, 0x4b, 0x5c, 0x5f }.Contains(item);
-
         /// <summary>
         /// Item <paramref name="item"/> kept for a later section: when a companion carries it, who drops the pack on leaving,
-        /// it changes places in an own member's pack (on the state) with nothing or an ordinary item, or else with anything
+        /// it changes places in an own member's pack (on the state) with nothing or an item the story does not ask for, or else with anything
         /// the last sections do not ask for.
         /// </summary>
         public void Keep(int item)
         {
             var (holder, slot) = Find(item);
             if ((G.Party[holder].Status & Companions.Guest) == 0) return;
-            foreach (var gives in new Func<int, bool>[] { x => x == -1 || IsOrdinary(x), x => x != Sections.EndingItem && x != Sections.Rays && !Sections.EndingRelics.Contains(x) })
+            foreach (var gives in new Func<int, bool>[] { x => x == -1 || !IsStoryItem(x), x => x != Sections.EndingItem && x != Sections.Rays && !Sections.EndingRelics.Contains(x) })
                 for (int m = 0; m < GameState.PartySize; m++)
                 {
                     var c = G.Party[m];
@@ -281,7 +223,7 @@ namespace DreamForge.Tests.Playthrough
         /// </summary>
         public void UseItem(int item, int other = -1, Func<int, int> choose = null)
         {
-            int user = Enumerable.Range(0, GameState.PartySize).First(m => G.Party[m] != null && (G.Party[m].Status & ~(0x80 | 0x100)) == 0);
+            int user = Able();
             int hand = PartyInventory.SlotHand0;
             var from = Find(item);
             if (from != (user, hand)) Exchange(from.member, from.slot, user, hand);
@@ -315,8 +257,7 @@ namespace DreamForge.Tests.Playthrough
                          select (x: item.Col + a * Step, y: item.Row + b * Step);
             foreach (var (x, y) in places)
             {
-                if (x < 0 || y < 0 || x >> 16 >= G.Here.Data.Width || y >> 16 >= G.Here.Data.Height ) continue;
-                if (!IsFreeAt(x, y)) continue;
+                if (!OnTheMap(x >> 16, y >> 16) || !IsFreeAt(x, y)) continue;
                 for (int facing = 0; facing < 360; facing += 45)
                 {
                     PutAt(x, y, facing);
@@ -332,31 +273,13 @@ namespace DreamForge.Tests.Playthrough
             Assert.Fail($"{Section}: no place shows item {type:x} near enough to click");
         }
 
-        /// <summary>
-        /// The key <paramref name="key"/> of the party taken to the cursor and clicked into the keyhole of the lock at
-        /// (<paramref name="col"/>, <paramref name="row"/>) from the cell <paramref name="from"/>; the key goes back into the pack.
-        /// </summary>
-        public void Unlock(int key, int col, int row, (int col, int row) from)
+        /// <summary>Item <paramref name="item"/> of a pack taken to the cursor in the inventory, which is left again.</summary>
+        void FromPackToCursor(int item)
         {
             OpenInventory();
-            ClickPackItem(key);
+            ClickPackItem(item);
             CloseInventory();
-            var wallLock = G.Here.Objects.Find(col, row);
-            Assert.That(wallLock?.Enabled, Is.True, $"{Section}: a closed lock at ({col}, {row})");
-            Go(G.Level, from.col, from.row, FacingTo(col - from.col, row - from.row));
-            for (int y = 40; y < LayRow - 40; y += 2)
-                for (int x = 0; x < G.Rays.Columns.Length; x += 2)
-                {
-                    int size = G.Rays.Columns[x].Height / 8;
-                    var p = size >= G.View.TileCount ? WorldClicks.WallHitFar(G, size, y, x) : RayCast.PickWallPoint(G, size, y, x);
-                    if ((p.CellX, p.CellY) != (col, row) || p.Position < 0 || !G.Clicks.InKeyhole(p.Texture, p.Row, p.Position)) continue;
-                    Click(x + WorldClicks.ViewColumn0, y);
-                    Settle();
-                    Assert.That(wallLock.Enabled, Is.False, $"{Section}: the lock at ({col}, {row}) opens with key {key:x}");
-                    Stow();
-                    return;
-                }
-            Assert.Fail($"{Section}: no keyhole of ({col}, {row}) in sight from {from}");
+            Assert.That(G.HeldItem, Is.EqualTo(item), $"{Section}: item {item:x} is on the cursor");
         }
 
         /// <summary>The inventory opened by a click on member <paramref name="member"/>'s portrait.</summary>
@@ -388,15 +311,12 @@ namespace DreamForge.Tests.Playthrough
         /// </summary>
         public void LayOn(int item, int col, int row)
         {
-            OpenInventory();
-            ClickPackItem(item);
-            CloseInventory();
-            Assert.That(G.HeldItem, Is.EqualTo(item), $"{Section}: item {item:x} is on the cursor");
+            FromPackToCursor(item);
             for (int dc = -2; dc <= 2; dc++)
                 for (int dr = -2; dr <= 2; dr++)
                 {
                     int c = col + dc, r = row + dr;
-                    if (c < 0 || r < 0 || c >= G.Here.Data.Width || r >= G.Here.Data.Height || !IsFree(c, r)) continue;
+                    if (!OnTheMap(c, r) || !IsFree(c, r)) continue;
                     foreach (int facing in new[] { 0, 90, 180, 270 })
                     {
                         PartyMotion.StepVector(G, FloorItems.DropDistance, facing, out int colStep, out int rowStep);
