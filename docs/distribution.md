@@ -42,6 +42,7 @@ On thor, 21 December 2026, with the packages 0.1.0 and 0.1.1 (one build, only th
 - **Proton** (GE-Proton11-19, a prefix of its own, started from the command line, not through Steam): the same steps worked; Unity drew with Direct3D 12 on the graphics card, and with a `data-path.txt` in the prefix *Strahd's Possession* started up to its opening.
 - **Linux** (Fedora 45, KDE Plasma on Wayland): the AppImage opened the game list and started *Strahd's Possession*; it needs FUSE 2 (`fuse-libs`, installed on thor) and leaves nothing behind but Unity's `prefs`.
 - So Unity 6.7's player runs from `launcher.c` as from its own exe, on Windows and through Proton.
+- Every build opened in full screen there, with no way out in the VM but Alt+Enter; since 21 December 2026 a build opens in a window of 1280 × 800 ([data-setup.md](data-setup.md#5-player-builds)).
 
 ## Open
 
