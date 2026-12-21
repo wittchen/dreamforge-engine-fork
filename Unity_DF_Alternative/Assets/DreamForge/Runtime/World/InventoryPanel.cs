@@ -30,7 +30,7 @@ namespace DreamForge.World
 
         void Update()
         {
-            var kb = Keyboard.current;
+            var kb = SystemKeys.EngineKeyboard;
             if (kb == null || loader.Inventory == null) return;
             if (kb.iKey.wasPressedThisFrame) visible = !visible;
             if (!visible) return;

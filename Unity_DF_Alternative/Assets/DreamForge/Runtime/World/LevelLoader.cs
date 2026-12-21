@@ -1106,7 +1106,7 @@ namespace DreamForge.World
         {
             if (parsedLevel == null || root == null) return;
 
-            var keys = SimulationKeys.TextEntry ? null : Keyboard.current;   // the keys are the game's text
+            var keys = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // the keys are the game's text
             if (keys != null && player.InputEnabled && (keys.minusKey.wasPressedThisFrame || keys.equalsKey.wasPressedThisFrame))
             {
                 SetTexelAspect(texelAspect + (keys.equalsKey.wasPressedThisFrame ? TexelAspectStep : -TexelAspectStep));
@@ -1123,7 +1123,7 @@ namespace DreamForge.World
                 Rebuild();
             if (wallsChanged) RebuildWalls();
 
-            var kb = SimulationKeys.TextEntry ? null : Keyboard.current;   // the keys are the game's text
+            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // the keys are the game's text
             if (kb != null && kb.tabKey.wasPressedThisFrame)
                 SetTopDown(!topDown.enabled);
             // E uses what the party faces, the engine's key in M and P; with the simulation (S) it does nothing, the

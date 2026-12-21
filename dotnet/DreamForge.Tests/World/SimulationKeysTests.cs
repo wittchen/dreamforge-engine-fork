@@ -120,6 +120,35 @@ namespace DreamForge.Tests.World
             Assert.That(Frame(Held(esc)), Is.EqualTo($"KeyDown({esc})"), "pressed again: the game's Esc");
         }
 
+        /// <summary>
+        /// Cmd+Q (macOS quits the app) never reaches the game as Q, the quick save: neither held nor tapped within the frame,
+        /// nor when Cmd is let go before Q; let go and pressed again, Q is the game's. A key the game already holds (W,
+        /// walking) stays held, without a release.
+        /// </summary>
+        [Test]
+        public void AKeyPressedWithTheCommandKeyNeverReachesTheGame()
+        {
+            int q = Scan("Q"), w = Scan("W");
+            var scans = SimulationKeys.Table.Select(e => e.Scan).ToArray();
+            var down = new System.Collections.Generic.HashSet<int> { w };
+            var swallowed = new System.Collections.Generic.HashSet<int>();
+            var events = new System.Collections.Generic.List<InputEvent>();
+            System.Collections.Generic.HashSet<int> Set(params int[] s) => new System.Collections.Generic.HashSet<int>(s);
+            string Frame(bool command, System.Collections.Generic.HashSet<int> held, System.Collections.Generic.HashSet<int> tapped,
+                         System.Collections.Generic.HashSet<int> repressed = null)
+            {
+                events.Clear();
+                SimulationFrameInput.Keys(events, scans, down, swallowed, held, tapped, repressed ?? Set(), command);
+                return string.Join(" ", events);
+            }
+            Assert.That(Frame(true, Set(w), Set(q), Set(w)), Is.EqualTo(""), "Cmd and Q within the frame: not sent; W pressed again stays held");
+            Assert.That(Frame(true, Set(w, q), Set()), Is.EqualTo(""), "Cmd and Q held: not sent");
+            Assert.That(Frame(false, Set(w, q), Set()), Is.EqualTo(""), "Cmd let go first, Q still held: still not sent");
+            Assert.That(Frame(false, Set(w), Set()), Is.EqualTo(""), "Q let go: no release either");
+            Assert.That(Frame(false, Set(w, q), Set()), Is.EqualTo($"KeyDown({q})"), "pressed again without Cmd: the game's quick save");
+            Assert.That(down, Is.EquivalentTo(new[] { w, q }), "W stayed held throughout");
+        }
+
         /// <summary>Typed keys go in one a frame, in the order typed, and wait while the game has a key left unread.</summary>
         [Test]
         public void TypedKeysGoInOneAFrameWhenTheLastIsRead()

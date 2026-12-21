@@ -22,7 +22,8 @@ namespace DreamForge.World
     /// (InputState.TextEntry) the keys of the table all go up and stay out, and the characters typed (Unity's text
     /// input) and Backspace, Enter and Esc go in as their codes (<see cref="SimulationKeys.TypedCode"/>,
     /// <see cref="SimulationKeys.TextKeys"/>, <see cref="SimulationFrameInput.Typed"/>); keys still held when it ends
-    /// stay out until let go. The pointer goes on as ever.
+    /// stay out until let go. The pointer goes on as ever. While macOS's command key is held
+    /// (<see cref="SystemKeys.CommandHeld"/>) no key and no typed character goes in: Cmd and a key is the system's.
     /// </summary>
     public sealed class SimulationInput : IDisposable
     {
@@ -71,6 +72,7 @@ namespace DreamForge.World
         // A character of Unity's text input, kept for the frame's collection (dropped there unless text entry is on).
         void OnText(char c)
         {
+            if (SystemKeys.CommandHeld(textSource)) return;   // Cmd and a key is the system's
             int code = SimulationKeys.TypedCode(c);
             if (code != 0) typed.Enqueue(code);
         }
@@ -118,9 +120,10 @@ namespace DreamForge.World
             }
             if (textEntry && !textEntryOn) Swallow(kb);   // the key that ended the text (Esc) stays out until let go
             textEntry = textEntryOn;
+            bool command = SystemKeys.CommandHeld(kb);
             if (textEntryOn)
             {
-                if (kb != null)
+                if (kb != null && !command)
                     for (int i = 0; i < textKeys.Length; i++)
                         if (kb[textKeys[i]].wasPressedThisFrame) typed.Enqueue(textCodes[i]);
             }
@@ -139,7 +142,7 @@ namespace DreamForge.World
                         else if (key.wasPressedThisFrame) tapped.Add(scans[i]);
                     }
             }
-            SimulationFrameInput.Keys(events, scans, down, swallowed, now, tapped, repressedKeys);
+            SimulationFrameInput.Keys(events, scans, down, swallowed, now, tapped, repressedKeys, command);
             if (textEntryOn) SimulationFrameInput.Typed(events, typed, keyPending);
             SimulationFrameInput.Pointer(events, ref pointer, at.x, at.y, newButtons, taps, sightKind, sightIndex, repressed);
             capturedRest += new Vector2(captured.x, -captured.y);
@@ -159,5 +162,23 @@ namespace DreamForge.World
             }
             return events;
         }
+    }
+
+    /// <summary>
+    /// macOS's command key: while it is held, the keys belong to the system (Cmd+Q quits, Cmd+Tab switches, Cmd+H hides,
+    /// Cmd+M minimises, Cmd+W closes) and reach neither the game (<see cref="SimulationInput"/>) nor the engine's keys
+    /// (<see cref="EngineKeyboard"/>). Elsewhere the Input System's command key is the Windows key, which stays as it was.
+    /// </summary>
+    [DreamForge.Core.NotOriginal(DreamForge.Core.NotOriginalKind.Addition, "the session's fix, 20.12.2026 (found in the owner's check of the player build: " +
+                                 "Cmd+Q quick-saved): keys pressed with macOS's command key go neither to the game nor to the engine")]
+    public static class SystemKeys
+    {
+        static bool Mac => Application.platform == RuntimePlatform.OSXPlayer || Application.platform == RuntimePlatform.OSXEditor;
+
+        /// <summary>On macOS, a command key of <paramref name="kb"/> is held.</summary>
+        public static bool CommandHeld(Keyboard kb) => Mac && kb != null && (kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed);
+
+        /// <summary>The keyboard for the engine's keys (Tab, M, H, C and the like): none while the command key is held.</summary>
+        public static Keyboard EngineKeyboard => CommandHeld(Keyboard.current) ? null : Keyboard.current;
     }
 }

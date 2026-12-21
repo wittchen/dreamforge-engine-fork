@@ -32,6 +32,9 @@ namespace DreamForge.Simulation
         public int ScrollCommand;
         /// <summary>The title drawn over the window, empty until it is read (g_automap_title).</summary>
         public string Title = "";
+        /// <summary>The notice drawn in the title's place after the print or the save button wrote the map's file, empty when none (<see cref="AutomapScreen.NoticeShows"/>); the raw clock tick it was set at.</summary>
+        public string Notice = "";
+        public uint NoticeSince;
         /// <summary>The clock ticks the floor strip's and the stone border's random pieces were seeded from (g_automap_floor_seed, g_automap_border_seed).</summary>
         public int FloorSeed, BorderSeed;
         /// <summary>The game's own folder, which the presentation gives (a folder named by the game's key beside settings.json, as the original's game folder holds its saves, options and AUTOMAPS); the automap's text file is saved below it (<see cref="AutomapPrint.SaveFile"/>). The presentation sets it; null: nothing is written.</summary>

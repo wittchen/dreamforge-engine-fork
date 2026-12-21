@@ -125,11 +125,23 @@ namespace DreamForge.World
         /// when it is in <paramref name="repressed"/> (let go and pressed again within the frame; a held scan only goes up
         /// and down again), then down and up again for each scan in <paramref name="tapped"/> (pressed and let go within the
         /// frame) that is neither held, down nor swallowed; in the order of <paramref name="scans"/> (the key table), each
-        /// scan once. Updates <paramref name="down"/>; a swallowed scan counts again once it is let go.
+        /// scan once. Updates <paramref name="down"/>; a swallowed scan counts again once it is let go. With
+        /// <paramref name="command"/> (macOS's command key held, SystemKeys.CommandHeld) the scans held or tapped that are
+        /// not down for the game are swallowed first, and a held one pressed again stays held: Cmd and a key is the
+        /// system's (Cmd+Q quits, it does not quick save), and the key stays out until let go, also when Cmd is let go first.
         /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the session's fix, 20.12.2026 (found in the owner's check of the player build: Cmd+Q quick-saved): a key pressed " +
+                                               "while macOS's command key is held never goes to the game; the original knows no command key")]
         public static void Keys(List<InputEvent> events, int[] scans, HashSet<int> down, HashSet<int> swallowed, HashSet<int> held, HashSet<int> tapped,
-                                HashSet<int> repressed = null)
+                                HashSet<int> repressed = null, bool command = false)
         {
+            if (command)
+            {
+                foreach (int sc in held)
+                    if (!down.Contains(sc)) swallowed.Add(sc);
+                swallowed.UnionWith(tapped);   // pressed and let go within the frame: never sent, and counts again at once
+                repressed?.Clear();
+            }
             tapped.ExceptWith(swallowed);   // a quick key that closed the menu or the view from above stays with them
             tapped.ExceptWith(held);        // another key with the same scan code is held: that one counts
             swallowed.RemoveWhere(sc => !held.Contains(sc));

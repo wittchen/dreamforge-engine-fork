@@ -139,7 +139,7 @@ namespace DreamForge.Player
 
         void Update()
         {
-            var kb = Keyboard.current;
+            var kb = DreamForge.World.SystemKeys.EngineKeyboard;
             var mouse = Mouse.current;
 
             if (PointerLocked)

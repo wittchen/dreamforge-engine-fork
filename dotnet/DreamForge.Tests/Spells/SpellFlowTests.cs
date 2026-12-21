@@ -197,6 +197,32 @@ namespace DreamForge.Tests.Spells
             Assert.That(Sounds(log), Is.EqualTo(new[] { Sound(WorldSounds + g.MonsterTypes[1].DeathSound) }), "sfxq(318), then the death sound, which takes slot 0 from it (the same priority) and plays at the frame's end");
         }
 
+        /// <summary>
+        /// spell_death_spell (cast.c: snd_sfx_queue before the strikes; spl2 deathspell.s1): the spell's own sound stands in
+        /// slot 0 with priority 1 before the first figure takes its damage, and the slain figure's death sound replaces it
+        /// there, so only the death sound plays.
+        /// </summary>
+        [Test]
+        public void DeathSpellQueuesItsSoundBeforeTheDeathSound()
+        {
+            var g = World();                                  // the party in cell (column 1, row 9)
+            g.Here.Monsters.Add(Hunter(8, 0, 1, hp: 10));
+            var slain = g.Here.Monsters[g.Here.Monsters.Count - 1];
+            var beforeEachStrike = new List<(int Sample, int Priority, bool Absent)>();
+            IEnumerable<Request> Watched()
+            {
+                using var spell = SpellEffects.DeathSpell(g, 9, 0x12).GetEnumerator();
+                while (spell.MoveNext())
+                {
+                    beforeEachStrike.Add((g.Sound.Slots[0].Sample, g.Sound.Slots[0].Priority, slain.Absent));
+                    yield return spell.Current;
+                }
+            }
+            var log = Trace(g, Watched());
+            Assert.That(beforeEachStrike, Is.EqualTo(new[] { (CombatSounds + 0x12, 1, false) }), "sfxq(318, 255, 0, 1) queued before the one strike, the figure still there");
+            Assert.That((slain.Absent, Sounds(log)), Is.EqualTo((true, new[] { Sound(WorldSounds + g.MonsterTypes[1].DeathSound) })), "then the death sound took the slot");
+        }
+
         // ---- the party buff, Invisibility, the boosts (cast.67, cast.1b, cast.5e, cast.5f; boost.c)
 
         const int TicksPerHour = 0x438;                      // CLOCK_TICKS_PER_HOUR

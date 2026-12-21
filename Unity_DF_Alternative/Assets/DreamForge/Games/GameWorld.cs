@@ -85,6 +85,10 @@ namespace DreamForge.Games
         /// </summary>
         public int MusicStartVolume;
         // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
+        // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
+        /// <summary>The file name of film n as a format string (S: "CINE{0:D2}.ANM", in the CD folder); null: the game has no films (placards).</summary>
+        public string FilmFile;
+        // ==== Stage "films and credits", area 4: the films and the credits (end) ====
     }
 
     public static class GameWorld
@@ -146,6 +150,7 @@ namespace DreamForge.Games
             g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
             g.HandPace = w.HandPace > 0 ? w.HandPace : 100;
             g.Music.FadeTime = w.MusicFade >= 0 ? w.MusicFade : MusicState.OriginalFadeTime;    // stage "sound", area "music in the simulation"
+            g.Music.SongIntervals = SongIntervals(read);      // stage "sound", area "music in the simulation": the songs that end
             if (w.MusicStartVolume > 0) MusicPlayer.SetVolume(g, w.MusicStartVolume);          // the program's start (game_init), before anything plays
             g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
             g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
@@ -156,6 +161,10 @@ namespace DreamForge.Games
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Automap.Layout = w.Automap;          // stage "automap", area 1
             g.Automap.IsAlly = w.IsAllyType;
+            // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
+            if (w.FilmFile != null)                                     // a missing file throws, which the player takes as no film
+                g.FilmSource = n => new System.IO.MemoryStream(read(string.Format(System.Globalization.CultureInfo.InvariantCulture, w.FilmFile, n)), false);
+            // ==== Stage "films and credits", area 4: the films and the credits (end) ====
             g.Story = w.Story(g);
             return g;
         }
@@ -212,6 +221,40 @@ namespace DreamForge.Games
         }
 
         // ==== Stage "sound", area "effects and voices in the simulation": the samples' lengths (end) ====
+
+        // How long song k of group n plays (MusicState.SongIntervals): RES5 entry n's XMIDI file (type 3, its payload after
+        // the u32 length, as the presentation reads it), the song's events counted to their end (XmidiFile.Intervals); RES5
+        // read when first needed and each song once. -1 when the file, the entry or the song cannot be read, or it loops.
+        static Func<int, int, int> SongIntervals(Func<string, byte[]> read)
+        {
+            ResFile res5 = null;
+            bool tried = false;
+            var lengths = new Dictionary<(int, int), int>();
+            return (group, k) =>
+            {
+                if (lengths.TryGetValue((group, k), out int known)) return known;
+                int intervals = -1;
+                try
+                {
+                    if (!tried)
+                    {
+                        tried = true;       // a file that cannot be read is not tried again
+                        res5 = ResFile.Parse(read("RES5"), "RES5");
+                    }
+                    if (res5 != null && group >= 0 && group < res5.Entries.Count)
+                    {
+                        var e = res5.Entries[group];
+                        if (e.Kind == ResEntryKind.Eh && e.Type == 3 && e.PayloadOffset >= 0)
+                        {
+                            byte[] data = res5.ReadPayload(e);
+                            if (XmidiFile.Find(data, 0, data.Length, k, out var song)) intervals = XmidiFile.Intervals(data, song);
+                        }
+                    }
+                }
+                catch (Exception) { }
+                return lengths[(group, k)] = intervals;
+            };
+        }
 
         /// <summary>
         /// Takes the game over from <paramref name="save"/> (<see cref="GameState.ReadSave"/>). A developer's start puts

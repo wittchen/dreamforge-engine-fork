@@ -52,6 +52,26 @@ namespace DreamForge.Tests.Music
                         "a range past the array: no XMIDI, no exception");
         }
 
+        /// <summary>
+        /// A song's length for the simulation (MusicState.SongIntervals): its delay bytes summed up to the end of track, a delay
+        /// of 0 holding one interval, the other events stepped over by their sizes; -1 for a loop (FOR) or events that run past
+        /// their chunk without an end of track.
+        /// </summary>
+        [Test]
+        public void ASongsIntervalsAreItsDelaysUpToTheEndOfTrackAndALoopHasNone()
+        {
+            byte[] tempoAndSysex = { 0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20, 0x03, 0xf0, 0x02, 0x01, 0x02, 0xd1, 0x40, 0xff, 0x2f, 0x00, 0x7f };
+            byte[] loop = { 0xb0, 0x74, 0x00, 0x05, 0xb0, 0x75, 0x7f, 0xff, 0x2f, 0x00 };
+            byte[] cut = { 0x05, 0x90, 0x3c, 0x64 };
+            byte[] x = MakeXmidi(new SeqDef(E1, TimbA), new SeqDef(E2), new SeqDef(tempoAndSysex), new SeqDef(loop), new SeqDef(cut));
+            int Intervals(int k) => XmidiFile.Find(x, 0, x.Length, k, out var s) ? XmidiFile.Intervals(x, s) : -2;
+            Assert.That(Intervals(0), Is.EqualTo(2 + 127 + 127 + 5), "the notes' durations are no delays");
+            Assert.That(Intervals(1), Is.EqualTo(5), "an indirect controller stepped over");
+            Assert.That(Intervals(2), Is.EqualTo(1 + 3), "a delay 0 holds one interval; a meta event, a sysex and a pressure stepped over; nothing after the end counts");
+            Assert.That(Intervals(3), Is.EqualTo(-1), "a loop: no end to count");
+            Assert.That(Intervals(4), Is.EqualTo(-1), "a note cut off without an end of track");
+        }
+
         [Test]
         public void TimbreLibraryFindsTheFirstMatchAndRejectsBadOffsets()
         {

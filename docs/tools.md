@@ -10,7 +10,8 @@ Tools for analysing the original games, checking the engine against them and pre
 - **[rea](https://github.com/morluto/rea) can't read our programs:** its Ghidra backend rejects LE/LX files (DOS/4GW).
 - **[retrokit](https://github.com/nautilusbits/retrokit) covers the gap:** a Ghidra 12.x toolkit for 32-bit DOS games with its own LE/LX loader, Watcom calling conventions, Watcom run-time signatures, Miles/AIL detection and an MCP server for AI agents.
 - **Menzoberranzan and Stone Prophet can borrow Strahd's names:** all three games share one engine family, so a function matcher (BinDiff) should carry function names from the Strahd reconstruction over to the other two programs. Not tried yet.
-- **The Miles sound system source is public:** [Wohlstand/ail32-sandbox](https://github.com/Wohlstand/ail32-sandbox), [Tronix286/AIL2](https://github.com/Tronix286/AIL2). No need to reverse-engineer the `A32*.DLL` drivers, XMI or `.BNK`.
+- **The Miles sound system source is public:** [Wohlstand/ail32-sandbox](https://github.com/Wohlstand/ail32-sandbox), [Tronix286/AIL2](https://github.com/Tronix286/AIL2). No need to reverse-engineer the `A32*.DLL` drivers, XMI or `.BNK`. John Miles's release AIL 2.14 has been public domain since 26 May 2000 (revenloft-re `src/platform/audio/pfa_int.h`, which read the Tronix286 mirror). Among its files, `XMIDI.ASM` holds the music sequencer, `YAMAHA.INC` the FM driver for the OPL chips and `DMASOUND.ASM` the digital driver that plays Creative Voice files; revenloft-re's audio engine is written from what they describe, not translated from them, and its frequency, velocity and operator tables were checked byte for byte against the game's `A32*.DLL` (revenloft-re `docs/REFACTOR.md`). The fork's sound follows revenloft-re, see [formats/sound.md](formats/sound.md).
+- **Strahd ships 16 AIL/32 drivers** (`A32*.DLL`, in both the install and the CD folder) and two for the Gravis Ultrasound (`GUSDIG32.DLL`, `GUSMID32.DLL`); the player picks the devices in the game's setup, which writes `SOUND.CFG`. After revenloft-re (`docs/REFACTOR.md`): FM music A32ADLIB and A32SBFM (OPL2), A32SP2FM (OPL3), A32SP1FM and A32PASFM (two OPL2 chips for stereo), A32PASOP and A32ALGFM; digital sound A32SBDG, A32SBPDG, A32PASDG and A32ALGDG; MT-32 and General MIDI A32MT32, GUSMID32 and A32ARXM. A32ARDG, A32SPKR and A32TANDY are in the folder too; revenloft-re's list doesn't name them (not checked). Which drivers M and P ship is not checked.
 - **DOSBox-X has a debugger an agent can drive:** the Homebrew build includes the debugger, and [caiiiycuk/dosbox-x-mcp-server](https://github.com/caiiiycuk/dosbox-x-mcp-server) connects it to MCP.
 
 ## Tools by task
@@ -42,6 +43,17 @@ Tools for analysing the original games, checking the engine against them and pre
 | | xBRZ (in DOSBox-X) | Non-AI baseline |
 | Compare pictures | [odiff](https://github.com/dmtrKovalenko/odiff), [pixelmatch](https://github.com/mapbox/pixelmatch) | Original frame against engine frame |
 | Unity | [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@latest), [Unity-MCP](https://github.com/CoplayDev/unity-mcp) | Tests; let an agent drive the editor |
+
+## Checking against the original in DOSBox Staging
+
+How the comparisons of December 2026 ran (roadmap items 40 to 45). The configuration file stays local, as it names the game's folders.
+
+- **Settings:** `[render]` `shader = sharp`, `aspect = on`, `image_adjustments = off`, so the pixels stay sharp at 4:3 without colour changes; `[dosbox]` `machine = svga_s3`, `memsize = 16`; `[mixer]` `nosound = true` unless the sound is compared. `[autoexec]` mounts the install's `GAME` folder as C: and the CD image as D: (`imgmount … -t iso`), changes to `RLOFT` and calls `RLOFT.BAT`.
+- **Screenshots:** on macOS the default key Cmd+F5 belongs to VoiceOver. Bind another key in a mapper file (`[sdl]` `mapperfile`) to the event `hand_scrshot` (the comparisons used the key left of 1); the pictures land in the folder `capture_dir` of `[capture]`.
+- **What the original writes into its game folder:** S quick-saves into `SAVE00` (the fork's Q), SAVE in the menu bar writes a slot `SAVEnn`, SAVE and PRINT on the automap write `AUTOMAPS/`, leaving OPTIONS writes `GAME.OPT` *(likely, as the fork does)*. The install has the folders `SAVE00` to `SAVE10`; only `SAVE01`, the quick start, holds files. Copy saves only into free slots and take them out afterwards.
+- **Saves both ways:** slots written by the fork, copied into free slots of the original's folder, load in the original without a message; a slot the original saves shows on the fork's load screen, as the fork reads every slot it lacks from the game's folder ([data-setup.md](data-setup.md)). A save at any place comes from the save probe `tools/save_probe/` ([formats/saves.md](formats/saves.md#strahds-possession)).
+- **Sound:** DOSBox Staging brings no MT-32 ROMs, so set the original's music to the Ad Lib first ([formats/sound.md](formats/sound.md#the-sound-setup-file-soundcfg-s)).
+- **Input from outside** (keys and clicks sent to the DOSBox window) did not arrive in a try on 15.12.2026; the owner plays the original.
 
 ## Projects to learn from
 

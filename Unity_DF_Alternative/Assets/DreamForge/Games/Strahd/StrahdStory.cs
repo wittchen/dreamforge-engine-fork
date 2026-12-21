@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's story events (revenloft-re src/game/story/events.c, src/game/script/trigger.c, src/game/story/cine_story.c):
 // the party's remarks on places, the elf's vision, Strahd's return, the possession, Irmgarde breaking the wall, and what
-// a film does to the game. Lines are said where the rules say them; films are placards (Thomas, 17.12.2026); conversations run through Simulation.Conversation.
+// a film does to the game. Lines are said where the rules say them; films play from their files (a placard without one); conversations run through Simulation.Conversation.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
@@ -311,15 +311,21 @@ namespace DreamForge.Games
         /// frame of a film (cine_begin, cine_end): before it the music is remembered (group, song, tempo, volume) and faded
         /// out, the prologue's excepted; after it the music fades out again; after a film in the game the remembered music
         /// comes back, faded in once the fade is waited for (not after scenes 2 to 7, which stop it and enter a level with its
-        /// own music); after the intro and the prologue only the fade is waited for.
+        /// own music); after the intro and the prologue only the fade is waited for. The film plays from its file
+        /// (<see cref="FilmPlayer"/>); without one a placard stands in. <paramref name="result"/>, when given, gets whether the
+        /// film ran and whether Esc ended it (cine_play's return). After the endings (10, 11) the credits follow, even after
+        /// Esc, and end the program (cine_story_closed): the rest of cine_end never runs, so the film's music plays on into
+        /// them, nothing fades, no effect and no redraw follow, the clock stays held and, after a film, the pointer hidden. Clicks
+        /// made during a film are dropped by the redraw after it (view_redraw_screen's ui_click_flush), as in the original.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_play")]
         [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_may_play")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_begin")]
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_end")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film is a placard (and a scene event for the log), Thomas, 17.12.2026: films stay placards; of the sound only the music's frame is there " +
-                                                  "(Thomas, 20.12.2026), not the film's own music, sounds and voices; the credits after the endings (cine_story_closed) come with the films")]
-        public static IEnumerable<Request> PlayScene(GameState g, int scene)
+        [PortedFrom("revenloft-re", "src/game/story/cine_story.c", "cine_story_closed")]
+        [NotOriginal(NotOriginalKind.Addition, "a scene event for the log")]
+        [NotOriginal(NotOriginalKind.Addition, "without the film's file (no CD folder) a placard stands in, where the original ended the program (DF-E147; Thomas, 21.12.2026: \"Tafel wie heute\"), and the credits follow it after the endings")]
+        public static IEnumerable<Request> PlayScene(GameState g, int scene, Out<FilmResult> result = null)
         {
             if (scene == 7 && Q(g, 0x25)) yield break;
             if (scene == 2)
@@ -329,12 +335,12 @@ namespace DreamForge.Games
                     if ((Status(g, k) & Gone) == 0) n++;
                 scene += n - 1;
             }
-            if (scene == 10)
+            if (scene == EndingScene)
             {
                 int n = 0;
                 for (int k = 0; k < 4; k++)
                     if ((Status(g, k) & 0xFFFF) < Dead && (Status(g, k) & Guest) == 0) n++;
-                if (n == 0) scene = 11;
+                if (n == 0) scene = EndingDeadScene;
             }
             g.Events.Post(GameEventKind.Scene, scene);
             // ==== Stage "sound", area "music in the simulation": the film's frame of the music (begin) ====
@@ -350,7 +356,16 @@ namespace DreamForge.Games
             }
             // ==== Stage "sound", area "music in the simulation": the film's frame of the music (end) ====
             Ticks.Push(g, 0);                                                                                       // cine_begin: the clock held
-            yield return Request.Call(Placard.Show(g, ScenePlacard + scene));
+            bool ending = scene == EndingScene || scene == EndingDeadScene;
+            var played = new Out<FilmResult>();
+            yield return Request.Call(FilmPlayer.Play(g, scene, played, end: !ending));                             // cine_play_frames, cine_end's own part
+            if (played.Value == FilmResult.None) yield return Request.Call(Placard.Show(g, ScenePlacard + scene));
+            if (result != null) result.Value = played.Value;
+            if (ending)
+            {
+                yield return Request.Call(StrahdCredits.Run(g));                                                    // cine_story_closed: credits_run, which ends the program
+                yield break;
+            }
             MusicPlayer.FadeOut(g, music.FadeTime);                                                                 // cine_end
             yield return Request.Call(SceneEffect(g, scene));
             // ==== Stage "sound", area "music in the simulation": the music after the film (begin) ====
@@ -378,7 +393,11 @@ namespace DreamForge.Games
                 yield return Request.Call(MusicPlayer.WaitFade(g));
             }
             // ==== Stage "sound", area "music in the simulation": the music after the film (end) ====
-            if (scene != IntroScene && scene != PrologueScene) yield return Request.Call(ViewRedraw.Redraw(g));     // cine_end: the play screen drawn again
+            if (scene != IntroScene && scene != PrologueScene)
+            {
+                if (played.Value != FilmResult.None) g.Screen.CloseFull();                                          // the film's cleared screen gives way to the play screen
+                yield return Request.Call(ViewRedraw.Redraw(g));                                                    // cine_end: the play screen drawn again
+            }
             Ticks.Pop(g);
         }
 
@@ -393,6 +412,12 @@ namespace DreamForge.Games
 
         /// <summary>The first words of a film's placard, before its number.</summary>
         public const string ScenePlacard = "Scene ";
+
+        /// <summary>The endings: the party's victory and the victory without the living (cine_begin picks 11 for 10).</summary>
+        public const int EndingScene = 10, EndingDeadScene = 11;
+
+        /// <summary>The file of film n, in the CD folder (cine_open_file).</summary>
+        public const string FilmFile = "CINE{0:D2}.ANM";
 
         /// <summary>Conversation <paramref name="number"/> (<see cref="Simulation.Conversation.Start"/>, with an event for the log).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_start_encounter")]

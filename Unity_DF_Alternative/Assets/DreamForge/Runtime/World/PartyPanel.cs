@@ -223,8 +223,11 @@ namespace DreamForge.World
             try
             {
                 var sheet = SpriteSheet.Decode(res1.ReadEntry(res1.Entries[entry]));
-                byte[] rgba = sheet.ToRgba(0, palette);
-                int w = sheet.Width, h = sheet.Height, row = w * 4;
+                // A large picture is stored as one sprite per row (S's portraits: 80 sprites of 48 x 1, docs/formats/images.md);
+                // all of them make the picture, as Picture.Of reads it. M's portraits and the item icons are one sprite.
+                bool rows = sheet.Height == 1 && sheet.Count > 1;
+                byte[] rgba = rows ? sheet.ToRgbaImage(palette, out _, out _) : sheet.ToRgba(0, palette);
+                int w = sheet.Width, h = rows ? sheet.Count : sheet.Height, row = w * 4;
                 var flipped = new byte[rgba.Length];   // Unity textures start at the bottom row
                 for (int y = 0; y < h; y++) Buffer.BlockCopy(rgba, y * row, flipped, (h - 1 - y) * row, row);
                 var t = new Texture2D(w, h, TextureFormat.RGBA32, false)
@@ -273,7 +276,7 @@ namespace DreamForge.World
         void Update()
         {
             FollowPaletteSet();
-            var kb = Keyboard.current;
+            var kb = SystemKeys.EngineKeyboard;   // none while Cmd is held: Cmd and a key is the system's
             var host = loader.Host;
             if (SimulationKeys.TextEntry) { FreeMouseWhileSheetOpen(); return; }   // the keys are the game's text
             if (kb != null && host != null && host.State != null)
@@ -391,7 +394,7 @@ namespace DreamForge.World
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 48), wordWrap = false };
-                small = new GUIStyle(label) { fontSize = Mathf.Max(10, Screen.height / 60) };
+                small = new GUIStyle(label) { fontSize = SmallFontSize };
                 shadow = new GUIStyle(label);
                 white = Texture2D.whiteTexture;
             }
@@ -435,26 +438,41 @@ namespace DreamForge.World
             }
         }
 
+        /// <summary>The small font's size; it grows with the window.</summary>
+        static int SmallFontSize => Mathf.Max(10, Screen.height / 60);
+
+        /// <summary>
+        /// The plain panel's geometry: portrait height and width, slot width, the portraits' top, and the height of the hit
+        /// point bar and of the key hint below the slots (each a row of the small font, so the text fits at any window size).
+        /// </summary>
+        static void PanelGeometry(out float ph, out float pw, out float slotW, out float y, out float rowH)
+        {
+            ph = Mathf.Round(Screen.height * 0.16f);
+            pw = Mathf.Round(ph * 48f / 80f);
+            slotW = pw + 8 + Mathf.Max(110f, Screen.width * 0.09f);
+            rowH = SmallFontSize + 6;
+            y = Screen.height - rowH - 4 - rowH - 6 - ph;   // hint, gap, bar, gap, portrait from the bottom up
+        }
+
         /// <summary>The whole slot of party member <paramref name="i"/> in the plain panel, in GUI coordinates.</summary>
         public Rect PanelSlotRect(int i)
         {
-            float ph = Mathf.Round(Screen.height * 0.16f), pw = Mathf.Round(ph * 48f / 80f);
-            float slotW = pw + 8 + Mathf.Max(110f, Screen.width * 0.09f), y = Screen.height - ph - 34;
-            return new Rect(10 + i * (slotW + 8) - 3, y - 3, slotW + 6, ph + 30);
+            PanelGeometry(out float ph, out _, out float slotW, out float y, out float rowH);
+            return new Rect(10 + i * (slotW + 8) - 3, y - 3, slotW + 6, ph + 6 + rowH + 6);
         }
 
         void DrawPanel()
         {
-            float ph = Mathf.Round(Screen.height * 0.16f), pw = Mathf.Round(ph * 48f / 80f);
-            float slotW = pw + 8 + Mathf.Max(110f, Screen.width * 0.09f), x0 = 10, y = Screen.height - ph - 34;
+            PanelGeometry(out float ph, out float pw, out float slotW, out float y, out float rowH);
+            float x0 = 10;
             var members = Members;
             for (int i = 0; i < SaveGame.PartySize; i++)
             {
                 var c = members[i];
                 if (c != portraitOf[i]) MakePortraitFor(i, c);   // a companion joined or replaced a member
                 float x = x0 + i * (slotW + 8);
-                Box(new Rect(x - 3, y - 3, slotW + 6, ph + 30), i == selected && sheetVisible ? new Color(0.55f, 0.45f, 0.2f, 0.85f) : new Color(0, 0, 0, 0.55f));
-                if (c.IsEmpty) { Draw(new Rect(x, y, slotW, 24), $"{i + 1}  (empty)", Color.gray, small); continue; }
+                Box(new Rect(x - 3, y - 3, slotW + 6, ph + 6 + rowH + 6), i == selected && sheetVisible ? new Color(0.55f, 0.45f, 0.2f, 0.85f) : new Color(0, 0, 0, 0.55f));
+                if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  (empty)", Color.gray, small); continue; }
                 if (portraits[i] != null) GUI.DrawTexture(new Rect(x, y, pw, ph), portraits[i]);
                 GetComponent<PortraitEffects>()?.Draw(new Rect(x, y, pw, ph), i);
                 float tx = x + pw + 8, tw = slotW - pw - 8;
@@ -462,12 +480,12 @@ namespace DreamForge.World
                 Draw(new Rect(tx, y + label.fontSize + 6, tw, small.fontSize + 6), ClassLine(c), new Color(0.85f, 0.85f, 0.8f), small);
                 // hit point bar
                 float frac = c.MaxHitPoints > 0 ? Mathf.Clamp01((float)c.HitPoints / c.MaxHitPoints) : 0;
-                var bar = new Rect(x, y + ph + 6, slotW, 16);
+                var bar = new Rect(x, y + ph + 6, slotW, rowH);
                 Box(bar, new Color(0.2f, 0.05f, 0.05f, 0.9f));
                 Box(new Rect(bar.x, bar.y, bar.width * frac, bar.height), Color.Lerp(new Color(0.8f, 0.15f, 0.1f), new Color(0.2f, 0.75f, 0.25f), frac));
-                Draw(new Rect(bar.x + 4, bar.y - 3, bar.width, 22), $"{HpLabel} {c.HitPoints}/{c.MaxHitPoints}", Color.white, small);
+                Draw(new Rect(bar.x + 4, bar.y, bar.width, rowH), $"{HpLabel} {c.HitPoints}/{c.MaxHitPoints}", Color.white, small);
             }
-            Draw(new Rect(x0, Screen.height - 20, Screen.width, 20), "1-4 character   C sheet   P party", Color.gray, small);
+            Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), "1-4 character   C sheet   P party", Color.gray, small);
         }
 
         string HpLabel => text?[TextLayout.HitPointsLabel] ?? "H.P.";

@@ -341,7 +341,7 @@ namespace DreamForge.Tests.World
         public void TheFilmIsChosenByTheParty(int scene, int[] status, int played)
         {
             var g = WithParty(status);
-            DreamForge.Tests.World.TestWorld.RunClicking(g, StrahdStory.PlayScene(g, scene));
+            new SequenceRunner(StrahdStory.PlayScene(g, scene)).Advance(0, null);     // the choice comes first; after the endings the credits never return
             Assert.That(Taken(g).First().ToString(), Is.EqualTo($"Scene({played})"));
         }
 
@@ -367,7 +367,7 @@ namespace DreamForge.Tests.World
         }
 
         [Test]
-        public void TheEndingItemPlaysFilm10ThenEndsTheGameAndStands()
+        public void TheEndingItemPlaysFilm10ThenTheCreditsEndTheProgramAndItStands()
         {
             var g = WithParty();
             var c = g.Party[0];
@@ -376,19 +376,94 @@ namespace DreamForge.Tests.World
             var runner = new SequenceRunner(StrahdItemUse.Use(g, 0, 0, -1, new Out<int>()));
             var events = new List<GameEvent>();
             var r = runner.Advance(0, null);
-            for (int n = 0; r.Kind != RequestKind.Done && n < 2000 && !events.Any(e => e.Kind == GameEventKind.GameEnd); n++)
+            for (int n = 0; r.Kind != RequestKind.Done && n < 2000 && !events.Any(e => e.Kind == GameEventKind.Exit); n++)
             {
-                g.Input.Buttons = n % 2;                       // clicks through the film's placard
+                g.Input.Buttons = n % 2;                       // clicks through the film's placard (no film file here) and the credits
                 r = runner.Advance(10, null);
                 events.AddRange(Taken(g));
             }
             g.Input.Buttons = 0;
             Assert.That(events.Where(e => e.Kind == GameEventKind.Scene).Select(e => e.Value), Is.EqualTo(new[] { 10 }), "film 10, the ending");
-            Assert.That(events.Count(e => e.Kind == GameEventKind.GameEnd), Is.EqualTo(1), "the film ends the game with the event");
+            Assert.That(events.Where(e => e.Kind == GameEventKind.Exit).Select(e => e.Value), Is.EqualTo(new[] { 0 }), "the credits end the program with exit code 0");
             Assert.That(g.WorldActive, Is.EqualTo(0));
             for (int n = 0; n < 50; n++) r = runner.Advance(r.WaitTicks + 1, null);
             Assert.That(r.Kind, Is.EqualTo(RequestKind.Frame), "it never returns to the main loop");
             Assert.That(Taken(g), Is.Empty, "and posts nothing more");
+        }
+
+        // ---- the films in the game (stage "films and credits", area 4)
+
+        // Every film is the same made-up one: black and a palette, then group 22's song (as the endings' last music).
+        static void WithFilms(GameState g) =>
+            g.FilmSource = n => new DreamForge.Tests.Films.AnmWriter(1)
+                .Frame(DreamForge.Tests.Films.Anm.Clear(), DreamForge.Tests.Films.Anm.PaletteRamp())
+                .Frame(DreamForge.Tests.Films.Anm.Music(22, 0)).ToStream();
+
+        // PlayScene(scene) on the state's clock, without a click, for at most `ticks` ticks (`input` with the first step):
+        // whether it ended and the events it posted.
+        static (bool Done, List<GameEvent> Events) PlayOnClock(GameState g, int scene, int ticks, InputEvent[] input = null)
+        {
+            var runner = new SequenceRunner(StrahdStory.PlayScene(g, scene), g);
+            var r = runner.Advance(0, input);
+            for (int t = 0; r.Kind != RequestKind.Done && t < ticks; t++) r = runner.Advance(1, null);
+            return (r.Kind == RequestKind.Done, Taken(g));
+        }
+
+        /// <summary>
+        /// A film in the game plays from its file instead of the placard (it ends without a click), then cine_end: the play
+        /// screen, the palette, the pointer and the clock come back, and after the film's own music the music from before.
+        /// </summary>
+        [TestCase(1)]
+        [TestCase(8)]
+        [TestCase(9)]
+        public void AFilmInTheGamePlaysWithoutAClickAndGivesThePlayScreenAndTheMusicBack(int scene)
+        {
+            var g = WithParty();
+            WithFilms(g);
+            MusicPlayer.Play(g, 7, MusicPlayer.LevelSong);
+            Taken(g);
+            var (done, events) = PlayOnClock(g, scene, 2000);
+            Assert.That(done, Is.True, "the film ends by itself (a placard waits for a click)");
+            Assert.That((g.Screen.FullOpen, g.FilmPalette == null, g.FilmHidesPointer, g.Clock.Depth), Is.EqualTo((false, true, false, 0)), "cine_end: screen, palette, pointer, clock");
+            Assert.That(events.Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => e.Sound.Group), Is.EqualTo(new[] { 22, 7 }), "the film's music, then the music from before");
+            Assert.That(events.Any(e => e.Kind == GameEventKind.Exit), Is.False, "no credits");
+        }
+
+        /// <summary>
+        /// cine_story_closed: after an ending's film (10, or 11 without the living) the credits follow and the rest of cine_end
+        /// never runs: the film's music plays on into them, the music from before does not come back, the clock stays held
+        /// and the pointer hidden.
+        /// </summary>
+        [TestCase(0, 10)]
+        [TestCase(0x4000, 11)]
+        public void AnEndingsFilmLeadsIntoTheCreditsWithItsMusicAndNothingOfCineEndsRest(int status, int film)
+        {
+            var g = WithParty(status, status, status, status);
+            WithFilms(g);
+            MusicPlayer.Play(g, 7, MusicPlayer.LevelSong);
+            Taken(g);
+            var (done, events) = PlayOnClock(g, StrahdStory.EndingScene, 400);
+            Assert.That(done, Is.False, "the credits run until a click or a key");
+            Assert.That(events.Where(e => e.Kind == GameEventKind.Scene).Select(e => e.Value), Is.EqualTo(new[] { film }));
+            Assert.That(g.ScreenPalette, Is.EqualTo(StrahdCredits.Palette), "the credits' screen");
+            Assert.That(events.Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => e.Sound.Group), Is.EqualTo(new[] { 22 }), "only the film's music; the music from before does not come back");
+            Assert.That((g.Music.Group, g.Music.Playing), Is.EqualTo((22, true)), "the film's music plays on into the credits");
+            Assert.That((g.Clock.Depth, g.FilmHidesPointer), Is.EqualTo((1, true)), "the clock stays held and the pointer hidden");
+            Assert.That(g.FilmPalette, Is.Null, "the credits' palette took the film's place");
+        }
+
+        /// <summary>Escape in an ending's film still leads into the credits, which the Escape still held ends at once (DF-E155): the program ends.</summary>
+        [Test]
+        public void EscapeInTheEndingsFilmStillLeadsIntoTheCreditsAndTheProgramEnds()
+        {
+            var g = WithParty();
+            WithFilms(g);
+            var result = new Out<FilmResult>();
+            var runner = new SequenceRunner(StrahdStory.PlayScene(g, StrahdStory.EndingScene, result), g);
+            runner.Advance(0, new[] { InputEvent.KeyDown(Keyboard.ScanEsc) });
+            runner.Advance(400, null);
+            Assert.That(result.Value, Is.EqualTo(FilmResult.Aborted), "Escape ended the film");
+            Assert.That(Taken(g).Where(e => e.Kind == GameEventKind.Exit).Select(e => e.Value), Is.EqualTo(new[] { 0 }), "the credits ran and ended the program");
         }
 
         [Test]

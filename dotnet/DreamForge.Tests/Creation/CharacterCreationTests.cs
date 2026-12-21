@@ -57,8 +57,9 @@ namespace DreamForge.Tests.Creation
         }
 
         // Runs `sequence` a tick at a time for at most `ticks` ticks. Whenever it polls the mouse a tick at a time (a wait
-        // for a click: the last wait began right after a poll), the next input goes in within one tick: a click (pressed
-        // and let go at its place) or a key tapped (Escape, the keypad's + and -, another key).
+        // for a click: the last two waits each began right after a poll; a card's picture of one tick right after a poll
+        // is not one), the next input goes in within one tick: a click (pressed and let go at its place) or a key tapped
+        // (Escape, the keypad's + and -, another key).
         static Run Drive(GameState g, IEnumerable<Request> sequence, IEnumerable<(int Row, int Col, int Buttons)> inputs, int ticks = 30000)
         {
             var queue = new Queue<(int Row, int Col, int Buttons)>(inputs);
@@ -66,16 +67,19 @@ namespace DreamForge.Tests.Creation
             var runner = new SequenceRunner(sequence, g);
             var r = runner.Advance(0, null);
             int last = -2;
+            bool polledBefore = false;
             for (int t = 1; r.Kind != RequestKind.Done && t <= ticks; t++)
             {
                 while (g.Events.TryTake(out var e)) run.Events.Add(e);
                 InputEvent[] input = null;
+                bool polling = g.Input.BetweenPolls && polledBefore;
+                polledBefore = g.Input.BetweenPolls;
                 if (g.Input.TextEntry && g.Input.Key == 0 && queue.Count > 0 && queue.Peek().Buttons == Typed && t > last + 1)
                 {
                     input = new[] { InputEvent.Key(queue.Dequeue().Row) };     // a character typed while the name is entered
                     last = t;
                 }
-                else if (g.Input.BetweenPolls && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
+                else if (polling && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
                 {
                     var (row, col, buttons) = queue.Dequeue();
                     int scan = buttons switch { Escape => Keyboard.ScanEsc, KeyPlus => 0x4E, KeyMinus => 0x4A, KeyOther => 0x4B, _ => 0 };
@@ -398,16 +402,19 @@ namespace DreamForge.Tests.Creation
             var run = new Run();
             var r = runner.Advance(0, null);
             int last = -2;
+            bool polledBefore = false;
             for (int t = 1; r.Kind != RequestKind.Done && t <= ticks; t++)
             {
                 InputEvent[] input = null;
+                bool polling = g.Input.BetweenPolls && polledBefore;           // a wait for a click, as in Drive
+                polledBefore = g.Input.BetweenPolls;
                 if (t == escapeAt) input = new[] { InputEvent.Key(CreationScreen.EscapeKey) };   // Escape typed: the presentation sends it so in text entry
                 else if (g.Input.TextEntry && g.Input.Key == 0 && queue.Count > 0 && queue.Peek().Buttons == Typed && t > last + 1)
                 {
                     input = new[] { InputEvent.Key(queue.Dequeue().Row) };
                     last = t;
                 }
-                else if (g.Input.BetweenPolls && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
+                else if (polling && queue.Count > 0 && queue.Peek().Buttons != Typed && t > last + 1)
                 {
                     var (row, col, buttons) = queue.Dequeue();
                     input = new[] { InputEvent.Pointer(buttons, col, row), InputEvent.Pointer(0, col, row) };
@@ -519,6 +526,31 @@ namespace DreamForge.Tests.Creation
             Assert.That((g.Party[0].Name, g.Party[1].Name, g.Party[2].IsEmpty, g.Party[3].IsEmpty), Is.EqualTo(("MEMBER 1", "MEMBER 2", true, true)));
             Assert.That(g.Party[0].Items.Count(i => i >= 0), Is.GreaterThan(0), "the starting equipment");
             Assert.That(g.Screen.FullOpen, Is.False, "the title and the creation closed");
+        }
+
+        /// <summary>
+        /// game_init after a creation on Strahd's real data: the effects' and the music's switches as GAME.OPT has them
+        /// (SoundQueue.SetEnabled, StrahdMainLoop.NextRunMusic), though the creation had the effects on (DF-E117); with the
+        /// music on the start level's song (group 0, song 1) at game_init's volume 90, with it off none; with the effects
+        /// off a sample asked for plays nothing.
+        /// </summary>
+        [TestCase(0, 1)]
+        [TestCase(1, 0)]
+        public void ANewGameTakesTheSoundAndMusicSwitchesFromTheOptions(int sound, int music)
+        {
+            var profile = StrahdsPossession.Profile;
+            var levels = LevelsFile.Open(GameData.Require(profile.Key, "LEVELS.DAT"));
+            var g = GameWorld.Create(profile, levels, name => System.IO.File.ReadAllBytes(GameData.Require(profile.Key, name)));
+            var save = SaveGame.Open(GameData.RequireSave(profile.Key), profile.Saves);
+            var store = new Screens.OptionsScreenTests.MemoryStore { File = new byte[] { 3, 1, 0, 1, 1, 70, (byte)sound, (byte)music, 9, 1, 1, 0, 0, 0 } };
+            var run = Drive(g, StrahdMainLoop.GameInit(g, save, new ProgramConfig { IntroDone = true, Options = store }), Create().Concat(TwoMembers()).Append(At(Back)), 30000);
+            Assert.That((run.Done, run.Left, g.Party[1].Name), Is.EqualTo((true, 0, "MEMBER 2")), "the creation made the party, the new game began");
+            var afterCreation = run.Events.Skip(run.Events.FindLastIndex(e => e.Kind == GameEventKind.FadeOutMusic) + 1);
+            Assert.That(afterCreation.Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => (e.Sound.Group, e.Sound.Song, e.Sound.Volume)),
+                        Is.EqualTo(music != 0 ? new[] { (0, 1, StrahdMainLoop.GameInitVolume) } : new (int, int, int)[0]), "the start level's song after the creation's music faded");
+            Assert.That((g.Sound.Enabled, g.Music.Enabled), Is.EqualTo((sound != 0, music != 0)), "the switches as GAME.OPT");
+            SoundQueue.Play(g, 1);
+            Assert.That(g.Events.TryTake(out var played) && played.Kind == GameEventKind.PlaySample, Is.EqualTo(sound != 0), "a sample plays only with the effects on");
         }
 
         // The title menu's create entry: the pointer there first (the menu reads the press before the pointer), then the click.

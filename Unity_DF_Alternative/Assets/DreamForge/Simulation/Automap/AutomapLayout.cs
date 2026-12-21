@@ -57,6 +57,8 @@ namespace DreamForge.Simulation
 
         /// <summary>The file the map is saved to, with three '?' for the level's digits (g_automap_file_name).</summary>
         public string FileName = "";
+        /// <summary>The notice shown in the title's place after the print or the save button wrote the file (not the original's: it showed nothing); empty: none.</summary>
+        public string SavedNotice = "";
         /// <summary>The tint (the hand tints' table) of the note buttons while their mode runs (g_status_tint_4).</summary>
         public int PressedTint;
     }

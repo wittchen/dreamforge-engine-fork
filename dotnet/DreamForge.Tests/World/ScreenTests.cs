@@ -265,7 +265,7 @@ namespace DreamForge.Tests.World
             Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame));
             var font = g.Art.Font(Placard.Font);
             Assert.That(Lines(g.Screen.Page, font.Entry), Is.EqualTo(new[] { (Placard.FirstLine, (320 - font.Measure("Scene 4")) >> 1, "Scene 4"),
-                                                                       (Placard.SecondLine, (320 - font.Measure(Placard.NotBuilt)) >> 1, Placard.NotBuilt) }));
+                                                                       (Placard.SecondLine, (320 - font.Measure(Placard.NoFilm)) >> 1, Placard.NoFilm) }));
             Assert.That(g.Random.Next(), Is.EqualTo(new OriginalRandom(1).Next()), "the tiles come from the placard's own numbers");
             Assert.That(RunClicking(g, Placard.Show(g, "Defeat")), Is.Positive);
             Assert.That(g.Screen.PageOpen, Is.False);

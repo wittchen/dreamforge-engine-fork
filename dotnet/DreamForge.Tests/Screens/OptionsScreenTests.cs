@@ -20,7 +20,7 @@ namespace DreamForge.Tests.Screens
         static OptionsLayout L => StrahdSpells.Tables.Menu.Options;
 
         /// <summary>The options file in memory: what was written last, how often, and whether a write fails.</summary>
-        sealed class MemoryStore : IOptionsStore
+        internal sealed class MemoryStore : IOptionsStore
         {
             public byte[] File;
             public bool Fails;

@@ -376,6 +376,27 @@ namespace DreamForge.Tests.State
             ended.Value = true;
         }
 
+        /// <summary>
+        /// A press let go and the pointer moved away within the tick between two polls (the owner's decision, 20.12.2026):
+        /// the poll after it reads the place the button went down, as the original's poll without pause does.
+        /// </summary>
+        [Test]
+        public void AQuickClickBetweenTwoPollsIsReadWhereItWentDown()
+        {
+            var g = new GameState();
+            var at = new Out<(int, int)>();
+            var runner = new SequenceRunner(WaitForAPressThenRead(g, at), g);
+            runner.Advance(0, null);
+            runner.Advance(0, new[] { InputEvent.Pointer(1, 160, 132), InputEvent.Pointer(0, 160, 132), InputEvent.Pointer(0, 230, 300) });
+            Assert.That((runner.Advance(1, null), at.Value), Is.EqualTo((Request.Done, (132, 160))), "the press's row and column, not the pointer's after it");
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> WaitForAPressThenRead(GameState g, Out<(int, int)> at)
+        {
+            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            at.Value = (g.Input.PointerRow, g.Input.PointerCol);
+        }
+
         static System.Collections.Generic.IEnumerable<Request> PressThenFrameThenSay(GameState g)
         {
             while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);

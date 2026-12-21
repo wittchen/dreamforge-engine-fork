@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The palette a whole screen of the simulation is shown in and the palette's fades between screens (GameState.ScreenPalette,
-// ScreenPaletteDimmed, PaletteFadesOut, PaletteFadesIn) and the option "Palette Intensity" on every palette the game is
+// The palette a whole screen of the simulation is shown in, a film's own palette among them, and the palette's fades between
+// screens (GameState.ScreenPalette, ScreenPaletteDimmed, FilmPalette, PaletteFadesOut, PaletteFadesIn) and the option "Palette Intensity" on every palette the game is
 // shown in (GameOptions.PaletteIntensity): the presentation's half that needs no Unity. ScreenOverlay draws with them, and
 // LevelLoader, GameFrame, PartyPanel, PortraitEffects and MouseControls brighten with them; dotnet/DreamForge.Tests checks them.
 using System;
@@ -24,6 +24,27 @@ namespace DreamForge.World
             if (screenPalette < 0 || screenPalette >= count) return paletteSet;
             var p = Brightened(get(screenPalette), intensity);
             return dimmed ? Dimmed(p) : p;
+        }
+
+        /// <summary>
+        /// The palette of the whole-screen layer while a film runs: <paramref name="filmSix"/> (<see cref="AnmFile.PaletteBytes"/>
+        /// bytes, 6 bits per component, GameState.FilmPalette) made 8 bits, without the palette's intensity and without
+        /// dimming (Thomas, 21.12.2026: "Palette Intensity" in a film "Nein, wie im Original"); without one (null) the
+        /// palette <see cref="ForFull(int, Func{int, Palette}, Palette, int, bool, int)"/> gives.
+        /// </summary>
+        public static Palette ForFull(int count, Func<int, Palette> get, Palette paletteSet, int screenPalette, bool dimmed, int intensity, byte[] filmSix)
+        {
+            // ==== Stage "films and credits", area 3: the film's palette (begin) ====
+            if (filmSix != null)
+            {
+                if (filmSix.Length != AnmFile.PaletteBytes)
+                    throw new ArgumentException($"a film's palette is {AnmFile.PaletteBytes} bytes, not {filmSix.Length}", nameof(filmSix));
+                var rgb = new byte[Palette.Colours * 3];
+                for (int i = 0; i < rgb.Length; i++) rgb[i] = ColorsFile.Scale6To8(filmSix[i]);   // v * 255 / 63, as COLORS' entries
+                return new Palette(rgb);
+            }
+            // ==== Stage "films and credits", area 3: the film's palette (end) ====
+            return ForFull(count, get, paletteSet, screenPalette, dimmed, intensity);
         }
 
         /// <summary>

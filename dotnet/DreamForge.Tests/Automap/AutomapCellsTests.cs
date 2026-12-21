@@ -247,5 +247,23 @@ namespace DreamForge.Tests.Automap
             AutomapCells.ScrollOrigin(two);
             Assert.That((two.OriginX, two.OriginY), Is.EqualTo((0, -4)), "two bits: the lowest wins");
         }
+
+        /// <summary>
+        /// DF-E108 kept: a four-cell step down goes on while the origin row is below the height less 43, a step right while
+        /// the origin column is below the width less 44, as revenloft-re's automap.c:1139 and 1143 (`<`, built byte for
+        /// byte as the original); `amap4`'s scroll family has no origin at these limits.
+        /// </summary>
+        [Test]
+        public void TheStepLimitIsHeightLess43AndWidthLess44()
+        {
+            (int X, int Y) Step(int cmd, int x, int y)
+            {
+                var a = new AutomapState { Width = 150, Height = 120, ScrollCommand = cmd, OriginX = x, OriginY = y };
+                AutomapCells.ScrollOrigin(a);
+                return (a.OriginX, a.OriginY);
+            }
+            Assert.That(new[] { Step(2, 0, 73), Step(2, 0, 76), Step(2, 0, 77) }, Is.EqualTo(new[] { (0, 77), (0, 80), (0, 77) }), "down: 120 - 43 = 77, a row of 76 still steps, 77 stays");
+            Assert.That(new[] { Step(8, 102, 0), Step(8, 105, 0), Step(8, 106, 0) }, Is.EqualTo(new[] { (106, 0), (109, 0), (106, 0) }), "right: 150 - 44 = 106, a column of 105 still steps, 106 stays");
+        }
     }
 }

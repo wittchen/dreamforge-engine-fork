@@ -52,6 +52,18 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the fade's time is a start option for the acceptance (Thomas, 20.12.2026: the waits for the fades as the original's, their time settable)")]
         public int FadeTime = OriginalFadeTime;
+
+        /// <summary>
+        /// How long song k of group g plays, in the driver's intervals (1/120 s) at tempo 100 (XmidiFile.Intervals), or -1 when
+        /// it loops or its data cannot be read; null: no data, every song counts as looping. Set by GameWorld.Create.
+        /// </summary>
+        public System.Func<int, int, int> SongIntervals;
+        /// <summary>
+        /// The BIOS tick (<see cref="ClockState.BootTicks"/>, which a load does not set back) at which the playing song started,
+        /// and how many clock ticks it plays until it has surely ended by itself; -1: it plays until it is stopped.
+        /// </summary>
+        public uint SongStart;
+        public int SongLength = -1;
     }
 
     public static class MusicPlayer
@@ -94,7 +106,35 @@ namespace DreamForge.Simulation
             long period = 10L * ms / delta;
             if (period == 0) period = 1;
             long services = (delta * period + 82) / 83;
-            return (int)System.Math.Ceiling((services + 1) * 1193182.0 / (120 * 65536.0));
+            return ServiceTicks(services + 1);
+        }
+
+        // The clock ticks (18.2 a second) by which the driver's services (120 a second) have surely run, rounded up.
+        static int ServiceTicks(long services) => (int)System.Math.Ceiling(services * 1193182.0 / (120 * 65536.0));
+
+        // A song just started from its beginning (pfa_seq.c rewind_seq sets its tempo to 100): when it ends by itself. The
+        // driver runs its first events at the first service and its end of track one service after its last interval; one
+        // service more for the phase of the first.
+        static void MeasureSong(GameState g, int k)
+        {
+            var m = g.Music;
+            int intervals = m.SongIntervals?.Invoke(m.Group, k) ?? -1;
+            m.SongStart = g.Clock.BootTicks;
+            m.SongLength = intervals < 0 ? -1 : ServiceTicks(intervals + 2L);
+        }
+
+        /// <summary>
+        /// Whether the playing song has played to its end by itself (the driver's status DONE, pfa_seq.c end_sequence): five of
+        /// S's songs have no loop (the groups 16, 17, 25, 30 and 44, song 1 each).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the simulation plays no sequence: it counts the song's length ahead from its events (XmidiFile.Intervals) and measures it on the BIOS ticks, which run on through a load as the original's driver ran on its timer; " +
+                                               "a change of tempo while a song that ends plays is not followed (in S only the levels' looping songs get the ambience's tempo, a conversation sets 100 before its song)")]
+        static bool SongEnded(GameState g)
+        {
+            var m = g.Music;
+            if (!m.Playing || m.SongLength < 0) return false;
+            uint passed = (g.Clock.BootTicks + ClockState.BootTicksPerDay - m.SongStart) % ClockState.BootTicksPerDay;
+            return passed >= (uint)m.SongLength;
         }
 
         // pf_audio_set_sequence_volume(drv, handle, volume, ms) on the playing song: the ramp from its volume now.
@@ -149,6 +189,7 @@ namespace DreamForge.Simulation
             m.Playing = false;
             if (!HasHandle(m, k)) return;
             m.Playing = true;
+            MeasureSong(g, k);
             Ramp(g, StartedVolume, 0);         // set_sequence_volume(v), set_sequence_tempo(t), start_sequence: the start sets 100 (pfa_seq.c rewind_seq)
             g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, 0, m.Volume, m.Tempo));
         }
@@ -168,6 +209,7 @@ namespace DreamForge.Simulation
             m.Playing = false;
             if (!HasHandle(m, k)) return;
             m.Playing = true;
+            MeasureSong(g, k);
             Ramp(g, 0, 0);
             Ramp(g, m.Volume, ms);
             g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, ms, m.Volume, m.Tempo));
@@ -202,6 +244,7 @@ namespace DreamForge.Simulation
                 return;
             }
             m.Playing = true;
+            m.SongLength = -1;                 // goes on from where it was halted: plays until it is stopped
             Ramp(g, m.Volume, 0);
             if (ms != 0)
             {
@@ -260,16 +303,17 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Fades the song that plays out to silence over <paramref name="ms"/> milliseconds; it plays on silently. A song that
-        /// does not run is only forgotten.
+        /// does not run, or has played to its end by itself, is only forgotten (music.c:698, status DONE).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_fade_out")]
         public static void FadeOut(GameState g, int ms)
         {
             var m = g.Music;
             if (m.Song == MusicState.None) return;
-            if (!m.Playing)
+            if (!m.Playing || SongEnded(g))
             {
                 m.Song = MusicState.None;
+                m.Playing = false;
                 return;
             }
             Ramp(g, 0, ms);
@@ -278,7 +322,8 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Waits until the playing song's fade out has reached silence, then stops it (<see cref="Stop"/>): the game stands
-        /// meanwhile, as the original's did. A song that does not run is only forgotten.
+        /// meanwhile, as the original's did. A song that does not run, or has played to its end by itself, is only forgotten,
+        /// without a wait (music.c:771, status DONE).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_wait_fade")]
         [OriginalBug("DF-E141", "found in the fork's reading, not in revenloft-re's list: the wait loops until the driver's volume is 0, so without a fade out running toward silence " +
@@ -288,9 +333,10 @@ namespace DreamForge.Simulation
         {
             var m = g.Music;
             if (m.Song == MusicState.None) yield break;
-            if (!m.Playing)
+            if (!m.Playing || SongEnded(g))
             {
                 m.Song = MusicState.None;
+                m.Playing = false;
                 yield break;
             }
             if (m.RampTo == 0)

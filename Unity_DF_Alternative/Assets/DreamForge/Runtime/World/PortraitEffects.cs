@@ -151,7 +151,7 @@ namespace DreamForge.World
 
         void Update()
         {
-            var kb = Keyboard.current;
+            var kb = SystemKeys.EngineKeyboard;
             if (kb == null || SimulationKeys.TextEntry || party == null || party.Save == null || !kb.oKey.wasPressedThisFrame || !HasEffects) return;
             int slot = party.SheetVisible && party.Selected >= 0 ? party.Selected : Array.FindIndex(party.Save.Party, c => !c.IsEmpty);
             if (slot < 0) return;
