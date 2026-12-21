@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Print the party and built-in characters of a Menzoberranzan SAVE.DAT (see docs/formats/saves.md).
+"""Print the party and built-in characters of a SAVE.DAT of Menzoberranzan or Stone Prophet (see docs/formats/saves.md).
 
 Prints field values only: names, numbers, item numbers. Never writes anything.
 
-  party:     at 50 + 0x2F2F (state block) + 4 + 4 (ticks, clock) + 4 (item on the cursor), 4 records
-  built-ins: the 9 records before the last 0x10 bytes of the file (the containers before them have
-             capacities that are in the program, not the save, so they are found from the end)
+  party:     at 50 + the state block (M 0x2F2F, P 0x36EC) + 4 + 4 (ticks, clock) + 4 (item on the cursor), 4 records
+  built-ins: the 9 records before the last 0x10 bytes of the file, in P before the 8 bytes of version text
+             that follow them (the containers before them have capacities that are in the program, not the
+             save, so they are found from the end)
+  position:  level, y, x and angle at 0x38 in the state block, in both games ("the same" in saves.md)
 
-usage: save_dump.py SAVE.DAT [--all]   (--all also prints empty party slots)
+usage: save_dump.py [GAME=]SAVE.DAT [--all]   (GAME: menzo, the default, or prophet; --all also prints empty party slots)
 """
 import argparse, struct
 
 REC = 0x41C
 NAME = 50
-STATE = 0x2F2F
-PARTY = NAME + STATE + 4 + 4 + 4
 BUILTINS = 9
-TAIL = 0x10
+# Per game: the state block's size and the bytes after the built-in characters (P: 0x10, then 8 of version text).
+GAMES = {'menzo': dict(state=0x2F2F, tail=0x10, version=0),
+         'prophet': dict(state=0x36EC, tail=0x10 + 8, version=8)}
+STATE = GAMES['menzo']['state']
+PARTY = NAME + STATE + 4 + 4 + 4
+TAIL = GAMES['menzo']['tail']
 ABILITIES = ('STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA')
 SLOTS = (['backpack %d' % i for i in range(12)] + ['ring 1', 'ring 2', 'right hand', 'left hand',
          'body', 'head', 'neck', 'quiver', 'wrists'])
@@ -53,13 +58,25 @@ def show(c, label):
     print('    items: ' + ', '.join(f'{SLOTS[i]} {v}' for i, v in enumerate(c['items']) if v != -1))
 
 
+def game_save(arg):
+    """'prophet=SAVE.DAT' or 'menzo=SAVE.DAT' as in level_cross.py; a bare path is Menzoberranzan."""
+    name, eq, rest = arg.partition('=')
+    if eq and name == 'strahd': raise SystemExit("Strahd's SAVE.DAT has other records (docs/formats/saves.md); the engine reads it")
+    return (name, rest) if eq and name in GAMES else ('menzo', arg)
+
+
 def main():
+    global STATE, PARTY, TAIL
     ap = argparse.ArgumentParser()
-    ap.add_argument('save')
+    ap.add_argument('save', help='[GAME=]SAVE.DAT')
     ap.add_argument('--all', action='store_true')
     a = ap.parse_args()
+    game, a.save = game_save(a.save)
+    g = GAMES[game]; STATE = g['state']; PARTY = NAME + STATE + 4 + 4 + 4; TAIL = g['tail']
     b = open(a.save, 'rb').read()
     print(f'{a.save}: {len(b)} bytes, title {b[:NAME].split(b"\0")[0].decode("latin-1")!r}')
+    if g['version']:
+        print(f"version text {b[len(b) - g['version']:].split(b'\0')[0].decode('latin-1')!r}")
     level, y, x, angle = struct.unpack_from('<iiii', b, NAME + 0x38)   # state block: level, y, x (16.16), angle
     print(f'position: level {level} x {x / 65536:.6f} y {y / 65536:.6f} angle {angle}')
     for i in range(4):

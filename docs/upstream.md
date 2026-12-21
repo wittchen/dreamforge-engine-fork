@@ -68,6 +68,16 @@ Approximations:
 
 Upstream accepts its save code only when reading and writing a real save gives the same bytes, and when a file it wrote loads in the DOS game and the game's next save keeps what was written (`042b7f7`, `5305701`, `a452488`; the method is described at the end of upstream's `docs/formats/saves.md`). The game runs on a copy of its folder, so the installed game is never touched. Whether the saves stage here is accepted the same way is not decided yet.
 
+## Leads for *Menzoberranzan*
+
+Some of upstream's observations of *Menzoberranzan* fit what *Strahd*'s disassembly shows, and may help when *Menzoberranzan* moves to the simulation. They are leads, not findings: none is checked here, in *Menzoberranzan*'s program or in its data, and each has to be read in that program before anything is built on it (the rule above). Offsets and record layouts of *Menzoberranzan*'s files stay with upstream ("*Menzoberranzan* only" above). Upstream's commit and file are given in the state `a842fac`.
+
+- **Automap class bytes** (`a842fac`, `docs/formats/saves.md`, "The automap"). *Observed upstream in M:* the floor cells of M's saved levels hold one byte on outdoor levels and another on indoor ones, the walls small numbers. They are the two floor bytes of *Strahd*'s rule ('.' under a sky, '/' without) and its wall classes ([formats/levels.md](formats/levels.md#the-automap-section-s), revenloft-re `src/game/ui/automap.c:40-48`). *Guessed:* M builds them by the same rule. The byte for a cell not shown differs (see "Not adopted").
+- **Hit points of a newly placed figure** (`3808202`, `Runtime/Formats/SaveFolder.cs`, `RollHitPoints`). *Observed upstream in M:* every value in M's fresh level files was even, which is why upstream rolls the hit dice twice. *Strahd* rolls them once (see "Not adopted"). *Guessed:* the doubling may be M's own.
+- **Bits of a figure's flag word** (`3808202`, `docs/formats/saves.md`, "NPCs"). *Observed upstream in M:* upstream gives meanings to more bits than the absence bit; its readings of bits 28 to 30 (a fighting type, a figure that has noticed the party, a wandering one) lie where *Strahd* keeps its two AI bits and its erratic bit (revenloft-re `include/records.h:146`). *Not checked:* whether the meanings in M are *Strahd*'s.
+- **The floor list** (`a842fac`, `docs/formats/saves.md`, `Runtime/World/LevelPlay.cs`). *Observed upstream in M:* taking an item removes its entry from the level's list, dropping one adds it at the end, and an entry has no fixed number. *Strahd*'s floor items follow revenloft-re (`Simulation/Items/FloorItems`); its order was not compared with this.
+- **Angle and compass** (`a842fac`, `docs/formats/saves.md`). *Observed upstream in M:* upstream read the compass in the running game at several stored angles. That can settle the angle convention marked *likely* in [formats/saves.md](formats/saves.md#menzoberranzan), once it is compared with M's program and its map orientation.
+
 ## Keeping track
 
 At the start of each stage upstream's current state is fetched and only the commits since the last state reviewed are read, by the rule above. Each finding goes under "Confirmed for Strahd" or "Not adopted".
