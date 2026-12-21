@@ -3,16 +3,17 @@
 # Packs a release build (PlayerBuild.Release*, docs/data-setup.md section 5) with Velopack's vpk into an installer, a full
 # package and, when the previous version's full package lies in the output folder, a delta package
 # (docs/distribution.md). Runs on macOS; needs vpk (dotnet tool install -g vpk), for Windows mingw-w64 and ImageMagick
-# (brew install mingw-w64 imagemagick), for Linux squashfs (brew install squashfs).
+# (brew install mingw-w64 imagemagick), for Linux squashfs (brew install squashfs); for macOS only what macOS brings.
 #
 #   tools/velopack/pack.sh win   <version> <folder of the Windows release build> <output folder>
 #   tools/velopack/pack.sh linux <version> <folder of the Linux release build>   <output folder>
+#   tools/velopack/pack.sh osx   <version> <the macOS release build's DreamForge.app> <output folder>
 #
 # <version> is the one the build was made with (bundleVersion or -buildVersion), as the game list shows it.
 set -euo pipefail
 
 if [ $# -ne 4 ]; then
-    sed -n '8,9p' "$0" >&2
+    sed -n '8,10p' "$0" >&2
     exit 2
 fi
 platform=$1 version=$2 build=$3 output=$4
@@ -33,9 +34,12 @@ if [ -n "$left" ]; then
     echo "$left" >&2
     exit 1
 fi
-# The version packed must be the build's (Unity keeps bundleVersion in globalgamemanagers).
-if ! LC_ALL=C grep -a -q -F "$version" "$build/DreamForge_Data/globalgamemanagers" 2>/dev/null; then
-    echo "the build at $build does not carry version $version (DreamForge_Data/globalgamemanagers)" >&2
+# The version packed must be the build's (Unity keeps bundleVersion in globalgamemanagers; in a macOS app under
+# Contents/Resources/Data).
+data=DreamForge_Data
+[ "$platform" = osx ] && data=Contents/Resources/Data
+if ! LC_ALL=C grep -a -q -F "$version" "$build/$data/globalgamemanagers" 2>/dev/null; then
+    echo "the build at $build does not carry version $version ($data/globalgamemanagers)" >&2
     exit 1
 fi
 
@@ -82,8 +86,28 @@ PY
             --packAuthors wittchen --packDir "$build" --mainExe DreamForge.x86_64 --icon "$icon_png" \
             --outputDir "$output"
         ;;
+    osx)
+        [ -f "$build/Contents/MacOS/DreamForge" ] && [ -f "$build/Contents/Info.plist" ] || { echo "not a macOS app: $build" >&2; exit 1; }
+        # The installer and the app show CFBundleShortVersionString, which Unity takes from bundleVersion; Apple allows up
+        # to three numbers there, so a pre-release such as 1.0.0-beta.1 stops here.
+        shown=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$build/Contents/Info.plist")
+        [ "$shown" = "$version" ] || { echo "the app's CFBundleShortVersionString is '$shown', not $version" >&2; exit 1; }
+        [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || { echo "macOS wants up to three numbers as the version, not $version" >&2; exit 1; }
+        # vpk puts Velopack's updater (UpdateMac) and its manifest (sq.version) into the bundle, which breaks the seal of
+        # Unity's ad hoc signature, and signs the bundle again with the identity given: "-" is ad hoc, the only signature
+        # without a paid Apple certificate (owner, 21.12.2026). It signs with the hardened runtime and Velopack's default
+        # entitlements for .NET (JIT, unsigned executable memory, no library validation), with which Unity's Mono starts
+        # (tried 21.12.2026). No zip (--noPortable): the installer only, as for Windows.
+        "$vpk" "[osx]" pack --packId DreamForge --packVersion "$version" --packTitle DreamForge --packAuthors wittchen \
+            --packDir "$build" --mainExe DreamForge --noPortable --signAppIdentity - --outputDir "$output"
+        # The app in the installer must carry a whole signature, else it doesn't start once its seal is checked.
+        pkgutil --expand-full "$output/DreamForge-osx-Setup.pkg" "$work/pkg" >/dev/null
+        app=$(find "$work/pkg" -maxdepth 3 -name DreamForge.app -type d | head -1)
+        [ -n "$app" ] || { echo "no DreamForge.app in $output/DreamForge-osx-Setup.pkg" >&2; exit 1; }
+        codesign --verify --deep --strict "$app" || { echo "the app in the installer is not signed whole" >&2; exit 1; }
+        ;;
     *)
-        echo "platform must be win or linux" >&2
+        echo "platform must be win, linux or osx" >&2
         exit 2
         ;;
 esac
