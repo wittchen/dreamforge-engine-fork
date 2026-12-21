@@ -104,18 +104,36 @@ namespace DreamForge.Tests.Films
         /// <summary>Command 2 with <paramref name="runs"/> as written: control bytes and their data.</summary>
         public static AnmCommandData Screen(params byte[] runs) => new AnmCommandData((int)AnmCommand.Screen, runs);
 
-        /// <summary>Command 2 of <paramref name="pixels"/> (<see cref="Width"/> x <see cref="Height"/>, row by row): each row as literals of up to 128 bytes.</summary>
+        /// <summary>
+        /// Command 2 of <paramref name="pixels"/> (<see cref="Width"/> x <see cref="Height"/>, row by row): per row, two or
+        /// more equal bytes as a repeat of up to 129 (control 0x101 - n), the others as literals of up to 128 (control n - 1);
+        /// no run passes the row's end.
+        /// </summary>
         public static AnmCommandData ScreenOf(byte[] pixels)
         {
             Check(pixels);
             var o = new List<byte>();
             for (int y = 0; y < Height; y++)
-                for (int x = 0; x < Width; x += 128)
+            {
+                int row = y * Width, x = 0;
+                while (x < Width)
                 {
-                    int n = Math.Min(128, Width - x);
+                    int same = 1;
+                    while (x + same < Width && same < 129 && pixels[row + x + same] == pixels[row + x]) same++;
+                    if (same >= 2)
+                    {
+                        o.Add((byte)(0x101 - same));
+                        o.Add(pixels[row + x]);
+                        x += same;
+                        continue;
+                    }
+                    int n = 1;
+                    while (x + n < Width && n < 128 && (x + n + 1 >= Width || pixels[row + x + n] != pixels[row + x + n + 1])) n++;
                     o.Add((byte)(n - 1));
-                    for (int i = 0; i < n; i++) o.Add(pixels[y * Width + x + i]);
+                    for (int i = 0; i < n; i++) o.Add(pixels[row + x + i]);
+                    x += n;
                 }
+            }
             return Screen(o.ToArray());
         }
 

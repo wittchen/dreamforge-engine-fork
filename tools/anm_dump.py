@@ -8,9 +8,11 @@ usage: anm_dump.py check FILE...                  every chunk must consume exact
 Format:
   u16 frames, u16 ticks per frame, then per frame: u16 chunk count, chunks of u16 type, u32 size, data.
   0 palette (768 bytes, 6-bit RGB)   1 clear screen and palette    2 RLE full screen (320x400, PackBits per row)
-  3 delta: vertical runs per column  4 loop (u16 count, u32 offset; not used by any file)
-  5 music (u16 track, u16 mode)      6 sound (u16)   7 caption (u16 text or 0, u16)   9 speech (u16)
+  3 delta: vertical runs per column  4 frames elsewhere in the file (u16 count, u32 offset; in no file, broken in the original)
+  5 music (u16 group, u16 song)      6 sound (u16)   7 caption (u16 text or 0, u16 font)   9 speech (u16)
   8 raw 320x256 picture as four VGA planes of 0x5000 bytes, drawn at byte offset 0xff0 (row 51)
+  A frame with type 3 or 8 waits 6 ticks (film 12: 2), any other the header's ticks; in films 00-11 every type 3 is
+  empty and only holds the picture. The engine's reader: Unity_DF_Alternative/Assets/DreamForge/Formats/AnmFile.cs.
 """
 import struct, sys, os, zlib, collections
 

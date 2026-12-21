@@ -28,24 +28,32 @@ Each chunk draws over the previous frame. The frame buffer holds **four planes o
 
 ## `.ANM` (*Strahd's Possession*)
 
-`u16 frames`, `u16 ticks per frame`. Per frame: `u16` number of chunks, each `u16 type`, `u32 size`, data.
+`u16 frames`, `u16 ticks per frame`. Per frame: `u16` number of commands, each `u16 type`, `u32 size`, data. All words are little-endian. No magic, no version. The engine reads it frame by frame (`Formats/AnmFile.cs`); a command of more than 0x1F400 bytes (320 × 400, the original's buffer), a command whose data end before what it draws or says, or a file that ends inside a frame is a format error.
 
-| Type | Data |
-|---|---|
-| 0 | palette, 768 bytes |
-| 1 | none: clear screen and palette |
-| 2 | 320 × 400 screen, RLE, each row separately |
-| 3 | `u16` columns. Per column: `u16` columns to move right, `u16` runs. Per run: `u16` rows to skip, `u16` length, bytes going down |
-| 4 | loop: `u16` count, `u32` offset (never used) |
-| 5 | music: `u16` song group in `RES5`, `u16` song (played as song + 1) |
-| 6 | sound: `u16`, counted from INIT entry 9; 3, 0xF and 0x88 are skipped |
-| 7 | caption: `u16` text or 0, `u16` |
-| 8 | 320 × 256 picture as four planes of 0x5000 bytes, starting at byte 0xFF0 of each plane (80 bytes a row) |
-| 9 | speech: `u16`, the `RES10` entry itself |
+| Type | Data | What the original's player does (revenloft-re `src/engine/cine/player.c`) |
+|---|---|---|
+| 0 | palette, 768 bytes, 6 bits per component | shown after the frame's picture |
+| 1 | none | clears the 320 × 400 picture to colour 0 and turns the palette black at once |
+| 2 | 320 × 400 picture, runs per row | see "Runs" |
+| 3 | delta by columns | see "Columns"; the frame is timed |
+| 4 | `u16` frames, `u32` offset from the file's start | frames elsewhere in the file; broken in the original and in no film. The engine reads it as a format error (DF-E143) |
+| 5 | music: `u16` group in `RES5`, `u16` song | fades the music out, waits for the fade, starts group and song + 1 with a fade |
+| 6 | sound: `u16`, counted from INIT entry 9 | queued, played after the picture; 3, 0xF and 0x88 are skipped |
+| 7 | caption: `u16` text (0: none), `u16` font | text 0x324 + text in the caption band, rows 320 to 399, until the next type 7; text 0 clears the band to colour 0 at once |
+| 8 | 4 × 0x5000 bytes | see "Planes"; the frame is timed |
+| 9 | speech: `u16`, the `RES10` entry itself | spoken at once |
+
+Other types (none is in the files) are read and passed over. The words of types 5, 6, 7 and 9 are signed (a song of 0xFFFF plays as song 0), the font is unsigned.
+
+- **Runs (type 2):** 400 rows. Per row, control bytes `c` until 320 pixels stand: `c` below 0x80 is `c + 1` literal bytes; `c` of 0x80 and above is the next byte `0x101 − c` times (0x80: 129). What a row's last run brings past 320 is dropped (the original unpacks the row into a buffer of 177 bytes and overruns it, B120). Every row of the 73 pictures in the files is exactly 320.
+- **Columns (type 3):** `u16` groups. Per group the column moves right by a `u16` (the column goes on from the group before, 0 at the start), then `u16` runs. Per run the row moves down by a `u16` (from where the run before ended, 0 at the group's start), then `u16` length and that many colours going down the column. Pixels outside the picture are dropped: the original writes a column of 320 or more into a later row and a run of length 0 loops 2³² times (B121), and goes on past row 399 (DF-E142). The files have none of these. In films 00 to 11 every type 3 is empty (0 groups): a frame that only holds the picture for the timed ticks. Real deltas are only in the prologue (film 12).
+- **Planes (type 8):** a 320 × 256 picture plane by plane: byte `k` of plane `p` is pixel `x = ((0xFF0 + k) mod 80) · 4 + p`, `y = (0xFF0 + k) div 80`, so rows 51 to 306; the rest of the picture stays.
+- **Timing:** a frame with type 3 or 8 waits 6 ticks (the prologue, film 12: 2), any other frame the header's ticks. The header has 1 in all films but 10 and 11, which have 0. A frame shows what the frames before left: the picture stays from frame to frame.
+- **Order in a frame:** the commands in the file's order (speech plays at once, a music change waits for its fade), then the caption band, the picture shown, the queued sound, the palette, the wait, then the check for Esc.
 
 ### Sound in S's films
 
-What the 13 films of S carry, counted with the fork's readers (December 2026) after revenloft-re `src/engine/cine/player.c`. The films (`CINE00.ANM` to `CINE12.ANM`) are only in the CD folder; all 13 read to the end with no byte left over and no loop chunk (type 4).
+What the 13 films of S carry, counted with the fork's readers (December 2026) after revenloft-re `src/engine/cine/player.c`. The films (`CINE00.ANM` to `CINE12.ANM`) are only in the CD folder; all 13 read to the end with no byte left over and no command 4.
 
 | Film | Frames | Music (group/song) | Sounds (+ skipped) | Speech | Captions |
 |---|---|---|---|---|---|
