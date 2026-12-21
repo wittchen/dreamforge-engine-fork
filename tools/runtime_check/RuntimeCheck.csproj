@@ -33,6 +33,8 @@
     <Reference Include="$(UnityLibrary)/ScriptAssemblies/DreamForge.Steam.dll" />
     <Reference Include="$(UnityLibrary)/ScriptAssemblies/com.rlabrecque.steamworks.net.dll" />
     <Reference Include="$(UnityLibrary)/PackageCache/com.unity.nuget.newtonsoft-json@*/Runtime/Newtonsoft.Json.dll" />
+    <!-- Runtime/Update (release builds only) uses Velopack's library, which lies in the project, not in Library/. -->
+    <Reference Include="$(Src)../Plugins/Velopack/Velopack.dll" />
     <Reference Include="$(Root)dotnet/DreamForge.Games/bin/Debug/netstandard2.1/DreamForge.*.dll" />
     <!-- The playback engine: no lower layer references it, so its DLL is not in DreamForge.Games/bin. -->
     <Reference Include="$(Root)dotnet/DreamForge.Audio/bin/Debug/netstandard2.1/DreamForge.Audio.dll" />

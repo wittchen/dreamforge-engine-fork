@@ -17,6 +17,9 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Addition, "the Steam collections that hold the games; the original knows no Steam")]
         public static readonly IReadOnlyList<uint> AppIds = new uint[] { 1904560, 1904530 };
 
+        /// <summary>The collections' names in Steam's store, in the order of <see cref="AppIds"/>: what a player installs to get the games.</summary>
+        public static readonly IReadOnlyList<string> Names = new[] { "Dungeons & Dragons: Ravenloft Series", "Forgotten Realms: The Archives - Collection Three" };
+
         /// <summary>
         /// Where <paramref name="profile"/>'s game is on this computer's Steam (<see cref="GameSetup.FindOnSteam"/>); null for a
         /// game Steam doesn't sell. Pass <paramref name="libraries"/> (<see cref="SteamLibraries.Libraries"/> of

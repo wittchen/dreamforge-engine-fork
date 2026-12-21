@@ -1,6 +1,6 @@
 # First-time setup
 
-The engine can set a game up by itself instead of asking the player to extract the CD image and write `data-path.txt` by hand ([data-setup.md](data-setup.md), sections 1 and 2). This page describes the Unity-free core that does it. The screen that will call it (in the game list, `Runtime/Launcher/GameLauncher.cs`) is not built yet.
+The engine can set a game up by itself instead of asking the player to extract the CD image and write `data-path.txt` by hand ([data-setup.md](data-setup.md), sections 1 and 2). This page describes the Unity-free core that does it and the game list's line that calls it (`Runtime/Launcher/GameLauncher.cs`, section *The screen*).
 
 The core reads the player's game folders and never writes to them. It writes only two things: the CD's parts, into a folder the host passes for them, and the `data-path.txt` the host names.
 
@@ -14,6 +14,7 @@ The core reads the player's game folders and never writes to them. It writes onl
 | `Simulation/Files/SteamLauncherCatalog.cs` | Simulation | Reads the catalog of the launcher in Steam's collections (`Launcher/contents.json`) with a small JSON reader. |
 | `Simulation/Files/GameSetup.cs` | Simulation | Finds a game's files on Steam or in a chosen folder, unpacks the CD's parts and writes `data-path.txt`. |
 | `Simulation/Files/DataPaths.cs` | Simulation | `Merge` and `Save`: the writer that goes with the reader `Parse`. |
+| `Simulation/Files/FirstTimeSetup.cs` | Simulation | The game list's way over several games: `Look` finds each game that can't start yet, `Run` sets the found ones up one after another and stops at the first that fails. |
 | `Games/SteamCollections.cs` | Games | The two Steam collections that hold the games, and `Find(profile)`. |
 
 ## Steam
@@ -105,7 +106,21 @@ SetupResult GameSetup.Install(GameSource source, string cdFolders, string dataPa
 
 Unity is to pass `persistentDataPath/cd` as `cdFolders` and `persistentDataPath/data-path.txt` as `dataPathFile`, then run `GameCheck` again. Not `persistentDataPath` itself: `persistentDataPath/<key>` is the player's own folder of the game (`UnityDataPaths.GameFolder`, with the saves, `GAME.OPT` and the automaps), and the engine reads the CD folder as game data. `Install` refuses a CD folder in or around the game's folders or the `ProtectedFolder` (the Steam collection, or the folder the player chose), and a `data-path.txt` inside them.
 
-## Limits
+## The screen
+
+The game list (`Runtime/Launcher/GameLauncher.cs`) has one line for it at the bottom, beside *Saves folder*; the owner accepted the pictures on 21.12.2026 (looking by itself, setting up on a click):
+
+- **Looking** starts by itself when the list opens and a game Steam sells can't start yet and isn't named in `data-path.txt` (`FirstTimeSetup.Wanted`, then `FirstTimeSetup.Look` over `SteamCollections.Find`, Steam's libraries read once). It only reads Steam's lists. A game whose `data-path.txt` lines exist is never offered, so a player's own line (a copy on a drive that isn't plugged in) is never replaced; its tile keeps its check's own message (`Not set up: …`); otherwise the tile says *Found on Steam, not set up yet* or *Not found on Steam*. The reason a game was not found goes to the log (`[Setup] <key>: not found: …`).
+- **Found:** *Found on Steam: …* with the button *Set up*; games not found are named after it.
+- **Set up** runs `FirstTimeSetup.Run` with `GameSetup.Install` into `persistentDataPath/cd` and `persistentDataPath/data-path.txt` (`UnityDataPaths.SetupCdFolders`, `SetupDataPathFile`), off the main thread. The line shows the game (*2 of 3*), the file, the megabytes and a bar; *Cancel* stops between two pieces of 1 MB, and what was unpacked counts on the next try. While it runs, *Play* is off. When it ends, the list checks every game again, so the set-up games start at once with their title pictures, and the line names only the games still to set up. Quitting the program stops a setup between two pieces; what is whole stays.
+- **Nothing found:** a warning with the names of the two Steam collections and *Look again*.
+- **Failed:** the core's sentence (*Stone Prophet couldn't be set up: …*) and *Try again*, which sets up the found games again (what is whole stays).
+- **Done with a warning:** when another `data-path.txt` is read first (`DREAMFORGE_DATA_PATH`), the line says so.
+- A `data-path.txt` that can't be read keeps the setup off and shows why, so the setup never writes over it.
+- Not in the editor: there the repository's `data-path.txt` counts, and the setup's own file in `persistentDataPath` would be read before it from then on.
+- *Saves folder* opens `persistentDataPath` (the games' save folders, `settings.json`, the setup's `data-path.txt`). The developer's hints that stood there before (the path of `data-path.txt`, *Help: docs/data-setup.md*, *-game strahd on the command line skips this list*) are gone; `-game` still skips the list.
+- Not yet: choosing a folder by hand (`GameSetup.FromFolder` exists, the screen has no way to it), so a copy outside Steam (GOG, SteamCMD on macOS) is still set up by hand (data-path.txt, section 2).
+
 
 - An image whose files span several extents is refused (none of the games' images has one).
 - A file unpacked before from the same image is judged by its size, not by its bytes.

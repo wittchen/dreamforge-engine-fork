@@ -22,10 +22,13 @@ ymfm -- https://github.com/aaronsgiles/ymfm
 
 Velopack -- https://github.com/velopack/velopack
     Installer and updater of the Windows and Linux packages that
-    tools/velopack/pack.sh makes (docs/distribution.md). Not in this
-    repository: its Setup.exe, its Update.exe (in the package named
-    Squirrel.exe), its start stub (DreamForge_ExecutionStub.exe) and, in the
-    Linux AppImage, its updater come from vpk 1.2.161 and are shipped
+    tools/velopack/pack.sh makes (docs/distribution.md). Its C# library,
+    Unity_DF_Alternative/Assets/Plugins/Velopack/Velopack.dll (NuGet package
+    Velopack 1.2.161, lib/netstandard2.0, unchanged), is in this repository
+    and in the release builds for Windows and Linux, for the update check.
+    Not in this repository: its Setup.exe, its Update.exe (in the package
+    named Squirrel.exe), its start stub (DreamForge_ExecutionStub.exe) and,
+    in the Linux AppImage, its updater come from vpk 1.2.161 and are shipped
     inside those packages. Copyright (c) 2021 Caelan Sayler, (c) 2024
     Velopack Ltd. MIT License, full text in LICENSES/velopack.txt.
 

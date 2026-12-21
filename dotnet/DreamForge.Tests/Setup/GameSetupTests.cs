@@ -109,6 +109,18 @@ namespace DreamForge.Tests.Setup
             Assert.That(GameSetup.FindOnSteam(Key, 201, new uint[] { Collection }, new[] { steam }).Problem, Does.Contain("doesn't list app 201"));
         }
 
+        /// <summary>Smoke test of the game list's way: looking on Steam, then setting up what was found, writes the game's lines into data-path.txt.</summary>
+        [Test]
+        public void TheGameListSetsUpWhatSteamHas()
+        {
+            var game = new SetupGame { Key = Key, Title = "The Game", SteamAppId = GameApp };
+            var scan = FirstTimeSetup.Look(new[] { game }, g => GameSetup.FindOnSteam(g.Key, g.SteamAppId.Value, new uint[] { Collection }, new[] { steam }));
+            var run = FirstTimeSetup.Run(scan.Found, (source, progress, cancel) => GameSetup.Install(source, target, dataPath, progress, cancel));
+
+            Assert.That(run.Ok, Is.True, run.Stop?.Message);
+            Assert.That(DataPaths.Parse(File.ReadAllText(dataPath))[Key + ".install"], Is.EqualTo(Path.Combine(english, "GAME", "X")));
+        }
+
         /// <summary>
         /// The setup unpacks the files of the image's data folder (the one with RES9) that the installed folder lacks,
         /// folders below it whole, and nothing else; writes the game's two lines into data-path.txt and keeps the

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game list, the first picture of a player build (issue #2, docs/data-setup.md, "Player builds"): a tile per game
-// with its title picture from its own files, its state and Play; settings below. "-game <key>" skips the list.
+// with its title picture from its own files, its state and Play; settings below; at the bottom the first-time setup
+// (docs/first-time-setup.md), top right the update line (AppUpdate). "-game <key>" skips the list, and with it both.
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using DreamForge.Core;
 using DreamForge.Data;
 using DreamForge.Formats;
@@ -38,12 +42,10 @@ namespace DreamForge.Launcher
         readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
         /// <summary>"-game" with a bad value: shown above the list.</summary>
         string argumentError;
-        /// <summary>Set when no data-path.txt was found: where the engine looked.</summary>
-        string noDataPath;
-        /// <summary>Set when a data-path.txt was found but couldn't be read: why.</summary>
+        /// <summary>Set when a data-path.txt was found but couldn't be read: why. The setup then stays off, so it can't write over that file.</summary>
         string dataPathError;
-        /// <summary>The folder "Open folder" opens: the one of the data-path.txt in use, else persistentDataPath.</summary>
-        string dataPathFolder;
+        /// <summary>The data-path.txt read at the last check, or null: a game it names keeps the check's own message on its tile.</summary>
+        Dictionary<string, string> dataPathMap;
         /// <summary>settings.json; the settings row changes it and writes it at once.</summary>
         EngineSettings engineSettings;
         /// <summary>Set when settings.json couldn't be read or written: shown in the settings row.</summary>
@@ -64,6 +66,8 @@ namespace DreamForge.Launcher
             }
             AddCamera();
             CheckGames();
+            LookOnSteam();
+            AppUpdate.Updater?.Check();
             engineSettings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[Launcher] " + line));
             settingsError = engineSettings.Problem;
         }
@@ -88,14 +92,15 @@ namespace DreamForge.Launcher
             try
             {
                 map = DataPaths.Load(out used);
-                if (map == null) noDataPath = $"No {DataPaths.FileName} found. Looked in: {string.Join("; ", DataPaths.Candidates())}";
+                Debug.Log(map == null ? $"[Launcher] no {DataPaths.FileName}; looked in: {string.Join("; ", DataPaths.Candidates())}"
+                                      : $"[Launcher] {DataPaths.FileName}: {used}");
             }
             catch (Exception e)
             {
                 dataPathError = $"{DataPaths.FileName} can't be read: {e.GetType().Name}: {e.Message}";
                 Debug.LogError($"[Launcher] {dataPathError}");
             }
-            dataPathFolder = used != null ? Path.GetDirectoryName(Path.GetFullPath(used)) : Application.persistentDataPath;
+            dataPathMap = map;
             foreach (var profile in GameProfile.All)
             {
                 var game = new Game
@@ -140,8 +145,256 @@ namespace DreamForge.Launcher
 
         void OnDestroy()
         {
+            setupCancel?.Cancel();   // a game started from the list: a setup still running stops between two pieces
+            FreeMade();
+        }
+
+        void FreeMade()
+        {
             foreach (var o in made)
                 if (o != null) Destroy(o);
+            made.Clear();
+        }
+
+        // ---- first-time setup ----
+        // Looking reads Steam's lists only and starts by itself; setting up writes (the CD images' parts, data-path.txt) and
+        // starts on the player's click. Both run off the main thread and hand a new SetupView over for each change.
+
+        enum SetupStage { None, Looking, Found, NothingFound, Running, Failed, Cancelled, Done }
+
+        sealed class SetupView
+        {
+            public SetupStage Stage;
+            public SetupScan Scan;
+            public SetupRunProgress Progress;
+            /// <summary>Failed: the sentence for the line. Done: a warning (another data-path.txt is read first), or null.</summary>
+            public string Message;
+        }
+
+        volatile SetupView setup = new SetupView { Stage = SetupStage.None };
+        CancellationTokenSource setupCancel;
+        /// <summary>Set by the setup's thread when it ends: the main thread checks the games again (Update).</summary>
+        volatile bool setupEnded;
+
+        /// <summary>What the setup looks for (FirstTimeSetup.Wanted): games that can't start, that Steam sells and that data-path.txt doesn't name.</summary>
+        List<SetupGame> NotReady() => FirstTimeSetup.Wanted(
+            games.Select(g => (new SetupGame { Key = g.Profile.Key, Title = g.Profile.Title, SteamAppId = g.Profile.SteamAppId }, g.Check.CanStart)), dataPathMap);
+
+        void LookOnSteam()
+        {
+            // Not in the editor: there the repository's data-path.txt counts, and the setup's own file in persistentDataPath
+            // would be read before it from then on, without a word (UnityDataPaths).
+            if (Application.isEditor) return;
+            var wanted = NotReady();
+            if (wanted.Count == 0 || dataPathError != null) return;
+            setup = new SetupView { Stage = SetupStage.Looking };
+            var profiles = GameProfile.All.ToDictionary(p => p.Key);
+            Task.Run(() =>
+            {
+                try
+                {
+                    IReadOnlyList<string> libraries = null;
+                    try { libraries = SteamLibraries.Libraries(SteamLibraries.Candidates()); }
+                    catch (Exception e) { Debug.LogWarning($"[Setup] Steam's libraries can't be read: {e.GetType().Name}: {e.Message}"); }
+                    var scan = FirstTimeSetup.Look(wanted, g => SteamCollections.Find(profiles[g.Key], libraries));
+                    foreach (var (g, source) in scan.Found) Debug.Log($"[Setup] {g.Key}: found, {source.Origin}" + (source.Warning != null ? $"; {source.Warning}" : ""));
+                    foreach (var (g, detail) in scan.NotFound) Debug.Log($"[Setup] {g.Key}: not found: {detail}");
+                    setup = new SetupView { Stage = scan.Found.Count > 0 ? SetupStage.Found : SetupStage.NothingFound, Scan = scan };
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                    setup = new SetupView { Stage = SetupStage.None };
+                }
+            });
+        }
+
+        void StartSetup()
+        {
+            var scan = setup.Scan;
+            if (scan == null || scan.Found.Count == 0) return;
+            string cdFolders = UnityDataPaths.SetupCdFolders, dataPathFile = UnityDataPaths.SetupDataPathFile;
+            setupCancel = new CancellationTokenSource();
+            var token = setupCancel.Token;
+            setup = new SetupView { Stage = SetupStage.Running, Scan = scan };
+            Debug.Log($"[Setup] setting up {string.Join(", ", scan.Found.Select(f => f.Game.Key))} into {cdFolders}, {dataPathFile}");
+            Task.Run(() =>
+            {
+                try { RunSetup(scan, cdFolders, dataPathFile, token); }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                    setup = new SetupView { Stage = SetupStage.Failed, Scan = scan, Message = $"The setup failed: {e.GetType().Name}: {e.Message}" };
+                }
+                finally { setupEnded = true; }
+            });
+        }
+
+        void RunSetup(SetupScan scan, string cdFolders, string dataPathFile, CancellationToken token)
+        {
+            var run = FirstTimeSetup.Run(scan.Found, (source, progress, cancel) => GameSetup.Install(source, cdFolders, dataPathFile, progress, cancel),
+                                         p => setup = new SetupView { Stage = SetupStage.Running, Scan = scan, Progress = p }, token);
+            foreach (var (g, r) in run.Done) Debug.Log($"[Setup] {g.Key}: {r.Message}" + (r.Warning != null ? $" Warning: {r.Warning}" : ""));
+            if (run.Ok)
+                setup = new SetupView { Stage = SetupStage.Done, Scan = scan, Message = run.Done.Select(d => d.Result.Warning).FirstOrDefault(w => w != null) };
+            else
+            {
+                Debug.Log($"[Setup] {run.StoppedAt.Key}: {run.Stop.Outcome}: {run.Stop.Message}");
+                setup = run.Stop.Outcome == SetupOutcome.Cancelled
+                    ? new SetupView { Stage = SetupStage.Cancelled, Scan = scan }
+                    : new SetupView { Stage = SetupStage.Failed, Scan = scan, Message = $"{run.StoppedAt.Title} couldn't be set up: {run.Stop.Message}" };
+            }
+        }
+
+        void Update()
+        {
+            if (setupEnded)
+            {
+                // Games set up so far start now: check every game again, with its title picture.
+                setupEnded = false;
+                FreeMade();
+                games.Clear();
+                tinted.Clear();
+                heading = null;
+                CheckGames();
+                // The line names only what still can't start: a game set up before a stop or a failure is left out, and
+                // Set up or Try again doesn't set it up once more.
+                var view = setup;
+                if (view.Scan != null)
+                {
+                    var still = new HashSet<string>(games.Where(g => !g.Check.CanStart).Select(g => g.Profile.Key));
+                    var left = new SetupScan();
+                    left.Found.AddRange(view.Scan.Found.Where(f => still.Contains(f.Game.Key)));
+                    left.NotFound.AddRange(view.Scan.NotFound);
+                    bool open = view.Stage == SetupStage.Cancelled || view.Stage == SetupStage.Failed;
+                    setup = new SetupView { Stage = open && left.Found.Count == 0 ? SetupStage.Done : view.Stage, Scan = left,
+                                            Message = open && left.Found.Count == 0 ? null : view.Message };
+                }
+            }
+            var updater = AppUpdate.Updater;
+            // Not while a setup runs: quitting would stop it without a word (it waits for the setup's end).
+            if (updater != null && !quitting && setup.Stage != SetupStage.Running && updater.Status.Stage == UpdateStage.Restarting && updater.ApplyAndRestart())
+            {
+                quitting = true;
+                Debug.Log("[Update] quitting, so that the update is applied");
+                Application.Quit();
+            }
+        }
+
+        bool quitting;
+
+        /// <summary>A tile's line for a game that can't start: what the setup knows of it, or the check's own message when data-path.txt names the game.</summary>
+        string NotReadyText(Game game)
+        {
+            string key = game.Profile.Key;
+            if (FirstTimeSetup.Named(dataPathMap, key)) return "Not set up: " + game.Check.Message;
+            var scan = setup.Scan;
+            if (scan != null && scan.Found.Any(f => f.Game.Key == key)) return "Found on Steam, not set up yet";
+            if (scan != null && scan.NotFound.Any(f => f.Game.Key == key)) return FirstTimeSetup.NotOnSteam;
+            return "Not set up";
+        }
+
+        static string Titles(IEnumerable<SetupGame> games)
+        {
+            var t = games.Select(g => g.Title).ToList();
+            return t.Count <= 1 ? string.Concat(t) : string.Join(", ", t.Take(t.Count - 1)) + " and " + t[t.Count - 1];
+        }
+
+        const string SetupHint = "Set up unpacks the files they need from their CD images.";
+
+        void DrawSetup()
+        {
+            var text = new Rect(Left, 1240, 1060, 110);
+            var buttonRect = new Rect(Left + 1100, 1240, 220, 76);
+            if (dataPathError != null)
+            {
+                GUI.Label(text, dataPathError, Colour(small, WarningColour));
+                return;
+            }
+            var view = setup;
+            var scan = view.Scan;
+            string missing = scan == null || scan.NotFound.Count == 0 ? ""
+                           : $" {Titles(scan.NotFound.Select(n => n.Game))} {(scan.NotFound.Count == 1 ? "isn't" : "aren't")} installed in Steam.";
+            switch (view.Stage)
+            {
+                case SetupStage.Looking:
+                    GUI.Label(text, "Looking for the games on Steam …", Colour(small, Dim));
+                    break;
+                case SetupStage.Found:
+                case SetupStage.Cancelled:
+                    string what = view.Stage == SetupStage.Cancelled
+                        ? $"Stopped; what was unpacked is kept. Set up goes on with {Titles(scan.Found.Select(f => f.Game))}."
+                        : $"Found on Steam: {Titles(scan.Found.Select(f => f.Game))}. {SetupHint}";
+                    GUI.Label(text, what + missing, small);
+                    if (GUI.Button(buttonRect, "Set up", button)) StartSetup();
+                    break;
+                case SetupStage.Running:
+                    var p = view.Progress;
+                    string where = p == null ? "Setting up …"
+                                 : $"Setting up {p.Game.Title} ({p.GameNumber} of {p.GameCount})"
+                                   + (p.File?.File != null ? $": {Path.GetFileName(p.File.File)}, {p.File.Bytes / Mb} of {p.File.TotalBytes / Mb} MB" : "");
+                    GUI.Label(text, where, small);
+                    float part = p?.File == null || p.File.TotalBytes == 0 ? 0 : (float)p.File.Bytes / p.File.TotalBytes;
+                    Bar(new Rect(Left, 1310, 1060, 12), part);
+                    if (GUI.Button(buttonRect, "Cancel", buttonOff)) setupCancel?.Cancel();
+                    break;
+                case SetupStage.NothingFound:
+                    GUI.Label(text, $"{(games.Any(g => g.Check.CanStart) ? Titles(scan.NotFound.Select(n => n.Game)) + " not found" : "No game found")} in Steam on this computer. " +
+                                    $"They come with {string.Join(" and ", SteamCollections.Names.Select(n => "\u201c" + n + "\u201d"))}. " +
+                                    "Install them in Steam, then look again.", Colour(small, WarningColour));
+                    if (GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
+                    break;
+                case SetupStage.Failed:
+                    GUI.Label(text, view.Message, Colour(small, WarningColour));
+                    if (GUI.Button(buttonRect, "Try again", button)) StartSetup();
+                    break;
+                case SetupStage.Done:
+                    if (view.Message != null) GUI.Label(text, "Set up, but " + view.Message, Colour(small, WarningColour));
+                    break;
+            }
+        }
+
+        const long Mb = 1024 * 1024;
+
+        // ---- update line ----
+
+        void DrawUpdate()
+        {
+            var updater = AppUpdate.Updater;
+            if (updater == null) return;
+            var status = updater.Status;
+            var line = new Rect(Left + 600, 150, ListWidth - 600, 40);
+            var dim = Colour(version, Dim);
+            switch (status.Stage)
+            {
+                case UpdateStage.Checking:
+                    GUI.Label(line, "Looking for a new version …", dim);
+                    break;
+                case UpdateStage.Available:
+                    GUI.Label(new Rect(line.x, line.y, line.width - 220, line.height), $"Version {status.Version} is out", Colour(version, ReadyColour));
+                    if (GUI.Button(new Rect(Left + ListWidth - 200, 140, 200, 64), "Update", button)) updater.Download();
+                    break;
+                case UpdateStage.Downloading:
+                    GUI.Label(line, $"Downloading {status.Version}: {status.Percent} %, then DreamForge starts again", dim);
+                    Bar(new Rect(Left + ListWidth - 700, 200, 700, 12), status.Percent / 100f);
+                    break;
+                case UpdateStage.Restarting:
+                    GUI.Label(line, $"Version {status.Version} is downloaded, DreamForge starts again …", dim);
+                    break;
+                case UpdateStage.Failed when status.Version == null:
+                    GUI.Label(line, $"Couldn't look for a new version: {status.Problem}", dim);
+                    break;
+                case UpdateStage.Failed:
+                    GUI.Label(new Rect(line.x, line.y, line.width - 220, line.height), $"Couldn't update to {status.Version}: {status.Problem}", dim);
+                    if (GUI.Button(new Rect(Left + ListWidth - 200, 140, 200, 64), "Update", button)) updater.Download();
+                    break;
+            }
+        }
+
+        void Bar(Rect r, float part)
+        {
+            Fill(r, ButtonOff);
+            Fill(new Rect(r.x, r.y, r.width * Mathf.Clamp01(part), r.height), ButtonColour);
         }
 
         // ---- drawing ----
@@ -158,6 +411,7 @@ namespace DreamForge.Launcher
             GUI.Label(new Rect(Left, 70, 1200, 100), "DreamForge", heading);
             // The player's version is the project's bundleVersion (PlayerSettings, set by the build: Editor/BuildVersion.cs).
             GUI.Label(new Rect(Left, 100, ListWidth, 40), "Version " + Application.version, version);
+            DrawUpdate();
             GUI.Label(new Rect(Left, 175, 1200, 50), "Choose a game", subheading);
             if (argumentError != null) GUI.Label(new Rect(Left, 220, ListWidth, 36), argumentError, Colour(small, WarningColour));
 
@@ -169,13 +423,8 @@ namespace DreamForge.Launcher
             GUI.Label(new Rect(settings.x + 40, settings.y + 12, 600, 40), "Settings", Colour(small, Dim));
             DrawSettings(new Rect(settings.x + 40, settings.y + 60, settings.width - 80, 156));
 
-            if (GUI.Button(new Rect(Left, 1230, 300, 80), "Open folder", buttonOff)) OpenDataPathFolder();
-            string help = dataPathError != null ? dataPathError + "\nHelp: docs/data-setup.md"
-                        : noDataPath != null ? noDataPath + "\nPut data-path.txt there. Help: docs/data-setup.md"
-                        : $"where {DataPaths.FileName} lives.  Help: docs/data-setup.md";
-            bool warn = dataPathError != null || noDataPath != null;
-            GUI.Label(new Rect(Left + 340, 1230, ListWidth - 340, 110), help, Colour(small, warn ? WarningColour : Dim));
-            GUI.Label(new Rect(Left, 1320, ListWidth, 40), $"{GameProfile.GameOption} {GameProfile.Default.Key} on the command line skips this list", Colour(small, Dim));
+            DrawSetup();
+            if (GUI.Button(new Rect(Left + ListWidth - 300, 1240, 300, 76), "Saves folder", buttonOff)) OpenSavesFolder();
 
             GUI.matrix = before;
         }
@@ -194,11 +443,14 @@ namespace DreamForge.Launcher
 
             var info = new Rect(r.x, r.y + PictureHeight, r.width, InfoHeight);
             Fill(info, Panel);
-            bool canStart = game.Check.CanStart;
+            // Not while a setup runs or an update downloads: a game started then would stop the setup, or keep the update from being applied.
+            var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
+            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running
+                            && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
             GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, Colour(title, canStart ? TextColour : Dim));
             string state = game.Check.Readiness == GameReadiness.Ready ? "Ready"
                          : game.Check.Readiness == GameReadiness.Warning ? game.Check.Message
-                         : "Not set up: " + game.Check.Message;
+                         : NotReadyText(game);
             var colour = game.Check.Readiness == GameReadiness.Ready ? ReadyColour : game.Check.Readiness == GameReadiness.Warning ? WarningColour : Dim;
             GUI.Label(new Rect(info.x + 24, info.y + 70, info.width - 48, 120), state, Colour(status, colour));
             var play = new Rect(info.x + 24, info.y + 200, 180, 76);
@@ -248,12 +500,14 @@ namespace DreamForge.Launcher
             }
         }
 
-        void OpenDataPathFolder()
+        /// <summary>Opens persistentDataPath, the folder of the games' saves (one folder per game), settings.json and the setup's data-path.txt.</summary>
+        void OpenSavesFolder()
         {
+            string folder = Application.persistentDataPath;
             try
             {
-                Directory.CreateDirectory(dataPathFolder);
-                Application.OpenURL(new Uri(dataPathFolder).AbsoluteUri);
+                Directory.CreateDirectory(folder);
+                Application.OpenURL(new Uri(folder).AbsoluteUri);
             }
             catch (Exception e)
             {

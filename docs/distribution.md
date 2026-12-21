@@ -7,8 +7,9 @@ Windows comes first, then Linux; macOS later. Nothing here is signed: there is n
 on this machine, so Windows warns before the first start (SmartScreen; Smart App Control blocks unsigned programs
 altogether until it is turned off).
 
-State of December 2026: packages are built and measured on macOS and were tried on thor (section *Tried*); the engine
-has no update check yet (it opens no network connection at all, `tools/net_probe.sh`).
+State of December 2026: packages are built and measured on macOS and were tried on thor (section *Tried*); an
+installed release build for Windows or Linux looks for a newer version each time its game list opens (section
+*Updates in the engine*). No release is published yet.
 
 ## Tools (on the Mac that builds)
 
@@ -32,7 +33,52 @@ tools/velopack/pack.sh linux <version> Unity_DF_Alternative/Builds/Release/Linux
 - Before packing, the script refuses a build that holds a file or folder with `steam` in its name or a folder Unity marks as not to be shipped (`…_BackUpThisFolder_ButDontShipItWithYourGame`, `…_DoNotShip`), and a build whose `globalgamemanagers` doesn't carry `<version>`: so a plain build, or a release build whose own check failed, never goes out.
 - **Windows start program**: Velopack's `Setup.exe` and `Update.exe` start the main program with `--veloapp-install`, `--veloapp-updated`, `--veloapp-obsolete` or `--veloapp-uninstall` and wait for it, up to 30 seconds by Velopack's source ([hooks](https://docs.velopack.io/integrating/hooks)); Unity's own `DreamForge.exe` would open the game's window each time, and the installer warns when the program does not answer. `launcher.c` takes the place of Unity's exe under the same name: it answers these calls at once and otherwise loads `UnityPlayer.dll` and calls `UnityMain`, as Unity's exe does (Velopack's Unity sample does the same in C++ with Visual Studio). It also gives Windows what Unity's exe gives: the same exports (`NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance`, so that laptops with two graphics chips use the fast one; `D3D12SDKVersion` and `D3D12SDKPath`, so that Windows loads the Agility SDK the build carries in `D3D12/`) and the same manifest (DPI awareness per monitor, Common Controls). `tools/velopack/unity_exe.py` reads both from the build's own exe, the script compiles them in, reads them back from the start program and stops when they differ; it also stops when Unity's exe exports anything it doesn't know. It is built on macOS with mingw-w64 and carries the release icon. Right after installing, `Setup.exe` starts the program once with the environment variable `VELOPACK_FIRSTRUN` set; the start program then asks "DreamForge is installed. Start it now?" and quits on *No* instead of opening the game unasked. The start after an update (`Update.exe`, `VELOPACK_RESTART`) is not asked about. The other way was a C# start program (`dotnet publish -r win-x64`, self-contained): about 60 MB in every full package, and Native AOT can't be built for Windows on macOS; the owner chose the C stub (21.12.2026).
 - **Linux** needs no start program: Velopack runs no such calls there.
-- An update replaces the whole program folder (`current\` on Windows; from Velopack's documentation and source, not tried yet): whatever the engine writes at run time belongs outside it. Today it does: `data-path.txt`, the saves and `settings.json` lie in Unity's `persistentDataPath` (on Windows `%UserProfile%\AppData\LocalLow\wittchen\DreamForge\`).
+- An update replaces the whole program folder (`current\` on Windows; tried on thor through Proton: a file put into `current\` was gone after the update, one beside it and in `LocalLow` stayed): whatever the engine writes at run time belongs outside it. Today it does: `data-path.txt`, the saves and `settings.json` lie in Unity's `persistentDataPath` (on Windows `%UserProfile%\AppData\LocalLow\wittchen\DreamForge\`).
+
+## Updates in the engine
+
+An installed release build for Windows or Linux looks for a newer version on the fork's GitHub releases each time the
+game list opens, and offers it in one line at the top right; the owner chose this on 21.12.2026 (looking at every start
+of the list, no switch to turn it off, downloading only on a click).
+
+- **Where:** `Runtime/Update/VelopackUpdater.cs` in the assembly `DreamForge.Update`, which only release builds for
+  Windows x64 and Linux x64 compile (define constraint `DREAMFORGE_RELEASE`, the same switch that leaves Steam out). It
+  uses Velopack's C# library, `Assets/Plugins/Velopack/Velopack.dll` (1.2.161, netstandard2.0, the same version as `vpk`;
+  only in those builds). The game list (`Runtime/Launcher/GameLauncher.cs`) only knows `Runtime/Launcher/AppUpdate.cs`:
+  without the module (the editor, a plain build, macOS) nothing sets `AppUpdate.Updater` and the line stays empty.
+- **When:** at start the module runs Velopack's start code (`VelopackApp.Build().Run()`, with Velopack's own apply at
+  start turned off: it would end the process with `Environment.Exit`). It only acts in a copy Velopack installed: the
+  Windows install from `Setup.exe` (`current\` beside `Update.exe`) or the portable zip, and the Linux AppImage
+  (`APPIMAGE`, `UpdateNix` inside it). A build folder copied by hand gets no update check. The check runs off the main
+  thread each time the game list opens; a start with `-game` skips the list and with it the check.
+- **What the line shows:** *Looking for a new version …*; *Version x is out* with the button *Update*; *Downloading x:
+  n %, then DreamForge starts again* with a bar; *Couldn't look for a new version: no connection* (or the reason); after a failed download or hand-over *Couldn't update
+  to x: …* with *Update* again. Up to date: nothing. While it downloads, *Play* is off, and the list hands the update
+  over only when no first-time setup is running. The download shows percent, not megabytes as the accepted picture did: Velopack picks the delta or the
+  full package itself, and only reports percent.
+- **Update:** Velopack downloads the delta packages from the installed version on, or the full package, then
+  `WaitExitThenApplyUpdates` starts Velopack's updater, which waits for the program to end; the game list quits, the
+  updater replaces the program and starts the new version. On Windows that start goes through the start program
+  (`VELOPACK_RESTART`, no question); on Linux the AppImage file is replaced in place. Velopack's Linux updater
+  (`UpdateNix`) lies inside the AppImage, which is mounted only while the program runs: started from there it stopped
+  while applying once the program had quit (thor, 21.12.2026: its log ends at *Loading bundle*, the AppImage stayed the
+  old version). So the engine copies it first to `$XDG_CACHE_HOME/DreamForge/updater/usr/bin/UpdateNix` (or `~/.cache/…`;
+  not `/tmp`, which may forbid running programs), with the package's `sq.version` beside it, since the updater finds its
+  app from its own path and refuses a path without `/usr/bin/`, and has Velopack start the copy (a locator of its own,
+  `AppImageLocator`). Saves, `settings.json` and
+  `data-path.txt` lie outside the program folder (`persistentDataPath`) and stay.
+- **Network:** the check reads the release list from `api.github.com` (60 requests an hour per address without a token;
+  no token in the engine, none needed for a public repository) and, for each of the newest ten releases, its file
+  `releases.<win|linux>.json`; the download comes from `github.com`, which redirects to GitHub's download hosts. Velopack keeps an id of its
+  own for staged rollouts locally; it sends none. These are the engine's only connections: `tools/net_probe_linux.py
+  --allow-github` checks that a Linux build opens no other (`tools/README.md`).
+- **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
+  packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
+- **What a release needs:** one GitHub release per version, not marked as pre-release (`GithubSource` is made with
+  `prerelease: false` and skips those) whose assets are the output of `pack.sh` for both systems: `releases.win.json`, `releases.linux.json`, the
+  full and delta packages, `DreamForge-win-Setup.exe`, `DreamForge-win-Portable.zip` and `DreamForge.AppImage`. Velopack
+  finds a package by the name the `releases` file gives it, so the files keep `pack.sh`'s names. Pack each new version
+  into the folder that holds the previous version's full package, or there is no delta.
 
 ## Tried
 
@@ -44,8 +90,30 @@ On thor, 21 December 2026, with the packages 0.1.0 and 0.1.1 (one build, only th
 - So Unity 6.7's player runs from `launcher.c` as from its own exe, on Windows and through Proton.
 - Every build opened in full screen there, with no way out in the VM but Alt+Enter; since 21 December 2026 a build opens in a window of 1280 × 800 ([data-setup.md](data-setup.md#5-player-builds)).
 
+The update check in the engine, on thor the same day, with release builds 0.1.0 and 0.1.1 of the update check's code and
+the packages in a local folder (`DREAMFORGE_UPDATE_FEED`), on an invisible display (Xvfb), muted and throttled:
+
+- **Linux AppImage:** 0.1.0 showed *Version 0.1.1 is out*; a click on *Update* downloaded the full package (an AppImage
+  keeps no base package, so there is no delta), the list quit, Velopack's updater replaced the AppImage file and started
+  it, and the list came back as 0.1.1 with nothing newer. Started from inside the AppImage the updater stopped at
+  *Loading bundle* once the program had quit (the AppImage stayed 0.1.0); copied to `~/.cache` without `usr/bin/` it
+  refused (*Could not locate '/usr/bin/'*); the copy in `…/updater/usr/bin/` with `sq.version` beside it went through.
+  Besides Unity's `prefs` a release build leaves Velopack's folder `/var/tmp/velopack/DreamForge/` (its packages and an
+  id for staged rollouts), its log `velopack_DreamForge.log` in the temporary folder and, after an update, the copied
+  updater in `~/.cache/DreamForge/updater/`.
+- **First-time setup** in the same run, after the update, with Steam's real library (`/daten/SteamLibrary`, both
+  collections): *Found on Steam* named all three games, *Set up* unpacked 21, 70 and 87 files (298, 305 and 389 MB) in
+  under five seconds, and all three tiles turned *Ready*.
+- **Windows through Proton** (GE-Proton11-19, a new prefix, the portable zip 0.1.0, Direct3D 12 off for Xvfb): the same
+  way from *Version 0.1.1 is out* to the restart; `Update.exe` applied the package and started `current\DreamForge.exe`,
+  the start program, which opened 0.1.1 without asking. Velopack found the install from the start program's path. Not
+  tried: the setup's install (`Setup.exe`) with a delta, and a real Windows.
+- **Network** (`tools/net_probe_linux.py`): the installed 0.1.1 AppImage, looking at the fork's GitHub releases (none
+  published yet), opened one connection, to `api.github.com` (140.82.121.5 or .6, port 443), in each of four runs; the
+  same build unpacked, so not installed, opened none.
+- Not tried: an update from a published GitHub release, so the download hosts.
+
 ## Open
 
-- The update check inside the engine: Velopack's C# library (`Velopack.dll`, netstandard2.0, Mono only) with `GithubSource`. It would open connections to `api.github.com` and GitHub's download hosts; `tools/net_probe.sh` then has to allow exactly these, at the moment of the check and nowhere else.
 - Publishing a release (`vpk upload github` needs a token; the client reads a public repository without one).
 - macOS: the app's `CFBundleShortVersionString` takes `bundleVersion`; a pre-release such as `1.0.0-beta.1` is no valid value there (Apple wants up to three numbers).
