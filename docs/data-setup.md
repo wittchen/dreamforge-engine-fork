@@ -157,7 +157,18 @@ In Steam: **Library**, right-click the collection, **Properties > General > Laun
 
 ## 7. Unity version
 
-The project is on **Unity 6000.3.29f1** (6.3 LTS, `ProjectSettings/ProjectVersion.txt`), for all three games. The original project's author set it on 25 November 2026, when 6.7 was still in beta and 6.3 was the latest LTS; the fork has never changed it. That the choice was made deliberately against 6.7 is not documented. Research as of 10 December 2026; some pages were read through a summarising tool, so quoted phrases are not all checked word for word.
+The project is on **Unity 6000.7.1f1** (6.7 LTS, the last Unity on Mono; `ProjectSettings/ProjectVersion.txt`) since 21 December 2026, for all three games. Before that it was on 6000.3.29f1, which the original project's author had set on 25 November 2026; the owner decided to switch after the stage of films and credits, for the Windows build. The research further down (as of 10 December 2026) is from before the switch.
+
+### The switch to 6.7 (21 December 2026)
+
+- **How:** one jump from 6000.3.29f1, without the versions between (Unity advises going step by step; the jump went through). Unity opened the project once in batch mode (6 minutes 23 seconds, with a copy of the old `Library/`), with no compile error and no warning. The first player builds afterwards took 13, 21 and 19 minutes (macOS, Linux, Windows; shaders and the platform switch), later ones 4, 1.5 and 2.5 minutes.
+- **Packages Unity moved:** Input System 1.20.1 to 6.7.0 (now a core package with the editor's number), URP 17.3.0 to 17.7.0, Timeline 6.7.0, uGUI 2.7.0, Test Framework 1.9.0, Multiplayer Center 3.0.0, the IDE packages; new built-in modules (localization, physics core 2D, sprite mask, timeline foundation, …), the VR module is gone. *MCP for Unity* (`#main`) and Steamworks.NET 2025.165.0 stayed at their locked commits.
+- **Settings Unity rewrote:** new fields in `GraphicsSettings`, `URPProjectSettings`, `EditorBuildSettings`, `PackageManagerSettings`, the URP global settings and the two volume profiles; new files `ProjectSettings/PhysicsCoreProjectSettings2D.asset`, `ProjectAuditorSettings.asset`, `UIToolkitProjectSettings.asset` and `ProjectSettings/Packages/com.unity.dedicated-server/ContentSelectionSettings.asset`. No `PackageManager.policy` was written. The first build also writes `ProjectSettings.asset` in 6.7's format (serialized version 28 to 32); the builds' by-products are in section 5.
+- **What changed in the code:** only the build guard. Engine diagnostics are no longer kept in `UnityConnectSettings.asset` but per build profile, and the Windows profile has them on from the start; the guard reads them through `EngineDiagnosticsSettings.enabled` and the build switches to its target first (section 5).
+- **Checked in the editor (21 December 2026):** the *MCP for Unity* bridge works (`execute_code`; after a reload of play mode it moved to port 6401 when 6400 was not free yet); *Strahd*'s intro with its film, then level 22 with the 3D view, figures and a fight; sound measured, not heard: `OnAudioFilterRead` keeps rendering (48000 Hz, the frame counter grows) and the last rendered block carried signal in all its samples, music and a sample playing, with the editor's output muted. The runtime check without Unity (`tools/runtime_check`) builds against 6000.7.1f1's player DLLs with no error or warning, and the tests (`dotnet test`) are unchanged.
+- **Windows build:** `Builds/Windows64/DreamForge.exe`, 132 MB in 223 files (Linux 143 MB, macOS 141 MB). Since 6.7 the Windows player links the Visual C++ runtime dynamically, and the build carries it beside `UnityPlayer.dll`: `vcruntime140.dll`, `vcruntime140_1.dll`, `vcruntime140_threads.dll`, `msvcp140.dll`, `msvcp140_1.dll`, `msvcp140_2.dll`, `msvcp140_atomic_wait.dll`, `msvcp140_codecvt_ids.dll`, `concrt140.dll` (about 1.7 MB); with it come `DirectML.dll`, `dstorage.dll`, `dstoragecore.dll` and `D3D12/D3D12Core.dll`. A copy passed on needs all of them. The build carries `steam_api64.dll` (`DreamForge_Data/Plugins/x86_64/`) and `com.rlabrecque.steamworks.net.dll`: the Steam module itself is left out of Windows builds by its assembly definition, but the package Steamworks.NET is not; such a build is for your own use (section 4, NOTICE). Its `mscorlib.dll` keeps `Microsoft.Win32.Registry`, which the first-time setup reads (docs/first-time-setup.md); nothing is stripped there. The Windows build has not been started on Windows yet.
+- **Not checked yet:** Steamworks.NET's open issue #791 (since 6000.5 the macOS editor would not find `steam_appid.txt`; only the editor path reads it, `SteamPresence.cs`); the Windows player on a Windows machine or under Proton; the macOS and Linux players started from these builds; the network probe (`tools/net_probe.sh`) on a 6.7 build.
+- **Next:** Unity 7 replaces Mono with CoreCLR (expected early 2027); 6.7 brings the Project Auditor's "Migrate to CoreCLR" for that step.
 
 ### Versions
 
@@ -214,26 +225,9 @@ Only what touches this project (URP, own shaders, IMGUI, macOS and Linux, Steam)
 - Unity 6 requires accepting the Editor Software Terms of 10 October 2024 ([terms update](https://unity.com/blog/terms-update-runtime-fee-cancellation)). No change between 6.3 and 6.7 was found, but the current full terms were not read: that is not a statement that there is none.
 - Apart from cost: 6.7 collects diagnostic data by default for projects linked to Unity Cloud. Whether this project is linked is unknown.
 
-### The options
+### The options (10 December 2026, before the switch)
 
-- **A. Stay on 6000.3.29f1.** The fork stays identical to the original project, nothing is rewritten, 6.3 is supported until December 2027. Risk: one patch behind. Effort: none.
-- **B. 6000.3.30f1** (newest 6.3 patch, or a later one). Patch fixes in the same minor version. Risk: the update may rewrite version files (probably only `ProjectVersion.txt`, unconfirmed); the original project stays on .29. Effort: editor download in Unity Hub, a short trial build on macOS and Linux.
-- **C. 6.7 LTS** (also the newest version). Maybe shorter shader builds, Steam profiles, support until about the end of 2028; Unity recommends 6.7 ahead of Unity 7. Risk: very new, user reports on compile and import times, MCP for Unity and Steamworks.NET unverified, the fork drifts from the original project (YAML diffs, `PackageManager.policy`, updated packages). Effort: one jump across 6.4–6.7 (Unity advises going step by step); check compile errors and warnings, compare shaders and the URP look, retest the macOS and Linux builds, check the MCP package, check Steam's working directory on macOS (#791).
-- **D. An update release (6.4–6.6).** No benefit: 6.4 and 6.5 are out of support, 6.6 only until 6.7. Not a sensible option.
-
-**Assessment of the research:** A is the cleanest (at most B): 6.3 is supported until December 2027, the fork stays identical to the original project, and 6.7 was only days old with no documented need and unverified packages. That is a judgement, not a decision. If shader build times or Steam profiles later argue for it, C is the way, as a step of its own, tried on a copy of the project first. Watch Unity 7.0 (alpha, release expected early 2027).
-
-### Open
-
-- The release date of 6.7 LTS (4 or 9 December 2026); check in Unity Hub or the download archive.
-- 6.3 patches after 6000.3.30f1.
-- Whether the code relies on `GetInstanceID`, `UNITY_64`, `DEVELOPMENT_BUILD`, own render passes or `OnDisable` in hierarchies (not checked).
-- How MCP for Unity (`#main`) and Steamworks.NET 2025.165.0 behave on 6.7; content of Steamworks.NET #804.
-- Whether "Fast Build" and the variant reduction work on the engine's own shaders with `shader_feature_local`.
-- Which files a version change rewrites beyond what the guides say.
-- Whether the project is linked to Unity Cloud.
-- The current full Unity terms and Personal support dates.
-- The Input System's package numbering in 6.7.
+- **A. Stay on 6000.3.29f1**, **B. a later 6.3 patch**, **C. 6.7 LTS**, **D. an update release (6.4–6.6)**. The research judged A the cleanest at the time; the owner chose C on 21 December 2026, for the Windows build of the engine passed on (above).
 
 ## Without the engine
 
