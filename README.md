@@ -52,6 +52,7 @@ Not yet: a playthrough from start to end checked against the original.
 - A game that isn't set up stays grey and says why; the line at the bottom finds it in Steam, and **Set up** unpacks what it needs and writes `data-path.txt`. **Saves folder** opens the folder of the saves and settings.
 - **Mouse look** (settings row): off by default, so a game plays with the original's controls. On, the mouse turns and tilts the view and a click acts at the small crosshair in the middle; M switches it during play, holding the left Alt (Option) key frees the pointer for the party strip and the menu, Esc frees it until the next click.
 - `-game strahd` (or `menzo`, `prophet`) on the command line skips the list.
+- **Steam** shows you as playing the original game only in a build of your own for macOS or Linux, and in the editor when switched on; the release packages hold nothing of Steam, and Windows builds leave the Steam module out ([docs/data-setup.md](docs/data-setup.md#4-steam-presence)).
 
 ## For developers
 
