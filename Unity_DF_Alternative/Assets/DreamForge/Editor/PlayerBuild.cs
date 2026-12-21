@@ -3,6 +3,7 @@
 // repository root:
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.Linux64 -logFile -
 //   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.MacOS -logFile -
+//   <Unity> -batchmode -quit -projectPath Unity_DF_Alternative -executeMethod DreamForge.Build.PlayerBuild.Windows64 -logFile -
 // Optional: -buildOutput <path> (default Unity_DF_Alternative/Builds/<platform>/..., ignored by git).
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
 // builds without one.
@@ -43,6 +44,13 @@ namespace DreamForge.Build
         [MenuItem("DreamForge/Build/macOS player (Mono)")]
         public static void MacOS() => Build(BuildTarget.StandaloneOSX, "Builds/macOS/DreamForge.app");
 
+        /// <summary>
+        /// Windows x64 with Mono, the only Windows backend a macOS editor builds. Since Unity 6.7 the player links the
+        /// Visual C++ runtime dynamically and the build carries its DLLs (vcruntime140.dll, vcruntime140_1.dll,
+        /// msvcp140.dll) beside UnityPlayer.dll; they belong to every copy of the build that is passed on.
+        /// </summary>
+        [MenuItem("DreamForge/Build/Windows 64-bit player (Mono)")]
+        public static void Windows64() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows64/DreamForge.exe");
 
         static void Build(BuildTarget target, string defaultOutput)
         {
@@ -78,7 +86,7 @@ namespace DreamForge.Build
                 locationPathName = output,
                 target = target,
                 targetGroup = BuildTargetGroup.Standalone,
-                options = BuildOptions.None,
+                options = BuildOptions.None,   // uncompressed (no LZ4): an update only needs the files that changed
             });
             var summary = report.summary;
             bool built = summary.result == BuildResult.Succeeded;
