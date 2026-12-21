@@ -152,7 +152,7 @@ namespace DreamForge.Simulation
         /// Nothing without a group (an empty sequence buffer registers nothing).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_load_song")]
-        [NotOriginal(NotOriginalKind.Inferred, "every song slot a caller names is in its group and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, .arbeit/ergebnis-ton-musikwerk.md); " +
+        [NotOriginal(NotOriginalKind.Inferred, "every song slot a caller names is in its group and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, docs/formats/sound.md, XMIDI); " +
                                                "loading the group and its timbres is the presentation's")]
         static void LoadSong(GameState g, int k)
         {
@@ -288,7 +288,7 @@ namespace DreamForge.Simulation
         /// and waited for its end to quieten the driver.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_stop")]
-        [NotOriginal(NotOriginalKind.Addition, "the silent song's wait is not waited: song 0 is empty in every group and ends after one driver service (1/120 s), less than a clock tick (.arbeit/ergebnis-ton-musikwerk.md); " +
+        [NotOriginal(NotOriginalKind.Addition, "the silent song's wait is not waited: song 0 is empty in every group and ends after one driver service (1/120 s), less than a clock tick; " +
                                                "the stop is a command to the presentation, which halts the song and keeps its place")]
         public static void Stop(GameState g)
         {
