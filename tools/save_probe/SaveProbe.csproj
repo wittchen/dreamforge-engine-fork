@@ -1,0 +1,16 @@
+<!-- Save probe for Strahd's Possession: writes a save at a chosen place (level, cell, facing, quest flags, time of day)
+     through the fork's own save code and loads it back as a check. See the header of Program.cs and tools/README.md.
+     Game files come from data-path.txt via the test project's GameData helper. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>$(NoWarn);CS8632;NUnit1032</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../dotnet/DreamForge.Tests/DreamForge.Tests.csproj" />
+  </ItemGroup>
+</Project>

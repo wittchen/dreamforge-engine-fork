@@ -31,6 +31,15 @@ C# console programs, not Python: they reference `dotnet/DreamForge.Tests` and fi
 |---|---|
 | `picture_probe/spellbooks/`, `picture_probe/automap/` | Draw a 2D screen of *Strahd* (spell screens, map screen) from your game files with the fork's drawing code, to settle position, size and colours on a picture before the screen is built. Run them through `dotnet_lock.sh`; the PNGs are game content. See [picture_probe/README.md](picture_probe/README.md) |
 
+## Save probe
+
+`save_probe/` writes a save of *Strahd* at a chosen place, for comparisons with the original in DOSBox and for hand checks where the app's `-level`/`-cell`/`-facing` start is not enough (a quest flag, the time of day). It starts there as the app does, closes the arrival's pages, sets the flags and time, saves with the fork's save code and loads the slot back as the check, printing one line (level, cell, facing, time, flags, file sizes). `OUT` is required and a slot already in it is never overwritten; keep it outside this repository and out of a game folder you play from, as the slot is game content. Same build and lock as the picture probes, the arguments are in its `Program.cs` header. *Menzoberranzan* and *Stone Prophet* need their save format first.
+
+```bash
+tools/dotnet_lock.sh taskpolicy -b nice -n 15 dotnet build tools/save_probe -m:1
+tools/dotnet_lock.sh taskpolicy -b nice -n 15 dotnet run --no-build --project tools/save_probe -- OUT 7 "LEVEL 10 AT THE DOOR" 10 13 53 270 [--flag 0x3e] [--time 22:00]
+```
+
 ## Getting the games from Steam
 
 `steam-holen.sh STEAM_USER` (macOS, zsh, needs SteamCMD, e.g. `brew install steamcmd`) downloads the Windows versions of the games you own on Steam to `~/Spiele/dreamforge/`: the main app 1904560 (*Ravenloft Series*: *Strahd's Possession* and *Stone Prophet*) to `ravenloft/`, the main app 1904530 (*Menzoberranzan*) to `menzo/`. Only the main apps can be installed; their depots bring the DLCs you own. The first login asks for the password and a confirmation in the Steam app; after that SteamCMD uses the saved login. SteamCMD runs with a home folder of its own, `~/Spiele/dreamforge/.steamcmd-home`: with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Then point `data-path.txt` at the folders ([../docs/data-setup.md](../docs/data-setup.md#2-write-data-pathtxt)).

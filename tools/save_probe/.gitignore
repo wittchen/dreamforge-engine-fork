@@ -1,0 +1,5 @@
+# The repository ignores *.csproj outside dotnet/ (root .gitignore); this probe's project is written for the fork.
+!SaveProbe.csproj
+# Build output.
+bin/
+obj/
