@@ -9,7 +9,7 @@ using NUnit.Framework;
 
 namespace DreamForge.Tests.Playthrough
 {
-    static partial class Sections
+    public static partial class Sections
     {
         /// <summary>The five items the ending needs with the party (StrahdItems.EndingRelics) and the one used.</summary>
         public static readonly int[] EndingRelics = { 0x74, 0x5c, 0x76, 0x8b, 0x77 };
@@ -61,6 +61,52 @@ namespace DreamForge.Tests.Playthrough
             p.Stow();
             Assert.That(p.Has(0x74), Is.True, "Strahd's fall: item 0x74 with the party");
             p.AnswerPolicy = null;
+        }
+
+        /// <summary>
+        /// Level 5, on the way to the finale: the pause (P) holds the world and its clock until P is pressed again; the wall
+        /// of cell (52, 9) is an illusion (map bit 0x800), and the party walks into it.
+        /// </summary>
+        public static void ThroughTheIllusion(StrahdPlayer p)
+        {
+            var g = p.G;
+            p.Section = "illusion wall";
+            p.Go(5, 52, 10, 180);
+            p.Key(P);
+            Assert.That(g.WorldActive, Is.EqualTo(0), "illusion wall: the pause stops the world");
+            int clock = g.Clock.GameClock;
+            p.Frames(30);
+            Assert.That(g.Clock.GameClock, Is.EqualTo(clock), "illusion wall: the clock stands in the pause");
+            p.Key(P);
+            p.Frames(5);
+            Assert.That((g.WorldActive, g.Clock.GameClock > clock), Is.EqualTo((1, true)), "illusion wall: P again goes on");
+            int word = g.Here.Data.WordAt(9 * g.Here.Data.Width + 52);
+            Assert.That((word & 0x3f) != 0 && (word & 0x800) != 0, Is.True, "illusion wall: cell (52, 9) holds a wall that is an illusion");
+            p.Step(52, 9);
+        }
+
+        const int P = 0x19;       // the key's scan code
+
+        /// <summary>
+        /// Level 0x18 with its fog range of 50: from cell (57, 31) the figures of type 6 far ahead are in the fog and not in
+        /// the frame's draw list; without the fog limit they are.
+        /// </summary>
+        public static void TheFogHidesWhatIsFar(StrahdPlayer p)
+        {
+            var g = p.G;
+            p.Section = "view distance";
+            p.Go(0x18, 57, 31, 90);
+            p.SetHour(14);
+            p.Frames(2);
+            int Shown() => Enumerable.Range(0, g.Here.Monsters.Count).Count(i => g.DrawList.ScaleOf(SpriteKind.Monster, i) > 0);
+            int limit = g.FogLimit, inFog = Shown();
+            Assert.That(limit, Is.Positive, "view distance: the level's fog range gives a limit");
+            g.FogLimit = 0;
+            p.Frames(2);
+            Assert.That(Shown(), Is.GreaterThan(inFog), "view distance: figures the fog hid");
+            g.FogLimit = limit;
+            p.Frames(2);
+            Assert.That(Shown(), Is.EqualTo(inFog), "view distance: hidden again");
         }
 
         /// <summary>

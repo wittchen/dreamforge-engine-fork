@@ -18,6 +18,12 @@ namespace DreamForge.Tests.Playthrough
         public void StrahdReturnsAndFalls() => Sections.StrahdReturnsAndFalls(Alone());
 
         [Test]
+        public void ThePartyWalksThroughAnIllusionWall() => Sections.ThroughTheIllusion(Alone());
+
+        [Test]
+        public void TheFogHidesTheFiguresFarAhead() => Sections.TheFogHidesWhatIsFar(Alone());
+
+        [Test]
         public void TheFinaleTakesThePartyToTheGate() => Sections.Finale(Alone());
 
         [Test]

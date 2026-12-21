@@ -106,6 +106,15 @@ namespace DreamForge.Tests.Playthrough
             Advance(0, new[] { InputEvent.Pointer(0, col, row) });
         }
 
+        /// <summary>The key with scan code <paramref name="scan"/> pressed and let go.</summary>
+        public void Key(int scan)
+        {
+            Advance(0, new[] { InputEvent.KeyDown(scan) });
+            Frames(2);
+            Advance(0, new[] { InputEvent.KeyUp(scan) });
+            Frames(2);
+        }
+
         /// <summary>Frames until <paramref name="done"/> holds; fails after <paramref name="max"/> frames.</summary>
         public void FramesUntil(Func<bool> done, int max, string what)
         {

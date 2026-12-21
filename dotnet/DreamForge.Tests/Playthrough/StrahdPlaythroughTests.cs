@@ -24,7 +24,7 @@ namespace DreamForge.Tests.Playthrough
     /// The story's sections, each starting where the last ended; a section's file holds the ones of a part of the world.
     /// Each section says first what it needs from the ones before it (<see cref="StrahdPlayer.Needs"/>).
     /// </summary>
-    static partial class Sections
+    public static partial class Sections
     {
         /// <summary>
         /// The quick start: the assassin struck down where his walk ends, his four pieces picked up, the closing scene,
