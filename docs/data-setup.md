@@ -22,6 +22,10 @@ python3 -I tools/iso_extract.py "/path/to/game.gog" "/path/to/extracted_cd"
 
 On macOS, `tools/steam-holen.sh <steam user>` downloads the Windows versions you own with SteamCMD to `~/Spiele/dreamforge/` (`ravenloft/` for *Strahd's Possession* and *Stone Prophet*, `menzo/` for *Menzoberranzan*). SteamCMD gets a home folder of its own there (`.steamcmd-home`), because with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Details: [tools/README.md](../tools/README.md#getting-the-games-from-steam).
 
+### First-time setup
+
+Sections 1 and 2 by hand will not be needed once the game list's setup screen is built: the engine finds the Steam release, takes the English game folder from the launcher's catalog, unpacks the disc's parts into its own folder and writes `data-path.txt`. The Unity-free core for this exists and is described in [first-time-setup.md](first-time-setup.md); the screen does not exist yet.
+
 ## 2. Write `data-path.txt`
 
 Plain UTF-8 text, one `key = path` per line. Leave out the games you don't have. Lines starting with `#` are comments, and paths are used as written (no quotes, spaces are fine).

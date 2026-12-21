@@ -1,0 +1,625 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The first-time setup: finds a game's files on Steam or in a folder the player chose, unpacks the parts that are only on
+// its CD image into a folder of the engine's own and writes data-path.txt (docs/first-time-setup.md).
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
+using DreamForge.Core;
+using DreamForge.Formats;
+
+namespace DreamForge.Simulation
+{
+    /// <summary>Where one game's files are, as <see cref="GameSetup.FindOnSteam"/> or <see cref="GameSetup.FromFolder"/> found them.</summary>
+    public sealed class GameSource
+    {
+        /// <summary>The game's key in data-path.txt.</summary>
+        public string Key;
+        /// <summary>The installed game's folder, the one that holds CODE.2: data-path.txt's "key.install". Only ever read.</summary>
+        public string InstallFolder;
+        /// <summary>The game's CD image, or null when none was found; its parts go to data-path.txt's "key.cd".</summary>
+        public string Image;
+        /// <summary>
+        /// The outermost folder the game was found in, which the setup never writes into: the Steam collection's folder,
+        /// or the folder the player chose. Null: only the installed folder and the image's folder are kept free.
+        /// </summary>
+        public string ProtectedFolder;
+        /// <summary>The game's language as the Steam launcher's catalog names it ("English"), or null when there is no catalog.</summary>
+        public string Language;
+        /// <summary>Where it was found, for the screen.</summary>
+        public string Origin;
+        /// <summary>Why the game can't be set up from here, or null when it can.</summary>
+        public string Problem;
+        /// <summary>Something the player should know that doesn't stop the setup (another language than English, no CD image), or null.</summary>
+        public string Warning;
+
+        public bool CanSetUp => Problem == null;
+    }
+
+    public enum SetupOutcome { Done, Failed, Cancelled }
+
+    /// <summary>How far <see cref="GameSetup.Install"/> is: the file it is on and the bytes of all files done so far. A new object for each report.</summary>
+    public sealed class SetupProgress
+    {
+        /// <summary>The file's path in the CD image.</summary>
+        public string File;
+        /// <summary>The file's place among all files to unpack, from 1, and their count.</summary>
+        public int FileNumber, FileCount;
+        /// <summary>Bytes done of all files, those already there included, and of all.</summary>
+        public long Bytes, TotalBytes;
+    }
+
+    /// <summary>What <see cref="GameSetup.Install"/> did. Never an exception: a failure is a value with its reason.</summary>
+    public sealed class SetupResult
+    {
+        public SetupOutcome Outcome;
+        /// <summary>One or two sentences for the screen.</summary>
+        public string Message;
+        /// <summary>Something the player should know although the setup went through, or null.</summary>
+        public string Warning;
+        /// <summary>The folder the CD's parts went to (data-path.txt's "key.cd"), or null when the game has no CD image.</summary>
+        public string CdFolder;
+        /// <summary>Files unpacked now, and files that were already there whole from an earlier run from the same image.</summary>
+        public int FilesWritten, FilesKept;
+        public long BytesWritten;
+
+        public bool Ok => Outcome == SetupOutcome.Done;
+    }
+
+    /// <summary>
+    /// The engine's first-time setup without a screen: the game list's setup screen calls only this. It never writes to
+    /// the game's folders (the Steam or GOG install and the CD image are read); the CD's parts go to the folder the host
+    /// passes for them, under the game's key, and the data-path.txt the host names gets the game's lines. Running it
+    /// again keeps or repairs what it unpacked before and changes nothing else.
+    /// </summary>
+    [NotOriginal(NotOriginalKind.Addition, "the first-time setup; the original is installed from its disc by its own installer")]
+    public static class GameSetup
+    {
+        /// <summary>docs/data-setup.md: "install" is the folder that holds CODE.2, "cd" the one that holds RES9.</summary>
+        public const string InstallMarker = "CODE.2", CdMarker = "RES9";
+        /// <summary>The folder in a Steam game's folder that holds its installed game (GAME/RLOFT, GAME/MENZO, ...).</summary>
+        public const string GameFolderName = "GAME";
+        /// <summary>The CD image's names: Steam's game.iso (any case), GOG's game.gog and gog.game. Else a folder's only *.iso.</summary>
+        public static readonly string[] ImageNames = { "game.iso", "game.gog", "gog.game" };
+        /// <summary>
+        /// The setup's own list in a game's CD folder: the image it unpacked from and the files it wrote. A file in the
+        /// folder that the list doesn't name stops the setup, so it can't take over a folder of the player's.
+        /// </summary>
+        public const string InventoryName = "setup-inventory.txt";
+
+        /// <summary>
+        /// The game with Steam app <paramref name="gameAppId"/> (its DLC, GameProfile.SteamAppId) in the first of the
+        /// collections <paramref name="collectionAppIds"/> installed in a Steam library on this computer (or in
+        /// <paramref name="steamPlaces"/>, Steam folders or libraries: <see cref="SteamLibraries.Libraries"/> once for
+        /// all games, or tests and probes). The collection's launcher catalog names the game's folder per language; the
+        /// English one is taken. Every collection carries the whole catalog, so the first collection that also holds the
+        /// folder counts. Looks at the disks: call it off the main thread. Never null; see <see cref="GameSource.Problem"/>.
+        /// </summary>
+        public static GameSource FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null)
+        {
+            try
+            {
+                var libraries = SteamLibraries.Libraries(steamPlaces ?? SteamLibraries.Candidates());
+                if (libraries.Count == 0) return Fail(key, "no Steam library found on this computer");
+                var problems = new List<string>();
+                foreach (uint collection in collectionAppIds ?? Array.Empty<uint>())
+                {
+                    string folder = SteamLibraries.AppFolder(libraries, collection, out string problem);
+                    if (folder == null) { problems.Add(problem); continue; }
+                    var games = SteamLauncherCatalog.Read(folder, out problem);
+                    if (games == null) { problems.Add(problem); continue; }
+                    var game = SteamLauncherCatalog.Find(games, gameAppId);
+                    if (game == null) { problems.Add($"{folder} doesn't list app {gameAppId}"); continue; }
+                    // Each collection carries the launcher's whole catalog, other collections' games included: a game whose
+                    // folder isn't in this collection is looked for in the next one.
+                    var source = FromCatalog(key, game, $"Steam ({folder})", folder);
+                    if (source.CanSetUp) return source;
+                    problems.Add($"{folder}: {source.Problem}");
+                }
+                return Fail(key, problems.Count == 0 ? "no Steam collection to look in" : $"not found on Steam: {string.Join("; ", problems)}");
+            }
+            catch (Exception e) { return Fail(key, $"Steam can't be looked through: {e.GetType().Name}: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// The game in a folder the player chose: a Steam collection's folder (with Launcher/contents.json; needs
+        /// <paramref name="gameAppId"/>), a game's folder (with GAME/&lt;name&gt;/CODE.2 and the CD image) or the
+        /// installed game's folder itself. A catalog in the folders above names the language. Never null.
+        /// </summary>
+        public static GameSource FromFolder(string key, string folder, uint? gameAppId = null)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return Fail(key, $"the folder {folder} isn't there");
+                folder = WithoutTrailingSeparator(Path.GetFullPath(folder));
+                if (gameAppId != null && SteamLauncherCatalog.FindFile(folder) != null)
+                {
+                    var games = SteamLauncherCatalog.Read(folder, out string problem);
+                    if (games == null) return Fail(key, problem);
+                    var game = SteamLauncherCatalog.Find(games, gameAppId.Value);
+                    return game != null ? FromCatalog(key, game, $"the collection in {folder}", folder)
+                                        : Fail(key, $"the collection in {folder} doesn't list app {gameAppId}");
+                }
+                var source = FromGameFolder(key, folder, $"the folder {folder}", folder);
+                if (!source.CanSetUp) return source;
+                source.Language = CatalogLanguage(source.InstallFolder, out string collection);
+                if (collection != null) source.ProtectedFolder = collection;
+                if (source.Language != null && !string.Equals(source.Language, SteamLauncherCatalog.English, StringComparison.OrdinalIgnoreCase))
+                    source.Warning = Join(source.Warning, $"this is the {source.Language} version; the engine is written for the English one");
+                return source;
+            }
+            catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// Sets the game up from <paramref name="source"/>: unpacks the files of its CD image that its installed folder
+        /// lacks into <paramref name="cdFolders"/>/&lt;key&gt; and sets "key.install" and "key.cd" in the data-path.txt at
+        /// <paramref name="dataPathFile"/>, keeping its other lines (a new file starts from the one the engine reads now).
+        /// <paramref name="cdFolders"/> is a folder only for the discs' parts, never the player's own folder (the host:
+        /// persistentDataPath/cd). A file unpacked before from the same image is kept when its size is right; files from
+        /// another image are replaced; a file the setup didn't put there stops it. Each new file is written beside its
+        /// place first and moved there when whole, so a stopped run leaves no half file. <paramref name="progress"/> hears
+        /// about each piece on the setup's thread; <paramref name="cancel"/> stops between pieces. Refuses a folder in or
+        /// around the game's folders. Never throws.
+        /// </summary>
+        public static SetupResult Install(GameSource source, string cdFolders, string dataPathFile, Action<SetupProgress> progress = null, CancellationToken cancel = default)
+        {
+            try { return InstallUnchecked(source, cdFolders, dataPathFile, progress, cancel); }
+            catch (ProgressFailed e) { return Result(SetupOutcome.Failed, e.Message); }
+            catch (Exception e) { return Result(SetupOutcome.Failed, $"the setup failed: {e.GetType().Name}: {e.Message}"); }
+        }
+
+        static SetupResult InstallUnchecked(GameSource source, string cdFolders, string dataPathFile, Action<SetupProgress> progress, CancellationToken cancel)
+        {
+            if (source == null) return Result(SetupOutcome.Failed, "nothing to set up");
+            if (!source.CanSetUp) return Result(SetupOutcome.Failed, source.Problem);
+            if (!IsPlainName(source.Key)) return Result(SetupOutcome.Failed, $"'{source.Key}' can't be a game's key");
+            if (string.IsNullOrWhiteSpace(cdFolders) || !Path.IsPathFullyQualified(cdFolders)) return Result(SetupOutcome.Failed, $"the folder '{cdFolders}' is no full path");
+            if (string.IsNullOrWhiteSpace(dataPathFile) || !Path.IsPathFullyQualified(dataPathFile)) return Result(SetupOutcome.Failed, $"'{dataPathFile}' is no full path for {DataPaths.FileName}");
+            string install = Path.GetFullPath(source.InstallFolder);
+            string cdFolder = Path.GetFullPath(Path.Combine(cdFolders, source.Key));
+            string dataPath = Path.GetFullPath(dataPathFile);
+            var guarded = new List<string> { install };
+            if (source.Image != null) guarded.Add(Path.GetDirectoryName(Path.GetFullPath(source.Image)));
+            if (source.ProtectedFolder != null) guarded.Add(Path.GetFullPath(source.ProtectedFolder));
+            foreach (string game in guarded)
+            {
+                if (IsInside(cdFolder, game) || IsInside(game, cdFolder))
+                    return Result(SetupOutcome.Failed, $"{cdFolder} and the game's folder {game} overlap; the setup never writes to the game's folders");
+                if (IsInside(dataPath, game))
+                    return Result(SetupOutcome.Failed, $"{dataPath} is in the game's folder {game}; the setup never writes to the game's folders");
+            }
+
+            var report = new Reporter(progress);
+            var result = Result(SetupOutcome.Done, null);
+            var entries = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(source.Key + ".install", install) };
+            if (source.Image != null)
+            {
+                var stopped = Unpack(source.Image, install, cdFolder, result, report, cancel);
+                if (stopped != null) return stopped;
+                result.CdFolder = cdFolder;
+            }
+            // Without an image a "key.cd" line from an earlier setup would mix another source's disc in: it goes.
+            entries.Add(new KeyValuePair<string, string>(source.Key + ".cd", result.CdFolder));
+
+            string inUse = null;
+            try { DataPaths.Load(out inUse); }
+            catch (Exception) { }
+            if (!DataPaths.Save(dataPath, entries, out string error, inUse))
+                return Result(SetupOutcome.Failed, result.FilesWritten + result.FilesKept > 0 ? $"{error} (the unpacked files stay in {cdFolder})" : error);
+            string readNow = null;
+            try { DataPaths.Load(out readNow); }
+            catch (Exception) { }
+            if (readNow != null && !SamePath(readNow, dataPath))
+                result.Warning = $"the engine reads {readNow} before {dataPath}, so it doesn't see this setup; remove or change that file";
+            result.Message = source.Image == null
+                ? $"Set up from {source.Origin}; no CD image, so only the installed folder is used."
+                : $"Set up from {source.Origin}: {result.FilesWritten} files unpacked ({result.BytesWritten / (1024 * 1024)} MB), {result.FilesKept} already there.";
+            return result;
+        }
+
+        // Unpacks into cdFolder; null when it went through (counts in result), else the failed or cancelled result.
+        static SetupResult Unpack(string imagePath, string install, string cdFolder, SetupResult result, Reporter report, CancellationToken cancel)
+        {
+            IsoImage image;
+            try { image = IsoImage.Open(imagePath); }
+            catch (Exception e) { return Result(SetupOutcome.Failed, $"the CD image {imagePath} can't be read: {e.GetType().Name}: {e.Message}"); }
+            using (image)
+            {
+                var data = DataFolder(image);
+                if (data == null) return Result(SetupOutcome.Failed, $"the CD image {imagePath} has no {CdMarker}");
+                var installed = Names(install);
+                if (!data.Children.Exists(c => !c.IsDirectory && installed.Contains(c.Name)))
+                    return Result(SetupOutcome.Failed, $"the CD image {imagePath} shares no file with {install}: it doesn't look like this game's disc");
+
+                var plan = Plan(image, data, installed, cdFolder);
+                var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var p in plan)
+                {
+                    if (!targets.Add(p.Relative)) return Result(SetupOutcome.Failed, $"the CD image {imagePath} holds {p.Relative} twice");
+                    if (!IsInside(Path.GetFullPath(p.Target), cdFolder) || SamePath(p.Target, cdFolder))
+                        return Result(SetupOutcome.Failed, $"{p.Entry.Path} would land outside {cdFolder}");
+                }
+
+                // What is there already: only the setup's own files from this very image may be kept.
+                var stamp = new Inventory { Image = Path.GetFullPath(imagePath), ImageSize = new FileInfo(imagePath).Length, Volume = image.VolumeId };
+                var before = Inventory.Read(Path.Combine(cdFolder, InventoryName));
+                bool sameImage = before != null && before.SameImage(stamp);
+                if (Directory.Exists(cdFolder))
+                {
+                    if (HasLink(cdFolder)) return Result(SetupOutcome.Failed, $"{cdFolder} holds a link to another folder; the setup writes only into a plain folder");
+                    foreach (string f in Directory.EnumerateFiles(cdFolder, "*", SearchOption.AllDirectories))
+                    {
+                        string relative = Relative(cdFolder, f);
+                        if (relative == InventoryName || relative.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (before != null && before.Files.Contains(relative)) continue;
+                        return Result(SetupOutcome.Failed, $"{cdFolder} holds {relative}, which the setup didn't put there; give the discs' parts a folder of their own");
+                    }
+                    if (before != null && !sameImage)
+                        foreach (string own in before.Files)
+                            TryDelete(Path.Combine(cdFolder, own));   // the setup's own files from another image
+                }
+                foreach (var p in plan) stamp.Files.Add(p.Relative);
+
+                long total = 0, present = 0;
+                foreach (var p in plan)
+                {
+                    total += p.Entry.Size;
+                    if (sameImage && IsWhole(p.Target, p.Entry.Size)) present += p.Entry.Size;
+                }
+                long? free = FreeBytes(Path.GetDirectoryName(cdFolder));
+                if (free != null && free.Value < total - present)
+                    return Result(SetupOutcome.Failed, $"{(total - present) / (1024 * 1024)} MB are needed in {cdFolder}, {free.Value / (1024 * 1024)} MB are free");
+                Directory.CreateDirectory(cdFolder);
+                stamp.Write(Path.Combine(cdFolder, InventoryName));
+
+                long done = 0;
+                for (int i = 0; i < plan.Count; i++)
+                {
+                    var (entry, target, _) = plan[i];
+                    int number = i + 1;
+                    if (cancel.IsCancellationRequested) return Stopped(result, cdFolder);
+                    if (sameImage && IsWhole(target, entry.Size))
+                    {
+                        result.FilesKept++;
+                        done += entry.Size;
+                        report.Send(entry.Path, number, plan.Count, done, total);
+                        continue;
+                    }
+                    string part = target + ".part";
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        long start = done;
+                        using (var to = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
+                        {
+                            image.CopyTo(entry, to, n => report.Send(entry.Path, number, plan.Count, start + n, total), cancel);
+                            to.Flush(true);
+                        }
+                        if (File.Exists(target)) File.Delete(target);
+                        File.Move(part, target);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        TryDelete(part);
+                        return Stopped(result, cdFolder);
+                    }
+                    catch (ProgressFailed)
+                    {
+                        TryDelete(part);
+                        throw;
+                    }
+                    catch (Exception e)
+                    {
+                        TryDelete(part);
+                        return Result(SetupOutcome.Failed, $"{entry.Path} can't be unpacked to {target}: {e.GetType().Name}: {e.Message}");
+                    }
+                    result.FilesWritten++;
+                    result.BytesWritten += entry.Size;
+                    done += entry.Size;
+                }
+                if (plan.Count == 0) report.Send(null, 0, 0, 0, 0);
+            }
+            return null;
+        }
+
+        /// <summary>The image's folder that holds <see cref="CdMarker"/>, the nearest to the root (breadth first); null if none does.</summary>
+        public static IsoEntry DataFolder(IsoImage image)
+        {
+            var queue = new Queue<IsoEntry>();
+            queue.Enqueue(image.Root);
+            while (queue.Count > 0)
+            {
+                var folder = queue.Dequeue();
+                foreach (var c in folder.Children)
+                    if (!c.IsDirectory && string.Equals(c.Name, CdMarker, StringComparison.OrdinalIgnoreCase)) return folder;
+                foreach (var c in folder.Children)
+                    if (c.IsDirectory) queue.Enqueue(c);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The files to unpack and where to: everything in the image's <paramref name="data"/> folder (a folder below it
+        /// whole) whose name the installed folder's names <paramref name="installed"/> don't have, ignoring case. The
+        /// engine looks in "install" before "cd", so a file of that name on the disc would never be read (Stone
+        /// Prophet's RES9 differs on the disc, and the installed one counts). Relative is the path below the CD folder.
+        /// </summary>
+        public static List<(IsoEntry Entry, string Target, string Relative)> Plan(IsoImage image, IsoEntry data, ICollection<string> installed, string cdFolder)
+        {
+            var plan = new List<(IsoEntry, string, string)>();
+            foreach (var c in data.Children)
+            {
+                if (installed.Contains(c.Name)) continue;
+                if (!c.IsDirectory) { plan.Add((c, Path.Combine(cdFolder, c.Name), c.Name)); continue; }
+                foreach (var e in image.Walk(c))
+                {
+                    if (e.IsDirectory) continue;
+                    string relative = data.Path.Length == 0 ? e.Path : e.Path.Substring(data.Path.Length + 1);
+                    plan.Add((e, Path.Combine(cdFolder, Path.Combine(relative.Split('/'))), relative));
+                }
+            }
+            return plan;
+        }
+
+        // The game's English folder from the catalog, then as FromGameFolder.
+        static GameSource FromCatalog(string key, LauncherGame game, string origin, string collection)
+        {
+            if (!game.Folders.TryGetValue(SteamLauncherCatalog.English, out string folder))
+            {
+                var languages = new List<string>(game.Folders.Keys);
+                return Fail(key, $"the Steam catalog lists no English version of {game.Title} (only: {string.Join(", ", languages)}); the engine is written for the English one");
+            }
+            if (folder == null) return Fail(key, $"the Steam catalog's folder of the English {game.Title} isn't there");
+            var source = FromGameFolder(key, folder, origin, collection);
+            if (source.CanSetUp) source.Language = SteamLauncherCatalog.English;
+            return source;
+        }
+
+        // The installed folder (with CODE.2) in or below a game's folder, and the CD image in it or above it.
+        static GameSource FromGameFolder(string key, string folder, string origin, string protectedFolder)
+        {
+            try { return FromGameFolderUnchecked(key, folder, origin, protectedFolder); }
+            catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
+        }
+
+        static GameSource FromGameFolderUnchecked(string key, string folder, string origin, string protectedFolder)
+        {
+            string install = FindInstall(folder);
+            if (install == null)
+                return Fail(key, $"no {InstallMarker} in {folder}, its {GameFolderName} folder or the folders in them: choose the game's folder");
+            var source = new GameSource { Key = key, InstallFolder = install, Origin = origin, ProtectedFolder = protectedFolder };
+            // From the installed folder up to the chosen one, and at least two folders up (Steam: <game>/GAME/<name>, the
+            // image in <game>). Only there a folder's single *.iso counts; above the chosen folder only the known names.
+            int up = 0;
+            for (string at = install; at != null && (IsInside(at, folder) || up <= 2); at = Parent(at), up++)
+            {
+                source.Image = FindImage(at, IsInside(at, folder));
+                if (source.Image != null) break;
+            }
+            if (source.Image == null) source.Warning = $"no CD image found in {folder}: only the installed files are used";
+            return source;
+        }
+
+        // folder itself, then GAME, then GAME/*, then folder/*: the first that holds CODE.2.
+        static string FindInstall(string folder)
+        {
+            if (DataPaths.FindFile(new[] { folder }, InstallMarker) != null) return folder;
+            var places = new List<string>();
+            string game = SteamLibraries.FindChild(folder, GameFolderName, true);
+            if (game != null)
+            {
+                places.Add(game);
+                places.AddRange(Sorted(Directory.GetDirectories(game)));
+            }
+            places.AddRange(Sorted(Directory.GetDirectories(folder)));
+            foreach (string p in places)
+                if (DataPaths.FindFile(new[] { p }, InstallMarker) != null) return p;
+            return null;
+        }
+
+        static string FindImage(string folder, bool anyIso)
+        {
+            foreach (string name in ImageNames)
+            {
+                string f = DataPaths.FindFile(new[] { folder }, name);
+                if (f != null) return f;
+            }
+            if (!anyIso) return null;
+            string only = null;
+            foreach (string f in Directory.EnumerateFiles(folder))
+            {
+                if (!f.EndsWith(".iso", StringComparison.OrdinalIgnoreCase)) continue;
+                if (only != null) return null;
+                only = f;
+            }
+            return only;
+        }
+
+        // The language that the nearest Steam catalog above the installed folder gives the game folder holding it, and
+        // the catalog's collection folder; nulls without one.
+        static string CatalogLanguage(string install, out string collection)
+        {
+            collection = null;
+            for (string at = Parent(install); at != null; at = Parent(at))
+            {
+                if (SteamLauncherCatalog.FindFile(at) == null) continue;
+                var games = SteamLauncherCatalog.Read(at, out _);
+                if (games == null) return null;
+                foreach (var g in games)
+                    foreach (var lang in g.Folders)
+                        if (lang.Value != null && IsInside(install, lang.Value))
+                        {
+                            collection = at;
+                            return lang.Key;
+                        }
+                return null;
+            }
+            return null;
+        }
+
+        /// <summary>True when <paramref name="path"/> is <paramref name="folder"/> or lies below it (full paths; case ignored, to be safe on every file system).</summary>
+        public static bool IsInside(string path, string folder)
+        {
+            string p = path.TrimEnd('/', '\\'), f = folder.TrimEnd('/', '\\');
+            if (f.Length == 0) return true;   // the root of a Unix file system
+            if (string.Equals(p, f, StringComparison.OrdinalIgnoreCase)) return true;
+            return p.Length > f.Length && p.StartsWith(f, StringComparison.OrdinalIgnoreCase) && (p[f.Length] == '/' || p[f.Length] == '\\');
+        }
+
+        static bool SamePath(string a, string b)
+        {
+            try { return string.Equals(Path.GetFullPath(a).TrimEnd('/', '\\'), Path.GetFullPath(b).TrimEnd('/', '\\'), StringComparison.OrdinalIgnoreCase); }
+            catch (Exception) { return false; }
+        }
+
+        // A full path without a separator at its end, unless it is a root ("/", "D:\").
+        static string WithoutTrailingSeparator(string path)
+        {
+            string root = Path.GetPathRoot(path) ?? "";
+            string trimmed = path.TrimEnd('/', '\\');
+            return trimmed.Length < root.Length ? root : trimmed;
+        }
+
+        // A key that is one plain folder name and a valid data-path.txt key part.
+        static bool IsPlainName(string key) =>
+            !string.IsNullOrWhiteSpace(key) && key.Trim() == key && key != "." && key != ".." && key[0] != '#'
+            && key.IndexOfAny(new[] { '/', '\\', ':', '=', '\n', '\r', '\0' }) < 0;
+
+        static HashSet<string> Names(string folder)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string f in Directory.EnumerateFileSystemEntries(folder)) names.Add(Path.GetFileName(f));
+            return names;
+        }
+
+        static string Relative(string folder, string file) =>
+            file.Substring(folder.TrimEnd('/', '\\').Length + 1).Replace('\\', '/');
+
+        // True when the folder or a folder below it is a link (symbolic link or junction) to somewhere else.
+        static bool HasLink(string folder)
+        {
+            if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0) return true;
+            foreach (string d in Directory.EnumerateDirectories(folder, "*", SearchOption.AllDirectories))
+                if ((File.GetAttributes(d) & FileAttributes.ReparsePoint) != 0) return true;
+            return false;
+        }
+
+        static bool IsWhole(string file, long size)
+        {
+            try { return File.Exists(file) && new FileInfo(file).Length == size; }
+            catch (Exception) { return false; }
+        }
+
+        // Free bytes on the drive that holds folder (the longest drive root above it), or null when unknown.
+        static long? FreeBytes(string folder)
+        {
+            long? free = null;
+            int best = -1;
+            try
+            {
+                foreach (var d in DriveInfo.GetDrives())
+                {
+                    try
+                    {
+                        string root = d.RootDirectory.FullName;
+                        if (root.Length > best && IsInside(folder, root) && d.IsReady)
+                        {
+                            free = d.AvailableFreeSpace;
+                            best = root.Length;
+                        }
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { return null; }
+            return free;
+        }
+
+        static string Parent(string path)
+        {
+            try { return Path.GetDirectoryName(path.TrimEnd('/', '\\')); }
+            catch (Exception) { return null; }
+        }
+
+        static IEnumerable<string> Sorted(string[] folders)
+        {
+            Array.Sort(folders, StringComparer.OrdinalIgnoreCase);
+            return folders;
+        }
+
+        static void TryDelete(string file)
+        {
+            try { if (File.Exists(file)) File.Delete(file); }
+            catch (Exception) { }
+        }
+
+        static string Join(string a, string b) => a == null ? b : a + "; " + b;
+
+        static GameSource Fail(string key, string problem) => new GameSource { Key = key, Problem = problem };
+
+        static SetupResult Result(SetupOutcome outcome, string message) => new SetupResult { Outcome = outcome, Message = message };
+
+        static SetupResult Stopped(SetupResult so, string cdFolder) => new SetupResult
+        {
+            Outcome = SetupOutcome.Cancelled, FilesWritten = so.FilesWritten, FilesKept = so.FilesKept, BytesWritten = so.BytesWritten, CdFolder = cdFolder,
+            Message = $"Stopped; the {so.FilesWritten + so.FilesKept} whole files in {cdFolder} stay, and the next run goes on from there.",
+        };
+
+        // The host's progress handler; an exception from it ends the setup as a failure, not as an exception.
+        sealed class Reporter
+        {
+            readonly Action<SetupProgress> handler;
+            public Reporter(Action<SetupProgress> handler) { this.handler = handler; }
+
+            public void Send(string file, int number, int count, long bytes, long total)
+            {
+                if (handler == null) return;
+                try { handler(new SetupProgress { File = file, FileNumber = number, FileCount = count, Bytes = bytes, TotalBytes = total }); }
+                catch (Exception e) { throw new ProgressFailed($"the progress handler failed: {e.GetType().Name}: {e.Message}"); }
+            }
+        }
+
+        sealed class ProgressFailed : Exception
+        {
+            public ProgressFailed(string message) : base(message) { }
+        }
+
+        // The setup's list in a CD folder: "image", "size" and "volume" of the image, then one "file" line per file.
+        sealed class Inventory
+        {
+            public string Image, Volume;
+            public long ImageSize;
+            public readonly HashSet<string> Files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            public bool SameImage(Inventory other) =>
+                string.Equals(Image, other.Image, StringComparison.OrdinalIgnoreCase) && ImageSize == other.ImageSize && Volume == other.Volume;
+
+            public static Inventory Read(string file)
+            {
+                if (!File.Exists(file)) return null;
+                var inv = new Inventory();
+                foreach (string raw in File.ReadAllLines(file))
+                {
+                    int eq = raw.IndexOf('=');
+                    if (raw.StartsWith("#") || eq <= 0) continue;
+                    string key = raw.Substring(0, eq).Trim(), value = raw.Substring(eq + 1).Trim();
+                    if (key == "image") inv.Image = value;
+                    else if (key == "size") long.TryParse(value, out inv.ImageSize);
+                    else if (key == "volume") inv.Volume = value;
+                    else if (key == "file" && value.Length > 0) inv.Files.Add(value);
+                }
+                return inv;
+            }
+
+            public void Write(string file)
+            {
+                var sb = new StringBuilder("# DreamForge's first-time setup unpacked these files from this CD image; it changes only them.\n");
+                sb.Append("image = ").Append(Image).Append('\n').Append("size = ").Append(ImageSize).Append('\n').Append("volume = ").Append(Volume).Append('\n');
+                foreach (string f in Files) sb.Append("file = ").Append(f).Append('\n');
+                File.WriteAllText(file, sb.ToString(), new UTF8Encoding(false));
+            }
+        }
+    }
+}

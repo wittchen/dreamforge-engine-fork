@@ -1120,6 +1120,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.AnmPlayback.Next` | Addition | a broken file is a format error: the original reads a command longer than its buffer past it and a command shorter than what it draws from the bytes the commands before left there (it never happens in the 13 films) |
 | `DreamForge.Formats.Character.Encode` | Inferred | the fields the port does not type (the age, unk_11b, unk_1f6, the name's bytes behind its zero) are written from the record as read; a record made new without one has zeros there |
 | `DreamForge.Formats.DialogueScript.Read` | Addition | a count running past the entry is an error; the original reads it into its 4096-byte buffer without a check |
+| `DreamForge.Formats.IsoImage` | Addition | reads the game's CD image; the original reads its disc through DOS |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Addition | a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message (review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles |
@@ -1215,6 +1216,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.GameMenu.Run` | Addition | without the game's menu layout (SpellTables.Menu) there is no menu: only the request is cleared |
 | `DreamForge.Simulation.GameMenu.SaveEntry` | Addition | the level is not written to the work folder first (level_save_work) and its saving not inhibited: the levels live in GameState.Levels and are written with the save |
 | `DreamForge.Simulation.GameMenu.SlotScreenEntry` | Addition | the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry only waits for the buttons to be let go |
+| `DreamForge.Simulation.GameSetup` | Addition | the first-time setup; the original is installed from its disc by its own installer |
 | `DreamForge.Simulation.GameState.BuildAutomapCells` | Placeholder | automap_build_cells comes with the automap stage, which sets it here; until then a level written keeps the automap cells it was read with |
 | `DreamForge.Simulation.GameState.FigurePace` | Addition | the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100 |
 | `DreamForge.Simulation.GameState.FigurePaceRest` | Addition | what is left of a figure turn at the figures' pace (FigurePace) |
@@ -1414,6 +1416,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpriteFrames.ViewAngle` | Inferred | the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls) |
 | `DreamForge.Simulation.SpriteShade` | Placeholder | the steps alternate by the row's parity on the window; the original's column scalers (compiled into SINTAB) are taken to start with the low byte at the picture's first drawn row, as the engine does for walls |
 | `DreamForge.Simulation.SpriteShade.Swapped` | Placeholder | with Sprite Dithering off every picture column counts as drawn; the original skips the columns its scaler leaves out at small sizes and those hidden by walls, which don't swap the pair |
+| `DreamForge.Simulation.SteamLauncherCatalog` | Addition | reads the Steam release's own list of its games and their languages; the original knows no Steam |
+| `DreamForge.Simulation.SteamLibraries` | Addition | finds the Steam release of a game; the original knows no Steam |
 | `DreamForge.Simulation.TextEntry.Begin` | Addition | the original's keyboard reads every key at all times; the presentation needs to know when keys are text |
 | `DreamForge.Simulation.TextEntry.End` | Addition | the original's keyboard reads every key at all times; the presentation needs to know when keys are text |
 | `DreamForge.Simulation.TextEntry.IsAlnum` | Inferred | codes from 0x80 up (the function and cursor keys' 0x100 and more) are none; how the original's library treats them is not read |
@@ -1435,6 +1439,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.TitleScreen.PlayIntro` | Addition | each fade out stands SpellBookScreen.FadeTicks, as the spell book screens' fades; the original's fade took the machine's time |
 | `DreamForge.Simulation.TitleScreen.ShowPalette` | Addition | the presentation's cover lifts only with a fade in, so a palette set at once on a dark screen counts as one |
 | `DreamForge.Simulation.TriggerScripts.Run` | Placeholder | the text page goes to the presentation as an event and is drawn with the screens (gfx_draw_text_wrapped in ui_draw_stone_frame); the wait for its click is the original's |
+| `DreamForge.Simulation.ValveKeyValues` | Addition | reads Steam's library files to find a game; the original knows no Steam |
 | `DreamForge.Simulation.ViewBackdrop.Draw` | Placeholder | every row of floor and ceiling is drawn; the original stops at the frame's depth limit (g_plane_row_count), and the 3D walls cover those rows here |
 | `DreamForge.Simulation.ViewBackdrop.DrawBeyond` | Addition | the rows beyond the window that mouse look shows; the original never draws them |
 | `DreamForge.Simulation.ViewBackdrop.TableRow` | Addition | the rows beyond the window that mouse look shows; the original's tables end at the window's edge |
@@ -1462,6 +1467,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.GameProfile.TicksFromArguments` | Addition | the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed |
 | `DreamForge.Games.GameWorld.Start` | Addition | the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save |
+| `DreamForge.Games.SteamCollections.AppIds` | Addition | the Steam collections that hold the games; the original knows no Steam |
 | `DreamForge.Games.StrahdAppIcon` | Addition | the app icon of a player build; the original is a DOS program without one |
 | `DreamForge.Games.StrahdCreation.Layout` | Addition | the owner's decision, 20.12.2026 (after -card-pace 1 in the player build): each picture of the cards' animations stands 1 tick, half a frame of the main loop; the original showed them as fast as it drew them |
 | `DreamForge.Games.StrahdCredits.DrawLines` | Addition | the underline (gfx_vline, a line along the row) is drawn as a rectangle one row high: the same pixels in one call |

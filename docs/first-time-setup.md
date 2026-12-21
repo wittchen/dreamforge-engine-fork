@@ -1,0 +1,114 @@
+# First-time setup
+
+The engine can set a game up by itself instead of asking the player to extract the CD image and write `data-path.txt` by hand ([data-setup.md](data-setup.md), sections 1 and 2). This page describes the Unity-free core that does it. The screen that will call it (in the game list, `Runtime/Launcher/GameLauncher.cs`) is not built yet.
+
+The core reads the player's game folders and never writes to them. It writes only two things: the CD's parts, into a folder the host passes for them, and the `data-path.txt` the host names.
+
+## The parts
+
+| Code | Layer | What it does |
+|---|---|---|
+| `Formats/IsoImage.cs` | Formats | Reads an ISO 9660 image (`game.iso`, `GAME.ISO`, GOG's `game.gog`/`gog.game`): the primary volume descriptor's folder tree and each file's bytes, like `tools/iso_extract.py`. Joliet, Rock Ridge and UDF names are not read; the games' images don't need them. The image is untrusted: sectors, sizes, nesting and names are checked, and a broken image throws `InvalidDataException`. |
+| `Simulation/Files/ValveKeyValues.cs` | Simulation | Reads Valve's KeyValues text (`libraryfolders.vdf`, `appmanifest_<appid>.acf`). |
+| `Simulation/Files/SteamLibraries.cs` | Simulation | Finds Steam's folders, its libraries and an installed app's folder. |
+| `Simulation/Files/SteamLauncherCatalog.cs` | Simulation | Reads the catalog of the launcher in Steam's collections (`Launcher/contents.json`) with a small JSON reader. |
+| `Simulation/Files/GameSetup.cs` | Simulation | Finds a game's files on Steam or in a chosen folder, unpacks the CD's parts and writes `data-path.txt`. |
+| `Simulation/Files/DataPaths.cs` | Simulation | `Merge` and `Save`: the writer that goes with the reader `Parse`. |
+| `Games/SteamCollections.cs` | Games | The two Steam collections that hold the games, and `Find(profile)`. |
+
+## Steam
+
+Steam sells each game as a DLC of a collection: *Strahd's Possession* (1904570) and *Stone Prophet* (1904571) of "Dungeons & Dragons: Ravenloft Series" (1904560), *Menzoberranzan* (1904550) of "Forgotten Realms: The Archives - Collection Three" (1904530). The game's own id is `GameProfile.SteamAppId`; the collection's folder holds the files. The release is a Windows one (DOSBox and a Qt launcher); Linux players get it through Proton, with the same layout:
+
+```
+<library>/steamapps/appmanifest_1904560.acf         "installdir" names the collection's folder
+<library>/steamapps/common/<installdir>/
+    Launcher/contents.json                          the launcher's catalog
+    games/<game folder>/GAME/<NAME>/                the installed game (CODE.2, RES0 to RES8, ...)
+    games/<game folder>/game.iso                    the CD image
+```
+
+Where Steam is looked for, in this order (paths as steamlocate-rs and GameFinder use them):
+
+- **Windows:** the registry, `HKEY_CURRENT_USER\Software\Valve\Steam` value `SteamPath`, then `HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Valve\Steam` and `HKEY_LOCAL_MACHINE\SOFTWARE\Valve\Steam` value `InstallPath`; then `%ProgramFiles(x86)%\Steam` and `%ProgramFiles%\Steam`; then on every drive `Steam`, `SteamLibrary`, `Program Files (x86)\Steam`, `Program Files\Steam`, `Games\Steam`, `Games\SteamLibrary`. The Unity project's API level (.NET Standard 2.1) has no registry types, but Mono's `mscorlib` for Windows has `Microsoft.Win32.Registry` (checked in Unity 6000.3.29f1's `unityjit-win32/mscorlib.dll`), so the core looks it up by name. If a build strips it, the default folders and drives are still searched.
+- **Linux:** `$XDG_DATA_HOME/Steam` or `~/.local/share/Steam`, `~/.steam/steam`, `~/.steam/root`, `~/.steam/debian-installation`, Flatpak `~/.var/app/com.valvesoftware.Steam/.local/share/Steam` and `…/data/Steam`, Snap `~/snap/steam/common/.local/share/Steam`.
+- **macOS:** `~/Library/Application Support/Steam`. The collections are Windows-only apps, which the Steam client for macOS presumably doesn't install (not tried); there the player chooses the folder, for example the SteamCMD copy from `tools/steam-holen.sh` (data-setup.md, section 1).
+
+Each place with a `steamapps` folder is a library. Its `steamapps/libraryfolders.vdf` and `config/libraryfolders.vdf` list the others: older Steam writes the path as the numbered value itself, newer Steam as `"path"` inside a numbered block. Both forms are read.
+
+### Which folder is English
+
+A collection holds some games in more than one language: the Ravenloft collection has *Strahd's Possession* as `RAV1 - Ravenloft - Strahd's Possession-ENG` and `…-GER`. The engine is written for the English release. Its German disc differs: other sizes of `T`, `CODE.2`, `RES9` and `RES10`, and its files lie at the image's root instead of in `RLOFT/`.
+
+The setup doesn't guess from the folder name. It reads the launcher's catalog `Launcher/contents.json`, which the collection's own launcher uses to start the language a player picks. For each game the catalog has its app id (`"ID"`), its collection (`"ParentID"`) and one folder per language:
+
+```
+"Ravenloft: Strahd's Possession": { "ID": 1904570, "ParentID": 1904560, "DLC": true,
+  "Languages": { "English": "/games/RAV1 - Ravenloft - Strahd's Possession-ENG/",
+                 "Deutsch": "/games/RAV1 - Ravenloft - Strahd's Possession-GER/" } }
+```
+
+The setup takes the folder named `"English"`. Every collection carries the launcher's whole catalog, other collections' games included, so the first collection that also holds the game's folder counts. A folder the player chooses by hand gets its language from the nearest catalog above it, and a language other than English gives a warning.
+
+## What is unpacked
+
+`install` is the folder that holds `CODE.2`, `cd` the one that holds `RES9` (data-setup.md, section 2). The setup finds the image's folder that holds `RES9` (Strahd's English disc: `RLOFT/`; the other discs: the root). It unpacks everything there whose name the installed folder doesn't have (compared by name, ignoring case; a folder below it whole, or not at all when the installed folder has one of that name) into `<CD folders>/<key>/`. The image's data folder has to share at least one file name with the installed folder, else it is taken for another game's disc and refused. The engine looks in `install` before `cd`, so a file of the same name on the disc would never be read: *Stone Prophet*'s `RES9` differs on the disc, and the installed one counts.
+
+| Game (Steam, English) | Unpacked | Left out (installed) |
+|---|---|---|
+| *Strahd's Possession* | 21 files, 298 MB: `RES9` to `RES12`, `CINE00.ANM` to `CINE12.ANM`, and `INSTALL.EXE`, `LEV022.DAT`, `MAKSAV.BAT`, `SAVE.DAT` | 47 of the 68 files in `RLOFT/`, among them `RES0` to `RES8`, `CODE.1`, `CODE.2` |
+| *Menzoberranzan* | 70 files, 305 MB: `RES9`, `RES10`, `CINE/`, `CGEN/`, the installer's archives | `RES3`, `RES6` |
+| *Stone Prophet* | 87 files, 389 MB: `COLORS`, `INIT`, `LEVELS.DAT`, `NPCS.DAT`, `OBJECTS.DAT`, `LEVINFO`, `TABLES`, `SINTAB`, `RES10`, `CINE/`, ... | `RES0` to `RES9`, `README.TXT` |
+
+Measured on odin on 21.12.2026 with the SteamCMD copies of the Windows depots, reached through `FindOnSteam` over a made-up Steam folder whose `libraryfolders.vdf` names a library holding the copies' real `appmanifest` files: all three games then pass `GameCheck` as ready, and a second run keeps every file. Every unpacked file is the same, byte for byte, as `tools/iso_extract.py` extracted it, and the C# file lists of all four images (Strahd in English and German, Menzoberranzan, Stone Prophet) match `iso_extract.py --list`. The only difference is Stone Prophet's volume name, which is padded with zero bytes: Python prints them, C# cuts them off.
+
+Each file goes to `<name>.part` first, is flushed to the disk and moved to its place when it is whole, so a stopped setup leaves no half file. Before unpacking, the setup compares the bytes still needed with the free space of the drive that holds the CD folders.
+
+The setup keeps its own list in the game's CD folder, `setup-inventory.txt`: the image (path, size, volume name) and every file it unpacks, written before the first file. On the next run:
+
+- From the same image, a file whose size is right is kept, and only what is missing or broken is written.
+- From another image (another language, another copy), the files of the old list are removed and all files are written anew, since a file of the same size can hold other bytes.
+- A file in the folder that the list doesn't name (a save, `GAME.OPT`, files from a hand extraction) stops the setup before it writes anything, so it can never take over a folder of the player's. So does a link to another folder in it.
+- Without an image, the game's `cd` line goes from `data-path.txt`, so an old disc's parts aren't mixed with another install.
+
+Names in the image have to be file names on Windows, Linux and macOS alike: printable ASCII without `< > : " / \ | ? *`, no space or dot at the end, no device name such as `CON`. The same file twice (ignoring case) and a target outside the game's CD folder are refused.
+
+## `data-path.txt`
+
+`DataPaths.Save(file, entries, out error, startFrom)` sets `<key>.install` and `<key>.cd`. Lines with these keys get the new path in their place (every such line, since `Parse` reads the last one); an entry whose path is null takes its lines out. All other lines, comments included, stay as they were, and new keys are added at the end. The new text goes to `data-path.txt.part` first and then replaces the old file; a `data-path.txt` that is a link is written through, so the link stays. One save runs at a time. `DataPaths.Merge` is the same without a file. It refuses a key or path that `Parse` could not read back: an empty one, one that starts or ends with a space, a key with `=` or a leading `#`, a line break in either.
+
+`Install` passes the `data-path.txt` the engine reads now (`DataPaths.Load`) as `startFrom`: a new file starts from its text, so the other games' lines stay readable (in the editor, the file at the top of the repository). If afterwards the engine still reads another file first (`DREAMFORGE_DATA_PATH`), `SetupResult.Warning` says so.
+
+## The interface for the screen
+
+The screen calls only these. None of them throws; every outcome is a value with a sentence for the player. All of them look at the disks, so they belong off the main thread.
+
+```csharp
+// Where is the game? One call per profile; null for a game Steam doesn't sell. For several games, find the
+// libraries once: SteamLibraries.Libraries(SteamLibraries.Candidates()).
+GameSource SteamCollections.Find(GameProfile profile, IReadOnlyList<string> libraries = null)
+// The same with everything given (tests, probes): Steam folders or libraries in steamPlaces, null = this computer's.
+GameSource GameSetup.FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null)
+// A folder the player chose: a collection (needs gameAppId), a game's folder, or the installed folder itself.
+GameSource GameSetup.FromFolder(string key, string folder, uint? gameAppId = null)
+
+// GameSource: Key, InstallFolder, Image, ProtectedFolder, Language, Origin, Problem (null = can be set up), Warning, CanSetUp
+
+// Set it up. Runs for seconds to minutes. Progress comes on the setup's thread, a new SetupProgress each time; a
+// handler that throws ends the setup as Failed. Cancel stops between pieces of 1 MB.
+SetupResult GameSetup.Install(GameSource source, string cdFolders, string dataPathFile,
+                              Action<SetupProgress> progress = null, CancellationToken cancel = default)
+
+// SetupProgress: File, FileNumber, FileCount, Bytes, TotalBytes
+// SetupResult:   Outcome (Done, Failed, Cancelled), Message, Warning, CdFolder, FilesWritten, FilesKept, BytesWritten, Ok
+```
+
+Unity is to pass `persistentDataPath/cd` as `cdFolders` and `persistentDataPath/data-path.txt` as `dataPathFile`, then run `GameCheck` again. Not `persistentDataPath` itself: `persistentDataPath/<key>` is the player's own folder of the game (`UnityDataPaths.GameFolder`, with the saves, `GAME.OPT` and the automaps), and the engine reads the CD folder as game data. `Install` refuses a CD folder in or around the game's folders or the `ProtectedFolder` (the Steam collection, or the folder the player chose), and a `data-path.txt` inside them.
+
+## Limits
+
+- An image whose files span several extents is refused (none of the games' images has one).
+- A file unpacked before from the same image is judged by its size, not by its bytes.
+- The tests run on .NET, the engine on Unity's Mono. Not tried under Mono yet: `File.Replace` and `DriveInfo` on macOS and Linux, whether Mono marks symbolic links as `ReparsePoint`, and how Mono's `Path.GetFullPath` treats names on Windows (the strict names above keep the risk small). A run in the editor, and later in the first Windows build, settles it.
+- The Windows paths are not tried on Windows yet. Whether a player build keeps `Microsoft.Win32.Registry` is to be checked in the first Windows build; if it doesn't, a `link.xml` that preserves it would help.
+- GOG's images go by the same names as in data-setup.md, section 1, but the setup has only been tried with the Steam release.
