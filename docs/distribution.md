@@ -80,7 +80,7 @@ of the list, no switch to turn it off, downloading only on a click).
   `AppImageLocator`). On macOS (`apply_osx_impl.rs` in Velopack's source; tried, section *Tried*) `UpdateMac` swaps the whole app for the new
   one in one step (`renamex_np`, as the Sparkle updater does) and starts it with `open`; when the swap is refused for
   want of rights, it asks for an administrator's password through `osascript`. An app installed for all users into
-  `/Applications` belongs to `root`, so an update there may ask for the password (not tried); installed *for me only*
+  `/Applications` belongs to `root`, so its first update asks for the password; from then on it belongs to the user, and the next one asks for nothing. Installed *for me only*
   into `~/Applications` the app belongs to the user. Velopack keeps its
   packages in `~/Library/Caches/velopack/DreamForge/packages/` and its log in
   `~/Library/Logs/velopack_DreamForge.log`. While it downloads, it locks the file `.velopack_lock` there; on macOS the
@@ -129,14 +129,14 @@ macOS Sequoia):
 2. *System Settings > Privacy & Security*, scroll down: *"DreamForge-osx-Setup.pkg" was blocked …* with *Open Anyway*;
    click it and confirm with the password or Touch ID.
 3. The installer opens. Under *Destination* choose *Install for me only* (into `~/Applications`): then updates need no
-   password. *Install for all users* puts it into `/Applications`, owned by `root`, where an update may ask for an
-   administrator's password (section *Updates in the engine*).
+   password. *Install for all users* puts it into `/Applications`, owned by `root`, where the first
+   update asks for an administrator's password (section *Updates in the engine*).
 4. Start DreamForge from the Applications folder; the installer doesn't start it by itself.
 
-Steps 1 and 2 follow Apple's guide; with this installer, downloaded from GitHub, they are not tried yet (the owner's
-acceptance). Installing from the command line (`installer -pkg … -target CurrentUserHomeDirectory`, no password) put
-the app into `~/Applications`, owned by the user (21.12.2026). Whether the app carries the
-download's quarantine after installing, and so asks once more at its own first start, is not tried yet. The app needs macOS 12 or later
+Tried by the owner on 21 December 2026 with an installer marked as a browser marks a download (section *Tried*).
+Careful in step 1: the other button throws the installer away. Installing from the command line (`installer -pkg … -target CurrentUserHomeDirectory`, no password) put
+the app into `~/Applications`, owned by the user (21.12.2026). The installed app
+carries no quarantine and starts without another question. The app needs macOS 12 or later
 (`macOSTargetOSVersion`). Removing it: drag `DreamForge.app` to the Bin; saves, `settings.json` and `data-path.txt`
 stay in `~/Library/Application Support/wittchen/DreamForge/`, Velopack's files in `~/Library/Caches/velopack/DreamForge/`
 and its log in `~/Library/Logs/velopack_DreamForge.log`, and the installer's receipt (`pkgutil --pkgs`, removed with
@@ -204,13 +204,18 @@ On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and 
   two seconds and started 0.0.2, which found nothing newer; the app's signature was whole afterwards.
 - **Delta update** from there to 0.0.3, a build of its own: the delta (156 KB) was patched onto the full package 0.0.2 from the first update; the
   result held the same 221 files as the full package 0.0.3, and the app came back as 0.0.3, signed whole.
+- **A download's first start** (the installer with a browser's quarantine mark, by the owner): macOS did not open it and offered to
+  throw it away or *Done*; *Open Anyway* in *Privacy & Security* then opened it. It installed into `/Applications`, owned by
+  `root`, did not start the app, and the app carried no quarantine and started without another question.
+- **Update in `/Applications`:** the first one asked for an administrator's password; after it the app belonged to the user, and the next one,
+  a delta, asked for nothing. Nothing of the old app was left behind. The first try there failed on Velopack's lock (section *Updates in the engine*), which led to the engine's own.
 - **Window:** it opened at 1280 × 800 points on a Retina display, Unity remembered the size, and the game list (dragged by
   the owner) and *Strahd's Possession* (enlarged with the green button, which fills the screen without going to full
   screen) followed the new size.
 - **Network** (`tools/net_probe.sh --allow-github`): the installed app, looking at the fork's GitHub releases, opened one
   connection, to GitHub (exit 0), and found nothing newer, since they hold no macOS package; the same build not installed opened none.
 
-- **Not tried yet:** on macOS the first start with the download's quarantine, an install for all users and its update, an
+- **Not tried yet:** on macOS an update from a GitHub release (none holds a macOS package yet), an
   Intel Mac, other versions of macOS; a real Windows with a graphics card (Direct3D 12, the GPU choice of laptops with two chips, DPI
   scaling), Smart App Control switched on, and the German wording of the warnings.
 

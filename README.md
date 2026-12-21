@@ -10,7 +10,7 @@ Releases: [github.com/wittchen/dreamforge-engine-fork/releases/latest](https://g
 
 - **Windows 10 or 11:** `DreamForge-win-Setup.exe`, installs for your user with shortcuts on the desktop and in the start menu. Not signed, so Edge and Windows SmartScreen warn, and Smart App Control blocks it while switched on; what to do: [docs/distribution.md](docs/distribution.md).
 - **Linux:** `DreamForge.AppImage`, made executable.
-- **macOS 12 or later:** `DreamForge-osx-Setup.pkg` (not in v0.1.0 and v0.1.1), installs into Applications; choose *Install for me only*, then updates need no password. Not notarized by Apple, so macOS should open it only after *Open Anyway* in *System Settings > Privacy & Security* (not tried yet with a download): [docs/distribution.md](docs/distribution.md#macos-installing-and-the-first-start).
+- **macOS 12 or later:** `DreamForge-osx-Setup.pkg` (not in v0.1.0 and v0.1.1), installs into Applications; choose *Install for me only*, then no update needs a password. Not notarized by Apple, so macOS opens it only after *Open Anyway* in *System Settings > Privacy & Security*: [docs/distribution.md](docs/distribution.md#macos-installing-and-the-first-start).
 
 - **First start:** DreamForge finds the games in Steam and sets them up on a click ([docs/first-time-setup.md](docs/first-time-setup.md)). A copy outside Steam is set up by hand ([docs/data-setup.md](docs/data-setup.md)); so is one on macOS, where the Steam client presumably doesn't install these Windows games ([docs/first-time-setup.md](docs/first-time-setup.md)).
 - **Updates:** at every start it looks for a new version and updates itself on a click; saves and settings stay.
