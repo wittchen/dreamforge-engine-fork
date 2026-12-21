@@ -22,6 +22,15 @@ namespace DreamForge.Data
         /// <summary>Where the saves of game <paramref name="gameKey"/> are written (SAVE00 to SAVE10): straight in its <see cref="GameFolder"/>, as in the original's game folder.</summary>
         public static string SavesFolder(string gameKey) => GameFolder(gameKey);
 
+        /// <summary>
+        /// Where the first-time setup unpacks the CD images' parts, one folder per game (docs/first-time-setup.md): beside the
+        /// players' own folders of the games, not in them, since the engine reads this folder as game data.
+        /// </summary>
+        public static string SetupCdFolders => Path.Combine(Application.persistentDataPath, "cd");
+
+        /// <summary>The data-path.txt the first-time setup writes: the one a player build reads first.</summary>
+        public static string SetupDataPathFile => Path.Combine(Application.persistentDataPath, DataPaths.FileName);
+
 #if UNITY_EDITOR
         [UnityEditor.InitializeOnLoadMethod]
 #endif

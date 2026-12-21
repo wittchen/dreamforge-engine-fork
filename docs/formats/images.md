@@ -238,6 +238,14 @@ From revenloft-re (`src/game/ui/frontend.c`, `frontend_data.c`, `menu_data.c`). 
 - **Options screen** (`options_screen`, `Simulation/Screens/OptionsScreen.cs`, values in `StrahdSpells`): a whole screen of stone tiles `RES0` 68 (+ 0x35) chosen by the game's random numbers (1122 of them, the fill tiles row after row, then the edges), in the level's palette; ten lines 30 rows apart from row 15, labels at column 15 in font 1, controls from column 0x78 in `RES0` 79 (+ 0x40: 0 handle, 1 handle dragged, 2 off, 3 on); three framed slider tracks in colour 0x3D (lines 0, 5 and 8, 0x89, 0xAF and 0xBB columns wide) with MIN at column 0x7C and MAX right-aligned at 0xFC, 0x122 and 0x12D; a check box takes a click only left of column 0xA8; the right button leaves. The options are written to `GAME.OPT` (`g_game_opt_name`).
 - **The game menu's quit question:** "do you wish to quit?" (`g_quit_prompt`, `GameMenuLayout.QuitPrompt` from `StrahdSpells`) in the two-button question above.
 
+## The credits (S)
+
+From revenloft-re (`src/game/ui/credits.c`, `credits_data.c`), after the endings' film (`credits_run`). The engine draws them with `Games/Strahd/StrahdCredits.cs` on the original's two video pages (`ScreenPages`). Entries count from the HUD base (15).
+
+- **Pictures:** `RES0` 116 (+ 0x65) at (0, 0) and 117 (+ 0x66) at (0, 200), 320 × 200 each, stored as 200 rows of 320 × 1, with no see-through pixel; in the palette `COLORS` 13, faded in with the interface sound + 0x11.
+- **Lines:** 192, the game's strings 0x371 + n from `T`, in font 5, each centred on column 160, 16 rows apart. A heading (`g_credits_underline`: 168 entries in the original, the rest 0) is underlined 12 rows below its top in colour 0x1b, as wide as the text and one more.
+- **Window and pace:** only rows 82 to 317 reach the page shown, so the lines appear and go at those rows. The lines move up 2 rows a tick, from position 0xaf0 (an empty screen, line 0 coming in from below) to the wrap at 0xc00 (192 × 16 rows), about 84 s a round, until a click or a key.
+
 ## The character creation (S)
 
 From revenloft-re (`src/game/chargen/chargen.c`, `state.c`, `src/app/code1/main_data.c`; the scaled blit `src/engine/gfx/scaleblt.c`, the colour match `colormatch.c`). The engine draws it with `Simulation/Creation/CreationCards.cs` and `CharacterCreation.cs` on the two pages of `CreationScreen`; the values come from `Games/Strahd/StrahdCreation.cs` (`Layout`, a `CreationLayout`; the cards' places in `Tables`). Pictures are entries of `RES7`, portraits entries of `RES1` from `INIT` entry 2 (336, 23 per sex); places as (column, row). The whole creation is shown in `COLORS` 8, brightened by the options' palette intensity before its colour tables are built; the cards' texts and the stat panel are in font 0, the message bar in font 1. Not compared with the running original.

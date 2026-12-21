@@ -59,6 +59,94 @@ namespace DreamForge.Simulation
             return map;
         }
 
+        /// <summary>
+        /// The text of a data-path.txt with <paramref name="entries"/> set, for <see cref="Parse"/> to read: each line whose
+        /// key matches an entry's (ignoring case) gets the entry's path in its place, or goes when the entry's path is
+        /// null; every other line, comments included, stays as it was; entries not there yet are added at the end.
+        /// <paramref name="existing"/> may be null (no file yet). Throws <see cref="ArgumentException"/> for an entry Parse
+        /// couldn't read back: a key that is empty, starts or ends with a space, holds '=' or starts with '#', a path that
+        /// is empty or starts or ends with a space, or either with a line break.
+        /// </summary>
+        public static string Merge(string existing, IEnumerable<KeyValuePair<string, string>> entries)
+        {
+            var wanted = new List<KeyValuePair<string, string>>();
+            foreach (var e in entries)
+            {
+                string key = e.Key, path = e.Value;
+                if (string.IsNullOrWhiteSpace(key) || key.Trim() != key || key.IndexOf('=') >= 0 || key[0] == '#' || key.IndexOfAny(new[] { '\n', '\r' }) >= 0)
+                    throw new ArgumentException($"'{key}' can't be a {FileName} key");
+                if (path != null && (string.IsNullOrWhiteSpace(path) || path.Trim() != path || path.IndexOfAny(new[] { '\n', '\r' }) >= 0))
+                    throw new ArgumentException($"'{path}' can't be written as the path of '{key}'");
+                wanted.RemoveAll(w => string.Equals(w.Key, key, StringComparison.OrdinalIgnoreCase));
+                wanted.Add(new KeyValuePair<string, string>(key, path));
+            }
+            var lines = new List<string>(string.IsNullOrEmpty(existing) ? Array.Empty<string>() : existing.Replace("\r\n", "\n").Split('\n'));
+            if (lines.Count > 0 && lines[lines.Count - 1].Length == 0) lines.RemoveAt(lines.Count - 1);
+            var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0 || line[0] == '#') continue;
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                string key = line.Substring(0, eq).Trim();
+                int at = wanted.FindIndex(w => string.Equals(w.Key, key, StringComparison.OrdinalIgnoreCase));
+                if (at < 0) continue;
+                written.Add(key);
+                if (wanted[at].Value == null) lines.RemoveAt(i--);
+                else lines[i] = $"{wanted[at].Key} = {wanted[at].Value}";
+            }
+            foreach (var w in wanted)
+                if (w.Value != null && !written.Contains(w.Key)) lines.Add($"{w.Key} = {w.Value}");
+            return lines.Count == 0 ? "" : string.Join("\n", lines) + "\n";
+        }
+
+        static readonly object SaveLock = new object();
+
+        /// <summary>
+        /// Sets <paramref name="entries"/> in the data-path.txt at <paramref name="file"/> (<see cref="Merge"/>), creating
+        /// the file and its folder when they don't exist; a new file starts from the text of <paramref name="startFrom"/>
+        /// (the data-path.txt the engine reads now, so its lines aren't lost), if given and there. The new text goes to a
+        /// file beside it first, which then replaces the old one, so a failed write leaves the old file whole; a file that
+        /// is a link is written through, so the link stays. One save at a time. False with <paramref name="error"/> when it can't.
+        /// </summary>
+        public static bool Save(string file, IEnumerable<KeyValuePair<string, string>> entries, out string error, string startFrom = null)
+        {
+            error = null;
+            string part = file + ".part";
+            lock (SaveLock)
+            {
+                try
+                {
+                    string existing = File.Exists(file) ? File.ReadAllText(file)
+                                    : startFrom != null && File.Exists(startFrom) ? File.ReadAllText(startFrom) : null;
+                    string text = Merge(existing, entries);
+                    string folder = Path.GetDirectoryName(Path.GetFullPath(file));
+                    if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+                    using (var to = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        byte[] bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
+                        to.Write(bytes, 0, bytes.Length);
+                        to.Flush(true);
+                    }
+                    if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                    {
+                        File.Copy(part, file, true);   // through the link, which stays
+                        File.Delete(part);
+                    }
+                    else if (File.Exists(file)) File.Replace(part, file, null);
+                    else File.Move(part, file);
+                    return true;
+                }
+                catch (Exception e)
+                {
+                    error = $"{file} can't be written: {e.GetType().Name}: {e.Message}";
+                    try { if (File.Exists(part)) File.Delete(part); } catch (Exception) { }
+                    return false;
+                }
+            }
+        }
+
         /// <summary>Loads the first data-path.txt that exists. Returns null if none does.</summary>
         public static Dictionary<string, string> Load(out string usedFile)
         {

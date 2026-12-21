@@ -1120,6 +1120,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.AnmPlayback.Next` | Addition | a broken file is a format error: the original reads a command longer than its buffer past it and a command shorter than what it draws from the bytes the commands before left there (it never happens in the 13 films) |
 | `DreamForge.Formats.Character.Encode` | Inferred | the fields the port does not type (the age, unk_11b, unk_1f6, the name's bytes behind its zero) are written from the record as read; a record made new without one has zeros there |
 | `DreamForge.Formats.DialogueScript.Read` | Addition | a count running past the entry is an error; the original reads it into its 4096-byte buffer without a check |
+| `DreamForge.Formats.IsoImage` | Addition | reads the game's CD image; the original reads its disc through DOS |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Addition | a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message (review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles |
@@ -1198,6 +1199,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.FileOptionsStore` | Addition | GAME.OPT is kept in the user's folder (the host names it), written through a file beside it that takes its place; the original wrote GAME.OPT in the game's folder in place (res_options_write) |
 | `DreamForge.Simulation.FilmPlayer.End` | Addition | the film's palette is let go instead of set black: the cleared screen shows black in any palette, and the screens after the film show in their own palettes, which the original loads next (COLORS, the title's) |
 | `DreamForge.Simulation.FilmPlayer.Play` | Addition | the reader decodes a frame's commands at once, so command 1's black palette shows with the frame, not at the command: it differs only where a music command waits in the same frame after it (not counted in the films; each has one command 1) |
+| `DreamForge.Simulation.FirstTimeSetup` | Addition | the first-time setup; the original is installed from its disc by its own installer |
 | `DreamForge.Simulation.FloorItems.Drop` | Addition | the presentation hears of the item dropped (GameEventKind.ItemDropped) and redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.FloorItems.Take` | Addition | the presentation hears of the item taken (GameEventKind.ItemTaken) and redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.FolderSaveStore` | Addition | the saves lie in the player's folder with the game's folder read as a fall-back (stage saves, Thomas, 19.12.2026); the original keeps them in the game's folder |
@@ -1215,6 +1217,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.GameMenu.Run` | Addition | without the game's menu layout (SpellTables.Menu) there is no menu: only the request is cleared |
 | `DreamForge.Simulation.GameMenu.SaveEntry` | Addition | the level is not written to the work folder first (level_save_work) and its saving not inhibited: the levels live in GameState.Levels and are written with the save |
 | `DreamForge.Simulation.GameMenu.SlotScreenEntry` | Addition | the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry only waits for the buttons to be let go |
+| `DreamForge.Simulation.GameSetup` | Addition | the first-time setup; the original is installed from its disc by its own installer |
 | `DreamForge.Simulation.GameState.BuildAutomapCells` | Placeholder | automap_build_cells comes with the automap stage, which sets it here; until then a level written keeps the automap cells it was read with |
 | `DreamForge.Simulation.GameState.FigurePace` | Addition | the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100 |
 | `DreamForge.Simulation.GameState.FigurePaceRest` | Addition | what is left of a figure turn at the figures' pace (FigurePace) |
@@ -1285,13 +1288,13 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Mouse.ToggleCapture` | Placeholder | the driver's pointer is not put back (pf_mouse_set_pos): the host's pointer stays where it is and its next event moves the game's pointer there; while the mouse is captured the presentation locks and hides its pointer (SimulationHost.Captured) |
 | `DreamForge.Simulation.Mouse.WaitStarts` | Addition | the press of a button or a key kept between two polls (PollButtons, Keyboard.Peek); the original polls without pause |
 | `DreamForge.Simulation.MouseLookPointer` | Addition | mouse look; the original's pointer is always free |
-| `DreamForge.Simulation.MusicPlayer.LoadSong` | Inferred | every song slot a caller names is in its group and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, .arbeit/ergebnis-ton-musikwerk.md); loading the group and its timbres is the presentation's |
+| `DreamForge.Simulation.MusicPlayer.LoadSong` | Inferred | every song slot a caller names is in its group and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, docs/formats/sound.md, XMIDI); loading the group and its timbres is the presentation's |
 | `DreamForge.Simulation.MusicPlayer.Play` | Addition | the group's XMIDI data is read by the presentation, which takes the group with the command; the original's alternate groups of devices 3 and 4 (g_snd_music_alt_offset) do not apply to the FM card |
 | `DreamForge.Simulation.MusicPlayer.ProgramStart` | Addition | the creation runs in the game's program; entering it and leaving it begin the music module afresh, as the original's programs did |
 | `DreamForge.Simulation.MusicPlayer.SequenceVolume` | Addition | the driver's volume is measured on the simulation's clock, as a straight ramp over the fade's time, so the waits for a fade do not depend on the presentation; the original's driver moved the volume one step at a time in its timer interrupt (pfa_seq.c), reaching the end after the same time |
 | `DreamForge.Simulation.MusicPlayer.SongEnded` | Addition | the simulation plays no sequence: it counts the song's length ahead from its events (XmidiFile.Intervals) and measures it on the BIOS ticks, which run on through a load as the original's driver ran on its timer; a change of tempo while a song that ends plays is not followed (in S only the levels' looping songs get the ambience's tempo, a conversation sets 100 before its song) |
 | `DreamForge.Simulation.MusicPlayer.Start` | Addition | the music always counts as running (g_snd_music_ready) and its device as an FM card: the volume goes unscaled (snd_music_volume_scaled scales only for device 3, Thomas, 20.12.2026: FM as with AdLib) |
-| `DreamForge.Simulation.MusicPlayer.Stop` | Addition | the silent song's wait is not waited: song 0 is empty in every group and ends after one driver service (1/120 s), less than a clock tick (.arbeit/ergebnis-ton-musikwerk.md); the stop is a command to the presentation, which halts the song and keeps its place |
+| `DreamForge.Simulation.MusicPlayer.Stop` | Addition | the silent song's wait is not waited: song 0 is empty in every group and ends after one driver service (1/120 s), less than a clock tick; the stop is a command to the presentation, which halts the song and keeps its place |
 | `DreamForge.Simulation.MusicState.FadeTime` | Addition | the fade's time is a start option for the acceptance (Thomas, 20.12.2026: the waits for the fades as the original's, their time settable) |
 | `DreamForge.Simulation.NewParty.Init` | Addition | a game without a mage item (ItemTables.MageItem -1) leaves pack slot 0, as the companions' join does |
 | `DreamForge.Simulation.OpenContainer.Restore` | Addition | DF-E4: the save keeps the low byte of the container item; loading takes the full number from the off hand |
@@ -1414,6 +1417,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpriteFrames.ViewAngle` | Inferred | the true direction to the viewer; the original takes (127 - screen column) / 8 degrees off the view axis (about 16 instead of 36 at the edge). Clockwise counting inferred from data (empty views face walls) |
 | `DreamForge.Simulation.SpriteShade` | Placeholder | the steps alternate by the row's parity on the window; the original's column scalers (compiled into SINTAB) are taken to start with the low byte at the picture's first drawn row, as the engine does for walls |
 | `DreamForge.Simulation.SpriteShade.Swapped` | Placeholder | with Sprite Dithering off every picture column counts as drawn; the original skips the columns its scaler leaves out at small sizes and those hidden by walls, which don't swap the pair |
+| `DreamForge.Simulation.SteamLauncherCatalog` | Addition | reads the Steam release's own list of its games and their languages; the original knows no Steam |
+| `DreamForge.Simulation.SteamLibraries` | Addition | finds the Steam release of a game; the original knows no Steam |
 | `DreamForge.Simulation.TextEntry.Begin` | Addition | the original's keyboard reads every key at all times; the presentation needs to know when keys are text |
 | `DreamForge.Simulation.TextEntry.End` | Addition | the original's keyboard reads every key at all times; the presentation needs to know when keys are text |
 | `DreamForge.Simulation.TextEntry.IsAlnum` | Inferred | codes from 0x80 up (the function and cursor keys' 0x100 and more) are none; how the original's library treats them is not read |
@@ -1435,6 +1440,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.TitleScreen.PlayIntro` | Addition | each fade out stands SpellBookScreen.FadeTicks, as the spell book screens' fades; the original's fade took the machine's time |
 | `DreamForge.Simulation.TitleScreen.ShowPalette` | Addition | the presentation's cover lifts only with a fade in, so a palette set at once on a dark screen counts as one |
 | `DreamForge.Simulation.TriggerScripts.Run` | Placeholder | the text page goes to the presentation as an event and is drawn with the screens (gfx_draw_text_wrapped in ui_draw_stone_frame); the wait for its click is the original's |
+| `DreamForge.Simulation.ValveKeyValues` | Addition | reads Steam's library files to find a game; the original knows no Steam |
 | `DreamForge.Simulation.ViewBackdrop.Draw` | Placeholder | every row of floor and ceiling is drawn; the original stops at the frame's depth limit (g_plane_row_count), and the 3D walls cover those rows here |
 | `DreamForge.Simulation.ViewBackdrop.DrawBeyond` | Addition | the rows beyond the window that mouse look shows; the original never draws them |
 | `DreamForge.Simulation.ViewBackdrop.TableRow` | Addition | the rows beyond the window that mouse look shows; the original's tables end at the window's edge |
@@ -1462,6 +1468,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.GameProfile.TicksFromArguments` | Addition | the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed |
 | `DreamForge.Games.GameWorld.Start` | Addition | the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save |
+| `DreamForge.Games.SteamCollections.AppIds` | Addition | the Steam collections that hold the games; the original knows no Steam |
 | `DreamForge.Games.StrahdAppIcon` | Addition | the app icon of a player build; the original is a DOS program without one |
 | `DreamForge.Games.StrahdCreation.Layout` | Addition | the owner's decision, 20.12.2026 (after -card-pace 1 in the player build): each picture of the cards' animations stands 1 tick, half a frame of the main loop; the original showed them as fast as it drew them |
 | `DreamForge.Games.StrahdCredits.DrawLines` | Addition | the underline (gfx_vline, a line along the row) is drawn as a rectangle one row high: the same pixels in one call |

@@ -42,6 +42,7 @@ Tools for analysing the original games, checking the engine against them and pre
 | Redraw with an image model | [ComfyUI](https://github.com/Comfy-Org/ComfyUI) on ROCm | SDXL + Tile ControlNet, SeedVR2; batches over HTTP. See [hd-textures.md](hd-textures.md#redrawing-with-an-image-model-comfyui) |
 | | xBRZ (in DOSBox-X) | Non-AI baseline |
 | Compare pictures | [odiff](https://github.com/dmtrKovalenko/odiff), [pixelmatch](https://github.com/mapbox/pixelmatch) | Original frame against engine frame |
+| Check that a test holds its code | `tools/gegenprobe.py` | Counter-check: breaks one piece of code, runs the tests and puts the file back from its own copy, never through git, so uncommitted work survives; a probe that doesn't compile is no evidence. See [../tools/README.md](../tools/README.md#development-helpers) |
 | Unity | [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@latest), [Unity-MCP](https://github.com/CoplayDev/unity-mcp) | Tests; let an agent drive the editor |
 
 ## Checking against the original in DOSBox Staging
