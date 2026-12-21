@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The sections of SectionsDepths.cs, each alone from a prepared state (what it needs from earlier ones is set), and all
-// one after another in one world.
+// The sections of SectionsDepths.cs, each alone from a prepared state (what it needs from earlier ones is set). One after
+// another in one world: StrahdPlaythroughTests.
 using NUnit.Framework;
 
 namespace DreamForge.Tests.Playthrough

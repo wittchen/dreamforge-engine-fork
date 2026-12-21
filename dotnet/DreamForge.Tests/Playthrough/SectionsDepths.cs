@@ -337,6 +337,9 @@ namespace DreamForge.Tests.Playthrough
             p.UseItem(0x49);
             p.AssertNotFlags("the rod used elsewhere", 0x30);
             p.Visit(0);
+            from = p.Events.Count;
+            p.Step(31, 15);
+            Assert.That(p.LinesSince(from), Does.Contain(Remarks + 41), "rod: story event 20 is remarked on after flag 4c, before flag 30");
             p.StandInSightOf((31, 15));
             p.UseItem(0x49);
             p.AssertFlags("the rod used before the fixture", 0x30);
