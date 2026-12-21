@@ -234,16 +234,8 @@ namespace DreamForge.Simulation
             string install = Path.GetFullPath(source.InstallFolder);
             string cdFolder = Path.GetFullPath(Path.Combine(cdFolders, source.Key));
             string dataPath = Path.GetFullPath(dataPathFile);
-            var guarded = new List<string> { install };
-            if (source.Image != null) guarded.Add(Path.GetDirectoryName(Path.GetFullPath(source.Image)));
-            if (source.ProtectedFolder != null) guarded.Add(Path.GetFullPath(source.ProtectedFolder));
-            foreach (string game in guarded)
-            {
-                if (IsInside(cdFolder, game) || IsInside(game, cdFolder))
-                    return Result(SetupOutcome.Failed, $"{cdFolder} and the game's folder {game} overlap; the setup never writes to the game's folders");
-                if (IsInside(dataPath, game))
-                    return Result(SetupOutcome.Failed, $"{dataPath} is in the game's folder {game}; the setup never writes to the game's folders");
-            }
+            string overlap = Overlap(source, cdFolder, dataPath);
+            if (overlap != null) return Result(SetupOutcome.Failed, overlap);
 
             var report = new Reporter(progress);
             var result = Result(SetupOutcome.Done, null);
@@ -271,6 +263,26 @@ namespace DreamForge.Simulation
                 ? $"Set up from {source.Origin}; no CD image, so only the installed folder is used."
                 : $"Set up from {source.Origin}: {result.FilesWritten} files unpacked ({result.BytesWritten / (1024 * 1024)} MB), {result.FilesKept} already there.";
             return result;
+        }
+
+        /// <summary>
+        /// Why <see cref="Install"/> refuses to write <paramref name="source"/>'s game to <paramref name="cdFolder"/> (the
+        /// game's own CD folder) and <paramref name="dataPath"/>: one of them lies in or around the game's folders. Null when
+        /// neither does. Full paths.
+        /// </summary>
+        public static string Overlap(GameSource source, string cdFolder, string dataPath)
+        {
+            var guarded = new List<string> { Path.GetFullPath(source.InstallFolder) };
+            if (source.Image != null) guarded.Add(Path.GetDirectoryName(Path.GetFullPath(source.Image)));
+            if (source.ProtectedFolder != null) guarded.Add(Path.GetFullPath(source.ProtectedFolder));
+            foreach (string game in guarded)
+            {
+                if (IsInside(cdFolder, game) || IsInside(game, cdFolder))
+                    return $"{cdFolder} and the game's folder {game} overlap; the setup never writes to the game's folders";
+                if (IsInside(dataPath, game))
+                    return $"{dataPath} is in the game's folder {game}; the setup never writes to the game's folders";
+            }
+            return null;
         }
 
         // Unpacks into cdFolder; null when it went through (counts in result), else the failed or cancelled result.
@@ -470,7 +482,10 @@ namespace DreamForge.Simulation
             }
             places.AddRange(Sorted(Directory.GetDirectories(folder)));
             foreach (string p in places)
-                if (Holds(p)) return p;
+            {
+                try { if (Holds(p)) return p; }
+                catch (UnauthorizedAccessException) { }   // a folder beside the game's that may not be read (Windows: C:\Config.Msi)
+            }
             return null;
         }
 

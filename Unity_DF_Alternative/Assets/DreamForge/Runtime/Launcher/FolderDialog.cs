@@ -36,7 +36,7 @@ namespace DreamForge.Launcher
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return Windows.Choose(title, out error);
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
                     // AppleScript's own quotes: the title is the engine's text, without a double quote or a backslash.
-                    return Run("/usr/bin/osascript", $"-e \"POSIX path of (choose folder with prompt \\\"{Plain(title)}\\\")\"", out error);
+                    return Run(OsaScript, $"-e \"POSIX path of (choose folder with prompt \\\"{Plain(title)}\\\")\"", out error);
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
                 {
                     // GNOME's zenity, else KDE's kdialog; whichever the desktop has.
@@ -56,7 +56,7 @@ namespace DreamForge.Launcher
             }
         }
 
-        /// <summary>Closes a dialog of another program that is still open (the program quits); Windows' own dialog ends with the program anyway.</summary>
+        /// <summary>Closes a dialog of another program that is still open (the program quits); Windows' own dialog runs in this program and ends with it.</summary>
         public static void Close()
         {
             lock (running)
@@ -66,17 +66,20 @@ namespace DreamForge.Launcher
             }
         }
 
-        const string Missing = "no such program";
+        const string Missing = "no such program", OsaScript = "/usr/bin/osascript";
 
         static string Plain(string text) => text.Replace("\\", "").Replace("\"", "");
 
-        // Runs a dialog program and reads the folder from its first line. Exit code 1 is a cancel for all three programs.
+        // Runs a dialog program and reads the folder from its first line. Exit code 1 is a cancel for zenity and kdialog;
+        // osascript ends with 1 for every error, and names a cancel by its number, -128.
         static string Run(string program, string arguments, out string error)
         {
             error = null;
             var start = new ProcessStartInfo(program, arguments)
             {
                 UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+                // Not the locale's: an app started from the Finder has none, and a folder's name may hold any letter.
+                StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false),
             };
             Process p;
             try { p = Process.Start(start); }
@@ -88,7 +91,7 @@ namespace DreamForge.Launcher
                 string output = p.StandardOutput.ReadToEnd();
                 p.WaitForExit();
                 lock (running) open = null;
-                if (p.ExitCode == 1) return null;
+                if (p.ExitCode == 1 && (program != OsaScript || stderr.Result.Contains("(-128)"))) return null;
                 if (p.ExitCode != 0)
                 {
                     error = $"the folder dialog ended with {p.ExitCode}: {stderr.Result.Trim()}";
@@ -116,7 +119,12 @@ namespace DreamForge.Launcher
                 string chosen = null, problem = null;
                 var thread = new Thread(() =>
                 {
-                    CoInitializeEx(IntPtr.Zero, CoInitApartmentThreaded);
+                    int com = CoInitializeEx(IntPtr.Zero, CoInitApartmentThreaded);
+                    if (com < 0)
+                    {
+                        problem = $"the folder dialog can't be shown (COM: 0x{com:X8})";
+                        return;
+                    }
                     try
                     {
                         try { chosen = SelectFolder(title); }
@@ -145,7 +153,7 @@ namespace DreamForge.Launcher
 
             static string SelectFolder(string title)
             {
-                var dialog = (IFileDialog)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7"), true));
+                var dialog = (IFileDialog)new FileOpenDialog();
                 try
                 {
                     dialog.GetOptions(out uint options);
@@ -195,6 +203,10 @@ namespace DreamForge.Launcher
             [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool SHGetPathFromIDListEx(IntPtr list, StringBuilder path, int size, int options);
             [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr reserved, uint mode);
             [DllImport("ole32.dll")] static extern void CoUninitialize();
+
+            // Made with new, not Type.GetTypeFromCLSID: Unity's Mono throws "Unmanaged activation is not supported" there.
+            [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")]
+            class FileOpenDialog { }
 
             // The parts of IFileDialog and IShellItem used here; the methods before them hold the table's places.
             [ComImport, Guid("42f85136-db7e-439c-85f1-e4075d135fc8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

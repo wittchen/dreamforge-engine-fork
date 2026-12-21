@@ -34,6 +34,8 @@ namespace DreamForge.Simulation
         public readonly List<SetupGame> Ready = new List<SetupGame>();
         /// <summary>The games in the folder whose copy can't be set up (files missing, an unreadable CD image), with why.</summary>
         public readonly List<(SetupGame Game, string Problem)> Broken = new List<(SetupGame, string)>();
+        /// <summary>The games not in the folder, each with why it wasn't found, for the log.</summary>
+        public readonly List<(SetupGame Game, string Detail)> Missing = new List<(SetupGame, string)>();
 
         /// <summary>
         /// The sentences for the screen about the games that aren't set up from the folder, or null when there is nothing
@@ -131,19 +133,29 @@ namespace DreamForge.Simulation
         /// <see cref="SetupGame.ProgramFile"/> and GameCheck.RequiredFiles). A game that can't start goes to
         /// <see cref="FolderScan.Found"/> when its source can be set up, to <see cref="FolderScan.Broken"/> when the game is
         /// there (its installed folder was found) but the copy can't be set up; a game that starts already and is there goes
-        /// to <see cref="FolderScan.Ready"/>, so a working setup is never replaced. Looks at the disks: off the main thread.
-        /// Never throws: a failing <paramref name="fromFolder"/> counts as not there.
+        /// to <see cref="FolderScan.Ready"/>, so a working setup is never replaced. A CD image found for two games of the
+        /// folder (their installed folders lie beside one image) can't be told whose it is: neither game is set up with it,
+        /// since the games' discs hold files of the same names. Looks at the disks: off the main thread. Never throws: a
+        /// failing <paramref name="fromFolder"/> counts as not there.
         /// </summary>
         public static FolderScan InFolder(IEnumerable<(SetupGame Game, bool CanStart)> games, string folder, Func<SetupGame, string, GameSource> fromFolder)
         {
             var scan = new FolderScan { Name = FolderName(folder) };
+            var there = new List<(SetupGame Game, bool CanStart, GameSource Source)>();
             foreach (var (game, canStart) in games)
             {
                 GameSource source;
                 try { source = fromFolder(game, folder); }
-                catch (Exception) { continue; }
-                if (source == null || source.InstallFolder == null) continue;   // not in this folder
+                catch (Exception e) { scan.Missing.Add((game, $"{e.GetType().Name}: {e.Message}")); continue; }
+                if (source?.InstallFolder == null) scan.Missing.Add((game, source?.Problem ?? "not there"));
+                else there.Add((game, canStart, source));
+            }
+            foreach (var (game, canStart, source) in there)
+            {
+                var other = source.Image == null ? null
+                    : there.Where(t => t.Game != game && string.Equals(t.Source.Image, source.Image, StringComparison.OrdinalIgnoreCase)).Select(t => t.Game).FirstOrDefault();
                 if (canStart) scan.Ready.Add(game);
+                else if (other != null) scan.Broken.Add((game, $"the CD image {Path.GetFileName(source.Image)} lies beside {other.Title} too; put it into the folder of the game it belongs to"));
                 else if (source.CanSetUp) scan.Found.Add((game, source));
                 else scan.Broken.Add((game, source.Problem));
             }

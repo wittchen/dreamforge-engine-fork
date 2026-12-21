@@ -230,7 +230,7 @@ namespace DreamForge.Launcher
         {
             var view = setup;
             var scan = view.Scan;
-            if (scan == null || scan.Found.Count == 0 || setupDataPathFile == null) return;
+            if (scan == null || scan.Found.Count == 0 || setupDataPathFile == null || view.Stage == SetupStage.Running) return;
             string cdFolders = setupCdFolders, dataPathFile = setupDataPathFile;
             var folder = view.Folder;
             setupCancel = new CancellationTokenSource();
@@ -274,7 +274,9 @@ namespace DreamForge.Launcher
         /// </summary>
         bool CanChoose(SetupStage stage) =>
             setupDataPathFile != null && dataPathError == null && FolderDialog.Available && games.Any(g => !g.Check.CanStart)
-            && (stage == SetupStage.None || stage == SetupStage.NothingFound || stage == SetupStage.Done || stage == SetupStage.FolderProblem);
+            && (stage == SetupStage.None || stage == SetupStage.NothingFound || stage == SetupStage.Done || stage == SetupStage.FolderProblem
+                // A setup from a chosen folder that failed or was stopped: another folder is the way on.
+                || (setup.Folder != null && (stage == SetupStage.Failed || stage == SetupStage.Cancelled)));
 
         /// <summary>Opens the system's folder dialog off the main thread; a folder chosen goes to <see cref="UseFolder"/>, a cancel brings the line back as it was.</summary>
         void ChooseFolder()
@@ -303,8 +305,22 @@ namespace DreamForge.Launcher
         {
             try
             {
-                var found = FirstTimeSetup.InFolder(forSetup, folder,
-                    (g, f) => GameSetup.FromFolder(g.Key, f, g.SteamAppId, g.ProgramFile, GameCheck.RequiredFiles));
+                var found = FirstTimeSetup.InFolder(forSetup, folder, (g, f) =>
+                {
+                    var source = GameSetup.FromFolder(g.Key, f, g.SteamAppId, g.ProgramFile, GameCheck.RequiredFiles);
+                    // What Install would refuse is said before anything starts (a folder around the engine's own, such as the home folder).
+                    string overlap = source.CanSetUp ? GameSetup.Overlap(source, Path.Combine(setupCdFolders, g.Key), setupDataPathFile) : null;
+                    if (overlap != null)
+                    {
+                        Debug.Log($"[Setup] {g.Key}: {overlap}");
+                        source.Problem = "DreamForge's own folder lies in there too; choose the game's own folder";
+                    }
+                    return source;
+                });
+                foreach (var (g, _) in found.Found)
+                    if (FirstTimeSetup.Named(dataPathMap, g.Key))
+                        Debug.Log($"[Setup] {g.Key}: its lines in {DataPaths.FileName} are replaced; they were {string.Join(", ", dataPathMap.Where(e => e.Key == g.Key + ".install" || e.Key == g.Key + ".cd").Select(e => $"{e.Key} = {e.Value}"))}");
+                foreach (var (g, detail) in found.Missing) Debug.Log($"[Setup] {g.Key}: not in {folder}: {detail}");
                 foreach (var (g, source) in found.Found) Debug.Log($"[Setup] {g.Key}: found in {folder}: {source.InstallFolder}" + (source.Warning != null ? $"; {source.Warning}" : ""));
                 foreach (var (g, problem) in found.Broken) Debug.Log($"[Setup] {g.Key}: in {folder}, but {problem}");
                 foreach (var g in found.Ready) Debug.Log($"[Setup] {g.Key}: in {folder}, set up already");
@@ -318,8 +334,10 @@ namespace DreamForge.Launcher
                     setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = scan, Message = found.Message };
                     return;
                 }
-                setup = new SetupView { Stage = SetupStage.Found, Scan = scan, Folder = found };
-                mainThread.Enqueue(StartSetup);   // the choice was the click: no Set up in between
+                // The choice was the click: no Set up in between. Only this view is started, once.
+                var chosen = new SetupView { Stage = SetupStage.Found, Scan = scan, Folder = found };
+                setup = chosen;
+                mainThread.Enqueue(() => { if (setup == chosen) StartSetup(); });
             }
             catch (Exception e)
             {
@@ -374,10 +392,12 @@ namespace DreamForge.Launcher
         string NotReadyText(Game game)
         {
             string key = game.Profile.Key;
-            if (FirstTimeSetup.Named(dataPathMap, key)) return "Not set up: " + game.Check.Message;
             var view = setup;
             var scan = view.Scan;
             var found = scan?.Found.FirstOrDefault(f => f.Game.Key == key) ?? default;
+            // A game data-path.txt names shows its check's message, except while the folder chosen for it is being set up.
+            if (FirstTimeSetup.Named(dataPathMap, key) && (found.Game == null || view.Folder == null || view.Stage == SetupStage.Done))
+                return "Not set up: " + game.Check.Message;
             if (found.Game != null)
                 return (view.Folder == null ? "Found on Steam, " : $"Found in \u201c{view.Folder.Name}\u201d, ")
                        + (view.Folder != null && view.Stage == SetupStage.Running ? "setting up \u2026" : "not set up yet")
@@ -464,7 +484,7 @@ namespace DreamForge.Launcher
                     {
                         var stuck = games.Where(g => !g.Check.CanStart).ToList();
                         GUI.Label(text, $"{Titles(stuck)} can't start yet; {(stuck.Count == 1 ? "its tile says" : "their tiles say")} why. " +
-                                        "To set it up, choose the folder of a copy you have.", Colour(small, Dim));
+                                        $"To set {(stuck.Count == 1 ? "it" : "them")} up, choose the folder of a copy you have.", Colour(small, Dim));
                     }
                     break;
                 case SetupStage.Failed:
@@ -479,7 +499,11 @@ namespace DreamForge.Launcher
                         var set = games.Where(g => g.Check.CanStart && view.Folder.Found.Any(f => f.Game.Key == g.Profile.Key)).ToList();
                         if (set.Count > 0) notes.Add($"{Titles(set)} {(set.Count == 1 ? "is" : "are")} set up from \u201c{view.Folder.Name}\u201d.");
                     }
-                    bool warn = view.Message != null || view.Folder?.Message != null;
+                    var stopped = view.Folder == null ? new List<Game>()
+                        : games.Where(g => !g.Check.CanStart && view.Folder.Found.Any(f => f.Game.Key == g.Profile.Key)).ToList();
+                    if (stopped.Count > 0)
+                        notes.Add($"{Titles(stopped)} can't start from \u201c{view.Folder.Name}\u201d; {(stopped.Count == 1 ? "its tile says" : "their tiles say")} why.");
+                    bool warn = view.Message != null || view.Folder?.Message != null || stopped.Count > 0;
                     if (view.Folder?.Message != null) notes.Add(view.Folder.Message);
                     if (view.Message != null) notes.Add("Set up, but " + view.Message + ".");
                     if (scan != null)
@@ -581,9 +605,9 @@ namespace DreamForge.Launcher
 
             var info = new Rect(r.x, r.y + PictureHeight, r.width, InfoHeight);
             Fill(info, Panel);
-            // Not while a setup runs or an update downloads: a game started then would stop the setup, or keep the update from being applied.
+            // Not while a setup runs, a folder is being chosen or an update downloads: a game started then would stop the setup, or keep the update from being applied.
             var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
-            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running
+            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing
                             && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
             GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, Colour(title, canStart ? TextColour : Dim));
             string state = game.Check.Readiness == GameReadiness.Ready ? "Ready"

@@ -108,6 +108,28 @@ namespace DreamForge.Tests.Setup
         }
 
         /// <summary>
+        /// Two games' installed folders beside one CD image: the discs hold files of the same names, so nothing tells whose
+        /// it is, and no game is set up with it; without the second game it is the first one's.
+        /// </summary>
+        [Test]
+        public void ACdImageBesideTwoGamesIsNobodys()
+        {
+            var a = Game("a", "A.EXE");
+            var b = Game("b", "B.EXE");
+            foreach (var (name, program) in new[] { ("ALPHA", "A.EXE"), ("BETA", "B.EXE") })
+                foreach (string f in new[] { "CODE.2", program }.Concat(Required))
+                    File.WriteAllText(Path.Combine(root, "DOS", name, f).EnsureFolder(), "installed " + f);
+            File.WriteAllBytes(Path.Combine(root, "DOS", "game.iso"), Make(IsoDir("", IsoFile("LEVELS.DAT", "disc"), IsoFile("RES9", "nine"))).Bytes);
+
+            var scan = FirstTimeSetup.InFolder(new[] { (a, false), (b, false) }, Path.Combine(root, "DOS"), From);
+            Assert.That(scan.Found, Is.Empty);
+            Assert.That(scan.Broken.Select(p => p.Problem), Has.All.Contains("game.iso lies beside").And.Exactly(2).Items);
+
+            Directory.Delete(Path.Combine(root, "DOS", "BETA"), true);
+            Assert.That(FirstTimeSetup.InFolder(new[] { (a, false), (b, false) }, Path.Combine(root, "DOS"), From).Found.Select(f => f.Game.Key), Is.EqualTo(new[] { "a" }));
+        }
+
+        /// <summary>
         /// Smoke test of the game list's way from a chosen folder: the game found there is set up as from Steam, and
         /// data-path.txt keeps the player's comment and other games' lines while the game's own line gets the new folder.
         /// </summary>
