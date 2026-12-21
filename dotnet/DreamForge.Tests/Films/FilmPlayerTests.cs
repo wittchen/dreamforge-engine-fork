@@ -49,7 +49,7 @@ namespace DreamForge.Tests.Films
             return g;
         }
 
-        /// <summary>What a film did, tick by tick: the events, each picture shown (its top left colour), each palette set (entry 1's red).</summary>
+        /// <summary>What a film did, tick by tick: the events, each picture shown (its top left colour), each palette set (entry 1's red, -1 for none).</summary>
         sealed class Run
         {
             public readonly List<(int tick, GameEvent e)> Events = new List<(int, GameEvent)>();
@@ -74,7 +74,7 @@ namespace DreamForge.Tests.Films
                 if (g.FilmPaletteVersion != palette)
                 {
                     palette = g.FilmPaletteVersion;
-                    run.Palettes.Add((t, g.FilmPalette[3]));
+                    run.Palettes.Add((t, g.FilmPalette?[3] ?? -1));
                 }
                 if (g.Screen.Version != version)
                 {
@@ -136,8 +136,9 @@ namespace DreamForge.Tests.Films
 
         /// <summary>
         /// t_cine play_frames.2: a frame with a picture command 3 or 8 stands 6 ticks (the prologue 2), any other the
-        /// header's ticks, and 0 in the header as 1 (DF-E146); the palette is set only when it changed, and the whole screen
-        /// keeps its picture and fill as its only calls however many frames run.
+        /// header's ticks, and 0 in the header as 1 (DF-E146); the film's palette is black from the start, set again only
+        /// when it changed and let go at the end, and the whole screen keeps its picture and fill as its only calls however
+        /// many frames run.
         /// </summary>
         [TestCase(1, 3, 3, 6)]
         [TestCase(12, 3, 3, 2)]
@@ -158,14 +159,14 @@ namespace DreamForge.Tests.Films
             var at = run.Shown.Select(s => s.tick).ToList();
             Assert.That(at.Zip(at.Skip(1), (a, b) => b - a).Take(4), Is.EqualTo(new[] { untimed, timed, timed, untimed }), "the waits of frames 0 to 3");
             Assert.That(run.Ticks - at[4], Is.EqualTo(untimed), "the last frame stands its ticks too");
-            Assert.That(run.Palettes.Select(p => p.tick), Is.EqualTo(new[] { at[3], run.Ticks }), "set with frame 3, then black at the end");
+            Assert.That(run.Palettes, Is.EqualTo(new[] { (0, 0), (at[3], 1), (run.Ticks, -1) }), "black from the start, set with frame 3, let go at the end");
             Assert.That(run.MostCalls, Is.EqualTo(2), "the fill and the picture");
         }
 
         /// <summary>
         /// t_cine play_frames.3 and .4: Esc pressed in frame 0 or 1 ends the film after that frame's wait, the next frame
         /// unshown, with Aborted; the key stays pending (DF-E148); the file is closed; the end stops the sound, clears the
-        /// whole screen, sets the palette black and shows the pointer again.
+        /// whole screen, lets the film's palette go and shows the pointer again.
         /// </summary>
         [TestCase(0)]
         [TestCase(1)]
@@ -188,7 +189,7 @@ namespace DreamForge.Tests.Films
             Assert.That(opened.Single().Closed, Is.True, "the file closed");
             Assert.That(run.Sound.Last().Kind, Is.EqualTo(GameEventKind.StopSample));
             Assert.That(g.Screen.Full.Px.All(k => k == IndexedCanvas.Clear) && g.Screen.FullOpen, Is.True, "the whole screen cleared, still open");
-            Assert.That(g.FilmPalette, Is.EqualTo(new byte[AnmFile.PaletteBytes]), "the palette black");
+            Assert.That(g.FilmPalette, Is.Null, "the film's palette let go");
             Assert.That(hidden && !g.FilmHidesPointer, Is.True, "the pointer hidden while it ran, shown again");
         }
 
@@ -348,10 +349,11 @@ namespace DreamForge.Tests.Films
             var run = Drive(g, 10, result, end: false);
 
             Assert.That(run.Done && result.Value == FilmResult.Played && opened.Single().Closed, Is.True);
-            Assert.That((g.Screen.Full.Px[0], g.FilmHidesPointer, run.Sound.Any()), Is.EqualTo(((short)2, true, false)), "the last picture stands, the pointer hidden, no stop");
+            Assert.That((g.Screen.Full.Px[0], g.FilmHidesPointer, run.Sound.Any(), g.FilmPalette != null), Is.EqualTo(((short)2, true, false, true)),
+                        "the last picture stands in its palette, the pointer hidden, no stop");
             FilmPlayer.End(g);
             Assert.That(g.Events.TryTake(out var stop) && stop.Kind == GameEventKind.StopSample, Is.True);
-            Assert.That((g.Screen.Full.Px[0], g.FilmHidesPointer), Is.EqualTo((IndexedCanvas.Clear, false)));
+            Assert.That((g.Screen.Full.Px[0], g.FilmHidesPointer, g.FilmPalette), Is.EqualTo((IndexedCanvas.Clear, false, (byte[])null)));
         }
     }
 }

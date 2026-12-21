@@ -83,6 +83,8 @@ namespace DreamForge.Simulation
                 int captionFont = 0;
                 g.FilmHidesPointer = true;                                                        // mouse_hide
                 var page = g.Screen.OpenFull();
+                g.FilmPalette = palette;                                                          // black, as the reader starts
+                g.FilmPaletteVersion++;
                 result.Value = FilmResult.Played;
                 while (true)
                 {
@@ -140,16 +142,18 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The film's part of cine_end once its file is closed: the sound or voice that plays stopped, the whole screen
-        /// cleared (it stays open), the film's palette black, the pointer shown again. The music's fade, the story effect,
-        /// the next palette (COLORS or the title's), the play screen's redraw and closing the whole screen are the caller's.
+        /// cleared (it stays open, black), the film's palette gone, the pointer shown again. The music's fade, the story
+        /// effect, the play screen's redraw and closing the whole screen are the caller's.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/cine/player.c", "cine_end")]
+        [NotOriginal(NotOriginalKind.Addition, "the film's palette is let go instead of set black: the cleared screen shows black in any palette, and the screens after the film " +
+                                               "show in their own palettes, which the original loads next (COLORS, the title's)")]
         public static void End(GameState g)
         {
             SoundQueue.Stop(g);                                                                   // snd_sfx_stop
             g.Screen.Full.Fill(IndexedCanvas.Clear);                                              // both pages cleared
             g.Screen.Version++;
-            g.FilmPalette = new byte[AnmFile.PaletteBytes];                                       // the palette black
+            g.FilmPalette = null;                                                                 // the palette black: the screen is clear
             g.FilmPaletteVersion++;
             g.FilmHidesPointer = false;                                                           // mouse_show
         }

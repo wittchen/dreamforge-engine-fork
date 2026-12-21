@@ -134,9 +134,8 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The palette the whole screen is shown in while a film runs: <see cref="AnmFile.PaletteBytes"/> bytes with 6 bits
         /// per component, without the option "Palette Intensity" (Thomas, 21.12.2026: "Nein, wie im Original"); null: no
-        /// film palette. Only for the presentation. <see cref="FilmPlayer"/> sets it with each frame whose palette changed
-        /// and leaves it black after the film (cine_end); its caller sets it back to null (and counts the change) where the
-        /// original loads its next palette (COLORS after a film in the game, the title's after the intro and the prologue).
+        /// film palette. Only for the presentation, which knows a film by it. <see cref="FilmPlayer"/> sets it black when
+        /// a film begins and anew with each frame whose palette changed, and lets it go (null) when the film ends.
         /// </summary>
         public byte[] FilmPalette;
         /// <summary>Counts every change of <see cref="FilmPalette"/> (and of its bytes), so the presentation loads it once per change.</summary>

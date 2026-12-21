@@ -1191,6 +1191,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Experience` | Inferred | published AD&D 2nd edition experience tables |
 | `DreamForge.Simulation.EyePlacement.InParty` | Addition | a modern choice: the eye in the party instead of behind it |
 | `DreamForge.Simulation.FileOptionsStore` | Addition | GAME.OPT is kept in the user's folder (the host names it), written through a file beside it that takes its place; the original wrote GAME.OPT in the game's folder in place (res_options_write) |
+| `DreamForge.Simulation.FilmPlayer.End` | Addition | the film's palette is let go instead of set black: the cleared screen shows black in any palette, and the screens after the film show in their own palettes, which the original loads next (COLORS, the title's) |
 | `DreamForge.Simulation.FloorItems.Drop` | Addition | the presentation hears of the item dropped (GameEventKind.ItemDropped) and redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.FloorItems.Take` | Addition | the presentation hears of the item taken (GameEventKind.ItemTaken) and redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.FolderSaveStore` | Addition | the saves lie in the player's folder with the game's folder read as a fall-back (stage saves, Thomas, 19.12.2026); the original keeps them in the game's folder |
