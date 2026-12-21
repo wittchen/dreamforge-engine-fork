@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game list's update line (docs/distribution.md, "Updates in the engine"): what it shows, and the module that fills it.
-// The module (Runtime/Update, Velopack) is only in release builds for Windows and Linux and only acts in an installed copy;
+// The module (Runtime/Update, Velopack) is only in release builds for Windows, Linux and macOS and only acts in an installed copy;
 // everywhere else nothing sets Updater and the line stays empty.
 using DreamForge.Core;
 

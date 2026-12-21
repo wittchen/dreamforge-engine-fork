@@ -94,7 +94,7 @@ namespace DreamForge.Simulation
         [OriginalBug("B630", "the list's page is cleared over 200 of its 400 entries, so a missile keeps an older frame's click box", "the list is written whole and keeps no click boxes", "src/engine/view/sprites.c:371")]
         [OriginalBug("B091", "only 0x1130 bytes of the page are cleared", "the list is written whole", "src/engine/view/sprites.c:371")]
         [NotOriginal(NotOriginalKind.Placeholder, "the walls and the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are drawn by the presentation; " +
-                                                  "the lights are listed, not added to the view columns (view_add_light_source); no click boxes (view_sprite_screen_box), Unity's hit stands in")]
+                                                  "no click boxes (view_sprite_screen_box), Unity's hit stands in")]
         [NotOriginal(NotOriginalKind.Addition, "at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. " +
                                                "Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0")]
         public void Build(DrawScene s)
@@ -105,8 +105,69 @@ namespace DreamForge.Simulation
             Count = CollectFixtures(s, Count);
             Count = CollectFloorItems(s, Count);
             Count = CollectMissiles(s, Count);
+            foreach (var light in Lights) AddLight(s.Columns, s.MapWidth, light);
             Rank(s);
         }
+
+        // ==== Stage "missing functions", area E: lights in the view (begin) ====
+
+        /// <summary>
+        /// Adds a light the collectors met to the shade class of the view's columns (the walls are drawn after the
+        /// collectors, with it): full strength on the columns whose wall cell is the light's cell, strength - 1 on the
+        /// eight cells around it (strength 2 and more), and 1 more on the sixteen cells of the second ring for strength 3.
+        /// The rings are cell index offsets by the map's width, so at the map's left and right edge they reach the row
+        /// before or after, as in the original. The original adds each light as its collector meets it; the lights only
+        /// add, so adding them after the collectors gives the same columns.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_add_light_source")]
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_init_neighbour_offsets")]
+        public static void AddLight(ViewColumn[] columns, int width, LightSource light) =>
+            AddLight(columns, Ring1(width), Ring2(width), light);
+
+        /// <summary>The same with the rings given (the first eight of <paramref name="ring1"/> are read).</summary>
+        [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_add_light_source")]
+        public static void AddLight(ViewColumn[] columns, int[] ring1, int[] ring2, LightSource light)
+        {
+            if (columns == null) return;
+            int strength = light.Strength, source = light.Cell;
+            int lastCell = -1, shade = 0;
+            for (int i = 0; i < columns.Length && i < ColumnRecords; i++)
+            {
+                if (lastCell != columns[i].Cell)
+                {
+                    lastCell = columns[i].Cell;
+                    shade = columns[i].Shade;
+                    if (lastCell == source) shade += strength;
+                    else
+                    {
+                        if (strength > 1 && IsIn(ring1, 8, source, lastCell)) shade += strength - 1;
+                        if (strength == 3 && IsIn(ring2, 16, source, lastCell)) shade++;
+                    }
+                }
+                columns[i].Shade = shade;
+            }
+        }
+
+        /// <summary>The column records the original runs over (0x100).</summary>
+        const int ColumnRecords = 0x100;
+
+        static bool IsIn(int[] ring, int count, int source, int cell)
+        {
+            for (int j = 0; j < count && j < ring.Length; j++) if (ring[j] + source == cell) return true;
+            return false;
+        }
+
+        /// <summary>The eight cells around a cell (g_cell_ring1): west, east, north, south, then the diagonals.</summary>
+        public static int[] Ring1(int w) => new[] { -1, 1, -w, w, w - 1, w + 1, -1 - w, 1 - w };
+
+        /// <summary>The sixteen cells two away (g_cell_ring2).</summary>
+        public static int[] Ring2(int w)
+        {
+            int w2 = w * 2;
+            return new[] { -2, 2, -w2, w2, w2 - 2, w2 + 2, -2 - w2, 2 - w2, -1 - w2, 1 - w2, w2 - 1, w2 + 1, w - 2, w + 2, -2 - w, 2 - w };
+        }
+
+        // ==== Stage "missing functions", area E: lights in the view (end) ====
 
         // ---- collectors ----
 

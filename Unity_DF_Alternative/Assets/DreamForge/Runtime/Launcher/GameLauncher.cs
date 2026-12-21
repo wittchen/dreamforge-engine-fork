@@ -64,6 +64,13 @@ namespace DreamForge.Launcher
                 }
                 if (argumentError != null) Debug.LogError("[Launcher] " + argumentError);
             }
+            // Not in the editor: there the repository's data-path.txt counts, and the setup's own file in persistentDataPath
+            // would be read before it from then on, without a word (UnityDataPaths). A click test sets folders of its own.
+            if (!Application.isEditor)
+            {
+                setupCdFolders = UnityDataPaths.SetupCdFolders;
+                setupDataPathFile = UnityDataPaths.SetupDataPathFile;
+            }
             AddCamera();
             CheckGames();
             LookOnSteam();
@@ -146,6 +153,7 @@ namespace DreamForge.Launcher
         void OnDestroy()
         {
             setupCancel?.Cancel();   // a game started from the list: a setup still running stops between two pieces
+            FolderDialog.Close();    // and a folder dialog of another program still open closes
             FreeMade();
         }
 
@@ -160,25 +168,34 @@ namespace DreamForge.Launcher
         // Looking reads Steam's lists only and starts by itself; setting up writes (the CD images' parts, data-path.txt) and
         // starts on the player's click. Both run off the main thread and hand a new SetupView over for each change.
 
-        enum SetupStage { None, Looking, Found, NothingFound, Running, Failed, Cancelled, Done }
+        enum SetupStage { None, Looking, Found, NothingFound, Choosing, FolderProblem, Running, Failed, Cancelled, Done }
 
         sealed class SetupView
         {
             public SetupStage Stage;
             public SetupScan Scan;
             public SetupRunProgress Progress;
-            /// <summary>Failed: the sentence for the line. Done: a warning (another data-path.txt is read first), or null.</summary>
+            /// <summary>
+            /// Failed: the sentence for the line. Done: a warning (another data-path.txt is read first), or null.
+            /// FolderProblem: why nothing could be set up from the chosen folder.
+            /// </summary>
             public string Message;
+            /// <summary>The folder the player chose, when the games of <see cref="Scan"/> come from there; null: from Steam.</summary>
+            public FolderScan Folder;
         }
 
         volatile SetupView setup = new SetupView { Stage = SetupStage.None };
         CancellationTokenSource setupCancel;
+        /// <summary>Where a setup writes (UnityDataPaths: persistentDataPath/cd and persistentDataPath/data-path.txt); null in the editor, so no setup is offered there.</summary>
+        string setupCdFolders, setupDataPathFile;
         /// <summary>Set by the setup's thread when it ends: the main thread checks the games again (Update).</summary>
         volatile bool setupEnded;
 
         /// <summary>What the setup looks for (FirstTimeSetup.Wanted): games that can't start, that Steam sells and that data-path.txt doesn't name.</summary>
-        List<SetupGame> NotReady() => FirstTimeSetup.Wanted(
-            games.Select(g => (new SetupGame { Key = g.Profile.Key, Title = g.Profile.Title, SteamAppId = g.Profile.SteamAppId }, g.Check.CanStart)), dataPathMap);
+        List<SetupGame> NotReady() => FirstTimeSetup.Wanted(GamesForSetup(), dataPathMap);
+
+        List<(SetupGame Game, bool CanStart)> GamesForSetup() =>
+            games.Select(g => (new SetupGame { Key = g.Profile.Key, Title = g.Profile.Title, SteamAppId = g.Profile.SteamAppId, ProgramFile = g.Profile.ProgramFile }, g.Check.CanStart)).ToList();
 
         void LookOnSteam()
         {
@@ -211,43 +228,130 @@ namespace DreamForge.Launcher
 
         void StartSetup()
         {
-            var scan = setup.Scan;
-            if (scan == null || scan.Found.Count == 0) return;
-            string cdFolders = UnityDataPaths.SetupCdFolders, dataPathFile = UnityDataPaths.SetupDataPathFile;
+            var view = setup;
+            var scan = view.Scan;
+            if (scan == null || scan.Found.Count == 0 || setupDataPathFile == null || view.Stage == SetupStage.Running) return;
+            string cdFolders = setupCdFolders, dataPathFile = setupDataPathFile;
+            var folder = view.Folder;
             setupCancel = new CancellationTokenSource();
             var token = setupCancel.Token;
-            setup = new SetupView { Stage = SetupStage.Running, Scan = scan };
+            setup = new SetupView { Stage = SetupStage.Running, Scan = scan, Folder = folder };
             Debug.Log($"[Setup] setting up {string.Join(", ", scan.Found.Select(f => f.Game.Key))} into {cdFolders}, {dataPathFile}");
             Task.Run(() =>
             {
-                try { RunSetup(scan, cdFolders, dataPathFile, token); }
+                try { RunSetup(scan, folder, cdFolders, dataPathFile, token); }
                 catch (Exception e)
                 {
                     Debug.LogException(e);
-                    setup = new SetupView { Stage = SetupStage.Failed, Scan = scan, Message = $"The setup failed: {e.GetType().Name}: {e.Message}" };
+                    setup = new SetupView { Stage = SetupStage.Failed, Scan = scan, Folder = folder, Message = $"The setup failed: {e.GetType().Name}: {e.Message}" };
                 }
                 finally { setupEnded = true; }
             });
         }
 
-        void RunSetup(SetupScan scan, string cdFolders, string dataPathFile, CancellationToken token)
+        void RunSetup(SetupScan scan, FolderScan folder, string cdFolders, string dataPathFile, CancellationToken token)
         {
             var run = FirstTimeSetup.Run(scan.Found, (source, progress, cancel) => GameSetup.Install(source, cdFolders, dataPathFile, progress, cancel),
-                                         p => setup = new SetupView { Stage = SetupStage.Running, Scan = scan, Progress = p }, token);
+                                         p => setup = new SetupView { Stage = SetupStage.Running, Scan = scan, Folder = folder, Progress = p }, token);
             foreach (var (g, r) in run.Done) Debug.Log($"[Setup] {g.Key}: {r.Message}" + (r.Warning != null ? $" Warning: {r.Warning}" : ""));
             if (run.Ok)
-                setup = new SetupView { Stage = SetupStage.Done, Scan = scan, Message = run.Done.Select(d => d.Result.Warning).FirstOrDefault(w => w != null) };
+                setup = new SetupView { Stage = SetupStage.Done, Scan = scan, Folder = folder, Message = run.Done.Select(d => d.Result.Warning).FirstOrDefault(w => w != null) };
             else
             {
                 Debug.Log($"[Setup] {run.StoppedAt.Key}: {run.Stop.Outcome}: {run.Stop.Message}");
                 setup = run.Stop.Outcome == SetupOutcome.Cancelled
-                    ? new SetupView { Stage = SetupStage.Cancelled, Scan = scan }
-                    : new SetupView { Stage = SetupStage.Failed, Scan = scan, Message = $"{run.StoppedAt.Title} couldn't be set up: {run.Stop.Message}" };
+                    ? new SetupView { Stage = SetupStage.Cancelled, Scan = scan, Folder = folder }
+                    : new SetupView { Stage = SetupStage.Failed, Scan = scan, Folder = folder, Message = $"{run.StoppedAt.Title} couldn't be set up: {run.Stop.Message}" };
             }
         }
 
+        const string FolderTitle = "Choose the folder of a game: the one with its files or its CD image";
+
+        /// <summary>
+        /// Choose folder: offered while a game can't start and Steam has nothing (more) to set up (owner's choice,
+        /// 21.12.2026: only when Steam has nothing), never in the editor (no setup there) and never while a data-path.txt
+        /// can't be read (the setup could write over it).
+        /// </summary>
+        bool CanChoose(SetupStage stage) =>
+            setupDataPathFile != null && dataPathError == null && FolderDialog.Available && games.Any(g => !g.Check.CanStart)
+            && (stage == SetupStage.None || stage == SetupStage.NothingFound || stage == SetupStage.Done || stage == SetupStage.FolderProblem
+                // A setup from a chosen folder that failed or was stopped: another folder is the way on.
+                || (setup.Folder != null && (stage == SetupStage.Failed || stage == SetupStage.Cancelled)));
+
+        /// <summary>Opens the system's folder dialog off the main thread; a folder chosen goes to <see cref="UseFolder"/>, a cancel brings the line back as it was.</summary>
+        void ChooseFolder()
+        {
+            var before = setup;
+            var forSetup = GamesForSetup();   // read on the main thread
+            setup = new SetupView { Stage = SetupStage.Choosing, Scan = before.Scan, Folder = before.Folder };
+            Task.Run(() =>
+            {
+                string folder = FolderDialog.Choose(FolderTitle, out string error);
+                if (folder != null) UseFolder(folder, forSetup, before);
+                else if (error != null)
+                {
+                    Debug.LogWarning($"[Setup] {error}");
+                    setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = before.Scan, Message = $"No folder dialog: {error}. Name the game's folders in {DataPaths.FileName} by hand." };
+                }
+                else setup = before;
+            });
+        }
+
+        /// <summary>
+        /// Looks for the games that can't start in <paramref name="folder"/> (FirstTimeSetup.InFolder) and sets up the ones
+        /// found at once, as from Steam; when none can be, the line says why and nothing is written. Off the main thread.
+        /// </summary>
+        void UseFolder(string folder, List<(SetupGame Game, bool CanStart)> forSetup, SetupView before)
+        {
+            try
+            {
+                var found = FirstTimeSetup.InFolder(forSetup, folder, (g, f) =>
+                {
+                    var source = GameSetup.FromFolder(g.Key, f, g.SteamAppId, g.ProgramFile, GameCheck.RequiredFiles);
+                    // What Install would refuse is said before anything starts (a folder around the engine's own, such as the home folder).
+                    string overlap = source.CanSetUp ? GameSetup.Overlap(source, Path.Combine(setupCdFolders, g.Key), setupDataPathFile) : null;
+                    if (overlap != null)
+                    {
+                        Debug.Log($"[Setup] {g.Key}: {overlap}");
+                        source.Problem = "DreamForge's own folder lies in there too; choose the game's own folder";
+                    }
+                    return source;
+                });
+                foreach (var (g, _) in found.Found)
+                    if (FirstTimeSetup.Named(dataPathMap, g.Key))
+                        Debug.Log($"[Setup] {g.Key}: its lines in {DataPaths.FileName} are replaced; they were {string.Join(", ", dataPathMap.Where(e => e.Key == g.Key + ".install" || e.Key == g.Key + ".cd").Select(e => $"{e.Key} = {e.Value}"))}");
+                foreach (var (g, detail) in found.Missing) Debug.Log($"[Setup] {g.Key}: not in {folder}: {detail}");
+                foreach (var (g, source) in found.Found) Debug.Log($"[Setup] {g.Key}: found in {folder}: {source.InstallFolder}" + (source.Warning != null ? $"; {source.Warning}" : ""));
+                foreach (var (g, problem) in found.Broken) Debug.Log($"[Setup] {g.Key}: in {folder}, but {problem}");
+                foreach (var g in found.Ready) Debug.Log($"[Setup] {g.Key}: in {folder}, set up already");
+                // The games Steam didn't find stay named on the line; those found in the folder leave that list.
+                var scan = new SetupScan();
+                scan.Found.AddRange(found.Found);
+                if (before.Scan != null) scan.NotFound.AddRange(before.Scan.NotFound.Where(n => !found.Found.Any(f => f.Game.Key == n.Game.Key)));
+                if (found.Found.Count == 0)
+                {
+                    Debug.Log($"[Setup] nothing to set up from {folder}");
+                    setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = scan, Message = found.Message };
+                    return;
+                }
+                // The choice was the click: no Set up in between. Only this view is started, once.
+                var chosen = new SetupView { Stage = SetupStage.Found, Scan = scan, Folder = found };
+                setup = chosen;
+                mainThread.Enqueue(() => { if (setup == chosen) StartSetup(); });
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = before.Scan, Message = $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}" };
+            }
+        }
+
+        /// <summary>Work for the main thread from a setup's thread, run in Update.</summary>
+        readonly System.Collections.Concurrent.ConcurrentQueue<Action> mainThread = new System.Collections.Concurrent.ConcurrentQueue<Action>();
+
         void Update()
         {
+            while (mainThread.TryDequeue(out var work)) work();
             if (setupEnded)
             {
                 // Games set up so far start now: check every game again, with its title picture.
@@ -265,9 +369,10 @@ namespace DreamForge.Launcher
                     var still = new HashSet<string>(games.Where(g => !g.Check.CanStart).Select(g => g.Profile.Key));
                     var left = new SetupScan();
                     left.Found.AddRange(view.Scan.Found.Where(f => still.Contains(f.Game.Key)));
-                    left.NotFound.AddRange(view.Scan.NotFound);
+                    // A game Steam didn't have may start now, set up from a folder the player chose.
+                    left.NotFound.AddRange(view.Scan.NotFound.Where(n => still.Contains(n.Game.Key)));
                     bool open = view.Stage == SetupStage.Cancelled || view.Stage == SetupStage.Failed;
-                    setup = new SetupView { Stage = open && left.Found.Count == 0 ? SetupStage.Done : view.Stage, Scan = left,
+                    setup = new SetupView { Stage = open && left.Found.Count == 0 ? SetupStage.Done : view.Stage, Scan = left, Folder = view.Folder,
                                             Message = open && left.Found.Count == 0 ? null : view.Message };
                 }
             }
@@ -287,10 +392,16 @@ namespace DreamForge.Launcher
         string NotReadyText(Game game)
         {
             string key = game.Profile.Key;
-            if (FirstTimeSetup.Named(dataPathMap, key)) return "Not set up: " + game.Check.Message;
-            var scan = setup.Scan;
+            var view = setup;
+            var scan = view.Scan;
             var found = scan?.Found.FirstOrDefault(f => f.Game.Key == key) ?? default;
-            if (found.Game != null) return "Found on Steam, not set up yet" + (Note(found.Source) is string note ? "\n" + note : "");
+            // A game data-path.txt names shows its check's message, except while the folder chosen for it is being set up.
+            if (FirstTimeSetup.Named(dataPathMap, key) && (found.Game == null || view.Folder == null || view.Stage == SetupStage.Done))
+                return "Not set up: " + game.Check.Message;
+            if (found.Game != null)
+                return (view.Folder == null ? "Found on Steam, " : $"Found in \u201c{view.Folder.Name}\u201d, ")
+                       + (view.Folder != null && view.Stage == SetupStage.Running ? "setting up \u2026" : "not set up yet")
+                       + (Note(found.Source) is string note ? "\n" + note : "");
             var missing = scan?.NotFound.FirstOrDefault(n => n.Game.Key == key) ?? default;
             if (missing.Game != null) return missing.OnSteamBut != null ? "On Steam, but " + missing.OnSteamBut : FirstTimeSetup.NotOnSteam;
             return "Not set up";
@@ -300,11 +411,9 @@ namespace DreamForge.Launcher
         static string Note(GameSource source) =>
             source.Warning == null ? null : source.Image == null ? "No CD image: only the installed files are used" : source.Warning;
 
-        static string Titles(IEnumerable<SetupGame> games)
-        {
-            var t = games.Select(g => g.Title).ToList();
-            return t.Count <= 1 ? string.Concat(t) : string.Join(", ", t.Take(t.Count - 1)) + " and " + t[t.Count - 1];
-        }
+        static string Titles(IEnumerable<SetupGame> games) => FirstTimeSetup.Titles(games);
+
+        static string Titles(IEnumerable<Game> games) => Titles(games.Select(g => new SetupGame { Title = g.Profile.Title }));
 
         const string SetupHint = "Set up unpacks the files they need from their CD images.";
 
@@ -318,6 +427,13 @@ namespace DreamForge.Launcher
                 return;
             }
             var view = setup;
+            // With Choose folder the text makes room for a second button, and may take four lines.
+            bool choose = CanChoose(view.Stage);
+            if (choose)
+            {
+                text = new Rect(Left, 1240, 800, 170);
+                if (GUI.Button(new Rect(Left + 830, 1240, 250, 76), "Choose folder", button)) ChooseFolder();
+            }
             var scan = view.Scan;
             // Games Steam doesn't have, and games Steam has but that can't be set up from there (their tiles say why).
             var absent = scan?.NotFound.Where(n => n.OnSteamBut == null).Select(n => n.Game).ToList() ?? new List<SetupGame>();
@@ -333,6 +449,7 @@ namespace DreamForge.Launcher
                 case SetupStage.Cancelled:
                     string what = view.Stage == SetupStage.Cancelled
                         ? $"Stopped; what was unpacked is kept. Set up goes on with {Titles(scan.Found.Select(f => f.Game))}."
+                        : view.Folder != null ? $"Found in \u201c{view.Folder.Name}\u201d: {Titles(scan.Found.Select(f => f.Game))}."
                         : $"Found on Steam: {Titles(scan.Found.Select(f => f.Game))}. {SetupHint}";
                     GUI.Label(text, what + missing, small);
                     if (GUI.Button(buttonRect, "Set up", button)) StartSetup();
@@ -350,8 +467,25 @@ namespace DreamForge.Launcher
                 case SetupStage.NothingFound:
                     GUI.Label(text, $"{(games.Any(g => g.Check.CanStart) ? Titles(scan.NotFound.Select(n => n.Game)) + " not found" : "No game found")} in Steam on this computer. " +
                                     $"They come with {string.Join(" and ", SteamCollections.Names.Select(n => "\u201c" + n + "\u201d"))}. " +
-                                    "Install them in Steam, then look again.", Colour(small, WarningColour));
+                                    (choose ? "Install them in Steam and look again, or choose the folder of a copy you have." : "Install them in Steam, then look again."),
+                              Colour(small, WarningColour));
                     if (GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
+                    break;
+                case SetupStage.Choosing:
+                    GUI.Label(text, "Choosing a folder \u2026", Colour(small, Dim));
+                    break;
+                case SetupStage.FolderProblem:
+                    GUI.Label(text, view.Message, Colour(small, WarningColour));
+                    if (NotReady().Count > 0 && GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
+                    break;
+                case SetupStage.None:
+                    // No look on Steam: every game that can't start is named in data-path.txt, or Steam doesn't sell it.
+                    if (choose)
+                    {
+                        var stuck = games.Where(g => !g.Check.CanStart).ToList();
+                        GUI.Label(text, $"{Titles(stuck)} can't start yet; {(stuck.Count == 1 ? "its tile says" : "their tiles say")} why. " +
+                                        $"To set {(stuck.Count == 1 ? "it" : "them")} up, choose the folder of a copy you have.", Colour(small, Dim));
+                    }
                     break;
                 case SetupStage.Failed:
                     GUI.Label(text, view.Message, Colour(small, WarningColour));
@@ -360,11 +494,23 @@ namespace DreamForge.Launcher
                 case SetupStage.Done:
                     // What the setup or the sources want the player to know, then the games still missing, with Look again.
                     var notes = new List<string>();
+                    if (view.Folder != null)
+                    {
+                        var set = games.Where(g => g.Check.CanStart && view.Folder.Found.Any(f => f.Game.Key == g.Profile.Key)).ToList();
+                        if (set.Count > 0) notes.Add($"{Titles(set)} {(set.Count == 1 ? "is" : "are")} set up from \u201c{view.Folder.Name}\u201d.");
+                    }
+                    var stopped = view.Folder == null ? new List<Game>()
+                        : games.Where(g => !g.Check.CanStart && view.Folder.Found.Any(f => f.Game.Key == g.Profile.Key)).ToList();
+                    if (stopped.Count > 0)
+                        notes.Add($"{Titles(stopped)} can't start from \u201c{view.Folder.Name}\u201d; {(stopped.Count == 1 ? "its tile says" : "their tiles say")} why.");
+                    bool warn = view.Message != null || view.Folder?.Message != null || stopped.Count > 0;
+                    if (view.Folder?.Message != null) notes.Add(view.Folder.Message);
                     if (view.Message != null) notes.Add("Set up, but " + view.Message + ".");
                     if (scan != null)
                         notes.AddRange(scan.Found.Where(f => Note(f.Source) != null).Select(f => $"{f.Game.Title}: {Note(f.Source)}."));
+                    if (scan != null && scan.Found.Any(f => Note(f.Source) != null)) warn = true;
                     string done = string.Join(" ", notes) + missing;
-                    if (done.Length > 0) GUI.Label(text, done.Trim(), Colour(small, notes.Count > 0 ? WarningColour : Dim));
+                    if (done.Length > 0) GUI.Label(text, done.Trim(), Colour(small, warn ? WarningColour : Dim));
                     if (scan != null && scan.NotFound.Count > 0 && GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
                     break;
             }
@@ -459,9 +605,9 @@ namespace DreamForge.Launcher
 
             var info = new Rect(r.x, r.y + PictureHeight, r.width, InfoHeight);
             Fill(info, Panel);
-            // Not while a setup runs or an update downloads: a game started then would stop the setup, or keep the update from being applied.
+            // Not while a setup runs, a folder is being chosen or an update downloads: a game started then would stop the setup, or keep the update from being applied.
             var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
-            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running
+            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing
                             && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
             GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, Colour(title, canStart ? TextColour : Dim));
             string state = game.Check.Readiness == GameReadiness.Ready ? "Ready"

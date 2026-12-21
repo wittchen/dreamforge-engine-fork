@@ -349,6 +349,39 @@ namespace DreamForge.Tests.World
             Assert.That(ViewTables.Parse(full).RowsPerTexel.Length, Is.EqualTo(Tiles + 1), "positive check: the whole file has the tiles");
         }
 
+        /// <summary>
+        /// A light in view reaches the scene frame (view_draw_sprites: the collectors light the columns, then the walls are
+        /// drawn): after a frame of the world each wall cell the view meets has its map class plus the light of a fixture of
+        /// strength 3 by its distance (3 on its cell, 2 next to it, 1 two away). A frame whose level is no longer the cast's
+        /// has none.
+        /// </summary>
+        [Test]
+        public void AFixturesLightReachesTheSceneFrame()
+        {
+            const int col = 4, row = 6;
+            var g = World(Exact.First(c => c.Id == "centre.f45"));
+            g.DrawTables = new DrawTables { FixtureTypes = new[] { new ObjectType { Views = 1 }, new ObjectType { Views = 1, Light = 3 } } };
+            var lamp = TestWorld.Fixture(TestWorld.Fx(row, 0x8000), TestWorld.Fx(col, 0x8000), 1, 0);
+            lamp.Cell = row * W + col;
+            g.Here.Fixtures.Add(lamp);
+            TestWorld.Run(g.Story.WorldStepAndRender());
+
+            int near = 0;
+            foreach (var c in g.Rays.Columns.Where(c => c.Height != 0))
+            {
+                int d = Math.Max(Math.Abs(c.Cell % W - col), Math.Abs(c.Cell / W - row));
+                int expected = g.Here.Data.Cells[c.Cell].ShadeClass + Math.Max(0, 3 - d);
+                g.Scene.WallClasses.TryGetValue(c.Cell, out int got);
+                Assert.That(got, Is.EqualTo(expected), $"cell ({c.Cell % W},{c.Cell / W}), {d} from the light");
+                if (d == 1) near++;
+            }
+            Assert.That(near, Is.GreaterThan(0), "a wall next to the light is in view");
+
+            g.Level++;
+            g.Scene.Capture(g);
+            Assert.That(g.Scene.WallClasses, Is.Empty, "the cast's cells are another level's");
+        }
+
         [TestCaseSource(nameof(Exact))]
         public void CastAsTheOriginal(Case c)
         {

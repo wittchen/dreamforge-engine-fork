@@ -21,7 +21,7 @@ Shapes below the NPC base are shared effects.
 
 ## Wall sets and tiles in `RES4` (in `INIT`)
 
-Checked in M; P not yet checked. Not in official documentation: these fields were found in the game's own `INIT` and confirmed against the levels (see [levels.md](levels.md#drawing-a-wall-type-likely)).
+Checked in M. In P only one of the checks is made: read at the same offsets, P's table puts every face half of its 30 distinct levels on a wall texture or a column shape (8,216 halves: 7,522 walls, 694 shapes, none missing; `tools/level_dump.py prophet=DIR textures`, 21.12.2026, from the wall types in the level headers, not from `LEVINFO`). Not in official documentation: these fields were found in the game's own `INIT` and confirmed against the levels (see [levels.md](levels.md#drawing-a-wall-type-likely)).
 
 | Offset (M) | Type | Field |
 |---|---|---|

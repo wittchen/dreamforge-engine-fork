@@ -15,6 +15,8 @@ namespace DreamForge.Games
             SteamAppId = 1904571,
             Title = "Ravenloft: Stone Prophet",
             LevelCount = 43,
+            // The original's program in the installed folder (Steam: GAME/PROPHET/SP.EXE).
+            ProgramFile = "SP.EXE",
             // No title picture yet: the title screen's entry and palette are not known, so the game list shows a grey tile.
         };
     }

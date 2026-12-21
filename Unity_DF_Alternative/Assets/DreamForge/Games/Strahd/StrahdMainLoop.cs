@@ -354,12 +354,13 @@ namespace DreamForge.Games
         /// frame's cast, whose camera it projects with), then the scene frame.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/frame.c", "world_step_and_render")]
-        [NotOriginal(NotOriginalKind.Placeholder, "wall textures do not animate (level_animate_wall_textures), and of view_render_scene only the ray cast and the sky's seed run; " +
+        [NotOriginal(NotOriginalKind.Placeholder, "of view_render_scene only the ray cast and the sky's seed run; " +
                                                   "view_draw_sprites builds the draw list without drawing; the scene frame is captured where the original draws")]
         [NotOriginal(NotOriginalKind.Addition, "without a level or view tables when the frame starts the cast is skipped and with it the draw list; without the draw list's tables " +
                                                "or a level and view tables after the world step the list is not built either; the original always has all three")]
         internal static IEnumerable<Request> WorldStepAndRender(GameState g)
         {
+            if (g.Here != null) AnimateWallTextures(g.Here.Data.Header);
             bool cast = g.Here != null && g.View != null;
             if (cast)
             {
@@ -371,6 +372,56 @@ namespace DreamForge.Games
             if (cast && g.Here != null && g.View != null && g.DrawTables != null) g.DrawList.Build(DrawScene.Of(g, g.DrawTables));     // view_draw_sprites, after this frame's cast
             g.Scene.Capture(g);
         }
+
+        // ==== Stage "missing functions", area E: wall texture animation (begin) ====
+
+        /// <summary>The wall textures the original swaps each frame, from and to (g_wall_tex_swap): four groups that go round.</summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main_data.c", "g_wall_tex_swap")]
+        public static readonly (short From, short To)[] WallTextureSwaps =
+        {
+            (0x15c, 0x15d), (0x15d, 0x15e), (0x15e, 0x15c), (0xaa, 0xab), (0xab, 0xaa),
+            (0x11b, 0x11c), (0x11c, 0x11d), (0x11d, 0x11b), (0x101, 0x102), (0x102, 0x101),
+        };
+
+        /// <summary>The two groups of three animated wall textures (the mirrors and their kin); their second layer is 6 further on.</summary>
+        public const int AnimatedFirst = 0x242, AnimatedSecond = 0x245, AnimatedCount = 3, AnimatedLayerOffset = 6;
+
+        /// <summary>
+        /// One frame of the level's wall textures: each wall type's textures of tables 0 and 2 (the walls) go through the
+        /// swap table once, then a texture of one of the two animated groups steps to the next of its group, the second
+        /// layer's texture (tables 1 and 3) following it 6 on. Runs at the start of every 3D frame, before the ray cast.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/level/rules.c", "level_animate_wall_textures")]
+        public static void AnimateWallTextures(LevelHeader h)
+        {
+            var t = h.TextureTables;
+            if (t.Length < 4) return;
+            for (int i = 0; i < 63; i++)
+            {
+                bool done0 = false, done2 = false;
+                foreach (var (from, to) in WallTextureSwaps)
+                {
+                    if (t[0][i] == from && !done0) { t[0][i] = to; done0 = true; }
+                    if (t[2][i] == from && !done2) { t[2][i] = to; done2 = true; }
+                }
+                Step(t[0], t[1], i, AnimatedFirst);
+                Step(t[2], t[3], i, AnimatedFirst);
+                Step(t[0], t[1], i, AnimatedSecond);
+                Step(t[2], t[3], i, AnimatedSecond);
+            }
+
+            static void Step(short[] wall, short[] layer, int i, int first)
+            {
+                int tex = (ushort)wall[i];
+                if (tex < first || tex >= first + AnimatedCount) return;
+                tex++;
+                if (tex >= first + AnimatedCount) tex = first;
+                wall[i] = (short)tex;
+                layer[i] = (short)(tex + AnimatedLayerOffset);
+            }
+        }
+
+        // ==== Stage "missing functions", area E: wall texture animation (end) ====
 
         /// <summary>
         /// view_render_scene draws the sky on a level with a sky set (not 0xFF) whose ceiling byte is not the flat sky

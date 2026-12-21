@@ -14,8 +14,9 @@ The core reads the player's game folders and never writes to them. It writes onl
 | `Simulation/Files/SteamLauncherCatalog.cs` | Simulation | Reads the catalog of the launcher in Steam's collections (`Launcher/contents.json`) with a small JSON reader. |
 | `Simulation/Files/GameSetup.cs` | Simulation | Finds a game's files on Steam or in a chosen folder, unpacks the CD's parts and writes `data-path.txt`. |
 | `Simulation/Files/DataPaths.cs` | Simulation | `Merge` and `Save`: the writer that goes with the reader `Parse`. |
-| `Simulation/Files/FirstTimeSetup.cs` | Simulation | The game list's way over several games: `Look` finds each game that can't start yet, `Run` sets the found ones up one after another and stops at the first that fails. |
+| `Simulation/Files/FirstTimeSetup.cs` | Simulation | The game list's way over several games: `Look` finds each game that can't start yet on Steam, `InFolder` in a folder the player chose, `Run` sets the found ones up one after another and stops at the first that fails. |
 | `Games/SteamCollections.cs` | Games | The two Steam collections that hold the games, and `Find(profile)`. |
+| `Runtime/Launcher/FolderDialog.cs` | Presentation | The system's own folder dialog for *Choose folder*: on Windows the Explorer's *Select Folder* dialog (`IFileOpenDialog`), and the older *Browse For Folder* dialog if that one can't be shown; on macOS `osascript` with `choose folder`; on Linux `zenity`, else `kdialog`. Unity has no folder dialog in a player, and no library is taken for it. |
 
 ## Steam
 
@@ -90,8 +91,16 @@ The screen calls only these. None of them throws; every outcome is a value with 
 GameSource SteamCollections.Find(GameProfile profile, IReadOnlyList<string> libraries = null)
 // The same with everything given (tests, probes): Steam folders or libraries in steamPlaces, null = this computer's.
 GameSource GameSetup.FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null)
-// A folder the player chose: a collection (needs gameAppId), a game's folder, or the installed folder itself.
-GameSource GameSetup.FromFolder(string key, string folder, uint? gameAppId = null)
+// A folder the player chose: a collection (needs gameAppId), a game's folder, or the installed folder itself. With
+// programFile only an installed folder that also holds the game's own program counts (GameProfile.ProgramFile); with
+// requiredFiles (GameCheck.RequiredFiles) a copy that lacks one of them, installed and on its image, has a Problem but
+// keeps its InstallFolder: the game is there, the copy is not whole.
+GameSource GameSetup.FromFolder(string key, string folder, uint? gameAppId = null, string programFile = null,
+                                IEnumerable<string> requiredFiles = null)
+// The games in a chosen folder: Found (can't start yet, can be set up), Ready (start already, left as they are), Broken
+// (there, but the copy can't be set up), and Message, the screen's sentence about what isn't set up.
+FolderScan FirstTimeSetup.InFolder(IEnumerable<(SetupGame Game, bool CanStart)> games, string folder,
+                                   Func<SetupGame, string, GameSource> fromFolder)
 
 // GameSource: Key, InstallFolder, Image, ProtectedFolder, Language, Origin, Problem (null = can be set up), Warning, CanSetUp
 
@@ -116,10 +125,10 @@ The game list (`Runtime/Launcher/GameLauncher.cs`) has one line for it at the bo
 - **Nothing found:** a warning with the names of the two Steam collections and *Look again*.
 - **Failed:** the core's sentence (*Stone Prophet couldn't be set up: …*) and *Try again*, which sets up the found games again (what is whole stays).
 - **Done:** the line names what the player should know (another `data-path.txt` read first, a game set up without its CD image) and the games still missing, with *Look again*, so a game installed in Steam afterwards is found without starting the program again (owner's choice, 21.12.2026).
+- **Choose folder** sets up a copy outside Steam (GOG, a SteamCMD download on macOS, a copy of the player's own). The owner accepted the pictures on 21.12.2026 and chose one button for all games, shown only when Steam has nothing (more) to set up, on Linux too. The button stands beside *Look again* while a game can't start and the line shows nothing found, done, or a folder's problem, and when no game was looked for on Steam because every game that can't start is named in `data-path.txt`. Such a game's own lines are replaced when the chosen folder holds it, also beside another game in a collection's folder (owner's choice, 21.12.2026: the player chose the folder); the log keeps the old lines. It also stands beside *Try again* or *Set up* after a setup from a chosen folder failed or was stopped, so another folder can be chosen. Not while Steam has found a game to set up: then *Set up* is the way. It opens the system's folder dialog (`FolderDialog`) off the main thread, with *Play* off meanwhile; a cancel brings the line back. `FirstTimeSetup.InFolder` looks at the folder for every game, through `GameSetup.FromFolder` with the game's own program (`R.EXE`, `M.EXE`, `SP.EXE`) and `GameCheck.RequiredFiles`. The games found that can't start are set up at once, as from Steam, into the same folders; their tiles say *Found in “<folder>”*, and the done line says which games were set up from there. A game in the folder that starts already is left as it is. When nothing can be set up, nothing is written, and the line says why in the warning colour: no game in the folder, the games in it are set up already, two games lie beside one CD image (the discs hold files of the same names, so nothing tells whose it is), DreamForge's own folder lies in the chosen one (the home folder), or a copy lacks one of the files every game needs, `LEVELS.DAT`, `COLORS` and `RES4` (*“RLOFT” holds Ravenloft: Strahd's Possession, but COLORS and RES4 are missing, and there is no CD image beside it. Nothing was changed.*). A copy that has these but can't start for another reason (no save beside `INIT`) is set up, and the line points to its tile. Without a dialog program (Linux without `zenity` and `kdialog`) the line says so and points to `data-path.txt`.
 - A `data-path.txt` that can't be read keeps the setup off and shows why, so the setup never writes over it.
 - Not in the editor: there the repository's `data-path.txt` counts, and the setup's own file in `persistentDataPath` would be read before it from then on.
 - *Saves folder* opens `persistentDataPath` (the games' save folders, `settings.json`, the setup's `data-path.txt`). The developer's hints that stood there before (the path of `data-path.txt`, *Help: docs/data-setup.md*, *-game strahd on the command line skips this list*) are gone; `-game` still skips the list.
-- Not yet: choosing a folder by hand (`GameSetup.FromFolder` exists, the screen has no way to it), so a copy outside Steam (GOG, SteamCMD on macOS) is still set up by hand (data-path.txt, section 2).
 
 
 - An image whose files span several extents is refused (none of the games' images has one).
@@ -127,3 +136,4 @@ The game list (`Runtime/Launcher/GameLauncher.cs`) has one line for it at the bo
 - The tests run on .NET, the engine on Unity's Mono. Not tried under Mono yet: `File.Replace` and `DriveInfo` on macOS and Linux, whether Mono marks symbolic links as `ReparsePoint`, and how Mono's `Path.GetFullPath` treats names on Windows (the strict names above keep the risk small). A run in the editor, and later in the first Windows build, settles it.
 - The Windows paths are not tried on Windows yet. A Windows player build of Unity 6000.7.1f1 keeps `Microsoft.Win32.Registry` with `GetValue(string, string, object)` in its `mscorlib.dll`, which is not stripped (checked on the build of 21 December 2026); reading the registry on Windows itself is not tried.
 - GOG's images go by the same names as in data-setup.md, section 1, but the setup has only been tried with the Steam release.
+- *Choose folder*: the macOS dialog was tried with `FolderDialog` itself from a .NET probe on odin (it opens and waits; a cancel ends with exit code 1, which counts as no choice). In the editor on odin (21.12.2026) the English *Strahd* folder of the SteamCMD copy was set up through the list's own way after the dialog, into folders of the test: 21 files, 298 MB, then *Ready*. Not tried yet: the dialog called from a player build on macOS, with a folder name beyond ASCII; the Windows dialogs under Unity's Mono (its `mscorlib` refuses `Type.GetTypeFromCLSID`, so `IFileOpenDialog` is made from a `ComImport` class; if that fails too, the older dialog comes), and `zenity` or `kdialog` from the Linux AppImage. The first player builds settle it.

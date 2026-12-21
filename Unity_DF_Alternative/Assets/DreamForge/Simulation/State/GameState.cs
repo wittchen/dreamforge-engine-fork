@@ -239,11 +239,10 @@ namespace DreamForge.Simulation
         /// <summary>The game's level layout, which the work files of a save are read with (the profile's); null: no work file is read.</summary>
         public LevelLayout LevelLayout;
         /// <summary>
-        /// Builds a level's automap cells when it is written (automap_build_cells): the state, the level, the cells. Null:
-        /// a level keeps the cells it was read with.
+        /// Builds a level's automap cells when it is written (automap_build_cells, <see cref="AutomapCells.ForWork"/>): the
+        /// state, the level, the cells. Null: a level keeps the cells it was read with.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "automap_build_cells comes with the automap stage, which sets it here; until then a level written keeps the automap cells it was read with")]
-        public Func<GameState, LevelState, byte[]> BuildAutomapCells;
+        public Func<GameState, LevelState, byte[]> BuildAutomapCells = AutomapCells.ForWork;
         // ==== Stage "saves", area 1: saving and loading (end) ====
 
         // The world the rules read (gw->monster_types, gw->fixture_types, the view tables).

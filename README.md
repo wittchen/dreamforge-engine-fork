@@ -10,9 +10,9 @@ Releases: [github.com/wittchen/dreamforge-engine-fork/releases/latest](https://g
 
 - **Windows 10 or 11:** `DreamForge-win-Setup.exe`, installs for your user with shortcuts on the desktop and in the start menu. Not signed, so Edge and Windows SmartScreen warn, and Smart App Control blocks it while switched on; what to do: [docs/distribution.md](docs/distribution.md).
 - **Linux:** `DreamForge.AppImage`, made executable.
-- **macOS:** no package yet; build it from source ([docs/data-setup.md](docs/data-setup.md#5-player-builds)).
+- **macOS 12 or later:** `DreamForge-osx-Setup.pkg` (not in v0.1.0 and v0.1.1), installs into Applications; choose *Install for me only*, then no update needs a password. Not notarized by Apple, so macOS opens it only after *Open Anyway* in *System Settings > Privacy & Security*: [docs/distribution.md](docs/distribution.md#macos-installing-and-the-first-start).
 
-- **First start:** DreamForge finds the games in Steam and sets them up on a click ([docs/first-time-setup.md](docs/first-time-setup.md)). A copy outside Steam is set up by hand ([docs/data-setup.md](docs/data-setup.md)).
+- **First start:** DreamForge finds the games in Steam and sets them up on a click ([docs/first-time-setup.md](docs/first-time-setup.md)). A copy outside Steam is set up by hand ([docs/data-setup.md](docs/data-setup.md)); so is one on macOS, where the Steam client presumably doesn't install these Windows games ([docs/first-time-setup.md](docs/first-time-setup.md)).
 - **Updates:** at every start it looks for a new version and updates itself on a click; saves and settings stay.
 
 ## State of the games
@@ -52,6 +52,7 @@ Not yet: a playthrough from start to end checked against the original.
 - A game that isn't set up stays grey and says why; the line at the bottom finds it in Steam, and **Set up** unpacks what it needs and writes `data-path.txt`. **Saves folder** opens the folder of the saves and settings.
 - **Mouse look** (settings row): off by default, so a game plays with the original's controls. On, the mouse turns and tilts the view and a click acts at the small crosshair in the middle; M switches it during play, holding the left Alt (Option) key frees the pointer for the party strip and the menu, Esc frees it until the next click.
 - `-game strahd` (or `menzo`, `prophet`) on the command line skips the list.
+- **Steam** shows you as playing the original game only in a build of your own for macOS or Linux, and in the editor when switched on; the release packages hold nothing of Steam, and Windows builds leave the Steam module out ([docs/data-setup.md](docs/data-setup.md#4-steam-presence)).
 
 ## For developers
 

@@ -587,5 +587,71 @@ namespace DreamForge.Tests.View
             Assert.That(entries.Select(x => x.Order).OrderBy(o => o), Is.EqualTo(Enumerable.Range(0, list.Count)), "every entry ranked once");
             Assert.That(list.PickTarget(g.Here.Monsters, 0), Is.EqualTo(-1), "9 cells away the assassin is too far for a hand button");
         }
-    }
+    
+        // ---- lights (view2.txt, light.*) ----
+
+        /// <summary>
+        /// view_add_light_source against revenloft-re's view2 cases: 256 columns in runs of equal cells with random shades,
+        /// random rings, strengths 0 to 4 on sources 0 to 23; the checksum over every column's shade after each call
+        /// (tests/engine/view/t_view2.c, expected light.s*).
+        /// </summary>
+        [Test]
+        public void LightsBrightenTheColumnsAsTheOriginal()
+        {
+            var expected = new Dictionary<int, (int Calls, string Crc)>
+            {
+                [0] = (40, "ab0a1379"), [1] = (25, "4db0df7b"), [2] = (40, "912c690c"), [3] = (25, "92a18309"),
+                [4] = (40, "dae67127"), [5] = (25, "49ef217e"), [6] = (40, "9e2a513a"), [7] = (25, "86ea37d5"),
+                [8] = (40, "3eb16c07"), [9] = (25, "e4231942"), [10] = (40, "b2499c02"), [11] = (25, "d2f7ef79"),
+                [16] = (40, "8c491afb"), [24] = (40, "2ad370ea"), [32] = (40, "78bab957"),
+            };
+            foreach (var (seed, want) in expected)
+            {
+                var r = new TRand((uint)(100 + seed));
+                int[] ring1 = new int[16], ring2 = new int[16];
+                for (int i = 0; i < 16; i++) { ring1[i] = r.N(9) - 4; ring2[i] = r.N(15) - 7; }
+                int[] cells = new int[256], shades = new int[256];
+                for (int i = 0; i < 256;)
+                {
+                    int run = 1 + r.N(5), cell = r.N(24) + (seed % 3 == 0 ? 0 : 1);
+                    for (int j = 0; j < run && i < 256; j++, i++) { cells[i] = cell; shades[i] = r.N(4); }
+                }
+                uint crc = 0;
+                int calls = 0;
+                var columns = new ViewColumn[256];
+                for (int n = 0; n < 5; n++)
+                    for (int c = 0; c < 24; c += seed % 2 != 0 ? 5 : 3)
+                    {
+                        for (int i = 0; i < 256; i++) columns[i] = new ViewColumn { Cell = cells[i], Shade = shades[i], Height = 0x1234 + i };
+                        DrawList.AddLight(columns, ring1, ring2, new LightSource(n, c));
+                        for (int i = 0; i < 256; i++) crc = CrcLong(crc, columns[i].Shade);
+                        calls++;
+                    }
+                Assert.That((calls, crc.ToString("x8")), Is.EqualTo(want), $"light.s{seed}");
+            }
+        }
+
+        /// <summary>
+        /// A frame's lights brighten the walls the view's columns meet (view_draw_sprites: the collectors, then the walls):
+        /// a figure of a type that gives light 3, in view on its cell, adds 3 to its cell's columns, 2 to the ring around it
+        /// and 1 to the second ring.
+        /// </summary>
+        [Test]
+        public void AFiguresLightBrightensTheWallsAroundIt()
+        {
+            const int w = 10, source = 5 * w + 5;
+            var columns = new[] { source, source + 1, source + 2, source + 3, source - w - 1 }
+                .Select(cell => new ViewColumn { Cell = cell, Height = 0x100 }).ToArray();
+            var scene = new DrawScene
+            {
+                MonsterTypes = new[] { new MonsterType { Light = 3, Views = 1 } },
+                Monsters = new[] { new PlacedObject { Cell = source } },
+                InView = _ => true,
+                Project = (int row, int col, ref int column, out int s) => { column = 0x80; s = 0x200; },
+                Columns = columns, MapWidth = w,
+            };
+            new DrawList().Build(scene);
+            Assert.That(columns.Select(c => c.Shade), Is.EqualTo(new[] { 3, 2, 1, 0, 2 }));
+        }
+}
 }
