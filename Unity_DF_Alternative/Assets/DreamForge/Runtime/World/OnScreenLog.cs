@@ -41,10 +41,11 @@ namespace DreamForge.World
             if (!visible || lines.Count == 0) return;
             if (style == null)
             {
-                style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45), richText = false };
+                style = new GUIStyle(GUI.skin.label) { richText = false };
                 shadow = new GUIStyle(style);
                 shadow.normal.textColor = Color.black;
             }
+            style.fontSize = shadow.fontSize = Mathf.Max(12, Screen.height / 45);   // each time: the window can be resized
             float h = style.fontSize + 6, y = 8;
             foreach (var l in lines)
             {
