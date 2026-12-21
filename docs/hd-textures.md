@@ -88,6 +88,7 @@ The export's manifests use the same names.
 - **The character screen** is composed at 4 × 320 × 400 once any of its art has an override (**CharacterScreen → Hd Scale**). Pictures without a file are drawn as blocks of their original pixels, so they look exactly as before.
 - **The play screen** (`RES2\95.png`) is used as it is. Its 256 × 256 viewport area is cut out so the 3D view shows through. The export writes it with the purple frame colours the original shows (colours 104–127 shifted by 48); start from that.
 - **The compass band** (`RES0\59.png`, *Strahd's Possession*) replaces the whole band. Keep its shape: 232 wide to 14 high at any scale, with the first 40 columns repeated at the right end as in the original (columns c and c + 192 are the same). The window shows the band's middle part for the facing, placed by its share of the band's width, so a larger band moves in finer steps than the original's 192 positions. The edges are darkened by one factor per window column, the same darkening the original's palette shading gives on average; the original's fixed corner colours are not applied. The window is drawn at its place in the 320 × 400 screen and scales with it. Without the file the compass is the original, pixel for pixel.
+- **Films have no overrides.** While a film runs (*Strahd's Possession*'s `CINEnn.ANM`), the whole screen shows its pictures at 320 × 400 in the film's own palette, also when other whole-screen art has overrides.
 - **New files are picked up when Play starts.**
 
 ### Fonts are not overridden by default

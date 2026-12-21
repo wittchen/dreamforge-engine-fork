@@ -21,7 +21,9 @@ namespace DreamForge.World
     /// for a click on them; not in the view from above, where nothing is pumped; the message line shows with the frame.
     /// While a member detects undead or enemies, the Detect labels stand over the figures in the 3D view
     /// (<see cref="DrawDetectLabels"/>). Each layer becomes a texture again
-    /// only when the layers' version, the whole-screen layer's calls or the palettes change; with HD overrides the
+    /// only when the layers' version, the whole-screen layer's calls or the palettes change, while a film runs also when the
+    /// whole-screen layer's list starts again (IndexedCanvas.Resets: each new picture) or the film's palette changes, then the
+    /// whole-screen layer alone, at the screen's size and never with HD overrides; with HD overrides the
     /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
     /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
     /// Only shows; the simulation decides what stands there and when it goes.
@@ -206,6 +208,7 @@ namespace DreamForge.World
         /// <summary>Whether any whole-screen art has an HD override file.</summary>
         bool UsesHd => loader.HdArt != null && (loader.HdArt.HasAny("RES1") || loader.HdArt.HasAny("RES2") || loader.HdArt.HasAny("RES0"));
 
+        [NotOriginal(NotOriginalKind.Addition, "a film's picture shows as each frame of the presentation finds it: when one frame spans several of the game's ticks (fewer than 18 frames a second), the film's pictures between are not shown")]
         void FillFull(Palette palette, bool opened)
         {
             var c = Layers.Full;
@@ -213,14 +216,14 @@ namespace DreamForge.World
             if (!UsesHd || film)
             {
                 // A film's pictures have no HD overrides: at the screen's size, never composed at hdScale times it.
-                if (full != null && full.width != c.Width) { Destroy(full); full = null; }
+                if (full != null && (full.width != c.Width || full.filterMode != FilterMode.Point)) { Destroy(full); full = null; }
                 full = Fill(full, c, palette);
                 fullOps = c.Ops.Count;
                 fullFilm = film;
                 return;
             }
             int w = c.Width * hdScale, h = c.Height * hdScale;
-            if (full != null && full.width != w) { Destroy(full); full = null; }
+            if (full != null && (full.width != w || full.filterMode != FilterMode.Bilinear)) { Destroy(full); full = null; }
             if (full == null)
                 full = new Texture2D(w, h, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
