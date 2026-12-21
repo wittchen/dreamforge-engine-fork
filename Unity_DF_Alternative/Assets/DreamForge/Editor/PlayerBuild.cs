@@ -43,6 +43,7 @@ namespace DreamForge.Build
         [MenuItem("DreamForge/Build/macOS player (Mono)")]
         public static void MacOS() => Build(BuildTarget.StandaloneOSX, "Builds/macOS/DreamForge.app");
 
+
         static void Build(BuildTarget target, string defaultOutput)
         {
             string output = OptionValue(OutputOption) ?? defaultOutput;
@@ -54,6 +55,13 @@ namespace DreamForge.Build
             if (problem != null)
             {
                 Finish(false, $"[Build] {target}: {problem}");
+                return;
+            }
+            // Since Unity 6.7 engine diagnostics belong to the build profile, and the Windows profile has them on from the start:
+            // switch to the target first, so that turning them off and both checks act on the profile that is built.
+            if (EditorUserBuildSettings.activeBuildTarget != target && !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Standalone, target))
+            {
+                Finish(false, $"[Build] {target}: Unity could not switch the active build target to it");
                 return;
             }
             string services = ServicesOff(out bool servicesOff);
@@ -151,6 +159,7 @@ namespace DreamForge.Build
                 if (field == null) return null;
                 return field.propertyType == SerializedPropertyType.Boolean ? (field.boolValue ? 1 : 0) : field.intValue;
             });
+            if (EngineDiagnosticsSettings.enabled) on.Add($"{BuildServices.EngineDiagnostics}: on");
             on.AddRange(BuildServices.Bound(s =>
             {
                 if (!settings.TryGetValue(s.File, out var file)) settings[s.File] = file = Settings(s.File);

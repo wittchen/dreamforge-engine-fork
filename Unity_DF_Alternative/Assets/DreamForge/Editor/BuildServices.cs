@@ -32,17 +32,20 @@ namespace DreamForge.Build
         }
 
         public const string ConnectFile = "UnityConnectSettings.asset";
+        /// <summary>The switch the build reads through EngineDiagnosticsSettings.enabled (Unity 6.7: per build profile), named for the log.</summary>
+        public const string EngineDiagnostics = "engine diagnostics (EngineDiagnosticsSettings.enabled)";
         public const string PlayerFile = "ProjectSettings.asset";
 
         /// <summary>
-        /// Every switch, each off at 0. Unity's names in the editor API: AnalyticsSettings, PerformanceReportingSettings,
-        /// CrashReportingSettings, EngineDiagnosticsSettings, PlayerSettings.enableCrashReportAPI; submitAnalytics and the
-        /// rest have no public setter (read from UnityEditor.CoreModule, Unity 6000.3.29f1).
+        /// Every switch kept in the settings files, each off at 0. Unity's names in the editor API: AnalyticsSettings,
+        /// PerformanceReportingSettings, CrashReportingSettings, PlayerSettings.enableCrashReportAPI; submitAnalytics and the
+        /// rest have no public setter (read from UnityEditor.CoreModule, Unity 6000.3.29f1, the same in 6000.7.1f1). Engine
+        /// diagnostics are not among them: up to Unity 6.3 they were InsightsSettings.m_EngineDiagnosticsEnabled here, since
+        /// 6.7 they belong to the build profile and only EngineDiagnosticsSettings.enabled tells them (<see cref="EngineDiagnostics"/>).
         /// </summary>
         public static readonly IReadOnlyList<Switch> Switches = new[]
         {
             new Switch(ConnectFile, "m_Enabled", "Unity's online services (Unity Connect)"),
-            new Switch(ConnectFile, "InsightsSettings.m_EngineDiagnosticsEnabled", "engine diagnostics"),
             new Switch(ConnectFile, "InsightsSettings.m_Enabled", "Insights"),
             new Switch(ConnectFile, "CrashReportingSettings.m_EnableCloudDiagnosticsReporting", "crash reports"),
             new Switch(ConnectFile, "UnityAnalyticsSettings.m_Enabled", "Analytics"),
@@ -56,7 +59,7 @@ namespace DreamForge.Build
 
         /// <summary>
         /// The fields that bind the project to a Unity Cloud project and organization, each empty when it is not bound (as in
-        /// the project templates Unity 6000.3.29f1 brings). Unity's own way to unbind is Project Settings > Services >
+        /// the project templates Unity 6000.3.29f1 and 6000.7.1f1 bring). Unity's own way to unbind is Project Settings > Services >
         /// General > Unlink Project; only cloudProjectId has a public getter (PlayerSettings, CloudProjectSettings), none a setter.
         /// </summary>
         public static readonly IReadOnlyList<Switch> Binding = new[]
