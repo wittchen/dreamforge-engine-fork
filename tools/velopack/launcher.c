@@ -29,6 +29,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, LPWSTR commandLine, 
         return 0;   // nothing to do on install, update or removal
     if (arguments != NULL) LocalFree(arguments);
 
+    // Velopack's Setup.exe starts the program once right after installing, with VELOPACK_FIRSTRUN set (Update.exe's
+    // start after an update sets VELOPACK_RESTART instead and is not asked about). Ask first rather than open the game.
+    if (GetEnvironmentVariableW(L"VELOPACK_FIRSTRUN", NULL, 0) > 0)
+    {
+        SetEnvironmentVariableW(L"VELOPACK_FIRSTRUN", NULL);
+        if (MessageBoxW(NULL, L"DreamForge is installed. Start it now?", L"DreamForge",
+                        MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) != IDYES)
+            return 0;
+    }
+
     HMODULE player = LoadLibraryW(L"UnityPlayer.dll");
     if (player == NULL)
     {
