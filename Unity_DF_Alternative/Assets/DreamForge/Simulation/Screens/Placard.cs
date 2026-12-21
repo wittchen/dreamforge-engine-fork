@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A placard standing in for what is not built yet (a film): two
-// centred lines in font 1 in the original's stone frame, until the player clicks. Not in the original.
+// A placard standing in for a film whose file is missing (no CD folder): two centred lines in font 1 in the original's
+// stone frame, until the player clicks. Not in the original, which ended the program there.
 using System.Collections.Generic;
 using DreamForge.Core;
 
@@ -11,15 +11,14 @@ namespace DreamForge.Simulation
         /// <summary>The frame: row, column, rows, columns; the two lines' rows; the font.</summary>
         public const int Row = 0x60, Col = 0x50, Rows = 0x40, Cols = 0xa0, FirstLine = 0x70, SecondLine = 0x84, Font = 1;
         /// <summary>The second line of every placard.</summary>
-        public const string NotBuilt = "(not built yet)";
+        public const string NoFilm = "(no film file)";
 
         /// <summary>
-        /// A placard with <paramref name="title"/> over "(not built yet)" in a stone frame; the page is shown until the
+        /// A placard with <paramref name="title"/> over "(no film file)" in a stone frame; the page is shown until the
         /// buttons are released, pressed and released, then the queued clicks are dropped.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "stands in for a film (cine_play), which stays a placard (Thomas, 17.12.2026); " +
-                                                  "its frame's tiles come from a generator of its own (ScreenLayers.PlacardTiles), so for a film the game's random numbers stay the original's; " +
-                                                  "standing in for a screen that draws its stone tiles from the game's random numbers (the game menu's entries, GameMenu.Run) it leaves them otherwise than the original")]
+        [NotOriginal(NotOriginalKind.Addition, "stands in for a film whose file is missing (no CD folder), where the original ended the program (DF-E147; Thomas, 21.12.2026: \"Tafel wie heute\"); " +
+                                               "its frame's tiles come from a generator of its own (ScreenLayers.PlacardTiles), so the game's random numbers stay the original's")]
         public static IEnumerable<Request> Show(GameState g, string title)
         {
             var art = g.Art;
@@ -29,7 +28,7 @@ namespace DreamForge.Simulation
             if (font != null)
             {
                 page.Text(font, title, (TextWrap.ScreenWidth - TextWrap.Measure(font, title)) >> 1, FirstLine);
-                page.Text(font, NotBuilt, (TextWrap.ScreenWidth - TextWrap.Measure(font, NotBuilt)) >> 1, SecondLine);
+                page.Text(font, NoFilm, (TextWrap.ScreenWidth - TextWrap.Measure(font, NoFilm)) >> 1, SecondLine);
             }
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);

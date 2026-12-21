@@ -129,6 +129,28 @@ namespace DreamForge.Tests.Screens
             Assert.That(g.Music.Song, Is.EqualTo(MusicState.None));
         }
 
+        /// <summary>
+        /// front_intro_and_title: Escape in the intro film (cine_play(0) gives 1) skips the prologue film and the cards; the
+        /// intro ends without the logo's flight. Without it the prologue plays, then the three cards and the background.
+        /// </summary>
+        [TestCase(true, new[] { 0 }, 0)]
+        [TestCase(false, new[] { 0, 12 }, 4)]
+        public void EscapeInTheIntroFilmSkipsThePrologueAndTheCards(bool escape, int[] films, int fadesIn)
+        {
+            var g = Bare();
+            g.Story = new StrahdHooks(g);
+            var opened = new List<int>();
+            g.FilmSource = n =>
+            {
+                opened.Add(n);
+                return new Films.AnmWriter(1).Frame(Films.Anm.Clear(), Films.Anm.PaletteRamp()).Frame().ToStream();
+            };
+            var run = Drive(g, TitleScreen.PlayIntro(g, L), 3000, t => escape && t == 1 ? new[] { InputEvent.KeyDown(ScanEscape) } : null);
+            Assert.That(run.Done, Is.True, "the intro ended");
+            Assert.That(opened, Is.EqualTo(films), "the films played");
+            Assert.That(g.PaletteFadesIn, Is.EqualTo(fadesIn), "the cards and the background faded in, or none");
+        }
+
         // The intro and title with the pointer on `row` and the button held from the start (the intro takes no clicks; the
         // menu runs the entry once the pointer has lit it), until the title's choice.
         static (Run run, int choice) Title(GameState g, ProgramConfig config, int row, System.Func<GameState, Out<int>, IEnumerable<Request>> load = null)

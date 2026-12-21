@@ -35,7 +35,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the answer of op 4 was not checked and wrote behind the four slots",
                      "an answer outside 0 to 3 changes nothing", "src/game/script/dialogue.c:602-606")]
-        [NotOriginal(NotOriginalKind.Placeholder, "op 36's film is the game's placard with its effect; the busy pointer while op 38 draws is the presentation's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the busy pointer while op 38 draws is the presentation's")]
         public static IEnumerable<Request> Step(GameState g, Out<int> step)
         {
             var d = g.Dialogue;

@@ -114,28 +114,36 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The intro: the intro film, the prologue film with its music, the cards' music and a wait, the three cards each
-        /// faded in and standing its ticks, the title's background, and the logo's flight; Escape in a card or on the
-        /// background ends it at once (the music stops, no flight).
+        /// faded in and standing its ticks, the title's background, and the logo's flight; Escape in a film, a card or on
+        /// the background ends it at once (the music stops, no flight): Escape in the intro film skips the prologue too.
+        /// A placard standing in for a film (no film file) cannot be skipped.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_intro_and_title")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the films are placards (Thomas, 17.12.2026), which cannot be skipped, so the intro goes on after them")]
         [NotOriginal(NotOriginalKind.Addition, "each fade out stands SpellBookScreen.FadeTicks, as the spell book screens' fades; the original's fade took the machine's time")]
         public static IEnumerable<Request> PlayIntro(GameState g, TitleLayout l)
         {
             var page = g.Screen.OpenFull();                             // gfx_clear_both_pages
             g.ScreenPalette = l.FilmPalette;
-            if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.IntroFilm));
-            if (l.PrologueMusic >= 0)
+            var film = new Out<FilmResult>();
+            if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.IntroFilm, film));
+            bool skipped = film.Value == FilmResult.Aborted;            // cine_play(0)'s return
+            if (!skipped)
             {
-                MusicPlayer.Stop(g);                                    // snd_music_stop
-                MusicPlayer.PlayFade(g, l.PrologueMusic, MusicPlayer.LevelSong, g.Music.FadeTime);    // snd_music_play_fade(0x19, 1, 0x9c4)
+                if (l.PrologueMusic >= 0)
+                {
+                    MusicPlayer.Stop(g);                                // snd_music_stop
+                    MusicPlayer.PlayFade(g, l.PrologueMusic, MusicPlayer.LevelSong, g.Music.FadeTime);    // snd_music_play_fade(0x19, 1, 0x9c4)
+                }
+                if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.PrologueFilm, film));
+                skipped = film.Value == FilmResult.Aborted;
             }
-            if (g.Story != null) yield return Request.Call(g.Story.PlayScene(l.PrologueFilm));
-            if (l.CardMusic >= 0) MusicPlayer.PlayFade(g, l.CardMusic, MusicPlayer.LevelSong, g.Music.FadeTime);    // snd_music_play_fade(0x2c, 1, 0x9c4)
-            Ticks.FrameMark(g);
-            yield return Request.Frame(l.CardWait);                     // clock_wait_ticks(0x78, 0)
-            page.Fill(IndexedCanvas.Clear);
-            bool skipped = false;
+            if (!skipped)
+            {
+                if (l.CardMusic >= 0) MusicPlayer.PlayFade(g, l.CardMusic, MusicPlayer.LevelSong, g.Music.FadeTime);    // snd_music_play_fade(0x2c, 1, 0x9c4)
+                Ticks.FrameMark(g);
+                yield return Request.Frame(l.CardWait);                 // clock_wait_ticks(0x78, 0)
+                page.Fill(IndexedCanvas.Clear);
+            }
             for (int card = 0; card < l.CardAt.Length && !skipped; card++)
             {
                 if (card > 0)

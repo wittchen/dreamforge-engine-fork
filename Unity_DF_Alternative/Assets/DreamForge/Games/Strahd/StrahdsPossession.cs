@@ -340,7 +340,7 @@ namespace DreamForge.Games
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
                                      ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17, MusicStartVolume = StrahdMainLoop.GameInitVolume,
-                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks,
+                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks, FilmFile = StrahdStory.FilmFile,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
                                      Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
                                      SaveScreen = StrahdSaves.Layout,

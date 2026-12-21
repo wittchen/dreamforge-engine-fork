@@ -26,13 +26,8 @@ namespace DreamForge.Simulation
         /// </summary>
         Defeat,
         /// <summary>
-        /// The game's ending is over: its film was shown (the game_exit(0xc) after it). The simulation stands from here on;
-        /// the presentation goes back to the title, as after the <see cref="Defeat"/>.
-        /// </summary>
-        GameEnd,
-        /// <summary>
-        /// The program ends with exit code <see cref="GameEvent.Value"/> (game_exit: 0 from the title's quit, -1 from the
-        /// game menu's). The simulation stands from here on; the presentation ends the program.
+        /// The program ends with exit code <see cref="GameEvent.Value"/> (game_exit: 0 from the title's quit and the end of
+        /// the credits after the game's ending, -1 from the game menu's). The simulation stands from here on; the presentation ends the program.
         /// </summary>
         Exit,
         /// <summary>The PC speaker's short beep (sys_beep: pf_speaker_on(0x416), a tone of 1046 Hz, for six clock ticks), as when the automap's text file cannot be written; whatever the sound option.</summary>

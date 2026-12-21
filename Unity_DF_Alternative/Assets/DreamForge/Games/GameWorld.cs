@@ -86,6 +86,8 @@ namespace DreamForge.Games
         public int MusicStartVolume;
         // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
         // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
+        /// <summary>The file name of film n as a format string (S: "CINE{0:D2}.ANM", in the CD folder); null: the game has no films (placards).</summary>
+        public string FilmFile;
         // ==== Stage "films and credits", area 4: the films and the credits (end) ====
     }
 
@@ -160,6 +162,8 @@ namespace DreamForge.Games
             g.Automap.Layout = w.Automap;          // stage "automap", area 1
             g.Automap.IsAlly = w.IsAllyType;
             // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
+            if (w.FilmFile != null)                                     // a missing file throws, which the player takes as no film
+                g.FilmSource = n => new System.IO.MemoryStream(read(string.Format(System.Globalization.CultureInfo.InvariantCulture, w.FilmFile, n)), false);
             // ==== Stage "films and credits", area 4: the films and the credits (end) ====
             g.Story = w.Story(g);
             return g;

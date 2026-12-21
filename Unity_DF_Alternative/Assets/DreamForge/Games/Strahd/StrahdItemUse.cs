@@ -37,20 +37,6 @@ namespace DreamForge.Games
         public static bool SlingAimsAt(int type) => type < 0x22;
 
         /// <summary>
-        /// The leaving after the ending's film (game_exit(0xc)): posts <see cref="GameEventKind.GameEnd"/> and never returns,
-        /// as the defeat does (<see cref="CombatFlow.Defeat"/>), so the main loop does not go on; the presentation goes back
-        /// to the title, as the original's starter does with this exit code.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_exit")]
-        [NotOriginal(NotOriginalKind.Addition, "game_exit(0xc) after the ending becomes the GameEnd event and a sequence that stands for good: the presentation loads the game's scene anew, " +
-                                               "which begins with the title, where the original's starter started the program again")]
-        internal static IEnumerable<Request> ExitAfterEnding(GameState g)
-        {
-            g.Events.Post(GameEventKind.GameEnd);
-            for (;;) yield return Request.Frame(StrahdMainLoop.FrameTicks);
-        }
-
-        /// <summary>
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/>, a scroll or an item that is no
         /// weapon (the rest of item_use_hand after the thrown items and weapons). <paramref name="handled"/> gets 1.
         /// </summary>
@@ -158,8 +144,7 @@ namespace DreamForge.Games
                         yield return Request.Call(StrahdMainLoop.WorldStepAndRender(g));
                         SoundQueue.Flush(g);                                            // snd_sfx_flush_queue, with the frame shown
                         yield return Request.Frame(StrahdMainLoop.FrameTicks);     // gfx_present_page
-                        yield return Request.Call(StrahdStory.PlayScene(g, 0xa));
-                        yield return Request.Call(ExitAfterEnding(g));                 // game_exit(0xc)
+                        yield return Request.Call(StrahdStory.PlayScene(g, StrahdStory.EndingScene));   // never returns: the credits end the program, so game_exit(0xc) after it is dead code
                     }
                     break;
                 case 0x113:

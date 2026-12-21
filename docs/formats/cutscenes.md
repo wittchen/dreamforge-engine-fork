@@ -50,6 +50,8 @@ Other types (none is in the files) are read and passed over. The words of types 
 - **Planes (type 8):** a 320 × 256 picture plane by plane: byte `k` of plane `p` is pixel `x = ((0xFF0 + k) mod 80) · 4 + p`, `y = (0xFF0 + k) div 80`, so rows 51 to 306; the rest of the picture stays.
 - **Timing:** a frame with type 3 or 8 waits 6 ticks (the prologue, film 12: 2), any other frame the header's ticks. The header has 1 in all films but 10 and 11, which have 0. A frame shows what the frames before left: the picture stays from frame to frame.
 - **Order in a frame:** the commands in the file's order (speech plays at once, a music change waits for its fade), then the caption band, the picture shown, the queued sound, the palette, the wait, then the check for Esc.
+- The player (`FilmPlayer`) runs a frame's commands in file order: a voice (9) plays at once; music (5) fades the old song out and waits for the fade (up to 2.5 s, the frame stands meanwhile), then plays group, song + 1 at tempo and volume 100 with a fade (group 0x15 as 0x30 in film 11); a sound (6) is queued and played with the picture (3, 0xf and 0x88 are left out); a caption (7) is string 0x324 + its index in the command's font, printed centred from row 320 in steps of 16 over the band filled with colour 0, in the glyphs' own colours, every frame until the next command 7.
+- A frame stands 6 ticks when it had a command 3 or 8 (the prologue 2), else the header's ticks; films 10 and 11 give 0 in the header, which the fork plays as 1 (DF-E146). The wait counts from the frame's start, a music command's wait included. Esc is peeked once a frame after the wait and ends the whole film; other keys and clicks do nothing.
 
 ### Sound in S's films
 
@@ -72,16 +74,16 @@ What the 13 films of S carry, counted with the fork's readers (December 2026) af
 - **Sounds:** number + INIT entry 9 gives 7 different `RES6` entries (49, 56, 63, 65, 67, 68, 172), all present.
 - **Speech:** 46 different `RES10` entries (0–17, 20–47), all present.
 - **Music:** groups 18 to 23, always song 1 (data word + 1); in the ending with no survivors the game turns group 0x15 into 0x30 (48) (revenloft-re `player.c`).
-- So a film needs effects, speech and music changes with fades, frame by frame. The engine plays none of them yet (see "What starts a film").
+- So a film needs effects, speech and music changes with fades, frame by frame; the engine's player plays them (see the player above and "What starts a film").
 
 ### What starts a film (S)
 
-The engine shows a placard for a film and runs what the film does to the game (`StrahdStory.PlayScene`, `SceneEffect`). Of the film's sound only the music's frame plays (the music remembered and faded out before the placard, brought back after it; roadmap item 45); the film's own music, sounds and voices are not played. From revenloft-re and S's data:
+The engine plays a film from its file (`FilmPlayer`) and runs what the film does to the game (`StrahdStory.PlayScene`, `SceneEffect`): the music is remembered and faded out before the film and brought back after it, not after films 2 to 7, which enter a level with its own music. Without the film's file (no CD folder) a placard stands in, where the original ended the program (DF-E147). After the endings (film 10, or 11 when no member lives), also after Esc, the credits follow (`credits_run`, `StrahdCredits`) and the program ends: the rest of `cine_end` never runs, so the film's last music (group 22, song 1) plays on into the credits, nothing fades, no effect and no redraw follow. Esc in the intro film skips the prologue and the cards, Esc in the prologue the cards (`frontend.c`). From revenloft-re and S's data:
 
 - **Trigger lists:** operation 11 with a film number: film 7 on level 0x0c, 9 on 0x0d, 2 on 0x1f, each run by a floor trigger; the film ends the list ([levels.md](levels.md#trigger-lists)).
 - **Conversations:** op 36 in script 16 starts film 6, in script 32 film 1, and ends the conversation.
-- **Program:** film 8 after the seed puzzle, film 10 at the end of the game.
-- So five film numbers come from the data (1, 2, 6, 7, 9). After a film the original draws the play screen again (`cine_end`), except after films 0 and 12; after op 36 a second redraw follows at the conversation's end, both with the world stopped. Films 2–7 change the level while a conversation's screen may be open; the order of closing the screen, entering the level and redrawing follows `src/engine/cine/player.c:381-411` and `src/game/script/dialogue.c:923-949` (revenloft-re 10017b3).
+- **Program:** film 8 after the seed puzzle, film 10 at the end of the game (11 when no member lives), after which the credits run and the program ends; films 0 and 12 at the first title, film 0 again from the title's menu.
+- So five film numbers come from the data (1, 2, 6, 7, 9). After a film the original draws the play screen again (`cine_end`), except after films 0 and 12 and after the endings (10, 11), whose credits end the program; after op 36 a second redraw follows at the conversation's end, both with the world stopped. Films 2–7 change the level while a conversation's screen may be open; the order of closing the screen, entering the level and redrawing follows `src/engine/cine/player.c:381-411` and `src/game/script/dialogue.c:923-949` (revenloft-re 10017b3).
 
 ## `.ACT` (*Stone Prophet*)
 

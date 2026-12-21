@@ -361,9 +361,6 @@ namespace DreamForge.World
                 case GameEventKind.Defeat:
                     BackToTitle("defeated");
                     break;
-                case GameEventKind.GameEnd:
-                    BackToTitle("the game is won");
-                    break;
                 case GameEventKind.Exit:
                     EndProgram(e.Value);
                     break;
@@ -374,16 +371,16 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The end of the defeat (CombatFlow.Defeat posts it after the last click) or of the game's ending (GameEnd, after
-        /// its film), the original's game_exit(0xc), after which its starter clears the party and starts the program again,
-        /// which shows the title: the game's scene loads anew (GameStart.Begin), which begins with the title (LevelLoader;
+        /// The end of the defeat (CombatFlow.Defeat posts it after the last click), the original's game_exit(0xc), after
+        /// which its starter clears the party and starts the program again, which shows the title (the game's ending ends
+        /// the program after its credits instead, GameEventKind.Exit with exit code 0): the game's scene loads anew (GameStart.Begin), which begins with the title (LevelLoader;
         /// a developer's start begins at its level again), so nothing of this run is kept. <paramref name="why"/> goes to the log.
         /// </summary>
         void BackToTitle(string why)
         {
             if (leaving) return;
             leaving = true;
-            runner = null;   // the defeat's or the ending's sequence stands for good; nothing is pumped until the scene is gone
+            runner = null;   // the defeat's sequence stands for good; nothing is pumped until the scene is gone
             SimulationKeys.TextEntry = false;
             Log($"{why}: the game's scene starts again");
             GameStart.Begin(loader.Game);
