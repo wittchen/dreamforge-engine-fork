@@ -5,8 +5,9 @@
 #   e.g. tools/net_probe.sh Unity_DF_Alternative/Builds/macOS/DreamForge.app 60 .arbeit/netprobe
 # The app gets the game data through DREAMFORGE_DATA_PATH, set to the data-path.txt at the root of this checkout
 # (docs/data-setup.md); without that file the probe stops (exit 5), since an app without game data only shows the game
-# list and the probe would prove nothing about a game. Without app args it starts Strahd's Possession (-game strahd),
-# which plays its intro film.
+# list and the probe would prove nothing about a game. Unless the app args name a game (-game), it starts Strahd's
+# Possession (-game strahd), which plays its intro film. Further app args go through, e.g. -batchmode for a run
+# without a window.
 # Writes into the log folder: player.log (the app's own log, -logFile), lsof.txt (every poll that saw a socket),
 # polls.txt (one line per second, child processes), nettop.txt and summary.txt.
 # Exit code: 0 no socket seen, 1 a socket seen, 2 bad arguments, 3 the positive probe failed (lsof sees nothing),
@@ -36,7 +37,7 @@ if [ ! -e "$data_path" ]; then
   echo "no data-path.txt at the root of this checkout ($data_path): an app without game data only shows the game list" >&2
   exit 5
 fi
-[ $# -gt 0 ] || set -- -game strahd
+case " $* " in *" -game "*) ;; *) set -- -game strahd "$@" ;; esac
 mkdir -p "$logdir"
 logdir=$(cd "$logdir" && pwd)
 polls="$logdir/polls.txt" sockets="$logdir/lsof.txt"
