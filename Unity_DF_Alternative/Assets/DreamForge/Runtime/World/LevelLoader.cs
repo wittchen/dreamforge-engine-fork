@@ -1136,8 +1136,51 @@ namespace DreamForge.World
         {
             if (parsedLevel == null || root == null) return;
             UpdateBackdrop();
+            ShowWallFrames();
             MoveDecalsTowardsCamera();
         }
+
+        // ==== Stage "missing functions", area E: wall texture frames (begin) ====
+
+        short[][] builtTables;          // the level's texture tables when its faces were built
+        LevelTextureCache framesCache;  // the cache whose materials the frames below were put on
+        readonly Dictionary<int, int> shownTextures = new Dictionary<int, int>(), appliedTextures = new Dictionary<int, int>();
+
+        /// <summary>
+        /// A level's faces are about to be built: the materials show their own textures again, and the level's texture
+        /// tables are kept to compare the frames with (<see cref="ShowWallFrames"/>).
+        /// </summary>
+        void BeginWallFrames()
+        {
+            if (framesCache == textureCache && textureCache != null)
+                foreach (var kv in appliedTextures)
+                    if (kv.Value != kv.Key) textureCache.Show(kv.Key, kv.Key);
+            appliedTextures.Clear();
+            framesCache = textureCache;
+            var t = parsedLevel.Header.TextureTables;
+            builtTables = t.Length >= 4 ? WallTextureFrames.Copy(t) : null;
+        }
+
+        /// <summary>
+        /// The wall textures the simulation changed since the level's faces were built show on those faces
+        /// (level_animate_wall_textures: the mirrors and their kin, the swapped textures), by changing the textures of the
+        /// built keys' materials.
+        /// </summary>
+        void ShowWallFrames()
+        {
+            if (builtTables == null || textureCache == null || !IsTextured) return;
+            if (framesCache != textureCache) { appliedTextures.Clear(); framesCache = textureCache; }
+            WallTextureFrames.Shown(builtTables, parsedLevel.Header.TextureTables, shownTextures);
+            foreach (var kv in shownTextures)
+            {
+                int was = appliedTextures.TryGetValue(kv.Key, out int w) ? w : kv.Key;
+                if (was == kv.Value) continue;
+                textureCache.Show(kv.Key, kv.Value);
+                appliedTextures[kv.Key] = kv.Value;
+            }
+        }
+
+        // ==== Stage "missing functions", area E: wall texture frames (end) ====
 
         /// <summary>
         /// The decals as the original projects them (DecalRule.TowardsCamera, revenloft-re src/engine/view/vmath.c
@@ -1337,6 +1380,7 @@ namespace DreamForge.World
             backdropOn = originalProjection && BackdropAvailable() && BackdropTiles(parsedLevel.Header);
             backdropChanged = true;
             settings.CeilingBehind = backdropOn && !LevelTextures.HasSky(parsedLevel.Header);
+            BeginWallFrames();
             meshes = LevelGeometryBuilder.Build(parsedLevel, settings, textured ? levelTextures : null, doorCells);
             builtCell = cellSize;
             builtRow = rowHeight;

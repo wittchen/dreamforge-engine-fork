@@ -139,6 +139,26 @@ namespace DreamForge.World
             return m;
         }
 
+        /// <summary>
+        /// Draws the faces of <paramref name="key"/> with the picture of <paramref name="shown"/> (and its shade steps or
+        /// indices): a level's faces keep the keys they were built with while the original changes their wall textures
+        /// every frame (level_animate_wall_textures, Simulation.WallTextureFrames). <paramref name="shown"/> equal to
+        /// <paramref name="key"/> draws its own picture again.
+        /// </summary>
+        public void Show(int key, int shown)
+        {
+            if (key < 0 || shown < 0 || res == null || shown >= res.Entries.Count) return;
+            foreach (var kv in materials)
+            {
+                if (kv.Key.Key != key) continue;
+                var m = kv.Value;
+                m.mainTexture = Texture(shown);
+                if (!m.IsKeywordEnabled("_WALLSHADE_ON") || originals.ContainsKey(shown)) continue;
+                if (kv.Key.Shading >= DreamForge.Simulation.WallShade.ByRow) m.SetTexture("_IndexTex", IndexTexture(shown));
+                else m.SetTexture("_ShadeTex", ShadeSteps(shown));
+            }
+        }
+
         /// <summary>The texture key of a material this cache made (<see cref="Material"/>); false for any other material.</summary>
         public bool KeyOf(Material m, out int key)
         {
