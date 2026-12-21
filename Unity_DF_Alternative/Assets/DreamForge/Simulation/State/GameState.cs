@@ -4,6 +4,7 @@
 // include/save_fmt.h). Filled from a save by ReadSave.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -124,6 +125,23 @@ namespace DreamForge.Simulation
         /// <summary>The automap while its screen runs: the level shown, the scroll origin, the class bytes, the title, the frame's seeds, the notes switch; its layout from the game.</summary>
         public readonly AutomapState Automap = new AutomapState();
         // ==== Stage "automap", area 1: the automap's state (end) ====
+        // ==== Stage "films and credits", area 2: the films (begin) ====
+        /// <summary>
+        /// Opens film n's file (CINEnn.ANM, in the game's CD folder) for reading (<see cref="AnmFile.Open"/>); null, or
+        /// null returned: no film, the placard stands in (Thomas, 21.12.2026: "Tafel wie heute"). The game sets it.
+        /// </summary>
+        public Func<int, Stream> FilmSource;
+        /// <summary>
+        /// The palette the whole screen is shown in while a film runs: <see cref="AnmFile.PaletteBytes"/> bytes with 6 bits
+        /// per component, without the option "Palette Intensity" (Thomas, 21.12.2026: "Nein, wie im Original"); null: no
+        /// film palette. Only for the presentation.
+        /// </summary>
+        public byte[] FilmPalette;
+        /// <summary>Counts every change of <see cref="FilmPalette"/> (and of its bytes), so the presentation loads it once per change.</summary>
+        public int FilmPaletteVersion;
+        /// <summary>The pointer is hidden while a film runs (cine_begin's mouse_hide, cine_end's mouse_show). Only for the presentation.</summary>
+        public bool FilmHidesPointer;
+        // ==== Stage "films and credits", area 2: the films (end) ====
         /// <summary>Ambient light and light boost (shade_set_ambient, shade_set_boost).</summary>
         public int Ambient, LightBoost;
         /// <summary>The hour the sky was last updated for, -1 for none; the night picture shown (-1 by day) and the next one (g_sky_last_hour, g_sky_night_picture, g_sky_next_night_picture).</summary>

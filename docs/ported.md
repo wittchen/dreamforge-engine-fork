@@ -1100,6 +1100,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 
 | Code | Kind | Why |
 |---|---|---|
+| `DreamForge.Formats.AnmFile.Open` | Placeholder | the reader of the films comes with the stage "films and credits", area 1 |
+| `DreamForge.Formats.AnmPlayback.Next` | Placeholder | the decoder of the films comes with the stage "films and credits", area 1 |
 | `DreamForge.Formats.Character.Encode` | Inferred | the fields the port does not type (the age, unk_11b, unk_1f6, the name's bytes behind its zero) are written from the record as read; a record made new without one has zeros there |
 | `DreamForge.Formats.DialogueScript.Read` | Addition | a count running past the entry is an error; the original reads it into its 4096-byte buffer without a check |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
@@ -1178,6 +1180,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Experience` | Inferred | published AD&D 2nd edition experience tables |
 | `DreamForge.Simulation.EyePlacement.InParty` | Addition | a modern choice: the eye in the party instead of behind it |
 | `DreamForge.Simulation.FileOptionsStore` | Addition | GAME.OPT is kept in the user's folder (the host names it), written through a file beside it that takes its place; the original wrote GAME.OPT in the game's folder in place (res_options_write) |
+| `DreamForge.Simulation.FilmPlayer.Play` | Placeholder | the player of the films comes with the stage "films and credits", area 2; until then no film runs and the caller shows its placard |
 | `DreamForge.Simulation.FloorItems.Drop` | Addition | the presentation hears of the item dropped (GameEventKind.ItemDropped) and redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.FloorItems.Take` | Addition | the presentation hears of the item taken (GameEventKind.ItemTaken) and redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.FolderSaveStore` | Addition | the saves lie in the player's folder with the game's folder read as a fall-back (stage saves, Thomas, 19.12.2026); the original keeps them in the game's folder |
@@ -1445,6 +1448,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameWorld.Start` | Addition | the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save |
 | `DreamForge.Games.StrahdAppIcon` | Addition | the app icon of a player build; the original is a DOS program without one |
 | `DreamForge.Games.StrahdCreation.Layout` | Addition | the owner's decision, 20.12.2026 (after -card-pace 1 in the player build): each picture of the cards' animations stands 1 tick, half a frame of the main loop; the original showed them as fast as it drew them |
+| `DreamForge.Games.StrahdCredits.Run` | Placeholder | the credits come with the stage "films and credits", area 4; until then nothing is shown |
 | `DreamForge.Games.StrahdItemUse.CastFromScroll` | Placeholder | the member's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state |
 | `DreamForge.Games.StrahdItemUse.ExitAfterEnding` | Addition | game_exit(0xc) after the ending becomes the GameEnd event and a sequence that stands for good: the presentation loads the game's scene anew, which begins with the title, where the original's starter started the program again |
 | `DreamForge.Games.StrahdItemUse.Use` | Placeholder | the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state |

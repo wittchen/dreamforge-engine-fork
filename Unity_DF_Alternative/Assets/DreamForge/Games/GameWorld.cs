@@ -85,6 +85,8 @@ namespace DreamForge.Games
         /// </summary>
         public int MusicStartVolume;
         // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
+        // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
+        // ==== Stage "films and credits", area 4: the films and the credits (end) ====
     }
 
     public static class GameWorld
@@ -157,6 +159,8 @@ namespace DreamForge.Games
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Automap.Layout = w.Automap;          // stage "automap", area 1
             g.Automap.IsAlly = w.IsAllyType;
+            // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
+            // ==== Stage "films and credits", area 4: the films and the credits (end) ====
             g.Story = w.Story(g);
             return g;
         }

@@ -27,6 +27,20 @@ namespace DreamForge.World
         }
 
         /// <summary>
+        /// The palette of the whole-screen layer while a film runs: <paramref name="filmSix"/> (<see cref="AnmFile.PaletteBytes"/>
+        /// bytes, 6 bits per component, GameState.FilmPalette) made 8 bits, without the palette's intensity and without
+        /// dimming (Thomas, 21.12.2026: "Palette Intensity" in a film "Nein, wie im Original"); without one (null) the
+        /// palette <see cref="ForFull(int, Func{int, Palette}, Palette, int, bool, int)"/> gives.
+        /// </summary>
+        public static Palette ForFull(int count, Func<int, Palette> get, Palette paletteSet, int screenPalette, bool dimmed, int intensity, byte[] filmSix)
+        {
+            // ==== Stage "films and credits", area 3: the film's palette (begin) ====
+            if (filmSix != null) throw new NotImplementedException("stage \"films and credits\", area 3: the film's palette");
+            // ==== Stage "films and credits", area 3: the film's palette (end) ====
+            return ForFull(count, get, paletteSet, screenPalette, dimmed, intensity);
+        }
+
+        /// <summary>
         /// <paramref name="palette"/> (8 bits per component, made from COLORS' 6-bit values by ColorsFile.Scale6To8) with
         /// the palette's intensity <paramref name="level"/> (GameOptions.PaletteIntensity) on its 6-bit values
         /// (ColorsFile.ApplyBrightness, pal_apply_brightness), made 8 bits again; the same palette when the level leaves it
