@@ -521,7 +521,7 @@ In *Strahd* the same mistake has a second effect: for monsters that should need 
 ✅ Confirmed in machine code · **🎮 Needs in-game check** for what the player sees
 
 - A check for four collectable parts tests parts 1, 2, 3 and then 3 again, so **three of the four** are enough.
-- One companion's "has left" flag is written as 33 and read as 27, so one conversation can't happen.
+- One companion's "has left" flag is written as 33 and read as 27, so one conversation can't happen. The companion is back where it was first met instead (seen on the engine's simulation, 2026-12-21).
 - One floor action marks the wrong remark as said (0x9D instead of 0xBB).
 - One dialogue line depends on a flag that is cleared before it could be used.
 
@@ -590,3 +590,4 @@ How it was checked, and what was *not* checked.
 | 2026-11-24 | F-49 to F-52 added (*Strahd*: story machinery, early script set, flag slips, lost handlers). Q13 lead, Q19 added |
 | 2026-11-25 | Public edition: spoilers, an instruction listing and quoted strings replaced by descriptions |
 | 2026-12-18 | F-29: other games of the studio, from a search of public sources (2026-12-10). F-21: DFA is also in *Chronomaster* and *Anvil of Dawn* |
+| 2026-12-21 | F-51: where the companion with the slipped flag is after its farewell |
