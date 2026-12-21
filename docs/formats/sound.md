@@ -92,6 +92,27 @@ A 4-operator timbre adds bytes 14 to 24 for the second operator pair: 14 to 18 a
 
 What **S** has: 233 timbres, all different, all 14 bytes: bank 0 128 times, bank 1 52 times, bank 127 (rhythm) 53 times; the same file in the install and CD folders.
 
+## The sound setup file `SOUND.CFG` (S)
+
+The game's setup (`SOUND.BAT`, `SINSTALL.EXE`) writes the chosen devices into `SOUND.CFG` in the game's folder. The game reads exactly 59 (0x3B) bytes of it once at start and hands the block on from `CODE.1` to `CODE.2`, so a change takes effect only after a restart (revenloft-re `src/engine/core/sys.c` `sys_init`, `include/records.h` `struct game_config`). Words are little-endian `u16`; a shorter file leaves the rest of the block 0.
+
+| Offset | Content | Read by the game |
+|---|---|---|
+| 0x00 | music: port, IRQ, DMA, DRQ (`u16` each, −1 for none) | yes |
+| 0x08 | the music device's setup code: 0x71 turns all sound off (music and effects), 0x79 writes the mixer at the effects' port; other codes only matter to the setup | compared |
+| 0x0A | effects: port, IRQ, DMA, DRQ | yes |
+| 0x12 | the effects device's setup code | no |
+| 0x14 | effects driver present (non-zero) | yes |
+| 0x16 | the music driver's file name, 14 bytes, zero-padded | yes |
+| 0x24 | the effects driver's file name, 14 bytes, zero-padded | yes |
+| 0x32 | music mode: 0 no timbre library; 1 or 2 FM (song groups 0 to 48 with `SAMPLE.AD`); 3 General MIDI (groups + 49, volume 90 %, no timbre library); 4 MT-32 (groups + 49) | yes (`music.c`) |
+| 0x34 to 0x3A | setup fields *(likely: 0x36 and 0x38 the setup's list entries for the effects and the music)* | no |
+
+- A music driver that fails (file missing, wrong driver type, card not found) makes `snd_music_init` return quietly: no music, while the effects and the game go on. `GAME.OPT` can still switch the music off on its own.
+- `SINSTALL.EXE` holds a table of ready-made 59-byte templates from file offset 0x5961C, one every 0x3B bytes (36 places, some empty). For two cards it takes the music half of one template and the effects half of another *(likely: the install below is built that way)*. The install read on 20.12.2026 combines "MT-32 only" (port 0x330, IRQ 2, code 0x78, `a32mt32.dll`, mode 4) with a Sound Blaster Pro for the effects (0x220, IRQ 7, DMA 1, code 0x7A, `a32sbpdg.dll`).
+- To hear the FM songs the fork plays, take the music half of the template "Ad Lib alone" (offset 0x5991B): port 0x388, IRQ, DMA and DRQ −1, code 0x68, `a32adlib.dll`, mode 1, and keep the effects half. The Ad Lib driver shares no IRQ or DMA with the effects driver, and the setup never pairs `a32sbfm.dll` with `a32sbpdg.dll` (only with `a32sbdg.dll`). The comparison in DOSBox on 21.12.2026 ran this way, with the file put back afterwards (roadmap item 45): the original played its music and effects.
+- Which setup code names which card is not read; that would need the setup disassembled. For the game only 0x71 and 0x79 count.
+
 ## Another game (M, P)
 
 What the S stage leaves to check for *Menzoberranzan* and *Stone Prophet*; none of it is read in their files or code yet.
@@ -100,3 +121,4 @@ What the S stage leaves to check for *Menzoberranzan* and *Stone Prophet*; none 
 - **XMIDI and the timbre library** are formats of the Audio Interface Library, and their readers and the driver model name no game. Whether M and P bring a `SAMPLE.AD` (or another timbre file) and split their song groups between FM and MT-32 by an INIT value as S does (INIT byte 16) is not checked; nor whether their banks hold a patch or bank from 128 to 254, which the original's signed lookup never finds (above).
 - **Fade times** are milliseconds on every game that uses AIL 2: the driver's ramp counts 100 µs units, 83 per 120 Hz service (revenloft-re `src/platform/audio/pfa_seq.c`, `pfa.h`); revenloft-re's comments in `music.c` that call them driver ticks are inexact. S passes 2500 (0x9C4) everywhere.
 - **The OPL chip** is the same for every game whose music an AIL FM driver writes to it; assumed, not checked, that M and P use AIL 2 FM drivers, so they would need only their song groups and their timbre library.
+- **`SOUND.CFG`.** Whether M and P read the same 59-byte block (their drivers are AIL/32 too, assumed) and pick FM or MT-32 songs by the same mode word is not checked.

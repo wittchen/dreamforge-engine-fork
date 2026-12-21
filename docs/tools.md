@@ -44,6 +44,17 @@ Tools for analysing the original games, checking the engine against them and pre
 | Compare pictures | [odiff](https://github.com/dmtrKovalenko/odiff), [pixelmatch](https://github.com/mapbox/pixelmatch) | Original frame against engine frame |
 | Unity | [Unity Test Framework](https://docs.unity3d.com/Packages/com.unity.test-framework@latest), [Unity-MCP](https://github.com/CoplayDev/unity-mcp) | Tests; let an agent drive the editor |
 
+## Checking against the original in DOSBox Staging
+
+How the comparisons of December 2026 ran (roadmap items 40 to 45). The configuration file stays local, as it names the game's folders.
+
+- **Settings:** `[render]` `shader = sharp`, `aspect = on`, `image_adjustments = off`, so the pixels stay sharp at 4:3 without colour changes; `[dosbox]` `machine = svga_s3`, `memsize = 16`; `[mixer]` `nosound = true` unless the sound is compared. `[autoexec]` mounts the install's `GAME` folder as C: and the CD image as D: (`imgmount … -t iso`), changes to `RLOFT` and calls `RLOFT.BAT`.
+- **Screenshots:** on macOS the default key Cmd+F5 belongs to VoiceOver. Bind another key in a mapper file (`[sdl]` `mapperfile`) to the event `hand_scrshot` (the comparisons used the key left of 1); the pictures land in the folder `capture_dir` of `[capture]`.
+- **What the original writes into its game folder:** S quick-saves into `SAVE00` (the fork's Q), SAVE in the menu bar writes a slot `SAVEnn`, SAVE and PRINT on the automap write `AUTOMAPS/`, leaving OPTIONS writes `GAME.OPT` *(likely, as the fork does)*. The install has the folders `SAVE00` to `SAVE10`; only `SAVE01`, the quick start, holds files. Copy saves only into free slots and take them out afterwards.
+- **Saves both ways:** slots written by the fork, copied into free slots of the original's folder, load in the original without a message; a slot the original saves shows on the fork's load screen, as the fork reads every slot it lacks from the game's folder ([data-setup.md](data-setup.md)). A save at any place comes from the save probe `tools/save_probe/` ([formats/saves.md](formats/saves.md#strahds-possession)).
+- **Sound:** DOSBox Staging brings no MT-32 ROMs, so set the original's music to the Ad Lib first ([formats/sound.md](formats/sound.md#the-sound-setup-file-soundcfg-s)).
+- **Input from outside** (keys and clicks sent to the DOSBox window) did not arrive in a try on 15.12.2026; the owner plays the original.
+
 ## Projects to learn from
 
 | Project | Why |
