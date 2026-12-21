@@ -459,6 +459,46 @@ namespace DreamForge.Tests.Playthrough
             Settle();
         }
 
+        // ---- what a section needs
+
+        /// <summary>
+        /// Whether the section runs alone, from a prepared state (its own test), rather than after the sections before it
+        /// (the playthrough).
+        /// </summary>
+        public bool Alone;
+
+        /// <summary>
+        /// What a section needs from the ones before it: quest flags set, items with the party, companions in it (by
+        /// name). Run alone, the section gets them on the state (a companion joins as a conversation's op 5 makes it,
+        /// with its "in the party" flag); after the sections before it they must already be so.
+        /// </summary>
+        public void Needs(int[] flags = null, int[] items = null, string[] companions = null)
+        {
+            foreach (int f in flags ?? Array.Empty<int>())
+            {
+                if (Alone) G.SetQuestFlag(f);
+                else Assert.That(Flag(f), Is.True, $"{Section}: needs quest flag {f:x} from an earlier section");
+            }
+            foreach (int item in items ?? Array.Empty<int>())
+            {
+                if (Alone && !Has(item)) { G.SetHeldItem(item, 1); Stow(); }
+                else Assert.That(Has(item), Is.True, $"{Section}: needs item {item:x} from an earlier section");
+            }
+            foreach (string name in companions ?? Array.Empty<string>())
+            {
+                if (Alone && StrahdParty.FindNpc(G, name) == -1)
+                {
+                    int n = Array.FindIndex(StrahdConversations.Named, c => c.Name == name);
+                    Assert.That(n, Is.Not.EqualTo(-1), $"{Section}: {name} is one of the ten companions");
+                    G.Dialogue.Script = new[] { (ushort)n };
+                    G.Dialogue.Pc = 0;
+                    Assert.That(Companions.JoinFreeSlot(G), Is.True, $"{Section}: a free place for {name}");
+                    G.SetQuestFlag(n + 4);
+                }
+                else Assert.That(StrahdParty.FindNpc(G, name), Is.Not.EqualTo(-1), $"{Section}: needs {name} in the party from an earlier section");
+            }
+        }
+
         // ---- the flags
 
         public bool Flag(int flag) => G.TestQuestFlag(flag) == 1;
