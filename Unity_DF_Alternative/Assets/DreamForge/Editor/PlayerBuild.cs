@@ -44,6 +44,12 @@ namespace DreamForge.Build
         /// </summary>
         static string[] Scenes() => Array.ConvertAll(Array.FindAll(EditorBuildSettings.scenes, s => s.enabled), s => s.path);
 
+        /// <summary>
+        /// The app icon of a release build: drawn for the engine (source tools/release_icon.svg), no picture of a game. The
+        /// builds for your own use keep theirs (on macOS the game's title picture, <see cref="MacAppIcon"/>).
+        /// </summary>
+        const string ReleaseIcon = "Assets/DreamForge/Editor/ReleaseIcon.png";
+
         /// <summary>Command-line option for the output path (relative paths start at the Unity project folder).</summary>
         const string OutputOption = "-buildOutput";
 
@@ -75,8 +81,11 @@ namespace DreamForge.Build
             string output = OptionValue(OutputOption) ?? defaultOutput;
             string version = BuildVersion.Choose(OptionValue(BuildVersion.Option), PlayerSettings.bundleVersion, out string versionProblem);
             string problem = null;
+            var releaseIcon = release ? AssetDatabase.LoadAssetAtPath<Texture2D>(ReleaseIcon) : null;
             if (version == null)
                 problem = versionProblem;
+            else if (release && releaseIcon == null)
+                problem = $"the release icon {ReleaseIcon} is missing";
             else if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target))
                 problem = $"{target} is not installed in this Unity editor (Unity Hub > Installs > Add modules)";
             else if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) != ScriptingImplementation.Mono2x)
@@ -109,9 +118,16 @@ namespace DreamForge.Build
 
             BuildReport report;
             string bundleVersion = PlayerSettings.bundleVersion;
+            Texture2D[] defaultIcons = null;
             releasing = release;
             try
             {
+                if (release)
+                {
+                    // Unity's default icon, which every platform uses that has none of its own (none in this project).
+                    defaultIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
+                    PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { releaseIcon }, IconKind.Any);
+                }
                 PlayerSettings.bundleVersion = version;   // the player's Application.version
                 Debug.Log($"[Build] version {version}" + (version != bundleVersion ? $" ({BuildVersion.Option}; bundleVersion stays {bundleVersion})" : ""));
                 if (release) LeaveOutSteamPlugins();
@@ -130,7 +146,8 @@ namespace DreamForge.Build
             {
                 releasing = false;
                 PlayerSettings.bundleVersion = bundleVersion;
-                // The build writes ProjectSettings.asset while it holds this build's version: write it back.
+                if (defaultIcons != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, defaultIcons, IconKind.Any);
+                // The build writes ProjectSettings.asset while it holds this build's version and icon: write it back.
                 AssetDatabase.SaveAssets();
             }
             var summary = report.summary;
