@@ -136,9 +136,14 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The game in a folder the player chose: a Steam collection's folder (with Launcher/contents.json; needs
         /// <paramref name="gameAppId"/>), a game's folder (with GAME/&lt;name&gt;/CODE.2 and the CD image) or the
-        /// installed game's folder itself. A catalog in the folders above names the language. Never null.
+        /// installed game's folder itself. A catalog in the folders above names the language. With
+        /// <paramref name="programFile"/> (the game's own program, GameProfile.ProgramFile) only an installed folder that
+        /// holds it counts, so another game's folder is never taken for this one. With <paramref name="requiredFiles"/>
+        /// (GameCheck.RequiredFiles) each of them has to be in the installed folder or in the CD image's data folder, else
+        /// the source has a <see cref="GameSource.Problem"/> but keeps its <see cref="GameSource.InstallFolder"/>: the game
+        /// is there, its copy is not whole. Never null.
         /// </summary>
-        public static GameSource FromFolder(string key, string folder, uint? gameAppId = null)
+        public static GameSource FromFolder(string key, string folder, uint? gameAppId = null, string programFile = null, IEnumerable<string> requiredFiles = null)
         {
             try
             {
@@ -149,18 +154,56 @@ namespace DreamForge.Simulation
                     var games = SteamLauncherCatalog.Read(folder, out string problem);
                     if (games == null) return Fail(key, problem);
                     var game = SteamLauncherCatalog.Find(games, gameAppId.Value);
-                    return game != null ? FromCatalog(key, game, $"the collection in {folder}", folder)
+                    return game != null ? Whole(FromCatalog(key, game, $"the collection in {folder}", folder, programFile), requiredFiles)
                                         : Fail(key, $"the collection in {folder} doesn't list app {gameAppId}");
                 }
-                var source = FromGameFolder(key, folder, $"the folder {folder}", folder);
+                var source = FromGameFolder(key, folder, $"the folder {folder}", folder, programFile);
                 if (!source.CanSetUp) return source;
                 source.Language = CatalogLanguage(source.InstallFolder, out string collection);
                 if (collection != null) source.ProtectedFolder = collection;
                 if (source.Language != null && !string.Equals(source.Language, SteamLauncherCatalog.English, StringComparison.OrdinalIgnoreCase))
                     source.Warning = Join(source.Warning, $"this is the {source.Language} version; the engine is written for the English one");
-                return source;
+                return Whole(source, requiredFiles);
             }
             catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
+        }
+
+        // The source, or with a Problem when one of the required files is neither in its installed folder nor in its CD
+        // image's data folder (the one with RES9, whose files the setup unpacks). Keeps InstallFolder: the game is there.
+        static GameSource Whole(GameSource source, IEnumerable<string> requiredFiles)
+        {
+            if (requiredFiles == null || !source.CanSetUp) return source;
+            var names = Names(source.InstallFolder);
+            if (source.Image != null)
+            {
+                try
+                {
+                    using (var image = IsoImage.Open(source.Image))
+                    {
+                        var data = DataFolder(image);
+                        if (data == null)
+                        {
+                            source.Problem = $"the CD image {source.Image} has no {CdMarker}";
+                            return source;
+                        }
+                        foreach (var c in data.Children)
+                            if (!c.IsDirectory) names.Add(c.Name);
+                    }
+                }
+                catch (Exception e)
+                {
+                    source.Problem = $"the CD image {source.Image} can't be read: {e.GetType().Name}: {e.Message}";
+                    return source;
+                }
+            }
+            var missing = new List<string>();
+            foreach (string name in requiredFiles)
+                if (!names.Contains(name)) missing.Add(name);
+            if (missing.Count == 0) return source;
+            string list = missing.Count == 1 ? missing[0] : string.Join(", ", missing.GetRange(0, missing.Count - 1)) + " and " + missing[missing.Count - 1];
+            source.Problem = $"{list} {(missing.Count == 1 ? "is" : "are")} missing" +
+                             (source.Image == null ? ", and there is no CD image beside it" : " in the folder and in its CD image");
+            return source;
         }
 
         /// <summary>
@@ -375,7 +418,7 @@ namespace DreamForge.Simulation
         }
 
         // The game's English folder from the catalog, then as FromGameFolder.
-        static GameSource FromCatalog(string key, LauncherGame game, string origin, string collection)
+        static GameSource FromCatalog(string key, LauncherGame game, string origin, string collection, string programFile = null)
         {
             if (!game.Folders.TryGetValue(SteamLauncherCatalog.English, out string folder))
             {
@@ -383,23 +426,23 @@ namespace DreamForge.Simulation
                 return Fail(key, $"the Steam catalog lists no English version of {game.Title} (only: {string.Join(", ", languages)}); the engine is written for the English one");
             }
             if (folder == null) return Fail(key, $"the Steam catalog's folder of the English {game.Title} isn't there");
-            var source = FromGameFolder(key, folder, origin, collection);
+            var source = FromGameFolder(key, folder, origin, collection, programFile);
             if (source.CanSetUp) source.Language = SteamLauncherCatalog.English;
             return source;
         }
 
         // The installed folder (with CODE.2) in or below a game's folder, and the CD image in it or above it.
-        static GameSource FromGameFolder(string key, string folder, string origin, string protectedFolder)
+        static GameSource FromGameFolder(string key, string folder, string origin, string protectedFolder, string programFile = null)
         {
-            try { return FromGameFolderUnchecked(key, folder, origin, protectedFolder); }
+            try { return FromGameFolderUnchecked(key, folder, origin, protectedFolder, programFile); }
             catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
         }
 
-        static GameSource FromGameFolderUnchecked(string key, string folder, string origin, string protectedFolder)
+        static GameSource FromGameFolderUnchecked(string key, string folder, string origin, string protectedFolder, string programFile)
         {
-            string install = FindInstall(folder);
+            string install = FindInstall(folder, programFile);
             if (install == null)
-                return Fail(key, $"no {InstallMarker} in {folder}, its {GameFolderName} folder or the folders in them: choose the game's folder");
+                return Fail(key, $"no {InstallMarker}{(programFile != null ? " with " + programFile : "")} in {folder}, its {GameFolderName} folder or the folders in them: choose the game's folder");
             var source = new GameSource { Key = key, InstallFolder = install, Origin = origin, ProtectedFolder = protectedFolder };
             // From the installed folder up to the chosen one, and at least two folders up (Steam: <game>/GAME/<name>, the
             // image in <game>). Only there a folder's single *.iso counts; above the chosen folder only the known names.
@@ -413,10 +456,11 @@ namespace DreamForge.Simulation
             return source;
         }
 
-        // folder itself, then GAME, then GAME/*, then folder/*: the first that holds CODE.2.
-        static string FindInstall(string folder)
+        // folder itself, then GAME, then GAME/*, then folder/*: the first that holds CODE.2, and programFile when it is given.
+        static string FindInstall(string folder, string programFile)
         {
-            if (DataPaths.FindFile(new[] { folder }, InstallMarker) != null) return folder;
+            bool Holds(string at) => DataPaths.FindFile(new[] { at }, InstallMarker) != null && (programFile == null || DataPaths.FindFile(new[] { at }, programFile) != null);
+            if (Holds(folder)) return folder;
             var places = new List<string>();
             string game = SteamLibraries.FindChild(folder, GameFolderName, true);
             if (game != null)
@@ -426,7 +470,7 @@ namespace DreamForge.Simulation
             }
             places.AddRange(Sorted(Directory.GetDirectories(folder)));
             foreach (string p in places)
-                if (DataPaths.FindFile(new[] { p }, InstallMarker) != null) return p;
+                if (Holds(p)) return p;
             return null;
         }
 
