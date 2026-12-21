@@ -60,6 +60,12 @@ namespace DreamForge.Build
                 problem = $"{target} is not installed in this Unity editor (Unity Hub > Installs > Add modules)";
             else if (PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) != ScriptingImplementation.Mono2x)
                 problem = "the Standalone scripting backend is not Mono (Project Settings > Player > Other Settings)";
+            // The guard below switches to the target's platform profile and checks it; a profile of its own or the server
+            // subtarget would build with settings it doesn't look at (since Unity 6.7 engine diagnostics are per profile).
+            else if (UnityEditor.Build.Profile.BuildProfile.GetActiveBuildProfile() != null)
+                problem = "a build profile of its own is active (File > Build Profiles): make the platform's profile active";
+            else if (EditorUserBuildSettings.standaloneBuildSubtarget != StandaloneBuildSubtarget.Player)
+                problem = "the build is set to the server subtarget (File > Build Profiles): set it to Player";
             if (problem != null)
             {
                 Finish(false, $"[Build] {target}: {problem}");
