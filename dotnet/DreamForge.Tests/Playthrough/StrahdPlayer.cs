@@ -71,19 +71,28 @@ namespace DreamForge.Tests.Playthrough
             return p;
         }
 
-        /// <summary>Whether the program has ended (the main loop's sequence is done).</summary>
-        public bool Ended => last.Kind == RequestKind.Done;
+        /// <summary>Whether the program has ended: the game posted its exit (the simulation stands from there on), or the main loop is done.</summary>
+        public bool Ended => exited || last.Kind == RequestKind.Done;
+        bool exited;
 
         void Advance(int ticks, IReadOnlyList<InputEvent> input)
         {
             if (Ended) return;
             last = runner.Advance(ticks, input);
-            while (G.Events.TryTake(out var e)) Events.Add(e);
+            while (G.Events.TryTake(out var e))
+            {
+                Events.Add(e);
+                exited |= e.Kind == GameEventKind.Exit;
+            }
         }
 
         public void Frames(int n)
         {
-            for (int i = 0; i < n && !Ended; i++) Advance(StrahdMainLoop.FrameTicks, null);
+            for (int i = 0; i < n && !Ended; i++)
+            {
+                if (unharmed) Heal(true);
+                Advance(StrahdMainLoop.FrameTicks, null);
+            }
         }
 
         /// <summary>A click at (column, row), held <paramref name="held"/> ticks; with a sight hit when <paramref name="kind"/> is not 0.</summary>
@@ -175,6 +184,13 @@ namespace DreamForge.Tests.Playthrough
         /// </summary>
         public void Approach(int col, int row, Func<bool> visible, string what)
         {
+            var tried = TryApproach(col, row, visible);
+            if (tried != null) Assert.Fail($"{Section}: no place next to {what} at ({col}, {row}) shows it near enough to click: {string.Join("; ", tried)}");
+        }
+
+        /// <summary>As <see cref="Approach"/>; null when a place was found, else what was tried.</summary>
+        List<string> TryApproach(int col, int row, Func<bool> visible)
+        {
             var tried = new List<string>();
             foreach (var (dc, dr) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0), (0, 2), (0, -2), (2, 0), (-2, 0) })
             {
@@ -184,10 +200,10 @@ namespace DreamForge.Tests.Playthrough
                 if (stand != 1) { tried.Add($"({c},{r}) blocked {stand}"); continue; }
                 Go(G.Level, c, r, FacingTo(-Math.Sign(dc), -Math.Sign(dr)));
                 Frames(2);
-                if (visible()) return;
+                if (visible()) return null;
                 tried.Add($"({c},{r}) facing {G.Facing} not near enough");
             }
-            Assert.Fail($"{Section}: no place next to {what} at ({col}, {row}) shows it near enough to click: {string.Join("; ", tried)}");
+            return tried;
         }
 
         /// <summary>Whether the party can stand in cell (col, row): 1 free, 0 blocked, -1 a fixture moves it (the probe triggers nothing).</summary>
@@ -278,11 +294,18 @@ namespace DreamForge.Tests.Playthrough
         /// (-1 the right button, which leaves them), any other wait goes on with a click (on the portrait of
         /// <paramref name="drop"/>, when given).
         /// </summary>
-        public void Converse(int[] answers = null, int drop = -1) => Converse(n =>
+        public void Converse(int[] answers = null, int drop = -1)
         {
-            Assert.That(answers != null && answersUsed < answers.Length, Is.True, $"{Section}: conversation {G.Dialogue.Id:x} asks again ({n} answers) after {answersUsed} answers");
-            return answers[answersUsed++];
-        }, drop, answers?.Length ?? 0);
+            if (answers == null && AnswerPolicy != null) { Converse(AnswerPolicy, drop); return; }
+            Converse(n =>
+            {
+                Assert.That(answers != null && answersUsed < answers.Length, Is.True, $"{Section}: conversation {G.Dialogue.Id:x} asks again ({n} answers) after {answersUsed} answers");
+                return answers[answersUsed++];
+            }, drop, answers?.Length ?? 0);
+        }
+
+        /// <summary>The answers chosen in a conversation the story starts by itself (a step, an item, a fight); null: such a conversation must not ask.</summary>
+        public Func<int, int> AnswerPolicy;
 
         int answersUsed;
         public Action<string> Trace;
@@ -294,7 +317,7 @@ namespace DreamForge.Tests.Playthrough
             int id = G.Dialogue.Id;
             for (int guard = 0; G.UiScreen == Conversation.ScreenConversation && !Ended; guard++)
             {
-                Assert.That(guard, Is.LessThan(3000), $"{Section}: conversation {id:x} never ends");
+                Assert.That(guard, Is.LessThan(300), $"{Section}: conversation {id:x} never ends");
                 Trace?.Invoke($"{guard}: pc {G.Dialogue.Pc} menu {G.Dialogue.MenuActive} answers {InAnswers()} page {G.Screen.PageOpen} screen {G.UiScreen} buttons {G.Input.Buttons} last {last.Kind}/{last.WaitTicks}");
                 if (InAnswers())
                 {
@@ -408,7 +431,7 @@ namespace DreamForge.Tests.Playthrough
             for (int i = 0; i < max && !done() && !Ended; i++)
             {
                 if (G.UiScreen == Conversation.ScreenConversation) Converse();
-                else if (G.Screen.PageOpen) Click(ViewCol, ViewRow);
+                else if (G.Screen.PageOpen || last.Kind == RequestKind.WaitInput) Click(ViewCol, ViewRow);
                 Frames(1);
             }
             Assert.That(done(), Is.True, $"{Section}: {what}");
@@ -435,6 +458,39 @@ namespace DreamForge.Tests.Playthrough
         }
 
         public bool Has(int item) => PartyInventory.HasItem(G, item) || G.HeldItem == item;
+
+        /// <summary>
+        /// Item <paramref name="item"/>, which the party carries, moved into hand <paramref name="hand"/> of member
+        /// <paramref name="member"/>; what the hand held goes into the pack (on the state: the inventory is not this test's).
+        /// </summary>
+        public void Hold(int item, int member, int hand)
+        {
+            int at = TakeAway(item);
+            int slot = PartyInventory.SlotHand0 + hand, old = G.Party[member].Items[slot];
+            PartyInventory.SlotStore(G, member, slot, item, 1);
+            if (old != -1) { G.SetHeldItem(old, 1); Stow(); }
+            Assert.That(at, Is.Not.EqualTo(-1), $"{Section}: item {item:x} was with the party");
+        }
+
+        /// <summary>Item <paramref name="item"/> taken from the party's slots (on the state); returns where it was (member * 100 + slot), -1 nowhere.</summary>
+        public int TakeAway(int item)
+        {
+            for (int m = 0; m < GameState.PartySize; m++)
+            {
+                var c = G.Party[m];
+                if (c == null) continue;
+                for (int k = 0; k < c.Items.Length; k++)
+                    if (c.Items[k] == item)
+                    {
+                        PartyInventory.SlotStore(G, m, k, -1, 0);
+                        return m * 100 + k;
+                    }
+            }
+            return -1;
+        }
+
+        /// <summary>Item <paramref name="item"/> put back where <see cref="TakeAway"/> found it.</summary>
+        public void GiveBack(int item, int at) => PartyInventory.SlotStore(G, at / 100, at % 100, item, 1);
 
         // ---- fights
 
@@ -497,6 +553,104 @@ namespace DreamForge.Tests.Playthrough
                 }
                 else Assert.That(StrahdParty.FindNpc(G, name), Is.Not.EqualTo(-1), $"{Section}: needs {name} in the party from an earlier section");
             }
+        }
+
+        /// <summary>The party put next to the figure of type <paramref name="type"/>, facing it within reach; one that moves off meanwhile is followed.</summary>
+        public void Face(int type)
+        {
+            int i = Figure(type);
+            Assert.That(i, Is.Not.EqualTo(-1), $"{Section}: figure {type:x} is present");
+            var m = G.Here.Monsters[i];
+            for (int k = 0; k < 20; k++)
+                if (TryApproach(m.Col >> 16, m.Row >> 16, () => G.DrawList.ScaleOf(SpriteKind.Monster, i) >= DrawList.AttackMinScale) == null) return;
+            Assert.Fail($"{Section}: figure {type:x} at ({m.Col >> 16}, {m.Row >> 16}) cannot be brought within reach");
+        }
+
+        /// <summary>
+        /// While set, the living members stand every blow, lose no level to a draining one and no paralysis holds them (on
+        /// the state, before each frame); cleared, they are at full hit points. A fight's outcome is the combat tests': the
+        /// sections need its story.
+        /// </summary>
+        public bool Unharmed
+        {
+            get => unharmed;
+            set
+            {
+                if (value) whole = G.Party.Select(c => c == null ? default : ((int[])c.Levels.Clone(), c.MaxHitPoints)).ToArray();
+                Heal(value);
+                unharmed = value;
+            }
+        }
+
+        bool unharmed;
+        (int[] levels, int maxHitPoints)[] whole;
+
+        void Heal(bool shielded)
+        {
+            for (int k = 0; k < whole.Length; k++)
+            {
+                var c = G.Party[k];
+                if (c == null || whole[k].levels == null || (c.Status & (Companions.Gone | Companions.Dead)) != 0) continue;
+                whole[k].levels.CopyTo(c.Levels, 0);
+                c.MaxHitPoints = whole[k].maxHitPoints;
+                c.HitPoints = shielded ? 1000 : c.MaxHitPoints;
+                c.Status &= ~StrahdParty.Paralysed;
+            }
+        }
+
+        /// <summary>
+        /// The item in hand <paramref name="hand"/> of member <paramref name="member"/>, one that asks for a direction, sent
+        /// straight ahead at the figure of type <paramref name="type"/>. The hand is clicked again when it was busy (a blow
+        /// clicked before can still take its turn).
+        /// </summary>
+        public void Shoot(int member, int hand, int type)
+        {
+            for (int k = 0; k < 10 && !Asks; k++)
+            {
+                FramesUntil(() => HandRules.Usable(G, member, hand), 1000, $"hand {hand} of member {member} is ready again");
+                Face(type);
+                ClickHand(member, hand);
+            }
+            Assert.That(Asks, Is.True, $"{Section}: hand {hand} of member {member} asks for a direction ({State()}, hand item {G.Party[member].Items[PartyInventory.SlotHand0 + hand]:x})");
+            Click(ViewCol, ViewRow);
+            FramesUntil(() => !Asks, 40, "the direction is taken");
+        }
+
+        /// <summary>The state for a message: place, screen, what waits, the message line and the last events.</summary>
+        string State() => $"level {G.Level:x} ({G.PartyX >> 16}, {G.PartyY >> 16}) facing {G.Facing}, page {G.Screen.PageOpen}, screen {G.UiScreen}, story event {G.PendingStoryEvent}, world {G.WorldActive}, " +
+                          $"waits {last.Kind} {last.WaitTicks}, clicks {G.Input.ClickHead}/{G.Input.ClickTail}, message '{G.MessageText}', events {string.Join(", ", Events.Skip(Math.Max(0, Events.Count - 6)))}";
+
+        /// <summary>Whether a question stands that looks for a click each tick (the main loop waits a whole frame).</summary>
+        bool Asks => last.Kind == RequestKind.Frame && last.WaitTicks == 1;
+
+        /// <summary>
+        /// Clicks on the figure of type <paramref name="type"/> from the cell next to it, until <paramref name="done"/>
+        /// holds (null: all <paramref name="blows"/> are struck).
+        /// </summary>
+        public void Strike(int type, Func<bool> done, int blows = 60)
+        {
+            for (int k = 0; k < blows && (done == null || !done()); k++)
+            {
+                Face(type);
+                Click(ViewCol, ViewRow, WorldClicks.SightFigure, Figure(type));
+                Frames(6);
+            }
+            if (done != null) Assert.That(done(), Is.True, $"{Section}: {blows} blows at figure {type:x} do it");
+        }
+
+        // ---- the endings
+
+        /// <summary>
+        /// The ending's film watched to its end, the credits seen to scroll on by themselves, and left by a click, as the
+        /// player must: they run until a button or a key, then the program ends.
+        /// </summary>
+        public void WatchTheEnding()
+        {
+            FramesUntil(() => G.ScreenPalette == StrahdCredits.Palette || Ended, 8000, "the film ends and the credits come up");
+            Frames(200);
+            Assert.That(Ended, Is.False, $"{Section}: the credits run until the player clicks");
+            Click(ViewCol, ViewRow);
+            FramesUntil(() => Ended, 400, "the click ends the credits and the program");
         }
 
         // ---- the flags

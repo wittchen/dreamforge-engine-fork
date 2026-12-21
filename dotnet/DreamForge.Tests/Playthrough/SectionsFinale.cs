@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The story's last sections on the simulation (roadmap item 48): Strahd brought back and struck down in level 0x1d,
+// the finale that the fixture of type 0x7a in level 5 starts, and the two endings, each followed by the credits and the
+// end of the program.
+using System.Linq;
+using DreamForge.Games;
+using DreamForge.Simulation;
+using NUnit.Framework;
+
+namespace DreamForge.Tests.Playthrough
+{
+    static partial class Sections
+    {
+        /// <summary>The five items the ending needs with the party (StrahdItems.EndingRelics) and the one used.</summary>
+        public static readonly int[] EndingRelics = { 0x74, 0x5c, 0x76, 0x8b, 0x77 };
+        public const int EndingItem = 0x79;
+        /// <summary>The item whose ray alone takes Strahd's last hit points (from the seed puzzle's section).</summary>
+        public const int Rays = 0x73;
+
+        /// <summary>
+        /// Level 0x1d: absent before (quest flag 0x3a, read by the level's presence), Strahd (figure type 8) comes back when
+        /// the party steps onto the cell (68, 52) (trigger operation 11, argument 11: conversation 0x1c, 0x3a, every figure
+        /// of type 8 present). Weapons take him down to 10 hit points and no further; the ray of item 0x73 takes the rest.
+        /// His end sets 0x51 and drops item 0x74, and picking it up with 0x51 set raises story event 0x2f, a remark.
+        /// </summary>
+        public static void StrahdReturnsAndFalls(StrahdPlayer p)
+        {
+            var g = p.G;
+            p.Section = "Strahd's return";
+            p.Needs(items: new[] { Rays });
+            p.Go(0x1d, 70, 52, 90);
+            Assert.That(p.Figure(8), Is.EqualTo(-1), "Strahd's return: away before (quest flag 0x3a clear)");
+            p.AnswerPolicy = n => -1;         // its one answer comes back each time; the right button leaves
+            int conversations = p.Events.Count(e => e.Kind == GameEventKind.Conversation && e.Value == 0x1c);
+            p.Step(68, 52);
+            p.AssertFlags("the cell (68, 52)", 0x3a);
+            Assert.That(p.Events.Count(e => e.Kind == GameEventKind.Conversation && e.Value == 0x1c), Is.EqualTo(conversations + 1), "Strahd's return: conversation 0x1c");
+            Assert.That(p.Figure(8), Is.Not.EqualTo(-1), "Strahd's return: present (quest flag 0x3a)");
+            p.SetHour(14);
+            Assert.That(p.Figure(8), Is.Not.EqualTo(-1), "Strahd's return: present after the level's presence ran again");
+
+            p.Section = "Strahd's fall";
+            p.Unharmed = true;
+            var strahd = g.Here.Monsters[p.Figure(8)];
+            strahd.Hp = 12;                   // the long fight is the combat tests'
+            p.Strike(8, () => strahd.Hp == 10);
+            p.Strike(8, null, 6);
+            Assert.That((strahd.Hp, p.Flag(0x51)), Is.EqualTo((10, false)), "Strahd's fall: no weapon takes the last 10 hit points");
+            p.Hold(Rays, 0, 1);
+            int shots = 0;
+            for (; shots < 20 && !p.Flag(0x51); shots++) p.Shoot(0, 1, 8);
+            p.Settle();
+            p.Unharmed = false;
+            Assert.That(p.Flag(0x51), Is.True, $"Strahd's fall: the rays of item 0x73 take his last hit points (quest flag 0x51): {strahd.Hp} left after {shots}");
+            Assert.That(g.Here.FloorItems.Exists(f => f.Type == 0x74), Is.True, "Strahd's fall: item 0x74 lies where he fell");
+            int said = p.Events.Count;
+            p.TakeLast(0x74);
+            p.Settle();
+            Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.PartySays && e.Value == 0x292 + 78), Is.True,
+                        "Strahd's fall: the pick-up with quest flag 0x51 raises story event 0x2f (remark 78)");
+            p.Stow();
+            Assert.That(p.Has(0x74), Is.True, "Strahd's fall: item 0x74 with the party");
+            p.AnswerPolicy = null;
+        }
+
+        /// <summary>
+        /// Level 5: a step into the fixture of type 0x7a at (55, 9) starts the finale: the party at the gate of level 0x18
+        /// (cell 0x26, 0x37, facing 90), story event 0x12; Vladislav and Tatian leave with their quest flags (0x17 set and 0xc
+        /// cleared, 0x13 set and 8 cleared, story event 0x11). Read back: their figures (types 0x3d in level 5, 0x26 in level
+        /// 0xa) stay away.
+        /// </summary>
+        public static void Finale(StrahdPlayer p)
+        {
+            var g = p.G;
+            p.Section = "finale";
+            p.Needs(companions: new[] { "VLADISLAV", "TATIAN" });
+            p.Go(5, 55, 11, 180);
+            int said = p.Events.Count;
+            p.Step(55, 9);
+            Assert.That((g.Level, g.PartyX >> 16, g.PartyY >> 16, g.Facing), Is.EqualTo((0x18, 0x26, 0x37, 90)), "finale: the party at the gate");
+            p.AssertFlags("Vladislav and Tatian left", 0x17, 0x13);
+            p.AssertNotFlags("their 'in the party' flags", 0xc, 8);
+            Assert.That((StrahdParty.FindNpc(g, "VLADISLAV"), StrahdParty.FindNpc(g, "TATIAN")), Is.EqualTo((-1, -1)), "finale: both have left");
+            Assert.That(p.Events.Skip(said).Count(e => e.Kind == GameEventKind.PartySays), Is.Positive, "finale: the story's lines at the gate");
+            p.Go(5, 55, 11, 180);
+            Assert.That(p.Figure(0x3d), Is.EqualTo(-1), "finale: Vladislav's figure stays away (quest flags 0xc, 0x17)");
+            p.Go(0xa, 91, 46, 0);
+            Assert.That(p.Figure(0x26), Is.EqualTo(-1), "finale: Tatian's figure stays away (quest flags 8, 0x13)");
+        }
+
+        /// <summary>
+        /// The ending: item 0x79 used from a hand. Without one of the five relics it only raises story event 0x35 (a
+        /// remark); with all five the world stops, film 10 plays, the credits follow and the program ends (exit code 0).
+        /// </summary>
+        public static void Ending(StrahdPlayer p)
+        {
+            var g = p.G;
+            p.Section = "ending";
+            p.Needs(items: EndingRelics.Append(EndingItem).ToArray());
+            p.Hold(EndingItem, 0, 0);
+            int missing = p.TakeAway(0x77);
+            int said = p.Events.Count;
+            p.Use(0, 0);
+            Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.Scene), Is.False, "ending: no film while a relic is missing");
+            Assert.That(p.Events.Skip(said).Any(e => e.Kind == GameEventKind.PartySays), Is.True, "ending: story event 0x35 says what is missing");
+            p.GiveBack(0x77, missing);
+            p.ClickHand(0, 0);
+            p.WatchTheEnding();
+            Assert.That(p.Events.Any(e => e.Kind == GameEventKind.Scene && e.Value == StrahdStory.EndingScene), Is.True, "ending: film 10");
+            Assert.That(p.Events.Last(e => e.Kind == GameEventKind.Exit).Value, Is.EqualTo(0), "ending: the credits end the program with exit code 0");
+        }
+
+        /// <summary>
+        /// The other ending: item 0x79 used by a companion while none of the party's own members lives: film 11 instead of
+        /// 10, then the credits and the end of the program.
+        /// </summary>
+        public static void EndingWithoutTheLiving(StrahdPlayer p)
+        {
+            var g = p.G;
+            p.Section = "ending without the living";
+            p.Needs(items: EndingRelics.Append(EndingItem).ToArray(), companions: new[] { "ANSHELM" });
+            int companion = StrahdParty.FindNpc(g, "ANSHELM");
+            for (int k = 0; k < GameState.PartySize; k++)
+                if (k != companion && g.Party[k] != null && (g.Party[k].Status & Companions.Gone) == 0)
+                {
+                    g.Party[k].Status |= Companions.Dead;
+                    g.Party[k].HitPoints = 0;
+                }
+            p.Hold(EndingItem, companion, 0);
+            p.ClickHand(companion, 0);
+            p.WatchTheEnding();
+            Assert.That(p.Events.Any(e => e.Kind == GameEventKind.Scene && e.Value == StrahdStory.EndingDeadScene), Is.True, "ending without the living: film 11");
+            Assert.That(p.Events.Any(e => e.Kind == GameEventKind.Scene && e.Value == StrahdStory.EndingScene), Is.False, "ending without the living: not film 10");
+            Assert.That(p.Events.Last(e => e.Kind == GameEventKind.Exit).Value, Is.EqualTo(0), "ending without the living: exit code 0");
+        }
+    }
+}
