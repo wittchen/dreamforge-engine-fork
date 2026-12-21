@@ -112,6 +112,15 @@ PY
         # Windows.
         "$vpk" "[osx]" pack --packId DreamForge --packVersion "$version" --packTitle DreamForge --packAuthors wittchen \
             --packDir "$build" --mainExe DreamForge --noPortable --signAppIdentity - --outputDir "$output"
+        # The installer doesn't start the app by itself (owner, 21.12.2026): Velopack's script does that in its one line
+        # with "open", which goes out here. The installer isn't signed, so it can be put together again.
+        setup="$output/DreamForge-osx-Setup.pkg"
+        pkgutil --expand "$setup" "$work/setup"
+        script="$work/setup/1.pkg/Scripts/postinstall"
+        [ "$(grep -c ' open ' "$script")" = 1 ] || { echo "Velopack's postinstall script is not the known one" >&2; exit 1; }
+        sed -i '' '/ open /d' "$script"
+        pkgutil --flatten "$work/setup" "$work/setup.pkg"
+        mv "$work/setup.pkg" "$setup"
         # The app in the installer must carry a whole signature, else it doesn't start once its seal is checked.
         pkgutil --expand-full "$output/DreamForge-osx-Setup.pkg" "$work/pkg" >/dev/null
         app=$(find "$work/pkg" -maxdepth 3 -name DreamForge.app -type d -print -quit)
