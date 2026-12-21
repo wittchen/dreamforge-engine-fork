@@ -7,9 +7,11 @@ Windows comes first, then Linux; macOS later. Nothing here is signed: there is n
 on this machine, so Windows warns before the first start (SmartScreen; Smart App Control blocks unsigned programs
 altogether until it is turned off).
 
-State of December 2026: packages are built and measured on macOS and were tried on thor (section *Tried*); an
+State of December 2026: the releases v0.1.0 and v0.1.1 are published on the fork's GitHub (21 December 2026); an
 installed release build for Windows or Linux looks for a newer version each time its game list opens (section
-*Updates in the engine*). No release is published yet.
+*Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
+*Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word, and
+macOS waits until he says so.
 
 ## Tools (on the Mac that builds)
 
@@ -78,7 +80,19 @@ of the list, no switch to turn it off, downloading only on a click).
   `prerelease: false` and skips those) whose assets are the output of `pack.sh` for both systems: `releases.win.json`, `releases.linux.json`, the
   full and delta packages, `DreamForge-win-Setup.exe`, `DreamForge-win-Portable.zip` and `DreamForge.AppImage`. Velopack
   finds a package by the name the `releases` file gives it, so the files keep `pack.sh`'s names. Pack each new version
-  into the folder that holds the previous version's full package, or there is no delta.
+  into the folder that holds the previous version's full package, or there is no delta. v0.1.0 and v0.1.1 were
+  published with `gh release create` (not `vpk upload github`), with exactly these files: for v0.1.0 seven (both full
+  packages, both `releases` files, Setup, Portable zip, AppImage), for v0.1.1 nine (the two delta packages added).
+  Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `assets.*.json`) is not needed by the engine and not
+  uploaded.
+- **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
+  an empty output folder first, then pack into that folder (not tried yet):
+
+  ```
+  gh release download v<previous> --repo wittchen/dreamforge-engine-fork --dir <output> --pattern 'DreamForge-<previous>-full.nupkg' --pattern 'DreamForge-<previous>-linux-full.nupkg' --pattern 'releases.*.json'
+  tools/velopack/pack.sh win   <version> <Windows release build> <output>
+  tools/velopack/pack.sh linux <version> <Linux release build>   <output>
+  ```
 
 ## Tried
 
@@ -106,14 +120,31 @@ the packages in a local folder (`DREAMFORGE_UPDATE_FEED`), on an invisible displ
   under five seconds, and all three tiles turned *Ready*.
 - **Windows through Proton** (GE-Proton11-19, a new prefix, the portable zip 0.1.0, Direct3D 12 off for Xvfb): the same
   way from *Version 0.1.1 is out* to the restart; `Update.exe` applied the package and started `current\DreamForge.exe`,
-  the start program, which opened 0.1.1 without asking. Velopack found the install from the start program's path. Not
-  tried: the setup's install (`Setup.exe`) with a delta, and a real Windows.
+  the start program, which opened 0.1.1 without asking. Velopack found the install from the start program's path.
 - **Network** (`tools/net_probe_linux.py`): the installed 0.1.1 AppImage, looking at the fork's GitHub releases (none
   published yet), opened one connection, to `api.github.com` (140.82.121.5 or .6, port 443), in each of four runs; the
   same build unpacked, so not installed, opened none.
-- Not tried: an update from a published GitHub release, so the download hosts.
+
+From the published releases v0.1.0 and v0.1.1 (release builds of one commit, 21 December 2026), without a local package
+folder:
+
+- **Linux AppImage** (on thor, invisible display): 0.1.0 from the release, byte for byte the package, reported nothing
+  newer while only v0.1.0 was out; after v0.1.1 *Version 0.1.1 is out*, *Update* loaded the full package (no delta for
+  an AppImage), and it came back as 0.1.1. Its connections went only to GitHub: `api.github.com`, `github.com` and
+  GitHub's download host (185.199.108.133), `tools/net_probe_linux.py --allow-github` exit 0.
+- **Windows through Proton, installed with `Setup.exe`** (shortcuts on the desktop and in the start menu): the setup with
+  its dialog went through; *Update* loaded the **delta** (one patch on the installed 0.1.0 package, 3.4 s), `Update.exe`
+  applied it with its dialog and restarted through the start program as 0.1.1; the shortcuts stayed and nothing hung
+  (unlike `Setup.exe --silent` under Proton, which the engine never uses).
+- **Windows 11 25H2 in the WinBoat VM**, accepted by the owner: Edge warns already at the download — *DreamForge-win-Setup.exe
+  isn't commonly downloaded. Make sure you trust DreamForge-win-Setup.exe before you open it.* — and keeps the file only
+  through *…* → *Keep* → *Keep anyway*; then the installed 0.1.0 offered 0.1.1, *Update* showed *Downloading 0.1.1: 70 %*
+  and restarted as 0.1.1. With Steam installed and the Ravenloft collection in it, *Look again* found *Strahd's
+  Possession* and *Stone Prophet* through Windows' registry, *Set up* unpacked both with its progress line, both turned
+  *Ready*, and *Strahd's Possession* started in the same window up to its title menu.
+- **Not tried yet:** a real Windows with a graphics card (Direct3D 12, the GPU choice of laptops with two chips, DPI
+  scaling), Smart App Control switched on, and the German wording of the warnings.
 
 ## Open
 
-- Publishing a release (`vpk upload github` needs a token; the client reads a public repository without one).
 - macOS: the app's `CFBundleShortVersionString` takes `bundleVersion`; a pre-release such as `1.0.0-beta.1` is no valid value there (Apple wants up to three numbers).
