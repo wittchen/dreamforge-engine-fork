@@ -20,11 +20,11 @@ python3 -I tools/iso_extract.py "/path/to/game.gog" "/path/to/extracted_cd"
 
 ### From Steam
 
-On macOS, `tools/steam-holen.sh <steam user>` downloads the Windows versions you own with SteamCMD to `~/Spiele/dreamforge/` (`ravenloft/` for *Strahd's Possession* and *Stone Prophet*, `menzo/` for *Menzoberranzan*). SteamCMD gets a home folder of its own there (`.steamcmd-home`), because with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Details: [tools/README.md](../tools/README.md#getting-the-games-from-steam).
+On macOS, `tools/steam-holen.sh <steam user>` downloads the Windows versions you own with SteamCMD to `~/Spiele/dreamforge/` (`ravenloft/` for *Strahd's Possession* and *Stone Prophet*, `menzo/` for *Menzoberranzan*). SteamCMD gets a home folder of its own there (`.steamcmd-home`), because with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Details: [tools/README.md](../tools/README.md#getting-the-games-from-steam). In the game list, *Choose folder* with `~/Spiele/dreamforge/ravenloft` (or `menzo`) then sets the games up (section *First-time setup* below).
 
 ### First-time setup
 
-With the games installed in Steam, sections 1 and 2 by hand are not needed: the game list finds the Steam release, takes the English game folder from the launcher's catalog and, on *Set up*, unpacks the disc's parts into its own folder and writes `data-path.txt` ([first-time-setup.md](first-time-setup.md), *The screen*). A copy outside Steam is still set up by hand.
+With the games installed in Steam, sections 1 and 2 by hand are not needed: the game list finds the Steam release, takes the English game folder from the launcher's catalog and, on *Set up*, unpacks the disc's parts into its own folder and writes `data-path.txt` ([first-time-setup.md](first-time-setup.md), *The screen*). A copy outside Steam (GOG, a SteamCMD download on macOS, a copy of your own) is set up the same way with *Choose folder*, which opens the system's folder dialog: choose the game's folder, the installed folder with `CODE.2`, or a Steam collection's folder, which sets up every game in it. Sections 1 and 2 by hand remain the way for a copy the setup can't read, such as one without its CD image whose disc files were extracted by hand.
 
 ## 2. Write `data-path.txt`
 
@@ -62,6 +62,7 @@ The file is personal and listed in `.gitignore`. Don't commit it.
 - **Caches** of decoded data go in `Application.temporaryCachePath`, never in the project folder.
 - **Treat the files as untrusted.** Check counts, offsets and sizes before using them.
 - **Check before starting:** the files every game needs to start a level exist (`LEVELS.DAT`, `COLORS`, `RES4`), and `LEVELS.DAT` holds the expected count (*Menzoberranzan* 56, *Strahd* 32, *Stone Prophet* 43). If not, say which game and file is the problem, and carry on with the other games. Other releases may differ, so a wrong count is a warning. A game whose profile names a file of sky pictures (*Strahd*: `RES8`, the clouds, sun, moon and mountains; `ViewLayout.SkyPictures`) warns when it is missing, since the sky is then drawn without them. A game whose world runs on the simulation (*Strahd*) takes its party from a save, so it also needs `INIT` and beside it a `SAVEnn` folder whose `SAVE.DAT` can be read; without one it can't start. The game list does this check for each game (`Simulation.GameCheck`): a game that fails it is grey with the reason, a wrong count or missing sky pictures show as a warning and the game can still be played.
+- **Tell the games apart by their own program.** A folder the player chooses holds a game only if its installed folder (the one with `CODE.2`) also holds the original's program: `R.EXE` (*Strahd*), `M.EXE` (*Menzoberranzan*), `SP.EXE` (*Stone Prophet*; `GameProfile.ProgramFile`). All three have a `CODE.2`, so without it another game's folder could be taken for this one.
 - **Never log file contents**, only names, sizes and offsets.
 
 ## 4. Steam presence

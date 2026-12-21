@@ -1,19 +1,60 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The game list's first-time setup over several games (docs/first-time-setup.md, "The screen"): looks on Steam for the
-// games that can't start yet and sets the found ones up one after another. No Unity in here, so the tests run it.
+// The game list's first-time setup over several games (docs/first-time-setup.md, "The screen"): looks on Steam, or in a
+// folder the player chose, for the games that can't start yet and sets the found ones up one after another. No Unity in
+// here, so the tests run it.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
-    /// <summary>One game the setup looks for: its key, its title for the screen, and its Steam app (null: Steam doesn't sell it).</summary>
+    /// <summary>
+    /// One game the setup looks for: its key, its title for the screen, its Steam app (null: Steam doesn't sell it), and
+    /// the file of its own program in its installed folder, which tells it apart in a folder the player chose
+    /// (GameProfile.ProgramFile; null: any folder with CODE.2 counts).
+    /// </summary>
     public sealed class SetupGame
     {
         public string Key, Title;
         public uint? SteamAppId;
+        public string ProgramFile;
+    }
+
+    /// <summary>What <see cref="FirstTimeSetup.InFolder"/> found in a folder the player chose.</summary>
+    public sealed class FolderScan
+    {
+        /// <summary>The folder's own name, for the screen (the whole path for a drive's root).</summary>
+        public string Name;
+        /// <summary>The games in the folder that can't start yet and can be set up from it, in the order asked.</summary>
+        public readonly List<(SetupGame Game, GameSource Source)> Found = new List<(SetupGame, GameSource)>();
+        /// <summary>The games in the folder that start already: they are left as they are.</summary>
+        public readonly List<SetupGame> Ready = new List<SetupGame>();
+        /// <summary>The games in the folder whose copy can't be set up (files missing, an unreadable CD image), with why.</summary>
+        public readonly List<(SetupGame Game, string Problem)> Broken = new List<(SetupGame, string)>();
+        /// <summary>The games not in the folder, each with why it wasn't found, for the log.</summary>
+        public readonly List<(SetupGame Game, string Detail)> Missing = new List<(SetupGame, string)>();
+
+        /// <summary>
+        /// The sentences for the screen about the games that aren't set up from the folder, or null when there is nothing
+        /// to say. When <see cref="Found"/> is empty this is never null: it says why nothing is set up.
+        /// </summary>
+        public string Message
+        {
+            get
+            {
+                var said = new List<string>();
+                foreach (var (game, problem) in Broken) said.Add($"\u201c{Name}\u201d holds {game.Title}, but {problem}.");
+                if (Ready.Count > 0)
+                    said.Add($"\u201c{Name}\u201d holds {FirstTimeSetup.Titles(Ready)}, which {(Ready.Count == 1 ? "is" : "are")} set up already.");
+                if (Found.Count == 0 && said.Count == 0)
+                    said.Add($"No game in \u201c{Name}\u201d. Choose the folder that holds a game's files ({GameSetup.InstallMarker}) or its CD image (game.iso, game.gog).");
+                else if (Found.Count == 0) said.Add("Nothing was changed.");
+                return said.Count == 0 ? null : string.Join(" ", said);
+            }
+        }
     }
 
     /// <summary>What <see cref="FirstTimeSetup.Look"/> found: the games that can be set up, and per game why not.</summary>
@@ -84,6 +125,57 @@ namespace DreamForge.Simulation
                 else scan.Found.Add((game, source));
             }
             return scan;
+        }
+
+        /// <summary>
+        /// The games in <paramref name="folder"/>, a folder the player chose: each of <paramref name="games"/> is looked
+        /// for with <paramref name="fromFolder"/> (the game list: GameSetup.FromFolder with the game's Steam app, its
+        /// <see cref="SetupGame.ProgramFile"/> and GameCheck.RequiredFiles). A game that can't start goes to
+        /// <see cref="FolderScan.Found"/> when its source can be set up, to <see cref="FolderScan.Broken"/> when the game is
+        /// there (its installed folder was found) but the copy can't be set up; a game that starts already and is there goes
+        /// to <see cref="FolderScan.Ready"/>, so a working setup is never replaced. A CD image found for two games of the
+        /// folder (their installed folders lie beside one image) can't be told whose it is: neither game is set up with it,
+        /// since the games' discs hold files of the same names. Looks at the disks: off the main thread. Never throws: a
+        /// failing <paramref name="fromFolder"/> counts as not there.
+        /// </summary>
+        public static FolderScan InFolder(IEnumerable<(SetupGame Game, bool CanStart)> games, string folder, Func<SetupGame, string, GameSource> fromFolder)
+        {
+            var scan = new FolderScan { Name = FolderName(folder) };
+            var there = new List<(SetupGame Game, bool CanStart, GameSource Source)>();
+            foreach (var (game, canStart) in games)
+            {
+                GameSource source;
+                try { source = fromFolder(game, folder); }
+                catch (Exception e) { scan.Missing.Add((game, $"{e.GetType().Name}: {e.Message}")); continue; }
+                if (source?.InstallFolder == null) scan.Missing.Add((game, source?.Problem ?? "not there"));
+                else there.Add((game, canStart, source));
+            }
+            foreach (var (game, canStart, source) in there)
+            {
+                var other = source.Image == null ? null
+                    : there.Where(t => t.Game != game && string.Equals(t.Source.Image, source.Image, StringComparison.OrdinalIgnoreCase)).Select(t => t.Game).FirstOrDefault();
+                if (canStart) scan.Ready.Add(game);
+                else if (other != null) scan.Broken.Add((game, $"the CD image {Path.GetFileName(source.Image)} lies beside {other.Title} too; put it into the folder of the game it belongs to"));
+                else if (source.CanSetUp) scan.Found.Add((game, source));
+                else scan.Broken.Add((game, source.Problem));
+            }
+            return scan;
+        }
+
+        /// <summary>A folder's own name for the screen; a drive's root, which has none, by its path.</summary>
+        public static string FolderName(string folder)
+        {
+            if (string.IsNullOrEmpty(folder)) return folder ?? "";
+            string trimmed = folder.TrimEnd('/', '\\');
+            string name = trimmed.Length == 0 ? folder : Path.GetFileName(trimmed);
+            return string.IsNullOrEmpty(name) ? folder : name;
+        }
+
+        /// <summary>Titles for a sentence: "A", "A and B", "A, B and C".</summary>
+        public static string Titles(IEnumerable<SetupGame> games)
+        {
+            var t = games.Select(g => g.Title).ToList();
+            return t.Count <= 1 ? string.Concat(t) : string.Join(", ", t.Take(t.Count - 1)) + " and " + t[t.Count - 1];
         }
 
         /// <summary>

@@ -15,6 +15,8 @@ namespace DreamForge.Games
             SteamAppId = 1904550,
             Title = "Menzoberranzan",
             LevelCount = 56,
+            // The original's program in the installed folder (Steam: GAME/MENZO/M.EXE).
+            ProgramFile = "M.EXE",
             // No title picture yet: RES0 11 is the 320 x 400 title screen (docs/formats/images.md), but the COLORS palette
             // it is shown with is not known, so the game list shows a grey tile.
         };

@@ -1470,6 +1470,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.FacingFromArguments` | Addition | the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.MusicFadeFromArguments` | Addition | the fades' time given on the command line (Thomas, 20.12.2026: the waits for the fades as the original's, their time settable); the original's is fixed |
+| `DreamForge.Games.GameProfile.ProgramFile` | Addition | how the first-time setup tells the games' folders apart; the original knows only its own folder |
 | `DreamForge.Games.GameProfile.SpellPaceFromArguments` | Addition | the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed |
 | `DreamForge.Games.GameProfile.StartFromArguments` | Addition | a start of the player build at a level and cell for the owner's checks (Thomas, 17.12.2026: Startangabe für die App); the original starts from a save |
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
