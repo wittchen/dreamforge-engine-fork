@@ -282,11 +282,12 @@ namespace DreamForge.Launcher
         void ChooseFolder()
         {
             var before = setup;
-            var forSetup = GamesForSetup();   // read on the main thread
+            var forSetup = GamesForSetup();   // read on the main thread, as the window is
+            IntPtr owner = FolderDialog.Owner();
             setup = new SetupView { Stage = SetupStage.Choosing, Scan = before.Scan, Folder = before.Folder };
             Task.Run(() =>
             {
-                string folder = FolderDialog.Choose(FolderTitle, out string error);
+                string folder = FolderDialog.Choose(FolderTitle, owner, out string error);
                 if (folder != null) UseFolder(folder, forSetup, before);
                 else if (error != null)
                 {

@@ -24,16 +24,23 @@ namespace DreamForge.Launcher
         static Process open;
 
         /// <summary>
+        /// The window the dialog belongs to, for <see cref="Choose"/>: on Windows the app's own, elsewhere none (the dialog
+        /// is another program's). Call it on the main thread: Windows only names a window of the calling thread.
+        /// </summary>
+        public static IntPtr Owner() => RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? Windows.GetActiveWindow() : IntPtr.Zero;
+
+        /// <summary>
         /// Shows the dialog with <paramref name="title"/> and waits for the player. Returns the chosen folder's full path,
         /// or null: when the player cancelled (<paramref name="error"/> null) or when no dialog could be shown
-        /// (<paramref name="error"/> says why). Blocks until the dialog closes: call it off the main thread. Never throws.
+        /// (<paramref name="error"/> says why). On Windows it stays in front of <paramref name="owner"/> (<see cref="Owner"/>),
+        /// which takes no clicks meanwhile. Blocks until the dialog closes: call it off the main thread. Never throws.
         /// </summary>
-        public static string Choose(string title, out string error)
+        public static string Choose(string title, IntPtr owner, out string error)
         {
             error = null;
             try
             {
-                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return Windows.Choose(title, out error);
+                if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return Windows.Choose(title, owner, out error);
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
                     // AppleScript's own quotes: the title is the engine's text, without a double quote or a backslash.
                     return Run(OsaScript, $"-e \"POSIX path of (choose folder with prompt \\\"{Plain(title)}\\\")\"", out error);
@@ -114,7 +121,7 @@ namespace DreamForge.Launcher
         // want a thread of their own in a single-threaded COM apartment.
         static class Windows
         {
-            public static string Choose(string title, out string error)
+            public static string Choose(string title, IntPtr owner, out string error)
             {
                 string chosen = null, problem = null;
                 var thread = new Thread(() =>
@@ -127,11 +134,11 @@ namespace DreamForge.Launcher
                     }
                     try
                     {
-                        try { chosen = SelectFolder(title); }
+                        try { chosen = SelectFolder(title, owner); }
                         catch (Exception e) when (!(e is OperationCanceledException))
                         {
                             UnityEngine.Debug.LogWarning($"[Setup] the Select Folder dialog can't be shown ({e.GetType().Name}: {e.Message}); the older dialog instead");
-                            chosen = BrowseForFolder(title);
+                            chosen = BrowseForFolder(title, owner);
                         }
                     }
                     catch (OperationCanceledException) { chosen = null; }
@@ -151,7 +158,7 @@ namespace DreamForge.Launcher
             const int ErrorCancelled = unchecked((int)0x800704C7);
             const uint CoInitApartmentThreaded = 2;
 
-            static string SelectFolder(string title)
+            static string SelectFolder(string title, IntPtr owner)
             {
                 var dialog = (IFileDialog)new FileOpenDialog();
                 try
@@ -159,7 +166,7 @@ namespace DreamForge.Launcher
                     dialog.GetOptions(out uint options);
                     dialog.SetOptions(options | FosPickFolders | FosForceFileSystem);
                     dialog.SetTitle(title);
-                    int hr = dialog.Show(IntPtr.Zero);
+                    int hr = dialog.Show(owner);
                     if (hr == ErrorCancelled) throw new OperationCanceledException();
                     Marshal.ThrowExceptionForHR(hr);
                     dialog.GetResult(out IShellItem item);
@@ -176,9 +183,9 @@ namespace DreamForge.Launcher
 
             const uint BifReturnOnlyFsDirs = 0x1, BifNewDialogStyle = 0x40;
 
-            static string BrowseForFolder(string title)
+            static string BrowseForFolder(string title, IntPtr owner)
             {
-                var info = new BrowseInfo { Title = title, Flags = BifReturnOnlyFsDirs | BifNewDialogStyle };
+                var info = new BrowseInfo { Owner = owner, Title = title, Flags = BifReturnOnlyFsDirs | BifNewDialogStyle };
                 IntPtr list = SHBrowseForFolderW(ref info);
                 if (list == IntPtr.Zero) return null;   // cancelled
                 try
@@ -199,6 +206,7 @@ namespace DreamForge.Launcher
                 public int Image;
             }
 
+            [DllImport("user32.dll")] public static extern IntPtr GetActiveWindow();
             [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHBrowseForFolderW(ref BrowseInfo info);
             [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool SHGetPathFromIDListEx(IntPtr list, StringBuilder path, int size, int options);
             [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr reserved, uint mode);

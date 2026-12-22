@@ -34,6 +34,36 @@ if [ -n "$left" ]; then
     echo "$left" >&2
     exit 1
 fi
+# Nor does a path of the building machine (its account and folder names): no file may hold this home folder's or this
+# checkout's path, as UTF-8 or UTF-16 text. PlayerBuild keeps them out of a release build. No file is excepted; the paths
+# in Unity's own libraries are of Unity's machines (/Users/bokken/...) and don't match.
+python3 -I - "$build" "${HOME:-}" "$repo" <<'PY' || exit 1
+import os, sys
+build, *own = sys.argv[1:]
+own = {path.rstrip("/") + "/" for path in own if path.strip("/")}
+if not own:
+    sys.exit("no path of this machine to look for (HOME is empty)")
+needles = [path.encode(code) for path in own for code in ("utf-8", "utf-16-le")]
+def stop(error):
+    raise error
+held, files = [], 0
+for folder, _, names in os.walk(build, onerror=stop):
+    for name in names:
+        path = os.path.join(folder, name)
+        if os.path.islink(path):
+            data = os.fsencode(os.readlink(path))
+        else:
+            with open(path, "rb") as f:
+                data = f.read()
+        files += 1
+        if any(needle in data for needle in needles):
+            held.append(path)
+if not files:
+    sys.exit(f"no file in the build: {build}")
+if held:
+    print("these files hold a path of the building machine and must not go out:", *sorted(held), sep="\n", file=sys.stderr)
+    sys.exit(1)
+PY
 # The build must be one of the platform named, and the version packed must be the build's (Unity keeps bundleVersion in
 # globalgamemanagers; in a macOS app under Contents/Resources/Data).
 case "$platform" in
