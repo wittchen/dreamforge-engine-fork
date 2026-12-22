@@ -52,6 +52,14 @@ Other types (none is in the files) are read and passed over. The words of types 
 - **Order in a frame:** the commands in the file's order (speech plays at once, a music change waits for its fade), then the caption band, the picture shown, the queued sound, the palette, the wait, then the check for Esc.
 - The player (`FilmPlayer`) runs a frame's commands in file order: a voice (9) plays at once; music (5) fades the old song out and waits for the fade (up to 2.5 s, the frame stands meanwhile), then plays group, song + 1 at tempo and volume 100 with a fade (group 0x15 as 0x30 in film 11); a sound (6) is queued and played with the picture (3, 0xf and 0x88 are left out); a caption (7) is string 0x324 + its index in the command's font, printed centred from row 320 in steps of 16 over the band filled with colour 0, in the glyphs' own colours, every frame until the next command 7.
 - A frame stands 6 ticks when it had a command 3 or 8 (the prologue 2), else the header's ticks; films 10 and 11 give 0 in the header, which the fork plays as 1 (DF-E146). The wait counts from the frame's start, a music command's wait included. Esc is peeked once a frame after the wait and ends the whole film; other keys and clicks do nothing.
+- **Length of the endings** (issue 36, 22 December 2026): the pace is the original's, and the app keeps it. Worked out from the frames: 772 of film 10's 826 frames and 782 of film 11's 836 stand 6 ticks, the other 54 of each stand 1, so 4,686 and 4,746 ticks. 6 ticks a frame are 3.03 pictures a second. Two music fades of 46 ticks each come on top, one in the film and one after it.
+
+| Film | Film alone | With both fades | Release build 0.2.0 |
+|---|---|---|---|
+| 10 | 257.4 s | 262.4 s | 262.2 s |
+| 11 | 260.7 s | 265.7 s | 265.4 s |
+
+Measured on macOS from the log (the start of the film to the start of the next one), the film in the place of the title's film 0, `-mute -batchmode`, at lowered priority, load average 5 to 12. Every music, voice and sound command came within 0.3 s of its tick, and from the first voice to the end the gap changed by at most 0.13 s. Not measured: with a window, and at the load of 17 at which the film had felt slow; ticks are lost only when a single frame takes longer than 18 ticks (0.99 s, `SimulationHost.MaxTicksPerFrame`). The voice lines leave little room for a faster pace: above about 1.07 times, one line would run into the next.
 
 ### Sound in S's films
 
