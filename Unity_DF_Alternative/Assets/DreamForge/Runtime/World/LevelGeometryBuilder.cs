@@ -158,7 +158,7 @@ namespace DreamForge.World
 
                     if (textured && inside)
                     {
-                        // The wall cell's face that looks back at us. A mirrored face (S's door frames on faces 2 and 3)
+                        // The wall cell's face that looks back at us. A mirrored face (S's door frames on faces 0 and 1)
                         // runs its texture from the viewer's right.
                         int nbFace = LevelTextures.FaceTowards(-dx, -dy);
                         var src = DoorLeaves.Face(objects, nx, ny, nbFace);

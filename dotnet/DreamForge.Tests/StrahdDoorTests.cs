@@ -95,6 +95,56 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
+        /// Leaves and frames show their picture the way round the ray caster draws it: seen from the middle of the cell
+        /// before it, a leaf reads left to right from its front (DoorLeaves.FrontFace) and mirrored from the back; a frame,
+        /// seen from the leaf's cell, reads left to right unless DoorLeaves.Face mirrors it.
+        /// </summary>
+        [Test]
+        public void LeavesAndFramesReadAsTheRayCasterDrawsThem()
+        {
+            var view = ViewTables.Open(GameData.Require(Strahd.Key, "SINTAB"));
+            int leafSides = 0, frames = 0;
+            var wrong = new List<string>();
+            foreach (var lv in Levels())
+            {
+                var g = StandingIn(lv);
+                g.View = view;
+                // whether the texture columns of cell (x, y) grow from left to right, seen from (fromX, fromY); null: not met
+                bool? Reads(int x, int y, int fromX, int fromY)
+                {
+                    g.PartyX = fromX << 16 | 0x8000;
+                    g.PartyY = fromY << 16 | 0x8000;
+                    g.Facing = y > fromY ? 0 : x < fromX ? 90 : y < fromY ? 180 : 270;
+                    RayCast.Cast(g);
+                    var met = g.Rays.Columns.Where(c => c.Height > 0 && c.Cell == y * lv.Width + x).ToList();
+                    return met.Count < 2 ? (bool?)null : met[met.Count - 1].Position > met[0].Position;
+                }
+                foreach (var (x, y) in DoorLeaves.Leaves(g.Here.Objects).Keys)
+                    for (int side = 0; side < 4; side++)
+                    {
+                        var (dx, dy) = DoorLeaves.Towards(side);
+                        int nx = x + dx, ny = y + dy;
+                        if (!InMap(lv, nx, ny)) continue;
+                        var nb = lv.At(nx, ny);
+                        if (nb.IsOpen && Reads(x, y, nx, ny) is bool leaf)
+                        {
+                            leafSides++;
+                            int front = DoorLeaves.FrontFace(dx != 0 ? LeafAxis.PassageX : LeafAxis.PassageY);
+                            if (leaf != (side == front)) wrong.Add($"level {lv.Index} leaf ({x}, {y}) from side {side}");
+                        }
+                        else if (!nb.IsOpen && !nb.DoorLeaf && nb.DoorFrame && Reads(nx, ny, x, y) is bool frame)
+                        {
+                            frames++;
+                            int face = LevelTextures.FaceTowards(-dx, -dy);
+                            if (frame == DoorLeaves.Face(g.Here.Objects, nx, ny, face).Mirrored) wrong.Add($"level {lv.Index} frame ({nx}, {ny}) face {face}");
+                        }
+                    }
+            }
+            Assert.That(wrong, Is.Empty, "leaves and frames the other way round");
+            Assert.That((leafSides, frames), Is.EqualTo((1116, 1841)), "(leaf sides, frame faces) compared");
+        }
+
+        /// <summary>
         /// Coverage and texture column of the leaf per phase, from door_meets and hit_door (raycast.c:117-141): closed
         /// covers all, open nothing, phase p covers p/16 from each edge and each half shows its piece of the picture.
         /// </summary>

@@ -97,11 +97,12 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The side the leaf reads like a wall from (texture column 0 at the viewer's left): the leaf's columns run with
-        /// the map axis on both sides, as a wall face towards x - 1 (face 0) or y + 1 (face 1) does; from the other side
-        /// the picture is mirrored. Returns the face number (LevelTextures.FaceTowards) of that side.
+        /// the map axis on both sides, as a wall face towards x + 1 (face 2) or y - 1 (face 3) does; from the other side
+        /// the picture is mirrored. The x loop of the caster meets the faces towards y -/+ 1, see LevelTextures.BaseTable.
+        /// Returns the face number (LevelTextures.FaceTowards) of that side.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_x, hit_y, hit_door")]
-        public static int FrontFace(LeafAxis axis) => axis == LeafAxis.PassageY ? 1 : 0;
+        public static int FrontFace(LeafAxis axis) => axis == LeafAxis.PassageY ? 3 : 2;
 
         /// <summary>
         /// Whether a ray crossing the leaf at <paramref name="fraction"/> (0 .. 0xFFFF across the cell) meets it, for the
@@ -142,7 +143,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The texture face <paramref name="face"/> of wall cell (x, y) shows. A wall with the door-frame bit (0x100)
         /// whose face looks into a leaf cell shows the leaf cell's wall type + 1, its columns running with the map
-        /// axis (mirrored on faces 2 and 3). Otherwise a passable wall (0x1000) shows its own type + the position of
+        /// axis (mirrored on faces 0 and 1). Otherwise a passable wall (0x1000) shows its own type + the position of
         /// its record (switches). M, P: always the cell's own type.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/raycast.c", "hit_x, hit_y")]
@@ -156,7 +157,7 @@ namespace DreamForge.Simulation
                 var (dx, dy) = Towards(face);
                 int nx = x + dx, ny = y + dy;
                 if (nx >= 0 && ny >= 0 && nx < lv.Width && ny < lv.Height && lv.At(nx, ny).DoorLeaf)
-                    return new FaceSource { WallType = lv.At(nx, ny).WallType, Offset = 1, Mirrored = face == 2 || face == 3 };
+                    return new FaceSource { WallType = lv.At(nx, ny).WallType, Offset = 1, Mirrored = face == 0 || face == 1 };
             }
             if (lv.Layout.ObjectRules == CellObjectRules.Ported && cell.Passable) src.Offset = objects.Facing(x, y);
             return src;
