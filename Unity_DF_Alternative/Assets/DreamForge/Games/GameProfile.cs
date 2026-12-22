@@ -54,6 +54,13 @@ namespace DreamForge.Games
         /// warning in the game list, not a reason to stop; 0 = not checked.
         /// </summary>
         public int LevelCount;
+        /// <summary>
+        /// The file of the original's own program in the game's installed folder (the one with CODE.2): it tells the games
+        /// apart in a folder the player chooses in the first-time setup (docs/first-time-setup.md); null = any folder with
+        /// CODE.2 counts.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "how the first-time setup tells the games' folders apart; the original knows only its own folder")]
+        public string ProgramFile;
         /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>
         public ScreenPicture TitlePicture;
         /// <summary>

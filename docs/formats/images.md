@@ -203,10 +203,10 @@ S has no play screen in `RES2` (38 entries). The screen is 320 × 400 in two hal
     | rows 88–174 | turn left | nothing | turn right |
     | rows 175–259 | strafe left | back | strafe right |
 
-    Row 88 belongs to the top row (the first zone wins). The left column starts at 17 because a held pointer may slide over the frame. The original limits the speed by the distance from the view's edge.
+    Row 88 belongs to the top row (the first zone wins). The left column starts at 17 because a held pointer may slide over the frame. A held view zone limits the speed by the pointer's distance from the view's edge (`move_set_limit`, `MovePanel.ClickMove`).
   - **Menu:** there is no menu button. When the pointer reaches row 0 the menu bar opens (`src/engine/input/mouse.c`, `src/game/ui/menu.c` `game_menu`).
 - **Text colour:** `text_draw_char` recolours through `g_text_colour` only when it is non-zero. Every caller of `text_set_colour` (inventory, spell book, dialogue, spell panel, use) sets it back to 0 afterwards, so the message line and a member's spoken sentence are drawn with the font's own colours.
-- **Not in the engine yet:** the view picture `RES0` 138, the speed by distance from the view's edge and the double arrow's faster start.
+- **View picture `RES0` 138** (HUD base + 0x7B): while the relics' scene runs (`g_view_overlay_mode` 1), a redraw of the screen puts it over the view (`view_redraw_screen`; `StrahdRelics.RedrawPicture`). The double arrow of the movement panel drives its own forward axis, which speeds up by 0x14 a frame against the forward axis's 10 (`g_move_accel`, `MotionState`).
 
 ## The spell book screens, the menu bar and the rest's question (S)
 

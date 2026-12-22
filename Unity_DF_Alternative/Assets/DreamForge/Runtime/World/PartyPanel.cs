@@ -393,11 +393,13 @@ namespace DreamForge.World
             if (save == null) return;
             if (label == null)
             {
-                label = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 48), wordWrap = false };
-                small = new GUIStyle(label) { fontSize = SmallFontSize };
+                label = new GUIStyle(GUI.skin.label) { wordWrap = false };
+                small = new GUIStyle(label);
                 shadow = new GUIStyle(label);
                 white = Texture2D.whiteTexture;
             }
+            label.fontSize = Mathf.Max(12, Screen.height / 48);   // each time: the window can be resized
+            small.fontSize = SmallFontSize;
             GUI.depth = 0;   // over the game frame
             var frame = GetComponent<GameFrame>();
             bool framed = frame != null && frame.Showing;   // the frame shows the portraits itself

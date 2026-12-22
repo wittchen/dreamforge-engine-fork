@@ -134,16 +134,19 @@ namespace DreamForge.Games
 
         /// <summary>
         /// Digging with the pick: on level 0xb at cell column 2 to 4, row 0x77 to 0x79, before quest flag 0x40, item 0x71
-        /// comes out of the ground at the party's place; quest flags 0x40 and 0x9d.
+        /// comes out of the ground at the party's place; quest flag 0x40, and 0xbb: the remark on that ground (59) counts as said.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "story_dig_with_pick")]
+        [OriginalBug("DF-E157", "digging marked remark 29 as said (quest flag 0x9d) instead of 59, the one on the ground dug up (PUBLISHABLE_FINDINGS.md F-51): the party could still remark on the " +
+                                "ground afterwards, and remark 29 of the same level was lost when the digging came first",
+                     "remark 59's flag (0xbb) is set (Thomas, 21.12.2026: \"Beheben\")", "src/game/items/use.c:714")]
         public static IEnumerable<Request> DigWithPick(GameState g)
         {
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
             if (g.TestQuestFlag(0x40) != 0 || g.Level != 0xb || col < 2 || col > 4 || row < 0x77 || row > 0x79) yield break;
             yield return Request.Call(FloorItems.DropChecked(g, 0x80, 0x71, 0, g.PartyX, g.PartyY, true, false));
             g.SetQuestFlag(0x40);
-            g.SetQuestFlag(0x9d);
+            g.SetQuestFlag(0x80 + 59);      // DF-E157
         }
 
         /// <summary>The level of the seed puzzle; the quest flag it sets when solved; the cells (column, row) its four markers must lie on.</summary>

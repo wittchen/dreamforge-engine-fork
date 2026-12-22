@@ -16,7 +16,8 @@
 // Every build has Unity's online services and engine diagnostics off and no Unity Cloud binding (BuildServices); it fails
 // when one is on or the project is bound.
 // Builds with the Steam module are for your own use only for now (NOTICE); the release builds leave Steam out and fail
-// when a file of Steam is still in them.
+// when a file of Steam is still in them. They carry no path of the building machine either (NeutralPaths, BurstPathOut;
+// tools/velopack/pack.sh refuses one that does).
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -119,6 +120,7 @@ namespace DreamForge.Build
             BuildReport report;
             string bundleVersion = PlayerSettings.bundleVersion;
             Texture2D[] defaultIcons = null;
+            string[] compilerArguments = null;
             releasing = release;
             try
             {
@@ -127,6 +129,8 @@ namespace DreamForge.Build
                     // Unity's default icon, which every platform uses that has none of its own (none in this project).
                     defaultIcons = PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any);
                     PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { releaseIcon }, IconKind.Any);
+                    compilerArguments = PlayerSettings.GetAdditionalCompilerArguments(NamedBuildTarget.Standalone);
+                    PlayerSettings.SetAdditionalCompilerArguments(NamedBuildTarget.Standalone, NeutralPaths(compilerArguments));
                 }
                 PlayerSettings.bundleVersion = version;   // the player's Application.version
                 Debug.Log($"[Build] version {version}" + (version != bundleVersion ? $" ({BuildVersion.Option}; bundleVersion stays {bundleVersion})" : ""));
@@ -147,7 +151,8 @@ namespace DreamForge.Build
                 releasing = false;
                 PlayerSettings.bundleVersion = bundleVersion;
                 if (defaultIcons != null) PlayerSettings.SetIcons(NamedBuildTarget.Unknown, defaultIcons, IconKind.Any);
-                // The build writes ProjectSettings.asset while it holds this build's version and icon: write it back.
+                if (compilerArguments != null) PlayerSettings.SetAdditionalCompilerArguments(NamedBuildTarget.Standalone, compilerArguments);
+                // The build writes ProjectSettings.asset while it holds this build's version, icon and arguments: write it back.
                 AssetDatabase.SaveAssets();
             }
             var summary = report.summary;
@@ -166,6 +171,13 @@ namespace DreamForge.Build
                 if (steamOut) Debug.Log(steam);
                 else Debug.LogError(steam);
                 built = steamOut;
+            }
+            if (built && release && target == BuildTarget.StandaloneOSX)
+            {
+                string burst = BurstPathOut(output, out bool burstOk);
+                if (burstOk) Debug.Log(burst);
+                else Debug.LogError(burst);
+                built = burstOk;
             }
             if (built)
             {
@@ -231,6 +243,46 @@ namespace DreamForge.Build
             catch (Exception e)
             {
                 return $"[Build] release build not checked for files of Steam, the build fails: {e.GetType().Name}: {e.Message}";
+            }
+        }
+
+        /// <summary>
+        /// The compiler arguments of a release build: <paramref name="arguments"/> and "-pathmap", which writes the project
+        /// folder as "." into the assemblies (each names its debug file with its path). Unity gives the packages' assemblies
+        /// the same argument itself, but not the project's own.
+        /// </summary>
+        internal static string[] NeutralPaths(string[] arguments)
+        {
+            var all = new System.Collections.Generic.List<string>(arguments);
+            all.Add($"-pathmap:\"{Path.GetDirectoryName(Application.dataPath)}\"=.");
+            return all.ToArray();
+        }
+
+        /// <summary>
+        /// Takes the building machine's path out of the Burst library of the macOS app <paramref name="app"/>: Burst's linker
+        /// writes the temporary file it links into as the library's own name (LC_ID_DYLIB), which nothing reads, as Unity
+        /// loads the library by its place in the app. The library is signed anew ad hoc; the app is by
+        /// <see cref="Licences"/>, which comes after. Returns the line for the build log; <paramref name="ok"/> is false
+        /// when a step failed, and the build then counts as failed.
+        /// </summary>
+        internal static string BurstPathOut(string app, out bool ok)
+        {
+            const string name = "lib_burst_generated.bundle";
+            string file = Path.Combine(app, "Contents", "PlugIns", name);
+            ok = !File.Exists(file);
+            if (ok) return $"[Build] release build: no {name} in it";
+            try
+            {
+                string said = Tool("/usr/bin/install_name_tool", out int exit, "-id", name, file);
+                if (exit == 0) said = Tool("/usr/bin/codesign", out exit, "--force", "--sign", "-", file);
+                ok = exit == 0;
+                return ok
+                    ? $"[Build] release build: {name} names itself without the build folder, signed anew ad hoc"
+                    : $"[Build] release build: the build folder's path could not be taken out of {name}, the build fails (exit {exit}): {said.Trim()}";
+            }
+            catch (Exception e)
+            {
+                return $"[Build] release build: the build folder's path could not be taken out of {name}, the build fails: {e.GetType().Name}: {e.Message}";
             }
         }
 

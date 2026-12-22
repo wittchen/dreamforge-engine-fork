@@ -58,8 +58,30 @@ namespace DreamForge.Simulation
         public static void Build(GameState g, LevelState level, bool live)
         {
             var a = g.Automap;
+            a.Width = level.Data.Width;
+            a.Height = level.Data.Height;
+            Classes(g, level, live, a.Cells);
+        }
+
+        /// <summary>
+        /// The class bytes of <paramref name="level"/> for its work file, as level_save_work builds them before it writes
+        /// them: the party's cell is floor when the level is the party's (<see cref="GameState.Here"/>). The automap shown
+        /// is not touched.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
+        [NotOriginal(NotOriginalKind.Addition, "every visited level is built when the game is saved, from the level kept in memory; the original built a level when it was left (with DF-E101) and copied its work file into the slot")]
+        public static byte[] ForWork(GameState g, LevelState level)
+        {
+            var cells = new byte[level.Data.Width * level.Data.Height];
+            Classes(g, level, level == g.Here, cells);
+            return cells;
+        }
+
+        // automap_build_cells into cells (one byte per cell, row by row)
+        static void Classes(GameState g, LevelState level, bool live, byte[] cells)
+        {
             var data = level.Data;
-            int width = a.Width = data.Width, height = a.Height = data.Height;
+            int width = data.Width, height = data.Height;
             var tex0 = data.Header.TextureTables.Length > 0 ? data.Header.TextureTables[0] : null;
             byte floor = data.Header.Sky == NoSky ? FloorIndoor : FloorOutdoor;
             int partyX = g.PartyX >> 16, partyY = g.PartyY >> 16;
@@ -109,7 +131,7 @@ namespace DreamForge.Simulation
                             }
                         }
                     }
-                    a.Cells[index] = cls;
+                    cells[index] = cls;
                 }
         }
 

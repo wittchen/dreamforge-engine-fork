@@ -76,9 +76,9 @@ namespace DreamForge.Tests
         /// <summary>
         /// The kernel probe through the game (integ/save1.txt): the quick start's slot loaded into the running game and
         /// saved at once gives SAVE.DAT from 0x32 and LEV022.DAT from byte 1 as loaded. The level comes from the slot's work
-        /// file, not from the level the game had (its figure's hit points as stored). Once the automap stage builds a level's
-        /// automap cells when it is written, exactly 41 of the quick start's stored cells differ: the file holds them by a rule
-        /// without two of automap_build_cells' branches (docs/formats/levels.md, "Saved levels").
+        /// file, not from the level the game had (its figure's hit points as stored). The level's automap cells are built when
+        /// it is written (level_save_work), so exactly 41 of the quick start's stored cells differ: the file holds them by a
+        /// rule without two of automap_build_cells' branches (docs/formats/levels.md, "Saved levels").
         /// </summary>
         [Test]
         public void QuickStartLoadedAndSavedGivesTheSameFiles()
@@ -98,8 +98,7 @@ namespace DreamForge.Tests
             int cellsAt = System.BitConverter.ToInt32(lev, 1 + 4 * 6) + 4, cells = work.Level.Width * work.Level.Height;
             var d = Differences(lev, files[SaveGames.LevelFile(22)], 1);
             Assert.That(d.Where(i => i < cellsAt || i >= cellsAt + cells), Is.Empty, "LEV022.DAT from byte 1, outside the automap cells");
-            if (g.BuildAutomapCells == null) Assert.That(d, Is.Empty, "the automap cells as read");
-            else Assert.That(d, Has.Count.EqualTo(41), "the automap cells built");
+            Assert.That(d, Has.Count.EqualTo(41), "the automap cells built");
         }
 
         /// <summary>

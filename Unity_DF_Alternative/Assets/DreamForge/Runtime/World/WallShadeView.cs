@@ -7,7 +7,8 @@ using UnityEngine.Rendering;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The original's distance shading of walls, decals and sprites (S): the shade pairs of WallShade.Table and the decals'
+    /// The original's distance shading of walls, decals and sprites (S): the shade pairs of WallShade.Table (one row per
+    /// shade class, which the frame's lights raise per wall cell) and the decals'
     /// row shade (RowShade.DecalRow) as textures the level shader reads (shader keyword _WALLSHADE_ON,
     /// LevelTextureCache.WallShading), and per camera the values it needs: only the eye
     /// shades (the view from above shows the walls as they are), the eye's view direction, its focal lengths (the
@@ -21,10 +22,22 @@ namespace DreamForge.World
         static readonly int ParamsId = Shader.PropertyToID("_DFWallShadeParams");
         static readonly int FocalId = Shader.PropertyToID("_DFWallShadeFocal");
         static readonly int ForwardId = Shader.PropertyToID("_DFWallShadeForward");
+        static readonly int LightCellsId = Shader.PropertyToID("_DFWallLightCells");
+        static readonly int LightId = Shader.PropertyToID("_DFWallLight");
+        static readonly int LightSizeId = Shader.PropertyToID("_DFWallLightSize");
+
+        /// <summary>
+        /// The shade classes the table has a row for: a wall cell's class (the map's plus the frame's lights) is kept below
+        /// this. WallShade.Pair gives every class from 9 to 127 the same pair as 15 (S's tables, every light level, darkness
+        /// and size; data probe 21.12.2026); 128 would need some 26 of the strongest lights on one cell.
+        /// </summary>
+        public const int Classes = 16;
 
         readonly Camera eye;
         readonly ViewTables tables;
         readonly Texture2D table, rowTable;
+        Texture2D cells;          // the shade class of each map cell, in r (SceneFrame.WallClasses)
+        byte[] cellBytes;
         readonly byte[] rows = new byte[RowShade.WindowRows];
         (int light, int dark) built = (-1, -1);
         float cellsPerUnit;
@@ -37,7 +50,7 @@ namespace DreamForge.World
         {
             this.eye = eye;
             this.tables = tables;
-            table = new Texture2D(tables.ShadeMax + 3, 1, TextureFormat.RGBA32, mipChain: false, linear: true)
+            table = new Texture2D(tables.ShadeMax + 3, Classes, TextureFormat.RGBA32, mipChain: false, linear: true)
             {
                 name = "Wall shade pairs", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
@@ -56,7 +69,9 @@ namespace DreamForge.World
             cellsPerUnit = 1f / cellSize;
             if (built == (light, dark)) return;
             var s = RowShade.Build(tables, lightLevelScale, light, dark);
-            table.SetPixelData(WallShade.Table(s, shadeClass: 0), 0);   // S's map has class 0 on every wall cell
+            var pairs = new byte[table.width * 4 * Classes];   // one row per shade class (view_add_light_source)
+            for (int c = 0; c < Classes; c++) WallShade.Table(s, c).CopyTo(pairs, c * table.width * 4);
+            table.SetPixelData(pairs, 0);
             table.Apply(false, false);
             for (int r = 0; r < rows.Length; r++) rows[r] = (byte)s.DecalRow(r);
             rowTable.SetPixelData(rows, 0);
@@ -64,6 +79,33 @@ namespace DreamForge.World
             Shader.SetGlobalTexture(TableId, table);
             Shader.SetGlobalTexture(RowTableId, rowTable);
             built = (light, dark);
+        }
+
+        /// <summary>
+        /// The shade class each wall cell is drawn with in this frame (<paramref name="classes"/> by map cell, the rest 0) on
+        /// a map of <paramref name="width"/> x <paramref name="height"/> cells whose cell (0, 0) starts at
+        /// <paramref name="origin"/>; the wall shader reads the class of the cell just behind a wall's face.
+        /// </summary>
+        public void SetCells(int width, int height, System.Collections.Generic.IReadOnlyDictionary<int, int> classes, Vector3 origin, float cellSize)
+        {
+            if (width <= 0 || height <= 0) return;
+            if (cells == null || cells.width != width || cells.height != height)
+            {
+                if (cells != null) Object.Destroy(cells);
+                cells = new Texture2D(width, height, TextureFormat.R8, mipChain: false, linear: true)
+                {
+                    name = "Wall shade classes", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                };
+                cellBytes = new byte[width * height];
+            }
+            System.Array.Clear(cellBytes, 0, cellBytes.Length);
+            foreach (var kv in classes)
+                if (kv.Key >= 0 && kv.Key < cellBytes.Length) cellBytes[kv.Key] = (byte)Mathf.Clamp(kv.Value, 0, Classes - 1);
+            cells.SetPixelData(cellBytes, 0);
+            cells.Apply(false, false);
+            Shader.SetGlobalTexture(LightCellsId, cells);
+            Shader.SetGlobalVector(LightId, new Vector4(origin.x, origin.z, 1f / cellSize, 1f));
+            Shader.SetGlobalVector(LightSizeId, new Vector4(width, height, 0f, 0f));
         }
 
         void OnBeginCamera(ScriptableRenderContext context, Camera cam)
@@ -83,6 +125,8 @@ namespace DreamForge.World
         {
             RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
             Shader.SetGlobalVector(ParamsId, Vector4.zero);
+            Shader.SetGlobalVector(LightId, Vector4.zero);
+            if (cells != null) Object.Destroy(cells);
             Object.Destroy(table);
             Object.Destroy(rowTable);
         }

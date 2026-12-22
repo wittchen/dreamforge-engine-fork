@@ -265,5 +265,24 @@ namespace DreamForge.Tests.Automap
             Assert.That(new[] { Step(2, 0, 73), Step(2, 0, 76), Step(2, 0, 77) }, Is.EqualTo(new[] { (0, 77), (0, 80), (0, 77) }), "down: 120 - 43 = 77, a row of 76 still steps, 77 stays");
             Assert.That(new[] { Step(8, 102, 0), Step(8, 105, 0), Step(8, 106, 0) }, Is.EqualTo(new[] { (106, 0), (109, 0), (106, 0) }), "right: 150 - 44 = 106, a column of 105 still steps, 106 stays");
         }
-    }
+    
+        /// <summary>
+        /// The cells a save writes (level_save_work): the party's cell is floor on its own level, while the cell of the same
+        /// place on another visited level stays what that level's map says (DF-E101); the automap shown is not touched.
+        /// </summary>
+        [Test]
+        public void ASavedLevelsCellsKnowThePartyOnlyOnItsOwnLevel()
+        {
+            var g = World();
+            var other = g.Levels[4] = new LevelState(4, TestWorld.NewLevel());
+            TestWorld.SetWord(other.Data, 2, 3, Seen);
+            g.Automap.Cells[0] = 0x55;
+            int party = TestWorld.W * (g.PartyY >> 16) + (g.PartyX >> 16);
+
+            byte[] here = AutomapCells.ForWork(g, g.Here), there = AutomapCells.ForWork(g, other);
+            Assert.That((here.Length, here[party], there[party]), Is.EqualTo((TestWorld.W * TestWorld.H, AutomapCells.FloorOutdoor, AutomapCells.None)), "the party's place");
+            Assert.That(there[TestWorld.W * 2 + 3], Is.EqualTo(AutomapCells.FloorOutdoor), "a seen cell of the other level");
+            Assert.That(g.Automap.Cells[0], Is.EqualTo(0x55), "the automap shown");
+        }
+}
 }

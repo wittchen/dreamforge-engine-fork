@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The engine's update check (docs/distribution.md, "Updates in the engine"), only in release builds for Windows and Linux
-// (this assembly's define constraint DREAMFORGE_RELEASE and its platforms): Velopack's library looks at the fork's GitHub
-// releases, downloads a newer version (a delta when it can) and hands it to Velopack's updater, which applies it after the
-// program has quit and starts the new version. It acts only in a copy Velopack installed (Setup.exe, AppImage).
+// The engine's update check (docs/distribution.md, "Updates in the engine"), only in release builds for Windows, Linux and
+// macOS (this assembly's define constraint DREAMFORGE_RELEASE and its platforms): Velopack's library looks at the fork's
+// GitHub releases, downloads a newer version (a delta when it can) and hands it to Velopack's updater, which applies it
+// after the program has quit and starts the new version. It acts only in a copy Velopack installed (Setup.exe, AppImage,
+// the app from the macOS installer).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,6 +18,7 @@ using DreamForge.Launcher;
 using UnityEngine;
 using Velopack;
 using Velopack.Locators;
+using Velopack.Logging;
 using Velopack.Sources;
 using Debug = UnityEngine.Debug;
 
@@ -64,13 +66,21 @@ namespace DreamForge.Update
                 // end the process with Environment.Exit, which Unity's player doesn't expect.
                 var app = VelopackApp.Build().SetAutoApplyOnStartup(false);
                 AppImageLocator appImage = null;
+                IVelopackLocator locator = null;
                 if (Application.platform == RuntimePlatform.LinuxPlayer && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")))
-                    app.SetLocator(appImage = new AppImageLocator());
+                    locator = appImage = new AppImageLocator();
+                else if (Application.platform == RuntimePlatform.OSXPlayer)
+                {
+                    // The bundle's path from the player's Contents folder, not from Process.MainModule (MacBundleProcess).
+                    var log = new UnityLog();
+                    locator = new OsxVelopackLocator(new MacBundleProcess(Application.dataPath, Application.productName, log), log);
+                }
+                if (locator != null) app.SetLocator(locator);
                 app.Run();
                 string feed = Environment.GetEnvironmentVariable(FeedVariable);
                 var manager = string.IsNullOrEmpty(feed)
-                    ? new UpdateManager(new GithubSource(Repository, null, false, new QuickChecks()), null, appImage)
-                    : new UpdateManager(feed, null, appImage);
+                    ? new Manager(new GithubSource(Repository, null, false, new QuickChecks()), null, locator)
+                    : new Manager(feed, null, locator);
                 if (!manager.IsInstalled)
                 {
                     Debug.Log("[Update] not a copy Velopack installed: no update check");
@@ -172,6 +182,17 @@ namespace DreamForge.Update
                 base.DownloadString(url, headers, Math.Min(timeout, Minutes));
         }
 
+        /// <summary>Velopack's manager, on macOS with a lock of its own on the package folder: Velopack's fails there for every eighth path length (MacUpdateLock).</summary>
+        sealed class Manager : UpdateManager
+        {
+            public Manager(IUpdateSource source, UpdateOptions options, IVelopackLocator locator) : base(source, options, locator) { }
+            public Manager(string feed, UpdateOptions options, IVelopackLocator locator) : base(feed, options, locator) { }
+
+            protected override Task<IDisposable> AcquireUpdateLock() => Locator is OsxVelopackLocator && Locator.PackagesDir != null
+                ? Task.FromResult<IDisposable>(new MacUpdateLock(Locator.PackagesDir))
+                : base.AcquireUpdateLock();
+        }
+
         /// <summary>
         /// Linux: Velopack's updater (UpdateNix) lies in the AppImage, which is mounted only while the program runs. Started
         /// from there it lost its own file when the program quit and stopped while applying (thor, 21.12.2026: the log ends
@@ -199,6 +220,21 @@ namespace DreamForge.Update
                 }
                 copy = to;
                 Debug.Log($"[Update] Velopack's updater runs from {to}");
+            }
+        }
+
+        /// <summary>
+        /// macOS: Velopack's own messages (where it found the app, the updater it starts) in the player's log, besides its
+        /// file ~/Library/Logs/velopack_DreamForge.log; without the bundle it says so here.
+        /// </summary>
+        sealed class UnityLog : IVelopackLogger
+        {
+            public void Log(VelopackLogLevel level, string message, Exception exception)
+            {
+                if (level < VelopackLogLevel.Information) return;
+                string line = $"[Update] Velopack: {message}{(exception != null ? ": " + exception.Message : "")}";
+                if (level >= VelopackLogLevel.Warning) Debug.LogWarning(line);
+                else Debug.Log(line);
             }
         }
 

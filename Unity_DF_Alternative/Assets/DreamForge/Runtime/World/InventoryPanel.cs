@@ -46,10 +46,11 @@ namespace DreamForge.World
             if (!visible || loader.Inventory == null) return;
             if (style == null)
             {
-                style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(12, Screen.height / 45), alignment = TextAnchor.UpperRight };
+                style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperRight };
                 shadow = new GUIStyle(style);
                 shadow.normal.textColor = Color.black;
             }
+            style.fontSize = shadow.fontSize = Mathf.Max(12, Screen.height / 45);   // each time: the window can be resized
             var items = loader.Inventory.Items;
             float h = style.fontSize + 6, y = 8, w = Screen.width * 0.4f, x = Screen.width - w - 10;
             void Line(string text, Color c)
