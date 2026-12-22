@@ -13,9 +13,9 @@ namespace DreamForge.Simulation
     /// <summary>How a film went, for its caller.</summary>
     public enum FilmResult
     {
-        /// <summary>No film ran (no film source, no file): the caller shows its placard instead.</summary>
+        /// <summary>No film ran (no film source, no file, a file that is no film): the caller shows its placard instead.</summary>
         None = 0,
-        /// <summary>The film ran to its last frame.</summary>
+        /// <summary>The film ran to its last frame, or to where its file is damaged.</summary>
         Played = 1,
         /// <summary>Esc ended the film (cine_play's 1).</summary>
         Aborted = 2,
@@ -43,8 +43,9 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Plays film <paramref name="film"/> (the file's number, the caller's choice already made) from
         /// <see cref="GameState.FilmSource"/> and says in <paramref name="result"/> whether it ran and whether Esc ended it.
-        /// No source, or no file (the source gives null or the file is not found): <see cref="FilmResult.None"/> at once,
-        /// nothing drawn or changed. A broken file: the reader's <see cref="InvalidDataException"/>. The pointer is hidden,
+        /// No source, no file (the source gives null or the file is not found) or a file that is no film (not to be read up to
+        /// its first frame): <see cref="FilmResult.None"/> at once, nothing drawn or changed. A film damaged further on ends
+        /// with the frame before, as after its last. The pointer is hidden,
         /// the whole screen opened; each frame runs its commands (a voice at once; the music's change after the old song's
         /// fade is waited for; a sound queued), then the caption band, then the picture is shown with the queued sound and a
         /// new palette, then the frame stands its ticks, then a peeked Esc ends the film. With <paramref name="end"/> the
@@ -68,6 +69,7 @@ namespace DreamForge.Simulation
                          "src/engine/cine/player.c:213-214")]
         [NotOriginal(NotOriginalKind.Addition, "the reader decodes a frame's commands at once, so command 1's black palette shows with the frame, not at the command: " +
                                                "it differs only where a music command waits in the same frame after it (not counted in the films; each has one command 1)")]
+        [NotOriginal(NotOriginalKind.Addition, "a file that is no film counts as a missing one, and a film damaged on its way ends with the frame before the damage: the original checks nothing it reads")]
         public static IEnumerable<Request> Play(GameState g, int film, Out<FilmResult> result, bool end = true)
         {
             result.Value = FilmResult.None;
@@ -83,6 +85,7 @@ namespace DreamForge.Simulation
                 var frame = ScreenLayers.BlockPicture(new short[AnmFile.Width * AnmFile.Height], AnmFile.Width, AnmFile.Height);
                 var palette = new byte[AnmFile.PaletteBytes];
                 int paletteVersion = playback.PaletteVersion;
+                if (!Next(playback, events)) yield break;                                         // no film: nothing changed yet
                 bool captionOn = false;
                 string caption = "";
                 int captionFont = 0;
@@ -91,10 +94,9 @@ namespace DreamForge.Simulation
                 g.FilmPalette = palette;                                                          // black, as the reader starts
                 g.FilmPaletteVersion++;
                 result.Value = FilmResult.Played;
-                while (playback.Frame < file.Frames)                                              // no mark after the last frame
+                do
                 {
                     Ticks.FrameMark(g);
-                    if (!playback.Next(events)) break;
                     foreach (var e in events)
                     {
                         switch (e.Command)
@@ -137,6 +139,7 @@ namespace DreamForge.Simulation
                         break;
                     }
                 }
+                while (Next(playback, events));                                                   // no mark after the last frame
             }
             finally
             {
@@ -163,14 +166,24 @@ namespace DreamForge.Simulation
             g.FilmHidesPointer = false;                                                           // mouse_show
         }
 
-        // Film n's file from the game's source; null when there is no source or no file.
+        // The film's next frame; false after the last one and where the file is damaged, which ends the film.
+        static bool Next(AnmPlayback playback, List<AnmEvent> events)
+        {
+            try { return playback.Next(events); }
+            catch (IOException) { return false; }
+            catch (InvalidDataException) { return false; }
+        }
+
+        // Film n's file from the game's source; null when there is no source, no file or none that can be read.
         static AnmFile Open(GameState g, int film)
         {
-            Stream stream;
-            try { stream = g.FilmSource?.Invoke(film); }
-            catch (FileNotFoundException) { return null; }
-            catch (DirectoryNotFoundException) { return null; }
-            return stream == null ? null : AnmFile.Open(stream, $"CINE{film:00}.ANM");
+            try
+            {
+                var stream = g.FilmSource?.Invoke(film);
+                return stream == null ? null : AnmFile.Open(stream, $"CINE{film:00}.ANM");
+            }
+            catch (IOException) { return null; }                                                  // not found, too
+            catch (InvalidDataException) { return null; }
         }
 
         // The frame on the whole screen: the picture as one drawing (the page filled first, so its calls do not grow), then,

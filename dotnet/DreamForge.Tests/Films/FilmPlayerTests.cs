@@ -4,7 +4,8 @@
 // song's fade, then picture, queued sound and palette together), how long a frame stands (6 ticks with a picture command
 // 3 or 8, 2 in the prologue, else the header's, 0 as 1: DF-E146), Esc peeked after the wait and left (DF-E148), other
 // input doing nothing, the caption band, the music group of the ending without the living, the sounds left out, no film
-// without a source or file (DF-E147), and cine_end's part left to the caller.
+// without a source or file (DF-E147) or from a file that is none, a damaged film ending where the damage begins, and
+// cine_end's part left to the caller.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,11 +24,14 @@ namespace DreamForge.Tests.Films
 
         static byte[] Picture(int colour) => Enumerable.Repeat((byte)colour, W * H).ToArray();
 
-        /// <summary>A film's bytes as the source gives them; whether the player closed it.</summary>
+        /// <summary>A film's bytes as the source gives them, from byte <c>badFrom</c> on a read error; whether the player closed it.</summary>
         sealed class Source : MemoryStream
         {
+            readonly int? badFrom;
             public bool Closed;
-            public Source(byte[] bytes) : base(bytes, false) { }
+            public Source(byte[] bytes, int? badFrom = null) : base(bytes, false) => this.badFrom = badFrom;
+            public override int Read(byte[] buffer, int offset, int count) =>
+                Position + count > badFrom ? throw new IOException("made up") : base.Read(buffer, offset, count);
             protected override void Dispose(bool disposing)
             {
                 Closed = true;
@@ -35,14 +39,14 @@ namespace DreamForge.Tests.Films
             }
         }
 
-        // A state without the game's files; every film is `film`; the streams it opened go to `opened`.
-        static GameState State(AnmWriter film, List<Source> opened = null)
+        // A state without the game's files; every film is `film`; the streams it opened go to `opened`; `badFrom` as in Source.
+        static GameState State(AnmWriter film, List<Source> opened = null, int? badFrom = null)
         {
             var bytes = film.ToArray();
             var g = new GameState { UiSoundBase = SoundBase };
             g.FilmSource = n =>
             {
-                var s = new Source(bytes);
+                var s = new Source(bytes, badFrom);
                 opened?.Add(s);
                 return s;
             };
@@ -321,15 +325,27 @@ namespace DreamForge.Tests.Films
             Assert.That(samples, Is.EqualTo(new[] { (SoundQueue.EffectsFile, SoundBase + 4) }));
         }
 
-        /// <summary>DF-E147: without a source, with a source that gives nothing, or with the file not found, no film runs and nothing changes.</summary>
+        /// <summary>
+        /// DF-E147: without a source, with a source that gives nothing, or with the file not found, no film runs and nothing
+        /// changes; so too with a file that cannot be read or is no film (cut short in its header, no frames, a first frame
+        /// that is none).
+        /// </summary>
         [TestCase("no source")]
         [TestCase("nothing")]
         [TestCase("not found")]
+        [TestCase("cannot be read")]
+        [TestCase("two bytes")]
+        [TestCase("zeros")]
+        [TestCase("no frame")]
         public void WithoutAFileNoFilmRuns(string source)
         {
             var g = new GameState();
             if (source == "nothing") g.FilmSource = n => null;
             if (source == "not found") g.FilmSource = n => throw new FileNotFoundException("CINE01.ANM");
+            if (source == "cannot be read") g.FilmSource = n => throw new IOException("CINE01.ANM");
+            if (source == "two bytes") g.FilmSource = n => new MemoryStream(new byte[2], false);
+            if (source == "zeros") g.FilmSource = n => new MemoryStream(new byte[200], false);
+            if (source == "no frame") g.FilmSource = n => new MemoryStream(Enumerable.Repeat((byte)0xff, 200).ToArray(), false);
             int version = g.Screen.Version;
             var result = new Out<FilmResult> { Value = FilmResult.Played };
             var run = Drive(g, 1, result);
@@ -337,6 +353,32 @@ namespace DreamForge.Tests.Films
             Assert.That(run.Done && run.Ticks == 0 && result.Value == FilmResult.None, Is.True, "at once, no film");
             Assert.That(run.Events, Is.Empty);
             Assert.That((g.Screen.Version, g.Screen.FullOpen, g.FilmHidesPointer, g.FilmPalette), Is.EqualTo((version, false, false, (byte[])null)));
+        }
+
+        /// <summary>
+        /// A film damaged on its way ends with the last whole frame, which stands its ticks: nothing of the damaged frame is
+        /// heard or seen, the file is closed, and the screen and the pointer are the game's again.
+        /// </summary>
+        [TestCase("data that are none")]
+        [TestCase("the file's end")]
+        [TestCase("a read error")]
+        public void ADamagedFilmEndsWhereTheDamageBegins(string damage)
+        {
+            var film = new AnmWriter(3)
+                .Frame(Anm.PaletteRamp(), Anm.ScreenOf(Picture(1)))
+                .Frame(Anm.ScreenOf(Picture(2)));
+            int whole = film.ToArray().Length;
+            if (damage == "the file's end") film.FramesInHeader = 4;
+            else film.Frame(Anm.Voice(7), Anm.Screen(0x80)).Frame(Anm.ScreenOf(Picture(4)));      // a run without its colour
+            var opened = new List<Source>();
+            var g = State(film, opened, damage == "a read error" ? whole : (int?)null);
+            var result = new Out<FilmResult>();
+            var run = Drive(g, 1, result);
+
+            Assert.That((run.Done, result.Value, opened.Single().Closed), Is.EqualTo((true, FilmResult.Played, true)));
+            Assert.That(run.Shown, Is.EqualTo(new[] { (0, 1), (3, 2), (6, (int)IndexedCanvas.Clear) }), "the two whole frames, then the clear screen");
+            Assert.That(run.Sound.Select(e => e.Kind), Is.EqualTo(new[] { GameEventKind.StopSample }), "not the damaged frame's voice, only the film's end");
+            Assert.That((g.FilmHidesPointer, g.FilmPalette), Is.EqualTo((false, (byte[])null)));
         }
 
         /// <summary>Without its end the film leaves its last picture, its sound and the hidden pointer to the caller, who ends it later (as after the endings, the credits first).</summary>
