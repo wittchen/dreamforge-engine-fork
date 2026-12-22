@@ -2,7 +2,7 @@
 
 `SINTAB` holds the tables of S's 3D view: sines, the floor and ceiling row tables, the view metrics, the wall shade table and the pre-scaled wall columns. Source: revenloft-re `src/res/sintab.c` (`sintab_load`), commit 10017b3. The engine reads it with `Formats.ViewTables`, up to the shade table; it draws walls in 3D and skips the columns, and draws floor and ceiling with the row tables as the original does (below).
 
-M's `SINTAB` (8 472 bytes) has another format: read with this layout, its shade table doesn't fit. M's projection is therefore not known from data (see images.md, "Projection").
+M's `SINTAB` (8 472 bytes) holds only the angle tables; its program works out the rest (section "*Menzoberranzan*" at the end).
 
 ## Layout
 
@@ -92,3 +92,21 @@ On a level with a sky (sky byte not 0xFF) the original draws the window's upper 
 - **Reseeding:** after the clouds the original reseeds the game's random generator from the tick count; the engine does the same where the sky is drawn (`StrahdMainLoop.SeedAfterSky`), while the presentation draws the clouds with a generator of its own seeded with the facing.
 
 `dotnet/DreamForge.Tests/ViewSkyTests.cs` checks the generator, the placement and the shading on made-up pictures and reads S's sets. The quick-start picture's sky matches the DOSBox screenshot on 90 % of the top 60 rows (the rows below are mostly behind trees in the screenshot).
+
+## *Menzoberranzan*
+
+Read from its program (`CODE.2`, addresses in the code's `[PortedFrom("menzo-code2", …)]`); the row tables and window sizes were compared with the program's own routines run in an emulator.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x0000 | 450 × s32 | sine per degree, as S's |
+| 0x0708 | 900 × s32 | tangent per tenth of a degree, as S's |
+| 0x1518 | 3 × 256 × s32 | ray angle of each column in tenths of a degree, for windows 256, 224 and 192 wide |
+
+- **Across:** the focal length is 175 columns in the 256 wide window, so 2 · atan(128/175) = **72.4°**, as in S (153 and 131 in the smaller windows).
+- **Down:** a storey at depth D is 175 / D rows tall, as many as a cell is columns wide. S's walls have twice as many rows. The view is 72.4° in rows as well.
+- **Eye height:** a number E from 0xD4 (on the floor) to 0x180 (levitating); the eye is (E − 96) / 192 of a storey above the floor, 0.604 for a party that stands.
+- **Eye distance:** 0x5700 / 0x10000 = **0.34 cells behind the party**, as in S.
+- **Second storey:** drawn when byte 9 of the level header is 0, one storey above the first.
+- **Floor and ceiling:** the row tables are worked out from E and the window height. Their scale does not quite match the walls, so the floor slides a little against them; that is the original's.
+- **Wall shade:** from the drawn height and the hour's darkness, less the light of the column's source and of the way the wall faces.

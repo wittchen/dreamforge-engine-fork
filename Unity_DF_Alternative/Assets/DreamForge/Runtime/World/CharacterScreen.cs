@@ -18,7 +18,7 @@ namespace DreamForge.World
     /// Clicking a portrait on the play screen (or C) opens it; a right click closes it. V switches to the engine's
     /// own sheet (with the shared inventory) and back.
     ///
-    /// Everything is composed in palette indices from the game's pictures (palette 0) and fonts, so the result can
+    /// Everything is composed in palette indices from the game's pictures and fonts, so the result can
     /// be compared pixel by pixel with screenshots of the original (docs/formats/images.md, "The character screen").
     ///
     /// OBSERVED in the original (DOSBox, quick-start save, black-box): every position below; that party slot n is
@@ -46,7 +46,7 @@ namespace DreamForge.World
                  "times 320 x 400; pictures without a file are drawn as blocks of their original pixels.")]
         [SerializeField, Range(1, 8)] int hdScale = 4;
 
-        public const int Width = 320, Height = 400, ColumnWidth = 80, Palette0 = 0;
+        public const int Width = 320, Height = 400, ColumnWidth = 80;
 
         // ---- pictures (RES2 unless noted) ----
         public const int StatsColumnEntry = 0, EmptyColumnEntry = 2, DollSwitchEntry = 5, ShieldEntry = 6, ClockEntry = 7;
@@ -87,6 +87,8 @@ namespace DreamForge.World
         PartyPanel party;
         ResFile res0, res1, res2;
         Palette palette;
+        /// <summary>The COLORS palette the screen is shown in: the level's (LevelLoader.PaletteSet).</summary>
+        int shownPalette;
         GameFont textFont, numberFont;
         readonly Dictionary<(int, int), SpriteSheet> sheets = new Dictionary<(int, int), SpriteSheet>();
         readonly IndexedCanvas canvas = new IndexedCanvas(Width, Height);
@@ -112,13 +114,14 @@ namespace DreamForge.World
 
         public bool Load()
         {
+            shownPalette = loader.PaletteSet;
             try
             {
                 string Res(string n) => DataPaths.Resolve(loader.Game, n, loader.DataFolderOverride, out _);
                 string p0 = Res("RES0"), p1 = Res("RES1"), p2 = Res("RES2"), pc = Res("COLORS");
                 if (p0 == null || p1 == null || p2 == null || pc == null) throw new InvalidOperationException("RES0, RES1, RES2 or COLORS not found");
                 res0 = ResFile.Open(p0); res1 = ResFile.Open(p1); res2 = ResFile.Open(p2);
-                palette = ColorsFile.Open(pc).Get(Palette0);
+                palette = ColorsFile.Open(pc).Get(shownPalette);
                 textFont = GameFont.Decode(res0.ReadEntry(res0.Entries[TextFontEntry]));
                 numberFont = GameFont.Decode(res0.ReadEntry(res0.Entries[NumberFontEntry]));
                 textFont.Res = numberFont.Res = "RES0";
@@ -219,11 +222,11 @@ namespace DreamForge.World
         public void Compose()
         {
             canvas.Fill(0);
-            var save = party?.Save;
+            var members = party?.Save != null ? party.Members : null;
             for (int col = 0; col < SaveGame.PartySize; col++)
             {
                 int x0 = col * ColumnWidth;
-                var c = save?.Party[col];
+                var c = members?[col];
                 if (c == null || c.IsEmpty) { canvas.Draw(Res2(EmptyColumnEntry), x0, 0); continue; }
                 bool stats = statsView[col];
                 canvas.Draw(Res2(StatsColumnEntry), x0, 0, rows: stats ? int.MaxValue : TopRows);
@@ -274,7 +277,7 @@ namespace DreamForge.World
             }
         }
 
-        int colOf(Character c) => Array.IndexOf(party.Save.Party, c);
+        int colOf(Character c) => Array.IndexOf(party.Members, c);
 
         /// <summary>Backpack slot <paramref name="s"/>'s cell, column-local: 4 across, 3 down, 18 x 34 apart.</summary>
         public static RectInt CellRect(int s) => new RectInt((s % GridColumns) * CellW, GridY + (s / GridColumns) * CellH, CellW, CellH);
@@ -338,7 +341,7 @@ namespace DreamForge.World
 
         void Update()
         {
-            if (!(party != null && party.SheetVisible)) { LetGo(); return; }
+            if (!(party != null && party.SheetVisible)) { LetGo(); dirty |= party != null && party.SheetOnState != null; return; }   // the state goes on: made anew when opened
             var kb = SystemKeys.EngineKeyboard;
             if (kb != null && !SimulationKeys.TextEntry && kb.vKey.wasPressedThisFrame) { UseGameArt = !useGameArt; LetGo(); }
         }
@@ -368,7 +371,7 @@ namespace DreamForge.World
         public int SlotAt(Vector2Int p, out int col)
         {
             col = p.x / ColumnWidth;
-            var c = party.Save.Party[col];
+            var c = party.Members[col];
             if (c.IsEmpty || statsView[col]) return -1;
             int lx = p.x - col * ColumnWidth, ly = p.y;
             if (ly >= GridY)
@@ -400,16 +403,25 @@ namespace DreamForge.World
         /// it there. On the figure, an item that is worn goes to its own slot wherever it is dropped, and anything
         /// else goes to the hand it was dropped on, or the right hand (both observed in the original); a ring goes
         /// to the ring picture it was dropped on, or the first free ring slot (inferred). The move happens only
-        /// if <see cref="EquipRules.Refusal"/> allows it, and an item in the way, which goes back where the held
+        /// if <see cref="EquipRules.Refusal"/> allows it (with the simulation the game's pointer carries the item, also out
+        /// of the sheet, and an item in the way goes onto it: PartyPanel.ClickOnState), and an item in the way, which goes back where the held
         /// one came from, must be allowed there too; otherwise nothing moves and the reason is shown.
         /// </summary>
         public void Click(Vector2Int p)
         {
-            var save = party.Save;
+            var g = party.SheetOnState;
+            var members = party.Members;
             int slot = SlotAt(p, out int col);
-            if (Switch.Contains(new Vector2Int(p.x - col * ColumnWidth, p.y)) && !save.Party[col].IsEmpty) { Toggle(col); return; }
-            if (slot == -1 || (slot == Figure && held == null)) return;
-            var c = save.Party[col];
+            if (Switch.Contains(new Vector2Int(p.x - col * ColumnWidth, p.y)) && !members[col].IsEmpty) { Toggle(col); return; }
+            if (slot == -1 || (slot == Figure && held == null && (g == null || g.HeldItem == -1))) return;
+            var c = members[col];
+            if (g != null)
+            {
+                bool worn = g.HeldItem != -1 && (slot < 0 || slot >= Character.BackpackSlots);
+                message = party.ClickOnState(col, worn ? Target(loader.ItemTypes?[g.HeldItem], slot, c) : slot, enforceClassRules);
+                dirty = true;
+                return;
+            }
             if (held == null)
             {
                 if (c.Items[slot] >= 0) { held = new ItemPlace(col, slot); message = null; dirty = true; }
@@ -473,7 +485,7 @@ namespace DreamForge.World
         {
             int slot = SlotAt(p, out int col);
             int lx = p.x - col * ColumnWidth;
-            var c = party.Save.Party[col];
+            var c = party.Members[col];
             if (c.IsEmpty) return null;
             if (p.y >= ClockY && p.y < ClockY + 24 && lx >= ClockX && lx < ClockX + 16)
                 return $"carrying {CarriedWeight(c)} weight units (likely half-pounds); how the clock reads them is not known";
@@ -492,7 +504,8 @@ namespace DreamForge.World
         void OnGUI()
         {
             if (!Showing) return;
-            GUI.depth = -10;   // over the play screen and the party panel, under the cursor
+            GUI.depth = -10;   // over the play screen and the party panel, under the cursor (which carries the simulation's held item)
+            if (loader.PaletteSet != shownPalette) Load();
             if (dirty || texture == null)
             {
                 Compose();

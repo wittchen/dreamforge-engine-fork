@@ -16,12 +16,16 @@ namespace DreamForge.Simulation
         /// <summary>The mover argument of the collision tests: the party, a probe that must not trigger anything, a missile; 0 to 399 are figures.</summary>
         public const int MoverParty = -1, MoverProbe = -2, MoverMissile = 0x190;
 
+        /// <summary>The game's answer for a solid wall the party goes through (<see cref="IStoryHooks.TouchWall"/>): its cell does not block, the others are tested on.</summary>
+        public const int WallLetsThrough = 3;
+
         /// <summary>The middle of a cell's 16.16 range.</summary>
         public const int CellCentre = 0x8000;
 
         /// <summary>
         /// Whether the point (<paramref name="row"/>, <paramref name="col"/>) lies within reach of a figure present in the
-        /// level (not figure <paramref name="skip"/>; -1 skips none): inside the square of half side radius + 1000 around it.
+        /// level (not figure <paramref name="skip"/>; -1 skips none): inside the square of half side radius +
+        /// <see cref="WorldNumbers.FigureMargin"/> around it.
         /// </summary>
         // B102 (no behaviour error): the original names the parameters y, x, but its callers pass row, column as here
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_hits_monster")]
@@ -32,11 +36,17 @@ namespace DreamForge.Simulation
             {
                 if (i == skip) continue;
                 var m = monsters[i];
-                if (m.Absent) continue;
-                if (InSquare(row, col, m.Row, m.Col, g.TypeNumbered(m.Type).Radius + 1000)) return true;
+                if (m.Absent || m.Dead) continue;
+                var type = g.TypeNumbered(m.Type);
+                if (!InSquare(row, col, m.Row, m.Col, Reach(g, type, skip) + g.Numbers.FigureMargin)) continue;
+                if (skip == MoverParty && !SharesHeight(g, m.Raise, type.Height)) continue;
+                return true;
             }
             return false;
         }
+
+        // A figure's half side as mover <paramref name="who"/> meets it: other figures come closer in some games.
+        static int Reach(GameState g, MonsterType type, int who) => who >= 0 && who < MoverMissile ? type.Radius / g.Numbers.FigureCrowding : type.Radius;
 
         /// <summary>
         /// Whether the point lies inside the square of half side radius around a hostile figure present in the level (not
@@ -52,8 +62,8 @@ namespace DreamForge.Simulation
                 var m = monsters[i];
                 var type = g.TypeNumbered(m.Type);
                 if (!type.Hostile) continue;
-                if (m.Absent) continue;
-                if (InSquare(row, col, m.Row, m.Col, type.Radius)) return true;
+                if (m.Absent || m.Dead) continue;
+                if (InSquare(row, col, m.Row, m.Col, Reach(g, type, skip)) && (skip != MoverParty || SharesHeight(g, m.Raise, type.Height))) return true;
             }
             return false;
         }
@@ -61,6 +71,21 @@ namespace DreamForge.Simulation
         /// <summary>Whether the point lies within 0x8FA0 (about 0.56 cell) of the party on both axes.</summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_point_near_party")]
         public static bool PointNearParty(GameState g, int row, int col) => InSquare(row, col, g.PartyY, g.PartyX, 0x8FA0);
+
+        /// <summary>
+        /// Whether something <paramref name="raise"/> above the floor with a body of <paramref name="body"/> is at the
+        /// party's height: one of the two spans has an end inside the other. Always so in a game without heights.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00039624")]
+        [OriginalBug("DF-E200", "two equal spans (a body as high as the party's, both on the floor) did not count as meeting", "they meet; no figure type of the game has that body", "0x00039624")]
+        public static bool SharesHeight(GameState g, int raise, int body)
+        {
+            if (g.PartyHeight == 0 || g.Numbers.FullHeightBody > 0 && body >= g.Numbers.FullHeightBody) return true;
+            int top = g.PartyHeight - g.Numbers.HeightOnFloor, bottom = top - g.Numbers.PartyBody, itsTop = raise, itsBottom = raise - body;
+            bool Within(int v, int lo, int hi) => v > lo && v < hi;
+            return top == itsTop && bottom == itsBottom
+                || Within(itsTop, bottom, top) || Within(itsBottom, bottom, top) || Within(top, itsBottom, itsTop) || Within(bottom, itsBottom, itsTop);
+        }
 
         // The original's box test: the bounds wrap as unsigned numbers, the point is compared unsigned.
         static bool InSquare(int row, int col, int centreRow, int centreCol, int half)
@@ -103,6 +128,7 @@ namespace DreamForge.Simulation
                 if (!InSquare(row, col, f.Row, f.Col, radius)) continue;
                 if (who == MoverParty)
                 {
+                    if (!SharesHeight(g, f.Raise, f.Type < g.FixtureHeight.Length ? g.FixtureHeight[f.Type] : 0)) continue;
                     var touched = new Out<int> { Value = -1 };
                     if (g.Story != null) yield return Request.Call(g.Story.FixtureTouched(i, touched));
                     if (touched.Value == 0) continue;
@@ -132,6 +158,9 @@ namespace DreamForge.Simulation
                      "the game's wall rule answers 2 for a wall that only pushes the party back: the wall blocks and the move ends where the party was put (IStoryHooks.TouchWall)", "src/game/party/move.c:441")]
         [OriginalBugKept("B110", "Thomas, 10.12.2026: kept as the original, to be reviewed later (count over the 32 levels in docs/formats/levels.md); a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call",
                          "src/game/party/move.c:418")]
+        [OriginalBug("DF-E260", "Menzoberranzan tested only the cell's index, so past the map's sides the neighbouring row counted and past its first and last row nothing did: " +
+                                "over a passable cell at the edge (level 4) the party walked out of the map",
+                     "the end of the map stops everyone", "0x00043664")]
         public static IEnumerable<Request> CanStandAt(GameState g, int row, int col, int who, Out<int> result)
         {
             var here = g.Here;
@@ -140,7 +169,7 @@ namespace DreamForge.Simulation
             int rowLo = (row - 0x5800) >> 16, colLo = (col - 0x5800) >> 16;
             int rowHi = (row + 0x5800) >> 16, colHi = (col + 0x5800) >> 16;
             int last = -1;
-            bool blocked = false;
+            bool blocked = false, passableOnly = Array.IndexOf(g.Numbers.PassableOnlyLevels, g.Level) >= 0;
             CellRecord marker = null;
             for (int i = colLo; i <= colHi; i++)
             {
@@ -148,18 +177,22 @@ namespace DreamForge.Simulation
                 {
                     if (g.PartyTeleported) continue;
                     int cell = w * j + i;
-                    if (j < 0 || j >= h) continue;
-                    if (i < 0 || i >= w) continue;
+                    if (j < 0 || j >= h || i < 0 || i >= w)
+                    {
+                        if (g.Numbers.MapEndBlocks) blocked = true;
+                        continue;
+                    }
                     if (last != cell)
                     {
                         last = cell;
                         marker = here.Objects.Find(i, j);
                     }
                     int word = lv.WordAt(cell);
+                    if (passableOnly && (word & 0x1000) == 0) blocked = true;
                     if ((word & 0x80) != 0)
                     {
                         int door = here.Objects.DoorState(i, j);
-                        if (door != 0 && marker != null && marker.Kind != CellObjects.KindTeleporter)
+                        if (door != 0 && marker != null && !here.Objects.IsExit(marker))
                         {
                             if (door == 0x8000)
                             {
@@ -184,6 +217,11 @@ namespace DreamForge.Simulation
                         }
                     }
                     if ((word & 0x3F) == 0) continue;
+                    if (who != MoverParty && !g.Numbers.FiguresOnPassableCells)
+                    {
+                        if ((word & 0x800) == 0 || (word & 0x200) == 0 || !g.Numbers.FiguresOnSeeThroughMarks) blocked = true;
+                        continue;
+                    }
                     if ((word & 0x800) == 0)
                     {
                         if ((word & 0x1000) == 0)
@@ -192,6 +230,7 @@ namespace DreamForge.Simulation
                             {
                                 var moved = new Out<int>();
                                 yield return Request.Call(g.Story.TouchWall(word & 0x3F, moved));
+                                if (moved.Value == WallLetsThrough) continue;
                                 if (moved.Value == 1)
                                 {
                                     result.Value = 1;
@@ -209,13 +248,30 @@ namespace DreamForge.Simulation
                         else if (marker != null)
                         {
                             if (who == MoverProbe) blocked = true;
+                            else if (g.Numbers.PassageTouched != null && (here.Objects.IsExit(marker) || marker.Kind == lv.Layout.PitKind))
+                            {
+                                if (who != MoverParty)
+                                {
+                                    blocked = true;
+                                    continue;
+                                }
+                                var passes = new Out<int>();
+                                yield return Request.Call(g.Numbers.PassageTouched(g, i, j, marker, passes));
+                                if (passes.Value == 2)
+                                {
+                                    g.PartyTeleported = true;
+                                    result.Value = 1;
+                                    yield break;
+                                }
+                                if (passes.Value == 0) blocked = true;
+                            }
                             else switch (marker.Kind)
                             {
-                                case CellObjects.KindTeleporter:
-                                    if (who == MoverMissile) blocked = true;
+                                case var _ when here.Objects.IsExit(marker):
+                                    if (who == MoverMissile || g.Numbers.ExitsNeedEnabled && !marker.Enabled) blocked = true;
                                     else if (who == MoverParty)
                                     {
-                                        yield return Request.Call(Teleport(g, i, j, marker.Arg7, marker.ExtraArg0, marker.ExtraArg1, marker.Arg6));
+                                        yield return Request.Call(TakeExit(g, i, j, marker));
                                         g.PartyTeleported = true;
                                         result.Value = 1;
                                         yield break;
@@ -234,7 +290,7 @@ namespace DreamForge.Simulation
             }
             if (who != MoverProbe)
             {
-                if (HitsMonster(g, row, col, who))
+                if ((who != MoverParty || g.Numbers.FiguresFight) && HitsMonster(g, row, col, who))
                 {
                     result.Value = 0;
                     yield break;
@@ -263,15 +319,57 @@ namespace DreamForge.Simulation
             result.Value = blocked ? 0 : 1;
         }
 
+        /// <summary>The marked cell the party stands on gets its wall back before the level is left.</summary>
+        [PortedFrom("menzo-code2", "0x00043bdc")]
+        [OriginalBug("DF-E201", "leaving a level from a marked cell left the cell without its wall there for good", "the wall is put back before the level is left", "0x00043bdc")]
+        static void RestoreMark(GameState g)
+        {
+            var m = g.Motion;
+            var lv = g.Here?.Data;
+            if (lv == null || m.LastRow < 0 || m.LastCol < 0 || m.LastCol >= lv.Width || m.LastRow >= lv.Height) return;
+            int cell = lv.Width * m.LastRow + m.LastCol;
+            if ((lv.WordAt(cell) & 0x800) != 0) lv.SetWordAt(cell, (lv.WordAt(cell) & ~0x3F) | (m.SavedCellWord & 0x3F));
+        }
+
+        /// <summary>The party leaves for the world map, which the main loop shows next (an exit there, a scene of the story that ends with it).</summary>
+        [PortedFrom("menzo-code2", "0x00043458, 0x0002d6ec")]
+        public static void ToWorldMap(GameState g)
+        {
+            ThrownItems.ReturnToThrowers(g);
+            RestoreMark(g);
+            g.WorldMapPending = true;
+        }
+
+        /// <summary>
+        /// The exit <paramref name="exit"/> of cell (<paramref name="col"/>, <paramref name="row"/>) sends the party where its
+        /// record says. An exit to the game's world map level only asks for the map (<see cref="GameState.WorldMapPending"/>),
+        /// which the main loop shows; the party stays where it is until it travels.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00043458, 0x0002d6ec")]
+        static IEnumerable<Request> TakeExit(GameState g, int col, int row, CellRecord exit)
+        {
+            var to = ExitDestination.Of(exit, g.Here.Data.Layout.ExitTarget);
+            if (g.Numbers.WorldMapLevel >= 0 && to.Level == g.Numbers.WorldMapLevel)
+            {
+                ToWorldMap(g);
+                return Array.Empty<Request>();
+            }
+            return Teleport(g, col, row, to.X, to.Y, to.Turn, to.Level, exit.ClickRow != 0 && !g.Numbers.ExitHeights);
+        }
+
         /// <summary>
         /// Teleports the party from cell (<paramref name="fromCol"/>, <paramref name="fromRow"/>) to the middle of cell
         /// (<paramref name="toCol"/>, <paramref name="toRow"/>) of level <paramref name="level"/>, turning it by
         /// <paramref name="turns"/> × 45 degrees; figures of the arrival area of a type the level brings back are moved
-        /// away (<see cref="CombatRules.RespawnRandomCell"/>); then the game's companions who leave there leave, and the teleport sound (effect 7) plays when the
-        /// teleporter was an exit gate or the level stayed.
+        /// away (<see cref="CombatRules.RespawnRandomCell"/>); in a game with heights the party arrives in another level one
+        /// body above the floor when <paramref name="high"/>; then the game's companions who leave there leave, and the teleport sound (effect 7) plays when the
+        /// teleporter was an exit gate or the level stayed. With <paramref name="keepMusic"/> the music plays on in the other level.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_teleport")]
-        public static IEnumerable<Request> Teleport(GameState g, int fromCol, int fromRow, int toCol, int toRow, int turns, int level)
+        [OriginalBug("DF-E211", "after an exit the cell left was still the old level's, so the first step in the new level left the cell with the same numbers there: " +
+                                "its leaving script could run and a marked cell there got a foreign wall",
+                     "after a change of level there is no previous cell (M)", "0x00043bdc")]
+        public static IEnumerable<Request> Teleport(GameState g, int fromCol, int fromRow, int toCol, int toRow, int turns, int level, bool high = false, bool keepMusic = false)
         {
             bool sound = CellHasExitGate(g, fromCol, fromRow);
             int oldLevel = g.Level;
@@ -280,22 +378,48 @@ namespace DreamForge.Simulation
             g.Facing += turns * 45;
             while (g.Facing >= 360) g.Facing -= 360;
             g.SetFacing(g.Facing);
-            yield return Request.Call(LevelEntry.Enter(g, level));
+            if (level != oldLevel)
+            {
+                if (g.Numbers.LevelChangeEndsStep) RestoreMark(g);
+                g.Story?.Leaving(oldLevel, level);
+            }
+            yield return Request.Call(LevelEntry.Enter(g, level, keepMusic));
+            if (level != oldLevel && g.Numbers.LevelChangeEndsStep) ForgetCell(g);
+            if (level != oldLevel && high && g.PartyHeight != 0) g.PartyHeight = g.Numbers.HeightOnFloor + g.Numbers.PartyBody;
             var here = g.Here;
             if (here == null) yield break;
             var respawn = here.Data.Header.RespawnTypes;
             for (int i = 0; i < here.Monsters.Count; i++)
             {
                 var m = here.Monsters[i];
-                if (m.Absent) continue;
+                if (m.Absent || m.Dead) continue;
+                if (g.Numbers.ArrivalKills)
+                {
+                    if (Array.IndexOf(g.Numbers.ArrivalSpares, m.Type) >= 0) continue;
+                    if (!InSquare(g.PartyY, g.PartyX, m.Row, m.Col, g.TypeNumbered(m.Type).Radius)) continue;
+                    if (Array.IndexOf(g.Numbers.ArrivalRemoves, m.Type) >= 0) FigureWalk.Leave(g, i);
+                    else
+                    {
+                        FigureWalk.Die(g, i);
+                        if (g.Numbers.ArrivalClears != 0)
+                        {
+                            m.Hp = 0;
+                            m.Flags &= ~g.Numbers.ArrivalClears;
+                        }
+                    }
+                    continue;
+                }
                 if (!InSquare(g.PartyY, g.PartyX, m.Row, m.Col, g.TypeNumbered(m.Type).Radius * 2)) continue;
                 for (int slot = 0; slot < 3; slot++)
                     if (m.Type == respawn[slot] && CombatRules.RespawnRandomCell(g, i)) break;
             }
             if (oldLevel == g.Level) sound = true;
             if (g.Story != null) yield return Request.Call(g.Story.Teleported(oldLevel));
-            if (sound) SoundQueue.Queue(g, TeleportSound, SoundQueue.FullVolume, 1, 1);     // snd_sfx_queue(7, 0xff, 1, 1)
+            if (sound && g.Numbers.TeleportSound >= 0) SoundQueue.Queue(g, g.Numbers.TeleportSound, SoundQueue.FullVolume, 1, 1);     // snd_sfx_queue(7, 0xff, 1, 1)
         }
+
+        /// <summary>The party has no previous cell: its next step leaves none and enters the one it comes to stand on.</summary>
+        public static void ForgetCell(GameState g) => g.Motion.LastRow = g.Motion.LastCol = -1;
 
         /// <summary>The teleport's sound effect.</summary>
         public const int TeleportSound = 7;
@@ -306,11 +430,9 @@ namespace DreamForge.Simulation
         {
             if (g.Here == null) return false;
             foreach (var f in g.Here.Fixtures)
-                if (f.Type == ExitGateFixture && f.Col >> 16 == col && f.Row >> 16 == row) return true;
+                if (f.Type == g.Numbers.ExitGateFixture && f.Col >> 16 == col && f.Row >> 16 == row) return true;
             return false;
         }
-
-        const int ExitGateFixture = 0xad;
 
         /// <summary>
         /// Moves the party by (<paramref name="dRow"/>, <paramref name="dCol"/>): the full move, else the row alone, else the
@@ -335,6 +457,7 @@ namespace DreamForge.Simulation
             g.PartyY = oldRow + dRow;
             g.PartyX = oldCol + dCol;
             g.PartyTeleported = false;
+            int oldLevel = g.Level;
             var ok = new Out<int>();
             yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok));
             if (ok.Value == 0 && !g.PartyTeleported)
@@ -355,25 +478,31 @@ namespace DreamForge.Simulation
                 }
             }
             int row = (short)(g.PartyY >> 16), col = (short)(g.PartyX >> 16);
-            if (g.Here == null) { g.PartyTeleported = false; yield break; }
+            if (g.Here == null || g.WorldMapPending) { g.PartyTeleported = false; yield break; }
             if (row != m.LastRow || col != m.LastCol)
             {
                 var lv = g.Here.Data;
                 yield return Request.Call(SpotSecretDoor(g, lv.Width * row + col));
-                if (m.LastRow != -1)
+                if (g.Story != null) yield return Request.Call(g.Story.CellEntered());
+                if (m.LastRow != -1 && !(g.Level != oldLevel && g.Numbers.LevelChangeEndsStep))
                 {
                     int cell = lv.Width * m.LastRow + m.LastCol;
                     if ((uint)cell < (uint)lv.Cells.Length && (lv.WordAt(cell) & 0x800) != 0)
                     {
                         lv.SetWordAt(cell, (lv.WordAt(cell) & ~0x3F) | (m.SavedCellWord & 0x3F));
-                        MarkedCellSound(g);
+                        MarkedCellSound(g, lv.WordAt(cell));
                     }
                     if (!g.PartyTeleported)
                     {
                         var left = g.Here.Objects.Find(m.LastCol, m.LastRow);
                         if (left != null && left.Enabled)
                         {
-                            if (left.Kind == CellObjects.KindMarker) yield return Request.Call(TriggerScripts.Run(g, left.Trigger2));
+                            if (left.Kind == CellObjects.KindMarker)
+                            {
+                                yield return Request.Call(TriggerScripts.Run(g, left.Trigger2));
+                                // the script took the party away: the cell it was about to enter is no longer its own
+                                if (g.WorldMapPending || g.Level != oldLevel && g.Numbers.LevelChangeEndsStep) { g.PartyTeleported = false; yield break; }
+                            }
                             else if (left.Kind == CellObjects.KindSpinner && left.Arg6 != 0) g.ViewSpin = 0;
                         }
                     }
@@ -384,19 +513,22 @@ namespace DreamForge.Simulation
                 int entered = lv.Width * row + col;
                 if ((lv.WordAt(entered) & 0x800) != 0)
                 {
-                    MarkedCellSound(g);
+                    MarkedCellSound(g, lv.WordAt(entered));
                     m.SavedCellWord = lv.WordAt(entered) & 0x3F;
                     lv.SetWordAt(entered, lv.WordAt(entered) & ~0x3F);
                 }
                 var marker = g.Here.Objects.Find(col, row);
-                if (marker != null)
+                if (g.Numbers.CellEntered != null) yield return Request.Call(g.Numbers.CellEntered(g, col, row, marker));
+                else if (marker != null)
                 {
                     if (marker.Kind == CellObjects.KindMarker)
                     {
                         if (marker.Enabled) yield return Request.Call(TriggerScripts.Run(g, marker.Trigger));
                     }
-                    else if (marker.Kind == CellObjects.KindTeleporter)
-                        yield return Request.Call(Teleport(g, col, row, marker.Arg7, marker.ExtraArg0, marker.ExtraArg1, marker.Arg6));
+                    else if (g.Here.Objects.IsExit(marker))
+                    {
+                        if (marker.Enabled || !g.Numbers.ExitsNeedEnabled) yield return Request.Call(TakeExit(g, col, row, marker));
+                    }
                     else if (marker.Kind == CellObjects.KindSpinner && marker.Enabled)
                     {
                         if (marker.Arg6 == 0) g.Facing = (g.Facing + 180) % 360;
@@ -408,7 +540,14 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>The world's sound 10 at full volume, as a marked cell is entered or left.</summary>
-        static void MarkedCellSound(GameState g) => SoundQueue.Queue(g, g.WorldSoundBase + 10, SoundQueue.FullVolume, 1, 4);     // snd_sfx_queue(base + 10, 0xff, 1, 4)
+        static void MarkedCellSound(GameState g, int word)
+        {
+            if (IsPlainMark(g, word) || g.Numbers.MarkedCellSound < 0) return;
+            SoundQueue.Queue(g, g.WorldSoundBase + g.Numbers.MarkedCellSound, SoundQueue.FullVolume, 1, 4);     // snd_sfx_queue(base + 10, 0xff, 1, 4)
+        }
+
+        // A marked cell that is see-through as well, in a game where that is no secret door.
+        static bool IsPlainMark(GameState g, int word) => g.Numbers.SeeThroughMarksArePlain && (word & 0x200) != 0;
 
         /// <summary>The status bits of a member who cannot act (MEMBER_CANNOT_ACT).</summary>
         public const int CannotAct = 0xF240;
@@ -433,7 +572,7 @@ namespace DreamForge.Simulation
             int Word(int c) => (uint)c < (uint)lv.Cells.Length ? lv.WordAt(c) : 0;
             foreach (int d in ring)
             {
-                if ((Word(cell + d) & 0x800) == 0) continue;
+                if ((Word(cell + d) & 0x800) == 0 || IsPlainMark(g, Word(cell + d))) continue;
                 if ((Word(cell + d + d) & 0x400) != 0) continue;
                 for (int j = 0; j < GameState.PartySize; j++)
                 {
@@ -443,7 +582,7 @@ namespace DreamForge.Simulation
                                : p.Race == RaceDwarf && Dice.Roll(g.Random, 1, 6, 0, 0) <= 4;
                     if (spots)
                     {
-                        yield return Request.Call(PartySay.Say(g, j, SpottedLine));
+                        yield return Request.Call(PartySay.Say(g, j, g.Numbers.SpottedLine));
                         break;
                     }
                 }
@@ -508,7 +647,12 @@ namespace DreamForge.Simulation
             if (g.StepMovement) turn = Math.Sign(turn) * 90;
             g.Facing = ((g.Facing - turn) % 360 + 360) % 360;      // B108: the original wrapped once
             int ang = g.Facing;
-            if (m.Strafe != 0)
+            if (m.Strafe != 0 && g.Numbers.StrafeAndForward)
+            {
+                yield return Request.Call(MoveDir(g, (ang + (m.Strafe < 0 ? 90 : 270)) % 360, 0x64 * FixedMath.Abs(m.Strafe)));
+                if (g.WorldMapPending) yield break;     // it left for the world map: no step forward from the old place
+            }
+            else if (m.Strafe != 0)
             {
                 m.Forward = FixedMath.Abs(m.Strafe);
                 ang += m.Strafe < 0 ? -90 : 90;

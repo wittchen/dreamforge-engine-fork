@@ -41,11 +41,12 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Keeps the time of day's hour to 0..23 (0xFFFF counts as 23). At a new hour on a level with a sky: object 0 of
-        /// the level's sky set becomes the sun when the hour's darkness is below 10, else the night picture, chosen once a
+        /// the level's sky set becomes the sun by day (the hour's darkness below 10, or the layout's hours), else the night picture, chosen once a
         /// night from the next of the eight (the random numbers are seeded from the raw ticks then); it goes to the hour's
         /// compass angle and row, and the ambient light becomes the hour's darkness.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "sky_hourly_update")]
+        [PortedFrom("menzo-code2", "0x00047ea4")]
         [NotOriginal(NotOriginalKind.Addition, "without a current level, a view layout or the level's sky set (a game without one) only the hour is kept; the original always has them")]
         [NotOriginal(NotOriginalKind.Addition, "the shading table (shade_build_table) is not rebuilt here: the presentation builds it from the scene frame's light")]
         [OriginalBugKept("DF-E56", "found by the review of the fork's code, not in revenloft-re's list: the night picture is written into the sky object only when it is chosen, once a night, " +
@@ -63,7 +64,7 @@ namespace DreamForge.Simulation
             {
                 var o = g.SkyObjects[set];
                 short picture = o[0].Picture;
-                if (v.HourDarkness[hour] < 10)
+                if (v.NightFrom < 0 ? v.HourDarkness[hour] < 10 : hour < v.NightFrom && hour >= v.NightUntil)
                 {
                     picture = (short)v.SunPicture;
                     g.SkyNightPicture = -1;
@@ -81,8 +82,12 @@ namespace DreamForge.Simulation
             g.SkyLastHour = hour;
         }
 
-        /// <summary>The light the party brings: 8 while a living member has a light effect (0x2 or 0x400), else 0.</summary>
+        /// <summary>The light the party brings: 8 while a living member has a light effect (0x2 or 0x400) or a member not gone carries one of the game's lights (<see cref="ItemTables.LightItems"/>) or one that is switched on, else 0.</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "light_party_boost")]
+        [PortedFrom("menzo-code2", "0x00047c1c")]
+        [PortedFrom("prophet-code2", "0x000558a0, 0x000445d0")]
+        [OriginalBug("DF-E202", "Menzoberranzan counted the lights as they went into and out of a hand or the pack and missed some ways (a double click on the portrait), so it stayed bright without a light or dark with one",
+                     "it is bright while a member not gone carries one (decision of the session)", "0x00036134, 0x00023d30, 0x00035e50")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) brings no light; the original always has its four records")]
         public static int PartyLight(GameState g)
         {
@@ -90,10 +95,28 @@ namespace DreamForge.Simulation
             for (int i = 0; i < GameState.PartySize; i++)
             {
                 var c = g.Party[i];
-                if (c == null || c.Status >= LivingBelow) continue;
-                if ((c.Effects & LightEffects) != 0) boost = PartyLightBoost;
+                if (c == null) continue;
+                if (c.Status < LivingBelow && (c.Effects & LightEffects) != 0
+                    || c.Status != ItemRules.StatusGone && CarriesOneOf(c, g.Items.LightItems, g.Items.LightOnlyInHands)) boost = PartyLightBoost;
             }
-            return boost;
+            if (g.Items.LightHelm != -1 && PartyInventory.WearsHelm(g, g.Items.LightHelm)) boost = PartyLightBoost;
+            return SwitchedItems.GroupOn(g, SwitchGroup.Light) ? PartyLightBoost : boost;
+        }
+
+        /// <summary>
+        /// The darkness the party brings: 8 while it carries something switched on that darkens (<see cref="SwitchGroup.Darkness"/>), else 0. It
+        /// takes from the walls near the party as many shade steps as a light spell gives them, so the two cancel each other out.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00047c1c")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the two spells that darken as well come with the spells")]
+        public static int PartyDarkness(GameState g) => SwitchedItems.GroupOn(g, SwitchGroup.Darkness) ? PartyLightBoost : 0;
+
+        // Whether member c has one of items in a slot, or only in a hand (not looking into containers).
+        static bool CarriesOneOf(Character c, int[] items, bool inHands)
+        {
+            foreach (int item in items)
+                if (inHands ? c.Items[PartyInventory.SlotHand0] == item || c.Items[PartyInventory.SlotHand1] == item : Array.IndexOf(c.Items, item) >= 0) return true;
+            return false;
         }
 
         /// <summary>A member below this status is alive (<see cref="CombatRules.StatusDead"/>); the effects that light (the mage's and the priest's Light); the light they bring.</summary>

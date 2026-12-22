@@ -181,6 +181,7 @@ namespace DreamForge.World
             Vector3 from = parent != null ? parent.TransformPoint(viewFrom) : viewFrom;
             Vector3 d = cam.transform.position - from;
             double toCamera = System.Math.Atan2(d.x, d.z) * (180.0 / System.Math.PI);
+            if (WallShadeView.Beyond(cam, at)) { meshRenderer.enabled = false; return; }
             ShowPicture(SpriteFrames.PictureOffset(SpriteFrames.ViewAngle(facing, toCamera), dirFrames, twoLayer));
         }
 

@@ -7,10 +7,10 @@
 // picks a pair of shade steps (WallShadeView, Simulation.WallShade) from the row of the wall cell's shade class (the map's
 // class plus the frame's lights, _DFWallLightCells, Simulation.DrawList.AddLight), dithered on the original's 256 x 256 pixel grid of its
 // unshifted picture (taken from view space), and the step picks a slice of _ShadeTex (the texture darkened by that many
-// palette indices, LevelTextureCache); decals and sprites are drawn from their palette indices instead, the colour of
-// index - step in the palette (_IndexTex, _PaletteTex, Simulation.PaletteShade). _ShadeFixed picks how: 0 by the wall's size, 1 the nearest shade always, 2 by the
+// palette indices, LevelTextureCache); decals, sprites and P's walls are drawn from their palette indices instead, the colour the
+// step gives them (_ShadeIndexed, _IndexTex, _PaletteTex, Simulation.PaletteShade). _ShadeFixed picks how: 0 by the wall's size, 1 the nearest shade always, 2 by the
 // pixel's row on that grid (decals, Simulation.RowShade.DecalRow, table _DFRowShadeTable), 3 by the sprite card's depth
-// (Simulation.SpriteShade: one pair per card, from the wall pairs' even entries; _DFSpriteShade per renderer). In the eye
+// (Simulation.SpriteShade: one pair per card, from the wall pairs' even entries; _DFSpriteShade and M's _DFSpriteClass per renderer). In the eye
 // a decal is also drawn 4 rows higher and behind everything but the picture behind the view (DecalPosition).
 Shader "DreamForge/LevelUnlit"
 {
@@ -24,6 +24,10 @@ Shader "DreamForge/LevelUnlit"
         _IndexTex ("Palette index and cover (decals, sprites)", 2D) = "black" {}
         _PaletteTex ("Palette (decals, sprites)", 2D) = "black" {}
         _ShadeFixed ("Shade mode (0 size, 1 nearest, 2 row, 3 sprite)", Float) = 0
+        _ShadeIndexed ("Shaded from palette indices", Float) = 0
+        _Cover ("Cover (below 1: see-through)", Float) = 1
+        [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend ("Source blend", Float) = 1
+        [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend ("Destination blend", Float) = 0
         _SpriteColumns ("Sprite columns (half width, first column, texture width)", Vector) = (0, 0, 1, 0)
     }
 
@@ -39,6 +43,8 @@ Shader "DreamForge/LevelUnlit"
 
         CBUFFER_START(UnityPerMaterial)
         float _ShadeFixed;
+        float _ShadeIndexed;
+        float _Cover;
         float4 _SpriteColumns;
         CBUFFER_END
         float4 _DFWallShadeParams;      // on (eye camera), wall scale (view_param_a), 16.16 cells per unit, table entries
@@ -102,6 +108,7 @@ Shader "DreamForge/LevelUnlit"
             Tags { "LightMode" = "UniversalForward" }
             Cull Back
             ZWrite [_ZWrite]
+            Blend [_SrcBlend] [_DstBlend]
             ColorMask [_ColorMask]
 
             HLSLPROGRAM
@@ -118,7 +125,7 @@ Shader "DreamForge/LevelUnlit"
             SAMPLER(sampler_ShadeTex);
             TEXTURE2D(_IndexTex);           // decals and sprites: palette index in r, cover in g (PaletteShade.Pack)
             SAMPLER(sampler_IndexTex);
-            TEXTURE2D(_PaletteTex);         // the level's palette, 256 x 1
+            TEXTURE2D(_PaletteTex);         // the level's palette, 256 wide, a row for every shade step (PaletteShade.Steps)
             TEXTURE2D(_DFWallShadeTable);   // per size, then larger sizes, then unshaded textures: even lo, hi, odd lo, hi
             TEXTURE2D(_DFRowShadeTable);    // the decals' shade per row of the original's window (RowShade.DecalRow), in r
             float4 _DFWallShadeFocal;       // the eye's focal lengths (projection m00, m11) before mouse look shifts the picture
@@ -127,11 +134,14 @@ Shader "DreamForge/LevelUnlit"
             float _DFSpriteDither;          // the option Sprite Dithering: 1 on (swap by window column), 0 off (by picture column)
             TEXTURE2D(_DFWallLightCells);   // the shade class of each map cell in this frame, in r (WallShadeView.SetCells)
             float4 _DFWallLight;            // the map's origin x, z, cells per unit, 1 when set
-            float4 _DFWallLightSize;        // the map's width and height in cells
+            float4 _DFWallLightSize;        // the map's width and height in cells, the cells a ray crosses at most (0: any)
+            float4 _DFWallFaceLight;        // added to the class by the way a wall faces: x - 1, y + 1, x + 1, y - 1 (0 in S)
+            float _DFSpriteClass;           // per sprite card: its shade class (M); unset: 0
 
             // The shade class of the wall cell behind this pixel of a wall face (Simulation.DrawList.AddLight: the map's
             // class plus the frame's lights): the cell just beyond the face, straight into the wall away from the eye, so a
-            // face seen along its length still finds its own cell.
+            // face seen along its length still finds its own cell. The face's own light is added (SceneFrame.FaceLight); a door
+            // leaf across a passage along y, half a cell in, has none.
             int WallClass(Varyings input)
             {
                 if (_DFWallLight.w < 0.5) return 0;
@@ -139,9 +149,18 @@ Shader "DreamForge/LevelUnlit"
                 float2 n = cross(ddy(input.positionWS), ddx(input.positionWS)).xz;
                 n = dot(n, n) > 0.0 ? normalize(n) : float2(0.0, 0.0);
                 float2 ahead = (dot(n, d) < 0.0 ? -n : n) * 0.01;
-                int2 c = (int2)floor((input.positionWS.xz - _DFWallLight.xy) * _DFWallLight.z + ahead);
+                float2 at = (input.positionWS.xz - _DFWallLight.xy) * _DFWallLight.z;
+                int2 c = (int2)floor(at + ahead);
+                // SightCast's count (P): a wall beyond so many cells is not drawn, the picture behind shows.
+                if (_DFWallLightSize.z > 0.5)
+                {
+                    int2 eye = (int2)floor((_WorldSpaceCameraPos.xz - _DFWallLight.xy) * _DFWallLight.z);
+                    if (abs(c.x - eye.x) + abs(c.y - eye.y) > (int)_DFWallLightSize.z) discard;
+                }
                 if (c.x < 0 || c.y < 0 || c.x >= (int)_DFWallLightSize.x || c.y >= (int)_DFWallLightSize.y) return 0;
-                return (int)round(LOAD_TEXTURE2D(_DFWallLightCells, c).r * 255.0);
+                float lit = abs(ahead.x) > abs(ahead.y) ? (ahead.x > 0.0 ? _DFWallFaceLight.x : _DFWallFaceLight.z)
+                          : abs(frac(at.y) - 0.5) < 0.25 ? 0.0 : (ahead.y > 0.0 ? _DFWallFaceLight.w : _DFWallFaceLight.y);
+                return clamp((int)round(LOAD_TEXTURE2D(_DFWallLightCells, c).r * 255.0 + lit), 0, 15);
             }
 
             // Simulation.WallShade.Size, Pair (through the table) and Top: the step of this pixel; for decals
@@ -166,7 +185,7 @@ Shader "DreamForge/LevelUnlit"
                     int size = (height * (int)sp.y + (int)sp.z) / (int)sp.w;
                     int k = ((size & 0xFFF8) >> 1) + (int)sp.x;
                     if (k > entries - 3) return 0;   // beyond the table: unshaded
-                    float2 even = LOAD_TEXTURE2D(_DFWallShadeTable, int2(k, 0)).xy * 255.0;
+                    float2 even = LOAD_TEXTURE2D(_DFWallShadeTable, int2(k, clamp((int)_DFSpriteClass, 0, 15))).xy * 255.0;
                     // SpriteShade.Swapped
                     int pc = (int)floor(input.uv.x * _SpriteColumns.z), mid = (int)_SpriteColumns.x;
                     int drawnBefore = pc < mid ? mid - 1 - pc : pc - (int)_SpriteColumns.y;
@@ -198,15 +217,15 @@ Shader "DreamForge/LevelUnlit"
             {
                 half4 t;
                 #if defined(_WALLSHADE_ON)
-                if (_DFWallShadeParams.x > 0.5)
+                if (_DFWallShadeParams.x > 0.5 || _ShadeIndexed > 0.5)   // unshaded (the view from above) an index has step 0
                 {
-                    int step = ShadeStep(input);
-                    if (_ShadeFixed > 1.5)
+                    int step = _DFWallShadeParams.x > 0.5 ? ShadeStep(input) : 0;
+                    if (_ShadeIndexed > 0.5)
                     {
-                        // Simulation.PaletteShade.Shade: the colour of (index - step) as a byte, black where transparent
+                        // Simulation.PaletteShade.Steps: the colour of the index at that step, black where transparent
                         float2 ic = SAMPLE_TEXTURE2D(_IndexTex, sampler_IndexTex, input.uv).rg;
                         int index = (int)round(ic.x * 255.0);
-                        t = half4(LOAD_TEXTURE2D(_PaletteTex, int2((index - step) & 255, 0)).rgb * ic.y, ic.y);
+                        t = half4(LOAD_TEXTURE2D(_PaletteTex, int2(index, step)).rgb * ic.y, ic.y);
                     }
                     else
                         t = SAMPLE_TEXTURE2D_ARRAY(_ShadeTex, sampler_ShadeTex, input.uv, step);
@@ -219,7 +238,7 @@ Shader "DreamForge/LevelUnlit"
                 #else
                 t = Sample(input);
                 #endif
-                return half4(t.rgb * input.color.rgb, 1);
+                return half4(t.rgb * input.color.rgb, _Cover);
             }
             ENDHLSL
         }

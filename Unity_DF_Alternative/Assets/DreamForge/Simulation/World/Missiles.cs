@@ -30,6 +30,8 @@ namespace DreamForge.Simulation
         public const int Max = 150;
         /// <summary>The caster of a trap's or a figure's missile (the trigger scripts' owner 4), and of nobody's (-1, kept as 7 in the 3-bit field).</summary>
         public const int CasterTrap = 4, CasterNobody = 7;
+        /// <summary>The caster of a figure's missile in M; it counts as nobody's.</summary>
+        public const int CasterFigure = 5;
         /// <summary>How far a missile flies in a step (16.16): 0.75 cell.</summary>
         public const int StepDistance = 0xC000;
         /// <summary>A missile hurts the party within this distance on both axes (PARTY_HIT_RADIUS).</summary>
@@ -48,9 +50,14 @@ namespace DreamForge.Simulation
         /// taken), the timed type gets its life in frames; its sound plays when a member cast it, its cell is in view or it
         /// starts within 10 cells of the party. A missile other than the timed type steps on until it is clear of the party;
         /// one that hit something on the way draws one frame with the clock and the world stopped. A member caster loses
-        /// Invisibility and Invisibility to Undead.
+        /// Invisibility and Invisibility to Undead. In M (<see cref="CombatTables.MissilesClearFigures"/>) a figure's or a
+        /// trap's steps on until it is clear of the figures, hurting only the party on its way.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/missile.c", "missile_launch")]
+        [PortedFrom("menzo-code2", "0x000385ec")]
+        [OriginalBug("DF-E376", "Menzoberranzan left one figure out as it brought a missile clear of the figures, not the shooter but always the sixth of the level, whose own missile could hit it; " +
+                                "a thrown item (0x00033d98) likewise passed by the figure whose number in the list was its own",
+                     "Thomas, 22.12.2026: a missile is brought clear of every figure and meets every one, and so does a thrown item", "0x000385ec, 0x00033d98")]
         [OriginalBug("B450", "the audibility compared the raw 16.16 distances with 10, so a missile of a trap or figure out of view was heard only when it started within 10/65536 of the party",
                      "within 10 cells on both axes, as missile_play_sound counts", "src/game/combat/missile.c:58")]
         [OriginalBug("DF-E13", "found in the fork's port, not in revenloft-re's list: a trap's missile (caster 4) broke Invisibility to Undead of a fifth member, a record behind the party's four, " +
@@ -63,7 +70,7 @@ namespace DreamForge.Simulation
         {
             var t = g.Combat;
             bool member = caster >= 0 && caster < GameState.PartySize;
-            CombatRules.BreakInvisibility(g, member ? caster : -1);
+            if (member || !t.MissilesClearFigures) CombatRules.BreakInvisibility(g, member ? caster : -1);
             if (g.Missiles.Count >= Max) yield break;
             var m = new PlacedObject
             {
@@ -73,11 +80,13 @@ namespace DreamForge.Simulation
                 Cell = unchecked((ushort)((row >> 16) * g.Here.Data.Width + (col >> 16))),
                 Type = type,
                 Timer = 0,
+                Raise = (member ? g.PartyHeight - g.Numbers.HeightOnFloor : 0) - (member && Array.IndexOf(t.MissilesNotSunk, type) >= 0 ? 0 : t.MissileSinks),
             };
             m.Frame = 0;
             m.Flying = false;
             m.Owner = caster;
-            if (type == t.TimedMissile) m.Count = (int)(unchecked((uint)g.Random.Next() * (uint)t.TimedMissileSpread) >> 15) + t.TimedMissileLife;
+            if (t.ClockedMissiles != null) m.Count = Array.IndexOf(t.ClockedMissiles, type) >= 0 ? g.Clock.GameClock + t.TimedMissileLife : 0;
+            else if (type == t.TimedMissile) m.Count = (int)(unchecked((uint)g.Random.Next() * (uint)t.TimedMissileSpread) >> 15) + t.TimedMissileLife;
             g.Missiles.Add(m);
             g.MissileCount = g.Missiles.Count;
             m.State = 0;
@@ -91,7 +100,15 @@ namespace DreamForge.Simulation
             if (angle >= 360) angle -= 360;
             if (angle < 0) angle += 360;
             m.Face = 8 - angle / 45;
-            if (type != t.TimedMissile)
+            if (type != t.TimedMissile && !member && t.MissilesClearFigures)
+            {
+                while (PartyMotion.HitsMonster(g, m.Row, m.Col, PartyMotion.MoverMissile))
+                {
+                    yield return Request.Call(Step(g, m, true, false));
+                    if (m.State != 0) break;
+                }
+            }
+            else if (type != t.TimedMissile)
             {
                 while (PartyMotion.PointNearParty(g, m.Row, m.Col))
                 {
@@ -99,7 +116,7 @@ namespace DreamForge.Simulation
                     if (m.State != 0) break;
                 }
             }
-            if (m.State != 0)
+            if (m.State != 0 && (member || !t.MissilesClearFigures))
             {
                 Ticks.Push(g, 0);
                 int worldActive = g.WorldActive;
@@ -113,9 +130,14 @@ namespace DreamForge.Simulation
             {
                 var c = g.Party[caster];
                 c.EffectTimer[InvisibleTimer] = 0;
-                c.EffectTimer[CombatRules.InvisibleToUndeadTimer] = 0;
-                c.Effects &= ~(CombatRules.EffectInvisible | CombatRules.EffectInvisibleToUndead);
+                c.Effects &= ~CombatRules.EffectInvisible;
+                if (!t.MissilesClearFigures)
+                {
+                    c.EffectTimer[CombatRules.InvisibleToUndeadTimer] = 0;
+                    c.Effects &= ~CombatRules.EffectInvisibleToUndead;
+                }
             }
+            if (m.State != 0 && t.MissilesClearFigures) RemoveRecord(g, m, 0);
         }
 
         /// <summary>Takes missile <paramref name="index"/> out of the list; an index past the list is the original's fatal error.</summary>
@@ -130,11 +152,14 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Missile <paramref name="missile"/> moves 0.75 cell along its direction (a cell in step mode). Where a missile cannot
         /// be it ends: from the world step (<paramref name="hitsParty"/>) it first hurts the party; it hits the figures there
-        /// (state 1 when it overlapped one, always from the world step), and its impact sound plays.
+        /// (state 1 when it overlapped one, always from the world step; the piercing one, M, flies on through them) unless it
+        /// is just being brought clear of them (<paramref name="hitsFigures"/>), and its impact sound plays.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "missile_step")]
-        public static IEnumerable<Request> Step(GameState g, PlacedObject missile, bool hitsParty)
+        [PortedFrom("menzo-code2", "0x00038290")]
+        public static IEnumerable<Request> Step(GameState g, PlacedObject missile, bool hitsParty, bool hitsFigures = true)
         {
+            var t = g.Combat;
             PartyMotion.StepVector(g, StepDistance, missile.Direction, out int dCol, out int dRow);
             missile.Row += dRow;
             short rowOffset = unchecked((short)((missile.Row >> 16) * g.Here.Data.Width));
@@ -142,10 +167,10 @@ namespace DreamForge.Simulation
             missile.Cell = unchecked((ushort)(rowOffset + (short)(missile.Col >> 16)));
             if (FloorItems.MissileFits(g, missile.Row, missile.Col)) yield break;
             if (hitsParty) yield return Request.Call(HitParty(g, missile, true));
-            var none = new Out<int>();
-            yield return Request.Call(HitMonsters(g, missile, true, none));
-            missile.State = none.Value == 0 ? 1 : 0;
-            if (hitsParty) missile.State = 1;
+            var none = new Out<int> { Value = 1 };
+            if (hitsFigures) yield return Request.Call(HitMonsters(g, missile, true, none));
+            bool hit = none.Value == 0;
+            missile.State = hit && missile.Type == t.PiercingMissile ? 0 : hit || hitsParty ? 1 : 0;
             PlaySound(g, missile);
         }
 
@@ -159,11 +184,12 @@ namespace DreamForge.Simulation
         /// slays an undead figure and ends its flight. <paramref name="result"/> gets 0 as soon as a figure's square held it, else 1.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/missile.c", "missile_hit_monsters")]
+        [PortedFrom("menzo-code2", "0x00019980")]
         [OriginalBug("B043", "the multiplier of a member caster without a mage class stayed unset (a leftover value)", "the multiplier is 1", "src/game/combat/missile.c:119-125")]
         [OriginalBug("B221", "the unset multiplier of B043, pinned: the original's value is whatever the register held, which C# cannot keep", "the multiplier is 1", "src/game/combat/missile.c:119-125")]
         [OriginalBug("DF-E10", "found in the fork, not in revenloft-re's list: nobody's missile (caster -1, kept as 7) read the mage level of a member 7 behind the party's four, " +
                                "so a figure hit by it took a random multiple", "nobody's missile has the multiplier missile_hit_party gives it (CombatTables.NobodyMultiplier)", "src/game/combat/missile.c:119-125")]
-        [NotOriginal(NotOriginalKind.Addition, "a missile type the dice table does not hold hurts no figure; the original read past its table. Owners 5 and 6, which nothing launches, count as members without a mage class")]
+        [NotOriginal(NotOriginalKind.Addition, "a missile type the dice table does not hold hurts no figure; the original read past its table. Owners 5 (a figure, M) and 6, which nothing launches, count as nobody")]
         public static IEnumerable<Request> HitMonsters(GameState g, PlacedObject missile, bool isSpell, Out<int> result)
         {
             var t = g.Combat;
@@ -175,23 +201,24 @@ namespace DreamForge.Simulation
             {
                 hasDice = missile.Type >= 0 && missile.Type < t.MissileDice.Length;
                 if (hasDice) dice = t.MissileDice[missile.Type];
+                hasDice = dice.Count != 0;
                 int caster = missile.Owner;
-                if (caster == CasterTrap) levelMult = t.TrapMultiplier;
-                else if (caster == CasterNobody) levelMult = t.NobodyMultiplier;
+                if (caster == CasterTrap) levelMult = t.TrapMultiplierOnFigures != 0 ? t.TrapMultiplierOnFigures : t.TrapMultiplier;
+                else if (caster > CasterTrap) levelMult = t.NobodyMultiplierOnFigures != 0 ? t.NobodyMultiplierOnFigures : t.NobodyMultiplier;
                 else if (caster < GameState.PartySize) levelMult = MageLevel(g, caster);
             }
             var monsters = g.Here.Monsters;
             for (int i = 0; i < monsters.Count; i++)
             {
                 var mon = monsters[i];
-                if (mon.Absent) continue;
+                if (mon.Absent || mon.Dead || mon.Walk?.State == FigureWalkState.Dying) continue;
                 var type = g.TypeNumbered(mon.Type);
                 if (!type.Hostile) continue;        // the story's hostile types only
                 if (!InSquare(missile.Row, missile.Col, mon.Row, mon.Col, type.Radius)) continue;
                 if (isSpell)
                 {
                     int mask = missile.Type >= 0 && missile.Type < t.MissileImmunities.Length ? t.MissileImmunities[missile.Type] : 0;
-                    bool affected = (Immunity(type) & mask) == 0;
+                    bool affected = (Immunity(g, type) & mask) == 0;
                     if (affected && hasDice)
                     {
                         int amount = Dice.Roll(g.Random, dice.Count, dice.Sides, dice.Add, 0);
@@ -208,7 +235,7 @@ namespace DreamForge.Simulation
                     {
                         int amount = Dice.Roll(g.Random, item?.DamageDice ?? 0, item?.DamageSides ?? 0, item?.DamageAdd ?? 0, 0);
                         yield return Request.Call(CombatFlow.DamageMonster(g, i, amount, 1));
-                        if ((Immunity(type) & t.BurstingImmunity) == 0) yield return Request.Call(CombatFlow.DamageMonster(g, i, t.BurstingDamage, 0));
+                        if ((Immunity(g, type) & t.BurstingImmunity) == 0) yield return Request.Call(CombatFlow.DamageMonster(g, i, t.BurstingDamage, 0));
                         missile.Top = 1;
                     }
                     else if (ItemRules.IsThrowable(g, missile.Type) && item != null && item.DamageDice != 0)
@@ -219,6 +246,7 @@ namespace DreamForge.Simulation
                             missile.Top = 1;
                             amount = mon.Hp;
                         }
+                        if (t.ThrownMeetsImmunity) amount = CombatRules.ApplyResistance(g, amount, type, missile.Type);
                         yield return Request.Call(CombatFlow.DamageMonster(g, i, amount, 1));
                     }
                 }
@@ -234,9 +262,10 @@ namespace DreamForge.Simulation
         /// items end their flight at once without harm.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/missile.c", "missile_hit_party")]
+        [PortedFrom("menzo-code2", "0x00019d70")]
         [OriginalBug("B043", "the multiplier of a member caster without a mage class stayed unset (a leftover value)", "the multiplier is 1", "src/game/combat/missile.c:199-203")]
         [OriginalBug("B221", "the unset multiplier of B043, pinned: the original's value is whatever the register held, which C# cannot keep", "the multiplier is 1", "src/game/combat/missile.c:195-203")]
-        [NotOriginal(NotOriginalKind.Addition, "a missile type the dice table does not hold hurts nobody; the original read past its table. Owners 5 and 6, which nothing launches, count as members without a mage class")]
+        [NotOriginal(NotOriginalKind.Addition, "a missile type the dice table does not hold hurts nobody; the original read past its table. Owners 5 (a figure, M) and 6, which nothing launches, count as nobody")]
         public static IEnumerable<Request> HitParty(GameState g, PlacedObject missile, bool isSpell)
         {
             var t = g.Combat;
@@ -246,9 +275,10 @@ namespace DreamForge.Simulation
             {
                 if (missile.Type < 0 || missile.Type >= t.MissileDice.Length) yield break;
                 dice = t.MissileDice[missile.Type];
+                if (dice.Count == 0) yield break;
                 int owner = missile.Owner;
                 if (owner == CasterTrap) levelMult = t.TrapMultiplier;
-                else if (owner == CasterNobody) levelMult = t.NobodyMultiplier;
+                else if (owner > CasterTrap) levelMult = t.NobodyMultiplier;
                 else if (owner < GameState.PartySize) levelMult = MageLevel(g, owner);
             }
             else if (Array.IndexOf(t.HarmlessMissileItems, missile.Type) >= 0)
@@ -306,9 +336,11 @@ namespace DreamForge.Simulation
         /// The missiles' part of a world step: while the world is active a flying missile (a type below the standing ones)
         /// steps and hurts what it meets, and one that is done leaves the list; a standing missile hits the party and the
         /// figures while its place is blocked (the timed type only in its frame 0), the timed type leaves when its life is
-        /// up; a standing missile takes its next frame also while the world stands.
+        /// up; a standing missile takes its next frame also while the world stands. A game may move them its own way
+        /// (<see cref="WorldNumbers.MissileStep"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
+        [PortedFrom("menzo-code2", "0x00038438")]
         [NotOriginal(NotOriginalKind.Addition, "a missile that is done leaves the list by its own record, wherever it now is (the original removed the record at its index, " +
                                                "which a nested world step during a hit could have moved); a missile type without frames keeps its frame (the original divides by 0)")]
         public static IEnumerable<Request> WorldStep(GameState g)
@@ -318,22 +350,38 @@ namespace DreamForge.Simulation
             for (int i = 0; i < list.Count; i++)
             {
                 var m = list[i];
-                int frames = m.Type >= 0 && m.Type < g.MissileTypes.Length ? g.MissileTypes[m.Type].Frames : 0;
-                if (m.Type < t.FirstStandingMissile)
+                if (g.Numbers.MissileStep != null)
                 {
-                    if (g.WorldActive == 0) continue;
-                    yield return Request.Call(Step(g, m, true));
-                    if (m.State != 0) i = RemoveRecord(g, m, i);
+                    if (g.Numbers.MissileStep(g, m)) i = RemoveRecord(g, m, i);
                     continue;
                 }
-                if (g.WorldActive != 0)
+                int frames = m.Type >= 0 && m.Type < g.MissileTypes.Length ? g.MissileTypes[m.Type].Frames : 0;
+                if (t.FlyingMissiles != null ? Array.IndexOf(t.FlyingMissiles, m.Type) >= 0 : m.Type < t.FirstStandingMissile)
+                {
+                    if (g.WorldActive != 0) yield return Request.Call(Step(g, m, true));
+                    if (g.WorldActive != 0 && m.State != 0)
+                    {
+                        i = RemoveRecord(g, m, i);
+                        continue;
+                    }
+                    if (t.FlyingMissiles == null) continue;    // S's fly with one picture
+                }
+                else if (g.WorldActive != 0)
                 {
                     if (!FloorItems.MissileFits(g, m.Row, m.Col) && (m.Type != t.TimedMissile || m.Frame == 0))
                     {
                         yield return Request.Call(HitParty(g, m, true));
                         yield return Request.Call(HitMonsters(g, m, true, new Out<int>()));
                     }
-                    if (m.Type == t.TimedMissile)
+                    if (t.ClockedMissiles != null)
+                    {
+                        if (Array.IndexOf(t.ClockedMissiles, m.Type) >= 0 && m.Count < g.Clock.GameClock)
+                        {
+                            i = RemoveRecord(g, m, i);
+                            continue;
+                        }
+                    }
+                    else if (m.Type == t.TimedMissile)
                     {
                         if (m.Count == 0)
                         {
@@ -371,8 +419,8 @@ namespace DreamForge.Simulation
             return mult;
         }
 
-        // The figure type's immunity bits as missile.c reads them: the dword at +0x32 (MonsterType.Immunity is the one at +0x31).
-        static int Immunity(MonsterType type) => (int)(((uint)type.Immunity >> 8) | ((uint)type.Flags << 24));
+        // The figure type's immunity bits as missile.c reads them: the dword at +0x32 (MonsterType.Immunity is the one at +0x31); M's lie in its resistance.
+        static int Immunity(GameState g, MonsterType type) => g.Combat.MissileImmunityInResistance ? type.Resistance >> 8 : (int)(((uint)type.Immunity >> 8) | ((uint)type.Flags << 24));
 
         // The original's box test: the bounds and the point compared as unsigned numbers.
         static bool InSquare(int row, int col, int centreRow, int centreCol, int half)

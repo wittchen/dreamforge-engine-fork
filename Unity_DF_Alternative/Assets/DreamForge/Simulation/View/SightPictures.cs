@@ -5,6 +5,7 @@
 // view from above, beyond the list's limits).
 using System;
 using DreamForge.Core;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
@@ -13,13 +14,15 @@ namespace DreamForge.Simulation
     {
         /// <summary>The RES3 picture; -1 for none.</summary>
         public int Image;
-        /// <summary>The upper layer (drawn with <see cref="SpriteFrames.UpperLayerCut"/>), the glow drawn over it; -1 none.</summary>
+        /// <summary>The upper layer (drawn <see cref="UpperLift"/> higher, or with <see cref="SpriteFrames.UpperLayerCut"/> where that is 0), the glow drawn over it; -1 none.</summary>
         public int UpperImage, HaloImage;
         /// <summary>
         /// The size of its pictures against an ordinary sprite's at the same distance: 1, smaller for the two-layer
         /// figure (view_draw_sprites: (distance x 0x78 + 0x6c) / 0xd8).
         /// </summary>
         public double Scale;
+        /// <summary>How far above the floor the foot of the canvas is, the upper layer above the lower one, and the light on them (<see cref="DrawEntry.Raise"/>, <see cref="DrawEntry.UpperLift"/>, <see cref="DrawEntry.Light"/>).</summary>
+        public int Raise, UpperLift, Light;
         /// <summary>Taken from the draw list.</summary>
         public bool FromList;
     }
@@ -55,14 +58,15 @@ namespace DreamForge.Simulation
             var none = new SpritePicture { Image = -1, UpperImage = -1, HaloImage = -1, Scale = 1 };
             var t = g.DrawTables;
             var monsters = g.Here?.Monsters;
-            if (t == null || monsters == null || index < 0 || index >= monsters.Count || monsters[index].Absent) return none;
+            if (t == null || monsters == null || index < 0 || index >= monsters.Count || monsters[index].Absent
+                || t.Hidden != null && t.Hidden(monsters[index], g.Rays.SeesHidden)) return none;
             int j = list != null ? list.Find(SpriteKind.Monster, index) : -1;
             if (j >= 0) return FromEntry(list[j]);
             var m = monsters[index];
             var type = m.Type >= 0 && m.Type < g.MonsterTypes.Length && g.MonsterTypes[m.Type] != null ? g.MonsterTypes[m.Type] : MonsterType.None;
-            int image = DrawList.FigureImage(t, type, m, 0);
-            if (m.State != 3) image += SpriteFrames.AddForAngle(t, SpriteKind.Monster, m.Type, m, Angle(eyeX, eyeY, m), type.Views);
-            var p = new SpritePicture { Image = (ushort)image, UpperImage = -1, HaloImage = -1, Scale = 1 };
+            var (image, turns) = t.FigurePicture != null ? t.FigurePicture(t, type, m) : (DrawList.FigureImage(t, type, m, 0), m.State != 3);
+            if (turns) image += SpriteFrames.AddForAngle(t, SpriteKind.Monster, m.Type, m, Angle(eyeX, eyeY, m), type.Views);
+            var p = new SpritePicture { Image = (ushort)image, UpperImage = -1, HaloImage = -1, Scale = 1, Raise = t.RaiseOf?.Invoke(t, SpriteKind.Monster, m) ?? 0 };
             if (m.Type == t.TwoLayerFigure)
             {
                 p.UpperImage = p.Image + DrawList.TwoLayerFigureUpper;
@@ -90,7 +94,31 @@ namespace DreamForge.Simulation
             var m = g.Missiles[index];
             var type = DrawScene.TypeIn(t.MissileTypes, m.Type);
             int image = type.Views * m.Frame + type.ShapeBase + SpriteFrames.AddForAngle(t, SpriteKind.Missile, m.Type, m, Angle(eyeX, eyeY, m), type.Views);
-            return new SpritePicture { Image = (ushort)image, UpperImage = -1, HaloImage = -1, Scale = 1 };
+            image = (ushort)image;
+            int upper = DrawList.UpperMissile(t, m.Type, g.Here != null && LevelTextures.Rows(g.Here.Data.Header) == 2, ref image, out int lift);
+            return new SpritePicture { Image = image, UpperImage = upper, UpperLift = lift, HaloImage = -1, Scale = 1, Raise = t.RaiseOf?.Invoke(t, SpriteKind.Missile, m) ?? 0 };
+        }
+
+        /// <summary>
+        /// Fixture or floor item <paramref name="index"/> of <paramref name="g"/>'s level: the list's entry when it holds it,
+        /// else its picture seen from (<paramref name="eyeX"/>, <paramref name="eyeY"/>) by the list's rules; a piece of a
+        /// group is then seen on its own. Image -1 past the objects.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "an object the draw list does not hold, which the original never draws: the list's rules seen from the camera")]
+        public static SpritePicture Placed(GameState g, SpriteKind kind, int index, int eyeX, int eyeY)
+        {
+            var p = new SpritePicture { Image = -1, UpperImage = -1, HaloImage = -1, Scale = 1 };
+            var t = g.DrawTables;
+            var objects = kind == SpriteKind.Fixture ? g.Here?.Fixtures : g.Here?.FloorItems;
+            if (t == null || objects == null || index < 0 || index >= objects.Count) return p;
+            int j = g.DrawList.Find(kind, index);
+            if (j >= 0) return FromEntry(g.DrawList[j]);
+            var o = objects[index];
+            var type = DrawScene.TypeIn(kind == SpriteKind.Fixture ? t.FixtureTypes : t.ItemTypes, o.Type);
+            p.Image = (ushort)(type.Views * o.Frame + type.ShapeBase + SpriteFrames.AddForAngle(t, kind, o.Type, o, Angle(eyeX, eyeY, o), type.Views));
+            if (kind == SpriteKind.Fixture && t.IsTwoLayerFixture(o.Type)) p.UpperImage = DrawList.UpperPicture(t, ref p.Image, out p.UpperLift);
+            p.Raise = t.RaiseOf?.Invoke(t, kind, o) ?? 0;
+            return p;
         }
 
         /// <summary>A draw list entry's pictures and scale.</summary>
@@ -100,10 +128,13 @@ namespace DreamForge.Simulation
             UpperImage = e.UpperImage,
             HaloImage = e.HaloImage,
             Scale = e.Distance > 0 && e.Size != e.Distance ? (double)e.Size / e.Distance : 1,
+            Raise = e.Raise,
+            UpperLift = e.UpperLift,
+            Light = e.Light,
             FromList = true,
         };
 
         // The list's angle with the true direction: from the eye to the object, minus 180, plus 45 per step of its facing.
-        static int Angle(int eyeX, int eyeY, PlacedObject o) => Direction(eyeX, eyeY, o.Col, o.Row) - 0xb4 + o.Face * 0x2d;
+        static int Angle(int eyeX, int eyeY, PlacedObject o) => Direction(eyeX, eyeY, o.Col, o.Row) - 0xb4 + SpriteFrames.Turn(o);
     }
 }

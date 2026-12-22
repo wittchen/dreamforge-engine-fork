@@ -79,7 +79,8 @@ namespace DreamForge.Simulation
 
         static bool HasClass(Character m, int cls) => m.ClassIds[0] == cls || m.ClassIds[1] == cls || m.ClassIds[2] == cls;
 
-        static bool Holds(Character m, int condition)
+        /// <summary>Whether <paramref name="m"/> meets <paramref name="condition"/> (<see cref="SelectVariant"/>).</summary>
+        public static bool Holds(Character m, int condition)
         {
             switch (condition)
             {
@@ -134,8 +135,83 @@ namespace DreamForge.Simulation
             {
                 if (d.Answers[k].TextId == DialogueState.AnswerEmpty) continue;
                 d.AnswerCount++;
-                d.AnswerTexts[k] = PartySay.ExpandAlternatives(g, g.Art?.Text(d.Answers[k].TextId + d.TextBase) ?? "");
+                if (d.Rules.Script.AnswersByCondition) ChooseText(g, k);
+                int text = d.Rules.Script.AnswersByCondition ? d.Answers[k].Text : d.Answers[k].TextId;
+                d.AnswerTexts[k] = PartySay.ExpandAlternatives(g, g.Art?.Text(text + d.TextBase) ?? "");
             }
+        }
+
+        /// <summary>
+        /// The text of answer <paramref name="slot"/> and who says it, chosen anew each time the answers are loaded, unless
+        /// the game gives a speaker of its own (<see cref="IStoryHooks.AnswerSpeaker"/>).
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00028574")]
+        static void ChooseText(GameState g, int slot)
+        {
+            ref var a = ref g.Dialogue.Answers[slot];
+            int own = g.Story?.AnswerSpeaker(g.Dialogue.Id, a.Text) ?? -1;
+            if (own != -1) a.Speaker = own;
+            else (a.Speaker, a.Text) = Choose(g, a.Pairs);
+        }
+
+        /// <summary>
+        /// The first of <paramref name="pairs"/> whose condition a member able to act meets, and that member; for condition
+        /// 0x21 a member by chance (<see cref="PartySay.RandomSpeaker"/>). With nobody able the last text and -1.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x000280fc")]
+        [NotOriginal(NotOriginalKind.Addition, "with nobody able to act, or no condition met and none for all, the last text and nobody; the original took what lay on its stack")]
+        public static (int Speaker, int Text) Choose(GameState g, (int Condition, int Text)[] pairs)
+        {
+            foreach (var (condition, text) in pairs)
+            {
+                if (condition == DialogueScript.ConditionEnd)
+                {
+                    int speaker = PartySay.RandomSpeaker(g);
+                    if (speaker != -1) return (speaker, text);
+                    continue;
+                }
+                for (int m = 0; m < GameState.PartySize; m++)
+                    if (PartySay.CanSpeak(g, m) && Holds(g.Party[m], condition)) return (m, text);
+            }
+            return (-1, pairs.Length > 0 ? pairs[pairs.Length - 1].Text : 0);
+        }
+
+        /// <summary>The (condition, text) pairs at the program counter, up to that of condition 0x21 or <see cref="DialogueScript.MaxPairs"/> of them.</summary>
+        [PortedFrom("menzo-code2", "0x00029610, 0x00029534")]
+        public static (int Condition, int Text)[] ReadPairs(GameState g)
+        {
+            var pairs = new List<(int, int)>();
+            while (pairs.Count < DialogueScript.MaxPairs)
+            {
+                int condition = Next(g);
+                pairs.Add((condition, Next(g)));
+                if (condition == DialogueScript.ConditionEnd) break;
+            }
+            return pairs.ToArray();
+        }
+
+        /// <summary>
+        /// Ops 19 and 26 with answers by condition: an answer that is there already stays where it is; a new one goes into
+        /// the first free slot or in front, the others moving down and the fourth dropping out.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00029610")]
+        [OriginalBug("DF-E401", "with four answers there, a fifth of op 19 was written behind the table, over the script's position and the text base",
+                     "it is read and left out, as an answer too many (session, confirmed by the owner, 22 December 2026; no script adds a fifth)", "0x00029610")]
+        static void AddConditional(GameState g, bool first)
+        {
+            var a = g.Dialogue.Answers;
+            int target = Next(g), number = Next(g);
+            var pairs = ReadPairs(g);
+            int free = System.Array.FindIndex(a, x => x.TextId == DialogueState.AnswerEmpty);
+            for (int k = 0; k < (free < 0 ? a.Length : free); k++)
+                if (a[k].TextId == number) return;
+            if (first)
+            {
+                for (int k = a.Length - 1; k > 0; k--) a[k] = a[k - 1];
+                free = 0;
+            }
+            if (free >= 0) a[free] = new DialogueAnswer { TextId = number, Target = target, Pairs = pairs, Text = -1 };
+            LoadAnswers(g);
         }
 
         /// <summary>
@@ -149,6 +225,11 @@ namespace DreamForge.Simulation
         public static void AddAnswer(GameState g, bool first)
         {
             var d = g.Dialogue;
+            if (d.Rules.Script.AnswersByCondition)
+            {
+                AddConditional(g, first);
+                return;
+            }
             if (!first)
             {
                 for (int k = 0; k < DialogueState.AnswerSlots; k++)
@@ -194,8 +275,8 @@ namespace DreamForge.Simulation
         /// stop code (7 return, 14 menu, 27 end), or <see cref="DialogueState.ScriptOpUi"/> when the opcode is the caller's
         /// (nothing done, the program counter unchanged). The bases (25, 23, 39), the answer slots' texts and targets
         /// (0, 1, 3; no texts loaded), the drop at the party (41), the figures leaving (22, the game's
-        /// <see cref="IStoryHooks.HideFigures"/>), the jumps on an item (8; 0xffff: the game's
-        /// <see cref="IStoryHooks.HasAllItemPieces"/>), on a quest flag (9, 13) and on a local flag (33, 34), the plain jump
+        /// <see cref="IStoryHooks.HideFigures"/>), the jumps on an item (8; the game's own
+        /// words first, <see cref="IStoryHooks.HasScriptItem"/>), on a quest flag (9, 13) and on a local flag (33, 34), the plain jump
         /// (24), the quest flags (10, 11, 12), the local flags (30, 31, 32), a timer (15: number, script position or 0xffff
         /// for none, period; due a period from now) and the end after this branch (21). A sequence: the drop checks the
         /// game's item (<see cref="FloorItems.DropChecked"/>).
@@ -210,6 +291,7 @@ namespace DreamForge.Simulation
             var d = g.Dialogue;
             step.Value = DialogueState.StepContinue;
             int k, word;
+            if (d.Rules.Script.AnswersByCondition && (op == DialogueScript.SetAnswerTexts || op == DialogueScript.SetAnswerTargets || op == DialogueScript.SetAnswerText)) yield break;
             switch (op)
             {
                 case DialogueScript.End: step.Value = DialogueState.StepEnd; break;
@@ -239,7 +321,7 @@ namespace DreamForge.Simulation
                     if (k < DialogueState.AnswerSlots) d.Answers[k].Target = word;          // DF-E19
                     break;
                 case DialogueScript.DropItem:
-                    yield return Request.Call(FloorItems.DropChecked(g, FloorItems.PartyDropColumn, Next(g), 0, g.PartyX, g.PartyY, true, false));
+                    yield return Request.Call(FloorItems.DropChecked(g, g.Numbers.AheadColumn, Next(g), 0, g.PartyX, g.PartyY, true, false));
                     break;
                 case DialogueScript.HideMonsters:
                     word = Next(g);
@@ -248,7 +330,7 @@ namespace DreamForge.Simulation
                 case DialogueScript.Menu: step.Value = DialogueState.StepMenu; break;
                 case DialogueScript.IfHasItem:
                     word = Next(g);
-                    bool has = word == DialogueScript.NoTarget ? g.Story != null && g.Story.HasAllItemPieces() : PartyInventory.HasItem(g, word);
+                    if (g.Story == null || !g.Story.HasScriptItem(word, out bool has)) has = word != DialogueScript.NoTarget && PartyInventory.HasItem(g, word);
                     JumpIf(g, has);
                     break;
                 case DialogueScript.Jump: d.Pc = Word(g, d.Pc); break;

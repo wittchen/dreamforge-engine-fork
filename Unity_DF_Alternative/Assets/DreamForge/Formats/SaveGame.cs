@@ -38,20 +38,36 @@ namespace DreamForge.Formats
         public int ArmourAbsorb, StrengthBoost, DexBoost;
         /// <summary>Bit n: the item in slot n is identified (+0x12b).</summary>
         public int Identified;
-        /// <summary>EFFECT_* bits, one per spell effect (+0x132), and the game tick at which effect bit n ends (+0x136).</summary>
+        /// <summary>EFFECT_* bits, one per spell effect (+0x132), and the game tick at which effect n ends (+0x136), as many as the layout has.</summary>
         public int Effects;
-        public int[] EffectTimer = new int[26];
+        public int[] EffectTimer = new int[SaveLayout.EffectCountS];
+        /// <summary>The effects <see cref="Effects"/> holds in a game with a second word.</summary>
+        public const int FirstWordEffects = 26;
+        /// <summary>The second word of effect bits (M): bit n - <see cref="FirstWordEffects"/> for effect n; 0 in a game with one word.</summary>
+        public int Effects2;
+        /// <summary>Whether effect <paramref name="n"/> works, whichever word holds its bit.</summary>
+        public bool HasEffect(int n) => n < FirstWordEffects ? (Effects >> n & 1) != 0 : (Effects2 >> n - FirstWordEffects & 1) != 0;
+        /// <summary>The armour value the bark skin gives while it works (M).</summary>
+        public int BarkSkin;
+        /// <summary>P: the hours the water lasts, and the level and cell of the lock tried last.</summary>
+        public int Water, TriedLockLevel, TriedLockCell;
+        /// <summary>The bonus a spell gave the item in each slot (M); nothing sets it before the spells are there.</summary>
+        public int[] SlotBonus = new int[ItemSlots];
+        /// <summary>The face a disguised member shows (M), counted like <see cref="Portrait"/>.</summary>
+        public int DisguisePortrait;
         /// <summary>Game tick at which hand 0 / 1 is ready again, [2] hurt until (+0x19e); last damage dealt per hand, [2] taken (+0x1aa).</summary>
         public int[] HandReady = new int[3];
         public int[] LastDamage = new int[3];
         /// <summary>Strength saved while item 0x54 is worn ([0], +0x1b6) and while giant strength lasts (+0x1be).</summary>
         public int[] ItemStrengthSaved = new int[2];
         public int GiantStrengthSaved;
-        /// <summary>Bits of the nine effects of the spell items 0x7e..0x86 (+0x1c2) and the tick each ends (+0x1c6).</summary>
+        /// <summary>Bits of the effects of the spell items (S: nine, 0x7e..0x86; +0x1c2) and the tick each ends (+0x1c6), as many as the layout has.</summary>
         public int ItemEffects;
-        public int[] ItemTimer = new int[9];
+        public int[] ItemTimer = new int[SaveLayout.ItemEffectCountS];
         /// <summary>Game tick of the next strength drain recovery (+0x1ee).</summary>
         public int StrengthDrainTick;
+        /// <summary>Game tick at which its paralysis ends (M); 0 none.</summary>
+        public int ParalysedUntil;
 
         // The spell books and the spell panel (revenloft-re include/records.h, struct party_member +0x6a, +0x12f, +0x130, +0x1f2).
         /// <summary>Spell levels per book (rows of <see cref="MageSpells"/> and <see cref="PriestSpells"/>).</summary>
@@ -86,6 +102,7 @@ namespace DreamForge.Formats
             c.Items = (int[])Items.Clone();
             c.HandCooldown = (int[])HandCooldown.Clone();
             c.EffectTimer = (int[])EffectTimer.Clone();
+            c.SlotBonus = (int[])SlotBonus.Clone();
             c.HandReady = (int[])HandReady.Clone();
             c.LastDamage = (int[])LastDamage.Clone();
             c.ItemStrengthSaved = (int[])ItemStrengthSaved.Clone();
@@ -151,14 +168,24 @@ namespace DreamForge.Formats
             c.DexBoost = S32(b, o, layout.DexBoostAt);
             c.Identified = S32(b, o, layout.IdentifiedAt);
             c.Effects = S32(b, o, layout.EffectsAt);
+            c.EffectTimer = new int[layout.EffectCount];
             ReadInts(b, o, layout.EffectTimerAt, c.EffectTimer);
+            c.Effects2 = S32(b, o, layout.Effects2At);
+            c.BarkSkin = S32(b, o, layout.BarkSkinAt);
+            c.DisguisePortrait = S32(b, o, layout.DisguisePortraitAt);
+            c.Water = S32(b, o, layout.WaterAt);
+            c.TriedLockLevel = S32(b, o, layout.TriedLockLevelAt);
+            c.TriedLockCell = S32(b, o, layout.TriedLockCellAt);
+            if (layout.SlotBonusAt >= 0) for (int i = 0; i < ItemSlots; i++) c.SlotBonus[i] = b[o + layout.SlotBonusAt + i];
             ReadInts(b, o, layout.HandReadyAt, c.HandReady);
             ReadInts(b, o, layout.LastDamageAt, c.LastDamage);
             ReadInts(b, o, layout.ItemStrengthAt, c.ItemStrengthSaved);
             c.GiantStrengthSaved = S32(b, o, layout.GiantStrengthAt);
             c.ItemEffects = S32(b, o, layout.ItemEffectsAt);
+            c.ItemTimer = new int[layout.ItemEffectCount];
             ReadInts(b, o, layout.ItemTimerAt, c.ItemTimer);
             c.StrengthDrainTick = S32(b, o, layout.StrengthDrainAt);
+            c.ParalysedUntil = S32(b, o, layout.ParalysedUntilAt);
             if (layout.SpellsAt >= 0)
             {
                 int cells = SpellLevels * layout.SpellsPerLevel;
@@ -224,6 +251,13 @@ namespace DreamForge.Formats
             Put32(b, layout.IdentifiedAt, Identified);
             Put32(b, layout.EffectsAt, Effects);
             PutInts(b, layout.EffectTimerAt, EffectTimer);
+            Put32(b, layout.Effects2At, Effects2);
+            Put32(b, layout.BarkSkinAt, BarkSkin);
+            Put32(b, layout.DisguisePortraitAt, DisguisePortrait);
+            Put32(b, layout.WaterAt, Water);
+            Put32(b, layout.TriedLockLevelAt, TriedLockLevel);
+            Put32(b, layout.TriedLockCellAt, TriedLockCell);
+            if (layout.SlotBonusAt >= 0) for (int i = 0; i < ItemSlots; i++) b[layout.SlotBonusAt + i] = (byte)SlotBonus[i];
             PutInts(b, layout.HandReadyAt, HandReady);
             PutInts(b, layout.LastDamageAt, LastDamage);
             PutInts(b, layout.ItemStrengthAt, ItemStrengthSaved);
@@ -231,6 +265,7 @@ namespace DreamForge.Formats
             Put32(b, layout.ItemEffectsAt, ItemEffects);
             PutInts(b, layout.ItemTimerAt, ItemTimer);
             Put32(b, layout.StrengthDrainAt, StrengthDrainTick);
+            Put32(b, layout.ParalysedUntilAt, ParalysedUntil);
             if (layout.SpellsAt >= 0)
             {
                 int cells = SpellLevels * layout.SpellsPerLevel;
@@ -288,6 +323,12 @@ namespace DreamForge.Formats
         public const int PartyOffset = TitleSize + StateBlock + 4 + 4 + 4;
 
         public string Title { get; set; }
+        /// <summary>
+        /// The party has just come to its cell and what lies there (a trigger, a teleporter, a spinner) is still to happen with its
+        /// next step. Kept as <see cref="ArrivedMark"/> in the last byte of the name's 50, which no name reaches and neither original reads.
+        /// </summary>
+        public bool CellPending { get; set; }
+        const byte ArrivedMark = 0xCE;
         /// <summary>The layout the save was read with (<see cref="Parse"/>), or is to be written with.</summary>
         public SaveLayout Layout { get; set; }
         public Character[] Party { get; } = new Character[PartySize];
@@ -335,7 +376,7 @@ namespace DreamForge.Formats
         public int LightBoost { get; set; }
         /// <summary>
         /// The container block as stored, between the game clock and the ambient light (null when the layout has no
-        /// missiles or no ambient light); <see cref="ReadContainers"/> splits it by the program's capacities.
+        /// missiles or no end blocks); <see cref="ReadContainers"/> splits it by the program's capacities.
         /// </summary>
         public byte[] ContainerBlock { get; set; }
         /// <summary>Where <see cref="ContainerBlock"/> starts in the file.</summary>
@@ -345,9 +386,13 @@ namespace DreamForge.Formats
         /// <summary>Per container type: the item type in each slot (-1 empty), as many as its capacity; and its identified mask byte.</summary>
         public int[][] ContainerSlots { get; set; }
         public int[] ContainerMasks { get; set; }
-        /// <summary>The item charges (unsigned bytes) between the light boost and the built-in characters; null without ambient light.</summary>
+        /// <summary>Per container type a byte for each slot, the bonus of the item in it; only with <see cref="SaveLayout.ContainerBonus"/>.</summary>
+        public byte[][] ContainerBonus { get; set; }
+        /// <summary>The bytes in front of the party as read, or to be written; only with <see cref="SaveLayout.KeepsFront"/>.</summary>
+        public byte[] Front { get; set; }
+        /// <summary>The item charges (unsigned bytes) in front of the built-in characters; null when the layout has no end blocks.</summary>
         public int[] ItemCharges { get; set; }
-        /// <summary>The open container records, the file's last <see cref="SaveLayout.Tail"/> bytes: kind, type, state, item per member, each a signed byte; null without ambient light.</summary>
+        /// <summary>The open container records, the file's last <see cref="SaveLayout.Tail"/> bytes: kind, type, state, item per member, each a signed byte; null when the layout has no end blocks.</summary>
         public int[] OpenContainers { get; set; }
         /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
@@ -370,7 +415,7 @@ namespace DreamForge.Formats
             while (len < TitleSize && b[len] != 0) len++;
             var s = new SaveGame
             {
-                Title = Encoding.GetEncoding(28591).GetString(b, 0, len), Length = b.Length,
+                Title = Encoding.GetEncoding(28591).GetString(b, 0, len), Length = b.Length, CellPending = len < TitleChars && b[TitleChars] == ArrivedMark,
                 Level = BitConverter.ToInt32(b, layout.LevelAt),
                 Y = BitConverter.ToInt32(b, layout.YAt) / 65536.0,
                 X = BitConverter.ToInt32(b, layout.XAt) / 65536.0,
@@ -382,6 +427,11 @@ namespace DreamForge.Formats
             };
             for (int i = 0; i < PartySize; i++) s.Party[i] = Character.Parse(b, layout.PartyOffset + i * size, layout);
             for (int i = 0; i < layout.BuiltIns; i++) s.BuiltIn[i] = Character.Parse(b, builtInStart + i * size, layout);
+            if (layout.KeepsFront)
+            {
+                s.Front = new byte[layout.PartyOffset];
+                Array.Copy(b, s.Front, s.Front.Length);
+            }
             if (layout.QuestFlagsAt >= 0) ReadGameState(s, b, layout);
             return s;
         }
@@ -394,6 +444,8 @@ namespace DreamForge.Formats
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [OriginalBug("B151", "a missile count above 150 read past the missile table",
                      "a count outside 0 to the table size rejects the file with a message (the party panel shows no such save either)", "src/game/save/save.c:138")]
+        static int Counter(byte[] b, int at, int bytes) => bytes == 4 ? BitConverter.ToInt32(b, at) : BitConverter.ToInt16(b, at);
+
         [NotOriginal(NotOriginalKind.Inferred, "ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes")]
         [NotOriginal(NotOriginalKind.Addition, "a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message " +
                                                "(review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles")]
@@ -401,38 +453,43 @@ namespace DreamForge.Formats
         {
             s.QuestFlags = new byte[layout.QuestFlagBytes];
             Array.Copy(b, layout.QuestFlagsAt, s.QuestFlags, 0, layout.QuestFlagBytes);
-            s.DetectUndead = BitConverter.ToInt16(b, layout.DetectUndeadAt);
-            s.DetectEnemies = BitConverter.ToInt16(b, layout.DetectEnemiesAt);
-            s.SeeIllusions = BitConverter.ToInt32(b, layout.SeeIllusionsAt);
-            s.DetectMagic = BitConverter.ToInt16(b, layout.DetectMagicAt);
-            s.Ticks = BitConverter.ToUInt32(b, layout.TicksAt);
-            s.HeldItem = BitConverter.ToInt16(b, layout.HeldItemAt);
-            s.HeldFlag = b[layout.HeldFlagAt];
+            if (layout.DetectUndeadAt >= 0) s.DetectUndead = BitConverter.ToInt16(b, layout.DetectUndeadAt);
+            if (layout.DetectEnemiesAt >= 0) s.DetectEnemies = Counter(b, layout.DetectEnemiesAt, layout.DetectBytes);
+            if (layout.SeeIllusionsAt >= 0) s.SeeIllusions = BitConverter.ToInt32(b, layout.SeeIllusionsAt);
+            if (layout.DetectMagicAt >= 0) s.DetectMagic = Counter(b, layout.DetectMagicAt, layout.DetectBytes);
+            if (layout.TicksAt >= 0) s.Ticks = BitConverter.ToUInt32(b, layout.TicksAt);
+            s.HeldItem = layout.HeldItemAt >= 0 ? BitConverter.ToInt16(b, layout.HeldItemAt) : (short)-1;
+            if (layout.HeldFlagAt >= 0) s.HeldFlag = b[layout.HeldFlagAt];
             if (layout.MissileCountAt >= 0)
             {
                 int n = BitConverter.ToInt32(b, layout.MissileCountAt);
                 if (n < 0 || n > layout.MissilesMax)
                     throw new InvalidDataException($"SAVE.DAT: {n} flying missiles, the game has room for {layout.MissilesMax}: the file is damaged");
                 int at = layout.MissileCountAt + 4;
-                int clockAt = at + n * layout.MissileSize + 8;
+                int clockAt = at + n * layout.MissileSize + 4 * layout.SpellPanelMembers;
+                if (clockAt + 4 > b.Length) throw new InvalidDataException($"SAVE.DAT: {n} flying missiles reach past the end of the file: the file is damaged");
                 s.MissileCount = n;
                 s.Missiles = new byte[n * layout.MissileSize];
                 Array.Copy(b, at, s.Missiles, 0, s.Missiles.Length);
-                s.SpellPanelMember[0] = BitConverter.ToInt32(b, clockAt - 8);
-                s.SpellPanelMember[1] = BitConverter.ToInt32(b, clockAt - 4);
+                for (int k = 0; k < layout.SpellPanelMembers; k++) s.SpellPanelMember[k] = BitConverter.ToInt32(b, clockAt - 4 * (layout.SpellPanelMembers - k));
                 s.GameClock = BitConverter.ToInt32(b, clockAt);
                 s.ContainersAt = clockAt + 4;
             }
-            if (layout.AmbientFromEnd >= 0)
+            if (layout.EndBlocksFromEnd >= 0)
             {
-                int at = b.Length - layout.AmbientFromEnd;
+                int at = b.Length - layout.EndBlocksFromEnd;
                 if (layout.MissileCountAt >= 0 && s.ContainersAt > at)
                     throw new InvalidDataException($"SAVE.DAT: {s.MissileCount} flying missiles reach into the end of the file: the file is damaged");
-                s.Ambient = BitConverter.ToInt32(b, at);
-                s.LightBoost = BitConverter.ToInt32(b, at + 4);
+                int chargesAt = at;
+                if (layout.AmbientFromEnd >= 0)
+                {
+                    s.Ambient = BitConverter.ToInt32(b, at);
+                    s.LightBoost = BitConverter.ToInt32(b, at + 4);
+                    chargesAt += 8;
+                }
                 int builtInStart = b.Length - layout.Tail - layout.BuiltIns * layout.RecordSize;
-                s.ItemCharges = new int[Math.Max(0, builtInStart - (at + 8))];
-                for (int i = 0; i < s.ItemCharges.Length; i++) s.ItemCharges[i] = b[at + 8 + i];
+                s.ItemCharges = new int[Math.Max(0, builtInStart - chargesAt)];
+                for (int i = 0; i < s.ItemCharges.Length; i++) s.ItemCharges[i] = b[chargesAt + i];
                 s.OpenContainers = new int[layout.Tail];
                 for (int i = 0; i < s.OpenContainers.Length; i++) s.OpenContainers[i] = (sbyte)b[b.Length - layout.Tail + i];
                 if (layout.MissileCountAt >= 0 && at >= s.ContainersAt)
@@ -446,7 +503,8 @@ namespace DreamForge.Formats
 
         /// <summary>
         /// Splits <see cref="ContainerBlock"/> by the capacity of each container type (the program's, not in the file): per
-        /// type that many s16 item types, then the identified mask byte (block_code's two calls per type). False, and
+        /// type that many s16 item types, then the identified mask byte (block_code's two calls per type) and, with
+        /// <see cref="SaveLayout.ContainerBonus"/>, a bonus byte per slot. False, and
         /// nothing split, when the capacities don't fill the block exactly.
         /// </summary>
         [PortedFrom("revenloft-re", "src/res/save_fmt.c", "block_code (SAVE_CONTAINERS)")]
@@ -454,12 +512,14 @@ namespace DreamForge.Formats
         public bool ReadContainers(int[] capacities)
         {
             if (ContainerBlock == null || capacities == null) return false;
+            bool bonus = Layout?.ContainerBonus ?? false;
             int need = 0;
-            foreach (int c in capacities) need += 2 * c + 1;
+            foreach (int c in capacities) need += (bonus ? 3 : 2) * c + 1;
             if (need != ContainerBlock.Length) return false;
             var b = ContainerBlock;
             ContainerSlots = new int[capacities.Length][];
             ContainerMasks = new int[capacities.Length];
+            ContainerBonus = bonus ? new byte[capacities.Length][] : null;
             int at = 0;
             for (int t = 0; t < capacities.Length; t++)
             {
@@ -468,6 +528,10 @@ namespace DreamForge.Formats
                 at += 2 * slots.Length;
                 ContainerSlots[t] = slots;
                 ContainerMasks[t] = b[at++];
+                if (!bonus) continue;
+                ContainerBonus[t] = new byte[slots.Length];
+                Array.Copy(b, at, ContainerBonus[t], 0, slots.Length);
+                at += slots.Length;
             }
             HasContainers = true;
             return true;
@@ -482,7 +546,9 @@ namespace DreamForge.Formats
         /// layout's places, the party, the missile count and missiles, the spell panel members, the game clock, the
         /// containers (each type's slots and mask when split, else <see cref="ContainerBlock"/> as read), ambient light,
         /// boost, the item charges, the built-in characters and the open containers (each value's low byte). Needs a layout
-        /// that names the game state blocks (S's).
+        /// that names the game state blocks. With <see cref="SaveLayout.KeepsFront"/> what lies in front of the party is
+        /// <see cref="Front"/> with the named fields put over it (a block the layout does not name goes back as read); the
+        /// spell panel members, the light at the end and the containers' bonus bytes only where the game has them.
         /// </summary>
         [PortedFrom("revenloft-re", "src/res/save_fmt.c", "save_fmt_write, block_code")]
         [OriginalBug("B150", "the name block held what the path buffer held before behind the name's zero (the rest of WORK\\SAVE.DAT, older paths)",
@@ -490,25 +556,31 @@ namespace DreamForge.Formats
         public byte[] ToBytes(SaveLayout layout = null)
         {
             layout ??= Layout ?? Character.DefaultLayout;
-            if (layout.QuestFlagsAt < 0 || layout.MissileCountAt < 0 || layout.AmbientFromEnd < 0 || layout.TimeOfDayAt < 0)
+            if (layout.QuestFlagsAt < 0 || layout.MissileCountAt < 0 || layout.EndBlocksFromEnd < 0 || layout.TimeOfDayAt < 0)
                 throw new InvalidOperationException("the game's save layout does not name the game state blocks: the file cannot be written");
-            int charges = layout.AmbientFromEnd - 8 - layout.Tail - layout.BuiltIns * layout.RecordSize;
+            int charges = layout.EndBlocksFromEnd - (layout.AmbientFromEnd >= 0 ? 8 : 0) - layout.Tail - layout.BuiltIns * layout.RecordSize;
             if ((ItemCharges?.Length ?? 0) != charges || (BuiltIn?.Length ?? 0) != layout.BuiltIns || (OpenContainers?.Length ?? 0) != layout.Tail
                 || Array.Exists(Party, c => c == null) || Array.Exists(BuiltIn, c => c == null))
                 throw new InvalidOperationException($"the save's end blocks do not fit the layout ({charges} charges, {layout.BuiltIns} built-in characters, {layout.Tail} bytes of open containers) or a record is missing");
             var o = new MemoryStream();
             var front = new byte[layout.PartyOffset];
+            if (layout.KeepsFront && Front != null)
+            {
+                if (Front.Length != front.Length) throw new InvalidOperationException($"the bytes in front of the party are {Front.Length}, the layout has {front.Length}");
+                Array.Copy(Front, TitleSize, front, TitleSize, front.Length - TitleSize);
+            }
             var name = Encoding.GetEncoding(28591).GetBytes(Title ?? "");
             Array.Copy(name, front, Math.Min(name.Length, TitleChars));
+            if (CellPending && name.Length < TitleChars) front[TitleChars] = ArrivedMark;
             Array.Copy(QuestFlags ?? new byte[layout.QuestFlagBytes], 0, front, layout.QuestFlagsAt, layout.QuestFlagBytes);
             Put(front, layout.LevelAt, Level, 4);
             Put(front, layout.XAt, checked((int)Math.Round(X * 65536.0)), 4);
             Put(front, layout.YAt, checked((int)Math.Round(Y * 65536.0)), 4);
             Put(front, layout.AngleAt, Angle, 4);
-            Put(front, layout.DetectUndeadAt, DetectUndead, 2);
-            Put(front, layout.DetectEnemiesAt, DetectEnemies, 2);
+            if (layout.DetectUndeadAt >= 0) Put(front, layout.DetectUndeadAt, DetectUndead, 2);
+            Put(front, layout.DetectEnemiesAt, DetectEnemies, layout.DetectBytes);
             Put(front, layout.SeeIllusionsAt, SeeIllusions, 4);
-            Put(front, layout.DetectMagicAt, DetectMagic, 2);
+            Put(front, layout.DetectMagicAt, DetectMagic, layout.DetectBytes);
             Put(front, layout.TicksAt, (int)Ticks, 4);
             Put(front, layout.TimeOfDayAt, TimeOfDay, 4);
             Put(front, layout.HeldItemAt, HeldItem, 2);
@@ -519,18 +591,21 @@ namespace DreamForge.Formats
                 throw new InvalidOperationException($"{MissileCount} missiles with {Missiles?.Length ?? 0} bytes of records cannot be written");
             WriteInt(o, MissileCount);
             if (MissileCount > 0) Write(o, Missiles);
-            WriteInt(o, SpellPanelMember[0]);
-            WriteInt(o, SpellPanelMember[1]);
+            for (int k = 0; k < layout.SpellPanelMembers; k++) WriteInt(o, SpellPanelMember[k]);
             WriteInt(o, GameClock);
             if (HasContainers)
                 for (int t = 0; t < ContainerSlots.Length; t++)
                 {
                     foreach (int item in ContainerSlots[t]) { o.WriteByte((byte)item); o.WriteByte((byte)(item >> 8)); }
                     o.WriteByte((byte)ContainerMasks[t]);
+                    if (layout.ContainerBonus) for (int k = 0; k < ContainerSlots[t].Length; k++) o.WriteByte(ContainerBonus?[t]?[k] ?? 0);
                 }
             else if (ContainerBlock != null) Write(o, ContainerBlock);
-            WriteInt(o, Ambient);
-            WriteInt(o, LightBoost);
+            if (layout.AmbientFromEnd >= 0)
+            {
+                WriteInt(o, Ambient);
+                WriteInt(o, LightBoost);
+            }
             foreach (int charge in ItemCharges) o.WriteByte((byte)charge);
             foreach (var c in BuiltIn) Write(o, c.Encode(layout));
             foreach (int v in OpenContainers) o.WriteByte((byte)v);
@@ -566,6 +641,7 @@ namespace DreamForge.Formats
         {
             layout ??= DefaultLayout;
             if (c.Portrait < 0) return -1;
+            if ((c.Status & layout.DisguisedBit) != 0) return layout.PortraitEntry + c.DisguisePortrait + (c.Sex == 1 ? layout.PortraitPerSex : 0);
             return layout.PortraitEntry + c.Portrait + (c.Sex == 1 ? layout.PortraitPerSex : 0)
                  + ((c.Status & layout.PossessedBit) != 0 ? layout.PossessedOffset : 0);
         }

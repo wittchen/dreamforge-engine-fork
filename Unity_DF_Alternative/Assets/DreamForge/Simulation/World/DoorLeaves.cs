@@ -64,7 +64,7 @@ namespace DreamForge.Simulation
             if (x < 0 || y < 0 || x >= lv.Width || y >= lv.Height || !lv.At(x, y).DoorLeaf) return LeafKind.None;
             if (objects.DoorAt(x, y) != null) return LeafKind.Door;
             var marker = objects.Find(x, y);
-            if (marker != null && marker.Kind == CellObjects.KindTeleporter) return LeafKind.Teleporter;
+            if (objects.IsExit(marker)) return LeafKind.Teleporter;
             return marker == null && lv.At(x, y).Passable ? LeafKind.FixedPassable : LeafKind.Fixed;
         }
 
@@ -184,6 +184,7 @@ namespace DreamForge.Simulation
     public sealed class LevelDoors
     {
         readonly List<CellRecord> doors;
+        readonly bool openStays;
 
         /// <summary>Doors moving now (g_doors_moving).</summary>
         public int Moving { get; private set; }
@@ -192,6 +193,7 @@ namespace DreamForge.Simulation
         public LevelDoors(CellObjects objects)
         {
             doors = new List<CellRecord>(objects.AllDoors());
+            openStays = objects.Level.Layout.OpenDoorsStay;
             foreach (var d in doors) if (d.Arg7 != 0) Moving++;
         }
 
@@ -200,6 +202,7 @@ namespace DreamForge.Simulation
         public LevelDoors(CellObjects objects, int moving)
         {
             doors = new List<CellRecord>(objects.AllDoors());
+            openStays = objects.Level.Layout.OpenDoorsStay;
             Moving = moving;
         }
 
@@ -208,9 +211,12 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Starts door <paramref name="door"/> moving when it may: enabled (flag 4), not barred (flag 0x40), not moving
         /// and nothing in the doorway. Mode 1 (flag bits 0-1) closes an open door (phase 0) and opens any other from
-        /// phase 8; mode 2 always closes; mode 0 never moves. Returns true when it started.
+        /// phase 8; mode 2 opens (the step is always 0xFF); mode 0 never moves. Returns true when it started.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "door_try_toggle")]
+        [PortedFrom("menzo-code2", "0x00035964")]
+        [OriginalBug("DF-E210", "a door of mode 2 that was open already ran its phase down from 255 to 8 for 247 frames and was closed then",
+                     "it stays open (M; S as its original)", "0x00035964, 0x00035894")]
         public bool TryToggle(CellRecord door, bool doorwayClear)
         {
             if ((door.Flags & 0x04) == 0 || (door.Flags & 0x40) != 0 || door.Arg7 != 0) return false;
@@ -223,6 +229,7 @@ namespace DreamForge.Simulation
                     Moving++;
                     return true;
                 case 2:
+                    if (openStays && door.Arg6 == DoorLeaves.Open) return false;
                     Moving++;
                     door.Arg7 = 0xFF;
                     return true;

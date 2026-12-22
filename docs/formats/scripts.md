@@ -58,9 +58,9 @@ Five repeating timers (opcode 15) run while the script waits for a click (the NP
 | 36 | number | cutscene | all |
 | 37, 38 | picture, y, x | draw mirrored (each part flipped left to right); draw clipped to the picture field (rows 8–0xcf, columns 0xc–0x9b), all parts at one place | all |
 | 40, 41 | item | take an item, drop an item | all |
-| 42 | flag, pairs | party remark, once unless the flag is `0xFFFF` | M, P |
-| 43 | speech, speaker, text | pop-up line | M, P |
-| 44 | – | marks "inside a call" *(likely)* | M, P |
+| 42 | flag, pairs | party remark, once unless the flag is `0xFFFF`. M: works in the first answer's place, whose pairs it overwrites | M, P |
+| 43 | speech, speaker, text | a line on a speech page: speaker below 10 a member, otherwise the portrait of that number | M, P |
+| 44 | – | marks "inside a call", so that op 17 waits. M's timers put the mark back after their script | M, P |
 | 45 | n, n words | fill a table of pictures | P |
 | 46 | item, slot, target | jump if an item is in a slot | P |
 | 47 | item, count, target | jump if the party has exactly that many | P |
@@ -69,6 +69,19 @@ Five repeating timers (opcode 15) run while the script waits for a click (the NP
 | 51, 52, 53 | target | jump if the counter is above 4, if any of a block of flags is set, on five flag pairs | P |
 | 54 | number, target | jump if a variable has that value | P |
 | 55 | n, n words | preload pictures | P |
+
+### Menzoberranzan's rules
+
+Read from its own program (`menzo-code2`, 0x29b18) and built in `Simulation/Scripts` behind `ConversationRules`; its 31 scripts have the numbers 1–15, 19–26, 30–36 and 50.
+
+- Ops 0, 1 and 4 do nothing and have no operands. Op 2 has a speech and a text, no pairs.
+- Ops 19 and 26: an answer whose id is there already is passed over. With four answers op 19 wrote behind the table (DF-E401). Speaker and text are chosen again each time the answers are loaded; the test 0x21 takes a member at random, companions last.
+- Op 8: 0x70 stands for 0x70 or 0x71; `0xFFFF` asks for four pieces of item 0xe, `0xFFFE` for two of item 0x13. Op 40: 0xa3 takes 0xa3 to 0xa5, 0x53 takes 0x52, 0x70 takes 0x71 where there is one.
+- Op 22: `0xFFFF` turns the figures of type 0x39 into 0x21; 0x4f turns type 0x1d into an enemy; otherwise the figures leave.
+- Op 29: volume 0x4b, not in conversation 0x1a. Op 36 plays a scene and the script goes on.
+- Op 17 shows the whole screen the first time, then the picture field only.
+- Conversations 1, 10, 14, 19–21, 30, 32, 35, 36 and 50 run over the view: lines and remarks on speech pages, no screen, no answers.
+- Conversations are held by the figure types 0x31 and up (number = type − 0x31), by a wall picture (0x17), by items (0x21, 0x32) and by the story's events.
 
 ## Speech, sound and music (S)
 

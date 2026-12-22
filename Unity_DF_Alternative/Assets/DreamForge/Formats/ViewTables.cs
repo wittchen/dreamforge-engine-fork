@@ -9,8 +9,8 @@ namespace DreamForge.Formats
 {
     /// <summary>
     /// The view tables of S's SINTAB, read from the user's own file at run time: the sine table, the floor and ceiling
-    /// row tables, the view metrics (focal length, wall height, eye distance) and the shade table. M's SINTAB has another
-    /// format; a game says in its profile whether it has this one.
+    /// row tables, the view metrics (focal length, wall height, eye distance) and the shade table. M's SINTAB holds only
+    /// the angles; its program works the rest out (<see cref="ParseAngles"/>). A game says in its profile which it has.
     /// </summary>
     public sealed class ViewTables
     {
@@ -32,6 +32,9 @@ namespace DreamForge.Formats
         /// <summary>Floor row tables, s16 x 128 (floor_dl: step across per pixel; floor_hm: distance of the row's start).</summary>
         public short[] FloorDl { get; private set; }
         public short[] FloorHm { get; private set; }
+        /// <summary>The same two tables for the ceiling: S draws it with the floor's, M has its own (<see cref="ParseAngles"/>).</summary>
+        public short[] CeilingDl { get; private set; }
+        public short[] CeilingHm { get; private set; }
         /// <summary>Columns of the 3D window (param1, 256 in S).</summary>
         public int Columns { get; private set; }
         public int Param2 { get; private set; }
@@ -45,6 +48,16 @@ namespace DreamForge.Formats
         public int FocalColumns { get; private set; }
         /// <summary>Wall height: rows = this / (depth >> 8) / 2, depth in 16.16 cells (view_param_a).</summary>
         public int WallScale { get; private set; }
+        /// <summary>
+        /// Rows of one wall texture's height at a depth of one cell: <see cref="WallScale"/> / 512 in S, whose wall is one
+        /// texture; half of it in M, whose wall is two textures one above the other.
+        /// </summary>
+        public double WallRows { get; private set; }
+        /// <summary>
+        /// The eye's height the row tables are for, in texture rows above a point half a wall texture below the floor (M:
+        /// 0xD4, a party on its feet); 0 in S, whose tables are fixed.
+        /// </summary>
+        public int Eye { get; private set; }
         /// <summary>256 s32: the ray angle of each column in tenths of a degree.</summary>
         public int[] ColumnAngles { get; private set; }
         public int TileCount { get; private set; }
@@ -95,6 +108,9 @@ namespace DreamForge.Formats
                 t.FloorDl[i] = (short)(d[FloorDlAt + 2 * i] | d[FloorDlAt + 2 * i + 1] << 8);
                 t.FloorHm[i] = (short)(d[FloorHmAt + 2 * i] | d[FloorHmAt + 2 * i + 1] << 8);
             }
+            t.CeilingDl = t.FloorDl;
+            t.CeilingHm = t.FloorHm;
+            t.WallRows = t.WallScale / 512.0;
             for (int i = 0; i < 256; i++) t.ColumnAngles[i] = S32(d, Table400At + 4 * i);
             t.Tangent = new int[BlockBBytes / 4];
             for (int i = 0; i < t.Tangent.Length; i++) t.Tangent[i] = S32(d, SineBytes + 4 * i);
@@ -107,6 +123,83 @@ namespace DreamForge.Formats
                 throw new InvalidDataException($"SINTAB: view metrics {t.Columns} columns, focal {t.FocalColumns}, wall {t.WallScale} are not a view");
             ReadTiles(t, d, ShadeTableAt + (t.ShadeMax + 1) * 2);
             return t;
+        }
+
+        /// <summary>A game's SINTAB: the whole tables (S), or with <paramref name="anglesOnly"/> the angles alone (M).</summary>
+        public static ViewTables Read(byte[] sintab, bool anglesOnly) => anglesOnly ? ParseAngles(sintab) : Parse(sintab);
+
+        /// <summary>The size of M's SINTAB: the sine and tangent tables and the column angles for three window sizes.</summary>
+        public const int AnglesBytes = SineBytes + BlockBBytes + 3 * 0x400;
+        /// <summary>The window of M's largest size, the only one the engine draws: columns, and rows as many.</summary>
+        const int AnglesColumns = 256;
+        /// <summary>Entries of M's shade table, one per 8 of a column's projected height (a size, half that height, covers 4).</summary>
+        public const int AnglesShadeSteps = 4 * (AnglesColumns / 2 - 1) + 1;
+        /// <summary>Texture rows of one wall texture; the height of the eye of a party on its feet (M).</summary>
+        public const int WallTextureRows = 0xC0, EyeStanding = 0xD4;
+
+        /// <summary>
+        /// M's SINTAB: the sines (one per degree) and tangents (one per tenth) as in S, then the ray angles of the columns
+        /// for windows of 256, 224 and 192 columns. The metrics are the program's own constants: the focal length is
+        /// 0xAF00 / 0x8000 of half the window (175 columns of 256), the wall height 1,024 times that, the eye 0x5700 behind
+        /// the party. The row tables are made for a party on its feet.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x000485c0, 0x00048788")]
+        [NotOriginal(NotOriginalKind.Placeholder, "only the largest of the original's three window sizes, its default")]
+        public static ViewTables ParseAngles(byte[] d)
+        {
+            if (d.Length != AnglesBytes)
+                throw new InvalidDataException($"SINTAB is {d.Length} bytes; the angle tables are {AnglesBytes}");
+            const int half = AnglesColumns / 2;
+            var t = new ViewTables
+            {
+                Sine = new int[SineEntries], Tangent = new int[BlockBBytes / 4], ColumnAngles = new int[AnglesColumns],
+                Columns = AnglesColumns, MiddleColumn = half - 1, EyeBehind = 0x5700,
+                FocalColumns = half * 0xAF00 >> 15, ShadeTable = Array.Empty<ushort>(),
+                ShadeMax = AnglesShadeSteps * 4 - 1,
+            };
+            t.WallScale = t.FocalColumns << 10;
+            t.WallRows = t.WallScale / 1024.0;
+            for (int i = 0; i < SineEntries; i++) t.Sine[i] = S32(d, 4 * i);
+            for (int i = 0; i < t.Tangent.Length; i++) t.Tangent[i] = S32(d, SineBytes + 4 * i);
+            for (int i = 0; i < AnglesColumns; i++) t.ColumnAngles[i] = S32(d, SineBytes + BlockBBytes + 4 * i);
+            t.MakeRows(EyeStanding);
+            return t;
+        }
+
+        /// <summary>The row tables for a party at height <paramref name="eye"/>; false when they are for it already, as in a game whose tables are fixed (S).</summary>
+        public bool SetEye(int eye)
+        {
+            if (Eye == 0 || eye == 0 || eye == Eye) return false;
+            MakeRows(eye);
+            return true;
+        }
+
+        /// <summary>
+        /// The row tables for an eye height. Each row's step across is 0x8000 over a distance to the horizon that shrinks
+        /// evenly from the window's edge to 4; the distance at the edge follows from the eye, 82 for each wall texture's
+        /// height. A row's start is 91 hundredths of its step.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x000488b0")]
+        void MakeRows(int eye)
+        {
+            Eye = eye;
+            int up = (eye * 82 + 0x60) / WallTextureRows, down = -(((eye - WallTextureRows) * 82 + 0x60) / WallTextureRows + 0x2C);
+            (CeilingDl, CeilingHm) = Rows(up + 0x2C, up + 0x28);
+            (FloorDl, FloorHm) = Rows(down + 0xAE, down + 0xAA);
+        }
+
+        static (short[] dl, short[] hm) Rows(int first, int span)
+        {
+            short[] dl = new short[PlaneRows], hm = new short[PlaneRows];
+            int n = first;
+            for (int i = 0; i < PlaneRows; i++)
+            {
+                int step = 0x400000 / n / 128;
+                dl[i] = (short)step;
+                hm[i] = (short)((step * 91 + 50) / 100);
+                n = (span * (PlaneRows - i - 1) + PlaneRows / 2) / PlaneRows + 4;
+            }
+            return (dl, hm);
         }
 
         // The pool size, then per tile 1..TileCount a u16 size and its bytes; of each only the rows-per-texel table is kept.

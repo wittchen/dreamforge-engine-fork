@@ -126,7 +126,7 @@ namespace DreamForge.World
             var palette = ScreenPalettes.Brightened(colors.Get(Mathf.Max(0, PaletteSet)), PaletteIntensity);
             if (changed || fullGrew)   // a film's new picture or palette alone redraws only the whole-screen layer
             {
-                viewShown = Layers.ShownViewPicture >= 0;
+                viewShown = Layers.ShownViewPicture != -1;
                 if (viewShown) FillView(palette);
                 else viewRaw = null;
                 message = Fill(message, Layers.Message, palette);

@@ -16,14 +16,18 @@ namespace DreamForge.World
         public const int White = -1;
         /// <summary>A key whose material writes depth but no colour: what lies behind it is hidden, the picture behind the level shows.</summary>
         public const int DepthOnly = -2;
+        /// <summary>As <see cref="DepthOnly"/>, but drawn before the walls, so that none drawn earlier shows through (M's wall type that ends the view).</summary>
+        public const int ViewEnd = -4;
 
         readonly ResFile res;
         readonly TextureLayout layout;
-        readonly Palette palette;
+        Palette palette;
+        byte[] colours;
         readonly Material baseMaterial;
         readonly Dictionary<int, Texture2D> textures = new Dictionary<int, Texture2D>();
         // by texture and wall shading (WallShading's answer, which follows the level: a level with the picture behind shades its walls)
         readonly Dictionary<(int Key, int Shading), Material> materials = new Dictionary<(int, int), Material>();
+        readonly Dictionary<(int Key, int Shading), Material> stills = new Dictionary<(int, int), Material>();
         readonly HashSet<int> stubs = new HashSet<int>();
         readonly bool spriteCanvas;
         readonly int spriteCanvasHeight;
@@ -63,9 +67,46 @@ namespace DreamForge.World
         /// </summary>
         public Func<int, int> WallShading { get; set; }
 
+        /// <summary>
+        /// Walls are shaded from their palette indices too, as decals and sprites are, so that other colours (<see cref="Recolour"/>)
+        /// cost one small texture and no wall is built again (P, whose colours change from cell to cell).
+        /// </summary>
+        public bool WallsByIndex { get; set; }
+
+        /// <summary>
+        /// Draws everything shaded from now on in <paramref name="newPalette"/> with the shade steps' <paramref name="newColours"/>
+        /// (Simulation.PaletteShade.Steps). Only with <see cref="WallsByIndex"/>; what a material draws as decoded is decoded again.
+        /// </summary>
+        public void Recolour(Palette newPalette, byte[] newColours)
+        {
+            bool other = newPalette != palette;
+            palette = newPalette;
+            colours = newColours;
+            if (paletteTexture != null)
+            {
+                paletteTexture.SetPixelData(DreamForge.Simulation.PaletteShade.Steps(palette, colours), 0);
+                paletteTexture.Apply(false, false);
+            }
+            if (!other) return;
+            foreach (int key in textures.Keys)
+            {
+                if (key < 0 || originals.ContainsKey(key)) continue;
+                if (plain.Contains(key)) DecodeAgain(key); else stale.Add(key);
+            }
+        }
+
+        void DecodeAgain(int key)
+        {
+            var fresh = Decode(key);
+            Graphics.CopyTexture(fresh, textures[key]);
+            UnityEngine.Object.Destroy(fresh);
+        }
+
         readonly Dictionary<int, Texture2DArray> shadeSteps = new Dictionary<int, Texture2DArray>();
         readonly Dictionary<int, Texture2D> indexTextures = new Dictionary<int, Texture2D>();
         Texture2D paletteTexture;
+        readonly HashSet<int> plain = new HashSet<int>();     // the keys a material draws as decoded, not from indices
+        readonly HashSet<int> stale = new HashSet<int>();     // the keys whose decoded texture is in an earlier palette; nothing draws them
 
         /// <summary>Entries loaded from the override folder so far.</summary>
         public System.Collections.Generic.HashSet<int> Overridden { get; } = new System.Collections.Generic.HashSet<int>();
@@ -109,9 +150,40 @@ namespace DreamForge.World
             int shading = key >= 0 && WallShading != null ? WallShading(key) : -1;
             if (materials.TryGetValue((key, shading), out var m)) return m;
             m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
-            if (key == DepthOnly) m.SetFloat("_ColorMask", 0f);
+            if (key == DepthOnly || key == ViewEnd) m.SetFloat("_ColorMask", 0f);
             Dress(m, key, shading);
             materials[(key, shading)] = m;
+            return m;
+        }
+
+        readonly Dictionary<int, Material> seeThrough = new Dictionary<int, Material>();
+
+        /// <summary>
+        /// The material of sprite <paramref name="key"/> drawn see-through, half of it and half of what is behind: the original
+        /// looks both colours up in a table of 256 by 256 (TABLES), which differs from that by two of 63 steps on average.
+        /// </summary>
+        [DreamForge.Core.NotOriginal(DreamForge.Core.NotOriginalKind.Placeholder, "half and half; the original takes the nearest colour of the palette from its mixing table")]
+        public Material SeeThrough(int key)
+        {
+            if (seeThrough.TryGetValue(key, out var m)) return m;
+            m = new Material(baseMaterial) { name = $"Level texture {key} (see-through)", hideFlags = HideFlags.DontSave };
+            Dress(m, key, WallShading != null ? WallShading(key) : -1);
+            m.SetFloat("_Cover", 0.5f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            return seeThrough[key] = m;
+        }
+
+        /// <summary>A material of its own for <paramref name="key"/> that always draws it, whatever <see cref="Show"/> shows on the level's faces of that key.</summary>
+        public Material Still(int key)
+        {
+            int shading = WallShading != null ? WallShading(key) : -1;
+            if (stills.TryGetValue((key, shading), out var m)) return m;
+            m = new Material(baseMaterial) { name = $"Level texture {key}", hideFlags = HideFlags.DontSave };
+            Dress(m, key, shading);
+            stills[(key, shading)] = m;
             return m;
         }
 
@@ -122,8 +194,9 @@ namespace DreamForge.World
             m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
             if (shading >= 0 && key != LevelTextures.Placeholder && !originals.ContainsKey(key) && res != null && palette != null)
             {
-                if (shading >= DreamForge.Simulation.WallShade.ByRow)
+                if (shading >= DreamForge.Simulation.WallShade.ByRow || WallsByIndex)
                 {
+                    m.SetFloat("_ShadeIndexed", 1f);
                     m.SetTexture("_IndexTex", IndexTexture(key));
                     m.SetTexture("_PaletteTex", PaletteTexture());
                 }
@@ -138,11 +211,15 @@ namespace DreamForge.World
                     if (shape != null) m.SetVector("_SpriteColumns", new Vector4(shape.CanvasWidth >> 1, shape.FirstColumn, shape.Width, 0));
                 }
             }
-            else m.DisableKeyword("_WALLSHADE_ON");
+            else
+            {
+                m.DisableKeyword("_WALLSHADE_ON");
+                if (key >= 0 && plain.Add(key) && stale.Remove(key)) DecodeAgain(key);
+            }
             bool masked = IsMasked(key);
             if (masked) m.EnableKeyword("_ALPHATEST_ON"); else m.DisableKeyword("_ALPHATEST_ON");
             m.SetFloat("_AlphaClip", masked ? 1f : 0f);
-            m.renderQueue = masked ? (int)UnityEngine.Rendering.RenderQueue.AlphaTest : baseMaterial.renderQueue;
+            m.renderQueue = masked ? (int)UnityEngine.Rendering.RenderQueue.AlphaTest : baseMaterial.renderQueue - (key == ViewEnd ? 1 : 0);
         }
 
         /// <summary>
@@ -279,22 +356,16 @@ namespace DreamForge.World
             return o;
         }
 
-        /// <summary>The palette as a 256 x 1 texture for the shader (sRGB, as the textures are).</summary>
+        /// <summary>The palette's colours at every shade step, a row each, for the shader (sRGB, as the textures are).</summary>
         Texture2D PaletteTexture()
         {
             if (paletteTexture != null) return paletteTexture;
-            var rgba = new byte[Palette.Colours * 4];
-            for (int k = 0; k < Palette.Colours; k++)
-            {
-                Buffer.BlockCopy(palette.Rgb, k * 3, rgba, k * 4, 3);
-                rgba[k * 4 + 3] = 255;
-            }
-            paletteTexture = new Texture2D(Palette.Colours, 1, TextureFormat.RGBA32, mipChain: false, linear: false)
+            paletteTexture = new Texture2D(Palette.Colours, DreamForge.Simulation.WallShade.MostSteps + 1, TextureFormat.RGBA32, mipChain: false, linear: false)
             {
                 name = "Level palette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
-            paletteTexture.SetPixelData(rgba, 0);
-            paletteTexture.Apply(false, makeNoLongerReadable: true);
+            paletteTexture.SetPixelData(DreamForge.Simulation.PaletteShade.Steps(palette, colours), 0);
+            paletteTexture.Apply(false, makeNoLongerReadable: false);
             return paletteTexture;
         }
 
@@ -435,8 +506,14 @@ namespace DreamForge.World
             foreach (var t in textures.Values) UnityEngine.Object.Destroy(t);
             foreach (var t in originals.Values) UnityEngine.Object.Destroy(t);
             materials.Clear();
+            foreach (var m in stills.Values) UnityEngine.Object.Destroy(m);
+            stills.Clear();
+            foreach (var m in seeThrough.Values) UnityEngine.Object.Destroy(m);
+            seeThrough.Clear();
             textures.Clear();
             originals.Clear();
+            plain.Clear();
+            stale.Clear();
         }
     }
 }

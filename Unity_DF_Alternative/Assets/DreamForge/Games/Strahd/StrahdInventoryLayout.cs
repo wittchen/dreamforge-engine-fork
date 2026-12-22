@@ -57,7 +57,7 @@ namespace DreamForge.Games
             MirrorRight = 0x50, OffHandRight = 0x4f,
 
             // inventory_draw_open_container, inventory_open_container_anim, inventory_panel_click
-            LidEntry = 0x14, LidRow = 0xc4, BoxEntry = 9, BoxRow = 0xce,
+            LidEntry = 0x14, LidStep = 2, LidRow = 0xc4, BoxEntry = 9, BoxStep = 1, BoxRow = 0xce,
             WindowSlotRow = 0xdb, WindowSlotRowStep = 0x22, WindowSlotColStep = 0x12, WindowRows = 100,
             WindowBox = new InventoryBox(0xdb, 0x11f, 5, 0x4d),
 
@@ -75,7 +75,7 @@ namespace DreamForge.Games
             OverlayEntry = 0x25, OverlayRow = 0x73, OverlayRows = 0x11d,
             LineRow = 0x88, LineStep = 0x12, LineIconCol = 7, LineTextRow = 4, LineTextCol = 0x10, LinesShown = 14,
             LineIconEntry = 0x4d, EffectFrame = 2, AilmentFrame = 0x1c,
-            EffectNames = 0x24c, EffectBits = 26, AilmentNames = 0x28d, AilmentFirstBit = 0x100, AilmentCount = 5,
+            EffectNames = 0x24c, EffectBits = 26, AilmentNames = 0x28d, AilmentBits = new[] { 0x100, 0x200, 0x400, 0x800, 0x1000 },
             MaxString = 0x266, CurrentString = 0x267, BandNames = 0x268, MaxRow = 0x88, CurrentRow = 0x96, LoadValueCol = 0x45,
             BandRow = 0xa4, BandCol = 6, BandSpan = 0x3c,
 

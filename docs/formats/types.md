@@ -50,10 +50,13 @@ Wall set *s* is the block of entries from table entry *s* up to, but not includi
 | 0x18 | 0x16 | `u16` | collision radius, as a fraction of a cell |
 | 0x1A | 0x18 | `u8` | views |
 | 0x1B | 0x19 | `u8` | walk frames (S: idle frames) |
-| 0x1E, 0x1F | 0x1E, 0x1F | `u8` ×2 | damage dice and sides *(likely)* |
+| 0x1D | – | `u8` | attacks: 1 or 2 |
+| 0x1E | – | 9 bytes | first attack, see below; the second follows at 0x27 |
+| – | 0x1E, 0x1F | `u8` ×2 | damage dice and sides |
 | 0x30 | 0x1D | `u8` | hit dice |
 | 0x31 | 0x21 | `s8` | armour class |
 | 0x32 | 0x22 | `u8` | THAC0 |
+| 0x33 | – | `u8` | ticks between two steps |
 | 0x34 | 0x23 | `u32` | experience value |
 | 0x40 | 0x31 | `u32` | resistances (half damage); S: one word for resistances and immunities |
 | 0x44 | – | `u32` | immunities |
@@ -62,6 +65,8 @@ Wall set *s* is the block of entries from table entry *s* up to, but not includi
 | – | 0x25 | `s16` | wait: world steps between two animation or action steps |
 | – | 0x27 | `u16` | added to the shade index when drawn (only type 3 has one) |
 | – | 0x29 | `u8[8]` | idle frame sequence, when flag bit 27 is set |
+
+M's attacks, read from the program (22 December 2026; `MenzoData.NpcTypes`, `FigureCombat`). An attack is 9 bytes: dice count, sides and the sum added (`u8` ×3), flags (`u16`), pictures (`u8`), half the reach in 1/65,536ths of a cell (`u16`), the picture it strikes in (`u8`). Flags: 0x01 turns to stone, 0x02 paralyses, 0x04 lightning and 0x08 a ball of fire from afar, 0x20 poisons, 0x40 corrodes armour. Every attack in the data has 3 pictures, a reach of one cell and strikes in picture 1. The experience at 0x34 counts three times. The bits of the resistances and immunities are S's; the byte at 0x41 also holds the kinds of missiles that do not hurt the type. The words at 0x4C and 0x4D that make a type drain, poison or bring disease by itself are 0 throughout.
 
 S, from revenloft-re (`include/records.h`, `src/game/monster/monster.c`), checked against the data:
 
@@ -106,6 +111,15 @@ The inventory icon is a `RES1` entry, a 16 × 32 picture *(likely)*. 13 of 14 it
 - **Weight (+0x30) is in half-pounds** *(observed)*. The original's message bar shows half the value: long sword 8 "WEIGHT:4", mace 20 "10", cloak 2 "1", mage scroll 1 "0.5".
 
 ### Equipping (M)
+
+**Read from the program (22 December 2026).** `ItemRules`, `HandRules` and `PartyInventory` follow these rules with the numbers in `MenzoItems`; where the observations and guesses further down differ, this list holds.
+- **Weapons by class.** Fighters and paladins, also as one of several classes: everything. A ranger alone: everything, but the lists of a mage or thief class beside it still hold. A cleric without a second class: no weapon of kind 10 and none of the items 0x19, 0x1C, 0x1D, 0x30. Mages and thieves have a list each; a mage/thief may use both, and a thief who is also a cleric is free of the thieves' list.
+- **Rear rank.** On a level without a sky, while someone stands in front: only two-handed items, throwing weapons, and the items 0x19 and 0x7D.
+- **Two weapons.** A two-handed item locks the other hand. Without a fighter, paladin, ranger or thief class the heavier hand is locked; with one, two daggers are always free, and otherwise grip and weight decide.
+- **Armour.** A pure mage wears none. A thief, also as one of several classes, wears only 0xBC, 0xBE, 0xC8, 0xE0, 0x1D2, 0x1D4 and 0x1DE. A centaur wears only 0xDE, a kenku only 0xE0, which nobody else wears; others may wear 0xDE. Neither of the two wears a cloak, and a kenku neither helm nor quiver.
+- **Slot 19** takes exactly 6, 0x19B–0x1A3 and 0x202–0x20A.
+- **Load.** Five limits per strength (rows for 18/01 up to 18/00 between 18 and 19); the weight carried counts the contents of containers. A centaur counts half. The load changes the armour class (+1 and +3 in the two highest steps), the hit roll and the display; it slows nobody down.
+- **Items that switch on** (0x5E, 0x60 and 0x62 among them) become the next number while they burn and last eight half hours.
 
 **How the original was observed:** in DOSBox, the quick-start save, by moving items with the mouse on the character screen and reading the screen. The party is an elf fighter/mage and a human cleric. Nothing was decompiled.
 
@@ -167,17 +181,17 @@ An item lying on the floor is drawn with shape *item base* + *shape base* (view 
 | Views (`u8`) | +4 | +4 |
 | Frames (`u8`, 0 = static) | +5 | +5 |
 | Stacking height (`u8`) | +7 | – |
-| Height offset (`s16`) | +8 *(likely)* | – |
-| Block half side (`u16`, 1/65,536 cell; ≤ 1 blocks nothing) | – | +2 |
-| Light (`u8`) | – | +6 |
+| Height offset (`s16`; M: 0xBF hangs from the ceiling) | +8 | – |
+| Block half side (`u16`, 1/65,536 cell; ≤ 1 blocks nothing) | +2 | +2 |
+| Light (`u8`) | +6 | +6 |
 
 In S the sprite bases are INIT entries 3–5 (`u16` at 0x06, 0x08, 0x0A; see "Shape numbers"), and INIT has no tile start or wall-set table: the levels carry their textures in their headers. Entry 6 is the missiles' sprite base; entry 8 (`u16` at 0x10, 49 in S) the distance from the FM song groups in `RES5` to their MT-32 and General MIDI versions, which music devices 3 and 4 add (`alt_music_offset`, revenloft-re `src/res/gamedata.c`; see [sound.md](sound.md)); entries 9, 10, 11 and 12 the first sounds of the screens, the figures, the world and combat (`WorldRules`, read into `GameState`). For conversations, entry 13 is the first of the scripts' sounds, 15 the conversation screen's first picture in `RES9`, 16 the first speech and 17 the first script behind the pictures (see [scripts.md](scripts.md)); the sounds and voices of entries 13 and 16 play since the sound stage (roadmap item 45).
 
-## Sky sets (in `INIT`, S)
+## Sky sets (in `INIT`, S and M)
 
-After the object types come the missile types (`u16` count, 7-byte records laid out as the object types': shape base +0, block radius +2, views +4, frames +5, light +6; 12 types from byte 0x4F1, read as `GameInit.MissileTypes`) and then the sky sets (revenloft-re `src/res/gamedata.c` `res_load_sky_sets`): a `u16` set count, then per set a `u16` tile base (the `RES8` entry of its first cloud tile), a `u16` object count and that many 8-byte objects: `s16` picture, compass angle (the game's degrees), width in pixels and screen row of its top. A picture from 8 on counts from the tile base; 0–7 are the night pictures. The list is ended by picture 0; object 0 is the sun or moon, which the hour moves. A level's sky byte (header 0x290) picks its set. The engine reads them with `GameInit.SkySets` (`GameInitLayout.HasSkySets`) and draws them with `Simulation.ViewSky` ([sintab.md](sintab.md#sky)).
+After the object types come the missile types (`u16` count, 7-byte records laid out as the object types': shape base +0, block radius +2, views +4, frames +5, light +6; 12 types from byte 0x4F1, read as `GameInit.MissileTypes`) and then the sky sets (revenloft-re `src/res/gamedata.c` `res_load_sky_sets`): a `u16` set count, then per set a `u16` tile base (the `RES8` entry of its first cloud tile), a `u16` object count and that many 8-byte objects: `s16` picture, compass angle (the game's degrees), width in pixels and screen row of its top. A picture from 8 on counts from the tile base; 0–7 are the night pictures. The list is ended by picture 0; object 0 is the sun or moon, which the hour moves. A level's sky byte (header 0x290) picks its set. The engine reads them with `GameInit.SkySets` (`GameInitLayout.HasSkySets`) and draws them with `Simulation.ViewSky` ([sintab.md](sintab.md#sky)). In M one byte per level follows, for levels 0 to 54: the set its play screen's pictures come from (`GameInit.LevelPictureSets`; [images.md](images.md)).
 
-S has two sets, tile bases 8 and 45, with 37 and 26 objects before the closing picture 0 (the sun first); levels 22 and 11 draw them. In `RES8` a cloud tile is 8 × 128 pixels (seven variants, then seven darker ones at +8 and +16), the sun 32 × 41, the night pictures 48 × 67, the mountains up to 128 wide.
+S has two sets, tile bases 8 and 45, with 37 and 26 objects before the closing picture 0 (the sun first); levels 22 and 11 draw them. In `RES8` a cloud tile is 8 × 128 pixels (seven variants, then seven darker ones at +8 and +16), the sun 32 × 41, the night pictures 48 × 67, the mountains up to 128 wide. M has one row of seven cloud tiles for every light level, and there the tile base counts for every object but the first: the sun is `RES8` entry 8 itself, the mountains and clouds count from the base whatever their number (its program 0x47754; `ViewLayout.OneRowOfSkyTiles`).
 
 ### Drawing sprites in S
 

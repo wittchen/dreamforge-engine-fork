@@ -26,6 +26,33 @@ Each chunk draws over the previous frame. The frame buffer holds **four planes o
 - **WDLT prefixes:** a value of 0xC000 or more skips `0x10000 − value` lines. From 0x8000 to 0xBFFF, its low byte is the last byte of the line.
 - TSW1 and DSW1 chunks can end with an unused control word.
 
+The engine reads the format frame by frame (`Formats/DfaFile.cs`). A film holds pictures and colours only: *Menzoberranzan* names music, sounds, voices and captions by film and picture in its program, *Stone Prophet* in the `.ACT` beside the film.
+
+### *Menzoberranzan*'s films
+
+Read from the game's own program (`CODE.2`, December 2026) and played by `MenzoFilms`. The program names 21 films by number, each with a rate of its own; the rate in the file's header does not count. Six of the names have no file: 2, 12 and 20 are scenes in the view, nothing starts 7, 15 and 19. The files lie in the game's folder `CINE`.
+
+| Number | File | Pictures | Rate (a second) | Music (group/song) | What starts it |
+|---|---|---|---|---|---|
+| 0, 1, 16, 17 | `LOGOS`, `OPEN-A`, `OPEN-B`, `OPEN-C` | 300, 413, 129, 316 | 10, then 6 | 51/0, 35/0, 35/1, 35/2 | the intro, before the title |
+| 3 | `CINEM3` | 362 | 6 | 43/0 | the scroll 0x108 read on level 0x23 with one cell in sight |
+| 4 | `CINEM4` | 161 | 6 | 38/0 | a trigger on level 0x21 |
+| 5 | `CINEM5` | 307 | 6 | 42/0 | a trigger on level 0x0b, with three of item 0x0f and item 0x0a |
+| 6 | `CINEM6` (320 × 200, each row twice) | 318 | 9 | 41/0 | touching fixture 0xd3 |
+| 8 | `CINEM8` | 324 | 6 | 36/0 | the world map's eighth place, with item 0x13e |
+| 9, 13 | `CINEM9`, `CINEM13` | 353, 348 | 6 | 39/0 | a trigger on level 0x2b, by the quest flags 0x42 and 0x43 |
+| 10 | `CINEM10` | 114 | 6 | 44/0 | a trigger on level 0x32 |
+| 11, 18 | `END-A`, `END-B` | 237, 325 | 6 | 37/1, from picture 0xc6 of the second 37/0 | the end of the game |
+| 14 | `DEATH` | 65 | 6 | 47/1 | the defeat |
+
+- **Time:** picture *n* shows when *n* times its film's milliseconds (1000 ÷ rate, whole) are over since the first; a late picture is not left out and does not push the rest. The game's clock runs on during a film, but stands for one that an item in the hand starts.
+- **With each picture:** first the music, the sounds and the voice that belong to its number, then a look at the keys, then the picture. Esc ends the film; nothing else does. The last picture gives way at once.
+- **Captions** show only for a voice that is not heard (the effects are off): centred on the picture from row 0x140, 540 ticks long or until the next.
+- **Colours:** the original sets new colours as soon as it reads them, while the picture before still stands; here they come with their picture (DF-E320).
+- **Scenes without a file** (2, 12, 13 and from 20 on, `MenzoScenes`) play in the view: pictures of `RES9` over it, the party led a few steps, figures and doors moved. The trigger operation 11 starts 12, 13, 26 and 29 to 33, an item 2; conversations start 20 to 25.
+- **After a film** the music of before comes back (not after 4, 5, 6, 8, 10 and 11), then its effect on the game (`MenzoStory`).
+- **The credits** (`MenzoCredits`) belong to the title's menu, not to the ending: 94 strings over the title's picture, two rows a tick, until a key or a click.
+
 ## `.ANM` (*Strahd's Possession*)
 
 `u16 frames`, `u16 ticks per frame`. Per frame: `u16` number of commands, each `u16 type`, `u32 size`, data. All words are little-endian. No magic, no version. The engine reads it frame by frame (`Formats/AnmFile.cs`); a command of more than 0x1F400 bytes (320 × 400, the original's buffer), a command whose data end before what it draws or says, or a file that ends inside a frame is a format error.

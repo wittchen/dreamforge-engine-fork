@@ -3,7 +3,7 @@
 // many u16 words (revenloft-re src/res/gamefile.c res_script_load). The words are opcodes followed by their operands
 // (include/story.h OP_*); this reader knows the opcodes 0 to 41, their operand counts and their jump targets, so a
 // script can be walked instruction by instruction without running it. That is the first of the three opcode sets of
-// docs/formats/scripts.md; the others give some opcodes other operands and will need their own table.
+// docs/formats/scripts.md; ScriptForm names what the second one has otherwise. The third will need its own.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +11,19 @@ using DreamForge.Core;
 
 namespace DreamForge.Formats
 {
+    /// <summary>What a game's scripts have otherwise than the set <see cref="DialogueScript"/> describes, which the defaults give.</summary>
+    public sealed class ScriptForm
+    {
+        public static readonly ScriptForm Default = new ScriptForm();
+
+        /// <summary>
+        /// The answers choose by condition: ops 19 and 26 carry the target, the answer's number and up to
+        /// <see cref="DialogueScript.MaxPairs"/> (condition, text) pairs up to that of condition 0x21; op 2 is a voice and one
+        /// text. Ops 0, 1 and 4 are gone, 42 to 44 are there.
+        /// </summary>
+        public bool AnswersByCondition;
+    }
+
     public static class DialogueScript
     {
         // The opcodes (include/story.h).
@@ -21,12 +34,16 @@ namespace DreamForge.Formats
                          AddAnswerFirst = 26, End = 27, PlaySound = 28, PlayMusic = 29, SetLocal = 30, ClearLocal = 31,
                          ToggleLocal = 32, IfLocal = 33, IfNotLocal = 34, DrawPictureRandom = 35, PlayCine = 36,
                          DrawPictureMirror = 37, DrawPictureStrips = 38, SetVoiceBase = 39, RemoveItem = 40, DropItem = 41;
+        // Those of the second set (menzo-code2 0x00029b18): a remark once per flag, a line of anyone's, the mark of a sub-script.
+        public const int Remark = 42, SayAs = 43, MarkCall = 44;
         /// <summary>The highest opcode this reader knows.</summary>
         public const int LastOpcode = 41;
         /// <summary>The condition that ends op 2's condition list; its pair holds the default text.</summary>
         public const int ConditionEnd = 0x21;
         /// <summary>A jump target or timer script meaning none.</summary>
         public const int NoTarget = 0xffff;
+        /// <summary>The (condition, text) pairs an answer or a remark of the second set has at most.</summary>
+        public const int MaxPairs = 4;
         /// <summary>The script buffer's size in words (g_dialogue_script, 4096 bytes).</summary>
         public const int MaxWords = 2048;
 
@@ -47,12 +64,24 @@ namespace DreamForge.Formats
         /// The words of the instruction at <paramref name="pc"/>, its opcode included: ops 0 and 1 a count and as many words,
         /// op 2 a voice and (condition, text) pairs up to the pair of condition 0x21; 3, 4, 8, 9, 13, 19, 26, 33 and 34 two
         /// operands; 15, 16, 37 and 38 three; 35 four; 7, 14, 17, 21 and 27 none; every other known opcode one. -1 for an
-        /// unknown opcode or an instruction that runs past the script.
+        /// unknown opcode or an instruction that runs past the script. What <paramref name="form"/> has otherwise:
+        /// <see cref="ScriptForm"/>.
         /// </summary>
-        public static int Length(ushort[] s, int pc)
+        [PortedFrom("menzo-code2", "0x00029b18, 0x00029610, 0x00029534")]
+        public static int Length(ushort[] s, int pc, ScriptForm form = null)
         {
             if (pc < 0 || pc >= s.Length) return -1;
             int op = s[pc], n;
+            if (form != null && form.AnswersByCondition)
+                switch (op)
+                {
+                    case SetAnswerTexts: case SetAnswerTargets: case SetAnswerText: return -1;
+                    case SayLine: return pc + 3 <= s.Length ? 3 : -1;
+                    case AddAnswer: case AddAnswerFirst: return WithPairs(s, pc, 3);
+                    case Remark: return WithPairs(s, pc, 2);
+                    case SayAs: return pc + 4 <= s.Length ? 4 : -1;
+                    case MarkCall: return 1;
+                }
             switch (op)
             {
                 case SetAnswerTexts:
@@ -91,13 +120,29 @@ namespace DreamForge.Formats
             return pc + n <= s.Length ? n : -1;
         }
 
+        // An instruction of <paramref name="n"/> words and the pairs behind them.
+        static int WithPairs(ushort[] s, int pc, int n)
+        {
+            for (int k = 0; k < MaxPairs; k++, n += 2)
+            {
+                if (pc + n + 1 >= s.Length) return -1;
+                if (s[pc + n] == ConditionEnd) return n + 2;
+            }
+            return n;
+        }
+
         /// <summary>
         /// The script positions the instruction at <paramref name="pc"/> may continue at besides the next instruction: the
         /// answer targets of ops 1 and 3, the targets of ops 8, 9, 13, 33, 34, 19 and 26, the timer script of op 15 and the
         /// targets of ops 18 and 24; <see cref="NoTarget"/> is left out.
         /// </summary>
-        public static IEnumerable<int> Targets(ushort[] s, int pc)
+        public static IEnumerable<int> Targets(ushort[] s, int pc, ScriptForm form = null)
         {
+            if (form != null && form.AnswersByCondition && (s[pc] == AddAnswer || s[pc] == AddAnswerFirst))
+            {
+                yield return s[pc + 1];
+                yield break;
+            }
             switch (s[pc])
             {
                 case SetAnswerTargets:
@@ -119,12 +164,12 @@ namespace DreamForge.Formats
         /// The start of every instruction from word 0 to the end, walked one instruction after another; throws when an
         /// opcode is unknown or an instruction runs past the end.
         /// </summary>
-        public static List<int> Instructions(ushort[] s)
+        public static List<int> Instructions(ushort[] s, ScriptForm form = null)
         {
             var starts = new List<int>();
             for (int pc = 0; pc < s.Length;)
             {
-                int n = Length(s, pc);
+                int n = Length(s, pc, form);
                 if (n < 0) throw new InvalidDataException($"word {pc}: opcode {s[pc]} unknown or its operands run past the end");
                 starts.Add(pc);
                 pc += n;

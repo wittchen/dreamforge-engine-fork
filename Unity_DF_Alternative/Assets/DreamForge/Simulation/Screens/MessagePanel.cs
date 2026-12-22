@@ -25,9 +25,10 @@ namespace DreamForge.Simulation
             var art = g.Art;
             bool onPage = !g.Screen.FullOpen;
             var canvas = onPage ? g.Screen.OpenPage() : g.Screen.Full;
-            StoneFrame.Draw(canvas, art, g.Random, Row, Col, Rows, Cols);
-            var font = art?.Font(Font);
-            if (font != null) TextWrap.Draw(canvas, font, false, TextRow, TextCol, LineStep, TextWidth, text);
+            var l = g.SaveScreen?.Panel ?? MessagePanelLayout.Default;
+            l.Frame(canvas, art, g.Random, l.Row, Col, Rows, Cols);
+            var font = art?.Font(l.Font);
+            if (font != null) TextWrap.Draw(canvas, font, false, l.TextRow, TextCol, LineStep, TextWidth, text);
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);

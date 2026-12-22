@@ -49,7 +49,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The projection of the view tables for a world whose cells are <paramref name="cellSize"/> wide and whose walls
-        /// are <paramref name="wallHeight"/> high. A wall at depth D cells covers WallScale / 512 / D rows, and a point
+        /// are <paramref name="wallHeight"/> high. A wall texture at depth D cells covers WallRows / D rows, and a point
         /// across at L cells sits FocalColumns * L / D columns from the middle (revenloft-re src/engine/view/vmath.c
         /// view_hit_column_height, view_project_point). The eye stands at 5/8 of the wall: a wall of s rows runs from
         /// 3/8 s above the horizon to 5/8 s below (src/engine/view/raycast.c scale_direct). It sits EyeBehind / 65536
@@ -62,13 +62,20 @@ namespace DreamForge.Simulation
             if (t == null) throw new ArgumentNullException(nameof(t));
             if (cellSize <= 0 || wallHeight <= 0) throw new ArgumentOutOfRangeException(nameof(cellSize), "cell and wall must be larger than 0");
             double half = t.Columns / 2.0;
-            double rowsPerWallTimesDepth = t.WallScale / 512.0;
             return new ViewProjection(
                 focalX: t.FocalColumns / half,
-                focalY: rowsPerWallTimesDepth * (cellSize / wallHeight) / half,
-                eyeHeight: EyeFraction,
+                focalY: t.WallRows * (cellSize / wallHeight) / half,
+                eyeHeight: EyeHeightOf(t),
                 eyeBehind: eye == EyePlacement.InParty ? 0 : t.EyeBehind / (double)ViewTables.OneCell);
         }
+
+        /// <summary>
+        /// The eye's height as a fraction of one wall texture above the floor: 5/8 in S; in M from the eye the tables are
+        /// for, whose zero lies half a wall texture below the floor (116/192 standing, 1 1/2 at the highest).
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0005172c")]
+        public static double EyeHeightOf(ViewTables t) =>
+            t.Eye == 0 ? EyeFraction : (t.Eye - ViewTables.WallTextureRows / 2) / (double)ViewTables.WallTextureRows;
 
         /// <summary>The eye's height as a fraction of one wall: 5/8 (revenloft-re src/engine/view/raycast.c scale_direct).</summary>
         public const double EyeFraction = 5.0 / 8.0;

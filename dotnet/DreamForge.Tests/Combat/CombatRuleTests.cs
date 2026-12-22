@@ -306,6 +306,33 @@ namespace DreamForge.Tests.Combat
             Assert.That(g.Party.Select(c => c.Effects), Has.All.EqualTo(CombatRules.EffectInvisibleToUndead));
         }
 
+        [Test]
+        public void WithTheFrontRowDeadTheRearRowStrikesBareHandedWithoutSky()
+        {
+            var g = World(true);
+            g.Here.Monsters.Clear();
+            Figure(g, 4).Flags = PlacedObject.GlowBit;
+            g.Party[0].Status |= CombatRules.StatusDead;
+            var blow = new MemberBlow();
+            CombatRules.AttackResolve(g, 2, -1, 0, blow);
+            Assert.That(blow.Monster, Is.EqualTo(-1), "one of the front row lives");
+            g.Party[1].Status |= CombatRules.StatusDead;
+            CombatRules.AttackResolve(g, 2, -1, 0, blow);
+            Assert.That((blow.Monster, blow.Hit), Is.EqualTo((0, true)), "DF-E373");
+        }
+
+        [Test]
+        public void AWardsBonusMakesTheSavingThrowEasier()
+        {
+            var g = World(false);
+            int Saved(int bonus)
+            {
+                g.Random.Seed(7);
+                return Enumerable.Range(0, 2000).Count(_ => CombatRules.SavingThrowSpell(g, 0, bonus));
+            }
+            Assert.That(Saved(2) - Saved(0), Is.InRange(100, 300), "DF-E371: two of twenty faces more");
+        }
+
         [TestCase(false, 2, 0, Description = "with sky the rear row reaches")]
         [TestCase(true, 2, -1, Description = "without sky the rear row needs a two-handed weapon")]
         [TestCase(true, 0, 0, Description = "without sky the front row reaches")]

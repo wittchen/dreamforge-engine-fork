@@ -373,64 +373,11 @@ namespace DreamForge.Tests.World
         }
 
         /// <summary>The game's wall rule as a fixed answer (the mirrors themselves are the story's).</summary>
-        sealed class WallRule : IStoryHooks
+        sealed class WallRule : PlainStoryHooks
         {
             readonly int answer;
             public WallRule(int answer) { this.answer = answer; }
-            public IEnumerable<Request> TouchWall(int slot, Out<int> result) { result.Value = answer; yield break; }
-            public IEnumerable<Request> FixtureTouched(int fixture, Out<int> result) { yield break; }
-            public void LevelEntryFlags(int level) { }
-            public IEnumerable<Request> SetPresence() { yield break; }
-            public IEnumerable<Request> Arrive(int level, int oldLevel) { yield break; }
-            public IEnumerable<Request> Teleported(int oldLevel) { yield break; }
-            public bool StoryState(int argument, out bool closeObject) { closeObject = false; return false; }
-            public IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript) { yield break; }
-            public IEnumerable<Request> DispatchEvent() { yield break; }
-            public int PointerTarget(int kind, int index) => 0;
-            public IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled) { yield break; }
-            public IEnumerable<Request> ItemPickedUp(int type) { yield break; }
-            public void ItemTaken(int type) { }
-            public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) { yield break; }
-            public IEnumerable<Request> ItemDropped(int type) { yield break; }
-            public bool SpecialStrike(PlacedObject monster, out MonsterStrike strike, out int angle) { strike = MonsterStrike.None; angle = 0; return false; }
-            public bool SparedSpecialAttacks(int member) => false;
-            public bool DrainsStrengthNow(PlacedObject monster) => true;
-            public bool ResistsParalysis(PlacedObject monster, int member) => false;
-            public int HitPointsAfter(PlacedObject monster, int damage) => monster.Hp - damage;
-            public MonsterDamage MonsterDied(PlacedObject monster) => MonsterDamage.Dead;
-            public int SpellItemDamage(int member, int item, PlacedObject monster, out int sound) { sound = -1; return 0; }
-            public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => false;
-            public void MemberDied(int member) { }
-            public IEnumerable<Request> WorldStepAndRender() { yield break; }
-            public void UpdateAmbient() { }
-
-            // (combat sequences' members)
-            public IEnumerable<Request> Revived(PlacedObject monster) { yield break; }
-            public IEnumerable<Request> DeathScripts(PlacedObject monster) { yield break; }
-
-            // (end of the combat sequences' members)
-
-            // (figures' and missiles' members)
-            public FigureRole FigureRole(int type) => DreamForge.Simulation.FigureRole.Plain;
-            public int FigureWakeSound(int type) => -1;
-            public bool MissileSpares(int member) => false;
-            public bool MissileWarded(int member, int missileType) => false;
-            // (end of the figures' and missiles' members)
-
-            // (conversations' members)
-            public bool HasAllItemPieces() => false;
-            public void HideFigures(int word) { }
-            public void GiveItem(int type) { }
-            public bool ScriptSoundPlays(int sound) => true;
-            public int ReplyVoice(int conversation, int voice) => DialogueState.VoiceNone;
-            public IEnumerable<Request> CompanionFarewell(int slot) { yield break; }
-            public bool ConversationKeepsMusic(int conversation) => false;
-            public bool ConversationSkipsMusic(int conversation) => false;
-            public bool StaysInConversation(int conversation, int member) => false;
-            public IEnumerable<Request> ConversationPlayed(int conversation) { yield break; }
-            public IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack) { musicBack.Value = 1; yield break; }
-            public IEnumerable<Request> PlayScene(int scene, Out<FilmResult> result = null) { yield break; }
-            // (end of the conversations' members)
+            public override IEnumerable<Request> TouchWall(int slot, Out<int> result) { result.Value = answer; yield break; }
         }
 
         [TestCase(0, 0, Description = "a wall the game does nothing with blocks")]

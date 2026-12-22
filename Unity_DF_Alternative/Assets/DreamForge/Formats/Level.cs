@@ -26,15 +26,61 @@ namespace DreamForge.Formats
         /// <summary>What stands where a wall face draws nothing (S: texture number 0x93). Default: the face is left out (M, P).</summary>
         public EmptyFaceFill EmptyFaces;
 
+        /// <summary>The wall set whose doors stand still and change their picture as they open (M: 6); -1 none.</summary>
+        public int PictureDoorsWallSet = -1;
+        /// <summary>The textures of the two halves of such a door when closed (the viewer's left and right), counted from the wall set's first; each one's next four are the opening ones.</summary>
+        public int PictureDoorLow, PictureDoorHigh;
+        /// <summary>The wall type whose faces show nothing and end the view all the same (M: 0x3F); -1 none.</summary>
+        public int NothingWallType = -1;
+        /// <summary>By wall set the picture over the wall faces next to a door (map bit 0x100), 0 none; null: the game has none.</summary>
+        public int[] DoorFrameOverlay;
+        /// <summary>Every exit record is enabled (flag 4) when the level is read from LEVELS.DAT, whatever the file says (M, whose file leaves it off).</summary>
+        public bool ExitsStartEnabled;
+        /// <summary>The kinds of the cell records whose number differs between the games: exits (S, M: 8; P: 9) and pictures on a wall (M: 10; P: 11).</summary>
+        public int ExitKind = 8, PictureKind = 10;
+        /// <summary>The kinds of the cell records only P has: a pit in the floor (8) and a field that pushes the party on (7); -1 none.</summary>
+        public int PitKind = -1, PushKind = -1;
+        /// <summary>A door that only opens (mode 2) and is open already stays as it is (M).</summary>
+        public bool OpenDoorsStay;
+        /// <summary>A life record's bytes in a work file (<see cref="LevelWork"/>): a figure's, a fixture's and a floor item's; S's three are one struct.</summary>
+        public int WorkFigureSize = LevelWork.LifeRecordSize, WorkFixtureSize = LevelWork.LifeRecordSize, WorkItemSize = LevelWork.LifeRecordSize;
+        /// <summary>A work file holds first this many bytes of every record of a kind (the places), then the rest of every record (M: 0x10); 0: the records whole, one after the other (S).</summary>
+        public int WorkPlaceSize;
+        /// <summary>The level that is made of regions with walls of their own (P: the desert); null none.</summary>
+        public RegionRule Regions;
+        /// <summary>The walls that have a third row above the two (P); null none.</summary>
+        public ThirdRowRule ThirdRow;
         /// <summary>16-byte records carry a wall face (and overlay, clickable area, row); 10-byte records don't.</summary>
         public bool RecordsHaveFace => RecordSize >= 16;
+    }
+
+    /// <summary>
+    /// A level whose walls are described by region: square blocks of cells, numbered column by column. A file has a record
+    /// of 0x801 bytes for each, the two-rows flag and the 64 wall types as the level header has them; the wall sets are the program's.
+    /// </summary>
+    public sealed class RegionRule
+    {
+        public const int RecordSize = 0x801;
+        public int Level, CellsAcross, RegionsAcross;
+        public string File;
+        /// <summary>By region its wall set and its record in the file.</summary>
+        public int[] WallSets, Records;
+    }
+
+    /// <summary>The wall set whose walls stand three rows high in some levels: which wall types do not, by level, and the textures the third row picks from.</summary>
+    public sealed class ThirdRowRule
+    {
+        public int WallSet, FirstTexture, Textures;
+        /// <summary>By level the wall types that keep two rows.</summary>
+        public Dictionary<int, int[]> TwoRowTypes;
     }
 
     /// <summary>How a game's doors look and move.</summary>
     public enum DoorStyle
     {
         /// <summary>
-        /// The walker's door (M): a kind-1 record on a wall cell; the whole cell slides up when a trigger list opens it.
+        /// The walker's door: a kind-1 record on a wall cell; the whole cell slides up when a trigger list opens it. No
+        /// original has it; M's leaves split like S's.
         /// </summary>
         SlideUp,
         /// <summary>
@@ -96,7 +142,11 @@ namespace DreamForge.Formats
         /// <summary>Records of this kind are drawn only with <see cref="KindFlag"/> set as well; -1 = none.</summary>
         public int KindNeedingFlag = -1;
         public int KindFlag;
-        /// <summary>The picture number (byte 9) counts from the RES4 entry held in this INIT entry (s16 number n at byte 2n).</summary>
+        /// <summary>Records of this kind are drawn only while their pit is open or half open (flags 1 and 2) and its picture shown (flag 4): P's pits; -1 = none.</summary>
+        public int PitKind = -1;
+        /// <summary>The picture number is the record's last byte (P: 0xF), not byte 9.</summary>
+        public bool PictureInLastByte;
+        /// <summary>The picture number counts from the RES4 entry held in this INIT entry (s16 number n at byte 2n).</summary>
         public int TextureBaseInitEntry;
         /// <summary>
         /// Cells the pictures are moved towards the camera, along the camera's view: the original projects their corners
@@ -139,11 +189,13 @@ namespace DreamForge.Formats
         /// <summary>0 = walls are two rows high.</summary>
         public byte TwoRowsFlag;
         public WallType[] WallTypes = Array.Empty<WallType>();
+        /// <summary>The layout's <see cref="LevelLayout.NothingWallType"/>.</summary>
+        public int NothingWallType = -1;
         /// <summary>0xFF = indoors.</summary>
         public byte Sky;
         public byte WallSet;
         public byte CeilingColour, FloorColour;
-        /// <summary>Light level (likely).</summary>
+        /// <summary>The same s16 at 0x81A as <see cref="FogRange"/>, as stored (the walker's light level).</summary>
         public short Light;
         public byte Music;
 
@@ -160,7 +212,7 @@ namespace DreamForge.Formats
         /// revenloft-re calls them scenery_right and scenery_left. The ceiling's is read only on levels without a sky.
         /// </summary>
         public short CeilingTexture, FloorTexture;
-        /// <summary>s16 at 0x29A: the view distance (fog_range; limits the ray cast only).</summary>
+        /// <summary>The view distance (fog_range; limits the ray cast only): s16 at 0x29A; M: at 0x81A, 0 in every level of its LEVELS.DAT, which counts as 1.</summary>
         public short FogRange;
         /// <summary>S: three s16 at 0x292, the monster types that come back after death (respawn_types).</summary>
         public short[] RespawnTypes = new short[3];
@@ -213,7 +265,11 @@ namespace DreamForge.Formats
         public byte Arg6, Arg7;
         // M, P (16-byte records)
         public short Overlay;
-        public byte ClickX, ClickY, ClickWidth, ClickHeight;
+        /// <summary>
+        /// A switch's or lock's rectangle in its wall texture: first row and column, rows and columns. In an exit
+        /// (kind 8) the first byte says that the party arrives high above the floor and falls.
+        /// </summary>
+        public byte ClickRow, ClickColumn, ClickRows, ClickColumns;
         public byte Face, Row;
         // S (10-byte records): the two extra arguments
         public byte ExtraArg0, ExtraArg1;
@@ -271,6 +327,38 @@ namespace DreamForge.Formats
         public int Width => Header.Width;
         public int Height => Header.Height;
 
+        /// <summary>By region the header its walls are read from (<see cref="RegionRule"/>); null when the whole level has one.</summary>
+        public LevelHeader[] Regions;
+
+        /// <summary>The region cell (<paramref name="x"/>, <paramref name="y"/>) lies in, 0 in a level without.</summary>
+        public int RegionAt(int x, int y)
+        {
+            var r = Layout?.Regions;
+            return Regions == null ? 0 : Math.Clamp(x / r.CellsAcross, 0, r.RegionsAcross - 1) * r.RegionsAcross + Math.Clamp(y / r.CellsAcross, 0, r.RegionsAcross - 1);
+        }
+
+        /// <summary>The header the walls of cell (<paramref name="x"/>, <paramref name="y"/>) are read from: wall set, wall types and number of rows.</summary>
+        public LevelHeader HeaderAt(int x, int y) => Regions == null ? Header : Regions[RegionAt(x, y)];
+
+        /// <summary>As <see cref="HeaderAt"/>, for a cell index.</summary>
+        public LevelHeader HeaderOf(int cell) => Regions == null ? Header : HeaderAt(cell % Width, cell / Width);
+
+        /// <summary>Gives the level its regions from the bytes of <see cref="RegionRule.File"/>.</summary>
+        [PortedFrom("prophet-code2", "0x00053d3c, 0x0005394c")]
+        public void ReadRegions(byte[] file)
+        {
+            var rule = Layout.Regions;
+            if (file.Length < rule.Records.Length * RegionRule.RecordSize) throw new InvalidDataException($"{rule.File}: {file.Length} bytes, {rule.Records.Length} regions");
+            Regions = new LevelHeader[rule.Records.Length];
+            for (int i = 0; i < Regions.Length; i++)
+            {
+                var b = (byte[])HeaderBytes.Clone();
+                Array.Copy(file, rule.Records[i] * RegionRule.RecordSize, b, 0x009, RegionRule.RecordSize);
+                b[0x811] = (byte)rule.WallSets[i];
+                Regions[i] = ReadHeader(b, Layout);
+            }
+        }
+
         public Cell At(int x, int y)
         {
             if ((uint)x >= (uint)Width || (uint)y >= (uint)Height)
@@ -319,6 +407,7 @@ namespace DreamForge.Formats
                 for (int k = 0; k < n; k++)
                 {
                     var rec = ReadRecord(r.Take(layout.RecordSize), layout, x);
+                    if (layout.ExitsStartEnabled && rec.Kind == layout.ExitKind) rec.Flags |= 0x04;       // level_read, 0x0002c7c0
                     lv.Records.Add(rec);
                     if (rec.X != x) lv.Warnings.Add($"record at ({rec.X}, {rec.Y}) is stored under column {x}");
                     if (rec.X >= w || rec.Y >= h) lv.Warnings.Add($"record at ({rec.X}, {rec.Y}) is outside the map");
@@ -397,7 +486,7 @@ namespace DreamForge.Formats
                 NpcCount = S16(b, layout.CountsOffset),
                 ItemCount = S16(b, layout.CountsOffset + 2),
                 ObjectCount = S16(b, layout.CountsOffset + 4),
-                Format = layout.HeaderFormat,
+                Format = layout.HeaderFormat, NothingWallType = layout.NothingWallType,
             };
             if (layout.HeaderFormat == LevelHeaderFormat.TextureTables)
             {
@@ -427,7 +516,7 @@ namespace DreamForge.Formats
             h.WallSet = b[0x811];
             h.CeilingColour = b[0x818];
             h.FloorColour = b[0x819];
-            h.Light = S16(b, 0x81A);
+            h.Light = h.FogRange = S16(b, 0x81A);
             h.Music = b[0x81C];
             return h;
         }
@@ -482,6 +571,32 @@ namespace DreamForge.Formats
             return b;
         }
 
+        /// <summary>
+        /// The header a work file gets: S's fields put over <see cref="HeaderBytes"/> (<see cref="WriteTextureTablesHeader"/>); in the
+        /// other layout, of which the game changes the counts, the fog range and the pictures of its wall types, those put over it.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0002bd80")]
+        internal byte[] WriteWorkHeader(int npcs, int items, int objects)
+        {
+            if (Layout.HeaderFormat == LevelHeaderFormat.TextureTables) return WriteTextureTablesHeader(npcs, items, objects);
+            var b = (byte[])HeaderBytes.Clone();
+            Put16(b, Layout.CountsOffset, npcs);
+            Put16(b, Layout.CountsOffset + 2, items);
+            Put16(b, Layout.CountsOffset + 4, objects);
+            Put16(b, 0x81A, Header.FogRange);
+            for (int t = 0; t < Header.WallTypes.Length; t++)
+                for (int f = 0; f < 4; f++)
+                {
+                    int o = 0x00A + 0x20 * t + 8 * f;
+                    var face = Header.WallTypes[t].Faces[f];
+                    Put16(b, o, face.LowerLeft);
+                    Put16(b, o + 2, face.LowerRight);
+                    Put16(b, o + 4, face.UpperLeft);
+                    Put16(b, o + 6, face.UpperRight);
+                }
+            return b;
+        }
+
         /// <summary>A cell record as stored: eight bytes, then S's two extra arguments (10 bytes) or M's overlay, click box, face and row (16).</summary>
         internal static void WriteRecord(CellRecord c, LevelLayout layout, byte[] q, int o)
         {
@@ -490,7 +605,7 @@ namespace DreamForge.Formats
             if (layout.RecordSize >= 16)
             {
                 Put16(q, o + 8, c.Overlay);
-                q[o + 10] = c.ClickX; q[o + 11] = c.ClickY; q[o + 12] = c.ClickWidth; q[o + 13] = c.ClickHeight;
+                q[o + 10] = c.ClickRow; q[o + 11] = c.ClickColumn; q[o + 12] = c.ClickRows; q[o + 13] = c.ClickColumns;
                 q[o + 14] = c.Face; q[o + 15] = c.Row;
             }
             else if (layout.RecordSize >= 10)
@@ -512,7 +627,7 @@ namespace DreamForge.Formats
             if (layout.RecordSize >= 16)
             {
                 c.Overlay = S16(q, 8);
-                c.ClickX = q[10]; c.ClickY = q[11]; c.ClickWidth = q[12]; c.ClickHeight = q[13];
+                c.ClickRow = q[10]; c.ClickColumn = q[11]; c.ClickRows = q[12]; c.ClickColumns = q[13];
                 c.Face = q[14]; c.Row = q[15];
             }
             else if (layout.RecordSize >= 10)
@@ -578,6 +693,9 @@ namespace DreamForge.Formats
 
         LevelsFile(ResFile d) { dir = d; }
 
+        /// <summary>The bytes of <see cref="RegionRule.File"/>; without them the level of regions has one header like the others.</summary>
+        public byte[] RegionData;
+
         /// <summary>Same directory layout as a RES file, so the same checked reader is used.</summary>
         public static LevelsFile Open(string path) => new LevelsFile(ResFile.Open(path));
 
@@ -585,7 +703,9 @@ namespace DreamForge.Formats
         {
             if (index < 0 || index >= Count)
                 throw new ArgumentOutOfRangeException(nameof(index), $"level {index}; the file has {Count}");
-            return Level.Parse(ReadRaw(index), index, layout);
+            var level = Level.Parse(ReadRaw(index), index, layout);
+            if (RegionData != null && layout.Regions?.Level == index) level.ReadRegions(RegionData);
+            return level;
         }
 
         /// <summary>The level's bytes as stored (prefix included).</summary>

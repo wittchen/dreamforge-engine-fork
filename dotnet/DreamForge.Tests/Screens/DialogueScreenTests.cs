@@ -160,7 +160,7 @@ namespace DreamForge.Tests.Screens
                 var m = g.Party[k];
                 int entry = m.Sex * 0x17 + m.Portrait + ((m.Status & 0x100) != 0 ? 0x2e : 0);
                 Assert.That(o.Picture.Entry, Is.EqualTo(entry), $"member {k}'s portrait, the possessed one 0x2e further");
-                int tint = k == PanelGreyed[c] ? 0 : InventoryScreen.StatusTint(m);
+                int tint = k == PanelGreyed[c] ? 0 : InventoryScreen.StatusTint(g, m);
                 Assert.That(o.Remap?[0], Is.EqualTo((byte)tint), $"member {k}'s tint: 0 when greyed out, else its status tint");
             }
             var pictures = Pictures(page).Where(p => p.Image <= 0).ToList();

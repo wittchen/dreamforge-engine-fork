@@ -136,7 +136,7 @@ namespace DreamForge.World
         /// Writes the ORIGINAL RES3 sprite pictures the current level draws (items, objects, NPCs; every view of
         /// a multi-view sprite) as PNGs with transparency to "HD folder\originals\RES3\&lt;entry&gt;.png", with a list
         /// (level NN sprites.txt) saying which thing and view each is. Upscaled files go in "HD folder\RES3\".
-        /// Returns the list's path. With the simulation the figures and missiles are not listed: their cards
+        /// Returns the list's path. With the simulation the figures and missiles, in M the objects and items too, are not listed: their cards
         /// (FigureCards) show whatever picture the game gives at the moment.
         /// </summary>
         [ContextMenu("Export this level's sprites for HD")]
@@ -238,7 +238,7 @@ namespace DreamForge.World
                 if (h.CeilingTile >= 0) Use(levelTextures.TileEntry(h.CeilingTile), $"{prefix}ceiling (tile {h.CeilingTile})");
             }
             if (overlays != null)
-                foreach (var o in overlays) Use(o.Entry, $"{prefix}overlay: kind {o.Record.Kind} on wall ({o.Wall.x}, {o.Wall.y}) face {o.Face}");
+                foreach (var o in overlays) Use(o.Entry, $"{prefix}overlay: {(o.DoorFrame ? "beside a door" : $"kind {o.Record.Kind}")} on wall ({o.Wall.x}, {o.Wall.y}) face {o.Face}");
             // What else the built geometry draws (S's door frames with their own wall type and offset, the leaves' sides):
             // the keys of this cache's materials on the meshes.
             if (root != null && textureCache != null)
@@ -479,6 +479,10 @@ namespace DreamForge.World
         public FirstPersonController Player => player;
         /// <summary>The level now loaded (exits change it; the serialized start level stays as it is).</summary>
         public int CurrentLevel => currentLevel;
+        /// <summary>The COLORS palette of the play screen on the level shown: its layout's table, or the level's own as the simulation has it (M).</summary>
+        public int PaletteSet => Simulated && Profile.Screen?.PaletteSetByLevel == null ? paletteSet : PlayScreen.PaletteSet(Profile.Screen, currentLevel);
+        /// <summary>The set the play screen's pictures come from on the level shown: M's own per level, else the palette set.</summary>
+        public int PictureSet => Simulated && host.State.PictureSetByLevel.Length > 0 ? host.State.PictureSet : PaletteSet;
         /// <summary>Items carried, kept across levels, on the old walker; null while the game runs on the simulation (its items are the members' own).</summary>
         public Inventory Inventory => Simulated ? null : inventory;
         public ItemTypes ItemTypes => itemTypes;
@@ -486,6 +490,8 @@ namespace DreamForge.World
         public string Game => game;
         /// <summary>What the loaded game sets: level sizes, texture layout (DreamForge.Games).</summary>
         public GameProfile Profile => GameProfile.ForKey(game);
+        WorldNumbers Numbers => Profile.World?.Numbers ?? DefaultNumbers;
+        static readonly WorldNumbers DefaultNumbers = new WorldNumbers();
         int WallTexels => Profile.Textures.WallHeight;
         /// <summary>The inspector's local data folder, or empty for data-path.txt.</summary>
         public string DataFolderOverride => localFolderOverride;
@@ -562,6 +568,11 @@ namespace DreamForge.World
                 foreach (string fade in musicFade) Debug.Log($"[SIM] given on the command line: {fade}");
                 foreach (string fadeError in musicFadeErrors) Debug.LogWarning($"[SIM] {fadeError}");
                 // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
+                // -film: films by number, or the credits, instead of the intro
+                var films = GameProfile.FilmsFromArguments(Environment.GetCommandLineArgs(), Profile.World, out string filmError);
+                if (films != null) Debug.Log($"[SIM] given on the command line: {GameProfile.FilmOption} {string.Join(",", films)} instead of the intro ({ProgramConfig.Credits}: the credits)");
+                if (filmError != null) Debug.LogWarning($"[SIM] {filmError}");
+                SimulationHost.ShowFilms(films);
                 save ??= StartSave(party);
                 if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
                 // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
@@ -621,11 +632,13 @@ namespace DreamForge.World
             }
             byte[] Read(string name)
             {
-                string path = DataPaths.Resolve(game, name, localFolderOverride, out string error);
+                string path = FilmFiles.Resolve(game, name, localFolderOverride, out string error);     // a film's name may have a folder before it
                 if (path == null) throw new System.IO.FileNotFoundException(error);
                 return System.IO.File.ReadAllBytes(path);
             }
+            var shownBefore = shownLevelState;
             shownLevelState = null;
+            visitedStates.Clear();
             // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
             // The title has no level yet: the player (the camera and the pointer's way to the game) comes before it, standing
             // still until the first level is shown
@@ -635,7 +648,9 @@ namespace DreamForge.World
                 player.Driven = true;
             }
             // ==== Stage "title, menus and character creation", area 1: the title (end) ====
-            return host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, title, Saves());
+            if (host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, title, Saves())) return true;
+            shownLevelState = shownBefore;      // the running game goes on
+            return false;
         }
 
         /// <summary>
@@ -693,7 +708,7 @@ namespace DreamForge.World
             parsedLevel = here.Data;
             currentLevel = here.Number;
             UsePaletteSet(paletteSet);
-            levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init, Profile.Textures) : null;
+            levelTextures = res4 != null && init != null ? LevelTextures.Of(res4, parsedLevel, init, Profile.Textures) : null;
             doorCells = SimulationDoorCells();
             pendingExit = null;
             Build();
@@ -711,7 +726,7 @@ namespace DreamForge.World
         HashSet<Vector2Int> SimulationDoorCells()
         {
             var set = new HashSet<Vector2Int>();
-            foreach (var kv in DoorLeaves.Leaves(host.State.Here.Objects)) set.Add(new Vector2Int(kv.Key.x, kv.Key.y));
+            foreach (var kv in DoorLeaves.Leaves(shownLevelState.Objects)) set.Add(new Vector2Int(kv.Key.x, kv.Key.y));
             return set;
         }
 
@@ -760,7 +775,7 @@ namespace DreamForge.World
         public void RebuildSprites()
         {
             if (root == null) return;
-            if (Simulated && host.State?.Here != null && !SpritesChanged(host.State.Here)) return;
+            if (Simulated && shownLevelState != null && !SpritesChanged(shownLevelState)) return;
             foreach (var go in new[] { spritesParent, blockersParent })
                 if (go != null) { go.SetActive(false); Destroy(go); }
             BuildSprites();
@@ -797,7 +812,7 @@ namespace DreamForge.World
         /// </summary>
         void FillFromState()
         {
-            var here = host.State.Here;
+            var here = shownLevelState;
             SpritesFrom(here, builtSprites);
             Vector2 At(PlacedObject o) => new Vector2(o.Col / 65536f, o.Row / 65536f);
             simItems.Clear();
@@ -839,7 +854,8 @@ namespace DreamForge.World
                 index = i;
                 found = k;
             }
-            foreach (var (card, i) in figures.Clickable()) Try(card, WorldClicks.SightFigure, i);   // a moving or gliding figure where it is shown; the two-layer figure's upper layer too
+            foreach (var (card, what, i) in figures.Clickable())
+                Try(card, what == SpriteKind.Monster ? WorldClicks.SightFigure : what == SpriteKind.Fixture ? WorldClicks.SightFixture : WorldClicks.SightFloorItem, i);   // a moving or gliding figure where it is shown; the two-layer figure's upper layer too
             foreach (var o in simObjects) Try(o.Sprite, WorldClicks.SightFixture, o.Index);
             foreach (var it in simItems) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
             kind = found;
@@ -914,7 +930,7 @@ namespace DreamForge.World
             parsedLevel = next;
             currentLevel = number;
             UsePaletteSet(PlayScreen.PaletteSet(Profile.Screen, number));
-            levelTextures = res4 != null && init != null ? new LevelTextures(res4, parsedLevel.Header, init, Profile.Textures) : null;
+            levelTextures = res4 != null && init != null ? LevelTextures.Of(res4, parsedLevel, init, Profile.Textures) : null;
             var ignored = new List<string>();
             doorCells = LevelPlay.DoorCells(parsedLevel, ignored);
             foreach (var w in ignored) Debug.LogWarning($"[WALK] level {number}: {w}");
@@ -1010,11 +1026,31 @@ namespace DreamForge.World
         {
             textureCache?.Dispose();
             spriteCache?.Dispose();
-            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode };
+            textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode, WallsByIndex = shadeTables != null };
             if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) { WallShading = SpriteShadeMode } : null;
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
+            shadeColours = null;
+            shadeColoursOf = (-1, -1, null);
+        }
+
+        /// <summary>The game's shade tables (ViewLayout.ShadeTables, P); null: a shade step takes one off the colour's number.</summary>
+        [NonSerialized] ShadeTables shadeTables;
+        /// <summary>The colours of the shade steps in use, and the palette set, the zone (SceneFrame.ShadeZone) and the palette they are for.</summary>
+        [NonSerialized] byte[] shadeColours;
+        [NonSerialized] (int Set, int Zone, Palette Of) shadeColoursOf;
+
+        /// <summary>Draws the level in the colour tables of the party's wall set and the frame's zone; only when either changed.</summary>
+        void UseShadeColours(SceneFrame frame)
+        {
+            if (shadeTables == null || shadeColoursOf == (paletteSet, frame.ShadeZone, palette)) return;
+            int wallSet = paletteSet - host.State.Numbers.WallSetPalette;
+            if (wallSet < 0 || wallSet >= shadeTables.Count) return;
+            shadeColoursOf = (paletteSet, frame.ShadeZone, palette);
+            shadeColours = shadeTables.Zone(wallSet, frame.ShadeZone);
+            textureCache.Recolour(palette, shadeColours);
+            spriteCache?.Recolour(palette, shadeColours);
         }
 
         /// <summary>
@@ -1027,7 +1063,18 @@ namespace DreamForge.World
             if (set < 0 || set >= colors.Count) { Debug.LogWarning($"[WALK] palette set {set} not in COLORS ({colors.Count}); keeping {paletteSet}"); return; }
             paletteSet = set;
             palette = ScreenPalettes.Brightened(colors.Get(set), paletteIntensity);
-            CreateTextureCaches();
+            if (shadeTables == null || textureCache == null) CreateTextureCaches();
+            else backdropChanged = true;   // the pictures keep, their colours change (UseShadeColours)
+        }
+
+        /// <summary>The level on show in palette set <paramref name="set"/>: the colours of a party that has lost or found its light (M). Whether it built the walls anew.</summary>
+        public bool ShowPaletteSet(int set)
+        {
+            int before = paletteSet;
+            UsePaletteSet(set);
+            if (paletteSet == before || root == null || shadeTables != null) return false;
+            RebuildWalls();
+            return true;
         }
 
         // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
@@ -1089,12 +1136,26 @@ namespace DreamForge.World
         void LoadViewTables()
         {
             viewTables = null;
+            shadeTables = null;
+            if (Profile.View?.ShadeTables != null)
+            {
+                try
+                {
+                    string tables = DataPaths.Resolve(game, Profile.View.ShadeTables, localFolderOverride, out string missing);
+                    if (tables == null) Debug.LogWarning($"[WALK] no {Profile.View.ShadeTables}, the shades take from the colour's number: {missing}");
+                    else shadeTables = ShadeTables.Open(tables);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[WALK] {Profile.View.ShadeTables} not read, the shades take from the colour's number: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
             if (Profile.View == null || !Profile.View.ProjectionFromSintab) return;
             try
             {
                 string path = DataPaths.Resolve(game, "SINTAB", localFolderOverride, out string error);
                 if (path == null) Debug.LogWarning($"[WALK] no SINTAB, the view uses View Angle {viewAngle}: {error}");
-                else viewTables = ViewTables.Open(path);
+                else viewTables = ViewTables.Read(System.IO.File.ReadAllBytes(path), Profile.View.AngleTablesOnly);
             }
             catch (Exception ex)
             {
@@ -1114,6 +1175,7 @@ namespace DreamForge.World
                               $"(dartboard width/height {texelAspect * 33f / 53f:0.00})");
             }
             DeriveCellSize();
+            if (Simulated && viewTables != null && viewTables.SetEye(host.State.PartyHeight)) backdropChanged = true;     // the eye, the floor and sky, the shades (M)
             if (player != null && ((player.Eye.transform.localPosition - EyeLocalPosition()).sqrMagnitude > 1e-8f ||
                                    !Mathf.Approximately(player.Eye.fieldOfView, verticalFov)))
                 ConfigurePlayer();
@@ -1168,17 +1230,35 @@ namespace DreamForge.World
 
         /// <summary>
         /// The wall textures the scene frame draws otherwise than the level's faces were built show on those faces
-        /// (level_animate_wall_textures: the mirrors and their kin, the swapped textures), by changing the textures of the
-        /// built keys' materials.
+        /// (level_animate_wall_textures: the mirrors and their kin, the swapped textures; in M the frame's WallSwaps), by
+        /// changing the textures of the built keys' materials.
         /// </summary>
         void ShowWallFrames()
         {
-            if (builtTables == null || textureCache == null || !IsTextured || !Simulated || host.State == null) return;
+            if (textureCache == null || !IsTextured || !Simulated || host.State == null) return;
             if (framesCache != textureCache) { appliedTextures.Clear(); framesCache = textureCache; wallFramesVersion = -1; }
             var frame = host.State.Scene;
-            if (frame.Version == wallFramesVersion || frame.Level != currentLevel || frame.WallTextures == null) return;
+            if (frame.Version == wallFramesVersion || frame.Level != currentLevel) return;
+            if (builtTables != null)
+            {
+                if (frame.WallTextures == null) return;
+                WallTextureFrames.Shown(builtTables, frame.WallTextures, shownTextures);
+            }
+            else
+            {
+                // walls from a wall set (M): the frame names the swapped textures; one no longer named shows its own again
+                shownTextures.Clear();
+                foreach (var k in appliedTextures.Keys) shownTextures[k] = k;
+                if (frame.WallSwaps != null)
+                {
+                    var own = levelTextures.At(frame.PartyX >> 16, frame.PartyY >> 16);
+                    foreach (var region in levelTextures.Regions)
+                        foreach (var kv in frame.WallSwaps)
+                            if (region.WallSetStart == own.WallSetStart || kv.Key < Profile.View.SwapsInEverySet)
+                                shownTextures[region.WallSetStart + kv.Key] = region.WallSetStart + kv.Value;
+                }
+            }
             wallFramesVersion = frame.Version;
-            WallTextureFrames.Shown(builtTables, frame.WallTextures, shownTextures);
             foreach (var kv in shownTextures)
             {
                 int was = appliedTextures.TryGetValue(kv.Key, out int w) ? w : kv.Key;
@@ -1248,7 +1328,11 @@ namespace DreamForge.World
             p = default;
             if (res8 != null && entry >= 0 && entry < res8.Entries.Count)
             {
-                try { p = Picture.Of(SpriteSheet.Decode(res8.ReadEntry(res8.Entries[entry])), 0, Profile.View.SkyPictures, entry); }
+                // An entry of no length stands where the next one does, and the original reads from there without asking for
+                // its length (0x00050ca0): P's fifth cloud tile shows as its sixth.
+                int read = entry;
+                while (read + 1 < res8.Entries.Count && res8.Entries[read].Size == 0) read++;
+                try { p = Picture.Of(SpriteSheet.Decode(res8.ReadEntry(res8.Entries[read])), 0, Profile.View.SkyPictures, entry); }
                 catch (Exception ex) { Debug.LogWarning($"[WALK] sky picture {entry}: {ex.Message}"); }
             }
             skyPictures[entry] = p;
@@ -1264,13 +1348,30 @@ namespace DreamForge.World
             return t.Kind == WallTextureKind.Tile ? t.Image : null;
         }
 
+        /// <summary>The header's floor and ceiling numbers, counted from the texture base: S's textures, M's tiles.</summary>
+        static (int Floor, int Ceiling) BackdropNumbers(LevelHeader h) =>
+            h.Format == LevelHeaderFormat.TextureTables ? (h.FloorTexture, h.CeilingTexture) : (h.FloorTile, h.CeilingTile);
+
+        /// <summary>The level's animated floor (ViewLayout.AnimatedFloorFirst on), empty for a still one; the picture shown and the scene it was taken for.</summary>
+        readonly List<IndexedImage> animatedFloor = new List<IndexedImage>();
+        int floorFrame, floorScene = -1;
+
         /// <summary>Reads the level's floor tile and, without a sky, its ceiling tile; false when one isn't a tile.</summary>
         bool BackdropTiles(LevelHeader h)
         {
-            backdropFloor = BackdropTile(h.FloorTexture);
-            backdropCeiling = LevelTextures.HasSky(h) ? null : BackdropTile(h.CeilingTexture);
+            var (floor, ceiling) = BackdropNumbers(h);
+            backdropFloor = BackdropTile(floor);
+            backdropCeiling = LevelTextures.HasSky(h) ? null : BackdropTile(ceiling);
+            animatedFloor.Clear();
+            floorScene = -1;
+            var view = Profile.View;
+            if (view.AnimatedFloorFirst >= 0 && floor >= view.AnimatedFloorFirst && floor <= view.AnimatedFloorLast)
+            {
+                for (int n = view.AnimatedFloorFirst; n <= view.AnimatedFloorLast; n++) animatedFloor.Add(BackdropTile(n) ?? backdropFloor);
+                floorFrame = floor - view.AnimatedFloorFirst;
+            }
             if (backdropFloor != null && (backdropCeiling != null || LevelTextures.HasSky(h))) return true;
-            Debug.LogWarning($"[WALK] level {currentLevel}: floor {h.FloorTexture} or ceiling {h.CeilingTexture} is no RES4 tile; " +
+            Debug.LogWarning($"[WALK] level {currentLevel}: floor {floor} or ceiling {ceiling} is no RES4 tile; " +
                              "no picture behind the view");
             return false;
         }
@@ -1290,12 +1391,21 @@ namespace DreamForge.World
                 backdrop?.SetVisible(false);
                 if (wallShade != null) wallShade.On = false;
                 if (mapOnly >= 0) eye.cullingMask |= 1 << mapOnly;
+                if (Simulated && host.State != null && textureCache != null) UseShadeColours(host.State.Scene);
                 return;
             }
-            var h = parsedLevel.Header;
+            var h = parsedLevel.HeaderAt(host.State.Scene.PartyX >> 16, host.State.Scene.PartyY >> 16);
+            if (h != backdropHeader) { backdropHeader = h; backdropChanged = true; }
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
             var state = host.State;
             var frame = state.Scene;
+            if (animatedFloor.Count > 0 && frame.Version != floorScene)   // one picture on with every scene drawn (0x31e7c)
+            {
+                floorScene = frame.Version;
+                floorFrame = (floorFrame + 1) % animatedFloor.Count;
+                backdropFloor = animatedFloor[floorFrame];
+                backdrop.SetFloor(backdropFloor);
+            }
             if (backdropChanged || frame.Hour != backdropHour)
             {
                 var sets = init != null ? init.SkySets : Array.Empty<SkySet>();
@@ -1305,6 +1415,9 @@ namespace DreamForge.World
                 backdropHour = frame.Hour;
                 backdropChanged = false;
             }
+            UseShadeColours(frame);
+            bool plainSky = shadeColours != null && frame.ShadeZone == Profile.View.PlainSkyZone;
+            backdrop.SetColours(shadeColours, plainSky ? shadeColours[(ShadeTables.Steps - 1) << 8] : -1, frame.Flash);
             eye.cullingMask &= ~(1 << mapOnly);
             if (topDown != null) topDown.cullingMask &= ~(1 << ViewBackdropView.EyeOnlyLayer);
             backdrop.SetVisible(true);
@@ -1316,17 +1429,22 @@ namespace DreamForge.World
             {
                 if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); wallClassesVersion = -1; }
                 wallShade.On = true;
-                wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize);
+                wallShade.Sight = Profile.View.RayCells;
+                wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize, LevelTextures.Rows(h), frame.PartyDarkness, frame.Fog);
                 if (frame.Version != wallClassesVersion)   // the frame's lights on the walls (view_add_light_source)
                 {
                     var none = (System.Collections.Generic.IReadOnlyDictionary<int, int>)NoClasses;
                     wallShade.SetCells(parsedLevel.Width, parsedLevel.Height, frame.Level == currentLevel ? frame.WallClasses : none, transform.position, cellSize);
+                    wallShade.SetFaces(frame.FaceLight);
                     wallClassesVersion = frame.Version;
                 }
             }
-            backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, Profile.View.LightLevelScale, OriginalView.Value, eye,
-                             System.Math.Sign(player.Pitch));
+            backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, frame.PartyDarkness, Profile.View.LightLevelScale, OriginalView.Value, eye,
+                             System.Math.Sign(player.Pitch), frame.Fog);
         }
+
+        /// <summary>The header the picture behind was set up with: the party's region's.</summary>
+        [NonSerialized] LevelHeader backdropHeader;
 
         /// <summary>
         /// Runs the original's world steps for the sprites that animate: one per main-loop frame of the original
@@ -1339,7 +1457,8 @@ namespace DreamForge.World
             {
                 // With the simulation its world step counts the frames (world_step); the fixtures show the state's (the
                 // figures are FigureCards).
-                var fixtures = host.State.Here.Fixtures;
+                var fixtures = shownLevelState?.Fixtures;
+                if (fixtures == null) return;
                 foreach (var sv in animatedSprites)
                     if (sv != null && sv.StateKind == WorldClicks.SightFixture && sv.StateIndex >= 0 && sv.StateIndex < fixtures.Count)
                         sv.ShowFrame(fixtures[sv.StateIndex].Frame);
@@ -1393,7 +1512,10 @@ namespace DreamForge.World
             // The picture behind fits only the original projection; without it floor and ceiling are 3D faces.
             backdropOn = originalProjection && BackdropAvailable() && BackdropTiles(parsedLevel.Header);
             backdropChanged = true;
+            settings.PictureBehind = backdropOn;
             settings.CeilingBehind = backdropOn && !LevelTextures.HasSky(parsedLevel.Header);
+            settings.OpenEdge = backdropOn && Simulated && Profile.View.RayCells > 0;
+            settings.IllusionsHalfSeen = Simulated && Profile.View.IllusionsHalfSeen && host.State.Rays.SeesHidden;
             BeginWallFrames();
             meshes = LevelGeometryBuilder.Build(parsedLevel, settings, textured ? levelTextures : null, doorCells);
             builtCell = cellSize;
@@ -1409,6 +1531,8 @@ namespace DreamForge.World
             if (backdropOn) floor.layer = ViewBackdropView.MapOnlyLayer;   // the eye sees the floor in the picture behind
             if (settings.CeilingBehind) ceiling.layer = ViewBackdropView.MapOnlyLayer;
             Part("Walls", meshes.Walls, collide: true);
+            if (settings.IllusionsHalfSeen)
+                Part("Illusions", meshes.Illusions, collide: true).GetComponent<MeshRenderer>().sharedMaterials = meshes.Illusions.Keys.Select(textureCache.SeeThrough).ToArray();
             Part("WallTops", meshes.WallTops, collide: false);   // only visible from above
             BuildEmptyFaces(settings);
             BuildDoors(settings);
@@ -1598,7 +1722,7 @@ namespace DreamForge.World
                 // An item loaded with the level faces y+1 (load.c sets its facing to 0); with the simulation a thrown item
                 // keeps the facing of its flight, landed or not (view_pick_sprite_frame), and in flight it is also lifted.
                 int facing = 0, lift = 0;
-                var here = Simulated && host != null && host.State != null ? host.State.Here : null;
+                var here = Simulated ? shownLevelState : null;
                 if (here != null && it.Index >= 0 && it.Index < here.FloorItems.Count)
                 {
                     var o = here.FloorItems[it.Index];
@@ -1636,7 +1760,8 @@ namespace DreamForge.World
         /// INFERRED from data, not in docs: an object type's height offset (INIT, +8) is how many rows its
         /// shape is lowered, negated. The 163 types with -64 have shapes ending on row 127 (2,694 of their
         /// spawns), which -64 puts on the floor (row 191); the 20 with 0 end on row 191 already. The value 191
-        /// (17 types, shapes starting at row 0) is taken as "hangs from the ceiling".
+        /// (17 types, shapes starting at row 0) is taken as "hangs from the ceiling". With the simulation
+        /// the game's own rule stands instead (DrawTables.RaiseOf).
         /// </summary>
         const int ObjectHangsFromCeiling = 191;
 
@@ -1654,8 +1779,9 @@ namespace DreamForge.World
         void BuildSpritesOriginal(List<string> missing)
         {
             var sl = Sprites;
+            bool cards = Simulated && FigureCards.HaveHeights(host.State);   // the fixtures and items are cards of FigureCards; here only what they block
             int items = 0, objects = 0, npcs = 0, noBody = 0;
-            if (itemTypes != null)
+            if (itemTypes != null && !cards)
                 foreach (var it in Items)
                 {
                     if (it.Taken) continue;
@@ -1665,18 +1791,19 @@ namespace DreamForge.World
                 }
 
             var objectTypes = Objects.Select(o => o.Type).ToArray();
-            SpriteFrames.ObjectGroups(objectTypes, out int[] positionFrom, out int[] facingFrom);
+            SpriteFrames.ObjectGroups(objectTypes, out int[] positionFrom, out int[] facingFrom, Numbers.Groups);
             int lift = SpriteFrames.LayerLift(sl.CanvasHeight, SpriteFrames.UpperLayerCut);
             for (int i = 0; i < Objects.Count; i++)
             {
                 var o = Objects[i];
                 var type = o.Type >= 0 && o.Type < init.ObjectTypes.Length ? init.ObjectTypes[o.Type] : null;
                 if (type == null) { missing.Add($"object {o.Type}"); continue; }
+                if (cards) { Block(o, type); objects++; continue; }
                 int typeFrames = sl.Animate ? Math.Max(1, type.Frames) : 1;
                 // The original draws a fixture's state frame whatever its type's count (view_collect_fixtures): a secret
                 // door, type 0x54 with one frame, shows frame 1 once trigger operation 0 opens it, so both are loaded.
                 int frames = Math.Max(typeFrames, o.Frame + 1);
-                if (o.Type == TriggerScripts.SecretDoorFixture) frames = Math.Max(frames, 2);
+                if (o.Type == Numbers.SecretDoorFixture) frames = Math.Max(frames, 2);
                 bool twoLayer = sl.IsTwoLayer(o.Type);
                 int facing = Objects[facingFrom[i]].Facing;
                 var viewFrom = Objects[positionFrom[i]].Position;
@@ -1700,11 +1827,16 @@ namespace DreamForge.World
                     if (upper != null && typeFrames > 1) { upper.AnimateObject(o.Type, type, sl); animatedSprites.Add(upper); }
                     else if (upper != null && Simulated && frames > 1) animatedSprites.Add(upper);
                 }
-                // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
-                // 1 or less blocks nothing. A layout without that field keeps the drawn width.
+                Block(o, type);
+                objects++;
+            }
+
+            // The original tests the party's point against a square of the type's half side (move_fixture_blocks);
+            // 1 or less blocks nothing. A layout without that field keeps the drawn width.
+            void Block(WorldObject o, ObjectType type)
+            {
                 if (type.BlockRadius > 1) AddBlocker($"Object {o.Type}", o.Position, type.BlockRadius / NpcRadiusUnit * cellSize);
                 else if (type.BlockRadius < 0) AddBlocker($"Object {o.Type}", o.Position, ObjectRadius(init.ObjectShapeBase + type.ShapeBase, type.Views));
-                objects++;
             }
 
             if (npcTypes != null)
@@ -1857,7 +1989,7 @@ namespace DreamForge.World
                 if (decalTextureBase < 0) Debug.LogWarning($"[WALK] no decal pictures: INIT entry {rule.TextureBaseInitEntry} not readable {error}");
             }
             if (decalTextureBase < 0) return;
-            var decals = Decals.Find(Simulated ? host.State.Here.Objects : new CellObjects(parsedLevel), rule, decalTextureBase);
+            var decals = Decals.Find(Simulated ? shownLevelState.Objects : new CellObjects(parsedLevel), rule, decalTextureBase);
             // The floor's and the ceiling's pictures apart, so the options Floors and Ceiling can take either from the eye
             // (ApplyViewOptions); the ceiling's part is a child of the floor's, which MoveDecalsTowardsCamera moves.
             var part = LevelGeometryBuilder.BuildDecals(parsedLevel, settings, levelTextures, decals.FindAll(d => !d.Ceiling));
@@ -1910,6 +2042,17 @@ namespace DreamForge.World
         }
 
         /// <summary>
+        /// The pictures 1 to 4 of one half of a door that changes its picture, the wall set's from <paramref name="from"/> + 1
+        /// on, themselves whatever the walls' animation shows for them (0x492b4 takes the numbers, not a wall type's).
+        /// </summary>
+        Material[] DoorPictures(int from)
+        {
+            var m = new Material[Door.Pictures];
+            for (int n = 1; n <= m.Length; n++) m[n - 1] = textureCache.Still(levelTextures.WallSetStart + from + n);
+            return m;
+        }
+
+        /// <summary>
         /// One moving piece per door cell. A rebuild keeps each door's open/closed state.
         /// Split-sideways doors (S): every leaf cell gets its leaf; a door gets two halves that its Door slides apart,
         /// a fixed leaf one static piece that blocks unless passable (a teleporter leaf blocks, so walking into it
@@ -1919,7 +2062,7 @@ namespace DreamForge.World
         {
             if (parsedLevel.Layout.Doors == DoorStyle.SplitSideways && Simulated)
             {
-                var objectsHere = host.State.Here.Objects;
+                var objectsHere = shownLevelState.Objects;
                 var tex = textured ? levelTextures : null;
                 GameObject Piece(string name, MeshPart part, Transform parent)
                 {
@@ -1945,15 +2088,19 @@ namespace DreamForge.World
                         var door = go.AddComponent<Door>();
                         door.Init(c, cellSize, meshes.WallHeight);
                         door.InitSplit(objectsHere.DoorAt(c.x, c.y), low.transform, high.transform, b - a);
+                        if (tex != null && tex.At(c.x, c.y).Header.WallSet == parsedLevel.Layout.PictureDoorsWallSet)
+                            door.InitPictures(DoorPictures(parsedLevel.Layout.PictureDoorLow), DoorPictures(parsedLevel.Layout.PictureDoorHigh));
                     }
                     else
                     {
                         var go = Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
                         if (kind != LeafKind.FixedPassable)
                         {
+                            // As thin as the leaf: a figure that stands before it in its cell can be clicked. Walking is the simulation's.
+                            var leaf = go.GetComponent<MeshFilter>().sharedMesh.bounds;
                             var box = go.AddComponent<BoxCollider>();
-                            box.center = LevelGeometryBuilder.GridToWorld(c.x + 0.5f, c.y + 0.5f, cellSize, meshes.WallHeight / 2f);
-                            box.size = new Vector3(cellSize, meshes.WallHeight, cellSize);
+                            box.center = leaf.center;
+                            box.size = Vector3.Max(leaf.size, Vector3.one * 0.02f);
                         }
                     }
                 }
@@ -2357,7 +2504,7 @@ namespace DreamForge.World
                           $"wall textures {meshes.Walls.Keys.Count(k => k >= 0)} (masked {meshes.Walls.Keys.Count(textureCache.IsMasked)}, " +
                           $"{meshes.MaskedWallCells} masked wall cells get floor + ceiling); " +
                           $"placeholder quads {meshes.PlaceholderQuads}\n");
-                sb.Append($"  wall overlays (switch and lock pictures) {overlays.Count}, skipped {overlaysSkipped.Count}" +
+                sb.Append($"  wall overlays (switch and lock pictures, door frames) {overlays.Count}, skipped {overlaysSkipped.Count}" +
                           (overlaysSkipped.Count > 0 ? ": " + string.Join("; ", overlaysSkipped.Take(4)) + (overlaysSkipped.Count > 4 ? "; ..." : "") : "") + "\n");
             }
             else

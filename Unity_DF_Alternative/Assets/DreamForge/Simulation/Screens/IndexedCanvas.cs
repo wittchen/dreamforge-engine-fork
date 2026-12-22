@@ -210,10 +210,15 @@ namespace DreamForge.Simulation
         /// Draws <paramref name="p"/> as the original's shaded blit does: <paramref name="shade"/> subtracted from each
         /// pixel's palette index (as a byte), its transparent colour skipped, only inside <paramref name="clip"/>.
         /// </summary>
-        public void DrawShaded(Picture p, int x, int y, int shade, ScreenBox clip)
+        public void DrawShaded(Picture p, int x, int y, int shade, ScreenBox clip) => DrawShaded(p, x, y, shade, null, clip);
+
+        /// <summary>As above, each pixel's colour through <paramref name="map"/> (256 entries) instead of less the shade.</summary>
+        public void DrawShaded(Picture p, int x, int y, byte[] map, ScreenBox clip) => DrawShaded(p, x, y, 0, map, clip);
+
+        void DrawShaded(Picture p, int x, int y, int shade, byte[] map, ScreenBox clip)
         {
             if (p.IsEmpty) return;
-            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Rows = int.MaxValue, Shade = shade, Clip = clip });
+            Ops.Add(new Op { What = Op.Kind.Draw, Picture = p, X = x, Y = y, Rows = int.MaxValue, Shade = shade, Remap = map, Clip = clip });
             int top = Math.Max(0, clip.Y), bottom = Math.Min(Height, clip.Y + clip.H);
             int left = Math.Max(0, clip.X), right = Math.Min(Width, clip.X + clip.W);
             for (int py = 0; py < p.Height; py++)
@@ -226,7 +231,7 @@ namespace DreamForge.Simulation
                     if (sx < left || sx >= right) continue;
                     byte k = p.Pixels[p.Start + py * p.Width + px];
                     if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
-                    Px[sy * Width + sx] = (byte)(k - shade);
+                    Px[sy * Width + sx] = map != null ? map[k] : (byte)(k - shade);
                 }
             }
         }

@@ -115,10 +115,11 @@ The game's setup (`SOUND.BAT`, `SINSTALL.EXE`) writes the chosen devices into `S
 
 ## Another game (M, P)
 
-What the S stage leaves to check for *Menzoberranzan* and *Stone Prophet*; none of it is read in their files or code yet.
+What is known of *Menzoberranzan* and *Stone Prophet*, and what is left to check.
 
-- **Creative Voice Files.** Whether M's and P's effects and speech use the same block types: the data test `EverySampleOfTheGamePlaysToItsEnd` (`dotnet/DreamForge.Tests/Audio/DigitalChannelTests.cs`) run with their game key shows it.
-- **XMIDI and the timbre library** are formats of the Audio Interface Library, and their readers and the driver model name no game. Whether M and P bring a `SAMPLE.AD` (or another timbre file) and split their song groups between FM and MT-32 by an INIT value as S does (INIT byte 16) is not checked; nor whether their banks hold a patch or bank from 128 to 254, which the original's signed lookup never finds (above).
+- **Bare samples instead of Creative Voice Files.** The type 4 entries of **M**'s and **P**'s `RES6` and `RES10` hold the 8-bit unsigned samples alone after the `u32 length`, without header and blocks. Both play them with the time constant 0xA6, 1,000,000 / (256 − 166) = 11,111 Hz (**M** `CODE.2` 0x3fcac, 0x3f9b0; **P** `CODE.2` 0x4b110, 0x4ae10). The engine wraps them in one voice block (`VocFile.SoundData`) and plays them as **S**'s.
+- **Song 0 can be music.** In **M** 24 of 104 groups have their only or first piece as song 0, among them the films' groups; in **P** every group has. A silent song 0 has no `TIMB` chunk (all 98 of **S**, 80 of **M**). **M** stops its music by halting the song (0x40f74) and never runs song 0 for it, so the engine runs the silent song only where it is silent.
+- **XMIDI and the timbre library** are formats of the Audio Interface Library, and their readers and the driver model name no game. **M** brings a `SAMPLE.AD` of 233 timbres; its groups 0x00 to 0x33 are for FM, 0x34 to 0x67 the same for the MT-32. Whether **P** does the same is not checked; nor whether their banks hold a patch or bank from 128 to 254, which the original's signed lookup never finds (above).
 - **Fade times** are milliseconds on every game that uses AIL 2: the driver's ramp counts 100 µs units, 83 per 120 Hz service (revenloft-re `src/platform/audio/pfa_seq.c`, `pfa.h`); revenloft-re's comments in `music.c` that call them driver ticks are inexact. S passes 2500 (0x9C4) everywhere.
 - **The OPL chip** is the same for every game whose music an AIL FM driver writes to it; assumed, not checked, that M and P use AIL 2 FM drivers, so they would need only their song groups and their timbre library.
 - **`SOUND.CFG`.** Whether M and P read the same 59-byte block (their drivers are AIL/32 too, assumed) and pick FM or MT-32 songs by the same mode word is not checked.

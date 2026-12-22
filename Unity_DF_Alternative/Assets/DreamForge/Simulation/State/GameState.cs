@@ -31,6 +31,8 @@ namespace DreamForge.Simulation
         public int DetectUndead, DetectEnemies, SeeIllusions, DetectMagic;
         /// <summary>The item held by the cursor (-1: none) and its identified flag (pnt->cursor.held_item, held_identified).</summary>
         public int HeldItem = -1, HeldFlag;
+        /// <summary>The magic bonus a weapon taken onto the cursor brought with it, in a game whose saves hold it (M); no rule reads it yet.</summary>
+        public int HeldBonus;
         /// <summary>The cursor's picture: the held item's icon (OBJECTS.DAT +0x2d, a RES1 entry), -1 for the arrow (pnt->cursor.sprite).</summary>
         public int CursorSprite = -1;
         /// <summary>Counts every change of the held item, so the presentation redraws the pointer once per change.</summary>
@@ -54,7 +56,9 @@ namespace DreamForge.Simulation
         /// <summary>What each container type holds now (slot list and identified mask), by type number; saved.</summary>
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();
         /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>
-        public readonly int[] ItemCharges = new int[ItemTables.ChargeCount];
+        public int[] ItemCharges = Array.Empty<int>();
+        /// <summary>The half hours each switched item has burnt so far, by its place in <see cref="ItemTables.Switched"/>; whether one is on is asked of what the party carries (<see cref="SwitchedItems.GroupOn"/>).</summary>
+        public int[] SwitchedBurn = Array.Empty<int>();
         /// <summary>The container window open on each member's off hand (g_open_container); saved.</summary>
         public readonly OpenContainer[] OpenContainers = { OpenContainer.Closed, OpenContainer.Closed, OpenContainer.Closed, OpenContainer.Closed };
         /// <summary>The hand that attacks: member * 2 + hand, 0 to 7 (g_active_hand).</summary>
@@ -238,6 +242,10 @@ namespace DreamForge.Simulation
         public SaveLayout SaveLayout;
         /// <summary>The game's level layout, which the work files of a save are read with (the profile's); null: no work file is read.</summary>
         public LevelLayout LevelLayout;
+        /// <summary>The menu a click area opens (<see cref="ScreenAction.GameMenu"/>), in a game whose menu is not S's strip; null: none.</summary>
+        public Func<GameState, IEnumerable<Request>> OwnMenu;
+        /// <summary>Counts how often the game asked for the engine's own menu, which the presentation opens.</summary>
+        public int EngineMenuRequests;
         /// <summary>
         /// Builds a level's automap cells when it is written (automap_build_cells, <see cref="AutomapCells.ForWork"/>): the
         /// state, the level, the cells. Null: a level keeps the cells it was read with.
@@ -250,20 +258,41 @@ namespace DreamForge.Simulation
         public MonsterType[] MonsterTypes = Array.Empty<MonsterType>();
         /// <summary>The block radius of each fixture type (u16 at +2 of its record); 1 or less does not block.</summary>
         public int[] FixtureRadius = Array.Empty<int>();
+        /// <summary>The height of the body of each fixture type (<see cref="PartyMotion.SharesHeight"/>); empty in a game without heights.</summary>
+        public int[] FixtureHeight = Array.Empty<int>();
         /// <summary>The frames of each fixture type (byte 5 of its record): the world step cycles through them.</summary>
         public int[] FixtureFrames = Array.Empty<int>();
         /// <summary>The game's item types (OBJECTS.DAT): their names for the message line; null without them.</summary>
         public ItemTypes ItemTypes;
         /// <summary>The view tables (SINTAB): the sine table of the motion, the ray caster's tables.</summary>
         public ViewTables View;
+        /// <summary>The numbers of the world's rules that differ between the games (the profile's).</summary>
+        public WorldNumbers Numbers = new WorldNumbers();
+        /// <summary>
+        /// The party's height as the view's tables count it (<see cref="ViewTables.Eye"/>): 0xD4 on the floor, up to
+        /// 0x180; 0 in a game that knows no height (S).
+        /// </summary>
+        public int PartyHeight;
+        /// <summary>
+        /// The screen coordinate of the mark on the height bar (M, 0x10C at the top to 0x170 on the floor), as the last click
+        /// or drag left it; the game's height rules set it. 0: none yet.
+        /// </summary>
+        public int HeightBarRow;
+        /// <summary>The light by a wall's facing and the wall textures shown as others (<see cref="SceneFrame.FaceLight"/>, <see cref="SceneFrame.WallSwaps"/>); the game's view rules set them.</summary>
+        public readonly int[] FaceLight = new int[4];
+        public Dictionary<int, int> WallSwaps;
+        /// <summary>The world map is asked for: the party left its level by an exit to <see cref="WorldNumbers.WorldMapLevel"/>.</summary>
+        public bool WorldMapPending;
         /// <summary>The game's view layout: the darkness of each hour, the levels' own light, the sun's path.</summary>
         public ViewLayout ViewLayout;
         /// <summary>The objects of each sky set (INIT) as the hours leave them: object 0 is the sun or moon (g_sky_sets).</summary>
         public SkyObject[][] SkyObjects = Array.Empty<SkyObject[]>();
         /// <summary>What the last ray cast left: the column records, the crossed cells, the depth limit.</summary>
         public readonly RayCastState Rays = new RayCastState();
-        /// <summary>The palette set of each level (the level environment's palette_set).</summary>
+        /// <summary>The palette set of each level (the level environment's palette_set); not read where the wall set picks it (<see cref="WorldNumbers.WallSetPalette"/>).</summary>
         public int[] PaletteSetByLevel = Array.Empty<int>();
+        /// <summary>The set the play screen's pictures come from on each level (M, INIT); empty where the palette set picks them too (S).</summary>
+        public byte[] PictureSetByLevel = Array.Empty<byte>();
 
         /// <summary>The party was sent elsewhere during the current move (g_party_teleported).</summary>
         public bool PartyTeleported;
@@ -271,8 +300,18 @@ namespace DreamForge.Simulation
         public int Distancing = 0x80, FogLimit;
         /// <summary>The Sky option (g_opt_sky, on at the start; the game's menu switches it).</summary>
         public bool SkyOption = true;
+        /// <summary>P: which of the wall set's colour tables the frame is drawn with: 0 the usual ones, 1 the desert's edge's, 2 those of foul air.</summary>
+        public int ShadeZone;
+        /// <summary>The lightning in the sky of this frame (P).</summary>
+        public SkyFlash Flash;
         /// <summary>The palette set shown (g_palette_set).</summary>
         public int PaletteSet;
+        /// <summary>
+        /// The set the play screen's pictures come from now: the palette set's, or the level's own. A level behind the
+        /// table takes its last entry; M's program reads the byte behind the table there, which is the same number.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00032e50")]
+        public int PictureSet => PictureSetByLevel.Length == 0 ? Math.Max(0, PaletteSet) : PictureSetByLevel[Math.Max(0, Math.Min(Level, PictureSetByLevel.Length - 1))];
 
         /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds); the game fills them.</summary>
         public ClickTables Clicks = new ClickTables();
@@ -319,6 +358,7 @@ namespace DreamForge.Simulation
         public void SetHeldItem(int item, int identified)
         {
             HeldFlag = 0;
+            HeldBonus = 0;
             CursorSprite = HeldItem = item;
             if (item != -1)
             {
@@ -336,7 +376,10 @@ namespace DreamForge.Simulation
             Containers = new ContainerContents[Items.Containers.Length];
             for (int t = 0; t < Containers.Length; t++)
                 Containers[t] = new ContainerContents((int[])Items.Containers[t].StartSlots.Clone(), Items.Containers[t].StartMask);
-            Array.Copy(Items.StartCharges, ItemCharges, ItemTables.ChargeCount);
+            ItemCharges = (int[])Items.StartCharges.Clone();
+            SwitchedBurn = new int[Items.Switched.Length];
+            foreach (var (item, type) in Items.ContainerOf)
+                if (ItemTypes?[item] is { } t) t.Sub = type;
         }
 
         /// <summary>Whether <paramref name="i"/> names one of the 256 quest flags.</summary>
@@ -387,6 +430,10 @@ namespace DreamForge.Simulation
         /// The data is taken at once; the returned sequence enters the level and does the rest (the game's rules may say something on entering).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
+        [OriginalBug("DF-E300", "loading set the mark of the hours but not that of the half hours: after an older save was loaded in play, poison, sickness and what burns stood still until the game clock had passed the old game's mark",
+                     "the half hour starts anew as the hour does (owner, 22 December 2026, for both games)", "src/game/save/save.c, menzo-code2 0x00017664")]
+        [OriginalBug("DF-E301", "a message of the running game stayed in the message line after loading in play, with an older save until the ticks had passed the old game's",
+                     "loading ends it (rest of DF-E299: nothing of the running game is left)", "src/game/save/save.c, menzo-code2 0x00017664")]
         [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
                                                   "the templates are the records the layout finds from the end of the file; " +
                                                   "the portraits redrawn are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
@@ -409,6 +456,8 @@ namespace DreamForge.Simulation
             Clock.RebaseBootTicks(save.Ticks);
             Clock.Ticks = save.Ticks;
             Clock.TimeOfDay = save.TimeOfDay;
+            MessagePending = 0;
+            MessageExpires = Clock.Ticks - 1;
             SetHeldItem(save.HeldItem, save.HeldFlag);
             for (int m = 0; m < PartySize; m++)
             {
@@ -423,12 +472,14 @@ namespace DreamForge.Simulation
             SpellPanelMember[1] = save.SpellPanelMember[1];
             SpellPanelOpen[0] = SpellPanelOpen[1] = 0;
             GameClock.Set(this, save.GameClock);
+            Clock.EffectMark = save.GameClock;
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
             Array.Clear(SheetMode, 0, SheetMode.Length);     // pnl->member_sheet_mode
             TakeItemBlocks(save);
             NpcTemplates = save.BuiltIn == null ? Array.Empty<Character>() : Array.ConvertAll(save.BuiltIn, c => c?.Copy());
             Level = -1;
+            Story?.Loading(save);
             return EnterSavedLevel(save);
         }
 
@@ -445,8 +496,9 @@ namespace DreamForge.Simulation
                     var into = Containers[t];
                     if (into.Slots.Length > 0) Array.Copy(save.ContainerSlots[t], into.Slots, Math.Min(into.Slots.Length, save.ContainerSlots[t].Length));
                     into.Mask = save.ContainerMasks[t];
+                    into.Bonus = save.ContainerBonus?[t];
                 }
-            if (save.ItemCharges != null && save.ItemCharges.Length == ItemCharges.Length) Array.Copy(save.ItemCharges, ItemCharges, ItemCharges.Length);
+            if (save.ItemCharges != null) Array.Copy(save.ItemCharges, ItemCharges, Math.Min(save.ItemCharges.Length, ItemCharges.Length));     // Stone Prophet saves 20 of its 33
             if (save.OpenContainers != null && save.OpenContainers.Length == 4 * OpenContainers.Length)
                 for (int m = 0; m < OpenContainers.Length; m++)
                     OpenContainers[m] = new OpenContainer { Kind = save.OpenContainers[4 * m], Type = save.OpenContainers[4 * m + 1],
@@ -460,8 +512,9 @@ namespace DreamForge.Simulation
             yield return Request.Call(EnterLevel(save.Level));
             PendingStoryEvent = LoadStoryEvent;
             Missiles.Clear();       // the level entry empties the list (level_settle); the save's missiles follow it, as save_read sets their count after level_enter
-            for (int i = 0; i < save.MissileCount; i++) Missiles.Add(PlacedObject.Parse(save.Missiles, i * PlacedObject.Size));
+            if (save.MissileCount > 0) Missiles.AddRange(Numbers.Records.ListOf(LifeKind.Missile, save.Missiles));
             MissileCount = Missiles.Count;
+            Story?.Loaded(save);
             UpdateFixtureFlag();
         }
 

@@ -208,8 +208,25 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The saves beside a game's INIT file at <paramref name="initPath"/>: the SAVE.DAT (any case) of each SAVE* folder
         /// in its folder, in the folders' order ignoring case. The game list's check and the start take their party's
-        /// save from this list.
+        /// save from this list. A game whose installed files lie apart from its saves (P: the program's folder) has them in another
+        /// of its <paramref name="folders"/>, looked through when there is none beside INIT.
         /// </summary>
+        public static List<string> SaveFiles(string initPath, IEnumerable<string> folders)
+        {
+            var list = SaveFiles(initPath);
+            foreach (string f in folders)
+            {
+                if (list.Count > 0) break;
+                if (Directory.Exists(f)) list = SaveFiles(Path.Combine(f, "INIT"));
+            }
+            return list;
+        }
+
+        /// <summary>The folders <see cref="Resolve"/> looks in, none when the game has no entry.</summary>
+        public static List<string> Folders(string game, string overrideFolder) =>
+            string.IsNullOrWhiteSpace(overrideFolder) ? GameFolders(Load(out _), game) : new List<string> { overrideFolder.Trim() };
+
+        /// <summary>The saves beside <paramref name="initPath"/> alone.</summary>
         public static List<string> SaveFiles(string initPath)
         {
             var list = new List<string>();

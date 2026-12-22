@@ -18,6 +18,14 @@ namespace DreamForge.Simulation
         public const int Size = 0x16;
 
         public int Row, Col, Direction, Cell, Type, Timer, Count, StateBits;
+        /// <summary>How far above the floor it is, in the units of <see cref="GameState.PartyHeight"/>; only in a game with heights (M), and not in S's record.</summary>
+        public int Raise;
+        /// <summary>The record as the save held it, in a game whose records hold more than the fields here (M); null: none.</summary>
+        public byte[] Record;
+        /// <summary>The items a holding fixture has inside (<see cref="WorldNumbers.HoldingFixtures"/>), -1 an empty place; else null.</summary>
+        public int[] Holds;
+        /// <summary>A figure's state in a game whose figures walk by M's rules (<see cref="FigureWalk"/>); else null.</summary>
+        public FigureWalkState Walk;
 
         [PortedFrom("revenloft-re", "include/records.h", "struct placed_object")]
         public static PlacedObject Parse(byte[] b, int o) => new PlacedObject
@@ -80,6 +88,14 @@ namespace DreamForge.Simulation
         /// <summary>Bit 1 of byte +0x0b of the flag word (MONSTER_ABSENT_0B).</summary>
         public const int AbsentBit = 0x02000000;
 
+        /// <summary>A figure is dead and lies there (M, bit 11 of the flag word; S takes a dead figure out as absent).</summary>
+        public const int DeadBit = 0x800;
+        public bool Dead
+        {
+            get => (Direction & DeadBit) != 0;
+            set => Direction = value ? Direction | DeadBit : Direction & ~DeadBit;
+        }
+
         // The other bits of a figure's flag word (revenloft-re include/records.h, struct monster; src/game/combat/combat.c,
         // combrule.c). Byte +8: glow, the party's attack roll always hits (0x08); the figure flees (0x10); slow, the party hits it
         // 4 more easily and it hits 4 less easily (0x80). Byte +0x0b: it wanders (ambient, bit 2), its behaviour (bits 4-5), it moves erratically (bit 6).
@@ -104,10 +120,13 @@ namespace DreamForge.Simulation
         /// <summary>A figure's hit points: the short at +0x12.</summary>
         public int Hp { get => Count; set => Count = value; }
 
+        /// <summary>A picture the three bits of <see cref="Frame"/> cannot hold: P's egg has ten; 0: those bits.</summary>
+        public int WideFrame;
+
         /// <summary>The picture frame, bits 6-8 of the state word at +0x14.</summary>
         public int Frame
         {
-            get => (StateBits >> 6) & 7;
+            get => WideFrame != 0 ? WideFrame : (StateBits >> 6) & 7;
             set => StateBits = (StateBits & ~(7 << 6)) | (value & 7) << 6;
         }
 
@@ -167,10 +186,10 @@ namespace DreamForge.Simulation
         public readonly List<PlacedObject> Monsters = new List<PlacedObject>();
         public readonly List<PlacedObject> Fixtures = new List<PlacedObject>();
         public readonly List<PlacedObject> FloorItems = new List<PlacedObject>();
-        /// <summary>The fixture of each of the ten fixture groups ((type - 2) / 3), -1 none (g_view_group_fixture).</summary>
+        /// <summary>The fixture of each fixture group (S: ten, (type - 2) / 3), -1 none (g_view_group_fixture).</summary>
         [NotOriginal(NotOriginalKind.Addition, "the original keeps one table for all levels (g_view_group_fixture, zero at start) and sets it only when a level is read " +
                                                "from LEVELS.DAT, so on going back to a level the last read level's entries stand; here each level keeps its own, -1 for none")]
-        public readonly int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        public readonly int[] GroupFixture;
 
         // ==== Stage "automap", area 1: the level's notes (begin) ====
         /// <summary>
@@ -183,8 +202,9 @@ namespace DreamForge.Simulation
         public readonly byte[] Notes = new byte[AutomapNotes.BufferSize];
         // ==== Stage "automap", area 1: the level's notes (end) ====
 
-        public LevelState(int number, Level data)
+        public LevelState(int number, Level data, FixtureGroups groups = null)
         {
+            GroupFixture = (groups ?? FixtureGroups.Default).NoFixtures();
             Number = number;
             Data = data;
             Objects = new CellObjects(data);
@@ -192,8 +212,9 @@ namespace DreamForge.Simulation
         }
 
         // ==== Stage "saves", area 1: the level's work file (begin) ====
-        LevelState(int number, LevelWork work)
+        LevelState(int number, LevelWork work, FixtureGroups groups)
         {
+            GroupFixture = groups.NoFixtures();
             Number = number;
             Data = work.Level;
             Objects = new CellObjects(work.Level);
@@ -203,24 +224,26 @@ namespace DreamForge.Simulation
         /// <summary>
         /// A level as kept in its work file (a save's LEVnnn.DAT): its records, the doors moving, and its figures, fixtures and
         /// floor items taken as stored; each fixture group's fixture found again from the fixtures; the automap's notes as
-        /// read (none when the stored length is 0x7FF or more, as level_read leaves the cleared buffer).
+        /// read (none when the stored length is 0x7FF or more, as level_read leaves the cleared buffer). The game's
+        /// <paramref name="numbers"/> (null: S's) say which types form groups and how the records are stored.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read (the work file's branch)")]
         [OriginalBug("DF-E62", "found in the fork's reading of the original, not in revenloft-re's list: g_view_group_fixture was set only for a level read from LEVELS.DAT, " +
                                "so a level read from its work file (after loading or going back) showed the composed fixtures of the last level read afresh",
                      "the group's fixture is found from the level's own fixtures, as a level read afresh finds it", "src/game/level/load.c:490")]
-        public static LevelState FromWork(int number, LevelWork work)
+        public static LevelState FromWork(int number, LevelWork work, WorldNumbers numbers = null)
         {
-            var here = new LevelState(number, work);
-            here.Monsters.AddRange(PlacedObject.ListOf(work.Monsters));
-            here.Fixtures.AddRange(PlacedObject.ListOf(work.Fixtures));
-            here.FloorItems.AddRange(PlacedObject.ListOf(work.FloorItems));
+            var groups = numbers?.Groups ?? FixtureGroups.Default;
+            var here = new LevelState(number, work, groups);
+            var records = numbers?.Records ?? new LifeRecords();
+            here.Monsters.AddRange(records.ListOf(LifeKind.Figure, work.Monsters));
+            here.Fixtures.AddRange(records.ListOf(LifeKind.Fixture, work.Fixtures));
+            here.FloorItems.AddRange(records.ListOf(LifeKind.FloorItem, work.FloorItems));
             var notes = work.Level.Notes ?? Array.Empty<byte>();
             Array.Copy(notes, here.Notes, Math.Min(notes.Length, here.Notes.Length));
             for (int k = 0; k < here.Fixtures.Count; k++)
             {
-                int group = (here.Fixtures[k].Type - 2) / 3;
-                if (group >= 0 && group < 10) here.GroupFixture[group] = k;
+                if (groups.Of(here.Fixtures[k].Type, out int group, out _)) here.GroupFixture[group] = k;
             }
             return here;
         }
@@ -228,20 +251,22 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The level as its work file keeps it (level_save_work): its records in the per-column lists, the doors moving,
         /// its figures, fixtures and floor items, the automap cells <paramref name="automapCells"/> (null: the ones the
-        /// level was read with) and the automap's notes, the chain without its ending record (automap_notes_size).
+        /// level was read with) and the automap's notes, the chain without its ending record (automap_notes_size);
+        /// <paramref name="records"/> say how the game stores the figures, fixtures and items (null: S's).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
-        public LevelWork ToWork(byte[] automapCells = null)
+        public LevelWork ToWork(byte[] automapCells = null, LifeRecords records = null)
         {
+            records ??= new LifeRecords();
             var w = new LevelWork
             {
                 Level = Data,
                 WallObjects = new List<CellRecord>[Data.Width],
                 Doors = new List<CellRecord>[Data.Width],
                 DoorsMoving = Doors.Moving,
-                Monsters = PlacedObject.ToBytes(Monsters),
-                Fixtures = PlacedObject.ToBytes(Fixtures),
-                FloorItems = PlacedObject.ToBytes(FloorItems),
+                Monsters = records.ToBytes(LifeKind.Figure, Monsters),
+                Fixtures = records.ToBytes(LifeKind.Fixture, Fixtures),
+                FloorItems = records.ToBytes(LifeKind.FloorItem, FloorItems),
             };
             for (int x = 0; x < Data.Width; x++)
             {

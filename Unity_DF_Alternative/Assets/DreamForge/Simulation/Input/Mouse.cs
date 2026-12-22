@@ -85,7 +85,7 @@ namespace DreamForge.Simulation
                 s.ViewZoneActive = 0;
                 MovePanel.ResetLimits(g);    // g_pointer_game_ops.held_click_ended
             }
-            if (g.UiScreen == 0 && s.PointerMode == 1 && (eventMask & EventRightDown) != 0 && row > DeferBelowRow)
+            if (g.UiScreen == 0 && s.PointerMode == 1 && (eventMask & EventRightDown) != 0 && row > (g.Controls?.DeferBelowRow ?? DeferBelowRow))
             {
                 int rest = eventMask & ~EventRightDown;
                 if (!s.ClickDeferPending)
@@ -116,7 +116,7 @@ namespace DreamForge.Simulation
                     GetClamped(g, out s.PointerRow, out s.PointerCol, out s.PointerButtons);   // cursor_hide, cursor_show
                 }
                 s.CallbackButtons = buttons;
-                if (s.PointerRow == 0) g.MenuRequest = 1;
+                if (s.PointerRow <= (g.Controls?.MenuEdgeRow ?? 0)) g.MenuRequest = 1;
             }
         }
 
@@ -134,10 +134,11 @@ namespace DreamForge.Simulation
             {
                 if (s.MovePanelActive != 0)
                 {
-                    if (s.CallbackRow < MovePanel.PanelRow0) s.CallbackRow = MovePanel.PanelRow0;
-                    else if (s.CallbackRow > MovePanel.PanelRow1) s.CallbackRow = MovePanel.PanelRow1;
-                    if (s.CallbackCol < MovePanel.PanelCol0) s.CallbackCol = MovePanel.PanelCol0;
-                    else if (s.CallbackCol > MovePanel.PanelCol1) s.CallbackCol = MovePanel.PanelCol1;
+                    var panel = MovePanel.PanelBox(g);
+                    if (s.CallbackRow < panel.Y) s.CallbackRow = panel.Y;
+                    else if (s.CallbackRow >= panel.Y + panel.H) s.CallbackRow = panel.Y + panel.H - 1;
+                    if (s.CallbackCol < panel.X) s.CallbackCol = panel.X;
+                    else if (s.CallbackCol >= panel.X + panel.W) s.CallbackCol = panel.X + panel.W - 1;
                     clamped = true;
                 }
                 if (s.ViewZoneActive != 0)

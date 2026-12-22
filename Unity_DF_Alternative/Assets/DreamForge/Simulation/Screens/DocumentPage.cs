@@ -17,10 +17,15 @@ namespace DreamForge.Simulation
         /// <paramref name="music"/>'s song 1 meanwhile (the music before it faded out and the fade waited for); waits until the
         /// buttons are released, then a button or key, then all released and no key held; then the play screen shows again,
         /// the queued clicks are dropped, and the music fades out, the fade is waited for, and the group and song that played
-        /// before start again from their beginning.
+        /// before start again from their beginning. A game whose documents differ gives the caption's <paramref name="width"/>
+        /// (0: from the picture) and <paramref name="font"/> (-1: the layout's); with a <paramref name="secondFont"/> the first
+        /// click only changes the writing to that font.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_document")]
-        public static IEnumerable<Request> Show(GameState g, int picture, int caption, int textDx, int textDy, int music)
+        [PortedFrom("menzo-code2", "0x0003a478")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the second writing stands there at once; the original lets it run down over the first column by column (0x0001f2b4). " +
+                                                  "The voice that reads two of the documents out comes with the sound")]
+        public static IEnumerable<Request> Show(GameState g, int picture, int caption, int textDx, int textDy, int music, int width = 0, int font = -1, int secondFont = -1)
         {
             var l = g.InventoryLayout;
             if (l == null || l.DocumentGroup < 0) yield break;
@@ -33,19 +38,54 @@ namespace DreamForge.Simulation
             caption--;
             if (caption != -1)
             {
-                int font = System.Array.IndexOf(l.WideCaptions, caption) >= 0 ? l.WideCaptionFont : l.CaptionFont;
-                DrawCaption(g, page, at, caption, textDx, textDy, font);
+                if (font == -1) font = System.Array.IndexOf(l.WideCaptions, caption) >= 0 ? l.WideCaptionFont : l.CaptionFont;
+                DrawCaption(g, page, at, caption, textDx, textDy, font, width);
             }
             if (picture == l.MapDocument)
                 for (int k = 0; k < l.MapMarkFlags.Length; k++)
                     if (g.TestQuestFlag(l.MapMarkFlags[k]) != 0) DrawWhole(page, g.Art?.Sheet(l.DocumentGroup, l.MapMarkEntries[k]), l.DocumentGroup, l.MapMarkEntries[k], l.MapMarkRows[k], l.MapMarkCols[k]);
             g.Screen.Version++;
-            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0 && Keyboard.NextEvent(g, false) == 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) != 0 || Keyboard.NextEvent(g, false) != 0) yield return Request.Frame(1);
+            yield return Request.Call(PicturePage.Clicked(g));
+            if (secondFont != -1)
+            {
+                DrawPicture(g, page, picture);
+                DrawCaption(g, page, at, caption, textDx, textDy, secondFont, width);
+                g.Screen.Version++;
+                yield return Request.Call(PicturePage.Clicked(g));
+            }
             g.Screen.ClosePage();
             WorldClicks.Flush(g);
             yield return Request.Call(BringBack(g, savedGroup, savedSong));
+        }
+
+        /// <summary>The columns of the writing in a document with colours of its own: from the picture's left edge, and how wide.</summary>
+        const int WritingColumn = 0x20, WritingWidth = 0x100;
+
+        /// <summary>
+        /// Shows a document of Stone Prophet: picture <paramref name="picture"/> centred, alone on the screen in the colours of
+        /// COLORS entry <paramref name="palette"/>, with string <paramref name="text"/> in <paramref name="font"/> from
+        /// <paramref name="row"/> rows below the picture's corner, a line every <paramref name="step"/> rows. The music goes on.
+        /// It closes as the others do; one that a <paramref name="voice"/> reads out (-1: none) closes on a mouse button alone,
+        /// and the voice stops with it.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00045dc4")]
+        public static IEnumerable<Request> ShowInPalette(GameState g, int picture, int palette, int text, int font, int row, int step, int voice = -1)
+        {
+            yield return Request.Call(PicturePage.FadeTo(g, palette, page =>
+            {
+                var (top, left) = PicturePage.DrawCentred(g, page, picture);
+                TextWrap.Draw(page, g.Art?.Font(font), false, top + row, left + WritingColumn, step, WritingWidth, g.Art?.Text(text) ?? "");
+            }));
+            if (voice == -1) yield return Request.Call(PicturePage.Clicked(g));
+            else
+            {
+                SoundQueue.PlayVoice(g, voice);
+                while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                SoundQueue.Stop(g);
+            }
+            yield return Request.Call(PicturePage.FadeBack(g));
         }
 
         // The music before the document: faded out, waited for, then the group and song that played before from their start
@@ -116,11 +156,11 @@ namespace DreamForge.Simulation
             return new Placed(row, col, cols);
         }
 
-        // The caption word-wrapped from (dx, dy) off the picture's corner, as wide as the picture less dy on both sides.
-        static void DrawCaption(GameState g, IndexedCanvas page, Placed at, int caption, int dx, int dy, int font)
+        // The caption word-wrapped from (dx, dy) off the picture's corner, width columns wide, for 0 as wide as the picture less dy on both sides.
+        static void DrawCaption(GameState g, IndexedCanvas page, Placed at, int caption, int dx, int dy, int font, int width = 0)
         {
             var l = g.InventoryLayout;
-            TextWrap.Draw(page, g.Art?.Font(font), false, at.Row + dx, at.Col + dy, l.CaptionStep, at.Cols - dy * 2, g.Art?.Text(caption + l.CaptionStrings) ?? "");
+            TextWrap.Draw(page, g.Art?.Font(font), false, at.Row + dx, at.Col + dy, l.CaptionStep, width != 0 ? width : at.Cols - dy * 2, g.Art?.Text(caption + l.CaptionStrings) ?? "");
         }
 
         // All strips of an entry, one under the other (gfx_draw_resource_picture).

@@ -39,7 +39,7 @@ namespace DreamForge.Simulation
 
         static Character Member(GameState g, int member) => g.Party[member];
         static int Roll(GameState g, int n, int d, int perDie = 0, int bonus = 0) => Dice.Roll(g.Random, n, d, perDie, bonus);
-        static bool NoSkyHere(GameState g) => g.Here.Data.Header.Sky == NoSky;
+        internal static bool NoSkyHere(GameState g) => g.Here.Data.Header.Sky == NoSky;
 
         // ------------------------------------------------------------------ a figure attacks
 
@@ -76,7 +76,8 @@ namespace DreamForge.Simulation
             if ((effects & EffectInvisible) != 0) need = roll - 2;
             if ((effects & EffectBless) != 0) need--;
             if ((effects & EffectBlur) != 0) need -= 2;
-            int toBeat = type.ToHit - ac;
+            need += g.Story?.FigureRollChange(member) ?? 0;
+            int toBeat = type.ToHit - ac - g.Combat.FigureHitBonus;
             if ((monster.Flags & PlacedObject.SlowBit) != 0) toBeat += 4;
             return need >= toBeat ? MonsterHit.Hit : MonsterHit.Miss;
         }
@@ -336,12 +337,12 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_member_attack_roll")]
         [OriginalBug("DF-E9", "the weapon's enchantment was added to the number to beat, so an enchanted weapon hit worse",
                      "the enchantment lowers the number to beat; melee damage still has no enchantment", "src/game/combat/combat.c:85")]
-        public static bool MemberAttackRoll(GameState g, int member, PlacedObject monster, MonsterType type, int item, bool useStrength, out int roll)
+        public static bool MemberAttackRoll(GameState g, int member, PlacedObject monster, MonsterType type, int item, bool useStrength, out int roll, int handBonus = 0)
         {
             roll = 0;
             if ((monster.Flags & PlacedObject.GlowBit) != 0) return true;
-            int bonus = 0, rollBonus = 0;
-            if (item != -1) bonus = -g.ItemTypes[item].Enchantment;
+            int bonus = -handBonus, rollBonus = 0;
+            if (item != -1) bonus -= g.ItemTypes[item].Enchantment;
             if (useStrength) bonus -= StrengthHitBonus(g, member);
             int encumbrance = PartyInventory.EncumbranceLevel(g, member);
             if (encumbrance == 2) bonus++;
@@ -364,34 +365,34 @@ namespace DreamForge.Simulation
         /// The type's immunities on <paramref name="damage"/> from <paramref name="item"/> (-1 bare hands, a blunt blow):
         /// a blunt or edged weapon does nothing against the matching immunity; an enchanted weapon counts as its own
         /// class, blocked up to +2 by <see cref="MonsterType.ImmuneMagicLow"/> and from +3 by
-        /// <see cref="MonsterType.ImmuneMagicHigh"/>. At least 1.
+        /// <see cref="MonsterType.ImmuneMagicHigh"/>; what a spell added to the weapon (<paramref name="handBonus"/>, M)
+        /// counts with it. The same bits of the type's resistance (M) halve what is left. At least <see cref="CombatTables.LeastDamage"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_apply_resistance")]
         [OriginalBug("B055", "the enchantment byte was compared unsigned with -2, so bit 0x20000 blocked every enchanted weapon and bit 0x40000 none",
                      "bit 0x20000 blocks enchanted weapons up to +2, bit 0x40000 those from +3; ordinary weapons still go by 0x8000 and 0x4000",
                      "src/game/combat/combat.c:122-125")]
-        public static int ApplyResistance(GameState g, int damage, MonsterType type, int item)
+        [PortedFrom("menzo-code2", "0x0001ef64")]
+        public static int ApplyResistance(GameState g, int damage, MonsterType type, int item, int handBonus = 0)
         {
-            int adjusted = damage;
-            int immunity = type.Immunity, kind, enchantment = 0;
+            int kind = ItemClassBlunt, enchantment = handBonus;
             if (item != -1)
             {
                 var it = g.ItemTypes[item];
                 kind = it.Kind;
-                enchantment = it.Enchantment;
-                if (enchantment != 0) kind = ItemClassEnchanted;
+                enchantment += it.Enchantment;
             }
-            else kind = ItemClassBlunt;
+            if (enchantment != 0) kind = ItemClassEnchanted;
+            int bit = 0;
             switch (kind)
             {
-                case ItemClassBlunt: if ((immunity & MonsterType.ImmuneBlunt) != 0) adjusted = 0; break;
-                case ItemClassEdged: if ((immunity & MonsterType.ImmuneEdged) != 0) adjusted = 0; break;
-                case ItemClassEnchanted:
-                    if ((immunity & MonsterType.ImmuneMagicLow) != 0 && enchantment <= 2) adjusted = 0;
-                    if ((immunity & MonsterType.ImmuneMagicHigh) != 0 && enchantment >= 3) adjusted = 0;
-                    break;
+                case ItemClassBlunt: bit = MonsterType.ImmuneBlunt; break;
+                case ItemClassEdged: bit = MonsterType.ImmuneEdged; break;
+                case ItemClassEnchanted: bit = enchantment <= 2 ? MonsterType.ImmuneMagicLow : MonsterType.ImmuneMagicHigh; break;
             }
-            return adjusted < 1 ? 1 : adjusted;
+            if ((type.Immunity & bit) != 0) damage = 0;
+            if ((type.Resistance & bit) != 0) damage /= 2;
+            return Math.Max(damage, g.Combat.LeastDamage);
         }
 
         /// <summary>The damage bonus of exceptional strength for the warrior classes: +3 up to 75, +4 up to 90, +5 up to 99, +6 for 00.</summary>
@@ -407,18 +408,21 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The first part of member <paramref name="member"/>'s attack with <paramref name="weapon"/> (-1 bare-handed) on
         /// figure <paramref name="target"/> (-1: <paramref name="pickTarget"/> picks one, -1 none): the attack breaks
-        /// Invisibility; without sky a member of the rear row reaches a figure only with a two-handed weapon
+        /// Invisibility; without sky a member of the rear row reaches a figure only with a two-handed weapon while one of the front row is alive
         /// (<see cref="MemberBlow.Monster"/> -1: nobody in reach). The attack roll gives the hit; a hit rolls the damage -
         /// bare hands 1d2, a spell in hand the game's dice and sound, a weapon its dice plus the strength damage bonus (the
         /// table's, or the exceptional strength steps for the paladin, thief, fighter and ranger) - then the weapon's own
         /// rule (the game's) or the figure's immunities.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "party_attack_resolve")]
-        public static void AttackResolve(GameState g, int member, int weapon, int target, MemberBlow blow, Func<int, int> pickTarget = null)
+        [OriginalBug("DF-E373", "found in the fork's reading of Menzoberranzan (0x000207dc), the same in both games: with the whole front row dead the rear row may use its hands, but every blow " +
+                                "with bare hands or a one-handed weapon had no target",
+                     "Thomas, 22.12.2026: fixed in both games - with nobody alive in the front row the rear row strikes as the front row does", "src/game/combat/combrule.c, party_attack_resolve")]
+        public static void AttackResolve(GameState g, int member, int weapon, int target, MemberBlow blow, Func<int, int> pickTarget = null, int hand = 0)
         {
             if (target == -1) target = pickTarget?.Invoke(member) ?? -1;
             BreakInvisibility(g, member);
-            if (NoSkyHere(g) && target != -1 && (member & 2) != 0 && (weapon == -1 || g.ItemTypes[weapon].Grip != GripTwoHanded)) target = -1;
+            if (NoSkyHere(g) && target != -1 && !ItemRules.MemberCanAct(g, member) && (weapon == -1 || g.ItemTypes[weapon].Grip != GripTwoHanded)) target = -1;
             blow.Monster = target;
             blow.Hit = false;
             blow.Roll = 0;
@@ -427,9 +431,10 @@ namespace DreamForge.Simulation
             if (target == -1) return;
             var monster = g.Here.Monsters[target];
             var type = g.MonsterTypes[monster.Type];
-            blow.Hit = MemberAttackRoll(g, member, monster, type, weapon, true, out blow.Roll);
-            if (!blow.Hit) return;
             var c = Member(g, member);
+            int handBonus = c.SlotBonus[PartyInventory.SlotHand0 + hand];
+            blow.Hit = MemberAttackRoll(g, member, monster, type, weapon, true, out blow.Roll, handBonus);
+            if (!blow.Hit) return;
             int strength = c.Ability[StrengthIndex], strengthDamage;
             if (strength == StrengthExceptional && (ItemRules.HasClass(g, member, ItemRules.ClassPaladin) || ItemRules.HasClass(g, member, ItemRules.ClassThief)
                                                     || ItemRules.HasClass(g, member, ItemRules.ClassFighter) || ItemRules.HasClass(g, member, ItemRules.ClassRanger)))
@@ -441,9 +446,12 @@ namespace DreamForge.Simulation
             else
             {
                 var it = g.ItemTypes[weapon];
-                damage = Roll(g, it.DamageDice, it.DamageSides, it.DamageAdd, strengthDamage);
+                if (g.Combat.PlusAddsDamage) strengthDamage += it.Enchantment;
+                damage = Array.IndexOf(g.Combat.LargeTypes, monster.Type) >= 0
+                    ? Roll(g, it.LargeDice, it.LargeSides, it.LargeAdd, strengthDamage)
+                    : Roll(g, it.DamageDice, it.DamageSides, it.DamageAdd, strengthDamage);
             }
-            if (!g.Story.WeaponHit(member, weapon, monster, blow.Roll, ref damage)) damage = ApplyResistance(g, damage, type, weapon);
+            if (!g.Story.WeaponHit(member, weapon, monster, blow.Roll, ref damage)) damage = ApplyResistance(g, damage, type, weapon, handBonus);
             blow.Damage = damage;
         }
 
@@ -458,7 +466,7 @@ namespace DreamForge.Simulation
         {
             var c = Member(g, member);
             if (blow.Hit && weapon == g.Combat.TempHitPointItem && weapon != -1) c.TempHitPoints = blow.Damage;
-            int recovery = weapon == -1 || (weapon >= g.Items.HandSpellFirst && weapon <= g.Items.HandSpellLast) ? 0x12 : g.ItemTypes[weapon].Speed * 9;
+            int recovery = weapon == -1 || (weapon >= g.Items.HandSpellFirst && weapon <= g.Items.HandSpellLast) ? 0x12 : (g.Items.SpeedInOwnByte ? g.ItemTypes[weapon].SpeedByte : g.ItemTypes[weapon].Speed) * 9;
             if ((c.Effects & (EffectHaste | EffectSpeed)) != 0) recovery /= 2;
             if (blow.Hit)
             {
@@ -469,7 +477,8 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Attacking breaks Invisibility on the whole party and the attacker's Invisibility to Undead (its timer cleared);
+        /// Attacking breaks Invisibility on the whole party and the attacker's Invisibility to Undead (its timer cleared; another
+        /// effect in another game, <see cref="CombatTables.EndsOnAttack"/>);
         /// <paramref name="member"/> -1 (a missile of nobody) breaks only the first.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "party_break_invisibility")]
@@ -481,11 +490,11 @@ namespace DreamForge.Simulation
             for (int k = 0; k < GameState.PartySize; k++) g.Party[k].Effects &= ~EffectInvisible;
             if (member < 0) return;
             var c = Member(g, member);
-            if ((c.Effects & EffectInvisibleToUndead) != 0)
-            {
-                c.EffectTimer[InvisibleToUndeadTimer] = 0;
-                c.Effects &= ~EffectInvisibleToUndead;
-            }
+            int ends = g.Combat.EndsOnAttack;
+            if (!c.HasEffect(ends)) return;
+            c.EffectTimer[ends] = 0;
+            if (ends < Character.FirstWordEffects) c.Effects &= ~(1 << ends);
+            else c.Effects2 &= ~(1 << ends - Character.FirstWordEffects);
         }
 
         /// <summary>The member's level in class <paramref name="classId"/> (one of its three class slots); 1 without the class.</summary>
@@ -554,7 +563,7 @@ namespace DreamForge.Simulation
         public static bool PartyAllDown(GameState g)
         {
             for (int k = 0; k < GameState.PartySize; k++)
-                if (g.Party[k] == null || (g.Party[k].Status & StatusDown) == 0) return false;
+                if (g.Party[k] == null || (g.Party[k].Status & g.Combat.DownStatus) == 0 && g.Party[k].Race != g.Combat.CompanionPeople) return false;
             return true;
         }
 
@@ -566,17 +575,19 @@ namespace DreamForge.Simulation
         public static bool SavingThrow(GameState g, int member)
         {
             var c = Member(g, member);
-            int target = g.Combat.SaveDeath[c.ClassIds[0], c.Levels[0]];
+            int target = g.Combat.SaveDeath[c.ClassIds[0], c.Levels[0]] - (g.Story?.SaveBonus(member, false) ?? 0);
             return Roll(g, 1, 20) >= target;
         }
 
-        /// <summary>The saving throw against spells: like <see cref="SavingThrow"/> with the spell table, <paramref name="modifier"/> added to the number to reach.</summary>
+        /// <summary>The saving throw against spells: like <see cref="SavingThrow"/> with the spell table; <paramref name="bonus"/> lowers the number to reach.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_saving_throw_spell")]
         [OriginalBugKept("B056", "Thomas, 17.12.2026: kept - a member of several classes saves by its first class and level only", "src/game/combat/combat.c:259-264")]
-        public static bool SavingThrowSpell(GameState g, int member, int modifier)
+        [OriginalBug("DF-E371", "found in the fork's reading of Menzoberranzan (0x00019d70), the same in both games: the +2 of a member warded against a missile was added to the number to reach, so the ward made the throw harder",
+                     "Thomas, 22.12.2026: fixed in both games - the ward's 2 lowers the number to reach", "src/game/combat/combat.c:259-264, src/game/combat/missile.c:219")]
+        public static bool SavingThrowSpell(GameState g, int member, int bonus)
         {
             var c = Member(g, member);
-            int target = g.Combat.SaveSpell[c.ClassIds[0], c.Levels[0]] + modifier;
+            int target = g.Combat.SaveSpell[c.ClassIds[0], c.Levels[0]] - bonus - (g.Story?.SaveBonus(member, true) ?? 0);
             return Roll(g, 1, 20) >= target;
         }
 

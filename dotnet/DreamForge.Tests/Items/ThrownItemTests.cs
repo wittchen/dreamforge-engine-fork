@@ -47,7 +47,7 @@ namespace DreamForge.Tests.Items
         public void AThrownItemFliesItsRangeAndLands()
         {
             var g = Throwing();
-            TestWorld.Run(ThrownItems.Throw(g, Stone, 1, ThrownItems.StraightAhead, -1));
+            TestWorld.Run(ThrownItems.Throw(g, Stone, 1, g.Numbers.AheadColumn, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That(((it.Row, it.Col), it.Flying, it.Identified), Is.EqualTo((After(g, 5), false, true)));
@@ -59,7 +59,7 @@ namespace DreamForge.Tests.Items
         {
             var g = Throwing();
             g.Here.Data.SetWordAt(5 * TestWorld.W + 6, 1);
-            TestWorld.Run(ThrownItems.Throw(g, Stone, 0, ThrownItems.StraightAhead, -1));
+            TestWorld.Run(ThrownItems.Throw(g, Stone, 0, g.Numbers.AheadColumn, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That((it.Row, it.Col), Is.EqualTo(After(g, 3)));
@@ -70,7 +70,7 @@ namespace DreamForge.Tests.Items
         public void AReturningWeaponComesBackToTheThrowersHand()
         {
             var g = Throwing();
-            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0));
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, g.Numbers.AheadColumn, 0));
             Fly(g);
             Assert.That(g.Here.FloorItems, Is.Empty);
             Assert.That((g.Party[0].Items[PartyInventory.SlotHand0], PartyInventory.SlotIdentified(g, 0, PartyInventory.SlotHand0)), Is.EqualTo((Axe, 1)));
@@ -88,7 +88,7 @@ namespace DreamForge.Tests.Items
             g.Here.Data.SetWordAt(3 * TestWorld.W + 6, 1);
             g.Here.Data.SetWordAt(1 * TestWorld.W + 6, 1);
             FullHandsAndPack(g);
-            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0));
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, g.Numbers.AheadColumn, 0));
             var it = g.Here.FloorItems.Single();
             Assert.That((it.Type, it.Direction, it.Flying, it.Identified), Is.EqualTo((Axe, 0, false, true)));
         }
@@ -104,7 +104,7 @@ namespace DreamForge.Tests.Items
             var g = Throwing();
             FullHandsAndPack(g);
             for (int k = 0; k < FloorItems.Max - 1; k++) g.Here.FloorItems.Add(new PlacedObject { Type = Stone });
-            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, ThrownItems.StraightAhead, 0));
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 1, g.Numbers.AheadColumn, 0));
             Fly(g);
             var axes = g.Here.FloorItems.Where(i => i.Type == Axe).ToList();
             Assert.That((g.Here.FloorItems.Count, axes.Count, axes[0].Direction), Is.EqualTo((FloorItems.Max - 1, 1, 0)));
@@ -115,7 +115,7 @@ namespace DreamForge.Tests.Items
         public void AReturningWeaponFromTheCursorStaysWhereItLands()
         {
             var g = Throwing();
-            TestWorld.Run(ThrownItems.Throw(g, Axe, 0, ThrownItems.StraightAhead, -1));
+            TestWorld.Run(ThrownItems.Throw(g, Axe, 0, g.Numbers.AheadColumn, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That(((it.Row, it.Col), it.Flying), Is.EqualTo((After(g, 5), false)));
@@ -156,7 +156,7 @@ namespace DreamForge.Tests.Items
         public void AThrownItemHitsAFigureInItsWay()
         {
             var g = KnifeAndFigure(5, out var figure);
-            TestWorld.Run(ThrownItems.Throw(g, Knife, 1, ThrownItems.StraightAhead, -1));
+            TestWorld.Run(ThrownItems.Throw(g, Knife, 1, g.Numbers.AheadColumn, -1));
             Fly(g);
             var it = g.Here.FloorItems.Single();
             Assert.That((figure.Hp, it.Flying, g.Party[2].Effects), Is.EqualTo((46, false, 0)));
@@ -173,7 +173,7 @@ namespace DreamForge.Tests.Items
         public void TheThrowHitsAFigureRightInFrontOfTheParty()
         {
             var g = KnifeAndFigure(3, out var figure);
-            TestWorld.Run(ThrownItems.Throw(g, Knife, 1, ThrownItems.StraightAhead, -1));
+            TestWorld.Run(ThrownItems.Throw(g, Knife, 1, g.Numbers.AheadColumn, -1));
             var it = g.Here.FloorItems.Single();
             Assert.That((figure.Hp, it.Flying, g.Party[2].Effects, (it.Row, it.Col)), Is.EqualTo((46, false, 0, After(g, 1))));
         }

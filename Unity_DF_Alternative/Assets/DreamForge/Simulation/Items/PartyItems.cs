@@ -69,6 +69,40 @@ namespace DreamForge.Simulation
             return n;
         }
 
+        /// <summary>Whether pack slot <paramref name="slot"/> of member <paramref name="member"/> exists: one race's pack lacks the first four (<see cref="ItemTables.ShortPackRace"/>).</summary>
+        [PortedFrom("menzo-code2", "0x00035e50, 0x00024624")]
+        public static bool HasPackSlot(GameState g, int member, int slot) =>
+            slot > 3 || g.Items.ShortPackRace == -1 || g.Party[member].Race != g.Items.ShortPackRace;
+
+        /// <summary>
+        /// The item on the pointer and the one in slot <paramref name="slot"/> (pack or worn) of member
+        /// <paramref name="member"/> change places with their identified flags; either may be none. Nothing happens when a
+        /// slot rule forbids it (<paramref name="refusal"/> says why, null when there is nothing to say).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "for the engine's own character sheet, until the game's inventory screen is built; the slot rules are EquipRules'")]
+        public static bool SwapWithPointer(GameState g, int member, int slot, bool enforceClassRules, out string refusal)
+        {
+            refusal = null;
+            var who = member >= 0 && member < GameState.PartySize ? g.Party[member] : null;
+            if (who == null || (who.Status & ItemRules.StatusGone) != 0 || slot < 0 || slot >= who.Items.Length) return false;
+            int held = g.HeldItem, old = who.Items[slot];
+            if (held == -1 && old == -1) return false;
+            if (EquipRules.IsHand(slot) && HandUse.StaysInHand(g, old)) return false;
+            if (held != -1)
+            {
+                if (!HasPackSlot(g, member, slot)) return false;
+                refusal = EquipRules.Refusal(who, g.ItemTypes?[held], slot, enforceClassRules);
+                if (refusal != null) return false;
+            }
+            int heldIdentified = g.HeldFlag, heldBonus = g.HeldBonus;
+            g.SetHeldItem(old, old == -1 ? 0 : PartyInventory.SlotIdentified(g, member, slot));
+            g.HeldBonus = who.SlotBonus[slot];
+            PartyInventory.SetSlotIdentified(g, member, slot, 0);
+            PartyInventory.Put(g, member, slot, held, heldIdentified, heldBonus);
+            if (EquipRules.IsHand(slot)) who.HandReady[slot - EquipRules.RightHand] = 0;
+            return true;
+        }
+
         static bool Valid(SaveGame save, Inventory shared, ItemPlace p, bool source, out string error)
         {
             error = null;

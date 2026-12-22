@@ -31,6 +31,8 @@ namespace DreamForge.Simulation
         public int MageScrollFirst = -1, MageScrollLast = -1;
         /// <summary>Per spell level the last and the first mage scroll item (member_scribe_check's scroll_range).</summary>
         public int[][] ScrollRanges = Array.Empty<int[]>();
+        /// <summary>A scroll that holds the same spell as the one before it, so that it and the later ones of its level stand one spell lower (M); -1: none.</summary>
+        public int RepeatedScroll = -1;
         /// <summary>The quest flag every reading of a scroll on the book sets; the ticks the scribe message stays in the description bar.</summary>
         public int ScribeQuestFlag = -1, ScribeMessageTicks;
         /// <summary>The scribe messages: not understood, the suffix after the spell's name, already known.</summary>

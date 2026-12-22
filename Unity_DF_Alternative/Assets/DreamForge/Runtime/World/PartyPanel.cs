@@ -16,8 +16,8 @@ namespace DreamForge.World
     /// The party from a save (with the simulation its party, which joins and replacements change, as the frame's
     /// strip): portraits, names and hit points along the bottom, and a character sheet (C toggles it, 1-4 pick the
     /// character). With the simulation (S) C and 1-4 click the first member's or that member's
-    /// portrait instead, which opens the game's inventory (SimulationHost.OpenInventory). Read-only: nothing here
-    /// changes a character.
+    /// portrait instead, which opens the game's inventory (SimulationHost.OpenInventory); a game without an inventory
+    /// screen gets this sheet on the simulation's party (<see cref="SheetOnState"/>).
     ///
     /// Data: SAVE.DAT (docs/formats/saves.md), names and labels from T, portraits from RES1 (in the palette of
     /// the level's palette set; 0 in M), item names from OBJECTS.DAT; where they are comes from the profile's
@@ -39,8 +39,8 @@ namespace DreamForge.World
         ResFile res1;
         ColorsFile colors;
         Palette palette;
-        /// <summary>The palette set the portraits and icons are in (docs/formats/images.md; always 0 in M).</summary>
-        int pictureSet;
+        /// <summary>The palette set the portraits and icons are in (docs/formats/images.md).</summary>
+        int shownPalette;
         /// <summary>The option "Palette Intensity" the portraits and icons were made with (LevelLoader.ArtIntensity).</summary>
         int pictureIntensity;
         readonly Texture2D[] portraits = new Texture2D[SaveGame.PartySize];
@@ -99,9 +99,9 @@ namespace DreamForge.World
                 text = tPath != null ? TextFile.Open(tPath) : null;
                 res1 = resPath != null ? ResFile.Open(resPath) : null;
                 colors = colorsPath != null ? ColorsFile.Open(colorsPath) : null;
-                pictureSet = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel);
+                shownPalette = loader.PaletteSet;
                 pictureIntensity = loader.ArtIntensity;
-                palette = colors != null ? ScreenPalettes.Brightened(colors.Get(pictureSet), pictureIntensity) : null;
+                palette = colors != null ? ScreenPalettes.Brightened(colors.Get(shownPalette), pictureIntensity) : null;
                 if (text == null || res1 == null || palette == null)
                     Debug.LogWarning($"[PARTY] no names or portraits: {e1 ?? e2 ?? e3}");
 
@@ -128,7 +128,7 @@ namespace DreamForge.World
         public System.Collections.Generic.List<string> ListSaves()
         {
             string init = DataPaths.Resolve(loader.Game, "INIT", loader.DataFolderOverride, out _);
-            return init == null ? new System.Collections.Generic.List<string>() : DataPaths.SaveFiles(init);
+            return init == null ? new System.Collections.Generic.List<string>() : DataPaths.SaveFiles(init, DataPaths.Folders(loader.Game, loader.DataFolderOverride));
         }
 
         /// <summary>The title stored in a save (its first 50 bytes), or null if it can't be read.</summary>
@@ -149,7 +149,7 @@ namespace DreamForge.World
             // Any top-level game file gives the game folder; saves are in its SAVEnn subfolders.
             string init = DataPaths.Resolve(game, "INIT", over, out _);
             if (init == null) return null;
-            if (string.IsNullOrWhiteSpace(saveFolder)) return DataPaths.SaveFiles(init).FirstOrDefault();   // as the game list checks
+            if (string.IsNullOrWhiteSpace(saveFolder)) return DataPaths.SaveFiles(init, DataPaths.Folders(game, over)).FirstOrDefault();   // as the game list checks
             return DataPaths.FindFile(new[] { Path.Combine(Path.GetDirectoryName(init), saveFolder.Trim()) }, "SAVE.DAT");
         }
 
@@ -159,7 +159,7 @@ namespace DreamForge.World
         /// The members the panel shows: with the simulation its party, which joins and replacements change (the same rule
         /// as the frame's strip, GameFrame.StripState), else the save's.
         /// </summary>
-        Character[] Members
+        public Character[] Members
         {
             get
             {
@@ -167,6 +167,30 @@ namespace DreamForge.World
                 return g != null && Array.TrueForAll(g.Party, c => c != null) ? g.Party : save.Party;
             }
         }
+
+        /// <summary>
+        /// The simulation when it runs a game without an inventory screen of its own (InventoryLayout) yet: the character
+        /// sheet stands in for it, shows the simulation's party and moves items by its pointer; else null.
+        /// </summary>
+        public GameState SheetOnState
+        {
+            get
+            {
+                var g = loader.Host != null ? loader.Host.State : null;
+                return g != null && g.InventoryLayout == null ? g : null;
+            }
+        }
+
+        /// <summary>Opens member <paramref name="member"/>'s sheet in place of the inventory (<see cref="SheetOnState"/>), only
+        /// from the play screen as the inventory; false when it did not.</summary>
+        public bool OpenOnState(int member)
+        {
+            var g = SheetOnState;
+            return g != null && PlayScreenUp(g) && OpenSheet(member);
+        }
+
+        /// <summary>The play screen takes the clicks: no page, whole screen or menu of the simulation is open.</summary>
+        public static bool PlayScreenUp(GameState g) => g.UiScreen == WorldClicks.ScreenView && !g.Screen.FullOpen && !g.Screen.PageOpen && !g.MenuOpen;
 
         void MakePortraits()
         {
@@ -187,9 +211,9 @@ namespace DreamForge.World
         void FollowPaletteSet()
         {
             if (save == null || colors == null) return;
-            int set = PlayScreen.PaletteSet(loader.Profile.Screen, loader.CurrentLevel), intensity = loader.ArtIntensity;
-            if (set == pictureSet && intensity == pictureIntensity) return;
-            pictureSet = set;
+            int set = loader.PaletteSet, intensity = loader.ArtIntensity;
+            if (set == shownPalette && intensity == pictureIntensity) return;
+            shownPalette = set;
             pictureIntensity = intensity;
             palette = ScreenPalettes.Brightened(colors.Get(set), intensity);
             MakePortraits();
@@ -287,7 +311,9 @@ namespace DreamForge.World
                 var keys = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key };
                 for (int i = 0; i < keys.Length; i++)
                     if (keys[i].wasPressedThisFrame) member = i;
-                if (member >= 0) host.OpenInventory(member);
+                if (SheetOnState == null) { if (member >= 0) host.OpenInventory(member); }
+                else if (sheetVisible && kb.cKey.wasPressedThisFrame) sheetVisible = false;
+                else if (member >= 0) OpenOnState(member);
                 if (kb.pKey.wasPressedThisFrame) panelVisible = !panelVisible;
                 FreeMouseWhileSheetOpen();
                 return;
@@ -341,6 +367,7 @@ namespace DreamForge.World
         /// picks its item (a second click on it lets go), or puts the picked item there if the slot is empty.</summary>
         public void ClickBackpack(int character, int slot)
         {
+            if (SheetOnState != null) { ClickOnState(character, slot); return; }
             var c = save.Party[character];
             if (c.Items[slot] >= 0)
             {
@@ -350,6 +377,16 @@ namespace DreamForge.World
                 return;
             }
             if (held != null) MoveHeld(new ItemPlace(character, slot));
+        }
+
+        /// <summary>
+        /// A click on slot <paramref name="slot"/> of member <paramref name="member"/> with the simulation: the item on the
+        /// pointer and the one there change places (PartyItems.SwapWithPointer). Returns why not, null when there is nothing to say.
+        /// </summary>
+        public string ClickOnState(int member, int slot, bool enforceClassRules = true)
+        {
+            PartyItems.SwapWithPointer(SheetOnState, member, slot, enforceClassRules, out moveMessage);
+            return moveMessage;
         }
 
         /// <summary>A click on shared inventory entry <paramref name="index"/> picks it; index -1 (the Put box)
@@ -553,6 +590,18 @@ namespace DreamForge.World
                 if (click && inside) { ClickBackpack(selected, s); ev.Use(); }
             }
             ry += 2 * (ih + 4);
+            if (SheetOnState == null) ry = DrawShared(rx, ry, colW, sh, iw, ih, click, heldColour, gold, pale, ref hover);
+            int carried = c.Items.Take(Character.BackpackSlots).Count(i => i >= 0);
+            Draw(new Rect(rx, ry, colW + 12, sh), hover ?? moveMessage ?? (carried == 0 ? "(empty)" : "click an item, then an empty slot; 1-4 switch"),
+                 hover != null ? pale : moveMessage != null ? gold : Color.gray, small);
+            var hint = new GUIStyle(small) { alignment = TextAnchor.UpperRight };
+            Draw(new Rect(x, y + 8, w - 12, sh), "1-4 character   V game screen   C close", Color.gray, hint);
+        }
+
+        /// <summary>The first entries of the engine's shared inventory and the Put box under the backpack; returns the row below them.</summary>
+        float DrawShared(float rx, float ry, float colW, float sh, float iw, float ih, bool click, Color heldColour, Color gold, Color pale, ref string hover)
+        {
+            var ev = Event.current;
             var shared = loader.Inventory;
             const int fit = 5;
             int count = shared?.Items.Count ?? 0, shown = Mathf.Min(fit, count);
@@ -578,12 +627,7 @@ namespace DreamForge.World
                 if (inside) hover = ItemName(shared.Items[k]);
                 if (click && inside) { ClickShared(k); ev.Use(); }
             }
-            ry += ih + 4;
-            int carried = c.Items.Take(Character.BackpackSlots).Count(i => i >= 0);
-            Draw(new Rect(rx, ry, colW + 12, sh), hover ?? moveMessage ?? (carried == 0 ? "(empty)" : "click an item, then an empty slot; 1-4 switch"),
-                 hover != null ? pale : moveMessage != null ? gold : Color.gray, small);
-            var hint = new GUIStyle(small) { alignment = TextAnchor.UpperRight };
-            Draw(new Rect(x, y + 8, w - 12, sh), "1-4 character   V game screen   C close", Color.gray, hint);
+            return ry + ih + 4;
         }
 
         void OnDestroy()

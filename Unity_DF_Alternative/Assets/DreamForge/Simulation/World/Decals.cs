@@ -37,11 +37,12 @@ namespace DreamForge.Simulation
                 var r = objects.Find(x, y);
                 if (r == null || (r.Flags & rule.DecalFlag) == 0) continue;
                 if (r.Kind == rule.KindNeedingFlag && (r.Flags & rule.KindFlag) == 0) continue;
+                if (r.Kind == rule.PitKind && ((r.Flags & 3) == 0 || (r.Flags & 4) == 0)) continue;
                 result.Add(new Decal
                 {
                     X = x, Y = y, Kind = r.Kind,
                     Ceiling = (r.Flags & rule.CeilingFlag) != 0,
-                    Entry = textureBase + r.ExtraArg1,
+                    Entry = textureBase + (rule.PictureInLastByte ? r.Row : r.ExtraArg1),
                 });
             }
             return result;

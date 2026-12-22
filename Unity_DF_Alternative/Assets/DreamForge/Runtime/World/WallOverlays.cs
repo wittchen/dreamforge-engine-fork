@@ -2,8 +2,10 @@
 // Pictures drawn on wall faces by cell records: wall switches (kind 2, including the disabled ones that are
 // pictures only, such as level 1's banners) and locks (kind 4). Documented (docs/formats/levels.md): 0x08
 // wall overlay, 0x0E wall face, 0x0F 0-1 upper row, 2-3 lower row. The rest is INFERRED, as marked below. M and P
-// only: S has no overlays, its switch and lock pictures are wall textures.
+// only: S has no overlays, its switch and lock pictures are wall textures. M also puts a picture of the wall set on the
+// walls beside its doors (LevelLayout.DoorFrameOverlay, DoorFrames).
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Formats;
 using UnityEngine;
 
@@ -11,10 +13,13 @@ namespace DreamForge.World
 {
     public struct WallOverlay
     {
+        /// <summary>The cell record the picture belongs to; null for a door frame's.</summary>
         public CellRecord Record;
         /// <summary>The wall cell the record is on, and the open cell its face looks into.</summary>
         public Vector2Int Wall, From;
         public int Face, Row, Half;
+        /// <summary>The picture beside a door: in the middle of the face instead of on a half.</summary>
+        public bool DoorFrame;
         /// <summary>RES4 entry: a type-6 column shape, drawn like a masked wall half.</summary>
         public int Entry;
     }
@@ -67,7 +72,6 @@ namespace DreamForge.World
         {
             var list = new List<WallOverlay>();
             if (!lv.Layout.RecordsHaveFace) return list;
-            int rows = LevelTextures.Rows(lv.Header);
             foreach (var r in lv.Records)
             {
                 if (!IsOverlayKind(r.Kind)) continue;
@@ -80,15 +84,52 @@ namespace DreamForge.World
                 { skipped?.Add($"{at}: the face doesn't look into an open cell"); continue; }
                 if (doorCells != null && doorCells.Contains(wall)) { skipped?.Add($"{at}: on a door"); continue; }
                 int row = Row(r.Row);
-                if (row >= rows) { skipped?.Add($"{at}: upper row on a one-row level"); continue; }
-                int entry = textures.ShapeEntry(r.Overlay);
+                var own = textures.At(r.X, r.Y);
+                if (row >= LevelTextures.Rows(own.Header)) { skipped?.Add($"{at}: upper row on a one-row level"); continue; }
+                int entry = own.ShapeEntry(r.Overlay);
                 if (entry < 0) { skipped?.Add($"{at}: overlay is not a column shape in the wall set"); continue; }
                 list.Add(new WallOverlay
                 {
                     Record = r, Wall = wall, From = from, Face = r.Face, Row = row, Half = Half(r.Row), Entry = entry,
                 });
             }
+            DoorFrames(lv, textures, list);
             return list;
         }
+
+        /// <summary>
+        /// The pictures beside doors (0x48c9c, 0x48bc4): a wall cell with the door-frame bit shows its wall set's picture
+        /// (LevelLayout.DoorFrameOverlay, 0 = none) in the middle of one face, in every row the wall has.
+        /// </summary>
+        static void DoorFrames(Level lv, LevelTextures textures, List<WallOverlay> list)
+        {
+            var bySet = lv.Layout.DoorFrameOverlay;
+            if (bySet == null) return;
+            var entries = textures.Regions.ToDictionary(t => t, t => t.Header.WallSet is var set && set >= 0 && set < bySet.Length && bySet[set] != 0 ? t.ShapeEntry(bySet[set]) : -1);
+            if (entries.Values.All(e => e < 0)) return;
+            bool Inside(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < lv.Width && c.y < lv.Height;
+            for (int y = 0; y < lv.Height; y++)
+            for (int x = 0; x < lv.Width; x++)
+            {
+                var cell = lv.At(x, y);
+                if (cell.IsOpen || cell.DoorLeaf || !cell.DoorFrame) continue;
+                var own = textures.At(x, y);
+                int entry = entries[own], rows = LevelTextures.Rows(own.Header);
+                if (entry < 0) continue;
+                var wall = new Vector2Int(x, y);
+                int face = 3;                                                 // the last side isn't tested
+                foreach (int f in FrameOrder)
+                {
+                    var next = wall + FaceStep(f);
+                    if (Inside(next) && lv.At(next.x, next.y).DoorLeaf) { face = f; break; }
+                }
+                var from = wall + FaceStep(face);
+                if (!Inside(from) || !lv.At(from.x, from.y).IsOpen && !lv.At(from.x, from.y).DoorLeaf) continue;   // nobody sees it
+                for (int row = 0; row < rows; row++)
+                    list.Add(new WallOverlay { Wall = wall, From = from, Face = face, Row = row, DoorFrame = true, Entry = entry });
+            }
+        }
+
+        static readonly int[] FrameOrder = { 0, 2, 1 };
     }
 }

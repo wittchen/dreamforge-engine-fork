@@ -98,7 +98,7 @@ namespace DreamForge.Simulation
             {
                 string init = DataPaths.FindFile(folders, "INIT");
                 if (init == null) return $"INIT not found in: {string.Join("; ", folders)}";
-                saves = DataPaths.SaveFiles(init);
+                saves = DataPaths.SaveFiles(init, folders);
             }
             catch (Exception e) { return $"the saves can't be looked for: {e.GetType().Name}: {e.Message}"; }
             if (saves.Count == 0) return "no SAVEnn folder with a SAVE.DAT beside INIT: the game takes its party from a save";

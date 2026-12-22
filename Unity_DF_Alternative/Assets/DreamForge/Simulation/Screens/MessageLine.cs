@@ -15,6 +15,7 @@ namespace DreamForge.Simulation
         public const int CopiedRows = 0xc;
         /// <summary>Where the text starts, and its font.</summary>
         public const int TextRow = 0x107, TextCol = 0x22, Font = 1;
+        static readonly MessageLineLayout Default = new MessageLineLayout();
 
         /// <summary>
         /// A pending message is drawn over the restored strip and is no longer pending. Only the 12 x 256 region the
@@ -27,14 +28,20 @@ namespace DreamForge.Simulation
         {
             if (g.MessagePending == 0) return;
             Restore(g);
-            var font = g.Art?.Font(Font);
+            var l = g.Art?.Layout?.Message ?? Default;
+            var font = g.Art?.Font(l.Font);
             if (font != null)
             {
-                var clip = new ScreenBox(Col, Row, Cols, CopiedRows);
-                int col = TextCol;
+                int col = l.TextCol;
+                if (l.Centred)
+                {
+                    int width = 0;
+                    foreach (char c in g.MessageText) width += font.Advance(c);
+                    col = l.Box.X + ((l.Box.W - width) >> 1);
+                }
                 foreach (char c in g.MessageText)
                 {
-                    if (c < GameFont.Characters) g.Screen.Message.DrawShaded(Picture.Of(font.Sheet, c, font.Res, font.Entry), col, TextRow, 0, clip);
+                    if (c < GameFont.Characters) g.Screen.Message.DrawShaded(Picture.Of(font.Sheet, c, font.Res, font.Entry), col, l.TextRow, 0, l.Box);
                     col += font.Advance(c);
                 }
             }
@@ -58,11 +65,13 @@ namespace DreamForge.Simulation
         static void Restore(GameState g)
         {
             var c = g.Screen.Message;
-            int last = (Row + SavedRows) * c.Width;
-            var kept = new short[Cols];
-            System.Array.Copy(c.Px, last + Col, kept, 0, Cols);
+            var l = g.Art?.Layout?.Message ?? Default;
+            if (l.SavedRows >= l.Box.H) { c.Fill(IndexedCanvas.Clear); return; }
+            int last = (l.Box.Y + l.SavedRows) * c.Width + l.Box.X;
+            var kept = new short[l.Box.W];
+            System.Array.Copy(c.Px, last, kept, 0, l.Box.W);
             c.Fill(IndexedCanvas.Clear);
-            System.Array.Copy(kept, 0, c.Px, last + Col, Cols);
+            System.Array.Copy(kept, 0, c.Px, last, l.Box.W);
         }
     }
 }

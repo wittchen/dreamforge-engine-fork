@@ -171,7 +171,7 @@ namespace DreamForge.Tests.Audio
         [Test]
         public void ASilentSongThatNeverEndsHoldsTheCommandsForASecondOnly()
         {
-            byte[] endless = MakeXmidi(new SeqDef(Endless(0x30), Timb), new SeqDef(Endless(0x3c), Timb), new SeqDef(Endless(0x43), Timb));
+            byte[] endless = MakeXmidi(new SeqDef(Endless(0x30)), new SeqDef(Endless(0x3c), Timb), new SeqDef(Endless(0x43), Timb));
             var p = Make(endless, new List<string>());
             p.PlayMusic(Group, 1, 0, 100, 100, false);
             Seconds(p, 0.1);
@@ -181,6 +181,23 @@ namespace DreamForge.Tests.Audio
             Assert.That(p.Applied, Is.EqualTo(taken + 1), "the start still waits");
             Seconds(p, 0.2);
             Assert.That((p.Applied, p.MusicSong), Is.EqualTo((taken + 2, 2)), "after 120 services it goes");
+        }
+
+        /// <summary>A song 0 with timbres is music (M): the stop does not run it, and the next song starts at once.</summary>
+        [Test]
+        public void ASongZeroThatIsMusicIsNotRunToStopAnother()
+        {
+            byte[] music = MakeXmidi(new SeqDef(Endless(0x30), Timb), new SeqDef(Endless(0x3c), Timb));
+            var p = Make(music, new List<string>());
+            p.PlayMusic(Group, 1, 0, 100, 100, false);
+            Seconds(p, 0.1);
+            p.StopMusic();
+            Seconds(p, 0.5);
+            Assert.That(Seconds(p, 0.2), Is.LessThan(1e-6), "silence but for the chip's decay");
+            Assert.That(p.MusicSong, Is.EqualTo(-1));
+            p.PlayMusic(Group, 1, 0, 100, 100, false);
+            Play(p, 1);
+            Assert.That((p.MusicSong, p.MusicState), Is.EqualTo((1, SequenceStatus.Playing)));
         }
 
         /// <summary>After another output device made a new engine, the song that sounded starts again there; a stopped one doesn't.</summary>

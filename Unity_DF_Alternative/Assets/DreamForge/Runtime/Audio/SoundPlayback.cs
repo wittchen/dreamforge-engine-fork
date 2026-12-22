@@ -68,7 +68,7 @@ namespace DreamForge.Audio
         // the audio thread's: the song the music commands address (g_snd_cur_song), the tempo last sent
         // (g_snd_music_tempo), the wait for the silent song
         int curSong = -1, musicTempo = 100, silentLeft;
-        bool silent;
+        bool silent, songZeroSounds;
 
         // the main thread's: the group last queued, to load a group only when it changes; the song that sounds, for another device
         byte[] sentGroup;
@@ -143,14 +143,14 @@ namespace DreamForge.Audio
         public void PlaySample(int sample, int file, int volume)
         {
             byte[] entry = readEntry(file, sample);
-            if (entry == null || !VocFile.SoundPayload(entry, out int at, out int n) || n < 0x16)
+            if (entry == null || !VocFile.SoundData(entry, out byte[] voice, out int at, out int n) || n < 0x16)
             {
                 Queue(new Command { Kind = Kind.Stop });
                 log($"[SOUND] sample {sample} of RES{file}: no such sound entry{Muted}");
                 return;
             }
-            Queue(new Command { Kind = Kind.Play, Data = entry, Offset = at, Count = n, Volume = volume });
-            log($"[SOUND] sample {sample} of RES{file} at volume {volume}, {Describe(entry, at, n)}{Muted}");
+            Queue(new Command { Kind = Kind.Play, Data = voice, Offset = at, Count = n, Volume = volume });
+            log($"[SOUND] sample {sample} of RES{file} at volume {volume}, {Describe(voice, at, n)}{Muted}");
         }
 
         /// <summary>Stops the sample that plays (snd_sfx_stop).</summary>
@@ -288,13 +288,19 @@ namespace DreamForge.Audio
 
         /// <summary>
         /// The driver's half of snd_music_stop: the song halted if it plays, then the silent song 0 at volume 0 started;
-        /// the commands after it wait until it has ended (<see cref="Waiting"/>).
+        /// the commands after it wait until it has ended (<see cref="Waiting"/>). M halts the song and no more: the song 0 of
+        /// some of its groups is music, which its TIMB chunk tells (every song 0 of S lacks one).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_stop")]
         void StopSong()
         {
             if (curSong == -1) return;
             if (music.Status(curSong) == SequenceStatus.Playing) music.Stop(curSong);
+            if (songZeroSounds)
+            {
+                curSong = -1;
+                return;
+            }
             music.SetVolume(0, 0, 0);
             music.SetTempo(0, musicTempo, 0);
             music.Start(0);
@@ -309,6 +315,7 @@ namespace DreamForge.Audio
         {
             if (!c.SameGroup)
             {
+                songZeroSounds = c.Data != null && XmidiFile.Find(c.Data, 0, c.Data.Length, 0, out var zero) && zero.TimbSize > 0;
                 music.Library = c.Timbres;
                 music.LoadGroup(c.Data, 0, c.Data?.Length ?? 0);            // no data: the group loaded before is released
             }

@@ -241,7 +241,7 @@ static class P
         var m = g.Party[member];
         int levelShown = (byte)m.Record[LevelShownAt], first = m.Record[FirstShownAt];
         DrawCasterIcon(c, g, member, 4);
-        DrawCasterIcon(c, g, member ^ 1, InventoryScreen.StatusTint(g.Party[member ^ 1]));
+        DrawCasterIcon(c, g, member ^ 1, InventoryScreen.StatusTint(g, g.Party[member ^ 1]));
         c.Draw(Spr(g, 0, Hud(g) + 0x15 + g.PaletteSet, 0), col, row);
         c.Draw(Spr(g, 0, Hud(g) + 0x1a + g.PaletteSet, levelShown), levelShown * 16 + col + 8, row + 3);
         row += 0x11;

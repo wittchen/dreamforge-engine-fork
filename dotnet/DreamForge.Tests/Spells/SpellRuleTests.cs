@@ -84,7 +84,7 @@ namespace DreamForge.Tests.Spells
                 I32(o + 0x123, c.StrengthBoost);
                 I32(o + 0x127, c.DexBoost);
                 I32(o + 0x132, c.Effects);
-                for (int k = 0; k < MemberEffects.SpellEffectCount; k++) I32(o + 0x136 + 4 * k, c.EffectTimer[k]);
+                for (int k = 0; k < c.EffectTimer.Length; k++) I32(o + 0x136 + 4 * k, c.EffectTimer[k]);
                 I32(o + 0x1ea, c.AbsorbExtra);
                 I32(o + 0x1f2, c.StoneskinCount);
             }

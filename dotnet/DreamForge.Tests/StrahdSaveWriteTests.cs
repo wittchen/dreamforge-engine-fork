@@ -38,6 +38,37 @@ namespace DreamForge.Tests
             return store;
         }
 
+        /// <summary>DF-E299, DF-E300: after loading in play the loaded cell is the last cell, and the half hours count from the loaded clock.</summary>
+        [Test]
+        public void LoadingLeavesNothingOfTheRunningGame()
+        {
+            var g = TestWorld.QuickStart();
+            (g.Motion.LastRow, g.Motion.LastCol) = (1, 2);
+            g.Clock.EffectMark += 1000000;
+            TestWorld.RunClicking(g, SaveGames.Load(g, QuickStartStore(), 1, new Out<bool>()));
+            Assert.That((g.Motion.LastRow, g.Motion.LastCol), Is.EqualTo(((short)(g.PartyY >> 16), (short)(g.PartyX >> 16))), "the cell entered");
+            Assert.That(g.Clock.EffectMark, Is.EqualTo(g.Clock.GameClock), "the half hour's mark");
+            g.PostMessage("old");
+            TestWorld.RunClicking(g, SaveGames.Load(g, QuickStartStore(), 1, new Out<bool>()));
+            Assert.That((g.MessagePending, g.MessageExpires < g.Clock.Ticks), Is.EqualTo((0, true)), "the message line (DF-E301)");
+        }
+
+        /// <summary>Saved at once after an arrival whose cell has a trigger, the loaded party enters the cell with its first step; once entered, it does not enter it again.</summary>
+        [TestCase(-1, true)]
+        [TestCase(93, false)]
+        public void ACellArrivedInIsEnteredAfterLoading(int lastRow, bool pending)
+        {
+            var g = TestWorld.QuickStart();
+            TestWorld.RunClicking(g, LevelEntry.Enter(g, 10));
+            (g.PartyX, g.PartyY) = (22 << 16 | 0x8000, 93 << 16 | 0x8000);
+            (g.Motion.LastRow, g.Motion.LastCol) = (lastRow, 22);
+            var store = new MemorySaveStore();
+            Assert.That(SaveGames.Save(g, store, 2, "arrived"), Is.True);
+            var loaded = new Out<bool>();
+            TestWorld.RunClicking(g, SaveGames.Load(g, store, 2, loaded));
+            Assert.That((loaded.Value, g.Motion.LastRow), Is.EqualTo((true, pending ? -1 : 93)));
+        }
+
         // The offsets from <from> on where two files differ, and a difference in length.
         static List<int> Differences(byte[] a, byte[] b, int from)
         {

@@ -77,8 +77,14 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>Record kinds the ported rules name (revenloft-re src/game/world/interact.c MAP_OBJECT_*, move.c).</summary>
-        public const byte KindDecal = 0, KindDoor = 1, KindSwitch = 2, KindMarker = 3, KindLock = 4, KindSpinner = 6,
-                          KindTeleporter = 8, KindPicture = 10;
+        public const byte KindDecal = 0, KindDoor = 1, KindSwitch = 2, KindMarker = 3, KindLock = 4, KindSpinner = 6;
+        /// <summary>The exits' and the wall pictures' kinds in S and M; <see cref="LevelLayout.ExitKind"/> and <see cref="LevelLayout.PictureKind"/> name each game's.</summary>
+        public const byte KindTeleporter = 8, KindPicture = 10;
+
+        /// <summary>The record is an exit to another place.</summary>
+        public bool IsExit(CellRecord r) => r != null && r.Kind == lv.Layout.ExitKind;
+        /// <summary>The record is a picture on a wall.</summary>
+        public bool IsPicture(CellRecord r) => r != null && r.Kind == lv.Layout.PictureKind;
 
         public Level Level => lv;
 
@@ -154,7 +160,7 @@ namespace DreamForge.Simulation
         /// Trigger operation 0 (open), 1 (close) or 2 (toggle) on cell (x, y). A door is opened only when closed
         /// (phase not 0), closed only when open, and moved through <paramref name="doors"/> with its enabled flag
         /// forced on for the call. Any other record: open and close set and clear its enabled flag; toggle flips the
-        /// enabled flag of a spinner (kind 6) and the position bit of anything else.
+        /// enabled flag of a spinner (kind 6) and the position bit of anything else. A pit (P) opens and closes by its position bits.
         /// </summary>
         /// <param name="doorwayClear">Whether nothing stands in the door's way (the party, a monster).</param>
         [PortedFrom("revenloft-re", "src/game/script/trigops.c", "script_trigger_op")]
@@ -166,10 +172,12 @@ namespace DreamForge.Simulation
             switch (op)
             {
                 case 0:
+                    if (obj.Kind == lv.Layout.PitKind) { obj.Flags = (byte)(obj.Flags & ~3 | 1); return CellOpResult.PositionChanged; }
                     if (obj.Kind != KindDoor) { obj.Flags |= 0x04; return CellOpResult.Enabled; }
                     door = obj.Arg6 != 0;
                     break;
                 case 1:
+                    if (obj.Kind == lv.Layout.PitKind) { obj.Flags = (byte)(obj.Flags & ~3); return CellOpResult.PositionChanged; }
                     if (obj.Kind != KindDoor) { obj.Flags = (byte)(obj.Flags & ~0x04); return CellOpResult.Disabled; }
                     door = obj.Arg6 == 0;
                     break;
@@ -204,7 +212,7 @@ namespace DreamForge.Simulation
         /// cell's wall type to the argument; 8, 9 and 10 set, clear and toggle the quest flag of the argument; 11 is the
         /// game's story operation, whose state part (<see cref="IStoryHooks.StoryState"/>) may close the cell's object;
         /// 12 makes the argument the pending story event. Returns <see cref="OperationDone"/>, or the opcode when the rest
-        /// is the caller's (3, 5, 6, 7, 11 without a state part, undefined ones).
+        /// is the caller's (3, 5, 6, 7, 13, 11 without a state part, undefined ones).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigops.c", "script_trigger_op")]
         public int Apply(GameState g, TriggerAction op)

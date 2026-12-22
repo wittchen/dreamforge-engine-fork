@@ -30,6 +30,12 @@ namespace DreamForge.World
         /// shows there as in the original and no wall further back shows through.
         /// </summary>
         public bool CeilingBehind;
+        /// <summary>The eye sees at least the floor in that picture; the other half is the ceiling (<see cref="CeilingBehind"/>) or the sky.</summary>
+        public bool PictureBehind;
+        /// <summary>Nothing stands at the map's edge: the picture behind shows there, as a ray that leaves the map draws nothing (P).</summary>
+        public bool OpenEdge;
+        /// <summary>The party sees through illusions: their walls are a part of their own, drawn half through, and what lies behind them is built (P).</summary>
+        public bool IllusionsHalfSeen;
     }
 
     /// <summary>A mesh with one submesh per texture key (see LevelTextureCache).</summary>
@@ -41,7 +47,7 @@ namespace DreamForge.World
 
     public sealed class LevelMeshes
     {
-        public MeshPart Floor, Ceiling, Walls, WallTops;
+        public MeshPart Floor, Ceiling, Walls, WallTops, Illusions;
         public int Rows;
         /// <summary>Height of the ceiling: the base wall, plus S's upper band on levels that have one.</summary>
         public float WallHeight;
@@ -56,7 +62,7 @@ namespace DreamForge.World
 
         public void Destroy()
         {
-            foreach (var p in new[] { Floor, Ceiling, Walls, WallTops })
+            foreach (var p in new[] { Floor, Ceiling, Walls, WallTops, Illusions })
                 if (p?.Mesh != null) Object.Destroy(p.Mesh);
         }
     }
@@ -91,6 +97,15 @@ namespace DreamForge.World
             Color Col(Color k) => linear ? k.linear : k;
             bool textured = textures != null;
             var heights = Heights(lv, s, textures);
+            // a level made of regions (P's desert) has a wall set and a number of rows in each
+            Dictionary<LevelTextures, WallHeights> byRegion = null;
+            if (textured && lv.Regions != null)
+            {
+                byRegion = textures.Regions.ToDictionary(t => t, t => Heights(lv, s, t));
+                heights.Rows = byRegion.Values.Max(k => k.Rows);
+                heights.Base = byRegion.Values.Max(k => k.Base);
+                heights.Ceiling = byRegion.Values.Max(k => k.Ceiling);
+            }
             int rows = heights.Rows;
             float top = heights.Ceiling;
 
@@ -98,9 +113,12 @@ namespace DreamForge.World
             var ceiling = new MeshData();
             var walls = new MeshData();
             var tops = new MeshData();
+            var illusions = new MeshData();
+            bool SeenThrough(Cell k) => s.IllusionsHalfSeen && textured && !k.IsOpen && k.Illusion && !k.UpperBand;     // one with bit 0x200 has holes of its own and is drawn as ever
             var result = new LevelMeshes { Rows = rows, WallHeight = top };
-            // Which texture a wall face takes: S's door frames and switch positions (DoorLeaves.Face); M, P: its own.
-            var objects = textured ? new CellObjects(lv) : null;
+            // Which texture a wall face takes: S's door frames and switch positions (DoorLeaves.Face); M, P: its own (M's door
+            // frames are pictures over the wall, WallOverlays).
+            var objects = textured && lv.Header.Format == LevelHeaderFormat.TextureTables ? new CellObjects(lv) : null;
 
             bool sky = heights.Sky;
             FloorAndCeiling(lv, s, textures, sky, out int floorKey, out int ceilKey, out Color floorCol, out Color ceilCol);
@@ -128,15 +146,14 @@ namespace DreamForge.World
                               V(x0, cellTop, zN), V(x1, cellTop, zN), V(x1, cellTop, zS), V(x0, cellTop, zS));
                     // A masked (see-through) wall cell gets the level's floor and ceiling under it, so its
                     // cut-out pixels show floor rather than the empty space below the cell.
-                    if (textured && textures.HasShapeFace(cell.WallType))
+                    if (textured && textures.At(x, y).HasShapeFace(cell.WallType))
                     {
                         result.MaskedWallCells++;
                         Tiles(floor, ceiling, floorKey, ceilKey, floorCol, ceilCol, sky && textured, x0, x1, zN, zS, top);
                     }
-                    continue;
+                    if (!SeenThrough(cell)) continue;
                 }
-
-                if (!door) result.OpenCells++;
+                else if (!door) result.OpenCells++;
                 Tiles(floor, ceiling, floorKey, ceilKey, floorCol, ceilCol, sky && textured, x0, x1, zN, zS, top);
 
                 // A wall face on every side that borders a wall cell or the map edge, facing into this cell.
@@ -146,6 +163,9 @@ namespace DreamForge.World
                     bool inside = nx >= 0 && nx < w && ny >= 0 && ny < h;
                     Cell nb = inside ? lv.At(nx, ny) : default;
                     if (inside && (nb.IsOpen || doorCells != null && doorCells.Contains(new Vector2Int(nx, ny)))) continue;
+                    if (!inside && s.OpenEdge) continue;
+                    bool illusion = inside && SeenThrough(nb);
+                    if (illusion && SeenThrough(cell)) continue;
                     result.WallFaces++;
                     if (!inside) result.EdgeFaces++;
 
@@ -161,10 +181,13 @@ namespace DreamForge.World
                         // The wall cell's face that looks back at us. A mirrored face (S's door frames on faces 0 and 1)
                         // runs its texture from the viewer's right.
                         int nbFace = LevelTextures.FaceTowards(-dx, -dy);
-                        var src = DoorLeaves.Face(objects, nx, ny, nbFace);
-                        result.PlaceholderQuads += TexturedFace(walls, textures, nb, nbFace, heights, s.RowHeight,
+                        var src = objects != null ? DoorLeaves.Face(objects, nx, ny, nbFace) : new FaceSource { WallType = nb.WallType };
+                        var own = textures.At(nx, ny);
+                        var ownHeights = heights;
+                        if (byRegion != null) { ownHeights = byRegion[own]; ownHeights.FillColour = heights.FillColour; }
+                        result.PlaceholderQuads += TexturedFace(illusion ? illusions : walls, own, nb, nbFace, ownHeights, s.RowHeight,
                                                                 src.Mirrored ? b : a, src.Mirrored ? a : b, normal,
-                                                                src.WallType, src.Offset);
+                                                                src.WallType, src.Offset, own.ThirdRowEntry(nx, ny));
                         continue;
                     }
 
@@ -178,6 +201,7 @@ namespace DreamForge.World
             result.Floor = floor.ToPart($"Level{lv.Index}_Floor");
             result.Ceiling = ceiling.ToPart($"Level{lv.Index}_Ceiling");
             result.Walls = walls.ToPart($"Level{lv.Index}_Walls");
+            result.Illusions = illusions.ToPart($"Level{lv.Index}_Illusions");
             result.WallTops = tops.ToPart($"Level{lv.Index}_WallTops");
             return result;
         }
@@ -213,6 +237,8 @@ namespace DreamForge.World
             public Color FillColour;
             /// <summary>Texture key of the strip: White (FillColour), or DepthOnly when the ceiling is drawn behind.</summary>
             public int FillKey;
+            /// <summary>A face that draws nothing still ends the view: only the picture behind the level shows there (M's wall type 0x3f).</summary>
+            public bool NothingEndsView;
 
             public bool HasBand(Cell cell) => Band > 0f && cell.UpperBand;
 
@@ -222,8 +248,10 @@ namespace DreamForge.World
 
         static WallHeights Heights(Level lv, LevelGeometrySettings s, LevelTextures textures)
         {
-            var hts = new WallHeights { Rows = LevelTextures.Rows(lv.Header), Sky = LevelTextures.HasSky(lv.Header) };
+            var header = textures != null ? textures.Header : lv.Header;
+            var hts = new WallHeights { Rows = LevelTextures.Rows(header), Sky = LevelTextures.HasSky(header) };
             hts.FillKey = s.CeilingBehind ? LevelTextureCache.DepthOnly : LevelTextureCache.White;
+            hts.NothingEndsView = s.PictureBehind && lv.Header.Format == LevelHeaderFormat.WallSetFaces;
             hts.Base = hts.Rows * s.RowHeight;
             if (textures != null && textures.BandTexels > 0 && lv.Cells.Any(cell => !cell.IsOpen && cell.UpperBand))
                 hts.Band = s.RowHeight * textures.BandFraction;
@@ -237,10 +265,11 @@ namespace DreamForge.World
         /// top, elsewhere a strip in the ceiling colour up to a raised ceiling. Returns the number of placeholder quads.
         /// <paramref name="wallType"/> (-1 = the cell's own) and <paramref name="offset"/> pick S's texture: a door frame
         /// shows the leaf cell's type + 1, a switch its type + position (DoorLeaves.Face); the band still follows the cell.
-        /// A texture that draws nothing (LevelTextures.Nothing) gets no quad; see <see cref="BuildHorizon"/>.
+        /// A texture that draws nothing (LevelTextures.Nothing) gets no quad; see <see cref="BuildHorizon"/>. In M, with the
+        /// picture behind the level, it gets one that only hides what lies behind it (LevelTextureCache.ViewEnd).
         /// </summary>
         static int TexturedFace(MeshData m, LevelTextures textures, Cell cell, int face, WallHeights hts, float rowHeight,
-                                Vector3 a, Vector3 b, Vector3 normal, int wallType = -1, int offset = 0)
+                                Vector3 a, Vector3 b, Vector3 normal, int wallType = -1, int offset = 0, int thirdRow = LevelTextures.Nothing)
         {
             int placeholders = 0;
             int across = textures.TexturesAcrossFace;
@@ -249,12 +278,24 @@ namespace DreamForge.World
             for (int half = 0; half < across; half++)
             {
                 int key = textures.WallEntry(type, face, row, half, offset);
-                if (key == LevelTextures.Nothing) continue;
+                if (key == LevelTextures.Nothing)
+                {
+                    if (!hts.NothingEndsView) continue;
+                    key = LevelTextureCache.ViewEnd;
+                }
                 if (key == LevelTextures.Placeholder) placeholders++;
                 Vector3 l = Vector3.Lerp(a, b, half / (float)across), r = Vector3.Lerp(a, b, (half + 1) / (float)across);
                 Vector3 lo = Vector3.up * (row * rowHeight), hi = Vector3.up * ((row + 1) * rowHeight);
                 m.Quad(key, normal, Color.white, l + lo, r + lo, r + hi, l + hi);
             }
+
+            if (thirdRow != LevelTextures.Nothing)   // the same picture on both halves (LevelTextures.ThirdRowEntry)
+                for (int half = 0; half < across; half++)
+                {
+                    Vector3 l = Vector3.Lerp(a, b, half / (float)across), r = Vector3.Lerp(a, b, (half + 1) / (float)across);
+                    Vector3 lo = Vector3.up * (hts.Rows * rowHeight), hi = Vector3.up * ((hts.Rows + 1) * rowHeight);
+                    m.Quad(thirdRow, normal, Color.white, l + lo, r + lo, r + hi, l + hi);
+                }
 
             float top = hts.Base;
             if (hts.HasBand(cell))
@@ -280,7 +321,10 @@ namespace DreamForge.World
         /// <summary>How far an overlay sits in front of its wall face, as a fraction of the cell size (no z-fighting).</summary>
         public const float OverlayLift = 0.002f;
 
-        /// <summary>Wall overlays (switch and lock pictures): one masked quad per overlay, on its face's half-row.</summary>
+        /// <summary>
+        /// Wall overlays (switch and lock pictures, M's door frames): one masked quad per overlay, on its face's half-row or,
+        /// for a door frame, in the middle of the row.
+        /// </summary>
         public static MeshPart BuildOverlays(Level lv, LevelGeometrySettings s, IList<WallOverlay> overlays)
         {
             float c = s.CellSize;
@@ -293,7 +337,8 @@ namespace DreamForge.World
                 Vector3 right = Vector3.Cross(Vector3.up, forward);
                 Vector3 mid = GridToWorld(o.From.x + 0.5f + d.x * 0.5f, o.From.y + 0.5f + d.y * 0.5f, c) + normal * (c * OverlayLift);
                 Vector3 a = mid - right * (c / 2f), b = mid + right * (c / 2f);
-                Vector3 l = Vector3.Lerp(a, b, o.Half / 2f), r = Vector3.Lerp(a, b, (o.Half + 1) / 2f);
+                float from = o.DoorFrame ? 0.25f : o.Half / 2f;
+                Vector3 l = Vector3.Lerp(a, b, from), r = Vector3.Lerp(a, b, from + 0.5f);
                 Vector3 lo = Vector3.up * (o.Row * s.RowHeight), hi = Vector3.up * ((o.Row + 1) * s.RowHeight);
                 m.Quad(o.Entry, normal, Color.white, l + lo, r + lo, r + hi, l + hi);
             }
@@ -307,6 +352,7 @@ namespace DreamForge.World
         public static MeshPart BuildDoor(Level lv, LevelGeometrySettings s, LevelTextures textures, int x, int y,
                                          ICollection<Vector2Int> doorCells)
         {
+            textures = textures?.At(x, y);
             float c = s.CellSize;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             var heights = Heights(lv, s, textures);
@@ -350,7 +396,8 @@ namespace DreamForge.World
         /// <summary>
         /// The ends of the leaf of cell (x, y) standing across <paramref name="axis"/>, at floor level in world
         /// coordinates: <paramref name="a"/> is the left end and <paramref name="b"/> the right end seen from the leaf's
-        /// front (DoorLeaves.FrontFace), <paramref name="normal"/> points to the front. Texture column 0 is at a.
+        /// front, <paramref name="normal"/> points to the front. Texture column 0 is at a. The front is DoorLeaves.FrontFace,
+        /// in every game: M's leaf's columns run with the map axis from both sides as well (0x492b4, 0x4944c).
         /// </summary>
         public static void LeafEnds(int x, int y, float cellSize, LeafAxis axis, out Vector3 a, out Vector3 b, out Vector3 normal)
         {
@@ -372,6 +419,7 @@ namespace DreamForge.World
         /// </summary>
         public static MeshPart BuildLeaf(Level lv, LevelGeometrySettings s, LevelTextures textures, int x, int y, LeafPart part)
         {
+            textures = textures?.At(x, y);
             float c = s.CellSize;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
             var hts = Heights(lv, s, textures);
@@ -388,10 +436,11 @@ namespace DreamForge.World
             foreach (var ax in axes)
             {
                 LeafEnds(x, y, c, ax, out var a, out var b, out var normal);
+                int face = LeafTextureFace(lv, ax);
                 Vector3 l = Vector3.Lerp(a, b, u0), r = Vector3.Lerp(a, b, u1);
                 foreach (var n in new[] { normal, -normal })   // same corners and UVs on both sides
                 {
-                    if (textures != null) LeafFace(m, textures, cell, hts, s.RowHeight, l, r, n, u0, u1);
+                    if (textures != null) LeafFace(m, textures, cell, face, hts, s.RowHeight, l, r, n, u0, u1);
                     else
                     {
                         Color k = DebugPalette.WallType(cell.WallType);
@@ -404,19 +453,31 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// One side of a leaf between l and r (texture columns u0 .. u1): the leaf texture over the wall's rows, the band
-        /// on band cells, and the ceiling-colour strip above as on walls (<see cref="TexturedFace"/>).
+        /// The face of the leaf cell's wall type whose textures the leaf across <paramref name="axis"/> shows: S's one
+        /// (LevelTextures.LeafFace); M's face 2 across a passage along x, face 1 across one along y (0x492b4, 0x4944c).
         /// </summary>
-        static void LeafFace(MeshData m, LevelTextures textures, Cell cell, WallHeights hts, float rowHeight,
+        static int LeafTextureFace(Level lv, LeafAxis axis) =>
+            lv.Header.Format != LevelHeaderFormat.WallSetFaces ? LevelTextures.LeafFace : axis == LeafAxis.PassageY ? 1 : 2;
+
+        /// <summary>
+        /// One side of a leaf between l and r (columns u0 .. u1 of the leaf): the leaf's textures over the wall's rows (S
+        /// one across the leaf, M two, so each half of a door shows its own), the band on band cells, and the ceiling-colour
+        /// strip above as on walls (<see cref="TexturedFace"/>).
+        /// </summary>
+        static void LeafFace(MeshData m, LevelTextures textures, Cell cell, int face, WallHeights hts, float rowHeight,
                              Vector3 l, Vector3 r, Vector3 normal, float u0, float u1)
         {
-            int face = LevelTextures.LeafFace;
+            int across = textures.TexturesAcrossFace;
             for (int row = 0; row < hts.Rows; row++)
+            for (int half = 0; half < across; half++)
             {
-                int key = textures.WallEntry(cell.WallType, face, row, 0);
+                float from = Mathf.Max(u0, half / (float)across), to = Mathf.Min(u1, (half + 1) / (float)across);
+                if (from >= to) continue;                                     // the other half's texture
+                int key = textures.WallEntry(cell.WallType, face, row, half);
                 if (key == LevelTextures.Nothing) continue;
+                Vector3 p = Vector3.Lerp(l, r, (from - u0) / (u1 - u0)), q = Vector3.Lerp(l, r, (to - u0) / (u1 - u0));
                 Vector3 lo = Vector3.up * (row * rowHeight), hi = Vector3.up * ((row + 1) * rowHeight);
-                m.Quad(key, normal, Color.white, l + lo, r + lo, r + hi, l + hi, new Rect(u0, 0f, u1 - u0, 1f));
+                m.Quad(key, normal, Color.white, p + lo, q + lo, q + hi, p + hi, new Rect(from * across - half, 0f, (to - from) * across, 1f));
             }
             float top = hts.Base;
             if (hts.HasBand(cell))

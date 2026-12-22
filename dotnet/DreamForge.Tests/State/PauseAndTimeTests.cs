@@ -26,10 +26,10 @@ namespace DreamForge.Tests.State
             g.Clock.Ticks = 100;
             Keyboard.OnKey(g, Keyboard.ScanP);
             Keyboard.Drain(g);
-            var runner = new SequenceRunner(StrahdMainLoop.Pause(g), g);
+            var runner = new SequenceRunner(GamePause.Run(g), g);
             Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "waits");
             Assert.That((g.WorldActive, g.Clock.Running, g.MessageText, g.MessageExpires),
-                        Is.EqualTo((0, 0, StrahdMainLoop.PausedMessage, 100u + GameState.MessageTicks)));
+                        Is.EqualTo((0, 0, GamePause.Message, 100u + GameState.MessageTicks)));
             runner.Advance(5, null);
             runner.Advance(1, new[] { InputEvent.KeyUp(Keyboard.ScanP) });
             Assert.That(runner.Advance(20, null).Kind, Is.EqualTo(RequestKind.Frame), "letting P go does not end the pause");
@@ -45,7 +45,7 @@ namespace DreamForge.Tests.State
             var g = new GameState();
             Keyboard.OnKey(g, Keyboard.ScanP);
             Keyboard.Drain(g);
-            var runner = new SequenceRunner(StrahdMainLoop.Pause(g), g);
+            var runner = new SequenceRunner(GamePause.Run(g), g);
             runner.Advance(0, null);
             runner.Advance(2, new[] { InputEvent.KeyUp(Keyboard.ScanP) });
             Assert.That(runner.Advance(1, new[] { InputEvent.KeyDown(Keyboard.ScanP), InputEvent.KeyUp(Keyboard.ScanP) }), Is.SameAs(Request.Done));

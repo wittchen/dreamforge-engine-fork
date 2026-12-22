@@ -7,8 +7,11 @@ using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
-    /// <summary>What a click area does.</summary>
-    public enum ScreenAction { None, View, Hand, Caster, Portrait, SpellBar, StepToggle, MovePanel }
+    /// <summary>
+    /// What a click area does. <see cref="Menu"/> and <see cref="Load"/> open the engine's menu and its list of saves (the
+    /// presentation's); <see cref="GameMenu"/> opens the game's own (<see cref="GameState.OwnMenu"/>).
+    /// </summary>
+    public enum ScreenAction { None, View, Hand, Caster, Portrait, SpellBar, StepToggle, MovePanel, Menu, Load, GameMenu, QuickSave, QuickLoad }
 
     /// <summary>How a movement zone moves the party.</summary>
     public enum Move { None, Forward, Back, TurnLeft, TurnRight, StrafeLeft, StrafeRight, ForwardTurnLeft, ForwardTurnRight }
@@ -51,6 +54,8 @@ namespace DreamForge.Simulation
         public MoveZone[] ViewZones = Array.Empty<MoveZone>();
         /// <summary>The pointer at this screen row or above opens the menu (-1: no such row; a menu button instead).</summary>
         public int MenuEdgeRow = -1;
+        /// <summary>A right click below this screen row waits for a second one (a double click).</summary>
+        public int DeferBelowRow = Mouse.DeferBelowRow;
         /// <summary>The cursor (picture of the profile's cursor entry) over something in the view to use or talk to.</summary>
         public int UseCursor = 11;
 

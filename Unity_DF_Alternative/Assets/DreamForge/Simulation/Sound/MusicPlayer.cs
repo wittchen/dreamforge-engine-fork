@@ -129,7 +129,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the simulation plays no sequence: it counts the song's length ahead from its events (XmidiFile.Intervals) and measures it on the BIOS ticks, which run on through a load as the original's driver ran on its timer; " +
                                                "a change of tempo while a song that ends plays is not followed (in S only the levels' looping songs get the ambience's tempo, a conversation sets 100 before its song)")]
-        static bool SongEnded(GameState g)
+        public static bool SongEnded(GameState g)
         {
             var m = g.Music;
             if (!m.Playing || m.SongLength < 0) return false;
@@ -288,7 +288,7 @@ namespace DreamForge.Simulation
         /// and waited for its end to quieten the driver.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_stop")]
-        [NotOriginal(NotOriginalKind.Addition, "the silent song's wait is not waited: song 0 is empty in every group and ends after one driver service (1/120 s), less than a clock tick; " +
+        [NotOriginal(NotOriginalKind.Addition, "the silent song's wait is not waited: song 0 is empty in every group of Strahd's (Menzoberranzan's program does not start it) and ends after one driver service (1/120 s), less than a clock tick; " +
                                                "the stop is a command to the presentation, which halts the song and keeps its place")]
         public static void Stop(GameState g)
         {

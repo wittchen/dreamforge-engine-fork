@@ -14,8 +14,6 @@ namespace DreamForge.Simulation
     {
         /// <summary>The screen number of a conversation (g_ui_screen 2).</summary>
         public const int ScreenConversation = 2;
-        /// <summary>The music's volume of a conversation's own music (op 29: snd_music_set_volume(0x37)).</summary>
-        public const int ConversationVolume = 0x37;     // stage "sound", area "music in the simulation"
         // The sound effects' volume (snd_sfx_play: full).
         const int FullVolume = 0xff;
 
@@ -28,11 +26,13 @@ namespace DreamForge.Simulation
         /// joins, 6 an item given, 40 one taken, 4 an answer's text, 19 and 26 an answer added, 20 one removed, 16, 35, 37
         /// and 38 pictures (35 one of several from the game's random numbers), 17 the picture field shown (in a sub-script
         /// then 4 ticks waited and the frame marked), 18 a sub-script run to its stop code, 28 a sound, 29 music (the fade
-        /// waited for, tempo 100, volume 0x37, the group's song 1 faded in), 36 a
-        /// film that ends the conversation. <paramref name="step"/> gets <see cref="DialogueState.StepContinue"/> or the
+        /// waited for, tempo 100, the volume of <see cref="ConversationRules"/>, the group's song 1 faded in), 36 a
+        /// film that ends the conversation, where the game does not go on; in the second set (<see cref="ScriptForm"/>) 42 a
+        /// remark of the party once per flag, 43 a line of anyone's in the bubble, 44 a sub-script begins. <paramref name="step"/> gets <see cref="DialogueState.StepContinue"/> or the
         /// stop code; an unknown opcode does nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
+        [PortedFrom("menzo-code2", "0x00029b18, 0x00029534")]
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the answer of op 4 was not checked and wrote behind the four slots",
                      "an answer outside 0 to 3 changes nothing", "src/game/script/dialogue.c:602-606")]
         [NotOriginal(NotOriginalKind.Placeholder, "the busy pointer while op 38 draws is the presentation's")]
@@ -62,7 +62,8 @@ namespace DreamForge.Simulation
                     g.Story?.GiveItem(word);
                     break;
                 case DialogueScript.RemoveItem:
-                    PartyInventory.RemoveItem(g, DialogueRules.Next(g));
+                    word = DialogueRules.Next(g);
+                    if (g.Story == null || !g.Story.RemoveScriptItem(word)) PartyInventory.RemoveItem(g, word);
                     break;
                 case DialogueScript.SetAnswerText:
                     word = DialogueRules.Next(g);
@@ -119,18 +120,35 @@ namespace DreamForge.Simulation
                     {
                         yield return Request.Call(MusicPlayer.WaitFade(g));                                          // snd_music_wait_fade
                         MusicPlayer.SetTempo(g, 100);
-                        MusicPlayer.SetVolume(g, ConversationVolume);
+                        MusicPlayer.SetVolume(g, d.Rules.MusicVolume);
                         MusicPlayer.PlayFade(g, DialogueRules.Next(g), MusicPlayer.LevelSong, g.Music.FadeTime);
                     }
                     else d.Pc++;
                     break;
                 case DialogueScript.PlayCine:
                     word = DialogueRules.Next(g);
+                    if (d.Rules.SceneGoesOn)
+                    {
+                        if (g.Story != null) yield return Request.Call(g.Story.PlayScene(word));
+                        break;
+                    }
                     g.Screen.Pages.Close();          // cine_begin and cine_end clear both pages: the conversation screen is gone
                     if (g.Story != null) yield return Request.Call(g.Story.PlayScene(word));
                     d.Done = true;
                     step.Value = DialogueState.StepEnd;
                     break;
+                case DialogueScript.Remark when d.Rules.Script.AnswersByCondition:
+                    word = DialogueRules.Next(g);
+                    var (who, line) = DialogueRules.Choose(g, DialogueRules.ReadPairs(g));
+                    if (who != -1 && (word == DialogueScript.NoTarget || g.TestQuestFlag(word) == 0)) yield return Request.Call(PartySay.Say(g, who, line + d.TextBase));
+                    if (word != DialogueScript.NoTarget) g.SetQuestFlag(word);
+                    break;
+                case DialogueScript.SayAs when d.Rules.Script.AnswersByCondition:
+                    int voice = DialogueRules.Next(g);
+                    word = DialogueRules.Next(g);
+                    yield return Request.Call(PartySay.Say(g, word, DialogueRules.Next(g) + d.TextBase, voice == DialogueState.VoiceNone ? 0 : voice + d.VoiceBase));
+                    break;
+                case DialogueScript.MarkCall when d.Rules.Script.AnswersByCondition: d.InCall = true; break;
             }
         }
 
@@ -157,9 +175,11 @@ namespace DreamForge.Simulation
             {
                 if (d.Timers[k].Script == -1 || g.Clock.Ticks <= unchecked((uint)d.Timers[k].Due)) continue;
                 int saved = d.Pc;
+                bool inCall = d.InCall;
                 d.Pc = d.Timers[k].Script;
                 yield return Request.Call(RunToStop(g));
                 d.Pc = saved;
+                if (d.Rules.Script.AnswersByCondition) d.InCall = inCall;       // menzo-code2 0x0002a6a8
                 d.Timers[k].Due = unchecked((int)g.Clock.Ticks + d.Timers[k].Period);
             }
         }
@@ -177,7 +197,7 @@ namespace DreamForge.Simulation
             d.Pc = 0;
             do yield return Request.Call(Step(g, step));
             while (step.Value != DialogueState.StepMenu && step.Value != DialogueState.StepEnd);
-            if (step.Value != DialogueState.StepEnd)
+            if (step.Value != DialogueState.StepEnd && !(d.Done && d.Rules.Script.AnswersByCondition) && !d.Rules.OverView(d.Id))
             {
                 int saved = d.Pc;
                 DialogueScreen.DrawFrameCorners(g);
@@ -224,12 +244,14 @@ namespace DreamForge.Simulation
         /// world, the screen and the clock as before.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_start_encounter")]
+        [PortedFrom("menzo-code2", "0x0002ab28, 0x0002aa40")]
         [NotOriginal(NotOriginalKind.Addition, "the conversation screen closes when its script has run, before the consequences, so a level entry's redraw and the redraw at the end show the play screen; " +
                                                "the Conversation event for the log")]
         public static IEnumerable<Request> Start(GameState g, int encounter)
         {
             var d = g.Dialogue;
-            bool keepsMusic = g.Story != null && g.Story.ConversationKeepsMusic(encounter);
+            bool ownScreen = !d.Rules.OverView(encounter);
+            bool keepsMusic = !ownScreen || g.Story != null && g.Story.ConversationKeepsMusic(encounter);
             g.Events.Post(GameEventKind.Conversation, encounter);
             var music = g.Music;
             int musicGroup = music.Group, musicSong = music.Song, musicVolume = music.Volume, musicTempo = music.Tempo;
@@ -251,15 +273,32 @@ namespace DreamForge.Simulation
             g.Input.ViewZoneActive = 0;
             for (int k = 0; k < DialogueState.TimerCount; k++) d.Timers[k].Script = -1;
             for (int k = 0; k < d.TextRemap.Length; k++) d.TextRemap[k] = (byte)k;
-            d.TextRemap[DialogueState.TextRemapHighlight] = DialogueState.HighlightColour;
+            d.TextRemap[g.DialogueLayout?.TextColour ?? DialogueState.TextRemapHighlight] = g.DialogueLayout?.HighlightColour ?? DialogueState.HighlightColour;
             for (int k = 0; k < DialogueState.AnswerSlots; k++) d.Answers[k].TextId = DialogueState.AnswerEmpty;
             d.FrameMark = g.Clock.FrameMark;
             d.Id = encounter;
             DialogueRules.LoadScript(g, encounter);
-            g.Screen.Pages.Open();
-            if (g.DialogueLayout != null) DialogueScreen.DrawBackground(g);
+            bool fades = ownScreen && d.Rules.Palette >= 0;
+            if (fades)
+            {
+                g.PaletteFadesOut = System.Math.Max(g.PaletteFadesOut, g.PaletteFadesIn) + 1;       // the credits leave the fades in one ahead (TitleScreen.ShowPalette)
+                yield return Request.Frame(TitleScreen.FadeTicks);
+                g.ScreenPalette = d.Rules.Palette;
+                g.ScreenPaletteDimmed = false;
+            }
+            if (ownScreen)
+            {
+                g.Screen.Pages.Open();
+                if (g.DialogueLayout != null) DialogueScreen.DrawBackground(g);
+            }
             yield return Request.Call(Play(g));
-            g.Screen.Pages.Close();       // what follows draws the play screen over the pages (a level entry's redraw, the redraw below)
+            if (fades)
+            {
+                if (g.PaletteFadesOut == g.PaletteFadesIn) g.PaletteFadesOut++;
+                yield return Request.Frame(TitleScreen.FadeTicks);
+                g.ScreenPalette = SpellBookScreen.NoPalette;
+            }
+            if (ownScreen) g.Screen.Pages.Close();       // what follows draws the play screen over the pages (a level entry's redraw, the redraw below)
             var musicBack = new Out<int> { Value = 1 };
             if (g.Story != null) yield return Request.Call(g.Story.ConversationEnded(encounter, flagsAtStart, musicBack));
             if (!keepsMusic && musicBack.Value != 0 && musicGroup != MusicState.None && musicSong != MusicState.None)
@@ -270,7 +309,11 @@ namespace DreamForge.Simulation
                 MusicPlayer.SetTempo(g, musicTempo);
                 MusicPlayer.PlayFade(g, musicGroup, musicSong, music.FadeTime);
             }
-            yield return Request.Call(ViewRedraw.Redraw(g));      // still with the world stopped (dialogue.c:945 before :947)
+            if (!d.Rules.StaysDark(encounter))
+            {
+                yield return Request.Call(ViewRedraw.Redraw(g));      // still with the world stopped (dialogue.c:945 before :947)
+                if (fades) g.PaletteFadesIn = g.PaletteFadesOut;
+            }
             WorldClicks.Flush(g);
             g.WorldActive = savedWorld;
             g.UiScreen = savedScreen;

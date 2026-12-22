@@ -20,7 +20,7 @@ namespace DreamForge.World
         /// (the time of day), R (quick load with Shift), Esc, Space and both Shifts are the original's own; B pauses and Q
         /// quick saves, going in as the original's P and S, which the engine keeps (P the party strip) or walks with (S).
         /// Delete drops the held item in the inventory, going in as the original's D (scan 0x20, code 0x44, the
-        /// inventory's drop key), which the engine walks with.
+        /// inventory's drop key), which the engine walks with. F1 to F4 give the held item to a member (P; S and M don't ask for them).
         /// </summary>
         public static readonly (string Key, int Scan)[] Table =
         {
@@ -29,6 +29,7 @@ namespace DreamForge.World
             ("Numpad1", 0x4F), ("Numpad2", 0x50), ("Numpad3", 0x51),
             ("T", 0x14), ("R", 0x13), ("Escape", 0x01), ("Space", 0x39), ("LeftShift", 0x2A), ("RightShift", 0x36),
             ("W", 0x48), ("S", 0x50), ("A", 0x4B), ("D", 0x4D), ("B", 0x19), ("Q", 0x1F), ("Delete", 0x20),
+            ("F1", 0x3B), ("F2", 0x3C), ("F3", 0x3D), ("F4", 0x3E),
             // ==== Stage "title, menus and character creation", area 4: the keypad's + and - (begin) ====
             // the character creation's review screen and attribute editor raise and lower with them (codes 0x14E, 0x14A)
             ("NumpadPlus", 0x4E), ("NumpadMinus", 0x4A),
@@ -39,8 +40,9 @@ namespace DreamForge.World
         /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), I, [ and ]
         /// (the engine's inventory), G (its drop), L (log), H (frame), O (portrait test), C and 1 to 4 (character sheet),
         /// - and = (texel aspect), left Alt (free pointer), P (party strip), E (the engine's use), V (the sheet's art). With the simulation
-        /// (S) E, G, I, [ and ] do nothing (the game's inventory opens with a click on a portrait), and C and 1 to 4
-        /// click the portrait of the first member or of member 1 to 4 (<see cref="PortraitPoint"/>, PartyPanel).
+        /// (S, M) E, G, I, [ and ] do nothing (the game's inventory opens with a click on a portrait, items are taken and put
+        /// down with the mouse), and C and 1 to 4 click the portrait of the first member or of member 1 to 4
+        /// (<see cref="PortraitPoint"/>, PartyPanel; in M they open the engine's sheet).
         /// </summary>
         public static readonly string[] EngineKeys =
         {

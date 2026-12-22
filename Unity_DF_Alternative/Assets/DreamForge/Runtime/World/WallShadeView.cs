@@ -25,6 +25,7 @@ namespace DreamForge.World
         static readonly int LightCellsId = Shader.PropertyToID("_DFWallLightCells");
         static readonly int LightId = Shader.PropertyToID("_DFWallLight");
         static readonly int LightSizeId = Shader.PropertyToID("_DFWallLightSize");
+        static readonly int FaceLightId = Shader.PropertyToID("_DFWallFaceLight");
 
         /// <summary>
         /// The shade classes the table has a row for: a wall cell's class (the map's plus the frame's lights) is kept below
@@ -39,8 +40,23 @@ namespace DreamForge.World
         Texture2D cells;          // the shade class of each map cell, in r (SceneFrame.WallClasses)
         byte[] cellBytes;
         readonly byte[] rows = new byte[RowShade.WindowRows];
-        (int light, int dark) built = (-1, -1);
+        (int light, int dark, int wallTextures, int darkness, int eye, bool fog) built = (-1, -1, 0, 0, 0, false);
         float cellsPerUnit;
+
+        /// <summary>The cells a ray crosses at most (ViewLayout.RayCells); what lies beyond is not drawn. 0: no end.</summary>
+        public int Sight { get; set; }
+
+        static WallShadeView current;
+        Vector3 mapOrigin;
+
+        /// <summary>Whether <paramref name="cam"/> is the eye and <paramref name="world"/> lies beyond the cells its rays cross (<see cref="Sight"/>).</summary>
+        public static bool Beyond(Camera cam, Vector3 world)
+        {
+            var v = current;
+            if (v == null || v.Sight <= 0 || !v.On || cam != v.eye || v.cellsPerUnit <= 0f) return false;
+            Vector3 a = (world - v.mapOrigin) * v.cellsPerUnit, b = (cam.transform.position - v.mapOrigin) * v.cellsPerUnit;
+            return Mathf.Abs(Mathf.FloorToInt(a.x) - Mathf.FloorToInt(b.x)) + Mathf.Abs(Mathf.FloorToInt(a.z) - Mathf.FloorToInt(b.z)) > v.Sight;
+        }
 
         /// <summary>True: the eye shades its walls (the picture behind the view is on).</summary>
         public bool On { get; set; }
@@ -50,6 +66,7 @@ namespace DreamForge.World
         {
             this.eye = eye;
             this.tables = tables;
+            current = this;
             table = new Texture2D(tables.ShadeMax + 3, Classes, TextureFormat.RGBA32, mipChain: false, linear: true)
             {
                 name = "Wall shade pairs", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
@@ -63,12 +80,15 @@ namespace DreamForge.World
             RenderPipelineManager.beginCameraRendering += OnBeginCamera;
         }
 
-        /// <summary>The pairs and row shades for <paramref name="light"/> and <paramref name="dark"/> (built again only when they change).</summary>
-        public void Refresh(int light, int dark, int[] lightLevelScale, float cellSize)
+        /// <summary>
+        /// The pairs and row shades for <paramref name="light"/>, <paramref name="dark"/>, <paramref name="darkness"/> and walls of
+        /// <paramref name="wallTextures"/> textures one above the other, seen from the tables' eye (built again only when they change).
+        /// </summary>
+        public void Refresh(int light, int dark, int[] lightLevelScale, float cellSize, int wallTextures, int darkness, bool fog = false)
         {
             cellsPerUnit = 1f / cellSize;
-            if (built == (light, dark)) return;
-            var s = RowShade.Build(tables, lightLevelScale, light, dark);
+            if (built == (light, dark, wallTextures, darkness, tables.Eye, fog)) return;
+            var s = RowShade.Build(tables, lightLevelScale, light, dark, wallTextures, darkness, fog);
             var pairs = new byte[table.width * 4 * Classes];   // one row per shade class (view_add_light_source)
             for (int c = 0; c < Classes; c++) WallShade.Table(s, c).CopyTo(pairs, c * table.width * 4);
             table.SetPixelData(pairs, 0);
@@ -78,7 +98,7 @@ namespace DreamForge.World
             rowTable.Apply(false, false);
             Shader.SetGlobalTexture(TableId, table);
             Shader.SetGlobalTexture(RowTableId, rowTable);
-            built = (light, dark);
+            built = (light, dark, wallTextures, darkness, tables.Eye, fog);
         }
 
         /// <summary>
@@ -89,6 +109,7 @@ namespace DreamForge.World
         public void SetCells(int width, int height, System.Collections.Generic.IReadOnlyDictionary<int, int> classes, Vector3 origin, float cellSize)
         {
             if (width <= 0 || height <= 0) return;
+            mapOrigin = origin;
             if (cells == null || cells.width != width || cells.height != height)
             {
                 if (cells != null) Object.Destroy(cells);
@@ -105,8 +126,15 @@ namespace DreamForge.World
             cells.Apply(false, false);
             Shader.SetGlobalTexture(LightCellsId, cells);
             Shader.SetGlobalVector(LightId, new Vector4(origin.x, origin.z, 1f / cellSize, 1f));
-            Shader.SetGlobalVector(LightSizeId, new Vector4(width, height, 0f, 0f));
+            Shader.SetGlobalVector(LightSizeId, new Vector4(width, height, Sight, 0f));
         }
+
+        /// <summary>
+        /// What the way a wall faces adds to its cell's class (SceneFrame.FaceLight: the faces towards x - 1, y + 1, x + 1 and
+        /// y - 1); all 0 in S.
+        /// </summary>
+        public void SetFaces(int[] faceLight) =>
+            Shader.SetGlobalVector(FaceLightId, new Vector4(faceLight[0], faceLight[1], faceLight[2], faceLight[3]));
 
         void OnBeginCamera(ScriptableRenderContext context, Camera cam)
         {
@@ -124,8 +152,10 @@ namespace DreamForge.World
         public void Destroy()
         {
             RenderPipelineManager.beginCameraRendering -= OnBeginCamera;
+            if (current == this) current = null;
             Shader.SetGlobalVector(ParamsId, Vector4.zero);
             Shader.SetGlobalVector(LightId, Vector4.zero);
+            Shader.SetGlobalVector(FaceLightId, Vector4.zero);
             if (cells != null) Object.Destroy(cells);
             Object.Destroy(table);
             Object.Destroy(rowTable);

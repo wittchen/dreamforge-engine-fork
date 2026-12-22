@@ -23,6 +23,8 @@ namespace DreamForge.Simulation
         /// (<see cref="Missiles.WorldStep"/>). A sequence: an attack, a thrown item's or a missile's hit draw frames and wait.
         /// At a figure pace below the original's the figures take their turn only in a share of the world steps
         /// (<see cref="FiguresTakeTurn"/>); the fixtures, the items in flight and the missiles step every time.
+        /// In a game whose figures walk freely they act by the clock instead (<see cref="WorldNumbers.FigureStep"/>), and their pace
+        /// is in their waiting time.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
         [NotOriginal(NotOriginalKind.Addition, "a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps")]
@@ -36,7 +38,16 @@ namespace DreamForge.Simulation
             var here = g.Here;
             if (here == null) yield break;
             bool acted = false;
-            if (g.WorldActive != 0 && FiguresTakeTurn(g))
+            if (g.WorldActive != 0 && g.Numbers.FiguresWalkFreely)
+            {
+                for (int i = 0; i < here.Monsters.Count; i++)
+                {
+                    acted |= g.Numbers.FigureStep(g, i, out var happens);
+                    if (happens == FigureEvent.Strikes && g.Numbers.FiguresFight) yield return Request.Call(FigureCombat.Blow(g, i));
+                    if (happens == FigureEvent.Fell && g.Story != null) yield return Request.Call(g.Story.FigureFell(i));
+                }
+            }
+            else if (g.WorldActive != 0 && FiguresTakeTurn(g))
             {
                 var monsters = here.Monsters;
                 for (int i = 0; i < monsters.Count; i++)
@@ -83,7 +94,7 @@ namespace DreamForge.Simulation
             }
             foreach (var f in here.Fixtures)
             {
-                if (f.Type == TriggerScripts.SecretDoorFixture) continue;
+                if (f.Type == g.Numbers.SecretDoorFixture) continue;
                 int frames = f.Type < g.FixtureFrames.Length ? g.FixtureFrames[f.Type] : 0;
                 if (frames != 0) f.Frame = (f.Frame + 1) % frames;
             }

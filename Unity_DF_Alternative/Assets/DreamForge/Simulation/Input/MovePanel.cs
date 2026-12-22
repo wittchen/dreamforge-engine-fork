@@ -9,8 +9,17 @@ namespace DreamForge.Simulation
 {
     public static class MovePanel
     {
-        /// <summary>The movement panel: screen rows 0x124..0x187, columns 0x7e..0xc3 (edges included).</summary>
+        /// <summary>S's movement panel: screen rows 0x124..0x187, columns 0x7e..0xc3 (edges included).</summary>
         public const int PanelRow0 = 0x124, PanelRow1 = 0x187, PanelCol0 = 0x7e, PanelCol1 = 0xc3;
+
+        /// <summary>The movement panel of the game's play screen, where a held button moves the party and the pointer is kept while it does (its click area, <see cref="ScreenAction.MovePanel"/>); S's without one.</summary>
+        public static ScreenBox PanelBox(GameState g)
+        {
+            if (g.Controls != null)
+                foreach (var a in g.Controls.Areas)
+                    if (a.Action == ScreenAction.MovePanel) return a.Box;
+            return new ScreenBox(PanelCol0, PanelRow0, PanelCol1 - PanelCol0 + 1, PanelRow1 - PanelRow0 + 1);
+        }
         /// <summary>The zones around the 3D view: rows 4 up to 0x104, columns 0x11 up to 0x120 (ends excluded).</summary>
         public const int ViewRow0 = 4, ViewRowEnd = 0x104, ViewCol0 = 0x11, ViewColEnd = 0x120;
         /// <summary>The speed limit at a view zone's edge; it falls by one per pixel towards the view's centre.</summary>
@@ -32,7 +41,7 @@ namespace DreamForge.Simulation
         {
             var s = g.Input;
             var zones = g.Controls;
-            if (s.ViewZoneActive == 0 && x >= PanelRow0 && x <= PanelRow1 && y >= PanelCol0 && y <= PanelCol1)
+            if (s.ViewZoneActive == 0 && PanelBox(g).Contains(y, x))
             {
                 s.MovePanelActive = 1;
                 int i = zones == null ? -1 : PlayScreenControls.ZoneAt(zones.PanelZones, y, x);

@@ -39,29 +39,50 @@ namespace DreamForge.Simulation
         public static void DrawBackground(GameState g)
         {
             var l = L(g);
-            DrawWhole(g, l.TopPicture, l.TopRow, l.TopCol);
-            DrawWhole(g, l.BottomPicture, l.BottomRow, l.BottomCol);
+            if (l.BackgroundPicture >= 0) DrawWhole(g, l.BackgroundPicture, 0, 0, ofScreen: true);
+            else
+            {
+                DrawWhole(g, l.TopPicture, l.TopRow, l.TopCol);
+                DrawWhole(g, l.BottomPicture, l.BottomRow, l.BottomCol);
+            }
+            if (g.Dialogue.Rules.Print?.On == true) DrawPrintButton(g);
             DrawPartyPanel(g);
         }
 
-        /// <summary>The four corner pieces of the picture field, on the draw page.</summary>
+        // The empty speech box and answer field: pictures of their own, or their parts of the one background.
+        static void DrawSpeechBox(GameState g)
+        {
+            var l = L(g);
+            if (l.BackgroundPicture < 0) DrawWhole(g, l.SpeechPicture, l.SpeechRow, l.SpeechCol);
+            else DrawWhole(g, l.BackgroundPicture, 0, 0, clip: new ScreenBox(l.SpeechShowCol, l.SpeechShowRow, l.SpeechShowCols, l.SpeechShowRows), ofScreen: true);
+        }
+
+        static void DrawAnswerField(GameState g)
+        {
+            var l = L(g);
+            if (l.BackgroundPicture < 0) DrawWhole(g, l.AnswerPicture, l.AnswerRow, l.AnswerCol);
+            else DrawWhole(g, l.BackgroundPicture, 0, 0, clip: new ScreenBox(l.AnswerCol, l.AnswerRow, l.AnswerShowCols, l.AnswerShowRows), ofScreen: true);
+        }
+
+        /// <summary>The four corner pieces of the picture field, on the draw page; a screen of one picture has them in it.</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_draw_frame_corners")]
         public static void DrawFrameCorners(GameState g)
         {
             var l = L(g);
+            if (l.BackgroundPicture >= 0) return;
             for (int k = 0; k < 4; k++) DrawSprite(g, k, l.CornerRows[k], l.CornerCols[k], l.CornerPicture);
         }
 
         /// <summary>Picture <paramref name="picture"/> of the script (the picture base added) at (<paramref name="row"/>, <paramref name="col"/>) on the draw page (script op 16, and op 35 with its picture chosen).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
         public static void DrawPicture(GameState g, int picture, int row, int col) =>
-            DrawWhole(g, g.Dialogue.PictureBase + picture, row, col);
+            DrawWhole(g, g.Dialogue.PictureBase + picture, L(g).PictureRow + row, L(g).PictureCol + col);
 
         /// <summary>As <see cref="DrawPicture"/>, each of its images flipped left to right (script op 37, gfx_mirror_picture before and after).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
         [PortedFrom("revenloft-re", "src/engine/gfx/picture.c", "gfx_mirror_picture")]
         public static void DrawPictureMirrored(GameState g, int picture, int row, int col) =>
-            DrawWhole(g, g.Dialogue.PictureBase + picture, row, col, mirror: true);
+            DrawWhole(g, g.Dialogue.PictureBase + picture, L(g).PictureRow + row, L(g).PictureCol + col, mirror: true);
 
         /// <summary>As <see cref="DrawPicture"/>, kept inside the picture field's clip window (script op 38, gfx_set_clip and gfx_draw_res_strips).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
@@ -70,7 +91,7 @@ namespace DreamForge.Simulation
         {
             var l = L(g);
             var clip = new ScreenBox(l.ClipCol0, l.ClipRow0, l.ClipCol1 - l.ClipCol0 + 1, l.ClipRow1 - l.ClipRow0 + 1);
-            DrawWhole(g, g.Dialogue.PictureBase + picture, row, col, clip: clip);
+            DrawWhole(g, g.Dialogue.PictureBase + picture, l.PictureRow + row, l.PictureCol + col, clip: clip);
         }
 
         /// <summary>
@@ -89,6 +110,8 @@ namespace DreamForge.Simulation
                 p.Show(p.DrawPage);
                 p.DrawPage ^= 1;
                 p.ShowBack();
+                if (g.Dialogue.Rules.PageShownOnce) g.Dialogue.MenuActive = true;
+                FadeIn(g);
             }
             else p.CopyRegion(p.DrawPage, l.FieldRow, l.FieldCol, l.FieldRows, l.FieldCols);
         }
@@ -105,21 +128,46 @@ namespace DreamForge.Simulation
             var d = g.Dialogue;
             var page = P(g).Draw;
             var font = g.Art?.Font(l.Font);
-            if (selected == -1) DrawWhole(g, l.SpeechPicture, l.SpeechRow, l.SpeechCol);
-            DrawWhole(g, l.AnswerPicture, l.AnswerRow, l.AnswerCol);
+            if (selected == -1) DrawSpeechBox(g);
+            DrawAnswerField(g);
             for (int k = 0; k < DialogueState.AnswerSlots; k++)
             {
                 if (d.Answers[k].TextId == DialogueState.AnswerEmpty) continue;
                 var colour = k == selected ? d.TextRemap : null;
                 if (k != selected && !all) continue;
-                int row = l.AnswerTopRow + k * l.AnswerStep;
-                if (font != null)
+                int row = AnswerPlace(g, k).Row;
+                if (font != null && !l.AnswersWithNames)
                 {
                     int x = page.Text(font, (k + 1).ToString(), l.AnswerNumberCol, row, colour);
                     page.Text(font, l.AnswerNumberMark.ToString(), x, row, colour);
                 }
-                TextWrap.Draw(page, font, false, row, l.AnswerTextCol, l.AnswerLineStep, l.AnswerTextWidth, d.AnswerTexts[k], colour);
+                TextWrap.Draw(page, font, false, row, l.AnswerTextCol, l.AnswerLineStep, l.AnswerTextWidth, AnswerLine(g, k), colour);
             }
+        }
+
+        // The answer as the menu shows it, with its speaker's name where the game puts it before.
+        static string AnswerLine(GameState g, int slot)
+        {
+            var d = g.Dialogue;
+            if (!L(g).AnswersWithNames) return d.AnswerTexts[slot];
+            int speaker = d.Answers[slot].Speaker;
+            return (speaker >= 0 ? g.Party[speaker]?.Name : "") + L(g).NameSeparator + d.AnswerTexts[slot];
+        }
+
+        /// <summary>The first row of answer <paramref name="slot"/> and the rows it has.</summary>
+        [PortedFrom("menzo-code2", "0x00028674")]
+        static (int Row, int Rows) AnswerPlace(GameState g, int slot)
+        {
+            var l = L(g);
+            if (!l.AnswersWithNames) return (l.AnswerTopRow + slot * l.AnswerStep, l.AnswerStep);
+            var font = g.Art?.Font(l.Font);
+            int row = l.AnswerTopRow, rows = 0;
+            for (int k = 0; k <= slot; k++)
+            {
+                if (k > 0) row += rows + l.AnswerGap;
+                rows = TextWrap.Draw(null, font, false, 0, 0, l.AnswerLineStep, l.AnswerTextWidth, AnswerLine(g, k)) * l.AnswerLineStep;
+            }
+            return (row, rows);
         }
 
         /// <summary>
@@ -138,10 +186,12 @@ namespace DreamForge.Simulation
             {
                 var m = g.Party[k];
                 if (m == null || m.Status >= l.Gone) continue;
-                int tint = InventoryScreen.StatusTint(m);
+                int tint = InventoryScreen.StatusTint(g, m);
                 if (g.Dialogue.Greyed[k] != 0) tint = 0;
-                int col = k * l.PortraitStep + l.PortraitCol + (k >= 2 ? l.RightPairShift : 0);
-                if (art != null && art.PortraitBase >= 0)
+                int col = l.ColOf(k);
+                if (l.FramePictures != null) DrawWhole(g, l.FramePictures[k], l.FrameRow, col + l.FrameOffset, ofScreen: true);
+                if (l.DeadIsBlack && (m.Status & l.Dead) != 0) page.Rect(col, l.PortraitRow, PortraitCols, PortraitRows, 0);
+                else if (art != null && art.PortraitBase >= 0)
                     page.Draw(art.Sprite(l.PortraitGroup, PartySay.Portrait(art, m), 0), col, l.PortraitRow, remap: art.Layout?.Strip?.HandTint(tint));
                 if ((m.Status & l.Dead) != 0 || m.MaxHitPoints <= 0) continue;
                 page.Rect(col + l.StripOffset, l.PortraitRow, l.StripCols, l.StripRows, l.StripColour);
@@ -151,12 +201,30 @@ namespace DreamForge.Simulation
                 else if (bar > l.BarLow) page.Rect(col, l.BarLength - bar + l.PortraitRow, l.BarWidth, bar, l.BarColour);
                 else page.Rect(col, l.BarLength - bar + l.PortraitRow, l.BarWidth, bar, l.BarLowColour);
             }
+            if (l.FramePictures != null) return;
             DrawSprite(g, 0, l.MiddleRow, l.MiddleCol, l.MiddlePicture);
             for (int k = 0; k < GameState.PartySize; k++)
             {
                 var m = g.Party[k];
                 if (m == null || (m.Status & l.Gone) != 0) DrawWhole(g, l.EmptySlotPicture, l.EmptyRow, k * l.PortraitStep + k / 2 + l.EmptyCol);
             }
+        }
+
+        /// <summary>A portrait's columns and rows.</summary>
+        const int PortraitCols = 0x30, PortraitRows = 0x50;
+
+        [PortedFrom("menzo-code2", "0x0002a754")]
+        static void DrawPrintButton(GameState g)
+        {
+            var l = L(g);
+            if (l.PrintPicture < 0 || g.Art == null) return;
+            P(g).Draw.Draw(g.Art.Sprite(l.ScreenGroup, l.PrintPicture, g.Dialogue.Rules.Print.On ? 1 : 0), l.PrintCol, l.PrintRow);
+        }
+
+        // The screen comes out of the dark with the first page shown, when the conversation began in it (Conversation.Start).
+        static void FadeIn(GameState g)
+        {
+            if (g.PaletteFadesOut > g.PaletteFadesIn) g.PaletteFadesIn = g.PaletteFadesOut;
         }
 
         // ---- the conversation's steps
@@ -180,11 +248,13 @@ namespace DreamForge.Simulation
             var p = P(g);
             int voice = d.Pc < d.Script.Length ? d.Script[d.Pc] : DialogueState.VoiceNone;
             d.Pc++;
-            int text = DialogueRules.SelectVariant(g);
-            DrawWhole(g, l.SpeechPicture, l.SpeechRow, l.SpeechCol);
+            int text = d.Rules.Script.AnswersByCondition ? DialogueRules.Next(g) : DialogueRules.SelectVariant(g);
+            g.Story?.LineSaid(d.Id, ref voice, ref text);
+            DrawSpeechBox(g);
             string line = g.Art?.Text(text + d.TextBase) ?? "";
             TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.SpeechTextRow, l.SpeechTextCol, l.SpeechLineStep, l.SpeechTextWidth, line);
             g.Events.Post(GameEventKind.FigureSays, text + d.TextBase);
+            d.Rules.Print?.Write(g, ConversationPrint.FigureMark, line);
             if (voice != DialogueState.VoiceNone && g.Options.Sound != 0 && d.VoiceSoundBase >= 0)
             {
                 SoundQueue.PlayVoice(g, d.VoiceSoundBase + d.VoiceBase + voice);
@@ -255,6 +325,7 @@ namespace DreamForge.Simulation
             p.ShowWithItem(p.DrawPage);
             p.DrawPage ^= 1;
             d.MenuActive = true;
+            FadeIn(g);
             for (;;)
             {
                 while (Mouse.PollButtons(g) != 0)
@@ -276,12 +347,25 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(1);
                 }
                 if ((buttons & 2) != 0) break;
+                var print = d.Rules.Print;
+                if (print != null && l.PrintPicture >= 0 && l.PrintBox.Contains(g.Input.PressCol, g.Input.PressRow))
+                {
+                    print.On = !print.On;
+                    DrawPrintButton(g);
+                    DrawPartyPanel(g);
+                    p.ShowWithItem(p.DrawPage);
+                    p.DrawPage ^= 1;
+                    continue;
+                }
                 int chosen = SlotAt(g, g.Input.PressRow, g.Input.PressCol);
                 if (chosen < 0 || chosen >= d.AnswerCount) continue;
+                print?.Write(g, ConversationPrint.PartyMark, d.AnswerTexts[chosen]);
                 SpeakAnswer(g, chosen);
                 d.Pc = d.Answers[chosen].Target;
                 if (calls?.RunToStop != null) yield return Request.Call(calls.RunToStop(g));
+                print?.Rule(g);
                 if (d.Abort || d.Done) break;
+                if (print != null) DrawPrintButton(g);          // it goes off by itself when the file cannot be written
                 DrawPartyPanel(g);
                 DrawAnswers(g, -1, true);
                 p.ShowWithItem(p.DrawPage);
@@ -296,12 +380,23 @@ namespace DreamForge.Simulation
         /// answer's row down to the last used answer's place, a used slot.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_answer_menu")]
+        [PortedFrom("menzo-code2", "0x0002a7c4")]
         [OriginalBugKept("B065", "kept as the original (the stage's plan, approved by Thomas 17.12.2026): the pointer's column test (y < 0x17 && y > 0x129) is never true, so the answer follows the row alone, also at the screen's edges; only the use of the menu",
                          "src/game/script/dialogue.c:796")]
         public static int SlotAt(GameState g, int row, int col)
         {
             var l = L(g);
             var d = g.Dialogue;
+            if (l.AnswersWithNames)
+            {
+                if (col >= l.AnswerCol0 && col <= l.AnswerCol1)
+                    for (int k = 0; k < d.AnswerCount; k++)
+                    {
+                        var (first, rows) = AnswerPlace(g, k);
+                        if (row >= first && row < first + rows) return k;
+                    }
+                return -1;
+            }
             if (col < l.AnswerCol0 && col > l.AnswerCol1 || row < l.AnswerTopRow
                 || row >= l.AnswerBottomRow - (DialogueState.AnswerSlots - d.AnswerCount) * l.AnswerStep) return -1;
             int slot = (row - l.AnswerTopRow) / l.AnswerStep;
@@ -313,27 +408,33 @@ namespace DreamForge.Simulation
         /// A member says answer <paramref name="answer"/>: the speaker drawn from the game's random numbers (the last member
         /// able to speak in the order 0, 1, ... up to the roll + 3, each member counted as its slot modulo 4), the party
         /// panel with the others greyed out, the speaker's name centred with a colon and the answer's text in the answer
-        /// field; the speaker becomes the one the figure's lines are chosen for. The page is shown.
+        /// field; the speaker becomes the one the figure's lines are chosen for. The page is shown. With answers by
+        /// condition the answer's own speaker says it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_speak_answer")]
+        [PortedFrom("menzo-code2", "0x0002a3fc")]
         public static void SpeakAnswer(GameState g, int answer)
         {
             var l = L(g);
             var d = g.Dialogue;
             var p = P(g);
-            int roll = (int)((uint)g.Random.Next() * 6 >> 15);
             int speaker = 0;
-            for (int k = 0; k < roll + 4; k++)
+            if (d.Rules.Script.AnswersByCondition) speaker = Math.Max(0, d.Answers[answer].Speaker);
+            else
             {
-                var m = g.Party[k % GameState.PartySize];
-                if (m != null && (m.Status & (l.Gone | l.Dead | l.Paralysed | l.State40)) == 0) speaker = k;
+                int roll = (int)((uint)g.Random.Next() * 6 >> 15);
+                for (int k = 0; k < roll + 4; k++)
+                {
+                    var m = g.Party[k % GameState.PartySize];
+                    if (m != null && (m.Status & (l.Gone | l.Dead | l.Paralysed | l.State40)) == 0) speaker = k;
+                }
+                speaker %= GameState.PartySize;
             }
-            speaker %= GameState.PartySize;
             for (int k = 0; k < GameState.PartySize; k++)
                 if (k != speaker) d.Greyed[k] = 1;
             DrawPartyPanel(g);
             Array.Clear(d.Greyed, 0, d.Greyed.Length);
-            DrawWhole(g, l.AnswerPicture, l.AnswerRow, l.AnswerCol);
+            DrawAnswerField(g);
             var font = g.Art?.Font(l.Font);
             if (font != null)
             {
@@ -384,7 +485,7 @@ namespace DreamForge.Simulation
                 yield break;
             }
             p.ShowBack();
-            StoneFrame.Draw(p.Draw, g.Art, g.Random, l.DropFrameRow, l.DropFrameCol, l.DropFrameRows, l.DropFrameCols);
+            (g.SaveScreen?.Panel ?? MessagePanelLayout.Default).Frame(p.Draw, g.Art, g.Random, l.DropFrameRow, l.DropFrameCol, l.DropFrameRows, l.DropFrameCols);
             TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.DropTextRow, l.DropTextCol, l.DropLineStep, l.DropTextWidth, l.DropPrompt);
             DrawPartyPanel(g);
             p.Show(p.DrawPage);
@@ -399,7 +500,7 @@ namespace DreamForge.Simulation
                 int row = g.Input.PointerRow, col = g.Input.PointerCol;
                 for (int k = 0; k < GameState.PartySize; k++)
                 {
-                    int left = k * l.PortraitStep + l.PortraitCol;
+                    int left = l.PortraitCols != null ? l.PortraitCols[k] : k * l.PortraitStep + l.PortraitCol;     // DF-E20
                     if (row >= l.DropClickRow && row < l.DropClickRow + l.DropClickRows && col >= left && col < left + l.DropClickCols && d.Greyed[k] == 0)
                     {
                         pick = k;
@@ -407,11 +508,13 @@ namespace DreamForge.Simulation
                     }
                 }
             }
-            Companions.TakeHandOver(g, pick);
-            if ((g.Party[pick].Status & l.Guest) != 0)
+            bool guest = (g.Party[pick].Status & l.Guest) != 0;
+            if (guest && g.Story != null) yield return Request.Call(g.Story.CompanionFarewell(pick));
+            Companions.TakeHandOver(g, pick);       // after the farewell, with which a game's companion keeps what is its own
+            if (guest)
             {
-                if (g.Story != null) yield return Request.Call(g.Story.CompanionFarewell(pick));
-                Companions.StoreTemplate(g, pick);
+                int template = Companions.StoreTemplate(g, pick);
+                if (template >= 0 && g.Story != null) yield return Request.Call(g.Story.CompanionStored(pick, template));
             }
             p.Show(p.DrawPage);
             p.DrawPage ^= 1;
@@ -440,15 +543,16 @@ namespace DreamForge.Simulation
 
         // gfx_draw_resource_picture(row, col, ResBase + picture, group): every image of the picture, one under the other
         // (a picture stored one row per image as one picture).
-        static void DrawWhole(GameState g, int picture, int row, int col, bool mirror = false, ScreenBox clip = default)
+        // With <paramref name="ofScreen"/> the picture is an entry of the screen's own file, counted from no base.
+        static void DrawWhole(GameState g, int picture, int row, int col, bool mirror = false, ScreenBox clip = default, bool ofScreen = false)
         {
             var l = L(g);
-            if (g.Art == null || g.Dialogue.ResBase < 0) return;
-            int entry = g.Dialogue.ResBase + picture;
-            var sheet = g.Art.Sheet(l.Group, entry);
+            if (g.Art == null || !ofScreen && g.Dialogue.ResBase < 0) return;
+            int entry = ofScreen ? picture : g.Dialogue.ResBase + picture, group = ofScreen ? l.ScreenGroup : l.Group;
+            var sheet = g.Art.Sheet(group, entry);
             if (sheet == null) return;
             var page = P(g).Draw;
-            string res = "RES" + l.Group;
+            string res = "RES" + group;
             if (sheet.Height == 1 && sheet.Count > 1) page.Draw(Picture.Of(sheet, 0, res, entry), col, row, mirror, clip: clip);
             else for (int k = 0; k < sheet.Count; k++) page.Draw(Picture.Of(sheet, k, res, entry), col, row + k * sheet.Height, mirror, clip: clip);
         }

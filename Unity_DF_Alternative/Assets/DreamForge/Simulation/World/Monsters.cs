@@ -28,6 +28,12 @@ namespace DreamForge.Simulation
         Wall,
         /// <summary>A fluttering figure that stays where it is and is gone after frame 3 in mode 2.</summary>
         Perched,
+        /// <summary>M: when step movement begins it stands in the middle of its cell and is never moved aside or away.</summary>
+        Rooted,
+        /// <summary>M: stands ready to strike after a step too, so it does not growl then.</summary>
+        Poised,
+        /// <summary>M: growls even without a growl sound of its own (the first of the figures' sounds).</summary>
+        Grumbler,
     }
 
     public static class Monsters
@@ -510,7 +516,8 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "mon_grid_step_vector")]
         public static void GridStepVector(GameState g, int index, int turn, out int rowStep, out int colStep)
         {
-            int angle = ((8 - g.Here.Monsters[index].Face + 4 + turn) & 7) * 45;
+            var m = g.Here.Monsters[index];
+            int angle = m.Walk != null ? (m.Walk.Angle + 180 + turn * 45) % 360 : ((8 - m.Face + 4 + turn) & 7) * 45;
             if (angle >= 360) angle -= 360;
             PartyMotion.StepVector(g, 0, angle, out colStep, out rowStep);
         }
@@ -519,28 +526,30 @@ namespace DreamForge.Simulation
         /// Step mode begins (or a level is entered in it): every present hostile figure stands in the middle of its cell,
         /// its facing rounded to 90 degrees; then each one that cannot stand there tries a step in a random direction and,
         /// blocked again, comes back in a random cell (<see cref="CombatRules.RespawnRandomCell"/>).
+        /// In a game whose figures walk freely the allies stand in the middle too, no facing is rounded, and a figure with
+        /// nowhere to stand stays in the middle of its cell.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "mon_snap_to_grid")]
         [OriginalBug("DF-E53", "the fork's find (review N9): a figure that steps aside when it snaps to the grid keeps its old cell, which the draw list's sight test, " +
                                "the free-cell test and a gazer's thinking (only while its cell is in view) read",
                      "the cell follows the step (Thomas, 18.12.2026: fix)", "src/game/world/interact.c:74-98")]
+        [OriginalBug("DF-E262", "the fork's find: in Menzoberranzan a figure with nowhere to stand when it snaps to the grid dies and is gone, its items on the floor (31 of 759 figures in a count over its levels)",
+                     "it lives and stays in the middle of its cell (Thomas, 22.12.2026: fix)", "0x00035558")]
+        [PortedFrom("menzo-code2", "0x00035558, 0x00035500")]
         public static void SnapToGrid(GameState g)
         {
             var monsters = g.Here.Monsters;
             for (int i = 0; i < monsters.Count; i++)
             {
                 var m = monsters[i];
-                if (m.Absent) continue;
-                if (!g.TypeNumbered(m.Type).Hostile) continue;
-                m.Row = (m.Row & ~0xFFFF) | PartyMotion.CellCentre;
-                m.Col = (m.Col & ~0xFFFF) | PartyMotion.CellCentre;
-                m.Face &= 6;
+                if (m.Absent || m.Walk != null && m.Dead || !Snaps(g, m)) continue;
+                Centre(m);
+                if (m.Walk == null) m.Face &= 6;
             }
             for (int i = 0; i < monsters.Count; i++)
             {
                 var m = monsters[i];
-                if (m.Absent) continue;
-                if (!g.TypeNumbered(m.Type).Hostile) continue;
+                if (m.Absent || m.Walk != null && m.Dead || !Snaps(g, m) || Role(g, m.Type) == FigureRole.Rooted) continue;
                 int row = m.Row, col = m.Col;
                 if (!FigureFits(g, row, col, i))
                 {
@@ -549,7 +558,7 @@ namespace DreamForge.Simulation
                     col += m.Col;
                     if (!FigureFits(g, row, col, i))
                     {
-                        CombatRules.RespawnRandomCell(g, i);
+                        if (m.Walk == null) CombatRules.RespawnRandomCell(g, i);     // else it stays (DF-E262)
                         continue;
                     }
                 }
@@ -557,6 +566,17 @@ namespace DreamForge.Simulation
                 m.Col = col;
                 m.Cell = (row >> 16) * g.Here.Data.Width + (col >> 16);   // DF-E53
             }
+        }
+
+        /// <summary>Whether a figure stands in the middle of its cell in step movement: a hostile one; where figures walk freely an ally as well.</summary>
+        internal static bool Snaps(GameState g, PlacedObject m) =>
+            g.TypeNumbered(m.Type).Hostile || m.Walk != null && g.Automap.IsAlly != null && g.Automap.IsAlly(g, m.Type);
+
+        /// <summary>The figure stands in the middle of its cell.</summary>
+        internal static void Centre(PlacedObject m)
+        {
+            m.Row = (m.Row & ~0xFFFF) | PartyMotion.CellCentre;
+            m.Col = (m.Col & ~0xFFFF) | PartyMotion.CellCentre;
         }
 
         // ------------------------------------------------------------------ helpers
@@ -592,6 +612,6 @@ namespace DreamForge.Simulation
         static void SeedFromBios(GameState g) => g.Random.Seed((ushort)g.Clock.BootTicks);
 
         /// <summary>A random number below <paramref name="n"/>: (rng_next() * n) &gt;&gt; 15, unsigned.</summary>
-        internal static int Below(GameState g, int n) => (int)(unchecked((uint)(g.Random.Next() * n)) >> 15);
+        public static int Below(GameState g, int n) => (int)(unchecked((uint)(g.Random.Next() * n)) >> 15);
     }
 }

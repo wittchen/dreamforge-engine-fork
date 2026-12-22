@@ -97,7 +97,7 @@ namespace DreamForge.Tests.SaveSlots
             var g = TestWorld.QuickStart();
             g.Random.Seed(7);
             SaveScreens.DrawSlotScreen(g, L, new MemorySaveStore(), L.SaveButtons);
-            var drawn = g.Screen.Full.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == g.Art.HudBase + L.Tiles)
+            var drawn = g.Screen.Full.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == g.Art.HudBase + L.Stones.Entry)
                                          .Select(o => (o.Picture.Frame, o.Y, o.X)).ToList();
             var rng = new OriginalRandom(7);
             var expected = new List<(int, int, int)>();

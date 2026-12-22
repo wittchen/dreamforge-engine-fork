@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 using DreamForge.Simulation;
 
 namespace DreamForge.Games
@@ -18,6 +19,11 @@ namespace DreamForge.Games
         /// <summary>Hostile figure types: below 0x22, and 0x50.</summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "mon_type_is_hostile")]
         public static bool IsHostileType(int type) => type < 0x22 || type == 0x50;
+
+        public void Leaving(int level, int newLevel) { }     // the original asks nothing before a level is read
+        public void Saving(DreamForge.Formats.SaveGame save) { }     // the common state is all this game saves
+        public void Loading(DreamForge.Formats.SaveGame save) { }
+        public void Loaded(DreamForge.Formats.SaveGame save) { }
 
         /// <summary>Entering level 0x1a sets quest flag 0x1d, entering level 0xb quest flag 0x1e.</summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_entry_flags")]
@@ -126,6 +132,12 @@ namespace DreamForge.Games
         /// <summary>The game's own item numbers of a hand's use (<see cref="StrahdItemUse.Use"/>).</summary>
         public IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) => StrahdItemUse.Use(g, member, hand, target, handled);
 
+        // Stage "items and inventory": this game has no items of these kinds.
+        public void SlotChanged(int member, int slot, int oldItem, int newItem) { }
+        public int JoinItems(int inSlot, int held) => -1;
+        public void EffectEnded(int member, int effect) { }
+        public IEnumerable<Request> HalfHourPassed() { yield break; }
+
         /// <summary>The marker item (ITEM_PUZZLE_MARKER): dropping one checks the seed puzzle.</summary>
         public const int PuzzleMarker = 0x89;
 
@@ -153,6 +165,10 @@ namespace DreamForge.Games
 
         public bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage) => StrahdCombat.WeaponHit(g, weapon, monster, roll, ref damage);
 
+        public IEnumerable<Request> BlowLanded(PlacedObject figure, int member) { yield break; }
+        public IEnumerable<Request> MemberDies(int member) { yield break; }
+        public IEnumerable<Request> CellEntered() { yield break; }
+
         public void MemberDied(int member) => StrahdCombat.MemberDied(g, member);
 
         public IEnumerable<Request> WorldStepAndRender()
@@ -176,12 +192,29 @@ namespace DreamForge.Games
 
         public bool MissileSpares(int member) => StrahdCombat.Spared(g, member);
 
+        // Rules this game does not have.
+        public int SaveBonus(int member, bool spell) => 0;
+        public int FigureRollChange(int member) => 0;
+        public bool HiddenFrom(int member, PlacedObject figure) => false;
+        public int FigureHits(PlacedObject figure, int member, int flags, int damage) => damage;
+        public IEnumerable<Request> FigureFell(int index) { yield break; }
+
         public bool MissileWarded(int member, int missileType) => StrahdCombat.MissileWarded(g, member, missileType);
 
         // (end of the figures' and missiles' members)
 
         // Conversations: StrahdConversations, StrahdParty.
-        public bool HasAllItemPieces() => StrahdParty.HasAllItemPieces(g);
+        public bool HasScriptItem(int word, out bool has)
+        {
+            has = word == DialogueScript.NoTarget && StrahdParty.HasAllItemPieces(g);
+            return word == DialogueScript.NoTarget;
+        }
+
+        public bool RemoveScriptItem(int word) => false;
+        public void LineSaid(int conversation, ref int voice, ref int text) { }
+        public int AnswerSpeaker(int conversation, int text) => -1;
+        public void CompanionJoined(int slot, int template) { }
+        public IEnumerable<Request> CompanionStored(int slot, int template) { yield break; }
 
         public void HideFigures(int word) => StrahdConversations.HideFigures(g, word);
 

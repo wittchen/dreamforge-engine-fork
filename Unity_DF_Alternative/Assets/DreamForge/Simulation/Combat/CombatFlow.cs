@@ -27,6 +27,7 @@ namespace DreamForge.Simulation
             if (CombatRules.MemberAbsorbDamage(g, member, damage, g.Clock.GameClock))
             {
                 MemberEffects.DispelMagic(g, member);
+                if (g.Story != null) yield return Request.Call(g.Story.MemberDies(member));
                 CombatRules.MemberDied(g, member);
             }
             if (CombatRules.PartyAllDown(g)) yield return Request.Call(Defeat(g));
@@ -59,6 +60,11 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> Defeat(GameState g)
         {
             var t = g.Combat;
+            if (t.OwnDefeat != null)
+            {
+                yield return Request.Call(t.OwnDefeat(g));
+                yield break;
+            }
             yield return Request.Call(g.Story.WorldStepAndRender());
             SoundQueue.Flush(g);                                                    // snd_sfx_flush_queue, with the frame shown
             yield return Request.Frame(g.FrameTicks);                               // gfx_present_page
@@ -97,6 +103,11 @@ namespace DreamForge.Simulation
                                                "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> DamageMonster(GameState g, int index, int damage, int mode)
         {
+            if (g.Numbers.FiguresWalkFreely)
+            {
+                FigureCombat.Hurt(g, index, damage);
+                yield break;
+            }
             var monster = g.Here.Monsters[index];
             var type = g.TypeOf(index);
             switch (CombatRules.TakeDamage(g, monster, type, damage, mode == 0))
@@ -181,7 +192,7 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> PartyAttack(GameState g, int member, int hand, int weapon, int target, Func<int, int> pickTarget = null, Out<int> hit = null)
         {
             var blow = new MemberBlow();
-            CombatRules.AttackResolve(g, member, weapon, target, blow, pickTarget);
+            CombatRules.AttackResolve(g, member, weapon, target, blow, pickTarget, hand);
             if (blow.Hit)
             {
                 if (blow.Sound != -1) SoundQueue.Queue(g, g.CombatSoundBase + blow.Sound, FullVolume, 0, 0);

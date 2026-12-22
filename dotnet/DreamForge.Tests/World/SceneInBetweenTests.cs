@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The switch "in-between frames": where the camera stands between two scenes (Runtime/World/SceneInBetween.cs).
+using DreamForge.Simulation;
 using DreamForge.World;
 using NUnit.Framework;
 
@@ -287,6 +288,16 @@ namespace DreamForge.Tests.World
             double even = step / (scenesPerStep * 2) * SceneInBetween.TicksPerSecond / framesPerSecond;
             for (int i = 1; i < places.Count; i++)
                 Assert.That(places[i] - places[i - 1], Is.EqualTo(even).Within(even * 0.01), $"frame {i}: no standing figure, no jolt");
+        }
+
+        /// <summary>A figure that walks freely acts in the first scene after the tick it waits for (scenes every 2 ticks), whatever its timer.</summary>
+        [TestCase(0, 1)] [TestCase(1, 1)] [TestCase(2, 2)] [TestCase(7, 4)] [TestCase(8, 5)] [TestCase(-3, 1)]
+        public void AFreelyWalkingFigureGlidesUntilTheTickItWaitsFor(int wait, int scenes)
+        {
+            var g = new GameState { FrameTicks = 2 };
+            g.Clock.Ticks = 100;
+            var figure = new PlacedObject { Timer = 30, Walk = new FigureWalkState { ActsAt = (uint)(100 + wait) } };
+            Assert.That(SceneInBetween.ScenesToStep(g, figure), Is.EqualTo(scenes));
         }
     }
 }

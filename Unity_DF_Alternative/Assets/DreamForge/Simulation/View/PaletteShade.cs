@@ -45,5 +45,22 @@ namespace DreamForge.Simulation
             rgba[at + 2] = drawn ? palette.Rgb[c + 2] : (byte)0;
             rgba[at + 3] = cover;
         }
+
+        /// <summary>
+        /// The colours of every shade step for the level shader, 0 to WallShade.MostSteps row by row, 256 pixels each (RGBA):
+        /// the palette's colour of (index - step), or with <paramref name="colours"/> (<see cref="ShadeTables"/>) of what that table names.
+        /// </summary>
+        public static byte[] Steps(Palette palette, byte[] colours)
+        {
+            if (palette == null) throw new ArgumentNullException(nameof(palette));
+            var o = new byte[(WallShade.MostSteps + 1) * Palette.Colours * 4];
+            for (int step = 0, at = 0; step <= WallShade.MostSteps; step++)
+            for (int k = 0; k < Palette.Colours; k++, at += 4)
+            {
+                Buffer.BlockCopy(palette.Rgb, RowShade.Colour(colours, k, step) * 3, o, at, 3);
+                o[at + 3] = 255;
+            }
+            return o;
+        }
     }
 }

@@ -2,6 +2,7 @@
 // The members' ailments and timed effects as time passes (revenloft-re src/game/party/party.c, src/game/spells/cast.c):
 // poison and disease every half hour, the effects of spells and of spells in hand that run out, drained strength coming
 // back, and Dispel Magic, which a member's death runs. The spells start the effects (Simulation/Spells).
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 
@@ -9,8 +10,6 @@ namespace DreamForge.Simulation
 {
     public static class MemberEffects
     {
-        /// <summary>The timed effects of a member (bits 0 to 25, SPELL_EFFECT_COUNT) and of its spells in hand (ITEM_EFFECT_COUNT).</summary>
-        public const int SpellEffectCount = 26, ItemEffectCount = 9;
         /// <summary>The effects whose end undoes something (revenloft-re include/codes.h, cast.c:61-117): the mage's and the priest's light, Stoneskin, the second absorption pool, strength, dexterity, the detections, the party-wide effect, giant strength.</summary>
         public const int EffectLight = 1, EffectStoneskin = 6, EffectPriestLight = 10, EffectAbsorb = 11, EffectStrength = 12, EffectDexterity = 13,
                          EffectSeeIllusions = 17, EffectDetectUndead = 18, EffectDetectMagic = 20, EffectPartyWide = 21, EffectGiantStrength = 23,
@@ -26,11 +25,13 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The half-hourly step of the ailments at phase <paramref name="tick"/> (0 to 3): every member neither dead nor gone
         /// takes 1 point when poisoned and 3 when diseased, each with its line; a member with Slow Poison takes nothing at all
-        /// unless the phase is 0, neither poison nor disease
+        /// unless the phase is 0, neither poison nor disease (<see cref="CombatTables.SlowPoisonSlowsDisease"/>; in M and P only the poison
+        /// waits, and in M some effects stop it, <see cref="CombatTables.PoisonWards"/>)
         /// (<see cref="CombatTables.PoisonFeels"/>, <see cref="CombatTables.DiseaseFeels"/>). A sequence: the damage can end
         /// the game (<see cref="CombatFlow.DamageMember"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/party.c", "party_poison_disease_tick")]
+        [PortedFrom("menzo-code2", "0x00030cf4")]
         [OriginalBug("B079", "a slow-poisoned member off its phase ended the whole step (return), so the members after it took nothing",
                      "the step goes on with the next member (continue); that member's poison and disease wait for the phase", "src/game/party/party.c:131")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records")]
@@ -41,9 +42,10 @@ namespace DreamForge.Simulation
                 var p = g.Party[i];
                 if (p == null) continue;
                 if ((p.Status & (StatusGone | CombatRules.StatusDead)) != 0) continue;
-                if ((p.Status & CombatRules.StatusPoisoned) != 0)
+                bool slowed = (p.Effects & EffectSlowPoison) != 0 && tick % 4 != 0;
+                if ((p.Status & CombatRules.StatusPoisoned) != 0 && slowed && g.Combat.SlowPoisonSlowsDisease) continue;   // B079: the original returned
+                if ((p.Status & CombatRules.StatusPoisoned) != 0 && !slowed && !System.Array.Exists(g.Combat.PoisonWards, p.HasEffect))
                 {
-                    if ((p.Effects & EffectSlowPoison) != 0 && tick % 4 != 0) continue;   // B079: the original returned
                     yield return Request.Call(CombatFlow.DamageMember(g, i, PoisonDamage));
                     g.PostMessage(string.Format(g.Combat.PoisonFeels, p.Name));
                 }
@@ -56,12 +58,16 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// As game time passes, for every member neither dead nor gone: the effects of spells in hand whose timers have run
+        /// As game time passes, for every member neither dead nor gone: a paralysis that has an end (M) ends; the effects of spells in hand whose timers have run
         /// out end (the item leaves the hand, <see cref="SpellItemExpire"/>); a point of drained strength comes back when
         /// its time has come, and while the strength is still below the rolled one the next comes 2d4 times ten hours later;
         /// every timed effect whose end has passed ends (<see cref="EffectExpire"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "party_expire_effects")]
+        [PortedFrom("menzo-code2", "0x00019798")]
+        [PortedFrom("prophet-code2", "0x0001a2b4")]
+        [OriginalBug("DF-E358", "drained strength came back until it equalled the rolled one: above it, by a potion or a spell, it grew on to 20 and stayed there",
+                     "Thomas, 22.12.2026, for all three games: it returns up to the member's own strength, what a potion or spell adds not counted", "src/game/spells/cast.c, party_expire_effects")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         [NotOriginal(NotOriginalKind.Addition, "a party slot without a member (no save read) is skipped, as in GameClock.AdvanceTime; the original always has its four records")]
         public static void ExpireEffects(GameState g)
@@ -72,26 +78,31 @@ namespace DreamForge.Simulation
                 var c = g.Party[member];
                 if (c == null) continue;
                 if (c.Status >= CombatRules.StatusDead) continue;
+                if (c.ParalysedUntil != 0 && c.ParalysedUntil <= now)
+                {
+                    c.ParalysedUntil = 0;
+                    c.Status &= ~CombatRules.StatusParalysed;
+                }
                 if (c.ItemEffects != 0)
-                    for (int effect = 0; effect < ItemEffectCount; effect++)
+                    for (int effect = 0; effect < c.ItemTimer.Length; effect++)
                         if (c.ItemTimer[effect] != 0 && c.ItemTimer[effect] <= now)
                         {
                             c.ItemEffects ^= 1 << effect;
                             c.ItemTimer[effect] = 0;
                             SpellItemExpire(g, member, effect);
                         }
-                if (c.StrengthDrainTick != 0 && c.StrengthDrainTick <= now)
+                if (c.StrengthDrainTick != 0 && c.StrengthDrainTick <= now && g.Items.StrengthStaysAway?.Invoke(c) != true)
                 {
-                    PartyInventory.AddStrength(g, member, 1);
+                    if (OwnStrength(g, member) < c.BaseAbility[PartyInventory.Strength]) StrengthReturns(g, member);
                     c.StrengthDrainTick = 0;
-                    if (PartyInventory.BaseStrength(g, member) != c.BaseAbility[PartyInventory.Strength])
+                    if (OwnStrength(g, member) < c.BaseAbility[PartyInventory.Strength])
                     {
                         int delay = Dice.Roll(g.Random, 2, 4, 0, 0) * CombatRules.TicksPerTenHours;
                         c.StrengthDrainTick = g.Clock.GameClock + delay;
                     }
                 }
-                if (c.Effects != 0)
-                    for (int effect = 0; effect < SpellEffectCount; effect++)
+                if (c.Effects != 0 || c.Effects2 != 0)
+                    for (int effect = 0; effect < c.EffectTimer.Length; effect++)
                         if (c.EffectTimer[effect] > 0 && c.EffectTimer[effect] <= now) EffectExpire(g, member, effect);
             }
         }
@@ -104,8 +115,10 @@ namespace DreamForge.Simulation
         /// dexterity boosts taken back (12, 13), the party's counters of see illusions, detect undead, detect magic and
         /// detect enemies lowered (17, 18, 20, 25), the party-wide bit cleared on all four (21), giant strength taken
         /// back (23). Strength never goes below <see cref="CombatRules.MinStrength"/> when a boost is taken back.
+        /// Last the game hears of it (<see cref="IStoryHooks.EffectEnded"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_effect_expire")]
+        [PortedFrom("menzo-code2", "0x0001951c")]
         [OriginalBug("B1104", "taking back a strength boost or giant strength had no floor: a member drained meanwhile went below 0, and the unsigned byte became 255",
                      "the strength taken back stops at 1", "src/game/spells/cast.c:82, :111")]
         [OriginalBug("DF-E12", "the bit is toggled, not cleared, and party_expire_effects tests only the timer, so an effect whose bit was cleared early with its timer " +
@@ -117,7 +130,8 @@ namespace DreamForge.Simulation
         {
             var c = g.Party[member];
             var t = g.Combat;
-            c.Effects &= ~(1 << effect);   // DF-E12: the original toggles
+            if (effect < Formats.Character.FirstWordEffects) c.Effects &= ~(1 << effect);   // DF-E12: the original toggles
+            else c.Effects2 &= ~(1 << effect - Formats.Character.FirstWordEffects);
             string name = t.EffectNames >= 0 && g.Art != null ? g.Art.Text(t.EffectNames + effect) : "";
             g.PostMessage(string.Format(t.EffectWearsOff, c.Name, name));
             c.EffectTimer[effect] = 0;
@@ -158,6 +172,7 @@ namespace DreamForge.Simulation
                     g.DetectEnemies--;
                     break;
             }
+            g.Story?.EffectEnded(member, effect);
         }
 
         /// <summary>
@@ -175,6 +190,24 @@ namespace DreamForge.Simulation
             var c = g.Party[member];
             if (c.StoneskinCount > 1) c.StoneskinCount--;
             else EffectExpire(g, member, EffectStoneskin);
+        }
+
+        // The strength without what a giant strength potion, a strength spell or the helm put together (from the second of
+        // ItemTables.Helms on) adds for now. What the helm gave is in the record; 0, in the original's saves, stands for one point.
+        static int OwnStrength(GameState g, int member)
+        {
+            var c = g.Party[member];
+            int helm = Array.IndexOf(g.Items.Helms, c.Items[PartyInventory.SlotHead]) < 1 ? 0 : c.ItemStrengthSaved[1] == 0 ? 1 : Math.Max(0, c.ItemStrengthSaved[1]);
+            return PartyInventory.BaseStrength(g, member) - helm - (c.HasEffect(EffectGiantStrength) ? c.GiantStrengthSaved : 0) - (c.HasEffect(EffectStrength) ? c.StrengthBoost : 0);
+        }
+
+        // A point of the member's own strength comes back; at the most there can be, less of it is the potion's or the spell's.
+        static void StrengthReturns(GameState g, int member)
+        {
+            var c = g.Party[member];
+            if (PartyInventory.AddStrength(g, member, 1) != 0) return;
+            if (c.HasEffect(EffectGiantStrength) && c.GiantStrengthSaved > 0) c.GiantStrengthSaved--;
+            else if (c.HasEffect(EffectStrength) && c.StrengthBoost > 0) c.StrengthBoost--;
         }
 
         // member_add_strength(member, -boost), stopping at the least strength (B1104); a strength already below it is left.
@@ -214,14 +247,14 @@ namespace DreamForge.Simulation
             for (int member = first; member < end; member++)
             {
                 if ((g.Party[member].Status & StatusGone) != 0) continue;
-                for (int effect = 0; effect < SpellEffectCount; effect++)
-                    if ((g.Party[member].Effects & (1 << effect)) != 0) EffectExpire(g, member, effect);
+                for (int effect = 0; effect < g.Party[member].EffectTimer.Length; effect++)
+                    if (g.Party[member].HasEffect(effect)) EffectExpire(g, member, effect);
             }
             for (int member = first; member < end; member++)
             {
                 var c = g.Party[member];
                 if ((c.Status & StatusGone) != 0) continue;
-                for (int effect = 0; effect < ItemEffectCount; effect++)
+                for (int effect = 0; effect < c.ItemTimer.Length; effect++)
                     if ((c.ItemEffects & (1 << effect)) != 0)
                     {
                         c.ItemEffects ^= 1 << effect;

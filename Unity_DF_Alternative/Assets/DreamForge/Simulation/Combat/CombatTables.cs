@@ -5,6 +5,7 @@
 // the saving throws, the item numbers the rules name, and the message lines. The game fills them (docs/architecture.md,
 // "Games"); the empty tables here let the rules run without a game.
 using System;
+using System.Collections.Generic;
 
 namespace DreamForge.Simulation
 {
@@ -29,8 +30,35 @@ namespace DreamForge.Simulation
         /// <summary>The message lines.</summary>
         public CombatTexts Texts = new CombatTexts();
 
+        // What differs in a game whose figures walk freely (M); the defaults are S's.
+
+        /// <summary>What a figure's attack roll need not reach of its number.</summary>
+        public int FigureHitBonus;
+        /// <summary>The enchantment of a weapon counts as damage too.</summary>
+        public bool PlusAddsDamage;
+        /// <summary>The figure types a weapon's second dice, for the large ones, are rolled against.</summary>
+        public int[] LargeTypes = Array.Empty<int>();
+        /// <summary>The least a weapon that hits does, also to a figure immune to it.</summary>
+        public int LeastDamage = 1;
+        /// <summary>A figure's death is worth its type's experience this many times.</summary>
+        public int XpFactor = 1;
+        /// <summary>The effect that ends as its bearer attacks, beside everybody's Invisibility.</summary>
+        public int EndsOnAttack = CombatRules.InvisibleToUndeadTimer;
+        /// <summary>The story event of a figure that leaves something behind as it dies; 0 none.</summary>
+        public int LootEvent;
+        /// <summary>The effects that keep poison from hurting.</summary>
+        public int[] PoisonWards = Array.Empty<int>();
+        /// <summary>Slow Poison slows a disease as well (S).</summary>
+        public bool SlowPoisonSlowsDisease = true;
+
         // The combat sequences' tables (the defeat's pictures and music, the poison and disease lines, the effects' ends).
 
+        /// <summary>The status bits of a member out of action (CombatRules.PartyAllDown).</summary>
+        public int DownStatus = CombatRules.StatusDown;
+        /// <summary>A people whose members never stand for the party alone: with only them left it is defeated (P); -1 none.</summary>
+        public int CompanionPeople = -1;
+        /// <summary>The game's own defeat instead of the one from the tables below (<see cref="CombatFlow.Defeat"/>); null: that one.</summary>
+        public Func<GameState, IEnumerable<Request>> OwnDefeat;
         /// <summary>The defeat's first picture, counted from the play screen's pictures (ScreenArt.HudBase); -1 none.</summary>
         public int DefeatPicture = -1;
         /// <summary>The defeat's steps: each the picture after <see cref="DefeatPicture"/> it shows (game_over_sequence's frame table).</summary>
@@ -72,6 +100,26 @@ namespace DreamForge.Simulation
         public int FirstStandingMissile = int.MaxValue;
         /// <summary>The multiplier of a missile's dice for a trap's or figure's missile (caster 4) and for nobody's (caster -1).</summary>
         public int TrapMultiplier = 1, NobodyMultiplier = 1;
+        /// <summary>The same on a figure hit by it; 0: as above.</summary>
+        public int TrapMultiplierOnFigures, NobodyMultiplierOnFigures;
+        /// <summary>
+        /// A missile of a figure or a trap starts clear of the figures around it rather than of the party, breaks nobody's
+        /// Invisibility, and any that is done at its launch is gone at once.
+        /// </summary>
+        public bool MissilesClearFigures;
+        /// <summary>The missile types that fly, where it is not those below <see cref="FirstStandingMissile"/>; null: those.</summary>
+        public int[] FlyingMissiles;
+        /// <summary>The missile types whose life ends at a game tick (<see cref="PlacedObject.Count"/>), <see cref="TimedMissileLife"/> after the launch; null: none, the timed type counts frames.</summary>
+        public int[] ClockedMissiles;
+        /// <summary>How far below its shooter's height a missile flies, and the types that a member's fly at it.</summary>
+        public int MissileSinks;
+        public int[] MissilesNotSunk = Array.Empty<int>();
+        /// <summary>The missile type that flies on through the figures it hits; -1 none.</summary>
+        public int PiercingMissile = -1;
+        /// <summary>The bits <see cref="MissileImmunities"/> stand for lie in the resistance word, from its second byte on.</summary>
+        public bool MissileImmunityInResistance;
+        /// <summary>A thrown item meets the figure's immunities as a weapon in hand does.</summary>
+        public bool ThrownMeetsImmunity;
         /// <summary>The area the stalker wanders in its mode 3 (mon_wander_next_target): rows from <see cref="WanderRow"/>, <see cref="WanderRows"/> of them; columns likewise.</summary>
         public int WanderRow, WanderRows, WanderCol, WanderCols;
         /// <summary>The cell where the walker's way along its row ends (mon_move, mon_think).</summary>

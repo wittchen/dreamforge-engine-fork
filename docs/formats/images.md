@@ -9,7 +9,7 @@
 | Game | Palettes | Which to use |
 |---|---|---|
 | S | 15 | 0 for sprites, shapes and walls |
-| M | 41 | 0 for sprites, portraits and 3D art. Some full-screen pictures need another, not yet identified |
+| M | 41 | 9 + the level's wall set for the 3D view and the play screen together; 24 the title, 25 the world map (read from the program). The sets 0, 1, 2, 4, 5 and 7 give palette 0's colours, the others differ from it in colours 225–255 at most. From 26 + the wall set on: the same for a party that sees in the dark (`MenzoSight`); 70 of the 256 colours differ (84 in wall set 13), black in the first sets and deep red here |
 | P | 94 | 2 for common art; area = `wall_set + 4` (see [levels.md](levels.md)); examine picture + 65; dialogue scene = script number + 18 |
 
 ## Sprites (type 1)
@@ -100,7 +100,7 @@ How it was observed: black-box. I ran the original in DOSBox with the quick-star
 
 Found by looking at the pictures with palette 0, and measured from their own black areas.
 
-- **`RES2` entry 95 is the play screen.** It is 320 × 400 pixels, stored as 400 rows. It has:
+- **`RES2` entry 95 is the play screen**, the first of five versions 31 entries apart. The level picks its version by a byte in `INIT` ([types.md](types.md)), its palette by the wall set (above). It is 320 × 400 pixels, stored as 400 rows. It has:
   - a black 256 × 256 viewport at (32, 4) for the 3D view
   - four black 48 × 80 boxes, the size of a portrait, at (4, 312), (57, 301), (215, 300) and (268, 312)
   - an arrow pad and command buttons
@@ -140,14 +140,14 @@ Found by looking at the pictures with palette 0, and measured from their own bla
   - **Turning is about 53° per second**, measured on the compass strip. Holding the turn-around zone turns continuously, not a single 180°.
   - **The compass:** W is our yaw 180, N is yaw 270, E is yaw 0.
   - **The opening screen confirms:** the women's portrait offset (+48), and that party slots fill the portrait boxes left to right. HP is a vertical orange bar beside each portrait, with no names. Hand-slot icons sit above each portrait.
-  - **The play-screen frame is purple** in the original. Its colours 104–127 show as palette 0's colours 152–175, a shift of +48. Checked pixel by pixel against a DOSBox screenshot: the mean error per pixel drops from 80 to 23, and most of what remains is the empty portrait boxes. What sets the shift (an interface colour option, the party, the area) is not known.
+  - **The play-screen frame is purple** in the original's start level: its version there is the fourth (entry 188), a picture of its own.
   - **Projection *(observed)*.** First I made a fair comparison: our view rendered at 5:3, in the same pixel layout as the DOSBox screenshot (pixels doubled across), from the save's spot.
     - At equal width the original's whole view was about 0.66 as tall as ours: walls 85 vs 128 pixels, and the painting and chairs the same. It was not only the sprites.
     - The painting was 1.11 times as wide in the original.
     - Both fit one angle of about 82° across and down the 256 × 256 viewport, which the 4:3 display stretches 5/3 wide.
     - With that projection, the painting's height on screen puts the eye at 0.6 of a row (with an eye height of 0.5 it sits 3–5 pixels high).
-    - The engine now uses the original projection (82°) and eye 0.6. Sprite scale is unchanged.
-    - This holds for M only. S's projection is read from its `SINTAB` (72.4° across, 47.4° down, eye at 5/8 of a wall and 0.34 cells behind the party; [sintab.md](sintab.md)); M's `SINTAB` has another format.
+    - **Settled by the program** (December 2026): 72.4° across and down with the eye 0.34 cells behind the party, and 0.604 of a storey high. The 82° above came from measuring with the eye on the party. See [sintab.md](sintab.md), "*Menzoberranzan*".
+    - This holds for M only. S's projection is read from its `SINTAB` (72.4° across, 47.4° down, eye at 5/8 of a wall and 0.34 cells behind the party; [sintab.md](sintab.md)).
   - **Keys:** the left/right arrows strafe (the compass stays put while the view slides), keypad 9 turns right and the up arrow walks.
   - **Movement speed (rough):** strafing about 2.3 cells in 1.5 s, roughly 1.5 cells (5 m) a second. Measured by matching the view against our renders from known spots. Not applied yet (ours walks at 4 m/s).
   - **Outside the inn at night (level 0), a drow fighter attacks at once.** The party could not move toward the buckets of water two cells south of the door. The view was dark red there (meaning unknown), and a green splat with the damage number showed on the portrait that was hit.
