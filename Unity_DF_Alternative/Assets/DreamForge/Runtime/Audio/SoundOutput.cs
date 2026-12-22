@@ -14,7 +14,7 @@ namespace DreamForge.Audio
     /// renders in SDL's audio callback. So the engine's 120 Hz clock follows the frames played, and a halt of the main
     /// thread (a level's load) leaves no gap. With <c>-mute</c> there is no AudioSource: nothing renders, the commands are
     /// logged. The log says at the start the rate and Unity's DSP buffer, and at the end what was played and what it cost.
-    /// One output lasts the whole run of the program on an object of its own that a scene's load doesn't destroy: a sample
+    /// One output lasts as long as a game is played (<see cref="End"/>) on an object of its own that a scene's load doesn't destroy: a sample
     /// that plays goes on across a change of scene, as in the original across a change of level, and every new
     /// SimulationHost gets the same output.
     /// </summary>
@@ -56,6 +56,13 @@ namespace DreamForge.Audio
             }
             current.files.Use(gameKey, dataFolderOverride);
             return current;
+        }
+
+        /// <summary>The game is left for the game list in the same process (GameStart.Leave): the sound ends, the next game makes a new output.</summary>
+        public static void End()
+        {
+            if (current != null) Destroy(current.gameObject);
+            current = null;
         }
 
         void Begin()

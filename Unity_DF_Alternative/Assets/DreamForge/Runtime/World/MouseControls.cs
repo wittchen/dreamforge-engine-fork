@@ -653,7 +653,7 @@ namespace DreamForge.World
                 y += 32;
                 if (GUI.Button(new Rect(bx, y, bw, 26), "Options")) menuMessage = "Options: not built yet (the settings are on the LevelWalk object)";
                 y += 32;
-                if (GUI.Button(new Rect(bx, y, bw, 26), "Quit")) menuMessage = "Quit: not built yet";
+                if (GUI.Button(new Rect(bx, y, bw, 26), "Quit")) DreamForge.Launcher.GameStart.Leave(0);
                 y += 32;
             }
             else

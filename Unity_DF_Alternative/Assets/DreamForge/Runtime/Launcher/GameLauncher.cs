@@ -71,6 +71,9 @@ namespace DreamForge.Launcher
                 setupCdFolders = UnityDataPaths.SetupCdFolders;
                 setupDataPathFile = UnityDataPaths.SetupDataPathFile;
             }
+            // Back from a game in the same process (GameStart.Leave): its mouse look holds the pointer until its scene is gone.
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             AddCamera();
             CheckGames();
             LookOnSteam();
@@ -619,7 +622,7 @@ namespace DreamForge.Launcher
             var play = new Rect(info.x + 24, info.y + 200, 180, 76);
             if (canStart)
             {
-                if (GUI.Button(play, "Play", button)) GameStart.Begin(game.Profile.Key);
+                if (GUI.Button(play, "Play", button)) GameStart.BeginFromList(game.Profile.Key);
             }
             else GUI.Label(play, "Play", Colour(buttonOff, Dim));
         }

@@ -33,7 +33,7 @@ namespace DreamForge.World
     /// same number (a game loaded into the running one). The presentation never writes the state beyond its raw input and
     /// the slots at the start.
     /// A start with the title runs the game's program entry (WorldRules.Main: intro, title, new game or load, main loop);
-    /// the defeat and the ending go back to the title, the game's quit ends the program.
+    /// the defeat and the ending go back to the title, the game's quit leaves the game (GameStart.Leave).
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -387,20 +387,16 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The game's quit (GameExit, the original's game_exit with exit code <paramref name="code"/>): the program ends;
-        /// in the editor, Play stops.
+        /// The game's quit (GameExit, the original's game_exit with exit code <paramref name="code"/>): back to the game
+        /// list, or the program ends (GameStart.Leave).
         /// </summary>
         void EndProgram(int code)
         {
             if (leaving) return;
             leaving = true;
             runner = null;
-            Log($"the program ends (exit code {code})");
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit(code);
-#endif
+            Log($"the game ends (exit code {code})");
+            GameStart.Leave(code);
         }
 
         bool leaving;

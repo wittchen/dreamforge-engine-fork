@@ -19,6 +19,8 @@
   <ItemGroup>
     <!-- The Unity-free half of the Steam module; its Unity half needs Steamworks.NET and stays in Unity. -->
     <Compile Include="$(EngineSrc)Runtime/Steam/SteamLaunch.cs" Link="Steam/SteamLaunch.cs" />
+    <!-- The command that starts the program anew for the way back to the game list. -->
+    <Compile Include="$(EngineSrc)Runtime/Launcher/ProgramRestart.cs" Link="Launcher/ProgramRestart.cs" />
     <Compile Include="$(EngineSrc)Runtime/Update/UpdaterCopy.cs" Link="Update/UpdaterCopy.cs" />
     <!-- macOS: the bundle's path for Velopack's locator, tried against Velopack's own locator. -->
     <Compile Include="$(EngineSrc)Runtime/Update/MacBundleProcess.cs" Link="Update/MacBundleProcess.cs" />
