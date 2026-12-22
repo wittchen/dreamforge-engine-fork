@@ -149,7 +149,16 @@ PY
         script="$work/setup/1.pkg/Scripts/postinstall"
         [ "$(grep -c ' open ' "$script")" = 1 ] || { echo "Velopack's postinstall script is not the known one" >&2; exit 1; }
         sed -i '' '/ open /d' "$script"
-        pkgutil --flatten "$work/setup" "$work/setup.pkg"
+        pkgutil --flatten "$work/setup" "$work/flat.pkg"
+        # pkgutil writes the account that packs into the installer's table of contents as the files' owner: the same
+        # files go into an archive without owners.
+        mkdir "$work/flat"
+        (cd "$work/flat" && xar -xf "$work/flat.pkg" \
+            && xar --compression none --distribution --prop-exclude=user --prop-exclude=group --prop-exclude=uid \
+                --prop-exclude=gid -cf "$work/setup.pkg" -- *)
+        xar --dump-toc="$work/toc.xml" -f "$work/setup.pkg"
+        grep -q '<name>Payload</name>' "$work/toc.xml" || { echo "the installer's table of contents names no Payload" >&2; exit 1; }
+        if grep -q -E '<(user|group)>' "$work/toc.xml"; then echo "the installer still names its files' owner" >&2; exit 1; fi
         mv "$work/setup.pkg" "$setup"
         # The app in the installer must carry a whole signature, else it doesn't start once its seal is checked.
         pkgutil --expand-full "$output/DreamForge-osx-Setup.pkg" "$work/pkg" >/dev/null
