@@ -8,12 +8,13 @@ fits a build made on this machine, so Windows warns before the first start (Smar
 unsigned programs altogether until it is turned off), and macOS opens the installer only after *Open Anyway* in its
 settings (section *macOS: installing and the first start*); the macOS app is signed ad hoc, which costs nothing.
 
-State of December 2026: the releases v0.1.0 and v0.1.1 are published on the fork's GitHub (21 December 2026); an
-installed release build for Windows or Linux looks for a newer version each time its game list opens (section
+State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux) and v0.2.0 (22 December
+2026, Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
+release build looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
-owner ordered a macOS package that updates itself as well on 21 December 2026; what was tried
-of it on a Mac is in section *Tried*; it is not in a release yet.
+owner ordered a macOS package that updates itself as well on 21 December 2026; it is in v0.2.0, and what was tried
+of it on a Mac is in section *Tried*.
 
 ## Tools (on the Mac that builds)
 
@@ -106,7 +107,8 @@ of the list, no switch to turn it off, downloading only on a click).
   into the folder that holds the previous version's full package, or there is no delta. v0.1.0 and v0.1.1 were
   published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
   packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
-  that was in them at first is deleted.
+  that was in them at first is deleted. v0.2.0 has seven: both installers, the full packages for Windows and macOS, the
+  Windows delta and both `releases` files.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `RELEASES-osx`, `assets.*.json`) is not needed by
   the engine and not uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
@@ -193,6 +195,20 @@ folder:
   and restarted as 0.1.1. With Steam installed and the Ravenloft collection in it, *Look again* found *Strahd's
   Possession* and *Stone Prophet* through Windows' registry, *Set up* unpacked both with its progress line, both turned
   *Ready*, and *Strahd's Possession* started in the same window up to its title menu.
+
+The Windows packages of v0.2.0, before the release (22 December 2026, Windows 11 25H2 in the WinBoat VM, a local package
+folder):
+
+- **Update:** the installed 0.1.1 loaded the delta and came back as 0.2.0, with the packages of the first of two build
+  rounds that day; from the click to the restart 2:34 minutes there (4 cores, no graphics card), nearly all of it putting
+  the delta together, while the list still says *Downloading*. The packages released are from the second round and were
+  installed with `Setup.exe` over the first ones; the update to them, and one from the published release, are not tried.
+- **Window and folder dialog:** the window can be resized and the list goes with it; *Choose folder* opens the *Select
+  Folder* dialog in front of the list, where it stays, also with the window maximized.
+
+The macOS app of v0.2.0 (22 December 2026, macOS 27.3, Apple silicon): installed from `DreamForge-osx-Setup.pkg` into
+`~/Applications`, signed whole; the game list with all three games *Ready*; *Strahd's Possession* up to the start of the
+ending's film. Not tried in it: the credits after the film and the folder dialog.
 
 On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and packages of its own low version numbers in a local folder
 (`DREAMFORGE_UPDATE_FEED`), installed from the command line into `~/Applications`:
