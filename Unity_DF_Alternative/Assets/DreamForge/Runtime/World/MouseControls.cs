@@ -29,8 +29,9 @@ namespace DreamForge.World
     /// the pointer reaches the screen's top row instead of a button. Over something in reach to use, the cursor is
     /// the layout's use cursor (S: 1); while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
     /// With the simulation (S) the game takes the pointer and opens its own menu strip at the screen's top row
-    /// (Simulation.GameMenu); the engine's window then only lists the saves for the strip's load.
-    /// Everything below describes the engine's controls of M, used when the layout has none.
+    /// (Simulation.GameMenu). M has no menu of its own there yet: its play screen's areas for the options, the main menu
+    /// and the load open the engine's.
+    /// Everything below describes the engine's own controls, used when the layout has none (P).
     ///
     /// Mouse look, a player's option for every game (settings.json, presentation.mouseLook, switched in the game list;
     /// M switches it for the running game): the pointer is locked and the mouse turns the party and tilts the view
@@ -49,7 +50,7 @@ namespace DreamForge.World
     /// - The play screen's arrow pad (RES2 95) is a 3 x 3 grid: turn left / forward / turn right, turn around
     ///   left / forward / turn around right, strafe left / back / strafe right (its top middle button shows a
     ///   double arrow). The view zones follow the same grid; the middle does nothing (observed).
-    /// - The menu button is the small bar at the top right of the play screen.
+    /// - The menu button is the small bar at the top right of the play screen (M: also the one at the top left and the options button).
     /// - Over an item lying in reach, or a wall switch, lock or examine spot, the cursor is the hand (11); a
     ///   click picks the item up or uses the wall (E still does the same for what is in front).
     /// OBSERVED in the original (DOSBox, black-box; docs/formats/images.md "Observed in the original"): movement
@@ -119,6 +120,7 @@ namespace DreamForge.World
         bool atMenuEdge;
         /// <summary>The engine's menu (M, P); with the simulation the game's menu strip is the menu and this stays closed.</summary>
         bool menuOpen;
+        int engineMenuRequests;     // those of the game (GameState.EngineMenuRequests) already answered
         string menuMessage;
         List<string> saves;
 
@@ -452,13 +454,13 @@ namespace DreamForge.World
         int simTarget;          // what the pointer is over in the view (WorldClicks.PointerTarget), for the cursor
 
         /// <summary>
-        /// With the simulation (S): the pointer goes to the game in the play screen's pixels (320 x 400, held at its
+        /// With the simulation: the pointer goes to the game in the play screen's pixels (320 x 400, held at its
         /// edges as the original's mouse is), with the buttons of a press that reached the game. Outside the window no
         /// press starts and, with no press held, the game keeps its place, on a spell book's list right of and below the
         /// window count as its edge (Simulation.Mouse.OutsideWindow). In the 3D view the
         /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
         /// there sends Unity's hit on a figure, fixture or floor item first, and what the pointer is over picks its
-        /// shape. The game's own rules then walk, use, open the menu (top row) and switch step mode. Without the frame
+        /// shape. The game's own rules then walk, use, open the menu (S: at the top row) and switch step mode. Without the frame
         /// the window's top row (as high as one of the screen's rows) is the screen's top row.
         /// </summary>
         void SimulationPointer(SimulationHost host, FirstPersonController player, Mouse mouse, Vector2 p, bool clickReaches)
@@ -498,6 +500,27 @@ namespace DreamForge.World
                 int col = s.x, row = s.y;
                 DreamForge.Simulation.Mouse.OutsideWindow(host.State, buttons, ref col, ref row);
                 s = new Vector2Int(col, row);
+            }
+            // A game without its inventory screen yet (M): a left click on a portrait opens the engine's sheet instead of reaching the game.
+            if (((buttons | taps) & 1) != 0 && mouse.leftButton.wasPressedThisFrame && area.Action == ScreenAction.Portrait && party != null && party.OpenOnState(area.Member))
+            {
+                simPressHeld = false;
+                buttons = taps = repressed = 0;
+            }
+            // The game asked for the engine's menu (M's menu entry "options").
+            if (host.State != null && host.State.EngineMenuRequests != engineMenuRequests)
+            {
+                engineMenuRequests = host.State.EngineMenuRequests;
+                if (engineMenuRequests != 0) OpenMenu();
+            }
+            // A game without its own options yet (M) or its own menu: a left click on their areas opens the engine's.
+            if (((buttons | taps) & 1) != 0 && mouse.leftButton.wasPressedThisFrame && area.Action is ScreenAction.Menu or ScreenAction.Load
+                && host.State != null && PartyPanel.PlayScreenUp(host.State))
+            {
+                OpenMenu();
+                if (area.Action == ScreenAction.Load) ListSaves();
+                simPressHeld = false;
+                buttons = taps = repressed = 0;
             }
             host.Pointer = s;
             host.Buttons = buttons;
@@ -605,6 +628,12 @@ namespace DreamForge.World
             if (loader.Player != null) loader.Player.MenuOpen = true;
         }
 
+        void ListSaves()
+        {
+            saves = party != null ? party.ListSaves() : new List<string>();
+            menuMessage = null;
+        }
+
         public void CloseMenu()
         {
             menuOpen = false;
@@ -614,10 +643,12 @@ namespace DreamForge.World
 
         /// <summary>
         /// Loads the save at <paramref name="path"/> (the engine's menu of M and P): the party, then its level, position
-        /// and facing. A game on the simulation loads through its own load screens (Simulation.SaveScreens).
+        /// and facing; a game on the simulation starts anew from it, so nothing of the running game is left. A game
+        /// with load screens of its own (S and M, Simulation.SaveScreens) has no way here.
         /// </summary>
         public bool LoadSave(string path)
         {
+            if (loader.Host != null) return LoadOnSimulation(path);
             if (party == null || !party.Load(path)) { menuMessage = $"could not load: {party?.LoadError}"; return false; }
             var s = party.Save;
             bool ok = loader.LoadLevelAt(s.Level, new Vector2((float)s.X, (float)s.Y), loader.SaveAngleToYaw(s.Angle));
@@ -625,6 +656,22 @@ namespace DreamForge.World
             Debug.Log($"[MENU] {menuMessage} from {Path.GetFileName(Path.GetDirectoryName(path))}");
             if (ok) CloseMenu();
             return ok;
+        }
+
+        bool LoadOnSimulation(string path)
+        {
+            SaveGame save;
+            try { save = SaveGame.Open(path, loader.Profile.Saves); }
+            catch (Exception ex)
+            {
+                menuMessage = $"could not load: {ex.GetType().Name}: {ex.Message}";
+                return false;
+            }
+            if (!loader.StartSimulation(save, true)) { menuMessage = "could not load; see the console"; return false; }   // the running game stays
+            if (party != null) party.Load(path, save);
+            Debug.Log($"[MENU] loaded '{save.Title}' from {Path.GetFileName(Path.GetDirectoryName(path))}");
+            CloseMenu();
+            return true;
         }
 
         // ---- drawing ----
@@ -647,10 +694,13 @@ namespace DreamForge.World
             float y = r.y + 28, bx = r.x + 20, bw = w - 40;
             if (saves == null)
             {
-                if (GUI.Button(new Rect(bx, y, bw, 26), "Load")) { saves = party != null ? party.ListSaves() : new List<string>(); menuMessage = null; }
-                y += 32;
-                if (GUI.Button(new Rect(bx, y, bw, 26), "Save")) menuMessage = "Save: not built yet";
-                y += 32;
+                if (loader.Host?.State?.SaveScreen == null)     // else the game's own menu loads and saves
+                {
+                    if (GUI.Button(new Rect(bx, y, bw, 26), "Load")) ListSaves();
+                    y += 32;
+                    if (GUI.Button(new Rect(bx, y, bw, 26), "Save")) menuMessage = "Save: not built yet";
+                    y += 32;
+                }
                 if (GUI.Button(new Rect(bx, y, bw, 26), "Options")) menuMessage = "Options: not built yet (the settings are on the LevelWalk object)";
                 y += 32;
                 if (GUI.Button(new Rect(bx, y, bw, 26), "Quit")) DreamForge.Launcher.GameStart.Leave(0);
@@ -706,9 +756,10 @@ namespace DreamForge.World
         {
             if (Busy) return PointerCursor;
             // revenloft-re cursor_show: something to use or talk to shows shape 1, a hostile figure shape 2, a held item
-            // the pointer with the item over it (DrawCursor), a held view zone its arrow, else the pointer
+            // the pointer with the item over it (DrawCursor), a held view zone its arrow, else the pointer; a floor item in
+            // reach shows the use cursor, also with an item held (M)
             if (loader.Host != null)
-                return simTarget == 2 ? 1 : simTarget == 1 ? 2 : HeldPicture >= 0 || simViewZone < 0 ? PointerCursor : 3 + simViewZone;
+                return simTarget == 3 ? Controls?.UseCursor ?? PointerCursor : simTarget == 2 ? 1 : simTarget == 1 ? 2 : HeldPicture >= 0 || simViewZone < 0 ? PointerCursor : 3 + simViewZone;
             var c = Controls;
             if (c != null)
             {
@@ -791,7 +842,7 @@ namespace DreamForge.World
         int itemIntensity;
 
         /// <summary>The RES1 entry of the item the simulation carries on the cursor (GameState.CursorSprite), or -1.</summary>
-        int HeldPicture => loader.Host?.State != null && !Busy ? loader.Host.State.CursorSprite : -1;
+        int HeldPicture => loader.Host?.State != null && !menuOpen ? loader.Host.State.CursorSprite : -1;
 
         /// <summary>
         /// revenloft-re cursor_show: with an item on the cursor its picture (RES1, the entry's first picture) stands over

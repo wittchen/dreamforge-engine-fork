@@ -12,6 +12,9 @@ namespace DreamForge.Simulation
     /// mountains of the level's sky set over it, placed by their compass angle. The window's pixels are the canvas's;
     /// the original's screen has the window at column 0x20, row 4.
     /// </summary>
+    /// <summary>A lightning in the sky (P): its picture, where it stands (in the party's degrees) and how wide it counts; width 0: none.</summary>
+    public struct SkyFlash { public int Entry, Angle, Width; }
+
     public static class ViewSky
     {
         /// <summary>Where the original's 3D window sits on its 320 x 400 screen.</summary>
@@ -20,7 +23,7 @@ namespace DreamForge.Simulation
         public const int Tiles = 0x20, TileWidth = 8;
         /// <summary>Rows of the sky: the window's upper half.</summary>
         public const int Rows = 0x80;
-        /// <summary>The variants of a cloud tile; darker rows of variants at light levels 9 and 10.</summary>
+        /// <summary>The variants of a cloud tile.</summary>
         public const int TileVariants = 7;
 
         /// <summary>The upper half of the window in the sky colour for <paramref name="lightLevel"/> (a level whose ceiling byte is the layout's sky colour).</summary>
@@ -38,21 +41,27 @@ namespace DreamForge.Simulation
         /// Draws sky set <paramref name="set"/> (objects as the hours left them, SkyClock.HourlyUpdate) at shade level
         /// <paramref name="lightLevel"/> for the party facing <paramref name="facing"/>. <paramref name="picture"/> gives
         /// a RES8 entry as a picture (empty when missing). Object 0 is shaded by half the level if it is the sun
-        /// (<paramref name="sunPicture"/>), not at all if it is the moon. The clouds come from a generator of their own
+        /// (the sun picture of <paramref name="v"/>), not at all if it is the moon. The clouds come from a generator of their own
         /// seeded from the facing, as the original seeds its one generator; the original's seed from the tick count after
         /// the sky belongs to the game's state, and the simulation sets it where the original draws the sky.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "view_draw_sky")]
+        [PortedFrom("menzo-code2", "0x00047754")]
         public static void Draw(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, int facing,
-                                int sunPicture)
+                                ViewLayout v, RowShade colours = null, SkyFlash flash = default)
         {
+            void Shaded(Picture p, int x, int y, int shade, ScreenBox clip)
+            {
+                if (colours?.Colours == null) c.DrawShaded(p, x, y, shade, clip);
+                else c.DrawShaded(p, x, y, colours.Map(shade), clip);
+            }
             var window = new ScreenBox(0, 0, ViewBackdrop.Size, Rows);
             var random = new OriginalRandom((uint)facing);
-            int tileOffset = lightLevel <= 8 ? 0 : lightLevel == 9 ? 8 : lightLevel == 10 ? 0x10 : -1;
+            int tileOffset = lightLevel <= 8 || v.OneRowOfSkyTiles ? 0 : lightLevel == 9 ? 8 : lightLevel == 10 ? 0x10 : -1;
             int tileShade = lightLevel <= 8 ? lightLevel : 8;
             if (tileOffset >= 0)
                 for (int i = 0; i < Tiles; i++)
-                    c.DrawShaded(picture(set.TileBase + tileOffset + (random.Next() * TileVariants >> 15)), i * TileWidth, 0, tileShade,
+                    Shaded(picture(set.TileBase + tileOffset + (random.Next() * TileVariants >> 15)), i * TileWidth, 0, tileShade,
                                  new ScreenBox(0, 0, ViewBackdrop.Size, ViewBackdrop.Size));   // unclipped: the floor covers what falls below
             for (int i = 0; i < objects.Length; i++)
             {
@@ -62,16 +71,17 @@ namespace DreamForge.Simulation
                 if (i == 0)
                 {
                     shade /= 2;
-                    if (o.Picture != sunPicture) shade = 0;
+                    if (o.Picture != v.SunPicture) shade = 0;
                 }
-                int entry = o.Picture >= 8 ? o.Picture + set.TileBase : o.Picture;
+                int entry = (v.OneRowOfSkyTiles ? i > 0 : o.Picture >= 8) ? o.Picture + set.TileBase : o.Picture;
                 int x = Column(o.Angle, facing, o.Width);
                 if (!(x < 0x120 && o.Width + x >= 0x20))
                 {
                     x = Column(o.Angle + 0x168, facing, o.Width);
                     if (!(x < 0x120 && o.Width + x >= 0x20)) x = Column(o.Angle - 0x168, facing, o.Width);
                 }
-                c.DrawShaded(picture(entry), x - WindowColumn, o.Row - WindowRow, shade, window);
+                Shaded(picture(entry), x - WindowColumn, o.Row - WindowRow + (i > 0 ? v.SkyObjectsLower : 0), shade, window);
+                if (i == 0 && flash.Width > 0) Shaded(picture(flash.Entry), Column(flash.Angle, facing, flash.Width) - WindowColumn, 0, 0, window);
             }
         }
     }

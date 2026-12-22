@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The figures and missiles of a level on the simulation (docs/architecture.md, "Runtime"): one card per layer that stays
-// for as long as the level is shown and follows the state, instead of all sprites being built again. The picture comes
+// The figures and missiles of a level on the simulation, in M its fixtures and floor items too (docs/architecture.md,
+// "Runtime"): one card per layer that stays for as long as the level is shown and follows the state, instead of all sprites being built again. The picture comes
 // from the simulation (SightPictures: the draw list's entry, or the same rules seen from the camera for one the list does
 // not hold); Unity only shows it.
 using System.Collections.Generic;
@@ -24,7 +24,9 @@ namespace DreamForge.World
     /// <summary>
     /// The figures and missiles of the shown level as cards: <see cref="Take"/> at each new scene (which figures and
     /// missiles there are and where), <see cref="Place"/> every frame (where they stand now, gliding or not). Each figure
-    /// has three cards: its picture, the upper layer (the two-layer figure) and the glow; a missile has one.
+    /// has three cards: its picture, the upper layer (the two-layer figure) and the glow; a missile has one. In a game whose
+    /// objects have heights (M, DrawTables.RaiseOf) the fixtures and floor items are cards too, and they and the missiles
+    /// have two: the picture and the upper layer.
     /// The eye shades the cards by their depth (Simulation.SpriteShade, shader mode 3): each card tells the shader what
     /// its figure's type adds to the shade index and how much smaller the two-layer figure's pictures are drawn
     /// (<see cref="ShadeOf"/>). The option "Sprite Dithering" (GameOptions.SpriteDither) swaps the pair per screen column
@@ -67,13 +69,16 @@ namespace DreamForge.World
         LevelTextureCache cache;
         Mesh quad;
         readonly Dictionary<long, Thing> things = new Dictionary<long, Thing>();
-        readonly Dictionary<PlacedObject, long> missileKeys = new Dictionary<PlacedObject, long>();
+        // the keys of the missiles and floor items, each object its own for as long as it is there
+        readonly Dictionary<PlacedObject, long> objectKeys = new Dictionary<PlacedObject, long>();
         readonly List<(long Key, int X, int Y, int Scenes)> taken = new List<(long, int, int, int)>();
         readonly HashSet<long> present = new HashSet<long>();
-        readonly HashSet<PlacedObject> stillFlying = new HashSet<PlacedObject>();
-        readonly List<PlacedObject> landed = new List<PlacedObject>();
+        readonly HashSet<PlacedObject> stillThere = new HashSet<PlacedObject>();
+        readonly List<PlacedObject> left = new List<PlacedObject>();
         readonly List<long> gone = new List<long>();
-        long nextMissile;
+        long nextObject;
+        // the keys of the missiles and floor items and of the fixtures, above the figures' (their numbers)
+        const long ObjectKeys = 1L << 32, FixtureKeys = 2L << 32;
         GameObject parent;
         GameState g;
         SpriteMeasures m;
@@ -81,7 +86,7 @@ namespace DreamForge.World
 
         /// <summary>
         /// Forgets the cards (their parent went with the level's objects): the next <see cref="Take"/> builds them anew.
-        /// The missiles keep their keys, so one in flight glides on.
+        /// The missiles and floor items keep their keys, so one in flight glides on.
         /// </summary>
         public void Forget()
         {
@@ -94,7 +99,8 @@ namespace DreamForge.World
         /// A new scene of <paramref name="state"/>: a card for each present figure and each missile under
         /// <paramref name="root"/>, the others hidden, their pictures from <paramref name="sprites"/> on
         /// <paramref name="spriteQuad"/>. Returns each one's key, place (16.16) and the scenes its glide there takes for the
-        /// in-between frames: a figure's until its next step (<see cref="SceneInBetween.ScenesToStep(GameState, PlacedObject)"/>), a missile's 1.
+        /// in-between frames: a figure's until its next step (<see cref="SceneInBetween.ScenesToStep(GameState, PlacedObject)"/>), a missile's and
+        /// a floor item's 1 (a thrown item flies as one).
         /// </summary>
         public IReadOnlyList<(long Key, int X, int Y, int Scenes)> Take(GameState state, Transform root, SpriteMeasures measures,
                                                             LevelTextureCache sprites, Mesh spriteQuad)
@@ -117,22 +123,25 @@ namespace DreamForge.World
             for (int i = 0; i < monsters.Count; i++)
                 if (!monsters[i].Absent) Add(i, SpriteKind.Monster, i, monsters[i], 3, SceneInBetween.ScenesToStep(state, monsters[i]));
             int missiles = System.Math.Min(state.MissileCount, state.Missiles.Count);
-            stillFlying.Clear();
+            stillThere.Clear();
             for (int i = 0; i < missiles; i++)
             {
                 var o = state.Missiles[i];
-                stillFlying.Add(o);
-                if (!missileKeys.TryGetValue(o, out long key)) missileKeys[o] = key = (1L << 32) + nextMissile++;
-                Add(key, SpriteKind.Missile, i, o, 1, 1);
+                Add(KeyOf(o), SpriteKind.Missile, i, o, HaveHeights(state) ? 2 : 1, 1);
             }
-            landed.Clear();
-            foreach (var o in missileKeys.Keys) if (!stillFlying.Contains(o)) landed.Add(o);
-            foreach (var o in landed) missileKeys.Remove(o);
+            if (HaveHeights(state))
+            {
+                for (int i = 0; i < state.Here.Fixtures.Count; i++) Add(FixtureKeys + i, SpriteKind.Fixture, i, state.Here.Fixtures[i], 2, 0);
+                for (int i = 0; i < state.Here.FloorItems.Count; i++) Add(KeyOf(state.Here.FloorItems[i]), SpriteKind.FloorItem, i, state.Here.FloorItems[i], 2, 1);
+            }
+            left.Clear();
+            foreach (var o in objectKeys.Keys) if (!stillThere.Contains(o)) left.Add(o);
+            foreach (var o in left) objectKeys.Remove(o);
             gone.Clear();
             foreach (var kv in things)
             {
                 bool on = present.Contains(kv.Key);
-                if (!on && kv.Value.Kind == SpriteKind.Missile) { gone.Add(kv.Key); continue; }   // a missile's key never comes back
+                if (!on && kv.Key >= ObjectKeys && kv.Key < FixtureKeys) { gone.Add(kv.Key); continue; }   // such a key never comes back
                 kv.Value.Present = on;
                 foreach (var c in kv.Value.Cards) if (c != null && c.gameObject.activeSelf != on) c.gameObject.SetActive(on);
             }
@@ -144,6 +153,17 @@ namespace DreamForge.World
             return taken;
         }
 
+        /// <summary>The game's objects have heights and its own rule of views (M): its fixtures and floor items are cards here, not SpriteViews.</summary>
+        public static bool HaveHeights(GameState state) => state?.DrawTables?.RaiseOf != null;
+
+        // A missile's or floor item's key; its number in the list is another one's when one before it goes.
+        long KeyOf(PlacedObject o)
+        {
+            stillThere.Add(o);
+            if (!objectKeys.TryGetValue(o, out long key)) objectKeys[o] = key = ObjectKeys + nextObject++;
+            return key;
+        }
+
         void Add(long key, SpriteKind kind, int index, PlacedObject o, int layers, int scenes)
         {
             if (!things.TryGetValue(key, out var t))
@@ -151,7 +171,7 @@ namespace DreamForge.World
                 t = new Thing { Kind = kind, Cards = new FigureCard[layers] };
                 for (int layer = 0; layer < layers; layer++)
                 {
-                    var go = new GameObject($"{(kind == SpriteKind.Missile ? "Missile" : "Figure")} {index} {(layer == Picture ? "" : layer == Upper ? "upper layer" : "glow")}".TrimEnd());
+                    var go = new GameObject($"{(kind == SpriteKind.Monster ? "Figure" : kind.ToString())} {index} {(layer == Picture ? "" : layer == Upper ? "upper layer" : "glow")}".TrimEnd());
                     go.transform.SetParent(parent.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = quad;
                     var r = go.AddComponent<MeshRenderer>();
@@ -164,7 +184,7 @@ namespace DreamForge.World
             t.Index = index;
             t.Target = new Vector2(o.Col / 65536f, o.Row / 65536f);
             present.Add(key);
-            taken.Add((key, o.Col, o.Row, scenes));
+            if (scenes > 0) taken.Add((key, o.Col, o.Row, scenes));
         }
 
         /// <summary>Puts every present card where its thing stands now: gliding with <paramref name="between"/>, else at the scene's place.</summary>
@@ -200,14 +220,14 @@ namespace DreamForge.World
             return true;
         }
 
-        /// <summary>The figures' cards a click can meet (picture and upper layer, shown ones), with the figure's number.</summary>
-        public IEnumerable<(GameObject Card, int Index)> Clickable()
+        /// <summary>The cards a click can meet (picture and upper layer, shown ones; no missile's), with the thing's kind and number.</summary>
+        public IEnumerable<(GameObject Card, SpriteKind Kind, int Index)> Clickable()
         {
             foreach (var t in things.Values)
             {
-                if (!t.Present || t.Kind != SpriteKind.Monster) continue;
+                if (!t.Present || t.Kind == SpriteKind.Missile) continue;
                 for (int layer = Picture; layer <= Upper; layer++)
-                    if (t.Cards[layer] != null && t.Cards[layer].Shown) yield return (t.Cards[layer].gameObject, t.Index);
+                    if (t.Cards[layer] != null && t.Cards[layer].Shown) yield return (t.Cards[layer].gameObject, t.Kind, t.Index);
             }
         }
 
@@ -219,7 +239,9 @@ namespace DreamForge.World
         {
             if (t.PictureFrame == Time.frameCount && t.PictureCamera == cam) return t.Picture;
             int eyeX = (int)(eyeLocal.x / m.CellSize * 65536), eyeY = (int)(eyeLocal.z / m.CellSize * 65536);
-            t.Picture = t.Kind == SpriteKind.Missile ? SightPictures.Missile(g, t.Index, eyeX, eyeY) : SightPictures.Figure(g, t.Index, eyeX, eyeY);
+            t.Picture = t.Kind == SpriteKind.Missile ? SightPictures.Missile(g, t.Index, eyeX, eyeY)
+                      : t.Kind == SpriteKind.Monster ? SightPictures.Figure(g, t.Index, eyeX, eyeY)
+                      : SightPictures.Placed(g, t.Kind, t.Index, eyeX, eyeY);
             t.PictureFrame = Time.frameCount;
             t.PictureCamera = cam;
             return t.Picture;
@@ -229,7 +251,7 @@ namespace DreamForge.World
 
         /// <summary>
         /// What the shader needs for layer <paramref name="layer"/> of <paramref name="t"/> beyond the card's depth: what
-        /// the figure's type adds to the shade index (type +0x27; 0 for a missile), and the size's numerator, rounding and
+        /// the figure's type adds to the shade index (type +0x27; 0 for the other kinds), and the size's numerator, rounding and
         /// denominator: the two-layer figure's picture and upper layer are drawn at the smaller size, its glow at the
         /// distance (view_draw_sprites).
         /// </summary>
@@ -241,7 +263,19 @@ namespace DreamForge.World
             return smaller ? new Vector4(add, DrawList.TwoLayerScaleNum, DrawList.TwoLayerScaleRound, DrawList.TwoLayerScaleDen)
                            : new Vector4(add, 1, 0, 1);
         }
+
         internal Material MaterialOf(int entry) => cache.Material(entry);
+        internal Material SeeThroughOf(int entry) => cache.SeeThrough(entry);
+
+        /// <summary>Whether <paramref name="t"/> is drawn see-through (<see cref="DrawTables.SeeThrough"/>, P).</summary>
+        internal bool IsSeeThrough(Thing t)
+        {
+            var rule = g?.DrawTables?.SeeThrough;
+            if (rule == null || g.Here == null) return false;
+            var list = t.Kind == SpriteKind.Monster ? g.Here.Monsters : t.Kind == SpriteKind.Missile ? g.Missiles
+                     : t.Kind == SpriteKind.Fixture ? g.Here.Fixtures : g.Here.FloorItems;
+            return t.Index >= 0 && t.Index < list.Count && rule(t.Kind, list[t.Index]);
+        }
 
         /// <summary>
         /// The card's scale for picture <paramref name="entry"/> drawn <paramref name="size"/> times an ordinary sprite's size.
@@ -265,7 +299,8 @@ namespace DreamForge.World
             return horizon + (canvas * HorizonFromTop + liftPixels * m.PixelTexels * m.TexelHeight) * size;
         }
 
-        internal int UpperLift => upperLift;
+        /// <summary>Picture rows the upper layer is raised above the picture: the picture's own (M), else the original's cut (S).</summary>
+        internal int UpperLiftOf(SpritePicture p) => p.UpperLift != 0 ? p.UpperLift : upperLift;
         internal float TowardsCamera => m.TowardsCamera;
         internal float CellSize => m.CellSize;
     }
@@ -282,6 +317,8 @@ namespace DreamForge.World
         MeshRenderer meshRenderer;
         MaterialPropertyBlock shadeBlock;
         static readonly int SpriteShadeId = Shader.PropertyToID("_DFSpriteShade");
+        /// <summary>The shader's shade class of a sprite card, the steps the lights take off (SpritePicture.Light); unset: 0.</summary>
+        static readonly int SpriteClassId = Shader.PropertyToID("_DFSpriteClass");
 
         /// <summary>The thing's number in the state's list (figures) or missiles.</summary>
         public int Index => thing != null ? thing.Index : -1;
@@ -311,19 +348,20 @@ namespace DreamForge.World
             var p = owner.PictureOf(thing, cam, eye);
             int entry = layer == FigureCards.Picture ? p.Image : layer == FigureCards.Upper ? p.UpperImage : p.HaloImage;
             Entry = owner.Drawn(entry) ? entry : -1;
-            if (Entry < 0)
+            if (Entry < 0 || WallShadeView.Beyond(cam, parent != null ? parent.TransformPoint(new Vector3(Anchor.x, 0, Anchor.y)) : new Vector3(Anchor.x, 0, Anchor.y)))
             {
                 meshRenderer.enabled = false;   // the original draws nothing for it
                 return;
             }
             float size = layer == FigureCards.Halo ? 1f : (float)p.Scale;   // the glow is drawn at the figure's distance (view_draw_sprites)
             meshRenderer.enabled = true;
-            meshRenderer.sharedMaterial = owner.MaterialOf(entry);
+            meshRenderer.sharedMaterial = owner.IsSeeThrough(thing) ? owner.SeeThroughOf(entry) : owner.MaterialOf(entry);
             shadeBlock ??= new MaterialPropertyBlock();
             shadeBlock.SetVector(SpriteShadeId, owner.ShadeOf(thing, layer, p));
+            shadeBlock.SetFloat(SpriteClassId, p.Light);
             meshRenderer.SetPropertyBlock(shadeBlock);
             transform.localScale = owner.ScaleOf(entry, size);
-            float top = owner.TopOf(size, layer == FigureCards.Upper ? owner.UpperLift : 0);
+            float top = owner.TopOf(size, p.Raise + (layer == FigureCards.Upper ? owner.UpperLiftOf(p) : 0));
             var at = new Vector3(Anchor.x, top, Anchor.y);
             if (parent != null) at = parent.TransformPoint(at);
             // The original projects a sprite as if it stood 1/8 cell nearer (view_project_point), as SpriteViews does.

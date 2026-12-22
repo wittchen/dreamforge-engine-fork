@@ -5,6 +5,7 @@
 // (src/game/combat/combat.c). The random numbers the collectors draw are drawn here, in the original's order, because
 // the rolls after them depend on them. Presentation draws the entries; it never picks pictures itself
 // (docs/architecture.md, "Principles" and "Simulation", View).
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -39,6 +40,15 @@ namespace DreamForge.Simulation
         public int UpperImage;
         /// <summary>The glow drawn after it at its distance, without a cut; -1 none.</summary>
         public int HaloImage;
+        /// <summary>
+        /// How many rows the foot of its picture's canvas is above the floor, 0 on it (a standing figure), below 0 sunk (a
+        /// picture that stands on a higher row of its canvas); and how many more the upper layer's. Only in a game whose objects have heights (<see cref="DrawTables.RaiseOf"/>, M), else 0.
+        /// </summary>
+        public int Raise, UpperLift;
+        /// <summary>The shade steps the lights around it take off its shade (M, <see cref="DrawTables.LightByDistance"/>), else 0.</summary>
+        public int Light;
+        /// <summary>It is drawn see-through (<see cref="DrawTables.SeeThrough"/>, P).</summary>
+        public bool SeeThrough;
     }
 
     /// <summary>A light the collectors met: its strength (1 to 3) and its map cell (view_add_light_source).</summary>
@@ -80,7 +90,7 @@ namespace DreamForge.Simulation
         /// <summary>The entries in the list.</summary>
         public int Count { get; private set; }
         /// <summary>The column each fixture group's first piece was last drawn at (g_view_group_dir), kept from scene to scene.</summary>
-        public readonly short[] GroupColumn = new short[10];
+        public short[] GroupColumn = new short[FixtureGroups.Default.Count];
         /// <summary>The lights the collectors met, in their order.</summary>
         public readonly List<LightSource> Lights = new List<LightSource>();
 
@@ -101,13 +111,43 @@ namespace DreamForge.Simulation
         {
             Count = 0;
             Lights.Clear();
+            if (GroupColumn.Length < s.Tables.Groups.Count) System.Array.Resize(ref GroupColumn, s.Tables.Groups.Count);
             Count = CollectMonsters(s, Count);
             Count = CollectFixtures(s, Count);
             Count = CollectFloorItems(s, Count);
             Count = CollectMissiles(s, Count);
-            foreach (var light in Lights) AddLight(s.Columns, s.MapWidth, light);
+            foreach (var light in Lights)
+                if (s.Tables.NoLights) break;
+                else if (s.Tables.LightByDistance) AddLightByDistance(s, light);
+                else AddLight(s.Columns, s.MapWidth, light);
             Rank(s);
         }
+
+        /// <summary>
+        /// M's light: the columns of the first wall and every object of the list get brighter by the light's strength less
+        /// the distance of their cell, the larger one along the two axes, up to that strength. The light is taken off the
+        /// shade (<see cref="SpriteShade.Pair"/>), so a column's <see cref="ViewColumn.Shade"/> is that light here. A see-through wall before the first one
+        /// (<see cref="RayCastState.Near"/>) gets none, as in the original.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004a420, 0x0004a2a0")]
+        void AddLightByDistance(DrawScene s, LightSource light)
+        {
+            for (int i = 0; i < s.Columns.Length; i++)
+                if (s.Columns[i].Height != 0) s.Columns[i].Shade += LightAt(light, s.Columns[i].Cell, s.MapWidth);
+            for (int j = 0; j < Count; j++) entries[j].Light += LightAt(light, ObjectOf(s, entries[j]).Cell, s.MapWidth);
+        }
+
+        /// <summary>The light <paramref name="light"/> gives to <paramref name="cell"/> of a map <paramref name="width"/> cells wide.</summary>
+        [PortedFrom("menzo-code2", "0x0004a2a0")]
+        public static int LightAt(LightSource light, int cell, int width)
+        {
+            if (width <= 0) return 0;
+            int dx = System.Math.Abs(cell % width - light.Cell % width), dy = System.Math.Abs(cell / width - light.Cell / width);
+            return System.Math.Max(0, light.Strength - System.Math.Max(dx, dy));
+        }
+
+        static PlacedObject ObjectOf(DrawScene s, in DrawEntry e) =>
+            (e.Kind == SpriteKind.Monster ? s.Monsters : e.Kind == SpriteKind.Fixture ? s.Fixtures : e.Kind == SpriteKind.FloorItem ? s.FloorItems : s.Missiles)[e.Index];
 
         // ==== Stage "missing functions", area E: lights in the view (begin) ====
 
@@ -186,24 +226,28 @@ namespace DreamForge.Simulation
             for (int i = 0; i < s.Monsters.Count; i++)
             {
                 var m = s.Monsters[i];
-                if (m.Absent) continue;
+                if (m.Absent || t.Hidden != null && t.Hidden(m, s.SeesHidden)) continue;
                 ref var e = ref entries[count];
                 var type = s.MonsterTypeOf(m.Type);
                 if (!s.InView(m.Cell)) continue;
                 // the hit picture's coin, drawn where the original draws it: the two-layer figure's straight from the
                 // generator, the others' after seeding it with the figure's number, which is seeded from the ticks again after
                 int coin = 0;
-                if (m.Type == t.TwoLayerFigure)
+                bool turns = m.State != 3;
+                bool own = t.FigurePicture != null;                 // M's figures draw none
+                if (!own && m.Type == t.TwoLayerFigure)
                 {
                     if (m.Top != 3 && m.State == 3) coin = Coin(s.Random);
                 }
-                else if (m.State == 3)
+                else if (!own && m.State == 3)
                 {
                     s.Random.Seed((uint)i);
                     coin = Coin(s.Random);
                     s.Random.Seed(s.Ticks());
                 }
-                int image = FigureImage(t, type, m, coin);
+                int image;
+                if (own) (image, turns) = t.FigurePicture(t, type, m);
+                else image = FigureImage(t, type, m, coin);
                 int column = e.Column;
                 s.Project(m.Row, m.Col, ref column, out int size);
                 e.Column = column;
@@ -211,11 +255,12 @@ namespace DreamForge.Simulation
                 e.Image = (ushort)image;
                 if (size > s.FogLimit)
                 {
-                    e.Shade = type.Shade;
+                    e.Shade = t.ShadeIsLight ? 0 : type.Shade;
+                    e.Light = t.ShadeIsLight ? type.Shade : 0;
                     if (size != 0)
                     {
                         if (count != Max) count++;
-                        if (m.State != 3) e.Image = (ushort)(e.Image + SpriteFrames.PickFrame(s, GroupColumn, SpriteKind.Monster, m.Type, m, column, type.Views));
+                        if (turns) e.Image = (ushort)(e.Image + SpriteFrames.PickFrame(s, GroupColumn, SpriteKind.Monster, m.Type, m, column, type.Views));
                         if (type.Light != 0) Lights.Add(new LightSource(type.Light, m.Cell));
                         e.Kind = SpriteKind.Monster;
                         e.Index = i;
@@ -312,7 +357,7 @@ namespace DreamForge.Simulation
                 if (System.Array.IndexOf(t.FlickeringMissiles, m.Type) >= 0 && e.Image == type.ShapeBase + 4 + missileBase)
                 {
                     if ((int)((uint)s.Random.Next() * 10 >> 15) > 5)
-                        e.Image = (ushort)(type.ShapeBase + 8 + missileBase + Coin(s.Random));
+                        e.Image = (ushort)(type.ShapeBase + t.FlickerPicture + missileBase + Coin(s.Random));
                 }
             }
             return count;
@@ -325,6 +370,7 @@ namespace DreamForge.Simulation
             ref var e = ref entries[count];
             e.Image = (ushort)(type.Views * o.Frame + type.ShapeBase);
             e.Shade = 0;
+            e.Light = 0;
             int column = e.Column;
             s.Project(o.Row, o.Col, ref column, out int size);
             e.Column = column;
@@ -369,8 +415,10 @@ namespace DreamForge.Simulation
                 if (at < 0) break;
                 ref var e = ref entries[at];
                 e.Size = e.Distance;
-                e.Cut = 0;
+                e.Cut = e.UpperLift = 0;
                 e.UpperImage = e.HaloImage = -1;
+                e.Raise = t.RaiseOf != null ? t.RaiseOf(t, e.Kind, ObjectOf(s, e)) : 0;
+                e.SeeThrough = t.SeeThrough != null && t.SeeThrough(e.Kind, ObjectOf(s, e));
                 PlacedObject monster = e.Kind == SpriteKind.Monster && e.Index < s.Monsters.Count ? s.Monsters[e.Index] : null;
                 if (monster != null && monster.Type == t.TwoLayerFigure)
                 {
@@ -378,9 +426,11 @@ namespace DreamForge.Simulation
                     e.UpperImage = e.Image + TwoLayerFigureUpper;
                 }
                 else if (e.Kind == SpriteKind.Fixture && e.Index < s.Fixtures.Count && t.IsTwoLayerFixture(s.Fixtures[e.Index].Type))
-                    e.UpperImage = e.Image + TwoLayerFixtureUpper;
-                else if (e.Kind == SpriteKind.FloorItem && e.Index < s.FloorItems.Count && s.FloorItems[e.Index].Flying)
+                    e.UpperImage = UpperPicture(t, ref e.Image, out e.UpperLift);
+                else if (e.Kind == SpriteKind.FloorItem && e.Index < s.FloorItems.Count && s.FloorItems[e.Index].Flying && t.RaiseOf == null)
                     e.Cut = SpriteFrames.FlyingItemCut;
+                else if (e.Kind == SpriteKind.Missile && e.Index < s.Missiles.Count)
+                    e.UpperImage = UpperMissile(t, s.Missiles[e.Index].Type, s.TwoRows, ref e.Image, out e.UpperLift);
                 if (monster != null && (monster.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0)
                     e.HaloImage = t.SpriteBase[(int)SpriteKind.Missile] + t.GlowPicture;
                 e.Order = rank;
@@ -391,6 +441,33 @@ namespace DreamForge.Simulation
         /// <summary>The upper layer's picture, counted from the lower one: the two-layer figure's and a two-layer fixture's.</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public const int TwoLayerFigureUpper = 0x12, TwoLayerFixtureUpper = 8;
+
+        /// <summary>
+        /// The upper layer's picture of a two-layer fixture showing <paramref name="image"/>, which becomes the lower one's, and
+        /// how far above it stands (<see cref="DrawTables.UpperLift"/>; 0 in S, whose upper layer takes a cut instead).
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004b000")]
+        internal static int UpperPicture(DrawTables t, ref int image, out int lift)
+        {
+            lift = t.UpperLift;
+            return lift != 0 ? image++ : image + TwoLayerFixtureUpper;
+        }
+
+        /// <summary>
+        /// The upper layer's picture of a missile of <paramref name="type"/> showing <paramref name="image"/>, which becomes the
+        /// lower one's, and how far above it stands (<see cref="DrawTables.MissileLayers"/>); -1 for one layer.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004b000")]
+        internal static int UpperMissile(DrawTables t, int type, bool twoRows, ref int image, out int lift)
+        {
+            lift = 0;
+            if (t.MissileLayers == null) return -1;
+            var (lower, upper, by) = t.MissileLayers(type, twoRows);
+            int own = image;
+            image = own + lower;
+            lift = by;
+            return by != 0 ? own + upper : -1;
+        }
 
         /// <summary>The two-layer figure's size against its distance: (distance x 0x78 + 0x6c) / 0xd8.</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
@@ -461,18 +538,18 @@ namespace DreamForge.Simulation
         /// look at the left half of the view first, then the right; the right column's the other way round. -1 for none.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_pick_target")]
-        public int PickTarget(IReadOnlyList<PlacedObject> monsters, int member)
+        public int PickTarget(IReadOnlyList<PlacedObject> monsters, int member, Func<PlacedObject, bool> strikeable = null)
         {
             int r;
             if ((member & 1) == 0)
             {
-                r = FindTargetOnSide(monsters, 0);
-                if (r == -1) r = FindTargetOnSide(monsters, 1);
+                r = FindTargetOnSide(monsters, 0, strikeable);
+                if (r == -1) r = FindTargetOnSide(monsters, 1, strikeable);
             }
             else
             {
-                r = FindTargetOnSide(monsters, 1);
-                if (r == -1) r = FindTargetOnSide(monsters, 0);
+                r = FindTargetOnSide(monsters, 1, strikeable);
+                if (r == -1) r = FindTargetOnSide(monsters, 0, strikeable);
             }
             return r;
         }
@@ -484,7 +561,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_find_target_on_side")]
         [OriginalBug("DF-E11", "the column is read unsigned, so a figure whose middle lies left of the window counts as the right half", "the column is read signed: such a figure counts as the left half (Thomas, 17.12.2026)", "src/game/combat/combat.c:354-355")]
-        public int FindTargetOnSide(IReadOnlyList<PlacedObject> monsters, int side)
+        public int FindTargetOnSide(IReadOnlyList<PlacedObject> monsters, int side, Func<PlacedObject, bool> strikeable = null)
         {
             for (int order = Count - 1; order >= 0; order--)
             {
@@ -496,7 +573,7 @@ namespace DreamForge.Simulation
                 if (d.Kind != SpriteKind.Monster) continue;
                 if (d.Index >= monsters.Count) continue;
                 var m = monsters[d.Index];
-                if (m.Absent) continue;
+                if (m.Absent || strikeable != null && !strikeable(m)) continue;
                 if (side == 0 && (short)d.Column > 0x80) continue;    // DF-E11: signed
                 if (side == 1 && (short)d.Column <= 0x80) continue;
                 if (Scale(d) < HandTargetMinScale) continue;

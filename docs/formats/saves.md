@@ -16,14 +16,42 @@
 | Built-in characters | 9 × 0x41C |
 | State | 0x10 |
 
-Container capacities are in the program, not in the save. Level and position in the state block: `s32` level at 0x38, `s32` y at 0x3C, `s32` x at 0x40 (16.16), `s32` angle at 0x44.
+Container capacities are in the program, not in the save. Level and position in the state block: `s32` level at 0x38, `s32` y at 0x3C, `s32` x at 0x40 (16.16), `s32` angle at 0x44, counted from the block's start behind the 50 bytes of the name (the level is at 0x6A of the file). Counted from the start of the file: the ticks at 0x2F61, the time of day at 0x2F65 (16.16 hours, the hour is the high word) and the item on the cursor at 0x2F69 (−1 none).
+
+Read from the program (22 December 2026), counted from the start of the file: how many members see illusions 0x52, detect enemies 0x56 and detect magic 0x5E, and the burnt time of the nine items that switch on, one byte each, from 0x2F4D. The game clock is the `u32` behind the effects list, without the two spell bar fields S has before it.
+
+The game's own fields in the state block, read from the program (22 December 2026; `MenzoSaves`), from the start of the file:
+
+| At | Type | Field |
+|---|---|---|
+| 0x5A, 0x62 | `s32` | how many members are under effect 0x22, and under 0x2B or 0x2C |
+| 0x66 | `s32` | the view turns by itself |
+| 0x2F0E | 4 × `u8` | the spell bars open |
+| 0x2F12 | `u8` | the world map is to open |
+| 0x2F1A | `s32` | the party's height, 212 on the floor |
+| 0x2F22, 0x2F2A, 0x2F2E, 0x2F32, 0x2F36 | `s32` | the counters of darkness (effects 0x2D, 0x30 and the items switched on), light (1, 0x0A, the items, and light 0x33 in a hand), and of the effects 0x20 and 0x2A, 0x1E and 0x31, 0x1F |
+| 0x2F3E, 0x2F40 | `s16`, flag | the boat ride's picture, and whether it runs |
+| 0x2F44, 0x2F48 | `s32`, `u8` | the game clock at which the woken item 0x79 sleeps again, and the step of its blow, which goes back as read until the blow is built |
+| 0x2F4C | `u8` | a bit for each of the first eight items switched on |
+| 0x2F4D | 9 × `u8` | the burnt time of the nine items that switch on |
+| 0x2F56 | `u8` | the counter of the switched protection |
+| 0x2F5C, 0x2F5D | `u8` | 1 while the effects 0x32 and 0x2E work: switches, the end of either on any member clears it |
+| 0x2F6C | `u8` | the plus a spell gave the item on the cursor |
+
+The records of the effects list are the missiles and thrown items: the place and state of a level's objects (levels.md, "The work file (M)"). The extra bytes of a container are the plus a spell gave the item in each slot.
+
+- **Writing.** The engine keeps the block as read and puts the fields it has over it, so what it does not know goes back unchanged. A counter keeps the distance it had from what the party had when the save was read. The strength a helm gave stands in the second of the record's two saved strengths; the original leaves 0 there, which counts as one point given, and the engine writes -1 for none.
+- **Checked against the original** (22 December 2026): four slots written by the program, loaded and collected again by the engine, have the same bytes in `SAVE.DAT` and in every `LEVnnn.DAT`, but for two things meant so: the fixtures' pictures, which the view drawn after loading turns on, and one map cell of a level left (DF-E298). Two slots written by the engine (one played on, one with an open door, an item put down, a full container, a burning lantern and a levitating party) load in the program, which writes the same bytes again but for its step counter, clock rest, animation phases and the runtime fields of the current level.
 
 - **Checked against data.** Both M sample saves hold level 1, y 4.5 and x 6.5 or 6.088 (grid units, as in spawns), and angle 180. Those positions are in the middle of the inn.
-- **Angle *(likely)*.** The angle is taken as degrees, with the same convention as spawn facing (0 = towards y + 1, clockwise). 180 then faces the bar. Not checked in the game.
+- **Time of day.** The sample save holds hour 21 and 783 ticks.
+- **Angle.** Degrees, 0 towards y + 1, 90 towards x − 1, as in *Stone Prophet*; read from the program's movement (`0x43458`). 180 faces the bar.
 
 ## *Stone Prophet*
 
 The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and 8 bytes of version text at the end.
+
+Read from the program (22 December 2026), counted from the start of the file: the ticks at 0x371E, the time of day at 0x3722, the item on the cursor at 0x3726 with its identified byte at 0x3728, the party from 0x372A, the number of effects at 0x479A. The plot flags, the counters at 0x52, 0x56 and 0x5E and the position are where *Menzoberranzan* has them. A character record is *Menzoberranzan*'s up to 0x31E; from 0x31F on it holds fields that game does not have. The engine's layout is `ProphetSaves`. Checked on the save the game ships, `SAVE01/SAVE.DAT` in the installed folder (beside `CODE.2`, not beside `INIT`, which is on the disc): it gives the place, angle and hour of the program's own new game, and holds 150 effect records. The blocks add up to its length if the 94 containers have 686 places together (the capacities themselves were not read).
 
 ## *Strahd's Possession*
 
@@ -31,7 +59,7 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 
 | Offset | Part | Size |
 |---|---|---|
-| 0x00 | Name: at most 49 characters and a zero | 50 |
+| 0x00 | Name: at most 49 characters and a zero; the engine puts 0xCE into the last byte (in M too) when the party has just arrived in a cell whose trigger, teleporter or spinner is still to happen | 50 |
 | 0x32 | Plot flags | 32 |
 | 0x52 | Level, x, y (16.16), angle | 4 × 4 |
 | 0x62 | Effect counters: Detect Undead `s16`, Detect Enemies `s16`, See Illusions `s32`, Detect Magic `s16` | 2 + 2 + 4 + 2 |
@@ -81,6 +109,8 @@ The same, with a state block of 0x36EC bytes, effect records of 0x10 + 0x2C, and
 | 0x6A | 8 rows | mage spells, then 8 rows of cleric spells: 18 bytes a row, or 10 in S |
 
 THAC0 is a `u8` at 0x18A (M, P) or 0x10A (S). After it come timers and lasting effects: 58 in M and P, 26 in S.
+
+In M that part holds, read from the program (22 December 2026; `MenzoSaves.Layout`): the time each hand is still busy at 0x18B, temporary hit points at 0x193, the end of a paralysis at 0x19B, the strength and dexterity a spell adds at 0x1A3 and 0x1A7, the marks of the identified slots at 0x1AB, one byte per slot for the plus a spell gives a weapon at 0x1AF, the caster kind at 0x1C6, two words of effect bits at 0x1C7 and 0x1CB, the end of each of the 58 effects at 0x1CF, the 12 spells that can be held in a hand at 0x2DB with their ends at 0x2DF. The bytes in the shipped saves are zero there, so the places rest on the program alone.
 
 In S the record also holds (revenloft-re `include/records.h`, `src/res/record_fmt.c`): temporary hit points `s32` at 0x113, the caster kind `u8` at 0x131 (bits: 1 priest, 2 mage, 4 paladin) and extra hit points `s32` at 0x1EA. The spell books at 0x6A (mage) and 0xBA (priest) are eight spell levels of ten cells each, one byte a cell: the low four bits are the times the spell is memorised (0xF: the spell is not in the book), the high four bits the casts left until the next rest; the cells [0][7] and [0][8] of the priest book are a paladin's Lay on Hands and the turning of the undead. The spell bar's level shown is an `s8` at 0x12F (read as an unsigned byte where the bar uses it) and its first line shown a `u8` at 0x130; the Stoneskin counter (revenloft-re `unk_1f2`) is an `s32` at 0x1F2. The engine reads and writes all of them (`SaveLayout.SpellsAt`, `SpellLevelShownAt`, `SpellFirstShownAt`, `StoneskinAt`); a companion joining clears the three fields with the record's run-time part, the books stay. The party strip's health bar counts hit points plus both (see [images.md](images.md#the-play-screen-s)). Status bits in S (`StrahdParty`): 0x40 a possessed member who speaks (set by revenloft-re's `story_possessed_speaks`, cleared when the possession ends; known by its effect only: such a member does not speak an answer and cannot be dropped for a companion), 0x80 a companion, 0x100 possessed, 0x1000 paralysed, 0x4000 dead, 0x8000 gone.
 

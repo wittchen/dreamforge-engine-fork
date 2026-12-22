@@ -29,8 +29,10 @@ namespace DreamForge.Games
         public Func<GameState, IStoryHooks> Story;
         /// <summary>The game's rule for hostile figure types, by type number (mon_type_is_hostile).</summary>
         public Func<int, bool> IsHostileType;
+        /// <summary>The numbers of the world's rules that differ between the games; null: the defaults (S).</summary>
+        public WorldNumbers Numbers;
         /// <summary>The INIT entry the world's sounds count from (gd->snd_base_world).</summary>
-        public int WorldSoundEntry;
+        public int WorldSoundEntry = -1;
         /// <summary>The INIT entries the sounds of the screens, of the figures and of combat count from (gd->snd_base_ui, _monster, _combat); -1 none.</summary>
         public int UiSoundEntry = -1, MonsterSoundEntry = -1, CombatSoundEntry = -1;
         /// <summary>The INIT entry the missiles' pictures count from (view_sprite_base[3]); -1 none.</summary>
@@ -54,7 +56,7 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Addition, "the game's pace of figures and hands, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'")]
         public int FigurePace, HandPace;
         /// <summary>The INIT entries the screens' pictures count from: the play screen's, the portraits', the pictures over the view (gd->res_base_hud, _portraits, _view_pics).</summary>
-        public int HudEntry, PortraitEntry, ViewPictureEntry;
+        public int HudEntry = -1, PortraitEntry = -1, ViewPictureEntry = -1;
         /// <summary>The item rules' tables of the program (container types, charges, the rules' lists); null: none.</summary>
         public ItemTables Items;
         /// <summary>The inventory screen's layout; null: none.</summary>
@@ -88,6 +90,10 @@ namespace DreamForge.Games
         // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
         /// <summary>The file name of film n as a format string (S: "CINE{0:D2}.ANM", in the CD folder); null: the game has no films (placards).</summary>
         public string FilmFile;
+        /// <summary>The path of film n's file below a folder of the game, for a game whose films have names of their own (null entries: none); instead of <see cref="FilmFile"/>.</summary>
+        public string[] FilmNames;
+        /// <summary>The INIT entries the films' captions and the credits' lines count from in the game's strings; -1 none.</summary>
+        public int FilmTextEntry = -1, CreditsTextEntry = -1;
         // ==== Stage "films and credits", area 4: the films and the credits (end) ====
     }
 
@@ -103,11 +109,13 @@ namespace DreamForge.Games
         public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
         {
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));
-            var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls };
+            var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls, Numbers = w.Numbers ?? new WorldNumbers() };
+            if (profile.Levels.Regions != null) levels.RegionData ??= read(profile.Levels.Regions.File);
             g.LevelSource = n => n >= 0 && n < levels.Count ? levels.ReadLevel(n, profile.Levels) : null;
             g.SaveLayout = profile.Saves;
             g.LevelLayout = profile.Levels;
-            var npcs = NpcTypes.Parse(read("NPCS.DAT"), profile.NpcTypes);
+            var npcLayout = profile.NpcTypes ?? new NpcTypeLayout();
+            var npcs = NpcTypes.Parse(read("NPCS.DAT"), npcLayout);
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.SetItemTables(w.Items);
             g.InventoryLayout = w.Inventory;
@@ -117,19 +125,23 @@ namespace DreamForge.Games
             g.SaveScreen = w.SaveScreen;
             g.MonsterTypes = Enumerable.Range(0, npcs.Count).Select(i => new MonsterType
             {
-                Radius = npcs[i].Radius, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
-                OpensDoors = (npcs[i].MoveBits & 0x40) != 0, Ghost = (npcs[i].MoveBits & 0x80) != 0, Hostile = w.IsHostileType(i),
+                Radius = npcs[i].Radius, Height = npcs[i].Height, HitDice = npcs[i].HitDice, Flags = npcs[i].Flags,
+                OpensDoors = (npcs[i].MoveBits & npcLayout.OpensDoorsBit) != 0, Ghost = (npcs[i].MoveBits & npcLayout.GhostBit) != 0, Hostile = w.IsHostileType?.Invoke(i) ?? false,
                 Wait = npcs[i].Wait, Frames = npcs[i].Frames,
-                Name = npcs[i].Name, ImageBase = npcs[i].ShapeBase, Views = npcs[i].Views, Sequence = npcs[i].Sequence,
+                Abilities = npcs[i].MoveBits, Name = npcs[i].Name, ImageBase = npcs[i].ShapeBase, Views = npcs[i].Views, Sequence = npcs[i].Sequence,
                 AttackPictures = npcs[i].AttackPictures, Light = npcs[i].Light, Flee = npcs[i].Flee,
                 AttackCount = npcs[i].AttackCount, AttackSides = npcs[i].AttackSides, AttackAdd = npcs[i].AttackAdd,
                 ArmourClass = npcs[i].ArmourClass, ToHit = npcs[i].ToHit, Xp = npcs[i].Xp, Shade = npcs[i].Shade,
                 Steps = (int[])npcs[i].Steps.Clone(), Immunity = npcs[i].Immunity, AttackBits = npcs[i].AttackBits, KindFlags = npcs[i].KindFlags,
                 Growl = npcs[i].Growl, AttackSound = npcs[i].AttackSound, HurtSound = npcs[i].HurtSound, DeathSound = npcs[i].DeathSound,
+                Attacks = npcs[i].Attacks, AttackFlags = npcs[i].AttackFlags,
+                SecondAttack = npcs[i].SecondAttack, Resistance = npcs[i].Resistance,
+                AttackHalfReach = npcs[i].AttackHalfReach, AttackStrikePicture = npcs[i].AttackStrikePicture,
             }).ToArray();
             var init = read("INIT");
             var types = GameInit.Parse(init, profile.Init);
-            g.FixtureRadius = types.ObjectTypes.Select(o => o.BlockRadius).ToArray();
+            g.FixtureRadius = types.ObjectTypes.Select(o => Math.Max(0, o.BlockRadius)).ToArray();
+            g.FixtureHeight = types.ObjectTypes.Select(o => o.StackHeight).ToArray();
             g.FixtureFrames = types.ObjectTypes.Select(o => o.Frames).ToArray();
             g.SkyObjects = types.SkySets.Select(s => (SkyObject[])s.Objects.Clone()).ToArray();
             g.ViewLayout = profile.View;
@@ -153,9 +165,11 @@ namespace DreamForge.Games
             g.Music.SongIntervals = SongIntervals(read);      // stage "sound", area "music in the simulation": the songs that end
             if (w.MusicStartVolume > 0) MusicPlayer.SetVolume(g, w.MusicStartVolume);          // the program's start (game_init), before anything plays
             g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
+            g.DrawTables.Groups = g.Numbers.Groups;
             g.Clock.BootTicksAtZero = ClockState.BootTicksAt(DateTime.Now.TimeOfDay);    // pf_boot_ticks: the BIOS counter runs from midnight
-            g.View = ViewTables.Parse(read("SINTAB"));
+            g.View = ViewTables.Read(read("SINTAB"), profile.View?.AngleTablesOnly ?? false);
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
+            g.PictureSetByLevel = types.LevelPictureSets;
             g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
             g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
@@ -164,8 +178,12 @@ namespace DreamForge.Games
             // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
             if (w.FilmFile != null)                                     // a missing file throws, which the player takes as no film
                 g.FilmSource = n => new System.IO.MemoryStream(read(string.Format(System.Globalization.CultureInfo.InvariantCulture, w.FilmFile, n)), false);
+            if (w.FilmNames != null)
+                g.FilmSource = n => n < 0 || n >= w.FilmNames.Length || w.FilmNames[n] == null ? null : new System.IO.MemoryStream(read(w.FilmNames[n]), false);
+            g.Art.FilmTextBase = Decals.TextureBase(init, w.FilmTextEntry);
+            g.Art.CreditsTextBase = Decals.TextureBase(init, w.CreditsTextEntry);
             // ==== Stage "films and credits", area 4: the films and the credits (end) ====
-            g.Story = w.Story(g);
+            g.Story = w.Story?.Invoke(g) ?? new PlainStoryHooks();
             return g;
         }
 
@@ -208,7 +226,7 @@ namespace DreamForge.Games
                     if (res != null && n >= 0 && n < res.Entries.Count)
                     {
                         var entry = res.ReadEntry(res.Entries[n]);
-                        if (VocFile.SoundPayload(entry, out int offset, out int count))
+                        if (VocFile.SoundData(entry, out entry, out int offset, out int count))
                         {
                             var stats = VocFile.Scan(entry, offset, count);
                             if (stats != null && stats.RateCount > 0) ticks = SoundQueue.TicksOf(VocFile.Seconds(stats));

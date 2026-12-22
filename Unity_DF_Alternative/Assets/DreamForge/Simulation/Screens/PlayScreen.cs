@@ -19,7 +19,7 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The screen for palette set <paramref name="set"/>: the frame (one picture, or a top and a bottom half),
+        /// The screen for picture set <paramref name="set"/>: the frame (one picture, or a top and a bottom half),
         /// the pieces over the view's edges, then, with a <see cref="PlayScreenLayout.Strip"/>, each member of
         /// <paramref name="party"/> in its column. <paramref name="sheet"/>(group, entry) gives a RES entry
         /// (null when missing), <paramref name="itemIcon"/>(item type) the item's RES1 picture entry (-1: none).
@@ -35,6 +35,7 @@ namespace DreamForge.Simulation
             canvas.Draw(Whole(sheet, l.Group, l.Entry + step), 0, 0);
             if (l.SecondHalfEntry >= 0) canvas.Draw(Whole(sheet, l.Group, l.SecondHalfEntry + step), 0, l.SecondHalfY);
             DrawViewPieces(canvas, l, set, sheet);
+            if (g != null) l.Own?.Invoke(canvas, set, sheet, g);
             if (l.Strip != null && party != null)
             {
                 for (int k = 0; k < party.Count && k < l.Strip.Columns.Length; k++)
@@ -114,24 +115,26 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/gfx/misc.c", "view_draw_compass")]
         [PortedFrom("revenloft-re", "src/engine/gfx/misc.c", "compass_shade")]
-        public static IndexedCanvas Compass(CompassLayout c, SpriteSheet band, int angle)
+        [PortedFrom("menzo-code2", "0x0003cd4c")]
+        public static IndexedCanvas Compass(CompassLayout c, SpriteSheet band, int angle, int set = 0)
         {
             var w = c.Window;
+            int entry = c.Entry + set * c.SetStride;
             var canvas = new IndexedCanvas(w.W, w.H);
-            var picture = Picture.Of(band, 0, "RES0", c.Entry);
+            var picture = Picture.Of(band, 0, "RES" + c.Group, entry);
             int x = CompassBandAt - CompassOffset(angle) - w.X;
             canvas.Draw(picture, x, 0);
             canvas.Draw(picture, x + CompassPeriod, 0);
             int last = w.H - 1;
             for (int col = 0; col < w.W && col < CompassEdgeShade.Length; col++)
             {
-                int v = CompassEdgeShade[col];
+                int v = c.ShadedEdges ? CompassEdgeShade[col] : 0;
                 if (v == 0) continue;
                 for (int row = 0; row <= last; row++)
                 {
                     int i = row * w.W + col;
-                    if (v == 8 && (row == 0 || row == last)) canvas.Px[i] = CompassOuterCorner;
-                    else if ((v == 8 && (row == 1 || row == last - 1)) || (v == 6 && (row == 0 || row == last))) canvas.Px[i] = CompassInnerCorner;
+                    if (c.FixedCorners && v == 8 && (row == 0 || row == last)) canvas.Px[i] = CompassOuterCorner;
+                    else if (c.FixedCorners && ((v == 8 && (row == 1 || row == last - 1)) || (v == 6 && (row == 0 || row == last)))) canvas.Px[i] = CompassInnerCorner;
                     else if (canvas.Px[i] >= 0) canvas.Px[i] = (byte)(canvas.Px[i] - v);
                 }
             }
@@ -160,22 +163,24 @@ namespace DreamForge.Simulation
         /// with the damage over the portrait.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_party_panels")]
+        [PortedFrom("menzo-code2", "0x000321f4")]
         [NotOriginal(NotOriginalKind.Placeholder, "party strip: without game state neither the hand buttons' state, the hurt picture over the portrait nor the spell panels")]
         static void DrawMember(IndexedCanvas canvas, PartyStripLayout s, int set, int k, Character c,
                                Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, CharacterTextLayout text, GameState g)
         {
-            int col = s.Columns[k], top = s.Top;
+            int col = s.Columns[k], top = s.TopOf(k);
             bool visible = g == null || !SpellPanels.OpenOver(g, k);     // an open spell panel hides its pair's portraits
             if ((c.Status & s.EmptyBit) != 0)
             {
-                canvas.Draw(Picture.Of(sheet(0, s.EmptyEntry + set), 0, "RES0", s.EmptyEntry + set), col + s.EmptyAt.X, top + s.EmptyAt.Y,
+                canvas.Draw(Whole(sheet, s.Group, s.EmptyEntry + set * s.SetStride), col + s.EmptyAt.X, top + s.EmptyAt.Y,
                             rows: visible ? int.MaxValue : g.Spells.Panel?.EmptyRowsShown ?? 0);
+                if (s.EmptyHandsBlack) foreach (int x in s.HandX) canvas.Rect(col + x, top + s.HandY, s.HandWidth, s.HandHeight, 0);
                 return;
             }
             if (visible) DrawPortrait(canvas, s, set, k, c, sheet, text, g);
             int tint = g != null && g.SpellPanelOpen[k / 2] != SpellPanels.Closed && g.SpellPanelMember[k / 2] == k
-                ? g.Spells.Panel?.OwnerTint ?? -1 : g != null ? InventoryScreen.StatusTint(c) : -1;
-            DrawCasterIcon(canvas, s, set, col, c, sheet, tint);
+                ? g.Spells.Panel?.OwnerTint ?? -1 : g != null ? InventoryScreen.StatusTint(g, c) : -1;
+            DrawCasterIcon(canvas, s, set, col, top, c, sheet, tint);
             for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, k, h, c, sheet, itemIcon, g);
         }
 
@@ -184,11 +189,11 @@ namespace DreamForge.Simulation
         static void DrawPortrait(IndexedCanvas canvas, PartyStripLayout s, int set, int k, Character c,
                                  Func<int, int, SpriteSheet> sheet, CharacterTextLayout text, GameState g)
         {
-            int col = s.Columns[k], top = s.Top;
-            canvas.Draw(Picture.Of(sheet(0, s.BackgroundEntry + set), 0, "RES0", s.BackgroundEntry + set), col + s.BackgroundAt.X, top + s.BackgroundAt.Y);
+            int col = s.Columns[k], top = s.TopOf(k);
+            if (s.BackgroundEntry >= 0) canvas.Draw(Whole(sheet, s.Group, s.BackgroundEntry + k * s.BackgroundStep + set * s.SetStride), col + s.BackgroundAt.X, top + s.BackgroundAt.Y);
             int portrait = CharacterText.PortraitResEntry(c, text);
             int px = col + s.PortraitAt.X, py = top + s.PortraitAt.Y;
-            if (portrait >= 0) canvas.Draw(Picture.Of(sheet(1, portrait), 0, "RES1", portrait), px, py, remap: s.HandTint(InventoryScreen.StatusTint(c)));
+            if (portrait >= 0) canvas.Draw(Picture.Of(sheet(1, portrait), 0, "RES1", portrait), px, py, remap: s.HandTint(InventoryScreen.StatusTint(g, c)));
             if (c.Status < s.AliveBelow && c.MaxHitPoints > 0)
             {
                 int effective = c.HitPoints + c.TempHitPoints + c.AbsorbExtra;
@@ -197,6 +202,11 @@ namespace DreamForge.Simulation
                 if (rows > s.BarHeight) canvas.Rect(x, y, s.BarWidth, s.BarHeight, s.BarFullColour);
                 else canvas.Rect(x, y + s.BarHeight - rows, s.BarWidth, rows, rows > s.BarLowRows ? s.BarColour : s.BarLowColour);
             }
+            if (s.WaterFull > 0 && c.Status < s.AliveBelow)
+            {
+                int full = System.Math.Min(s.BarHeight, (c.Water * s.BarHeight + s.WaterFull / 2) / s.WaterFull);
+                canvas.Rect(col + s.WaterBarAt.X, top + s.WaterBarAt.Y + s.BarHeight - full, 1, full, s.WaterColour);
+            }
             if (c.Effects != 0 && s.EffectsFrameColour >= 0)
                 Outline(canvas, px, py, s.PortraitWidth, s.PortraitHeight, (byte)s.EffectsFrameColour);
             if ((c.Status & s.ConditionBits) != 0 && s.ConditionFrameColour >= 0)
@@ -204,7 +214,8 @@ namespace DreamForge.Simulation
             // The original tests only that the time is set; party_expire_hand_timers clears it in the state (HandUse.ExpireTimers).
             if (g != null && c.HandReady[2] != 0 && s.HurtEntry >= 0)
             {
-                canvas.Draw(Picture.Of(sheet(0, s.HurtEntry), 0, "RES0", s.HurtEntry), px, py);
+                int wounds = !s.HurtByWounds ? 0 : c.HitPoints < (c.MaxHitPoints + 1) / 3 ? 2 : c.HitPoints < (c.MaxHitPoints * 2 + 1) / 3 ? 1 : 0;
+                canvas.Draw(Whole(sheet, 0, s.HurtEntry + wounds), px, py);
                 TextCentred(canvas, g.Art?.Font(s.DamageFont), c.LastDamage[2].ToString(), px, s.PortraitWidth, py + s.HurtTextY);
             }
         }
@@ -215,11 +226,14 @@ namespace DreamForge.Simulation
         /// open; -1 (no game state) draws it untinted.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "hud_draw_caster_icon")]
-        static void DrawCasterIcon(IndexedCanvas canvas, PartyStripLayout s, int set, int col, Character c, Func<int, int, SpriteSheet> sheet, int tint)
+        [PortedFrom("menzo-code2", "0x000378e0")]
+        static void DrawCasterIcon(IndexedCanvas canvas, PartyStripLayout s, int set, int col, int top, Character c, Func<int, int, SpriteSheet> sheet, int tint)
         {
             int icon = c.Caster >= 0 && c.Caster < s.CasterIcons.Length ? s.CasterIcons[c.Caster] : -1;
+            if (s.OwnCasterIcon != null && s.OwnCasterIcon(c) is int own && own >= 0) icon = own;
             if (icon < 0) return;
-            canvas.Draw(Picture.Of(sheet(0, s.CasterEntry + set), icon, "RES0", s.CasterEntry + set), col + s.CasterAt.X, s.Top + s.CasterAt.Y,
+            int entry = s.CasterEntry + set * s.SetStride + (s.CasterIconEntries ? icon : 0);
+            canvas.Draw(Picture.Of(sheet(s.Group, entry), s.CasterIconEntries ? 0 : icon, "RES" + s.Group, entry), col + s.CasterAt.X, top + s.CasterAt.Y,
                         remap: tint >= 0 ? s.HandTint(tint) : null);
         }
 
@@ -230,10 +244,11 @@ namespace DreamForge.Simulation
         /// a hand that has just hit its picture with the damage.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_draw_hand_button")]
+        [PortedFrom("menzo-code2", "0x000314f4")]
         static void DrawHand(IndexedCanvas canvas, PartyStripLayout s, int col, int k, int h, Character c,
                              Func<int, int, SpriteSheet> sheet, Func<int, int> itemIcon, GameState g)
         {
-            int x = col + s.HandX[h], y = s.Top + s.HandY;
+            int x = col + s.HandX[h], y = s.TopOf(k) + s.HandY;
             canvas.Rect(x, y, s.HandWidth, s.HandHeight, 0);
             byte[] tint = g != null ? s.HandTint(HandState(g, k, h)) : null;
             int item = c.Items[EquipRules.RightHand + h];
@@ -249,8 +264,10 @@ namespace DreamForge.Simulation
             else
             {
                 int sex = c.Sex >= 0 && c.Sex < s.BareHandMask.Length ? c.Sex : 0;
-                int glyph = c.Portrait >= 0 && c.Portrait < 32 && (s.BareHandMask[sex] & 1 << c.Portrait) != 0 ? 1 : 0;
-                canvas.Draw(Picture.Of(sheet(0, s.BareHandEntry), glyph, "RES0", s.BareHandEntry), x, y, h == 1, remap: tint);
+                int glyph = c.Portrait >= 0 && c.Portrait < 64 && (c.Status & s.BareHandPlainBits) == 0 && ((c.Portrait < 32 ? s.BareHandMask : s.BareHandMaskHigh)[sex] & 1 << (c.Portrait & 31)) != 0 ? 1 : 0;
+                int entry = s.BareHandEntry + (s.BareHandEntries ? glyph : 0), own = s.OwnBareHand?.Invoke(c) ?? -1;
+                if (own >= 0) entry = own;
+                canvas.Draw(Picture.Of(sheet(s.Group, entry), s.BareHandEntries ? 0 : glyph, "RES" + s.Group, entry), x, y, h == 1, remap: tint);
             }
             if (g == null) return;
             if (g.ActiveHand / 2 == k && g.ActiveHand % 2 == h) Outline(canvas, x, y, s.HandWidth, s.HandHeight, s.ActiveHandColour);

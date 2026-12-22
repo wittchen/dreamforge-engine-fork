@@ -35,9 +35,9 @@ namespace DreamForge.World
         readonly IndexedCanvas beyond = new IndexedCanvas(ViewBackdrop.Size, ViewShift.MaxRows);
         /// <summary>The side whose rows beyond the window <see cref="beyondPixels"/> holds (1 below, -1 above, 0 none).</summary>
         int beyondSide;
-        (int light, int dark) shaded = (-1, -1);
+        (int light, int dark, int darkness) shaded = (-1, -1, 0);
         Palette palette;
-        (int level, int subX, int subY, int facing, int light, int dark, int tilt) drawn = (-1, 0, 0, 0, 0, 0, 0);
+        (int level, int subX, int subY, int facing, int light, int dark, int darkness, int tilt) drawn = (-1, 0, 0, 0, 0, 0, 0, 0);
 
         public ViewBackdropView(Camera eye, Material baseMaterial)
         {
@@ -103,7 +103,32 @@ namespace DreamForge.World
             scene.SkyObjects = skyObjects;
             this.palette = palette;
             drawn.level = -1;
-            shaded = (-1, -1);
+            shaded = (-1, -1, 0);
+        }
+
+        byte[] colours;
+        bool foggy;
+
+        /// <summary>
+        /// The colours of the shade steps (ShadeTables.Zone; null: a step takes one off the colour's number), the one colour of
+        /// the ceiling and sky (-1: none) and the lightning in the sky; a change forces a redraw.
+        /// </summary>
+        public void SetColours(byte[] stepColours, int ceilingFill, SkyFlash flash)
+        {
+            if (colours == stepColours && scene.CeilingFill == ceilingFill && scene.Flash.Equals(flash)) return;
+            if (colours != stepColours) shaded = (-1, -1, 0);   // its colour maps are the tables'
+            colours = stepColours;
+            scene.CeilingFill = ceilingFill;
+            scene.Flash = flash;
+            drawn.level = -1;
+        }
+
+        /// <summary>Another floor tile for the level shown (an animated one); forces a redraw.</summary>
+        public void SetFloor(IndexedImage floor)
+        {
+            if (scene.Floor == floor) return;
+            scene.Floor = floor;
+            drawn.level = -1;
         }
 
         /// <summary>
@@ -121,19 +146,20 @@ namespace DreamForge.World
 
         /// <summary>
         /// Draws the picture for the party at (<paramref name="x"/>, <paramref name="y"/>) in cells, facing
-        /// <paramref name="facing"/> (the original's degrees), at <paramref name="light"/> and <paramref name="dark"/>,
+        /// <paramref name="facing"/> (the original's degrees), at <paramref name="light"/>, <paramref name="dark"/> and <paramref name="darkness"/>,
         /// with the rows beyond the window on the side mouse look tilts to (<paramref name="tilt"/>: 1 looking down,
         /// -1 up, 0 level), when any of them changed; places the quad to fill the view at <paramref name="projection"/>.
         /// </summary>
-        public void Refresh(int level, double x, double y, int facing, int light, int dark, int[] lightLevelScale,
-                            ViewProjection projection, Camera eye, int tilt)
+        public void Refresh(int level, double x, double y, int facing, int light, int dark, int darkness, int[] lightLevelScale,
+                            ViewProjection projection, Camera eye, int tilt, bool fog = false)
         {
             int px = (int)System.Math.Round(x * 65536), py = (int)System.Math.Round(y * 65536);
-            var now = (level, (px & 0xFFFF) >> 8, (py & 0xFFFF) >> 8, facing, light, dark, tilt);
-            if (now != drawn)
+            var now = (level, (px & 0xFFFF) >> 8, (py & 0xFFFF) >> 8, facing, light, dark, darkness, tilt);
+            if (now != drawn || fog != foggy)
             {
                 drawn = now;
-                if (shaded != (light, dark)) { scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark); shaded = (light, dark); }
+                if (shaded != (light, dark, darkness) || fog != foggy) { scene.Shade = RowShade.Build(scene.Tables, lightLevelScale, light, dark, LevelTextures.Rows(scene.Header), darkness, fog); shaded = (light, dark, darkness); foggy = fog; }
+                scene.Shade.Colours = colours;
                 scene.PartyX = px;
                 scene.PartyY = py;
                 scene.Facing = facing;

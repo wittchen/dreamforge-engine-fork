@@ -6,6 +6,7 @@
 // and a party that is down meets its defeat (CombatFlow). Which figures are present and what arriving starts are the
 // game's (IStoryHooks). Unless its music already plays (its group, song 1), the music fades out while the level is read,
 // and the game waits for the fade before the level's music fades in.
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -23,7 +24,7 @@ namespace DreamForge.Simulation
         /// missiles of the old level are gone, and so is the last frame's draw list. After the palette set the game's arrival rules run; at the end a party that is
         /// down meets its defeat (<see cref="CombatFlow.CheckAllDown"/>). Unless the level's music (its header's group, song
         /// 1) plays already, the music fades out before the level is read, and after it is settled the entry waits for the
-        /// fade and fades the level's music in (<see cref="MusicPlayer"/>). What the game's rules say on the way is said where
+        /// fade and fades the level's music in (<see cref="MusicPlayer"/>); with <paramref name="keepMusic"/> the music is left as it is. What the game's rules say on the way is said where
         /// they say it: the entry is a sequence.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_enter")]
@@ -36,7 +37,7 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the lead, 17.12.2026: the last frame's draw list is emptied with the level change, so until the next frame no entry " +
                                                "of the old level counts for the new level's sprite of the same number (a click's reach, the pointer, a hand's target); " +
                                                "the original keeps the old level's list until its next frame")]
-        public static IEnumerable<Request> Enter(GameState g, int level)
+        public static IEnumerable<Request> Enter(GameState g, int level, bool keepMusic = false)
         {
             g.Story?.LevelEntryFlags(level);
             int old = g.Level;
@@ -50,12 +51,13 @@ namespace DreamForge.Simulation
                 var data = g.LevelSource?.Invoke(level);
                 if (data != null)
                 {
-                    g.Levels[level] = here = new LevelState(level, data);
+                    g.Levels[level] = here = new LevelState(level, data, g.Numbers.Groups);
                     Place(g, here);
                 }
             }
             g.Here = here;
-            if (here != null && !LevelMusicPlays(g, here)) MusicPlayer.FadeOut(g, g.Music.FadeTime);     // stage "sound", area "music in the simulation"
+            int music = here == null || keepMusic ? -1 : g.Numbers.LevelMusic?.Invoke(g, here) ?? here.Data.Header.Music;
+            if (music >= 0 && !LevelMusicPlays(g, music)) MusicPlayer.FadeOut(g, g.Music.FadeTime);     // stage "sound", area "music in the simulation"
             g.DrawList.Build(new DrawScene());      // empty: the old level's entries are gone
             if (here != null && g.Story != null) yield return Request.Call(g.Story.SetPresence());     // level_read, after the figures are read or taken back
             if (here != null && g.StepMovement) Monsters.SnapToGrid(g);                                 // level_read
@@ -63,13 +65,14 @@ namespace DreamForge.Simulation
             if (here != null) Settle(g, here);
             else Ticks.Pop(g);
             // ==== Stage "sound", area "music in the simulation": the level's music (begin) ====
-            if (here != null && !LevelMusicPlays(g, here))
+            if (music >= 0 && !LevelMusicPlays(g, music))
             {
                 yield return Request.Call(MusicPlayer.WaitFade(g));
-                MusicPlayer.PlayFade(g, here.Data.Header.Music, MusicPlayer.LevelSong, g.Music.FadeTime);
+                MusicPlayer.PlayFade(g, music, MusicPlayer.LevelSong, g.Music.FadeTime);
             }
             // ==== Stage "sound", area "music in the simulation": the level's music (end) ====
-            int set = level >= 0 && level < g.PaletteSetByLevel.Length ? g.PaletteSetByLevel[level] : 0;
+            int set = g.Numbers.WallSetPalette >= 0 && here != null ? here.Data.Header.WallSet + g.Numbers.WallSetPalette
+                : level >= 0 && level < g.PaletteSetByLevel.Length ? g.PaletteSetByLevel[level] : 0;
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
             yield return Request.Call(SetPaletteSet(g, set));
             g.WorldActive = savedWorldActive;
@@ -80,31 +83,98 @@ namespace DreamForge.Simulation
         }
 
         // Whether the level's music plays: its group is the loaded one and song 1 the current (snd_music_get_group, _get_song).
-        static bool LevelMusicPlays(GameState g, LevelState here) => g.Music.Group == here.Data.Header.Music && g.Music.Song == MusicPlayer.LevelSong;
+        static bool LevelMusicPlays(GameState g, int group) => g.Music.Group == group && g.Music.Song == MusicPlayer.LevelSong;
 
         /// <summary>The life records of a level read for the first time: its figures, fixtures and floor items.</summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read")]
         static void Place(GameState g, LevelState here)
         {
             var lv = here.Data;
-            for (int k = 0; k < lv.NpcSpawns.Length; k++) here.Monsters.Add(PlaceMonster(g, lv, lv.NpcSpawns[k]));
+            for (int k = 0; k < lv.NpcSpawns.Length; k++)
+            {
+                var m = PlaceMonster(g, lv, lv.NpcSpawns[k]);
+                if (m.Walk != null && g.StepMovement && Monsters.Snaps(g, m)) Monsters.Centre(m);     // before items are looked for on its place
+                g.Numbers.Records.Placed(g, LifeKind.Figure, m, lv.NpcSpawns[k]);
+                here.Monsters.Add(m);
+            }
             for (int k = 0; k < lv.ObjectSpawns.Length; k++)
             {
                 var s = lv.ObjectSpawns[k];
-                here.Fixtures.Add(new PlacedObject
+                var f = new PlacedObject
                 {
                     Row = s.Y << 16 | s.YFraction, Col = s.X << 16 | s.XFraction, Type = (ushort)s.Type,
                     StateBits = (s.Facing & 7) << 3, Cell = (ushort)(s.Y * lv.Width + s.X),
-                });
-                int group = (s.Type - 2) / 3;
-                if (group >= 0 && group < 10) here.GroupFixture[group] = k;
+                };
+                f.Raise = RaiseOfFixture(g, here, f);
+                if (Array.IndexOf(g.Numbers.HoldingFixtures, f.Type) >= 0) f.Holds = new[] { -1, -1 };
+                g.Numbers.Records.Placed(g, LifeKind.Fixture, f, s);
+                here.Fixtures.Add(f);
+                if (g.Numbers.Groups.Of(s.Type, out int group, out _)) here.GroupFixture[group] = k;
             }
-            foreach (var s in lv.ItemSpawns) here.FloorItems.Add(PlaceFloorItem(lv, s));
+            foreach (var s in lv.ItemSpawns)
+            {
+                var item = PlaceFloorItem(g, lv, s);
+                if (Carried(here, item) || Held(here, item)) continue;
+                item.Raise = TopOfFixture(g, here, item);
+                g.Numbers.Records.Placed(g, LifeKind.FloorItem, item, s);
+                here.FloorItems.Add(item);
+            }
+        }
+
+        // How far above the floor a new fixture is: hung by its type, else on top of the first fixture placed on the same spot.
+        [PortedFrom("menzo-code2", "0x0002ce24, 0x0002cdcc")]
+        static int RaiseOfFixture(GameState g, LevelState here, PlacedObject f)
+        {
+            var types = g.DrawTables?.FixtureTypes;
+            var n = g.Numbers;
+            if (n.HangingOffset > 0 && types != null && DrawScene.TypeIn(types, f.Type).HeightOffset == n.HangingOffset)
+                return n.HeightOnFloor - (here.Data.Header.TwoRowsFlag == 0 ? n.HungInOneRow : n.HangingOffset);
+            return TopOfFixture(g, here, f);
+        }
+
+        // The height of the first placed fixture on the same spot as <paramref name="o"/>, 0 with none.
+        [PortedFrom("menzo-code2", "0x0002cbb0")]
+        static int TopOfFixture(GameState g, LevelState here, PlacedObject o)
+        {
+            foreach (var f in here.Fixtures)
+                if (f.Row == o.Row && f.Col == o.Col) return f.Type < g.FixtureHeight.Length ? g.FixtureHeight[f.Type] : 0;
+            return 0;
+        }
+
+        // An item on a figure's very place is carried by it, when that figure walks by M's rules and has a hand free; only
+        // the first figure there is asked.
+        [PortedFrom("menzo-code2", "0x0002cb20")]
+        static bool Carried(LevelState here, PlacedObject item)
+        {
+            foreach (var m in here.Monsters)
+            {
+                if (m.Row != item.Row || m.Col != item.Col) continue;
+                int free = m.Walk == null ? -1 : Array.IndexOf(m.Walk.Carried, -1);
+                if (free < 0) return false;
+                m.Walk.Carried[free] = item.Type;
+                return true;
+            }
+            return false;
+        }
+
+        // An item on a holding fixture's very place lies in it while it has a place free; only the first one there is asked.
+        [PortedFrom("prophet-code2", "0x00032f94")]
+        static bool Held(LevelState here, PlacedObject item)
+        {
+            foreach (var f in here.Fixtures)
+            {
+                if (f.Holds == null || f.Row != item.Row || f.Col != item.Col) continue;
+                int free = Array.IndexOf(f.Holds, -1);
+                if (free < 0) return false;
+                f.Holds[free] = item.Type;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
         /// A figure from its level record: position, type, the type's flag word, facing and cell; hit points rolled (the
-        /// type's hit dice in d8) when the flag word has bit 28 or 29, else 0; 0x37 for type 8.
+        /// type's hit dice in d8) when the flag word has one of <see cref="WorldNumbers.HitPointFlags"/> (S, M: bit 28 or 29), else 0; the game's fixed ones (S: 0x37 for type 8).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_place_monster")]
         public static PlacedObject PlaceMonster(GameState g, Level lv, Spawn s)
@@ -115,16 +185,19 @@ namespace DreamForge.Simulation
                 Row = s.Y << 16 | s.YFraction, Col = s.X << 16 | s.XFraction, Type = (ushort)s.Type, Flags = type.Flags,
                 StateBits = (s.Facing & 7) << 3, Cell = (ushort)(s.Y * lv.Width + s.X),
             };
-            m.Hp = (m.Flags & 0x30000000) != 0 ? (short)Dice.Roll(g.Random, type.HitDice, 8, 0, 0) : 0;
-            if (m.Type == 8) m.Hp = 0x37;
+            m.Hp = (m.Flags & g.Numbers.HitPointFlags) != 0 ? (short)(Dice.Roll(g.Random, type.HitDice, 8, 0, 0) * g.Numbers.HitPointFactor) : 0;
+            foreach (var (fixedType, hitPoints) in g.Numbers.FixedHitPoints)
+                if (m.Type == fixedType) m.Hp = hitPoints;
+            if (g.Numbers.FiguresWalkFreely) m.Walk = FigureWalkState.Facing(s.Facing);
             return m;
         }
 
-        /// <summary>A floor item from its level record: position, type (0x54 becomes 0x58) and cell.</summary>
+        /// <summary>A floor item from its level record: position, type (the game's replaced one becomes its replacement; S: 0x54 becomes 0x58) and cell.</summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_place_floor_item")]
-        public static PlacedObject PlaceFloorItem(Level lv, Spawn s) => new PlacedObject
+        public static PlacedObject PlaceFloorItem(GameState g, Level lv, Spawn s) => new PlacedObject
         {
-            Row = s.Y << 16 | s.YFraction, Col = s.X << 16 | s.XFraction, Type = s.Type == 0x54 ? 0x58 : (ushort)s.Type,
+            Row = s.Y << 16 | s.YFraction, Col = s.X << 16 | s.XFraction,
+            Type = (ushort)(s.Type == g.Numbers.FloorItemReplaced ? g.Numbers.FloorItemReplacement : s.Type),
             Cell = (ushort)(s.Y * lv.Width + s.X),
         };
 

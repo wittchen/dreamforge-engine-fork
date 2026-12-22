@@ -32,6 +32,10 @@ namespace DreamForge.Simulation
     public sealed class RayCastState
     {
         public ViewColumn[] Columns = Array.Empty<ViewColumn>();
+        /// <summary>The nearest see-through wall before the one in <see cref="Columns"/>, height 0 for none; filled by <see cref="SightCast"/> only.</summary>
+        public ViewColumn[] Near = Array.Empty<ViewColumn>();
+        /// <summary>Counts the casts of <see cref="SightCast"/>, one a drawn frame: what M animates every fourth frame goes by it.</summary>
+        public int Frames;
         /// <summary>Bit n set when a ray crossed cell n in the last cast (g_view_cast_cells).</summary>
         public uint[] Cells = Array.Empty<uint>();
         /// <summary>The smallest wall height of the cast, 0 when a ray met a 0x93 texture, 0x800 when no wall was met (g_ray_max_depth).</summary>
@@ -44,6 +48,8 @@ namespace DreamForge.Simulation
         public ViewCamera Camera;
         /// <summary>The level the last cast ran on, -1 before one: its cell numbers mean nothing on another level.</summary>
         public int Level = -1;
+        /// <summary>Whether the party sees the invisible and through illusions, asked once a cast (<see cref="PartyInventory.SeesHidden"/>).</summary>
+        public bool SeesHidden;
     }
 
     /// <summary>The wall under a click (view_pick_wall_point).</summary>
@@ -173,6 +179,7 @@ namespace DreamForge.Simulation
                 fracX = originX & 0xFFFF;
                 fracXNeg = (int)(0u - (uint)fracX);
                 s.Level = g.Level;
+                s.SeesHidden = PartyInventory.SeesHidden(g);
                 s.Camera = new ViewCamera(originX, originY, viewSin, viewCos, t.MiddleColumn, t.FocalColumns, t.WallScale);
                 originRow = Hi(originY);
                 originCol = Hi(originX);
@@ -339,7 +346,7 @@ namespace DreamForge.Simulation
                 cell = xi;
                 if (cell >= cellCount || OffMap(cx)) { ColumnNone(); return; }
                 if ((Word(cell) & 0x3F) == 0) goto x_pass;
-                if (g.SeeIllusions != 0 && (Word(cell) & 0x800) != 0) goto x_pass;
+                if (s.SeesHidden && (Word(cell) & 0x800) != 0) goto x_pass;
                 Mark();
                 w = (uint)Word(cell);
                 seeThrough = (int)((w & 0x200u) >> 9);
@@ -372,7 +379,7 @@ namespace DreamForge.Simulation
                 cell = yi;
                 if (cell >= cellCount || OffMap(Hi(auxY))) { ColumnNone(); return; }
                 if ((Word(cell) & 0x3F) == 0) goto y_pass;
-                if (g.SeeIllusions != 0 && (Word(cell) & 0x800) != 0) goto y_pass;
+                if (s.SeesHidden && (Word(cell) & 0x800) != 0) goto y_pass;
                 Mark();
                 w = (uint)Word(cell);
                 seeThrough = (int)((w & 0x200u) >> 9);

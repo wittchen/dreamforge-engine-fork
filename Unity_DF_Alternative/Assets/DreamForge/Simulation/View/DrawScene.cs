@@ -30,6 +30,8 @@ namespace DreamForge.Simulation
         public readonly int[] SpriteBase = new int[4];
         /// <summary>Fixture, floor item and missile types by number: shape base, views (direction frames), light.</summary>
         public ObjectType[] FixtureTypes = Array.Empty<ObjectType>(), ItemTypes = Array.Empty<ObjectType>(), MissileTypes = Array.Empty<ObjectType>();
+        /// <summary>The fixture types that form groups of pieces.</summary>
+        public FixtureGroups Groups = FixtureGroups.Default;
         /// <summary>The fixture types drawn in two layers (fixture_type_is_two_layer); none when first > last.</summary>
         public int TwoLayerFirst = 0, TwoLayerLast = -1;
         /// <summary>The figure type drawn in two layers with its own frames (type 8 in the original's code); -1 none.</summary>
@@ -38,12 +40,48 @@ namespace DreamForge.Simulation
         public int ModeRowFigure = -1;
         /// <summary>The figure type whose attack pictures do not turn with the view (type 0x21 in the original's code); -1 none.</summary>
         public int FixedAttackFigure = -1;
-        /// <summary>The missile types that flicker (the flames: 0, 3, 4 and 7 in the original's code).</summary>
+        /// <summary>The missile types that flicker (the flames: 0, 3, 4 and 7 in S's code).</summary>
         public int[] FlickeringMissiles = Array.Empty<int>();
         /// <summary>The glow drawn over a glowing figure, counted from the missiles' first picture (0x41 in the original's code); -1 none.</summary>
         public int GlowPicture = -1;
 
-        public bool IsTwoLayerFixture(int type) => type >= TwoLayerFirst && type <= TwoLayerLast;
+        /// <summary>The RES3 picture of a figure before its view, and whether its view is added, in a game with its own choice; null for S's.</summary>
+        public Func<DrawTables, MonsterType, PlacedObject, (int Image, bool Turns)> FigurePicture;
+        /// <summary>
+        /// What the view adds to the picture of an object of a kind with a number of views, seen at an angle (degrees, any
+        /// range, as <see cref="SpriteFrames.AddForAngle"/> takes it), in a game with its own choice; null for S's. With it
+        /// the angle off the view's axis is rounded (<see cref="SpriteFrames.PickFrame"/>).
+        /// </summary>
+        public Func<SpriteKind, PlacedObject, int, int, int> ViewForAngle;
+        /// <summary>How far above the floor an object's canvas is drawn (<see cref="DrawEntry.Raise"/>), in a game whose objects have heights; null for S's.</summary>
+        public Func<DrawTables, SpriteKind, PlacedObject, int> RaiseOf;
+        /// <summary>A light brightens the walls and the objects around it by its strength less the distance (M), not by S's rule.</summary>
+        public bool LightByDistance;
+        /// <summary>Nothing gives light in this frame (P: where the party stands in the desert's edge or in foul air).</summary>
+        public bool NoLights;
+        /// <summary>A figure type's shade is taken off the shade step like a light (P), not used as S's shift in the table.</summary>
+        public bool ShadeIsLight;
+        /// <summary>The figures that are not drawn, by whether the party sees the invisible (<see cref="RayCastState.SeesHidden"/>), and what is drawn see-through (<see cref="DrawEntry.SeeThrough"/>); null: none.</summary>
+        public Func<PlacedObject, bool, bool> Hidden;
+        public Func<SpriteKind, PlacedObject, bool> SeeThrough;
+        /// <summary>The fixture types drawn in two layers, where they are no range; null: <see cref="TwoLayerFirst"/> to <see cref="TwoLayerLast"/>.</summary>
+        public int[] TwoLayerTypes;
+        /// <summary>
+        /// Rows of the picture the upper layer of a two-layer fixture stands above the lower one; the object's own picture
+        /// is then the upper layer and the next one the lower. 0: S's layers (<see cref="DrawList.TwoLayerFixtureUpper"/>).
+        /// </summary>
+        public int UpperLift;
+        /// <summary>
+        /// The layers of a missile type on a level of one or two wall rows, in a game that has such (M): how many pictures on
+        /// from its own the lower and the upper one are, and how many rows the upper one stands higher; a lift of 0 is one
+        /// layer, the lower one. Null: none.
+        /// </summary>
+        public Func<int, bool, (int Lower, int Upper, int Lift)> MissileLayers;
+        /// <summary>The first of the two pictures a flickering missile may show instead of its fifth, counted from its type's.</summary>
+        public int FlickerPicture = 8;
+
+        public bool IsTwoLayerFixture(int type) =>
+            TwoLayerTypes != null ? Array.IndexOf(TwoLayerTypes, type) >= 0 : type >= TwoLayerFirst && type <= TwoLayerLast;
 
         /// <summary>
         /// The tables from the game's files: the pictures' bases and the fixture types (INIT), the item types (OBJECTS.DAT),
@@ -84,8 +122,8 @@ namespace DreamForge.Simulation
         public int MissileCount;
         /// <summary>The figure types by number.</summary>
         public MonsterType[] MonsterTypes = Array.Empty<MonsterType>();
-        /// <summary>The fixture each of the ten fixture groups takes its facing from (g_view_group_fixture), -1 none.</summary>
-        public int[] GroupFixture = { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
+        /// <summary>The fixture each fixture group takes its facing from (g_view_group_fixture), -1 none.</summary>
+        public int[] GroupFixture = FixtureGroups.Default.NoFixtures();
         /// <summary>The map cell (row * width + column) was crossed by the last ray cast (map bit 6, in_view).</summary>
         public Func<int, bool> InView = _ => false;
         /// <summary>Sprites no larger than this are not drawn (g_view_fog_limit).</summary>
@@ -99,6 +137,10 @@ namespace DreamForge.Simulation
         /// <summary>The column records of the last ray cast, which the lights the collectors meet brighten (g_view.columns), and the map's width.</summary>
         public ViewColumn[] Columns = Array.Empty<ViewColumn>();
         public int MapWidth;
+        /// <summary>The party sees the invisible (<see cref="RayCastState.SeesHidden"/>).</summary>
+        public bool SeesHidden;
+        /// <summary>The level's walls are two rows high (<see cref="DrawTables.MissileLayers"/>).</summary>
+        public bool TwoRows;
 
         /// <summary>
         /// The scene of the current level as the state holds it, projected with the camera of the last ray cast
@@ -129,6 +171,8 @@ namespace DreamForge.Simulation
                 Ticks = () => g.Clock.Ticks,
                 Columns = g.Rays.Columns,
                 MapWidth = map.Width,
+                SeesHidden = g.Rays.SeesHidden,
+                TwoRows = LevelTextures.Rows(map.Header) == 2,
             };
         }
 

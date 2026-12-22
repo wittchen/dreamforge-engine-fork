@@ -14,7 +14,7 @@ namespace DreamForge.Formats
     {
         /// <summary>The section offsets at byte 1: header, column lists, figures, fixtures, floor items, trigger lists, automap.</summary>
         public const int Sections = 7;
-        /// <summary>A life record (struct placed_object): figure, fixture, floor item.</summary>
+        /// <summary>S's life record (struct placed_object): figure, fixture, floor item. Another game's sizes are its layout's (<see cref="LevelLayout.WorkFigureSize"/>).</summary>
         public const int LifeRecordSize = 0x16;
         /// <summary>The game's tables (B151): figures, fixtures, floor items, and the map's widest row.</summary>
         public const int MaxMonsters = 100, MaxFixtures = 450, MaxFloorItems = 300, MaxWidth = 0x80;
@@ -30,7 +30,7 @@ namespace DreamForge.Formats
         public List<CellRecord>[] WallObjects, Doors;
         /// <summary>The doors moving when the level was left (g_doors_moving, one byte).</summary>
         public int DoorsMoving;
-        /// <summary>The figures', fixtures' and floor items' life records, <see cref="LifeRecordSize"/> bytes each.</summary>
+        /// <summary>The figures', fixtures' and floor items' life records, each whole (<see cref="LevelLayout.WorkFigureSize"/> and the two after it), also where the file holds the places first.</summary>
         public byte[] Monsters = Array.Empty<byte>(), Fixtures = Array.Empty<byte>(), FloorItems = Array.Empty<byte>();
         /// <summary>The count word stored before the fixtures, as read (B153: the header's count is used).</summary>
         public int FixtureCount;
@@ -57,8 +57,6 @@ namespace DreamForge.Formats
                      "a file cut short anywhere, inside the notes' length too, is rejected with a message", "src/game/level/load.c:450")]
         public static LevelWork Parse(byte[] data, int index, LevelLayout layout)
         {
-            if (layout.HeaderFormat != LevelHeaderFormat.TextureTables)
-                throw new NotSupportedException("the work file of a level is read for S's level layout only");
             var r = new Level.Reader(data);
             var lv = new Level { Index = index, Layout = layout };
             var w = new LevelWork { Level = lv };
@@ -80,11 +78,11 @@ namespace DreamForge.Formats
             foreach (var list in w.WallObjects) lv.Records.AddRange(list);
             foreach (var list in w.Doors) lv.Records.AddRange(list);
             lv.NpcSpawns = lv.ObjectSpawns = lv.ItemSpawns = Array.Empty<Spawn>();
-            w.Monsters = r.Take(h.NpcCount * LifeRecordSize);
+            w.Monsters = Take(r, h.NpcCount, layout.WorkFigureSize, layout.WorkPlaceSize);
             w.FixtureCount = r.S16();
             if (w.FixtureCount != h.ObjectCount) lv.Warnings.Add($"fixture count {w.FixtureCount} differs from the header's {h.ObjectCount} (B153: the header's is used)");
-            w.Fixtures = r.Take(h.ObjectCount * LifeRecordSize);
-            w.FloorItems = r.Take(h.ItemCount * LifeRecordSize);
+            w.Fixtures = Take(r, h.ObjectCount, layout.WorkFixtureSize, layout.WorkPlaceSize);
+            w.FloorItems = Take(r, h.ItemCount, layout.WorkItemSize, layout.WorkPlaceSize);
             lv.ReadTriggerLists(r.Take(Level.TriggerListCount * Level.TriggerListSize));
             int w2 = r.S16(), h2 = r.S16();
             if (w2 != width || h2 != height) lv.Warnings.Add($"repeated size {w2}x{h2} differs from {width}x{height}");
@@ -98,6 +96,35 @@ namespace DreamForge.Formats
             }
             lv.BytesLeftOver = r.Remaining;
             return w;
+        }
+
+        // The records of a kind, each whole: as stored, or put together from the places and what follows them.
+        [PortedFrom("menzo-code2", "0x0002d068, 0x0002ce24, 0x0002cc14")]
+        static byte[] Take(Level.Reader r, int n, int size, int place)
+        {
+            var stored = r.Take(n * size);
+            if (place == 0) return stored;
+            var b = new byte[stored.Length];
+            for (int i = 0; i < n; i++)
+            {
+                Array.Copy(stored, i * place, b, i * size, place);
+                Array.Copy(stored, n * place + i * (size - place), b, i * size + place, size - place);
+            }
+            return b;
+        }
+
+        // The records of a kind as a work file holds them (the reverse of Take).
+        static byte[] Stored(byte[] records, int size, int place)
+        {
+            if (place == 0) return records;
+            int n = records.Length / size;
+            var b = new byte[records.Length];
+            for (int i = 0; i < n; i++)
+            {
+                Array.Copy(records, i * size, b, i * place, place);
+                Array.Copy(records, i * size + place, b, n * place + i * (size - place), size - place);
+            }
+            return b;
         }
 
         // The per-column lists of a work file: per map column a count word and that many records, stored under the column.
@@ -121,24 +148,23 @@ namespace DreamForge.Formats
         /// fixtures, the floor items, the trigger lists, the size, the automap cells and the notes with their length.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_save_work")]
+        [PortedFrom("menzo-code2", "0x0002bd80")]
         [PortedFrom("revenloft-re", "src/res/level_fmt.c", "level_fmt_begin, level_fmt_put_header, level_fmt_put_map, level_fmt_put_cell_list, level_fmt_put_byte, level_fmt_put_objects, level_fmt_put_scripts, level_fmt_put_automap_size, level_fmt_put_automap_cells, level_fmt_put_notes, level_fmt_end")]
         [OriginalBug("B152", "byte 0 of a work file was never written (the writer seeks past it), so it held whatever the file system put there",
                      "0 (a clear fix, the stage's list of 19.12.2026, group 2); the round trip compares from byte 1", "src/res/level_fmt.c:71")]
         public byte[] ToBytes()
         {
             var lv = Level;
-            if (lv.Layout.HeaderFormat != LevelHeaderFormat.TextureTables)
-                throw new NotSupportedException("the work file of a level is written for S's level layout only");
-            int monsters = Monsters.Length / LifeRecordSize, items = FloorItems.Length / LifeRecordSize;
-            if (Monsters.Length % LifeRecordSize != 0 || Fixtures.Length % LifeRecordSize != 0 || FloorItems.Length % LifeRecordSize != 0
-                || monsters > MaxMonsters || Fixtures.Length / LifeRecordSize > MaxFixtures || items > MaxFloorItems)
-                throw new InvalidOperationException($"work file of level {lv.Index}: {monsters} figures, {Fixtures.Length / LifeRecordSize} fixtures, {items} floor items do not fit the game's tables");
+            var l = lv.Layout;
+            int monsters = Monsters.Length / l.WorkFigureSize, items = FloorItems.Length / l.WorkItemSize, fixtures = Fixtures.Length / l.WorkFixtureSize;
+            if (Monsters.Length % l.WorkFigureSize != 0 || Fixtures.Length % l.WorkFixtureSize != 0 || FloorItems.Length % l.WorkItemSize != 0
+                || monsters > MaxMonsters || fixtures > MaxFixtures || items > MaxFloorItems)
+                throw new InvalidOperationException($"work file of level {lv.Index}: {monsters} figures, {fixtures} fixtures, {items} floor items do not fit the game's tables");
             var o = new MemoryStream();
             var offsets = new long[Sections];
             o.Write(new byte[Level.PrefixSize], 0, Level.PrefixSize);
             offsets[0] = o.Position;
-            int fixtures = Fixtures.Length / LifeRecordSize;
-            Write(o, lv.WriteTextureTablesHeader(monsters, items, fixtures));
+            Write(o, lv.WriteWorkHeader(monsters, items, fixtures));
             foreach (var c in Map ?? lv.Cells) { o.WriteByte(c.Byte0); o.WriteByte(c.Byte1); }
             offsets[1] = o.Position;
             for (int x = 0; x < lv.Width; x++)
@@ -155,12 +181,12 @@ namespace DreamForge.Formats
                 WriteList(o, Doors[x], n);
             }
             offsets[2] = o.Position;
-            Write(o, Monsters);
+            Write(o, Stored(Monsters, l.WorkFigureSize, l.WorkPlaceSize));
             offsets[3] = o.Position;
             WriteShort(o, fixtures);
-            Write(o, Fixtures);
+            Write(o, Stored(Fixtures, l.WorkFixtureSize, l.WorkPlaceSize));
             offsets[4] = o.Position;
-            Write(o, FloorItems);
+            Write(o, Stored(FloorItems, l.WorkItemSize, l.WorkPlaceSize));
             offsets[5] = o.Position;
             Write(o, lv.WriteTriggerLists());
             offsets[6] = o.Position;

@@ -57,6 +57,41 @@ namespace DreamForge.Formats
             return true;
         }
 
+        /// <summary>The time constant M and P play their samples with, 1000000 / (256 - 166) = 11111 Hz: their sound entries hold the samples alone.</summary>
+        public const int RawTimeConstant = 0xA6;
+
+        /// <summary>
+        /// The Creative Voice File of a sound entry (<see cref="SoundPayload"/>): the entry itself where it holds one (S), else
+        /// its bare 8-bit samples (M, P) as one voice block of a new file in <paramref name="data"/>. An entry shorter than 22
+        /// bytes stays as it is.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0003fcac, 0x0003f9b0")]
+        [PortedFrom("prophet-code2", "0x0004b110, 0x0004ae10")]
+        public static bool SoundData(byte[] entry, out byte[] data, out int offset, out int count)
+        {
+            data = entry;
+            if (!SoundPayload(entry, out offset, out count)) return false;
+            if (count < 22 || HasSignature(entry, offset)) return true;
+            const int head = 26, block = head + 6;
+            data = new byte[block + count + 1];                                    // the last byte 0 is the terminator
+            for (int k = 0; k < Signature.Length; k++) data[k] = (byte)Signature[k];
+            data[20] = head;
+            data[head] = 1;                                                        // a voice block: u24 length, time constant, packing 0
+            for (int k = 0; k < 3; k++) data[head + 1 + k] = (byte)((count + 2) >> 8 * k);
+            data[head + 4] = RawTimeConstant;
+            System.Buffer.BlockCopy(entry, offset, data, block, count);
+            offset = 0;
+            count = data.Length;
+            return true;
+        }
+
+        static bool HasSignature(byte[] data, int offset)
+        {
+            for (int k = 0; k < Signature.Length; k++)
+                if (data[offset + k] != (byte)Signature[k]) return false;
+            return true;
+        }
+
         /// <summary>
         /// Walks the block chain of the Creative Voice File in <paramref name="count"/> bytes of <paramref name="data"/>
         /// from <paramref name="offset"/> once and counts what it holds; null when the bytes are no Creative Voice File.
@@ -67,8 +102,7 @@ namespace DreamForge.Formats
         public static VocStats Scan(byte[] data, int offset, int count)
         {
             if (data == null || count < 26 || offset < 0 || offset > data.Length - count) return null;
-            for (int k = 0; k < Signature.Length; k++)
-                if (data[offset + k] != (byte)Signature[k]) return null;
+            if (!HasSignature(data, offset)) return null;
             var st = new VocStats();
             long size = count;
             for (long p = data[offset + 20] | data[offset + 21] << 8; p < size;)

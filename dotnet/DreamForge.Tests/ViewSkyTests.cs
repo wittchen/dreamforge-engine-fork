@@ -86,7 +86,7 @@ namespace DreamForge.Tests
             var c = new IndexedCanvas(256, 256);
             var at7 = (SkyObject[])set.Objects.Clone();
             at7[0] = new SkyObject(0x18, (short)View.HourSunAngle[7], 16, (short)View.HourSunRow[7]);     // the sun at 7:00 (SkyClock.HourlyUpdate)
-            ViewSky.Draw(c, set, at7, Res, lightLevel: 3, facing: 0, View.SunPicture);
+            ViewSky.Draw(c, set, at7, Res, lightLevel: 3, facing: 0, View);
             int Px(int x, int y) => c.Px[y * 256 + x];
             Assert.That((Px(0, 0), Px(8, 50), Px(16, 127)), Is.EqualTo((Base + 0 - 3, Base + 4 - 3, Base + 2 - 3)), "tiles 0, 4, 2");
             Assert.That(Px(0, 128), Is.EqualTo(IndexedCanvas.Clear), "tiles end at the horizon");
@@ -96,12 +96,31 @@ namespace DreamForge.Tests
             Assert.That(Px(124, 26), Is.Not.EqualTo(70 - 3), "no object after picture 0 (it would stand at 156 - 32)");
 
             c = new IndexedCanvas(256, 256);
-            ViewSky.Draw(c, set, Array.Empty<SkyObject>(), Res, lightLevel: 9, facing: 0, View.SunPicture);
+            ViewSky.Draw(c, set, Array.Empty<SkyObject>(), Res, lightLevel: 9, facing: 0, View);
             Assert.That(Px(0, 0), Is.EqualTo(Base + 8 - 8), "light 9: the darker tiles (base + 8), shaded by 8");
 
             c = new IndexedCanvas(256, 256);
-            ViewSky.Draw(c, set, Array.Empty<SkyObject>(), Res, lightLevel: 3, facing: 270, View.SunPicture);
+            ViewSky.Draw(c, set, Array.Empty<SkyObject>(), Res, lightLevel: 3, facing: 270, View);
             Assert.That((Px(0, 0), Px(8, 0)), Is.EqualTo((Base + 5 - 3, Base + 1 - 3)), "facing 270 seeds 270: variants 5, 1");
+        }
+
+        /// <summary>
+        /// Menzoberranzan has one row of cloud tiles: at light 10 the same tiles as by day, shaded by 8. Its sun is picture
+        /// 8 of the file itself; the pictures of the other objects all count from the set's tile base, below 8 too.
+        /// </summary>
+        [Test]
+        public void MenzoberranzanHasOneRowOfTilesAndItsSunOutsideTheSet()
+        {
+            const int Base = 100;
+            var set = new SkySet { TileBase = Base };
+            var objects = new[] { new SkyObject(8, 0, 16, 60), new SkyObject(3, 10, 8, 60), new SkyObject(0, 0, 0, 0) };
+            Picture Res(int e) => e == 8 ? Plain(16, 8, 50) : e == 3 || e == Base + 8 ? Plain(16, 8, 70) : Plain(8, 128, (byte)e);
+            var c = new IndexedCanvas(256, 256);
+            ViewSky.Draw(c, set, objects, Res, lightLevel: 10, facing: 0, Games.MenzoView.Layout);
+            int Px(int x, int y) => c.Px[y * 256 + x];
+            Assert.That((Px(0, 0), Px(8, 50)), Is.EqualTo((Base + 0 - 8, Base + 4 - 8)), "the tiles of the day");
+            Assert.That(Px(120, 56), Is.EqualTo(50 - 4), "the sun, picture 8 of the file, by half the shade");
+            Assert.That(Px(88, 100), Is.EqualTo(Base + 3 - 8), "picture 3 counted from the tile base");
         }
 
         /// <summary>The 9 levels whose ceiling byte is 0x2C show only the sky colour of their light level.</summary>

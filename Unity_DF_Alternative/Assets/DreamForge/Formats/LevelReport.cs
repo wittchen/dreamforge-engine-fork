@@ -72,7 +72,7 @@ namespace DreamForge.Formats
             sb.Append("records (x y kind flags trig trig2 a6 a7 overlay click face row)\n");
             foreach (var r in lv.Records)
                 sb.Append($"rec {r.X} {r.Y} {r.Kind} {r.Flags:x2} {r.Trigger} {r.Trigger2} {r.Arg6} {r.Arg7} {r.Overlay} " +
-                          $"{r.ClickX},{r.ClickY},{r.ClickWidth},{r.ClickHeight} {r.Face} {r.Row}\n");
+                          $"{r.ClickRow},{r.ClickColumn},{r.ClickRows},{r.ClickColumns} {r.Face} {r.Row}\n");
             return sb.ToString();
         }
 

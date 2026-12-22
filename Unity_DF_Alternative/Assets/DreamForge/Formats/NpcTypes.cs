@@ -17,24 +17,37 @@ namespace DreamForge.Formats
     {
         public int RecordSize = 0x58;
         public int ShapeBaseAt = 0x14, HeightAt = 0x16, RadiusAt = 0x18, ViewsAt = 0x1A, FramesAt = 0x1B;
-        /// <summary>s16: world steps between two animation or action steps.</summary>
-        public int WaitAt = -1;
+        /// <summary>World steps between two animation or action steps (M: clock ticks), <see cref="WaitSize"/> bytes (S: s16; M: u8).</summary>
+        public int WaitAt = -1, WaitSize = 2;
         /// <summary>u8 x 8: the idle frame sequence, read only when the flag word says the type has one.</summary>
         public int SequenceAt = -1;
         /// <summary>u32: the flag word a new monster of this type starts with.</summary>
         public int FlagsAt = -1;
         /// <summary>u8: hit dice, the d8 a new monster rolls for its hit points.</summary>
         public int HitDiceAt = -1;
-        /// <summary>u8: bit 6 the type opens closed doors in its way, bit 7 it passes doors and fixtures (a ghost).</summary>
+        /// <summary>u8: how the type moves; <see cref="OpensDoorsBit"/> it opens closed doors in its way, <see cref="GhostBit"/> it passes doors and fixtures.</summary>
         public int MoveBitsAt = -1;
+        /// <summary>The byte with eight more of those bits (P), from bit 8 on; -1 none.</summary>
+        public int MoreMoveBitsAt = -1;
+        /// <summary>The bits of that byte: the type opens doors, the type is a ghost (S, M; P: 4 and 8).</summary>
+        public int OpensDoorsBit = 0x40, GhostBit = 0x80;
 
         // The fields of combat and of the draw list (S: revenloft-re include/records.h, struct monster_type +0x1a to +0x44).
         /// <summary>u8: pictures of the attack states (unk_1a); u8: light it gives the view columns; u8: flee threshold, also the pictures of state 3.</summary>
         public int AttackPicturesAt = -1, LightAt = -1, FleeAt = -1;
         /// <summary>u8 x 3: the attack dice, count, sides and the sum added.</summary>
         public int AttackDiceAt = -1;
-        /// <summary>s8: armour class; u8: to-hit value; u16: experience awarded for its death.</summary>
-        public int ArmourClassAt = -1, ToHitAt = -1, XpAt = -1;
+        /// <summary>s8: armour class; u8: to-hit value; experience awarded for its death, <see cref="XpSize"/> bytes (S: u16; M: u32).</summary>
+        public int ArmourClassAt = -1, ToHitAt = -1, XpAt = -1, XpSize = 2;
+        /// <summary>
+        /// M: u8 the number of attacks; u16 the first one's flags; the
+        /// second one's record (<see cref="NpcAttack"/>, laid out as the first from its dice on).
+        /// </summary>
+        public int AttacksAt = -1, AttackFlagsAt = -1, SecondAttackAt = -1;
+        /// <summary>u16: half the reach of the first attack; u8: the picture it strikes in (M).</summary>
+        public int AttackReachAt = -1, AttackStrikeAt = -1;
+        /// <summary>u32: the resistance word (M).</summary>
+        public int ResistanceAt = -1;
         /// <summary>u16: added to the shade index of its picture (named lift in revenloft-re, shade_add in the C reference).</summary>
         public int ShadeAt = -1;
         /// <summary>u16 x 4: the step length per frame (where the type has no frame sequence there).</summary>
@@ -49,6 +62,21 @@ namespace DreamForge.Formats
         public int GrowlAt = -1, SoundsAt = -1;
 
         public const int SequenceLength = 8;
+    }
+
+    /// <summary>
+    /// One of a figure type's attacks in M's record: u8 dice, sides and sum added, u16 flags, u8 pictures, u16 half its
+    /// reach (1/65536 of a cell), u8 the picture it strikes in (nine bytes; byte 4 is not read).
+    /// </summary>
+    public sealed class NpcAttack
+    {
+        /// <summary>The flags of an attack: it petrifies, paralyses, poisons, corrodes; from afar with a bolt of lightning (4) or a ball of fire (8).</summary>
+        public const int Petrifies = 0x01, Paralyses = 0x02, Lightning = 0x04, Fire = 0x08, Poisons = 0x20, Corrodes = 0x40;
+        /// <summary>The flags of an attack from afar.</summary>
+        public const int Ranged = Lightning | Fire;
+        public int Count, Sides, Add, Flags, Pictures;
+        /// <summary>Half its reach (16.16) and the picture it strikes in.</summary>
+        public int HalfReach, StrikePicture;
     }
 
     public sealed class NpcType
@@ -71,6 +99,12 @@ namespace DreamForge.Formats
         public int AttackPictures, Light, Flee;
         public int AttackCount, AttackSides, AttackAdd;
         public int ArmourClass, ToHit, Xp, Shade;
+        /// <summary>M: the number of attacks, the first one's flags, and the second attack.</summary>
+        public int Attacks, AttackFlags;
+        /// <summary>M: half the reach of the first attack (16.16) and the picture it strikes in.</summary>
+        public int AttackHalfReach, AttackStrikePicture;
+        public NpcAttack SecondAttack = new NpcAttack();
+        public int Resistance;
         /// <summary>The step length per frame (four values; all 0 where the layout has none).</summary>
         public int[] Steps = new int[4];
         public int Immunity, AttackBits, KindFlags;
@@ -131,10 +165,10 @@ namespace DreamForge.Formats
                     Radius = U16(b, o, l.RadiusAt),
                     Views = U8(b, o, l.ViewsAt),
                     Frames = U8(b, o, l.FramesAt),
-                    Wait = (short)U16(b, o, l.WaitAt),
+                    Wait = l.WaitSize == 1 ? U8(b, o, l.WaitAt) : (short)U16(b, o, l.WaitAt),
                     Flags = l.FlagsAt < 0 ? 0 : BitConverter.ToInt32(b, o + l.FlagsAt),
                     HitDice = U8(b, o, l.HitDiceAt),
-                    MoveBits = U8(b, o, l.MoveBitsAt),
+                    MoveBits = U8(b, o, l.MoveBitsAt) | (l.MoreMoveBitsAt < 0 ? 0 : U8(b, o, l.MoreMoveBitsAt) << 8),
                     AttackPictures = U8(b, o, l.AttackPicturesAt),
                     Light = U8(b, o, l.LightAt),
                     Flee = U8(b, o, l.FleeAt),
@@ -143,7 +177,7 @@ namespace DreamForge.Formats
                     AttackAdd = U8(b, o, l.AttackDiceAt < 0 ? -1 : l.AttackDiceAt + 2),
                     ArmourClass = l.ArmourClassAt < 0 ? 0 : (sbyte)b[o + l.ArmourClassAt],
                     ToHit = U8(b, o, l.ToHitAt),
-                    Xp = U16(b, o, l.XpAt),
+                    Xp = l.XpSize == 4 ? S32(b, o, l.XpAt) : U16(b, o, l.XpAt),
                     Shade = U16(b, o, l.ShadeAt),
                     Immunity = S32(b, o, l.ImmunityAt),
                     AttackBits = S32(b, o, l.AttackBitsAt),
@@ -152,7 +186,19 @@ namespace DreamForge.Formats
                     AttackSound = U16(b, o, l.SoundsAt),
                     HurtSound = U16(b, o, l.SoundsAt < 0 ? -1 : l.SoundsAt + 2),
                     DeathSound = U16(b, o, l.SoundsAt < 0 ? -1 : l.SoundsAt + 4),
+                    Attacks = U8(b, o, l.AttacksAt),
+                    AttackFlags = U16(b, o, l.AttackFlagsAt),
+                    AttackHalfReach = U16(b, o, l.AttackReachAt),
+                    AttackStrikePicture = U8(b, o, l.AttackStrikeAt),
+                    Resistance = S32(b, o, l.ResistanceAt),
                 };
+                int second = l.SecondAttackAt;
+                if (second >= 0)
+                    type.SecondAttack = new NpcAttack
+                    {
+                        Count = U8(b, o, second), Sides = U8(b, o, second + 1), Add = U8(b, o, second + 2), Flags = U16(b, o, second + 3),
+                        Pictures = U8(b, o, second + 5), HalfReach = U16(b, o, second + 6), StrikePicture = U8(b, o, second + 8),
+                    };
                 for (int k = 0; k < type.Steps.Length; k++) type.Steps[k] = U16(b, o, l.StepsAt < 0 ? -1 : l.StepsAt + 2 * k);
                 if (l.SequenceAt >= 0 && type.HasSequence)
                 {

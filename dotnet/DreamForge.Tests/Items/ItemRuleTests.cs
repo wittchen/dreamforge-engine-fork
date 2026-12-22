@@ -133,11 +133,13 @@ namespace DreamForge.Tests.Items
             Containers = new[]
             {
                 new ContainerType { Capacity = 3, MaxWeight = 10, Kind = 1, StartSlots = new[] { -1, -1, -1 } },      // the sack: 10 pounds
-                new ContainerType { Capacity = 2, MaxWeight = 0x7F, Kind = ItemTables.KindArrows, StartSlots = new[] { -1, -1 } },
-                new ContainerType { Capacity = 2, MaxWeight = 0x7F, Kind = ItemTables.KindScrolls, StartSlots = new[] { -1, -1 } },
+                new ContainerType { Capacity = 2, MaxWeight = 0x7F, Kind = StrahdItems.Tables.KindArrows, StartSlots = new[] { -1, -1 } },
+                new ContainerType { Capacity = 2, MaxWeight = 0x7F, Kind = StrahdItems.Tables.KindScrolls, StartSlots = new[] { -1, -1 } },
                 new ContainerType { Capacity = 2, MaxWeight = 0x7F, Kind = 0, StartSlots = new[] { -1, -1 } },
             },
             ScrollCaseRefuses = new[] { Refused },
+            KindStones = StrahdItems.Tables.KindStones, KindScrolls = StrahdItems.Tables.KindScrolls, KindKeys = StrahdItems.Tables.KindKeys,
+            KindArrows = StrahdItems.Tables.KindArrows, KindHolds = StrahdItems.Tables.KindHolds,
             EncumbranceLimits = StrahdItems.Tables.EncumbranceLimits,
             DexAdjust = StrahdItems.Tables.DexAdjust,
         };
@@ -316,7 +318,7 @@ namespace DreamForge.Tests.Items
             PartyInventory.GloveItemEffects(g, 0, 0x54, -1);
             Assert.That(c.Ability[0], Is.EqualTo(19), "the gloves off");
             c.Ability[0] = 0;
-            Assert.That((PartyInventory.AddStrength(g, 0, -1), c.Ability[0]), Is.EqualTo((-1, 255)), "B1104, kept: an unsigned byte");
+            Assert.That((PartyInventory.AddStrength(g, 0, -1), c.Ability[0]), Is.EqualTo((0, 0)), "B1104: never below 0");
 
             g.ItemCharges[3] = 1;
             Assert.That((ItemRules.ChargeLeft(g, 0x4D), ItemRules.SpendCharge(g, 0x4D), ItemRules.ChargeLeft(g, 0x4D)), Is.EqualTo((true, true, false)));
@@ -331,8 +333,8 @@ namespace DreamForge.Tests.Items
         {
             var g = New(Weapons());
             var c = g.Party[0];
-            StrahdItems.PotionDrink(g, 0, StrahdItems.PotionGiantStrength);
-            StrahdItems.PotionDrink(g, 0, StrahdItems.PotionGiantStrength);
+            TimedPotions.Drink(g, 0, TimedPotions.GiantStrength);
+            TimedPotions.Drink(g, 0, TimedPotions.GiantStrength);
             Assert.That((c.Ability[PartyInventory.Strength], c.GiantStrengthSaved), Is.EqualTo((20, 4)), "16 + 4 = 20; the second adds nothing and keeps the 4");
             MemberEffects.EffectExpire(g, 0, MemberEffects.EffectGiantStrength);
             Assert.That(c.Ability[PartyInventory.Strength], Is.EqualTo(16), "the effect ends with the strength from before");

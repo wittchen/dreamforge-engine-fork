@@ -28,6 +28,8 @@ namespace DreamForge.Formats
         /// (<see cref="GameInit.SkySets"/>).
         /// </summary>
         public bool HasSkySets;
+        /// <summary>M: after the sky sets one byte per level, the set its play screen's pictures come from, for this many levels; 0 none.</summary>
+        public int LevelPictureSets;
     }
 
     /// <summary>
@@ -59,6 +61,8 @@ namespace DreamForge.Formats
         public ObjectType[] MissileTypes { get; private set; } = Array.Empty<ObjectType>();
         /// <summary>The sky sets (S), indexed by the level header's sky byte; empty where the layout has none.</summary>
         public SkySet[] SkySets { get; private set; } = Array.Empty<SkySet>();
+        /// <summary>The picture set of each level's play screen (M); empty where the layout has none.</summary>
+        public byte[] LevelPictureSets { get; private set; } = Array.Empty<byte>();
         /// <summary>15 values: the starts of wall sets 0-13, then the end of the last set. Empty where INIT has none (S).</summary>
         public int[] WallSetTable { get; private set; } = Array.Empty<int>();
         public int WallSetCount => Math.Max(0, WallSetTable.Length - 1);
@@ -161,6 +165,11 @@ namespace DreamForge.Formats
                 for (int i = 0; i < set.Objects.Length; i++, at += 8)
                     set.Objects[i] = new SkyObject((short)U16(d, at), (short)U16(d, at + 2), (short)U16(d, at + 4), (short)U16(d, at + 6));
                 result.Add(set);
+            }
+            if (l.LevelPictureSets > 0 && result.Count == sets)
+            {
+                if (at + l.LevelPictureSets > d.Length) warnings.Add("INIT ends before the levels' picture sets");
+                else g.LevelPictureSets = d.AsSpan(at, l.LevelPictureSets).ToArray();
             }
             return result.ToArray();
         }

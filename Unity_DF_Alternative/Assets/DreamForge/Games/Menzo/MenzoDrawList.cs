@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Menzoberranzan: the pictures of figures, fixtures and items in the view: which picture a figure's state and the angle
+// it is seen at give, how high it stands, and how the light spreads.
+using System;
+using DreamForge.Core;
+using DreamForge.Formats;
+using DreamForge.Simulation;
+
+namespace DreamForge.Games
+{
+    public static class MenzoDrawList
+    {
+        /// <summary>
+        /// The placement of M's pictures: a canvas of 192 rows as large as a wall row, its foot on the floor; what stands
+        /// higher or lower is <see cref="DrawEntry.Raise"/>. Most fixtures and all items stand on row 128 of it, so theirs is -64.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004b000, 0x0004fa30")]
+        public static readonly SpriteLayout Sprites = new SpriteLayout
+        {
+            CanvasHeight = 192, PixelTexels = 1f, FootTexels = 0, TowardsCamera = 1f / 8f, Views = SpriteViewRule.Original,
+            EmptyViewShowsNothing = true, Animate = true,
+        };
+
+        /// <summary>The least scale levels (size / 8) a floor item is clicked at (S: <see cref="DrawList.ClickMinScale"/>).</summary>
+        [PortedFrom("menzo-code2", "0x00036d34")]
+        public const int ItemClickMinScale = 0x2A;
+
+        /// <summary>The fixture types drawn in two layers.</summary>
+        [PortedFrom("menzo-code2", "0x00039400")]
+        static readonly int[] TwoLayers = { 0x5a, 0x5b, 0x7d, 0x7e, 0x7f, 0x80, 0x9a, 0x9b, 0xdd };
+
+        /// <summary>The hostile types that have all their views; the others show view 3 for views 2 and 4 (table at 0x78bf4).</summary>
+        static readonly int[] AllViews = { 0, 5, 6, 7, 14, 15, 16, 18, 21, 22, 24, 25, 26 };
+
+        /// <summary>The first type that is not hostile by nature; the type that shows one view; the type whose picture is any RES3 number.</summary>
+        const int HostileBelow = 0x20, OneView = 0x11, AnyPicture = 0x26;
+
+        /// <summary>The picture of a dead figure lying there (RES3), whatever it was.</summary>
+        const int DeadPicture = 3;
+
+        /// <summary>The type drawn sunk, and how deep; the lower layer of a two-layer fixture sinks and the upper one stands above it by.</summary>
+        const int SunkType = 0xD, SunkBy = 0x20, LowerLayerSinks = 0x2B, UpperLayerLift = 0xBF;
+
+        /// <summary>A fixture type with this height offset hangs from the ceiling: its height is the object's own.</summary>
+        const int Hangs = 0xBF;
+        /// <summary>How deep the canvas of a lying item is sunk; one in flight is not.</summary>
+        const int ItemSinks = 0x40;
+
+        /// <summary>Sets the game's numbers and rules of the draw list in <paramref name="t"/>.</summary>
+        [PortedFrom("menzo-code2", "0x0004ad70, 0x00039388, 0x0004a420")]
+        public static DrawTables Numbers(DrawTables t)
+        {
+            t.FigurePicture = FigurePicture;
+            t.ViewForAngle = ViewForAngle;
+            t.RaiseOf = RaiseOf;
+            t.LightByDistance = true;
+            t.TwoLayerTypes = TwoLayers;
+            t.UpperLift = UpperLayerLift;
+            t.MissileLayers = MissileLayers;
+            t.FlickeringMissiles = new[] { 0, 3, 4, 0x10, 0x19 };
+            t.FlickerPicture = 10;
+            return t;
+        }
+
+        /// <summary>
+        /// The picture of figure <paramref name="m"/> before its view: standing or walking its frame (through its sequence)
+        /// times its views; attacking the pictures after those, three each for the two attacks, then the dying ones. Only
+        /// the first turns with the view. A dead figure lies there with one picture for all.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004a808, 0x0004b000")]
+        static (int Image, bool Turns) FigurePicture(DrawTables t, MonsterType type, PlacedObject m)
+        {
+            if (m.Dead) return (DeadPicture, false);
+            int state = m.Walk?.State ?? 0, frame = m.Walk?.Frame ?? m.Frame, first = t.SpriteBase[(int)SpriteKind.Monster];
+            int walking = type.Frames * type.Views;
+            switch (state)
+            {
+                case 0:
+                    int row = (m.Flags & SequenceBit) != 0 && type.Sequence != null && frame < type.Sequence.Length ? type.Sequence[frame] : frame;
+                    int image = type.ImageBase + type.Views * row;
+                    if (m.Type == AnyPicture && type.Views < 2) return (image, false);
+                    return m.Type == OneView ? (image + first, false) : (image, true);
+                case 1: return (type.ImageBase + walking + frame + first, false);
+                case 2: return (type.ImageBase + walking + 3 + frame + first, false);
+                default: return (type.ImageBase + walking + 6 + frame + first, false);
+            }
+        }
+
+        /// <summary>A figure's flag word: it has a frame sequence.</summary>
+        const int SequenceBit = 0x08000000;
+
+        /// <summary>
+        /// The view of an object of <paramref name="views"/> views at <paramref name="angle"/>: 2 and 4 views take the eighth
+        /// of the circle modulo their number, the others even steps around it, rounded. A hostile figure without all its
+        /// views shows its back (3) beside it as well (2, 4), and a two-layer fixture knows only its front and view 2.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004a5d0, 0x00038c74")]
+        static int ViewForAngle(SpriteKind kind, PlacedObject o, int views, int angle)
+        {
+            if (views < 2) return 0;
+            int step = 360 / views;
+            int view = views == 2 || views == 4 ? Wrap(angle + 0x16) / 45 & (views - 1) : Wrap(angle + step / 2) / step & 7;
+            if (kind == SpriteKind.Monster && (view == 2 || view == 4) && !o.Dead && o.Type < HostileBelow && Array.IndexOf(AllViews, o.Type) < 0) return 3;
+            if (kind == SpriteKind.Fixture && view != 0 && Array.IndexOf(TwoLayers, o.Type) >= 0) return 2;
+            return view;
+        }
+
+        static int Wrap(int a) => (a % 360 + 360) % 360;
+
+        /// <summary>The two missile types drawn over both wall rows: the first shows a picture of its own on a level of one, the second its flight.</summary>
+        const int TallMissile = 0xC, TallFlight = 1;
+
+        [PortedFrom("menzo-code2", "0x0004b000")]
+        static (int Lower, int Upper, int Lift) MissileLayers(int type, bool twoRows)
+        {
+            const int row = 0xC0;
+            if (type == TallMissile) return twoRows ? (2, 0, row) : (1, 0, 0);
+            return type == TallFlight && twoRows ? (5, 3, row) : (0, 0, 0);
+        }
+
+        /// <summary>
+        /// How far above the floor the object's canvas is drawn: its own height; a fixture its type's height offset more,
+        /// but for one that hangs; a two-layer fixture by the offset alone, its lower layer sunk; a lying item sunk.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004b000, 0x0002ce24")]
+        static int RaiseOf(DrawTables t, SpriteKind kind, PlacedObject o)
+        {
+            switch (kind)
+            {
+                case SpriteKind.Monster: return o.Type == SunkType && !o.Dead ? o.Raise - SunkBy : o.Raise;
+                case SpriteKind.Fixture:
+                    int offset = DrawScene.TypeIn(t.FixtureTypes, o.Type).HeightOffset;
+                    if (offset == Hangs) offset = 0;
+                    return t.IsTwoLayerFixture(o.Type) ? offset - LowerLayerSinks : o.Raise + offset;
+                case SpriteKind.FloorItem: return o.Flying ? o.Raise : o.Raise - ItemSinks;
+                default: return o.Raise;
+            }
+        }
+    }
+}

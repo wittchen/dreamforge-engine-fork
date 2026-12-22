@@ -19,6 +19,8 @@ namespace DreamForge.Simulation
         public const int ScribeNotUnderstood = 0, ScribeNew = 1, ScribeKnown = 2;
         /// <summary>The cell of a paladin's Lay on Hands and of the turning of the undead in the priest book's first level.</summary>
         public const int LayOnHandsCell = 7, TurnUndeadCell = 8;
+        // The cells of a spell level that scribing counts (DF-E265).
+        const int CountedCells = 10;
         // The abilities' indices (revenloft-re include/codes.h ABIL_INT, ABIL_WIS).
         const int AbilityInt = 3, AbilityWis = 4;
 
@@ -234,6 +236,9 @@ namespace DreamForge.Simulation
         /// allows, <see cref="ScribeNew"/> when the spell is not in the book, else <see cref="ScribeKnown"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/scribe.c", "member_scribe_check")]
+        [PortedFrom("menzo-code2", "0x00023b34")]
+        [OriginalBugKept("DF-E265", "session, confirmed by the owner, 22 December 2026: kept, it favours the player - only the first ten of M's eighteen cells of a level count, " +
+                                    "so from an intelligence of 15 on the book never refuses a spell", "0x00023b34")]
         [OriginalBugKept("B063", "as the original: a scroll above the last range matches no level and gives level 6; its index, unset in the original, is 0 here; the callers pass mage scrolls only, so it is never reached", "src/game/spells/scribe.c:23-29")]
         [NotOriginal(NotOriginalKind.Inferred, "the intelligence table is read beyond the entries revenloft-re declares: the original's bytes behind its cut are the rest of the table " +
                                                "(the game's table holds them); an intelligence past the table throws where the original read on into the next one")]
@@ -247,11 +252,12 @@ namespace DreamForge.Simulation
                 if (scroll <= ranges[level][0])
                 {
                     index = scroll - ranges[level][1];
+                    if (g.Spells.RepeatedScroll != -1 && scroll >= g.Spells.RepeatedScroll && ranges[level][1] <= g.Spells.RepeatedScroll) index--;
                     break;
                 }
             }
             int known = 0;
-            for (int k = 0; k < m.SpellsPerLevel; k++)
+            for (int k = 0; k < CountedCells; k++)
                 if (Memorised(m.MageSpells[At(m, level, k)]) != NotKnown) known++;
             if (known == g.Spells.MageMaxSpellsByInt[m.Ability[AbilityInt]]) return ScribeNotUnderstood;
             if (Memorised(m.MageSpells[At(m, level, index)]) == NotKnown) return ScribeNew;

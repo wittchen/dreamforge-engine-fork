@@ -55,8 +55,7 @@ namespace DreamForge.Tests
             Assert.That(WallShade.SpriteMode(strahd, false), Is.EqualTo(-1), "sprites without the picture behind the view");
             Assert.That(WallShade.Mode(strahd, false, textureBase, 0x10), Is.EqualTo(-1), "no picture behind the view");
             Assert.That(WallShade.Mode(strahd, true, -1, 0x10), Is.EqualTo(-1), "no texture base");
-            foreach (var game in new[] { Menzoberranzan.Profile, StoneProphet.Profile })
-                Assert.That(WallShade.Mode(game.View, true, textureBase, 0x10), Is.EqualTo(-1), $"{game.Key}: no view layout, no shade");
+            Assert.That(WallShade.Mode(null, true, textureBase, 0x10), Is.EqualTo(-1), "no view layout, no shade");
         }
 
         [Test]

@@ -58,6 +58,7 @@ namespace DreamForge.Simulation
                     SpellBooks.InitCleric(g, who, m.Levels[k]);
                 }
             m.Status |= Guest;
+            g.Story?.CompanionJoined(who, template);
             return true;
         }
 
@@ -75,6 +76,8 @@ namespace DreamForge.Simulation
             m.Caster = 0;
             m.Effects = 0;
             System.Array.Clear(m.EffectTimer, 0, m.EffectTimer.Length);
+            m.Effects2 = m.BarkSkin = 0;
+            System.Array.Clear(m.SlotBonus, 0, m.SlotBonus.Length);
             System.Array.Clear(m.HandReady, 0, m.HandReady.Length);
             System.Array.Clear(m.LastDamage, 0, m.LastDamage.Length);
             System.Array.Clear(m.ItemStrengthSaved, 0, m.ItemStrengthSaved.Length);
@@ -83,22 +86,28 @@ namespace DreamForge.Simulation
             System.Array.Clear(m.ItemTimer, 0, m.ItemTimer.Length);
             m.AbsorbExtra = 0;
             m.StrengthDrainTick = 0;
+            m.ParalysedUntil = 0;
             m.SpellLevelShown = m.SpellFirstShown = 0;
-            m.StoneskinCount = 0;
+            m.StoneskinCount = m.DisguisePortrait = 0;
         }
 
-        /// <summary>Party slot <paramref name="slot"/> is written back into the template of the same name, its items all empty; nothing when no template has the name.</summary>
+        /// <summary>Party slot <paramref name="slot"/> is written back into the template of the same name, its items all empty; its number, or -1 when no template has the name.</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "npc_store_template")]
-        public static void StoreTemplate(GameState g, int slot)
+        [NotOriginal(NotOriginalKind.Addition, "session, 22 December 2026: what the item on the head gives (IStoryHooks.SlotChanged) is not stored with a member whose items are")]
+        public static int StoreTemplate(GameState g, int slot)
         {
             for (int k = 0; k < g.NpcTemplates.Length; k++)
             {
                 if (g.NpcTemplates[k]?.Name != g.Party[slot].Name) continue;
+                int worn = g.Party[slot].Items[PartyInventory.SlotHead];
+                if (worn != -1) g.Story?.SlotChanged(slot, PartyInventory.SlotHead, worn, -1);
                 var t = g.Party[slot].Copy();
+                if (worn != -1) g.Story?.SlotChanged(slot, PartyInventory.SlotHead, -1, worn);
                 for (int i = 0; i < t.Items.Length; i++) t.Items[i] = -1;
                 g.NpcTemplates[k] = t;
-                return;
+                return k;
             }
+            return -1;
         }
 
         /// <summary>The template of the next script word joins in the first empty party slot; false (nothing read) when the party is full.</summary>
@@ -124,6 +133,7 @@ namespace DreamForge.Simulation
             var d = g.Dialogue;
             System.Array.Copy(g.Party[chosen].Items, d.HandoverItems, Character.ItemSlots);
             d.HandoverIdentified = g.Party[chosen].Identified;
+            System.Array.Copy(g.Party[chosen].SlotBonus, d.HandoverBonus, Character.ItemSlots);
         }
 
         /// <summary>
@@ -151,33 +161,33 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The hand-over buffer goes to member <paramref name="member"/>: the twelve pack items each into the first free
         /// pack slot with its identified bit, or dropped at the party when the pack is full; <see cref="ItemTables.MageItem"/>
-        /// in the pack is neither handed over nor dropped; the nine equipment slots are always dropped.
+        /// in the pack is neither handed over nor dropped; the nine equipment slots are always dropped. A helm with powers
+        /// that would be dropped goes to another member (<see cref="PartyInventory.HandOverHelm"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_receive_handed_items")]
+        [PortedFrom("menzo-code2", "0x000290a8")]
+        [OriginalBug("DF-E403", "Menzoberranzan took what a spell had given a weapon from the place the item goes to, not from the one it came from, so another item got it",
+                     "it stays with its item (session, confirmed by the owner, 22 December 2026)", "0x000290a8")]
         public static IEnumerable<Request> ReceiveHandedItems(GameState g, int member)
         {
             var d = g.Dialogue;
-            var inv = g.Party[member].Items;
             for (int k = 0; k < Character.BackpackSlots; k++)
             {
                 int item = d.HandoverItems[k], identified = d.HandoverIdentified >> k & 1;
                 if (item == -1 || item == g.Items.MageItem) continue;
-                int j;
-                for (j = 0; j < Character.BackpackSlots; j++)
-                {
-                    if (inv[j] != -1) continue;
-                    inv[j] = item;
-                    PartyInventory.SetSlotIdentified(g, member, j, identified);
-                    break;
-                }
-                if (j == Character.BackpackSlots) yield return Request.Call(DropAtParty(g, item, identified));
+                int slot = PartyInventory.FreePackSlot(g, member);
+                if (slot != -1) PartyInventory.Put(g, member, slot, item, identified, d.HandoverBonus[k]);
+                else yield return Request.Call(PassOn(g, member, item, identified));
             }
             for (int k = Character.BackpackSlots; k < Character.ItemSlots; k++)
-                if (d.HandoverItems[k] != -1) yield return Request.Call(DropAtParty(g, d.HandoverItems[k], d.HandoverIdentified >> k & 1));
+                if (d.HandoverItems[k] != -1) yield return Request.Call(PassOn(g, member, d.HandoverItems[k], d.HandoverIdentified >> k & 1));
         }
 
-        // floor_item_drop(0x80, item, identified, party_x, party_y, 1, 0), with the game's check of the item.
-        static IEnumerable<Request> DropAtParty(GameState g, int item, int identified) =>
-            FloorItems.DropChecked(g, FloorItems.PartyDropColumn, item, identified, g.PartyX, g.PartyY, true, false);
+        // floor_item_drop(0x80, item, identified, party_x, party_y, 1, 0), with the game's check of the item; a helm goes to a member.
+        static IEnumerable<Request> PassOn(GameState g, int member, int item, int identified)
+        {
+            if (System.Array.IndexOf(g.Items.Helms, item) >= 0) PartyInventory.HandOverHelm(g, member, item, identified);
+            else yield return Request.Call(FloorItems.DropChecked(g, g.Numbers.AheadColumn, item, identified, g.PartyX, g.PartyY, true, false));
+        }
     }
 }

@@ -242,7 +242,7 @@ namespace DreamForge.Tests.Playthrough
                     int item = c.Items[k];
                     if (item == -1 || Stays(item) || PartyInventory.IsContainer(G, item)) continue;
                     PartyInventory.SlotStore(G, m, k, -1, 0);
-                    FloorItems.Drop(G, FloorItems.PartyDropColumn, item, 0, G.PartyX, G.PartyY, true, false);
+                    FloorItems.Drop(G, G.Numbers.AheadColumn, item, 0, G.PartyX, G.PartyY, true, false);
                 }
             }
             Assert.That(FreePackSlots, Is.GreaterThanOrEqualTo(slots), $"{Section}: {slots} free pack slots");

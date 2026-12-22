@@ -15,8 +15,6 @@ namespace DreamForge.Simulation
         public const int DropCentreColumn = 0xa0;
         /// <summary>How far a thrown drop lands, 1.5 cells (16.16).</summary>
         public const int DropDistance = 0x18000;
-        /// <summary>The view column the party's own drops pass (member_give_item, the inventory's key): 10 degrees left of the facing.</summary>
-        public const int PartyDropColumn = 0x80;
 
         /// <summary>
         /// Floor item <paramref name="index"/> of the current level goes to the cursor with its identified flag and leaves
@@ -36,25 +34,51 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
+        /// Item type <paramref name="type"/> as it lies on the floor or flies: a switched-on item goes out
+        /// (<see cref="ClickTables.SwitchedOn"/>), any other stays what it is. What it did for the party ends with that, since
+        /// the party's switched items are asked for among what it carries (<see cref="SwitchedItems"/>).
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x000364c0, 0x000365e4")]
+        public static int PutOut(GameState g, int type) => System.Array.IndexOf(g.Clicks.SwitchedOn, type) >= 0 ? type - 1 : type;
+
+        // An angle in 0 to 359.
+        internal static int Fold(int angle) => angle < 0 ? angle + 360 : angle >= 360 ? angle - 360 : angle;
+
+        /// <summary>
         /// Lays item <paramref name="type"/> (identified flag <paramref name="identified"/>) on the floor of the current
         /// level: at (<paramref name="originCol"/>, <paramref name="originRow"/>), 16.16, or when
         /// <paramref name="thrown"/> 1.5 cells away along view column <paramref name="screenCol"/> (the facing less one
-        /// degree per three columns right of <see cref="DropCentreColumn"/>); in step mode in the middle of its cell. A
+        /// degree per three columns right of <see cref="DropCentreColumn"/>; in M 7/8 of a cell, through the click's column); in step mode in the middle of its cell. A
         /// spot where a missile cannot stand gives the origin. With the list full the oldest item goes.
         /// <paramref name="redraw"/> empties the cursor. The game's check of the item (the seed puzzle) is
-        /// <see cref="DropChecked"/>'s.
+        /// <see cref="DropChecked"/>'s. Whether the player may put the item down at all is asked before
+        /// (<see cref="Refuses"/>); an item without a free slot lies down whatever it is.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
+        [PortedFrom("menzo-code2", "0x000365e4")]
         [OriginalBug("B144", "with the list full the new item went to entry 299 but the count still rose, to 301, so the next drop wrote behind the list",
                      "the list keeps 300 items", "src/game/world/interact.c:592-607")]
         [OriginalBug("DF-E8", "found in the fork's port, not in revenloft-re's list: the new item was written into a slot that could still hold the state bits " +
                               "(flying, thrower, range) of the item that lay there before",
                      "every dropped item gets a fresh record with its state bits clear", "src/game/world/interact.c:599-606")]
         [NotOriginal(NotOriginalKind.Addition, "the presentation hears of the item dropped (GameEventKind.ItemDropped) and redraws the floor items (FiguresChanged)")]
+        [OriginalBug("DF-E297", "an item that cannot be put down was lost when it had to go to the floor because no slot was free (a companion replaced, an item given, a figure that dies with it)",
+                     "owner, 22 December 2026: fixed - it lies on the floor", "0x000365e4")]
         public static void Drop(GameState g, int screenCol, int type, int identified, int originCol, int originRow, bool thrown, bool redraw)
         {
             int col = originCol, row = originRow;
-            if (thrown)
+            type = PutOut(g, type);
+            if (thrown && g.Clicks.ByRecord)
+            {
+                int width = g.View.Columns, angle = Fold(g.Facing - (width / 2 + (screenCol - DropCentreColumn) * g.Numbers.DropFan) / width);
+                for (int step = 0; step < 2; step++)
+                {
+                    PartyMotion.StepVector(g, g.Numbers.DropStep, angle, out int colStep, out int rowStep);
+                    row += rowStep;
+                    col += colStep;
+                }
+            }
+            else if (thrown)
             {
                 int angle = g.Facing - (screenCol - DropCentreColumn) / 3;
                 if (angle < 0) angle += 360;
@@ -94,6 +118,26 @@ namespace DreamForge.Simulation
         {
             Drop(g, screenCol, type, identified, originCol, originRow, thrown, redraw);
             if (g.Story != null) yield return Request.Call(g.Story.ItemDropped(type));
+        }
+
+        /// <summary>Whether the player cannot put down or throw <paramref name="type"/> (<see cref="ClickTables.Undroppable"/>); its story event is pending then.</summary>
+        [PortedFrom("menzo-code2", "0x0003978c")]
+        internal static bool Refuses(GameState g, int type)
+        {
+            if (System.Array.IndexOf(g.Clicks.Undroppable, type) < 0) return false;
+            g.PendingStoryEvent = g.Clicks.UndroppableEvent;
+            return true;
+        }
+
+        /// <summary>
+        /// What the game does at once for an item put down or thrown (<see cref="IStoryHooks.ItemDropped"/> up to its first
+        /// frame or nested sequence), for the ways to the floor that are no sequences: M clears flags, S's puzzle does not run.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "session, 22 December 2026: the original's floor routine clears the flags itself on every way")]
+        internal static void DroppedAtOnce(GameState g, int type)
+        {
+            if (g.Story == null) return;
+            using (var part = g.Story.ItemDropped(type).GetEnumerator()) part.MoveNext();
         }
 
         /// <summary>

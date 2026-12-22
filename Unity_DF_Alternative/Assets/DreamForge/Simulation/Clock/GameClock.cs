@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game clock's hours (revenloft-re src/game/clock/clock.c): every 0x438 ticks of the game clock the time of day goes
 // on one hour and the sky follows it, at midnight the living members heal one point, a member wearing the ring of
-// regeneration heals one point every hour; every half hour the poison and disease step runs (MemberEffects).
+// regeneration heals one point every hour; every half hour the poison and disease step runs (MemberEffects), then the game's.
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -34,7 +35,7 @@ namespace DreamForge.Simulation
         /// heals one point; then every living member wearing the ring of
         /// regeneration below full health heals one point. When more than half an hour has passed since the effect mark
         /// the poison and disease step runs with the phase (<see cref="MemberEffects.PoisonDiseaseTick"/>), which then goes
-        /// on modulo 4. A sequence: the poison's damage can end the game.
+        /// on modulo 4, and the game hears of the half hour (<see cref="IStoryHooks.HalfHourPassed"/>). A sequence: the poison's damage can end the game.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/clock/clock.c", "clock_advance_time")]
         [OriginalBug("B077", "`alive || not an elf` let dead members (and empty slots) heal with the ring of regeneration",
@@ -67,9 +68,10 @@ namespace DreamForge.Simulation
                             if (p.ClassIds[0] == ItemRules.ClassPaladin) p.PriestSpells[SpellBooks.At(p, 0, SpellBooks.LayOnHandsCell)] = SpellBooks.Cell(1, 1);
                             if (p.HitPoints < p.MaxHitPoints) p.HitPoints++;     // and the portrait redrawn
                         }
+                        EndBonuses(g);
                     }
                     foreach (var p in g.Party)
-                        if (p != null && p.Status < StatusDead && WearsRing(p, RegenerationRing) && p.HitPoints < p.MaxHitPoints) p.HitPoints++;
+                        if (p != null && p.Status < StatusDead && g.Numbers.RegenerationRing >= 0 && WearsRing(p, g.Numbers.RegenerationRing) && p.HitPoints < p.MaxHitPoints) p.HitPoints++;
                 }
             }
             if (c.GameClock - c.EffectMark > TicksPerHalfHour)
@@ -77,7 +79,18 @@ namespace DreamForge.Simulation
                 c.EffectMark = c.GameClock;
                 yield return Request.Call(MemberEffects.PoisonDiseaseTick(g, c.EffectPhase));
                 c.EffectPhase = (c.EffectPhase + 1) % 4;
+                if (g.Story != null) yield return Request.Call(g.Story.HalfHourPassed());
             }
+        }
+
+        // At midnight the bonus a spell gave a weapon ends, on the party and on the cursor; in a container it stays (M, as the original).
+        [PortedFrom("menzo-code2", "0x00014d88")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the bonus of an item on the floor comes with the spells")]
+        static void EndBonuses(GameState g)
+        {
+            foreach (var p in g.Party)
+                if (p != null && (p.Status & Character.StatusEmpty) == 0) Array.Clear(p.SlotBonus, 0, p.SlotBonus.Length);
+            g.HeldBonus = 0;
         }
 
         /// <summary>Whether member <paramref name="c"/> wears ring <paramref name="item"/> in one of the two ring slots.</summary>

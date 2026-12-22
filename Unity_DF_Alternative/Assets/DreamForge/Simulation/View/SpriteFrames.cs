@@ -68,22 +68,31 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
         [OriginalBugKept("B103", "as revenloft-re: types 0 and 1 divide negative numbers (group 0, piece -2 or -1), truncated towards zero as in C", "src/engine/view/sprites.c:99-100")]
+        [PortedFrom("menzo-code2", "0x0004a5d0")]
+        [OriginalBug("DF-E221", "in M the entry's column is read unsigned, so an object whose middle lies left of the window shows another view than it should", "read signed in M", "0x0004a5d0")]
         [NotOriginal(NotOriginalKind.Addition, "a type with 0 or 9 to 15 views divides by 0 in the original; here it counts as one view. A fixture group without a fixture takes the piece's own facing (the original reads fixture 0)")]
         public static int PickFrame(DrawScene s, short[] groupColumn, SpriteKind kind, int type, PlacedObject obj, int column, int dirFrames)
         {
-            int group = (type - GroupFirstType) / GroupPieces, piece = (type - GroupFirstType) % GroupPieces;
-            bool inGroup = group >= 0 && group < GroupCount;
+            bool inGroup = s.Tables.Groups.Of(type, out int group, out int piece);
             int angle;
             if (kind == SpriteKind.Fixture && inGroup && piece > 0)
             {
                 int from = s.GroupFixture[group];
                 int face = from >= 0 && from < s.Fixtures.Count ? s.Fixtures[from].Face : obj.Face;   // no such fixture: its own (the original reads fixture 0)
-                angle = (s.MiddleColumn - groupColumn[group]) / 8 + s.Facing - 0xb4 + face * 0x2d;
+                angle = OffAxis(s, groupColumn[group]) + s.Facing - 0xb4 + face * 0x2d;
             }
-            else angle = (s.MiddleColumn - (ushort)column) / 8 + s.Facing - 0xb4 + obj.Face * 0x2d;   // the entry's column is read unsigned here, the group's signed
+            else angle = OffAxis(s, s.Tables.ViewForAngle != null ? (short)column : (ushort)column) + s.Facing - 0xb4 + Turn(obj);   // S reads the entry's column unsigned here, the group's signed
             if (kind == SpriteKind.Fixture && inGroup && piece == 0) groupColumn[group] = (short)column;
             return AddForAngle(s.Tables, kind, type, obj, angle, dirFrames);
         }
+
+        /// <summary>The degrees a window column lies left of the view's middle: an eighth of the columns between, in M 16 per half window, rounded.</summary>
+        static int OffAxis(DrawScene s, int column) =>
+            s.Tables.ViewForAngle == null ? (s.MiddleColumn - column) / 8
+                                          : ((s.MiddleColumn >> 1) + (s.MiddleColumn - column) * 16) / Math.Max(1, s.MiddleColumn);
+
+        /// <summary>What an object's own direction adds to the angle it is seen at: 45 degrees per step of its facing; M's figures face an angle that counts the other way.</summary>
+        public static int Turn(PlacedObject o) => o.Walk != null ? -o.Walk.Angle : o.Face * 0x2d;
 
         /// <summary>
         /// The second half of <see cref="PickFrame"/>: what the original adds to a picture for <paramref name="angle"/>
@@ -94,6 +103,7 @@ namespace DreamForge.Simulation
         public static int AddForAngle(DrawTables t, SpriteKind kind, int type, PlacedObject obj, int angle, int dirFrames)
         {
             int k = (int)kind, add = 0;
+            if (t.ViewForAngle != null) return t.ViewForAngle(kind, obj, dirFrames, angle) + t.SpriteBase[k];
             if (dirFrames == 16)
             {
                 angle = Wrap(angle + 0x16 - 16 / dirFrames * 0xb) * 10 / 0xe1 % 16;
@@ -152,9 +162,6 @@ namespace DreamForge.Simulation
         public static int FloorItemType(int spawnType, SpriteLayout layout) =>
             layout != null && spawnType == layout.FloorItemReplaced && layout.FloorItemReplaced >= 0 ? layout.FloorItemReplacement : spawnType;
 
-        /// <summary>Object types 2-31 form ten groups of three pieces: group (type - 2) / 3, piece (type - 2) % 3.</summary>
-        const int GroupFirstType = 2, GroupCount = 10, GroupPieces = 3;
-
         /// <summary>
         /// For each object of a level (in spawn order): the object whose position its view is measured from, and the
         /// object whose facing it takes. Pieces 1 and 2 of a group take the position of the group's (last) piece 0 and
@@ -163,35 +170,27 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_place_fixture")]
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_pick_sprite_frame")]
-        public static void ObjectGroups(IReadOnlyList<int> types, out int[] positionFrom, out int[] facingFrom)
+        public static void ObjectGroups(IReadOnlyList<int> types, out int[] positionFrom, out int[] facingFrom, FixtureGroups groups = null)
         {
+            groups ??= FixtureGroups.Default;
             int n = types.Count;
             positionFrom = new int[n];
             facingFrom = new int[n];
-            var lastPiece = new int[GroupCount];     // g_view_group_fixture: the last loaded piece of each group
-            var lastFirst = new int[GroupCount];     // the piece 0 whose column g_view_group_dir holds
-            for (int g = 0; g < GroupCount; g++) lastPiece[g] = lastFirst[g] = -1;
+            var lastPiece = groups.NoFixtures();     // g_view_group_fixture: the last loaded piece of each group
+            var lastFirst = groups.NoFixtures();     // the piece 0 whose column g_view_group_dir holds
             for (int i = 0; i < n; i++)
             {
-                if (!InGroup(types[i], out int g, out int piece)) continue;
+                if (!groups.Of(types[i], out int g, out int piece)) continue;
                 lastPiece[g] = i;   // types 0 and 1 register too (group 0, negative piece), as in the original
                 if (piece == 0) lastFirst[g] = i;
             }
             for (int i = 0; i < n; i++)
             {
                 positionFrom[i] = facingFrom[i] = i;
-                if (!InGroup(types[i], out int g, out int piece) || piece <= 0) continue;
+                if (!groups.Of(types[i], out int g, out int piece) || piece <= 0) continue;
                 if (lastFirst[g] >= 0) positionFrom[i] = lastFirst[g];   // no piece 0: the original reads a stale column; own position
                 facingFrom[i] = lastPiece[g];
             }
-        }
-
-        /// <summary>The original's C division truncates towards zero: types 0 and 1 fall in group 0 with a negative piece.</summary>
-        static bool InGroup(int type, out int group, out int piece)
-        {
-            group = (type - GroupFirstType) / GroupPieces;
-            piece = (type - GroupFirstType) % GroupPieces;
-            return group >= 0 && group < GroupCount;
         }
 
         // ---- idle animation ----

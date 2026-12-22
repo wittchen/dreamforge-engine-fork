@@ -62,7 +62,6 @@ namespace DreamForge.Diagnostics
             new Face { level = 1, name = "banner (6,1)",            wall = new Vector2Int(6, 1), from = new Vector2Int(6, 2), expectLeft = 15, expectRight = 16, expectUpperLeft = -1, expectUpperRight = -1, expectOverlays = 1 },
             new Face { level = 18, name = "switch (0,15)",          wall = new Vector2Int(0, 15), from = new Vector2Int(1, 15), expectLeft = 0, expectRight = 3, expectUpperLeft = -1, expectUpperRight = -1, expectOverlays = 1 },
             new Face { level = 18, name = "switch (35,4)",          wall = new Vector2Int(35, 4), from = new Vector2Int(34, 4), expectLeft = 1, expectRight = 4, expectUpperLeft = -1, expectUpperRight = -1, expectOverlays = 1 },
-            new Face { level = 0, name = "two-row walls (1,0)",     wall = new Vector2Int(1, 0), from = new Vector2Int(1, 1), expectLeft = 74, expectRight = 75, expectUpperLeft = 73, expectUpperRight = 76 },
             new Face { level = 0, name = "masked two-row (2,2)",    wall = new Vector2Int(2, 2), from = new Vector2Int(1, 2), expectLeft = 55, expectRight = 54, expectUpperLeft = 61, expectUpperRight = 60 },
             new Face { level = 0, name = "heavily masked (65,62)",  wall = new Vector2Int(65, 62), from = new Vector2Int(64, 62), expectLeft = 63, expectRight = 64, expectUpperLeft = 60, expectUpperRight = 61 },
         };

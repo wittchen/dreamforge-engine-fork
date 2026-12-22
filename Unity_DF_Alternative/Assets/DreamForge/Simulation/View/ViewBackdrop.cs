@@ -56,6 +56,10 @@ namespace DreamForge.Simulation
             /// sky (view_render_scene). All on unless set.
             /// </summary>
             public bool FloorsOn = true, CeilingOn = true, SkyOn = true;
+            /// <summary>The colour the whole ceiling or sky has whatever the level says (P's desert edge); -1: none.</summary>
+            public int CeilingFill = -1;
+            /// <summary>The lightning in the sky (<see cref="SkyFlash"/>).</summary>
+            public SkyFlash Flash;
             // ==== Stage "title, menus and character creation", area 2: the options in the picture (end) ====
         }
 
@@ -65,11 +69,13 @@ namespace DreamForge.Simulation
         /// (floor_dl across the facing), from the quarter-wave sine of SINTAB.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_build_plane_table")]
-        public static PlaneRow[] BuildPlaneTable(ViewTables t, int facing)
+        [PortedFrom("menzo-code2", "0x0004bcb4, 0x0004bd9c")]
+        public static PlaneRow[] BuildPlaneTable(ViewTables t, int facing, bool ceiling = false)
         {
+            short[] hm = ceiling ? t.CeilingHm : t.FloorHm, dl = ceiling ? t.CeilingDl : t.FloorDl;
             var (c1, c2, c3, c4) = PlaneSines(t, facing);
             var rows = new PlaneRow[ViewTables.PlaneRows];
-            for (int i = 0; i < rows.Length; i++) rows[i] = RowOf(c1, c2, c3, c4, t.FloorHm[i], t.FloorDl[i]);
+            for (int i = 0; i < rows.Length; i++) rows[i] = RowOf(c1, c2, c3, c4, hm[i], dl[i]);
             return rows;
         }
 
@@ -127,11 +133,11 @@ namespace DreamForge.Simulation
             int subRow = (partyY & 0xFFFF) >> 8, subCol = (partyX & 0xFFFF) >> 8;
             for (int i = 0; i < rowCount && i < ViewTables.PlaneRows; i++)
                 DrawRow(c, ceiling ? i : Size - 1 - i, table[i], texture.Pixels, subRow, subCol,
-                        ceiling ? shade.CeilingRow(i) : shade.FloorRow(i), full: i < FullDetailRows);
+                        shade, ceiling ? shade.CeilingRow(i) : shade.FloorRow(i), full: i < FullDetailRows);
         }
 
         /// <summary>Row <paramref name="y"/> of <paramref name="c"/> from plane row <paramref name="e"/> (<see cref="DrawPlane"/>).</summary>
-        static void DrawRow(IndexedCanvas c, int y, PlaneRow e, byte[] t, int subRow, int subCol, int shade, bool full)
+        static void DrawRow(IndexedCanvas c, int y, PlaneRow e, byte[] t, int subRow, int subCol, RowShade shades, int shade, bool full)
         {
             uint u = (uint)(byte)(e.U + subRow) << 8, v = (uint)(byte)(e.V + subCol) << 8;
             int row = y * c.Width;
@@ -139,7 +145,7 @@ namespace DreamForge.Simulation
             {
                 int k = (full ? x : x & ~1) + 4;
                 uint uu = (uint)(u + k * e.DU) & 0xFFFF, vv = (uint)(v + k * e.DV) & 0xFFFF;
-                c.Px[row + x] = (byte)(t[(uu >> 10) << 6 | (vv >> 10)] - shade);
+                c.Px[row + x] = shades.Colour(t[(uu >> 10) << 6 | (vv >> 10)], shade);
             }
         }
 
@@ -176,21 +182,22 @@ namespace DreamForge.Simulation
             strip.Fill(IndexedCanvas.Clear);
             if (below)
             {
-                if (!s.FloorsOn) strip.Fill((byte)(s.Header.FloorColour - FillShade(s.Shade, 0)));
+                if (!s.FloorsOn) strip.Fill(s.Shade.Colour(s.Header.FloorColour, FillShade(s.Shade, 0)));
                 else if (s.Floor != null) DrawPlaneBeyond(strip, s, s.Floor, ceiling: false);
             }
+            else if (s.CeilingFill >= 0) strip.Fill((byte)s.CeilingFill);
             else if (s.Header.Sky == ViewLayout.NoSky)
             {
-                if (!s.CeilingOn) strip.Fill((byte)(s.Header.CeilingColour - FillShade(s.Shade, 0)));
+                if (!s.CeilingOn) strip.Fill(s.Shade.Colour(s.Header.CeilingColour, FillShade(s.Shade, 0)));
                 else if (s.Ceiling != null) DrawPlaneBeyond(strip, s, s.Ceiling, ceiling: true);
             }
             else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
                 ViewSky.Fill(strip, s.Layout, s.Shade.Level);
             else if (!s.SkyOn)
-                strip.Fill((byte)(s.Header.CeilingColour - FillShade(s.Shade, 0)));
+                strip.Fill(s.Shade.Colour(s.Header.CeilingColour, FillShade(s.Shade, 0)));
             else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
             {
-                ViewSky.Draw(strip, s.Sky, Array.Empty<SkyObject>(), s.SkyPicture, s.Shade.Level, s.Facing, s.Layout.SunPicture);
+                ViewSky.Draw(strip, s.Sky, Array.Empty<SkyObject>(), s.SkyPicture, s.Shade.Level, s.Facing, s.Layout, s.Shade);
                 for (int r = 1; r < strip.Height; r++) Array.Copy(strip.Px, 0, strip.Px, r * strip.Width, strip.Width);
             }
         }
@@ -198,13 +205,14 @@ namespace DreamForge.Simulation
         static void DrawPlaneBeyond(IndexedCanvas strip, Scene s, IndexedImage texture, bool ceiling)
         {
             var (c1, c2, c3, c4) = PlaneSines(s.Tables, s.Facing);
+            short[] hm = ceiling ? s.Tables.CeilingHm : s.Tables.FloorHm, dl = ceiling ? s.Tables.CeilingDl : s.Tables.FloorDl;
             int subRow = (s.PartyY & 0xFFFF) >> 8, subCol = (s.PartyX & 0xFFFF) >> 8;
             int shade = ceiling ? s.Shade.CeilingRow(0) : s.Shade.FloorRow(0);
             for (int r = 0; r < strip.Height; r++)
             {
                 int i = ceiling ? r - strip.Height : -1 - r;
-                var e = RowOf(c1, c2, c3, c4, TableRow(s.Tables.FloorHm, i), TableRow(s.Tables.FloorDl, i));
-                DrawRow(strip, r, e, texture.Pixels, subRow, subCol, shade, full: true);
+                var e = RowOf(c1, c2, c3, c4, TableRow(hm, i), TableRow(dl, i));
+                DrawRow(strip, r, e, texture.Pixels, subRow, subCol, s.Shade, shade, full: true);
             }
         }
 
@@ -224,11 +232,12 @@ namespace DreamForge.Simulation
         public static IndexedCanvas Draw(Scene s, IndexedCanvas c)
         {
             c.Fill(IndexedCanvas.Clear);
-            var table = BuildPlaneTable(s.Tables, s.Facing);
-            if (s.Header.Sky == ViewLayout.NoSky)
+            if (s.CeilingFill >= 0)
+                Array.Fill(c.Px, (short)s.CeilingFill, 0, c.Width * (Size / 2));
+            else if (s.Header.Sky == ViewLayout.NoSky)
             {
                 if (!s.CeilingOn) FillRows(c, s.Header.CeilingColour, s.Shade, ceiling: true);
-                else if (s.Ceiling != null) DrawPlane(c, table, s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
+                else if (s.Ceiling != null) DrawPlane(c, BuildPlaneTable(s.Tables, s.Facing, ceiling: true), s.Ceiling, s.Shade, ceiling: true, s.PartyX, s.PartyY);
             }
             else if (s.Layout != null && s.Header.CeilingColour == s.Layout.SkyColourCeiling)
                 ViewSky.Fill(c, s.Layout, s.Shade.Level);
@@ -236,11 +245,11 @@ namespace DreamForge.Simulation
                 FillRows(c, s.Header.CeilingColour, s.Shade, ceiling: true);
             else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
                 ViewSky.Draw(c, s.Sky, s.SkyObjects ?? s.Sky.Objects, s.SkyPicture, s.Shade.Level,
-                             s.Facing, s.Layout.SunPicture);
+                             s.Facing, s.Layout, s.Shade, s.Flash);
             if (!s.FloorsOn)
                 FillRows(c, s.Header.FloorColour, s.Shade, ceiling: false);
             else if (s.Floor != null)
-                DrawPlane(c, table, s.Floor, s.Shade, ceiling: false, s.PartyX, s.PartyY);
+                DrawPlane(c, BuildPlaneTable(s.Tables, s.Facing), s.Floor, s.Shade, ceiling: false, s.PartyX, s.PartyY);
             return c;
         }
 
@@ -257,7 +266,7 @@ namespace DreamForge.Simulation
         {
             for (int k = 0; k < Size / 2; k++)
             {
-                byte v = (byte)(colour - FillShade(shade, k));
+                byte v = shade.Colour(colour, FillShade(shade, k));
                 int row = (ceiling ? k : Size - 1 - k) * c.Width;
                 for (int x = 0; x < Size; x++) c.Px[row + x] = v;
             }

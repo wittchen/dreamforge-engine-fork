@@ -2,6 +2,7 @@
 // Strahd's Possession's own item numbers in item_use_hand (revenloft-re src/game/items/use.c): the scrolls, spell items,
 // wands, potions, the bow and slings, documents, letter halves and the magnifying glass, the story items and the ending.
 // The general part (busy hands, thrown items, weapons) is HandUse.UseHand's.
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
@@ -61,13 +62,13 @@ namespace DreamForge.Games
                 yield break;
             }
             int speedCooldown = id != -1 ? (g.ItemTypes?[id]?.Speed ?? 0) * 9 : 0;
-            if (id == t.Bow)
+            if (Array.IndexOf(t.Bows, id) >= 0)
             {
-                yield return Request.Call(HandUse.ShootBow(g, member));
+                yield return Request.Call(HandUse.ShootBow(g, member, id));
                 HandUse.SetHandCooldown(g, member, hand, speedCooldown);
                 yield break;
             }
-            if (id == t.Sling || id == 0x5b)
+            if (Array.IndexOf(t.Slings, id) >= 0)
             {
                 yield return Request.Call(HandUse.FireSling(g, member, id, hand ^ 1, SlingAimsAt));
                 HandUse.SetHandCooldown(g, member, hand, speedCooldown);
@@ -205,9 +206,9 @@ namespace DreamForge.Games
                     }
                     HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
                     break;
-                case StrahdItems.PotionFireResistance: case StrahdItems.PotionGiantStrength: case StrahdItems.PotionSpeed:
+                case TimedPotions.FireResistance: case TimedPotions.GiantStrength: case TimedPotions.Speed:
                     SoundQueue.Queue(g, g.WorldSoundBase + 2, SoundQueue.FullVolume, 1, 1);
-                    StrahdItems.PotionDrink(g, member, id);
+                    TimedPotions.Drink(g, member, id);
                     HandUse.ClearHand(g, member, hand);
                     break;
                 case 0x3f:   // potion of healing

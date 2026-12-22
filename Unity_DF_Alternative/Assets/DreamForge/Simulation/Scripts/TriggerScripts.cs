@@ -8,6 +8,16 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
+    /// <summary>The trigger operations a game does its own way; its story rules (<see cref="GameState.Story"/>) implement it when it has any.</summary>
+    public interface ITriggerHooks
+    {
+        /// <summary>The missile type and heading of a trap's operation 3, <paramref name="type"/> and <paramref name="angle"/> as the shared rule has them.</summary>
+        void AimTrap(TriggerAction op, ref int type, ref int angle);
+
+        /// <summary>Operation 13: a figure of type <paramref name="type"/> appears on cell (<paramref name="col"/>, <paramref name="row"/>).</summary>
+        IEnumerable<Request> CreateFigure(int type, int col, int row);
+    }
+
     public static class TriggerScripts
     {
         /// <summary>The fixture type of a secret door, the doors trigger operation 0 opens on a cell without a record.</summary>
@@ -22,7 +32,7 @@ namespace DreamForge.Simulation
         {
             foreach (var f in g.Here.Fixtures)
             {
-                if (f.Type != SecretDoorFixture || f.Col >> 16 != col || f.Row >> 16 != row) continue;
+                if (f.Type != g.Numbers.SecretDoorFixture || f.Col >> 16 != col || f.Row >> 16 != row) continue;
                 f.StateBits = (f.StateBits & ~(7 << 6)) | 1 << 6;
                 g.FiguresChanged++;
                 return;
@@ -35,7 +45,8 @@ namespace DreamForge.Simulation
         /// trap's missile of the type in the first argument byte from the middle of the cell, heading (8 - the second
         /// argument byte) % 8 × 45 degrees (<see cref="Missiles.Launch"/>), 5 queues sound effect, 6 fades the music out and plays a group (the number in the two argument bytes), 7 shows a text page of
         /// the game's strings and waits for a click (buttons released, pressed, released), 11 is the game's story
-        /// operation, which may end the script (a film); undefined operations do nothing.
+        /// operation, which may end the script (a film), 13 creates a figure in a game that has the operation
+        /// (<see cref="ITriggerHooks"/>, which may also aim 3 its own way); undefined operations do nothing.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/trigger.c", "script_run_trigger")]
         [OriginalBug("B180", "the sound and music numbers were read as 4 bytes at op + 4, the high half from the next operation's opcode and row",
@@ -52,7 +63,9 @@ namespace DreamForge.Simulation
                 switch (g.Here.Objects.Apply(g, op))
                 {
                     case 3:
-                        yield return Request.Call(Missiles.Launch(g, op.Argument, (8 - op.Argument2) % 8 * 45, Missiles.CasterTrap,
+                        int type = op.Argument, angle = (8 - op.Argument2) % 8 * 45;
+                        (g.Story as ITriggerHooks)?.AimTrap(op, ref type, ref angle);
+                        yield return Request.Call(Missiles.Launch(g, type, angle, Missiles.CasterTrap,
                                                                   op.Y << 16 | PartyMotion.CellCentre, op.X << 16 | PartyMotion.CellCentre));
                         break;
                     case 11:
@@ -71,6 +84,9 @@ namespace DreamForge.Simulation
                         break;
                     case 7:
                         yield return Request.Call(TextPage.Show(g, op.Argument));
+                        break;
+                    case 13:
+                        if (g.Story is ITriggerHooks game) yield return Request.Call(game.CreateFigure(op.Argument, op.X, op.Y));
                         break;
                 }
             }

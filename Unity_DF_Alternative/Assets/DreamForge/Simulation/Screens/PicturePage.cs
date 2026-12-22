@@ -3,6 +3,7 @@
 // from RES9 in the middle of the screen until the player clicks or presses a key.
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
@@ -21,36 +22,93 @@ namespace DreamForge.Simulation
         /// Picture <paramref name="picture"/> centred on (0x84, 0xa0), never above or left of the screen's corner; the
         /// game's captioned picture gets its caption, a 256 x 256 picture the pieces of the view's frame. The screen is
         /// the picture screen until the buttons are released, then a button or key, then all released and no key held;
-        /// then the play screen shows again, the queued clicks are dropped and the old screen comes back.
+        /// then the play screen shows again, the queued clicks are dropped and the old screen comes back. With a palette of its
+        /// own (<paramref name="palette"/>, a COLORS entry; -1: that of the play screen) the picture stands alone on the screen,
+        /// between fades.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "ui_show_picture")]
-        public static IEnumerable<Request> Show(GameState g, int picture)
+        [PortedFrom("prophet-code2", "0x0003fa44")]
+        public static IEnumerable<Request> Show(GameState g, int picture, int palette = -1)
         {
             int oldScreen = g.UiScreen;
             g.UiScreen = ScreenPicture;
+            if (palette != -1)
+            {
+                yield return Request.Call(FadeTo(g, palette, own => DrawCentred(g, own, picture)));
+                yield return Request.Call(Clicked(g));
+                yield return Request.Call(FadeBack(g));
+                g.UiScreen = oldScreen;
+                yield break;
+            }
             var art = g.Art;
             var page = g.Screen.OpenPage();
+            DrawCentred(g, page, picture);
             var sheet = art?.Sheet(Group, picture);
+            int rows = sheet == null ? 0 : sheet.Count * sheet.Height, cols = sheet?.Width ?? 0;
+            if (picture == g.Clicks.CaptionedPicture)
+                TextWrap.Draw(page, art?.Font(CaptionFont), false, CaptionRow, CaptionCol, CaptionStep, CaptionWidth, art?.Text(g.Clicks.PictureCaption) ?? "");
+            if (cols == 0x100 && rows == 0x100 && art != null) PlayScreen.DrawViewPieces(page, art.Layout, g.PictureSet, art.Sheet);
+            g.Screen.Version++;
+            yield return Request.Call(Clicked(g));
+            g.Screen.ClosePage();
+            WorldClicks.Flush(g);
+            g.UiScreen = oldScreen;
+        }
+
+        // The picture centred on the point, never above or left of the screen's corner; returns its corner.
+        internal static (int Row, int Col) DrawCentred(GameState g, IndexedCanvas page, int picture)
+        {
+            var sheet = g.Art?.Sheet(Group, picture);
             int rows = sheet == null ? 0 : sheet.Count * sheet.Height, cols = sheet?.Width ?? 0;
             int row = CentreRow - rows / 2, col = CentreCol - cols / 2;
             if (row < 0) row = 0;
             if (col < 0) col = 0;
-            if (sheet != null)
-            {
-                if (sheet.Height == 1 && sheet.Count > 1) page.Draw(Picture.Of(sheet, 0, "RES" + Group, picture), col, row);
-                else
-                    for (int k = 0; k < sheet.Count; k++) page.Draw(Picture.Of(sheet, k, "RES" + Group, picture), col, row + k * sheet.Height);
-            }
-            if (picture == g.Clicks.CaptionedPicture)
-                TextWrap.Draw(page, art?.Font(CaptionFont), false, CaptionRow, CaptionCol, CaptionStep, CaptionWidth, art?.Text(g.Clicks.PictureCaption) ?? "");
-            if (cols == 0x100 && rows == 0x100 && art != null) PlayScreen.DrawViewPieces(page, art.Layout, System.Math.Max(0, g.PaletteSet), art.Sheet);
-            g.Screen.Version++;
+            DrawWhole(page, sheet, picture, row, col);
+            return (row, col);
+        }
+
+        /// <summary>All strips of picture <paramref name="picture"/>, one under the other, through <paramref name="remap"/> when it is given.</summary>
+        public static void DrawWhole(IndexedCanvas page, SpriteSheet sheet, int picture, int row, int col, byte[] remap = null)
+        {
+            if (sheet == null) return;
+            if (sheet.Height == 1 && sheet.Count > 1) page.Draw(Picture.Of(sheet, 0, "RES" + Group, picture), col, row, remap: remap);
+            else
+                for (int k = 0; k < sheet.Count; k++) page.Draw(Picture.Of(sheet, k, "RES" + Group, picture), col, row + k * sheet.Height, remap: remap);
+        }
+
+        // The buttons released, then a button or key, then all released and no key held.
+        internal static IEnumerable<Request> Clicked(GameState g)
+        {
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) == 0 && Keyboard.NextEvent(g, false) == 0) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) != 0 || Keyboard.NextEvent(g, false) != 0) yield return Request.Frame(1);
-            g.Screen.ClosePage();
+        }
+
+        /// <summary>The play screen fades out, and what <paramref name="draw"/> puts on the empty whole screen fades in, in the colours of COLORS entry <paramref name="palette"/>.</summary>
+        [PortedFrom("prophet-code2", "0x0003fa44, 0x00045dc4")]
+        [NotOriginal(NotOriginalKind.Addition, "the fades are the presentation's (GameState.PaletteFadesOut, PaletteFadesIn), each waiting SpellBookScreen.FadeTicks")]
+        internal static IEnumerable<Request> FadeTo(GameState g, int palette, System.Action<IndexedCanvas> draw)
+        {
+            g.PaletteFadesOut++;
+            yield return Request.Frame(SpellBookScreen.FadeTicks);
+            g.ScreenPalette = palette;
+            g.ScreenPaletteDimmed = false;
+            draw(g.Screen.OpenFull());
+            g.Screen.Version++;
+            g.PaletteFadesIn++;
+            yield return Request.Frame(SpellBookScreen.FadeTicks);
+        }
+
+        /// <summary>The way back from <see cref="FadeTo"/>: the play screen in its own colours, the clicks made meanwhile dropped.</summary>
+        [PortedFrom("prophet-code2", "0x0003fa44, 0x00045dc4")]
+        internal static IEnumerable<Request> FadeBack(GameState g)
+        {
+            g.PaletteFadesOut++;
+            yield return Request.Frame(SpellBookScreen.FadeTicks);
+            g.Screen.CloseFull();
+            g.ScreenPalette = SpellBookScreen.NoPalette;
             WorldClicks.Flush(g);
-            g.UiScreen = oldScreen;
+            g.PaletteFadesIn++;
         }
     }
 }

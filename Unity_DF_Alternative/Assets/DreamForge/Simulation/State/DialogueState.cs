@@ -13,6 +13,29 @@ namespace DreamForge.Simulation
     public struct DialogueAnswer
     {
         public int TextId, Target;
+        /// <summary>With answers by condition (<see cref="ScriptForm.AnswersByCondition"/>) <see cref="TextId"/> is only the answer's number: the pairs its text comes from, and the text and the member they last gave.</summary>
+        public (int Condition, int Text)[] Pairs;
+        public int Text, Speaker;
+    }
+
+    /// <summary>What a game's conversations do otherwise than Strahd's Possession's, which the defaults give.</summary>
+    public sealed class ConversationRules
+    {
+        public ScriptForm Script = ScriptForm.Default;
+        /// <summary>The volume of a conversation's own music (script op 29).</summary>
+        public int MusicVolume = 0x37;
+        /// <summary>A film or scene of script op 36 does not end the conversation.</summary>
+        public bool SceneGoesOn;
+        /// <summary>Script op 17 shows the whole page once and then only the picture field, not until the menu came up.</summary>
+        public bool PageShownOnce;
+        /// <summary>The conversations without a screen of their own: their script runs over the play screen up to its menu or its end.</summary>
+        public Func<int, bool> OverView = _ => false;
+        /// <summary>The conversations after whose end the screen stays dark, because what started them goes on with a screen of its own.</summary>
+        public Func<int, bool> StaysDark = _ => false;
+        /// <summary>The COLORS entry of the conversation screen, which then comes out of the dark and goes back into it; -1: it shows in the view's palette, without fades.</summary>
+        public int Palette = -1;
+        /// <summary>The conversation's text as it goes on, for the game's print button; null: the game has none.</summary>
+        public ConversationPrint Print;
     }
 
     /// <summary>One conversation timer (struct dialogue_timer, script op 15): the script position it runs (-1 unused), its period in ticks and the tick it is due after.</summary>
@@ -45,6 +68,8 @@ namespace DreamForge.Simulation
         public int ScriptSoundBase = -1;
 
         // The conversation running (or the last one).
+        /// <summary>How the game's conversations differ; its hooks set it.</summary>
+        public ConversationRules Rules = new ConversationRules();
         /// <summary>The conversation's number (g_dialogue_id).</summary>
         public int Id;
         /// <summary>The loaded script as its 16-bit words (g_dialogue_script); empty before the first.</summary>
@@ -97,5 +122,7 @@ namespace DreamForge.Simulation
         public readonly int[] HandoverItems = new int[Character.ItemSlots];
         /// <summary>The replaced member's identified bits, slot k in bit k.</summary>
         public int HandoverIdentified;
+        /// <summary>What a spell gave each of these items (<see cref="Character.SlotBonus"/>).</summary>
+        public readonly int[] HandoverBonus = new int[Character.ItemSlots];
     }
 }

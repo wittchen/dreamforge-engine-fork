@@ -15,11 +15,11 @@ namespace DreamForge.Simulation
 
         /// <summary>Empties hand <paramref name="hand"/> of member <paramref name="who"/>.</summary>
         [PortedFrom("revenloft-re", "src/game/items/hands.c", "member_hand_clear")]
+        [PortedFrom("menzo-code2", "0x0003a3a8")]
         public static void Clear(GameState g, int who, int hand)
         {
-            g.Party[who].Items[PartyInventory.SlotHand0 + hand] = -1;
             // As in the original: the slot is already empty, so the identified bit stays (party_set_slot_identified skips empty slots).
-            PartyInventory.SetSlotIdentified(g, who, PartyInventory.SlotHand0 + hand, 0);
+            PartyInventory.Put(g, who, PartyInventory.SlotHand0 + hand, -1, 0);
         }
 
         /// <summary>
@@ -59,14 +59,16 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// May member <paramref name="member"/> attack with hand <paramref name="hand"/>: a weapon, missile or spell item,
-        /// or an empty hand (fists) unless the rear-rank rule blocks the member.
+        /// May member <paramref name="member"/> attack with hand <paramref name="hand"/>: a weapon, missile, spell item or
+        /// one of <see cref="ItemTables.AttackItems"/>, or an empty hand (fists) unless the rear-rank rule blocks the member.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "member_hand_can_attack")]
+        [PortedFrom("menzo-code2", "0x00039ce0")]
         public static bool CanAttack(GameState g, int member, int hand)
         {
             int item = g.Party[member].Items[PartyInventory.SlotHand0 + hand];
-            bool can = ItemRules.IsWeapon(g, item) || ItemRules.IsThrowable(g, item) || ItemRules.IsHandSpell(g, item);
+            bool can = ItemRules.IsWeapon(g, item) || ItemRules.IsThrowable(g, item) || ItemRules.IsHandSpell(g, item)
+                || System.Array.IndexOf(g.Items.AttackItems, item) >= 0;
             if (!can && item == -1) can = ItemRules.MemberCanAct(g, member);
             return can;
         }
@@ -76,10 +78,17 @@ namespace DreamForge.Simulation
         /// suit the member's classes; dead, held or paralysed members use none; a spell item or an empty hand needs the
         /// rear-rank rule; a hand with a cooldown is not usable. With two weapons: a two-handed one blocks both; only
         /// fighters, rangers, thieves and paladins wield two (two daggers always), and then the heavier weapon is blocked
-        /// (the rules for unequal grips differ by the order of the hands, as in the original).
+        /// (the rules for unequal grips differ by the order of the hands, as in the original). A spell item of
+        /// <see cref="ItemTables.RearRankItems"/> beside another kind of item keeps the answer for its classes; the two
+        /// blades of one companion (<see cref="ItemTables.PairedBlades"/>) are both usable whenever the member can act.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "member_hand_usable")]
+        [PortedFrom("menzo-code2", "0x00039d80")]
         [OriginalBug("B084", "for a hand other than 0 or 1 the result was left unassigned", "such a hand is not usable", "src/game/items/use.c:281-283")]
+        [OriginalBug("DF-E270", "Menzoberranzan blocked the two blades in the rear rank of a dungeon even when nobody in front could act any more",
+                     "owner, 22 December 2026: fixed - the rear rank's own rule decides, as for an empty hand", "0x00039d80")]
+        [OriginalBug("DF-E271", "Menzoberranzan showed the hands with the two blades as usable though the member was dead, held or paralysed; the click then did nothing",
+                     "session, confirmed by the owner, 22 December 2026: the status blocks them as it blocks every hand", "0x00039d80")]
         public static bool Usable(GameState g, int who, int hand)
         {
             var c = g.Party[who];
@@ -97,17 +106,18 @@ namespace DreamForge.Simulation
             }
             else
             {
-                if ((c.Status & StatusNoHands) != 0) { usable0 = false; usable1 = false; }
+                if ((c.Status & g.Items.StatusNoHands) != 0) { usable0 = false; usable1 = false; }
                 if (item0 == -1 && !ItemRules.MemberCanAct(g, who)) usable0 = false;
                 if (item1 == -1 && !ItemRules.MemberCanAct(g, who)) usable1 = false;
-                if (ItemRules.IsHandSpell(g, item0)) usable0 = ItemRules.MemberCanAct(g, who);
-                if (ItemRules.IsHandSpell(g, item1)) usable1 = ItemRules.MemberCanAct(g, who);
+                if (RankDecides(g, item0)) usable0 = ItemRules.MemberCanAct(g, who);
+                if (RankDecides(g, item1)) usable1 = ItemRules.MemberCanAct(g, who);
                 if (weapon0 != 0 && weapon1 != 0)
                 {
                     var it0 = Type(g, item0);
                     var it1 = Type(g, item1);
                     bool twoWeapons = ItemRules.HasClass(g, who, ItemRules.ClassFighter) || ItemRules.HasClass(g, who, ItemRules.ClassRanger)
                                    || ItemRules.HasClass(g, who, ItemRules.ClassThief) || ItemRules.HasClass(g, who, ItemRules.ClassPaladin);
+                    if (g.Items.Wields != null && ItemRules.HasClass(g, who, ItemRules.ClassCleric)) twoWeapons = false;     // 0x000454f4
                     bool twoDaggers = ItemRules.IsDagger(g, item0) && ItemRules.IsDagger(g, item1);
                     if (it0.Grip == ItemRules.TwoHanded || it1.Grip == ItemRules.TwoHanded) { usable0 = false; usable1 = false; }
                     else if (!twoWeapons)
@@ -117,7 +127,8 @@ namespace DreamForge.Simulation
                     }
                     else if (!twoDaggers)
                     {
-                        if (it0.Grip == it1.Grip)
+                        if (it0.Grip == it1.Grip && ShortBladeBeside(g, who, item0, item1, ref usable0, ref usable1)) { }
+                        else if (it0.Grip == it1.Grip)
                         {
                             if (it1.Weight >= it0.Weight) usable1 = false;
                             else usable0 = false;
@@ -128,6 +139,7 @@ namespace DreamForge.Simulation
                         }
                         else if (it0.Weight == it1.Weight) usable0 = false;
                     }
+                    if (it0.Grip == it1.Grip && HoldsPairedBlades(g, c)) usable0 = usable1 = (c.Status & g.Items.StatusNoHands) == 0 && ItemRules.MemberCanAct(g, who);
                 }
                 else if (weapon0 != 0)
                 {
@@ -140,10 +152,43 @@ namespace DreamForge.Simulation
             }
             if (c.HandCooldown[0] != 0) usable0 = false;
             if (c.HandCooldown[1] != 0) usable1 = false;
+            if (System.Array.IndexOf(g.Items.NotUsedBy, (item0, c.Race)) >= 0) usable0 = false;
+            if (System.Array.IndexOf(g.Items.NotUsedBy, (item1, c.Race)) >= 0) usable1 = false;
             bool result = false;   // B084: the original left it unassigned for a hand other than 0 and 1
             if (hand == 0) result = usable0;
             if (hand == 1) result = usable1;
             return result;
+        }
+
+        /// <summary>
+        /// Two weapons of one grip, at least one of them a short blade: with one of them both hands stay as they are, with two
+        /// the second is blocked. A thief who is no fighter gets both only with another weapon a thief may wield.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00045164, 0x000449c8")]
+        [OriginalBug("DF-E355", "the rule set both hands to usable: a short sword beside another weapon lifted paralysis, the class's ban and the rear rank's",
+                     "Thomas, 22.12.2026: it only keeps the second hand from being blocked", "0x0004549e")]
+        static bool ShortBladeBeside(GameState g, int who, int item0, int item1, ref bool usable0, ref bool usable1)
+        {
+            bool short0 = System.Array.IndexOf(g.Items.ShortBlades, item0) >= 0, short1 = System.Array.IndexOf(g.Items.ShortBlades, item1) >= 0;
+            if (!short0 && !short1) return false;
+            bool onlyThief = ItemRules.HasClass(g, who, ItemRules.ClassThief) && !ItemRules.HasClass(g, who, ItemRules.ClassFighter);
+            if (short0 != short1 && (!onlyThief || ItemRules.ThiefMayWield(g, short0 ? item1 : item0))) return true;
+            if (short0) usable1 = false;
+            else usable0 = false;
+            return true;
+        }
+
+        // A spell item whose hand the rank rule alone decides on.
+        static bool RankDecides(GameState g, int item) => ItemRules.IsHandSpell(g, item) && System.Array.IndexOf(g.Items.RearRankItems, item) < 0;
+
+        // Whether the member is the companion with the two blades and holds both, in either order.
+        [NotOriginal(NotOriginalKind.Addition, "session, 22 December 2026: the original knows the companion by its name; here by race, first class and the companion's status bit")]
+        static bool HoldsPairedBlades(GameState g, Character c)
+        {
+            var p = g.Items.PairedBlades;
+            if (p == null || c.Race != p.Race || c.ClassIds[0] != p.FirstClass || (c.Status & p.StatusBit) == 0) return false;
+            int item0 = c.Items[PartyInventory.SlotHand0], item1 = c.Items[PartyInventory.SlotHand1];
+            return item0 == p.BladeA && item1 == p.BladeB || item0 == p.BladeB && item1 == p.BladeA;
         }
     }
 }

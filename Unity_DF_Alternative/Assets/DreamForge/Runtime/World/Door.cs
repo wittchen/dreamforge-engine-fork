@@ -11,7 +11,8 @@ namespace DreamForge.World
     /// and again as soon as it starts to close.
     /// Split-sideways doors (S, <see cref="InitSplit"/>): a leaf in the middle of the cell in two halves that slide
     /// sideways into the walls; the phase lives in the door record of the simulation's level, which steps it; the leaf
-    /// follows the record and blocks unless fully open (phase 0).
+    /// follows the record and blocks unless fully open (phase 0). In one wall set of M the leaf stands still and shows a
+    /// picture per phase instead (<see cref="InitPictures"/>).
     /// </summary>
     public sealed class Door : MonoBehaviour
     {
@@ -48,6 +49,9 @@ namespace DreamForge.World
         Vector3 lowToHigh;
         float cellSize;
         int shownPhase = -1;
+        // A leaf that stands still and changes its picture instead (LevelLayout.PictureDoorsWallSet): each half's own
+        // materials, and one per picture 1 to 4.
+        Material[] lowOwn, highOwn, lowPictures, highPictures;
 
         public void Init(Vector2Int cell, float cellSize, float wallHeight)
         {
@@ -73,6 +77,32 @@ namespace DreamForge.World
             this.lowToHigh = lowToHigh.normalized;
             shownPhase = -1;
             Apply();
+        }
+
+        /// <summary>
+        /// Makes the split door (<see cref="InitSplit"/>) one whose leaf stands still and shows a picture per phase, for the
+        /// low and the high half (<see cref="PictureOf"/> 1 to <see cref="Pictures"/> at index 0 on).
+        /// </summary>
+        public void InitPictures(Material[] low, Material[] high)
+        {
+            lowPictures = low;
+            highPictures = high;
+            lowOwn = lowHalf.GetComponent<MeshRenderer>().sharedMaterials;
+            highOwn = highHalf.GetComponent<MeshRenderer>().sharedMaterials;
+            Apply();
+        }
+
+        /// <summary>How many pictures a door that changes its picture has between closed and open.</summary>
+        public const int Pictures = 4;
+
+        /// <summary>The picture (1 to <see cref="Pictures"/>) such a door shows at phase <paramref name="phase"/>, 0 for its own textures (closed) (0x492b4).</summary>
+        public static int PictureOf(int phase) => phase >= DoorLeaves.Closed ? 0 : Pictures - (phase >> 1);
+
+        static void ShowPicture(Transform half, Material[] own, Material[] pictures, int picture)
+        {
+            var mats = (Material[])own.Clone();
+            if (picture > 0) for (int i = 0; i < mats.Length; i++) mats[i] = pictures[picture - 1];   // both rows show the same
+            half.GetComponent<MeshRenderer>().sharedMaterials = mats;
         }
 
         /// <summary>Slide-up doors: where to head. Split-sideways doors move only in the simulation; this does nothing there.</summary>
@@ -109,6 +139,20 @@ namespace DreamForge.World
             if (record != null)
             {
                 shownPhase = record.Arg6;
+                if (lowPictures != null)
+                {
+                    bool stands = record.Arg6 != DoorLeaves.Open;
+                    lowHalf.localPosition = highHalf.localPosition = Vector3.zero;
+                    lowHalf.gameObject.SetActive(stands);
+                    highHalf.gameObject.SetActive(stands);
+                    if (stands)
+                    {
+                        ShowPicture(lowHalf, lowOwn, lowPictures, PictureOf(record.Arg6));
+                        ShowPicture(highHalf, highOwn, highPictures, PictureOf(record.Arg6));
+                    }
+                    box.enabled = stands;
+                    return;
+                }
                 float shift = (0.5f - DoorLeaves.HalfWidth(record.Arg6)) * cellSize;
                 if (lowHalf != null) lowHalf.localPosition = -lowToHigh * shift;
                 if (highHalf != null) highHalf.localPosition = lowToHigh * shift;

@@ -59,6 +59,10 @@ namespace DreamForge.Simulation
         public bool IntroDone;
         /// <summary>Where the game's options file (GAME.OPT) is kept; null: none. game_init reads it (options_load).</summary>
         public IOptionsStore Options;
+        /// <summary>The films to show instead of the intro, by their numbers, <see cref="Credits"/> among them for the credits (the start option -film); null: the intro.</summary>
+        public int[] Films;
+        /// <summary>The number that stands for the credits in <see cref="Films"/>.</summary>
+        public const int Credits = -1;
     }
 
     public static class TitleScreen

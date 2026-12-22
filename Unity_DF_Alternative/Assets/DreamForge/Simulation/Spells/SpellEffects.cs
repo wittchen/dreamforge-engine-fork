@@ -20,8 +20,6 @@ namespace DreamForge.Simulation
         public const int MarkedBit = 0x200;
         /// <summary>The type bit (the dword at +0x31) that makes Turn Undead's roll 4 lower.</summary>
         public const int TurnHarder = 4;
-        /// <summary>The screen column a conjured item that does not fit is dropped towards (floor_item_drop(0x80, ...)).</summary>
-        const int DropColumn = 0x80;
 
         /// <summary>
         /// Moves one of two items into the first free pack slot of <paramref name="member"/>: <paramref name="itemA"/> when
@@ -44,8 +42,8 @@ namespace DreamForge.Simulation
             }
             if (slot == PartyInventory.PackSlots)
             {
-                if (takeA) { FloorItems.Drop(g, DropColumn, itemA, identA, g.PartyX, g.PartyY, true, false); result = 0; }
-                else { FloorItems.Drop(g, DropColumn, itemB, identB, g.PartyX, g.PartyY, true, false); result = 1; }
+                if (takeA) { FloorItems.Drop(g, g.Numbers.AheadColumn, itemA, identA, g.PartyX, g.PartyY, true, false); result = 0; }
+                else { FloorItems.Drop(g, g.Numbers.AheadColumn, itemB, identB, g.PartyX, g.PartyY, true, false); result = 1; }
             }
             return result;
         }

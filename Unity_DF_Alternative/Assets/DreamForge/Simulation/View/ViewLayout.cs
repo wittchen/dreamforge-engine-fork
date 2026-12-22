@@ -18,6 +18,8 @@ namespace DreamForge.Simulation
         /// the file has S's layout (docs/formats/sintab.md).
         /// </summary>
         public bool ProjectionFromSintab;
+        /// <summary>SINTAB holds the angles only, the rest is worked out (<see cref="ViewTables.ParseAngles"/>, M).</summary>
+        public bool AngleTablesOnly;
         /// <summary>
         /// True: floor and ceiling are drawn as the original draws them, per screen row into a picture behind the 3D
         /// view (<see cref="ViewBackdrop"/>); the 3D floor and ceiling faces only serve the map.
@@ -39,10 +41,37 @@ namespace DreamForge.Simulation
         public int[] HourSunAngle = Array.Empty<int>(), HourSunRow = Array.Empty<int>();
         /// <summary>The sky object picture of the sun (SKY_PIC_SUN); the night pictures are 0 to 7.</summary>
         public int SunPicture = -1;
+        /// <summary>
+        /// True: a sky set has one row of cloud tiles for every light level, and its tile base counts for every object but
+        /// the first, the sun or moon (M). False: darker rows of tiles at light levels 9 and 10, and the tile base counts
+        /// for every object picture from 8 on (S).
+        /// </summary>
+        public bool OneRowOfSkyTiles;
         /// <summary>The resource file of the cloud tiles, sun, moon and mountains (S: "RES8"); null = no sky pictures.</summary>
         public string SkyPictures;
         /// <summary>True: walls are darkened by their drawn size as the original does (<see cref="WallShade"/>).</summary>
         public bool ShadeWalls;
+        /// <summary>The floor tiles that change with every scene drawn, one after the other (first, last; counted as the level header counts its floor); -1 none.</summary>
+        public int AnimatedFloorFirst = -1, AnimatedFloorLast = -1;
+        /// <summary>
+        /// The night pictures stand in the sky from this hour on and until before the other; -1: whenever the hour's
+        /// darkness is 10.
+        /// </summary>
+        public int NightFrom = -1, NightUntil = -1;
+        /// <summary>The cells a column's ray crosses at most; what lies behind them is not drawn (P). 0: to the edge of the map.</summary>
+        public int RayCells;
+        /// <summary>A party that sees through illusions still sees their walls, half through (P); false: it doesn't see them at all.</summary>
+        public bool IllusionsHalfSeen;
+        /// <summary>By level number: everything a few cells away is as dark as it gets, whatever the hour (<see cref="RowShade.Fog"/>, P).</summary>
+        public bool[] FogLevels = Array.Empty<bool>();
+        /// <summary>The rows every sky object but the first stands lower than its record says.</summary>
+        public int SkyObjectsLower;
+        /// <summary>The file with the shade and mixing tables of every wall set (<see cref="ShadeTables"/>, P); null: a shade step takes one off the colour's number.</summary>
+        public string ShadeTables;
+        /// <summary>The colour tables (<see cref="GameState.ShadeZone"/>) with which ceiling and sky are one colour, the darkest step of colour 0; -1: none.</summary>
+        public int PlainSkyZone = -1;
+        /// <summary>Wall pictures below this number change in every region's wall set (<see cref="GameState.WallSwaps"/>), the others only in the party's.</summary>
+        public int SwapsInEverySet;
         /// <summary>RES4 entries of wall textures the original draws with the nearest shade whatever their size; -1 = none.</summary>
         public int UnshadedWallFirst = -1, UnshadedWallLast = -1;
     }

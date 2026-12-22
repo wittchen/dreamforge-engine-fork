@@ -157,7 +157,7 @@ namespace DreamForge.Tests.Items
             g.Party[0].Items[PartyInventory.SlotKey] = Quiver;
             Containers.StoreSlot(g, QuiverType, 2, Arrow, 1);
             Containers.StoreSlot(g, QuiverType, 5, Arrow, 0);
-            TestWorld.Run(HandUse.ShootBow(g, 0));
+            TestWorld.Run(HandUse.ShootBow(g, 0, Bow));
             var it = g.Here.FloorItems.Single();
             Assert.That((it.Type, it.Identified, g.Containers[QuiverType].Slots[2], g.Containers[QuiverType].Slots[5]), Is.EqualTo((Arrow, true, -1, Arrow)));
         }

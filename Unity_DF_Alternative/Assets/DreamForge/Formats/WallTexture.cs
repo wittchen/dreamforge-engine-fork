@@ -62,6 +62,8 @@ namespace DreamForge.Formats
         /// (one texture covers the face; revenloft-re src/engine/view/raycast.c:75, 96 take 64 columns per cell).
         /// </summary>
         public int TexturesAcrossFace = 2;
+        /// <summary>The texture number of the header's texture tables that means "draw nothing"; the levels of wall sets have none.</summary>
+        public int NothingNumber = LevelTextures.NothingNumber;
 
         public int WallStatedSize => (WallHeightPrefix ? 2 : 0) + WallTexture.WallWidth * WallHeight;
         public bool IsTexture(ResEntry e) => e.Kind == ResEntryKind.Eh && e.Type == TextureType;

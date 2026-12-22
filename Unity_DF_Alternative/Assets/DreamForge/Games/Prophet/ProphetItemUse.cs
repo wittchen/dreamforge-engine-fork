@@ -1,0 +1,521 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Stone Prophet: what its own item numbers do when they are used. The general part (busy hands, thrown items, weapons) is
+// HandUse.UseHand's. What is drunk works from the doll's head as well (hand -1, the item on the cursor), all else only
+// from a hand. The addresses are the original program's (prophet-code2).
+using System;
+using System.Collections.Generic;
+using DreamForge.Core;
+using DreamForge.Formats;
+using DreamForge.Simulation;
+
+namespace DreamForge.Games
+{
+    public static class ProphetItemUse
+    {
+        /// <summary>
+        /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (-1: the one on the cursor);
+        /// <paramref name="target"/> and <paramref name="handled"/> as in <see cref="IStoryHooks.UseItem"/>.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        public static IEnumerable<Request> Use(GameState g, ProphetHooks hooks, int member, int hand, int target, Out<int> handled)
+        {
+            handled.Value = 1;
+            int id = HandUse.ItemIn(g, member, hand);
+            var t = g.Items;
+            if (Array.IndexOf(t.DrunkAtHead, id) >= 0)
+            {
+                yield return Request.Call(Drink(g, member, hand, id));
+                yield break;
+            }
+            if (hand == -1) yield break;
+            if (Array.IndexOf(t.Bows, id) >= 0 || Array.IndexOf(t.Slings, id) >= 0) yield return Request.Call(Shoot(g, member, hand, id));
+            else if (Array.IndexOf(DetectsEnemies, id) >= 0) yield return Request.Call(FindEnemies(g, member, hand, id));
+            else if (Stones.TryGetValue(id, out var goal)) yield return Request.Call(TravelByStone(g, hooks, goal));
+            else
+                switch (id)
+                {
+                    case 0xc6: PlayMusic(g, hooks, member, hand); break;
+                    case 0xd4: ChangeWall(g, member, hand); break;
+                    case SealItem: OpenSealedDoor(g, member, hand); break;
+                    case 0xa3: yield return Request.Call(ReadWarding(g, hooks, member)); break;
+                    default: yield return Request.Call(Read(g, id, handled)); break;
+                }
+        }
+
+        // ------------------------------------------------------------------ what is drunk
+
+        const int TenHours = CombatRules.TicksPerTenHours;
+        const int DrinkingSound = 0x3a;
+
+        /// <summary>The spell the jump potion teaches while it works: its cell in the mage's book, its bit among the kinds of casters, the effect.</summary>
+        const int JumpCell = 0x73, JumpCaster = 0x10, JumpEffect = 0x1a;
+        /// <summary>The effects of the vapour that hides the whole party and of the draught against foul air.</summary>
+        const int InvisibleEffect = 5, CleanAirEffect = 0x21, StatusInvisible = 4;
+
+        /// <summary>
+        /// Member <paramref name="member"/> drinks <paramref name="id"/>, or rubs it in: the effect, the pictures over its
+        /// portrait when it comes from a hand, the item gone. One that would do nothing stays, with a line that says so.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x00046a08")]
+        [OriginalBug("DF-E350", "a potion that could do nothing was used up: healing at full hit points, flying where there is no room to, the jump for one who knows it",
+                     "Thomas, 22.12.2026: it stays, and only the line comes", "0x00046e7c, 0x00046a08")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell the jump potion teaches is cast with the spells; the count of the draughts against foul air, by which level 12 lays out new ones, comes with the story (0x0008a4d0)")]
+        static IEnumerable<Request> Drink(GameState g, int member, int hand, int id)
+        {
+            var c = g.Party[member];
+            var texts = g.Items.Texts;
+            int now = g.Clock.GameClock;
+            switch (id)
+            {
+                case 0x2d:
+                    if (SpellBooks.Memorised(c.MageSpells[JumpCell]) != SpellBooks.NotKnown)
+                    {
+                        g.PostMessage(string.Format(texts.SpellKnown, c.Name));
+                        yield break;
+                    }
+                    yield return Request.Call(Swallow(g, member, hand, 7));
+                    c.MageSpells[JumpCell] = SpellBooks.Cell(1, 1);
+                    c.Caster |= JumpCaster;
+                    SetEffect(c, JumpEffect, now + Dice.Roll(g.Random, 1, 4, 0, 4) * TenHours);
+                    break;
+                case 0x2e: case 0x31: case 0xa7:
+                {
+                    bool heals = HandRules.NeedsHealing(g, member);
+                    int amount = id == 0x2e ? Dice.Roll(g.Random, 3, 8, 3, 0) : id == 0x31 ? Dice.Roll(g.Random, 2, 4, 2, 0) : Dice.Roll(g.Random, 1, 6, 0, 0);
+                    HandUse.PotionHeal(g, member, hand, amount, id == 0xa7 ? -1 : DrinkingSound);
+                    if (heals && hand != -1) yield return Request.Call(ShowPictures(g, member, 3));
+                    yield break;
+                }
+                case 0x2f: case 0x30: case 0x32:
+                    yield return Request.Call(Swallow(g, member, hand, id == 0x2f ? 8 : id == 0x30 ? 0 : 1));
+                    TimedPotions.Drink(g, member, id);
+                    break;
+                case 0x34:
+                    if (!ItemRules.OintmentHelps(g, member))
+                    {
+                        g.PostMessage(string.Format(texts.NoOintmentNeeded, c.Name));
+                        yield break;
+                    }
+                    yield return Request.Call(Swallow(g, member, hand, 3, silent: true));
+                    SpellCures.ApplyCure(g, SpellCures.Potion, member, member);
+                    g.PostMessage(string.Format(texts.FeelsBetter, c.Name));
+                    break;
+                case 0x3b:
+                    if (g.Here.Data.Header.TwoRowsFlag != 0 && g.Level != ProphetDesert.Level)
+                    {
+                        g.PostMessage(texts.NoRoomToFly);
+                        yield break;
+                    }
+                    yield return Request.Call(Swallow(g, member, hand, 1));
+                    SetEffect(c, MenzoHeight.FlyEffect, now + Dice.Roll(g.Random, 1, 4, 0, 4) * TenHours);
+                    break;
+                case 0xa6:
+                    yield return Request.Call(Swallow(g, member, hand, 9, silent: true));
+                    SetEffect(c, CleanAirEffect, now + Dice.Roll(g.Random, 2, 5, 0, 0) * TenHours);
+                    break;
+                case 0xa8:
+                    yield return Request.Call(Swallow(g, member, hand, 1, silent: true));
+                    foreach (var each in g.Party)
+                        if (each != null && each.Status < CombatRules.StatusDead)
+                        {
+                            each.Status |= StatusInvisible;
+                            SetEffect(each, InvisibleEffect, now + Dice.Roll(g.Random, 2, 10, 0, 0) * TenHours);
+                        }
+                    break;
+                case ProphetItems.Water:
+                    SoundQueue.Queue(g, g.WorldSoundBase + DrinkingSound, SoundQueue.FullVolume, 1, 1);
+                    c.Water = ProphetItems.HoursOfWater;
+                    break;
+            }
+            HandUse.UseUp(g, member, hand);
+        }
+
+        static void SetEffect(Character c, int effect, int ends)
+        {
+            if (effect < Character.FirstWordEffects) c.Effects |= 1 << effect;
+            else c.Effects2 |= 1 << effect - Character.FirstWordEffects;
+            c.EffectTimer[effect] = ends;
+        }
+
+        /// <summary>What an effect gave ends with it: the jump the potion taught, and the look of the invisible.</summary>
+        [PortedFrom("prophet-code2", "0x00019f8c")]
+        internal static void EffectEnded(GameState g, int member, int effect)
+        {
+            var c = g.Party[member];
+            if (effect == InvisibleEffect) c.Status &= ~StatusInvisible;
+            if (effect != JumpEffect || c.Race == ProphetItems.AnimalRace || SpellBooks.Memorised(c.MageSpells[JumpCell]) != 1) return;
+            c.MageSpells[JumpCell] = SpellBooks.Cell(SpellBooks.NotKnown, SpellBooks.NotKnown);
+            c.Caster &= ~JumpCaster;
+        }
+
+        // The drinking sound, and from a hand the pictures of row `pictures`.
+        [PortedFrom("prophet-code2", "0x00046b9c")]
+        static IEnumerable<Request> Swallow(GameState g, int member, int hand, int pictures, bool silent = false)
+        {
+            if (!silent) SoundQueue.Queue(g, g.WorldSoundBase + DrinkingSound, SoundQueue.FullVolume, 1, 1);
+            if (hand != -1) yield return Request.Call(ShowPictures(g, member, pictures));
+        }
+
+        /// <summary>The pictures shown over a portrait: the picture from the play screen's first, its row from the portrait's top, its frames in turn.</summary>
+        [PortedFrom("prophet-code2", "0x000831d8")]
+        static readonly SpellFxAnim[] PortraitPictures =
+        {
+            Pictures(66, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 1, 5),
+            Pictures(67, 36, 0, 1, 2, 3, 2, 4, 2, 3, 2, 4, 2, 3, 2, 4, 2, 1, 0),
+            Pictures(68, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
+            Pictures(69, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
+            Pictures(70, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
+            Pictures(71, 0, 0, 1, 2, 3, 4, 5, 6, 7),
+            Pictures(46, 36, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+            Pictures(43, 36, 0, 1, 2, 3, 4, 5),
+            Pictures(44, 36, 0, 1, 2, 3, 4, 5),
+            Pictures(45, 36, 0, 1, 2, 3, 4, 5),
+        };
+
+        /// <summary>The row whose picture is drawn twice, the second copy so many columns to the right.</summary>
+        const int DrawnTwice = 5, SecondColumn = 0x20;
+        const int PortraitColumn = 4, PictureTicks = 3;
+
+        static SpellFxAnim Pictures(int image, int row, params byte[] frames) => new SpellFxAnim(image, row, PortraitColumn, frames.Length, frames);
+
+        [PortedFrom("prophet-code2", "0x0001b95c")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the table goes to the spell tables (SpellTables.FxAnims) with the spells, which show their pictures the same way")]
+        static IEnumerable<Request> ShowPictures(GameState g, int member, int row)
+        {
+            var strip = g.Art?.Layout?.Strip;
+            if (strip == null) yield break;
+            var anim = PortraitPictures[row];
+            var fx = g.Screen.Fx;
+            fx.Picture = anim.Image;
+            fx.Row = strip.TopOf(member) + 1 + anim.X;
+            fx.Column = anim.Y;
+            fx.SecondColumn = row == DrawnTwice ? anim.Y + SecondColumn : PortraitFx.None;
+            fx.Members = 1 << member;
+            foreach (int frame in anim.Frames)
+            {
+                Ticks.FrameMark(g);
+                fx.Frame = frame;
+                SoundQueue.Flush(g);
+                yield return Request.Frame(PictureTicks);
+            }
+            fx.Members = 0;
+        }
+
+        // ------------------------------------------------------------------ bow, slings and charges
+
+        /// <summary>The bow and the slings: the hand is busy by the weapon's speed, also when nothing flew.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x00046090, 0x0004623c")]
+        [NotOriginal(NotOriginalKind.Placeholder, "what flies meets nobody yet: the hits come with the fight")]
+        static IEnumerable<Request> Shoot(GameState g, int member, int hand, int id)
+        {
+            if (Array.IndexOf(g.Items.Bows, id) >= 0) yield return Request.Call(HandUse.ShootBow(g, member, id, sound: -1));
+            else yield return Request.Call(HandUse.FireSling(g, member, id, hand ^ 1, (PlacedObject figure) => ProphetFigures.Hostile(g, figure)));
+            HandUse.SetHandCooldown(g, member, hand, g.ItemTypes[id].SpeedByte * 9);
+        }
+
+        /// <summary>What finds enemies, by its charges.</summary>
+        static readonly int[] DetectsEnemies = { 0x3d, 0x186, 0x187, 0x1f5 };
+        /// <summary>The game ticks a hand stays busy after an item with charges, twice as long as in the other two games.</summary>
+        const int ChargedCooldown = 0x24;
+
+        /// <summary>A charge finds the enemies for a while and opens the map; the last one uses the item up.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the map that shows them comes with the automap; without its layout nothing opens")]
+        static IEnumerable<Request> FindEnemies(GameState g, int member, int hand, int id)
+        {
+            if (ItemRules.ChargeLeft(g, id))
+            {
+                ItemRules.DetectEnemies(g, member);
+                if (ItemRules.SpendCharge(g, id)) HandUse.UseUp(g, member, hand);
+                yield return Request.Call(AutomapScreen.Screen(g));
+            }
+            HandUse.SetHandCooldown(g, member, hand, ChargedCooldown);
+        }
+
+        // ------------------------------------------------------------------ the stones, and the items with a place
+
+        /// <summary>Where a stone takes the party: the cell, the way it faces then, the level.</summary>
+        public readonly struct StoneGoal
+        {
+            public readonly int Col, Row, Facing, Level;
+            public StoneGoal(int col, int row, int facing, int level) { Col = col; Row = row; Facing = facing; Level = level; }
+        }
+
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        public static readonly Dictionary<int, StoneGoal> Stones = new Dictionary<int, StoneGoal>
+        {
+            [0xa9] = new StoneGoal(0xe0, 0x5f, 90, 0x29), [0xaa] = new StoneGoal(0xa0, 0x60, 90, 0x29),
+            [0xab] = new StoneGoal(0x61, 0x9f, 90, 0x29), [0xac] = new StoneGoal(0xe4, 0x90, 0, 0x29),
+            [0xad] = new StoneGoal(0x74, 0x1f, 90, 0x29), [0xae] = new StoneGoal(0x96, 0xdb, 270, 0x29),
+            [0xaf] = new StoneGoal(0x0d, 0xdc, 0, 0x29), [0xb0] = new StoneGoal(0x0a, 0x10, 90, 0x25),
+            [0xb1] = new StoneGoal(6, 0x0b, 90, 0x26), [0xb2] = new StoneGoal(0x5b, 0xe1, 270, 0x29),
+        };
+
+        const int StoneSound = 0x4c;
+
+        /// <summary>The stone's sound to its end, then the party stands at its goal, without the sound and the line of another way there. The stone stays, the hand is not busy.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x0004ec3c")]
+        [NotOriginal(NotOriginalKind.Addition, "a sound whose length the game's files do not tell is not waited for")]
+        static IEnumerable<Request> TravelByStone(GameState g, ProphetHooks hooks, StoneGoal goal)
+        {
+            SoundQueue.Play(g, g.WorldSoundBase + StoneSound);
+            while (SoundQueue.IsPlaying(g) && !g.Sound.LengthUnknown) yield return Request.Frame(1);
+            hooks.MovedByStone = true;
+            g.Facing = goal.Facing;
+            yield return Request.Call(PartyMotion.Teleport(g, g.PartyX >> 16, g.PartyY >> 16, goal.Col, goal.Row, 0, goal.Level));
+            hooks.MovedByStone = false;
+        }
+
+        /// <summary>The game ticks a hand stays busy after an item with a place, whether it did anything or not.</summary>
+        const int PlaceCooldown = 0x12;
+        const int BoxMusic = 0x31, BoxSong = 0, EndMusic = 0x3d;
+
+        /// <summary>The box plays its song once, unless the music of the end plays; then the music from before comes back (<see cref="MusicAfterBox"/>).</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the time until which a conversation listens for the song (0x000951fc) comes with the conversations")]
+        static void PlayMusic(GameState g, ProphetHooks hooks, int member, int hand)
+        {
+            if (g.Music.Group == EndMusic) return;
+            if (g.Music.Group != BoxMusic) hooks.MusicBeforeBox = g.Music.Group;
+            MusicPlayer.Play(g, BoxMusic, BoxSong);
+            HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
+        }
+
+        /// <summary>The box's song has ended: the music from before it starts anew.</summary>
+        [PortedFrom("prophet-code2", "0x0003b470")]
+        internal static void MusicAfterBox(GameState g, ProphetHooks hooks)
+        {
+            var m = g.Music;
+            if (m.Group == BoxMusic && hooks.MusicBeforeBox != MusicState.None && MusicPlayer.SongEnded(g)) MusicPlayer.Play(g, hooks.MusicBeforeBox, MusicPlayer.LevelSong);
+        }
+
+        const int SealItem = 0xd5, SealedLevel = 0x14, SealedCol = 8, SealedRow = 0xf, NearHeight = 0xc0, DoorWall = 0x33;
+
+        /// <summary>Before the sealed door the item goes into it, and it opens.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x00044204")]
+        static void OpenSealedDoor(GameState g, int member, int hand)
+        {
+            HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
+            if (g.Level != SealedLevel || g.Rays.Level != g.Level) return;
+            int cell = SealedRow * g.Here.Data.Width + SealedCol;
+            if (!Array.Exists(g.Rays.Columns, c => c.Cell == cell && c.Height >= NearHeight)) return;
+            var door = g.Here.Objects.Find(SealedCol, SealedRow);
+            if (door == null) return;
+            HandUse.UseUp(g, member, hand);
+            Unseal(door);
+            g.Here.Data.SetWallType(SealedCol, SealedRow, DoorWall);
+            g.WallsChanged++;
+            WorldClicks.ToggleDoor(g, SealedCol, SealedRow, door);
+        }
+
+        static void Unseal(CellRecord door) => door.Flags = (byte)(door.Flags & ~0x40 | 4);
+
+        /// <summary>A click on the sealed door with the item on the pointer opens it too, from anywhere it can be clicked; its picture stays.</summary>
+        [PortedFrom("prophet-code2", "0x0003e380")]
+        internal static void DoorTouched(GameState g, CellRecord door)
+        {
+            if (g.Level != SealedLevel || door.X != SealedCol || door.Y != SealedRow || g.HeldItem != SealItem) return;
+            PartyInventory.RemoveItem(g, SealItem);
+            Unseal(door);
+        }
+
+        /// <summary>The two pictures on a wall the item takes to, in this order, and what they become.</summary>
+        static readonly (int From, int To)[] WallPictures = { (0x7c, 0x7a), (0x7d, 0x7b) };
+
+        /// <summary>The largest wall in view that wants the item takes it and shows another picture.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x00046c70, 0x00046ce0")]
+        [OriginalBug("DF-E366", "whether such a wall is in view was asked for every column of the view, but the one to change was not looked for in the leftmost, so a wall seen only there took the item and stayed as it was",
+                     "session, 22 December 2026, as the item would be lost: every column counts both times, and without a changed wall the item stays", "0x00046c70, 0x00046ce0")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the count of the changed walls (0x0008a4d4) and the film after the eighth come with the story")]
+        static void ChangeWall(GameState g, int member, int hand)
+        {
+            HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
+            if (g.Rays.Level != g.Level) return;
+            foreach (var (from, to) in WallPictures)
+            {
+                var wall = LargestWall(g, from);
+                if (wall == null) continue;
+                wall.Overlay = (short)(wall.Overlay & ~0xff | to);
+                g.WallsChanged++;
+                HandUse.UseUp(g, member, hand);
+                return;
+            }
+        }
+
+        // The switch with this picture whose wall is the highest in view; of two as high the one nearer to the middle, first to the left.
+        static CellRecord LargestWall(GameState g, int picture)
+        {
+            var columns = g.Rays.Columns;
+            int middle = columns.Length / 2, height = 0;
+            CellRecord found = null;
+            for (int i = 0; i <= middle; i++)
+                foreach (int at in new[] { middle - i, middle + i })
+                {
+                    if (at >= columns.Length || columns[at].Height <= height) continue;
+                    int cell = columns[at].Cell, width = g.Here.Data.Width;
+                    var wall = g.Here.Objects.Find(cell % width, cell / width);
+                    if (wall == null || wall.Kind != CellObjects.KindSwitch || (wall.Overlay & 0xff) != picture) continue;
+                    found = wall;
+                    height = columns[at].Height;
+                }
+            return found;
+        }
+
+        // ------------------------------------------------------------------ scrolls, documents and pictures
+
+        /// <summary>
+        /// A document: its picture, its text, the text's font, first row and the rows of a line; whether it rustles as it is
+        /// opened, the voice that reads it out, the flag of the story it sets once read (-1: none).
+        /// </summary>
+        public readonly struct Document
+        {
+            public readonly int Picture, Text, Font, Row, Step, Voice, Flag;
+            public readonly bool Rustles;
+            public Document(int picture, int text, int font, int row, int step = 0x12, bool rustles = false, int voice = -1, int flag = -1)
+            { Picture = picture; Text = text; Font = font; Row = row; Step = step; Rustles = rustles; Voice = voice; Flag = flag; }
+        }
+
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        public static readonly Dictionary<int, Document> Documents = new Dictionary<int, Document>
+        {
+            [7] = new Document(0xe, 0x5d, 8, 0x44),
+            [0xda] = new Document(0xf, 0x5e, 8, 0x20),
+            [0xdb] = new Document(0x10, 0x5f, 8, 0x44),
+            [0x13b] = new Document(0x15, 0x51, 9, 0x32, step: 0x10),
+            [0x13c] = new Document(0x15, 0x52, 9, 0x32, step: 0x11),
+            [0x13d] = new Document(0x15, 0x53, 9, 0x32, step: 0x11),
+            [0x13e] = new Document(0xe, 0x60, 8, 0x68, voice: 0x1bf),
+            [0x16a] = new Document(0x10, 0x63, 8, 0x56),
+            [0x16b] = new Document(0x10, 0x64, 8, 0x56),
+            [0x16d] = new Document(0xe, 0x65, 8, 0x56),
+            [0x170] = new Document(0xe, 0x66, 8, 0x32),
+            [0x17e] = new Document(1, 0x4d, 8, 0x68, rustles: true),
+            [0x17f] = new Document(2, 0x4e, 8, 0x20, rustles: true),
+            [0x180] = new Document(2, 0x50, 8, 0x20, rustles: true),
+            [0x181] = new Document(1, 0x54, 8, 0x56, rustles: true),
+            [0x1d8] = new Document(0x10, 0x4a, 8, 0x56, voice: 0x1be),
+            [0x1d9] = new Document(0x12, 0x4b, 8, 0x44),
+            [0x1da] = new Document(0xe, 0x4c, 8, 0x32),
+            [0x1db] = new Document(0x11, 0x4f, 9, 0x2a, step: 0x10),
+            [0x1dc] = new Document(0xf, 0x55, 8, 0x20, flag: 0x61),
+            [0x1dd] = new Document(0xf, 0x56, 8, 0x20, flag: 0x61),
+            [0x1de] = new Document(0x10, 0x57, 8, 0x44),
+            [0x1df] = new Document(0x13, 0x58, 9, 0x44),
+            [0x1e0] = new Document(0x14, 0x59, 8, 0x32),
+            [0x1e1] = new Document(0x11, 0x5a, 9, 0x2d),
+            [0x1f2] = new Document(0x11, 0x5b, 9, 0x2a, step: 0x11),
+            [0x1f3] = new Document(1, 0x5c, 8, 0x44, rustles: true),
+            [0x1f4] = new Document(0x10, 0x61, 8, 0x9e, flag: 0x26),
+            [0x203] = new Document(0xe, 0x62, 8, 0x68),
+        };
+
+        /// <summary>The items that are pictures, and the pictures.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        public static readonly Dictionary<int, int> PictureItems = new Dictionary<int, int>
+        {
+            [0xd3] = 0x1c, [0x1ed] = 0x17, [0x1f1] = 0x16, [0x200] = 0xb, [0x201] = 0xc, [0x202] = 0xd,
+        };
+
+        /// <summary>The string before the first one of the documents and sheets, whose numbers count from 1 (INIT entry 40 names the first); the COLORS entry of picture 0.</summary>
+        public const int TextBase = 1332;
+        const int PaletteBase = 0x41, RustlingSound = 0x4e;
+
+        // Documents, pictures and the sheets of several parts: looked at, they stay and leave the hand free.
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        static IEnumerable<Request> Read(GameState g, int id, Out<int> handled)
+        {
+            if (Documents.TryGetValue(id, out var d))
+            {
+                if (d.Rustles)
+                {
+                    SoundQueue.Queue(g, g.WorldSoundBase + RustlingSound, SoundQueue.FullVolume, 0, 1);
+                    SoundQueue.Flush(g);
+                }
+                yield return Request.Call(DocumentPage.ShowInPalette(g, d.Picture, d.Picture + PaletteBase, d.Text + TextBase, d.Font, d.Row, d.Step, d.Voice));
+                if (d.Flag != -1) g.SetQuestFlag(d.Flag);
+            }
+            else if (PictureItems.TryGetValue(id, out int picture)) yield return Request.Call(PicturePage.Show(g, picture, picture + PaletteBase));
+            else if (id >= SheetParts && id < SheetParts + 2 * PartsOfSheet) yield return Request.Call(ShowSheet(g, (id - SheetParts) / PartsOfSheet));
+            else handled.Value = Array.IndexOf(Later, id) >= 0 || g.ItemTypes[id]?.Kind == ItemClass.Scroll ? 1 : 0;
+        }
+
+        /// <summary>The first part of the two sheets, and how many parts each has.</summary>
+        const int SheetParts = 0x1e2, PartsOfSheet = 4;
+        /// <summary>The picture of the first part; the others follow.</summary>
+        const int SheetPicture = 3;
+        const int SheetFont = 9, SheetTop = 0xc, SheetStep = 0x15, SheetLeft = 0x2c, SheetRight = 0xc2, ScreenSheet = 7;
+
+        /// <summary>Where the parts of the two sheets lie.</summary>
+        [PortedFrom("prophet-code2", "0x000459fc, 0x00045be0")]
+        static readonly (int Row, int Col)[] PartPlaces = { (0xf6, 0), (0x68, 0), (0, 0x48), (0, 0), (0xf6, 0), (0x68, 0), (0, 0), (0, 0x30) };
+
+        /// <summary>The strings of each sheet's lines, the left column and the right one, whose last line is empty.</summary>
+        [PortedFrom("prophet-code2", "0x00095200, 0x00095212, 0x00095224, 0x00095236")]
+        public static readonly int[][] SheetTexts =
+        {
+            new[] { 7, 15, 23, 31, 66, 19, 27, 11, 3, 46, 59, 41, 1, 9, 17, 25, 53, 72 },
+            new[] { 70, 38, 13, 21, 29, 5, 36, 68, 39, 63, 56, 52, 50, 34, 51, 49, 32 },
+            new[] { 14, 22, 30, 58, 63, 42, 6, 47, 12, 20, 28, 40, 60, 43, 64, 69, 44, 2 },
+            new[] { 8, 16, 24, 61, 54, 37, 45, 65, 48, 62, 4, 55, 73, 35, 10, 18, 26 },
+        };
+
+        /// <summary>
+        /// Any part shows its whole sheet; over the parts nobody in the party has lies their shape in black. A mouse button
+        /// closes it, no key does.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x000459fc, 0x00045be0")]
+        static IEnumerable<Request> ShowSheet(GameState g, int sheet)
+        {
+            int oldScreen = g.UiScreen;
+            g.UiScreen = ScreenSheet;
+            var page = g.Screen.OpenPage();
+            for (int part = 0; part < PartsOfSheet; part++) DrawPart(g, page, sheet * PartsOfSheet + part, null);
+            var font = g.Art?.Font(SheetFont);
+            for (int side = 0; font != null && side < 2; side++)
+            {
+                var texts = SheetTexts[sheet * 2 + side];
+                for (int i = 0; i < texts.Length; i++) page.Text(font, g.Art.Text(TextBase + texts[i]), side == 0 ? SheetLeft : SheetRight, SheetTop + SheetStep * i);
+            }
+            var black = new byte[256];
+            for (int part = 0; part < PartsOfSheet; part++)
+                if (!PartyInventory.HasItem(g, SheetParts + sheet * PartsOfSheet + part)) DrawPart(g, page, sheet * PartsOfSheet + part, black);
+            g.Screen.Version++;
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            g.Screen.ClosePage();
+            WorldClicks.Flush(g);
+            g.UiScreen = oldScreen;
+        }
+
+        static void DrawPart(GameState g, IndexedCanvas page, int part, byte[] remap)
+        {
+            int entry = SheetPicture + part;
+            PicturePage.DrawWhole(page, g.Art?.Sheet(PicturePage.Group, entry), entry, PartPlaces[part].Row, PartPlaces[part].Col, remap);
+        }
+
+        /// <summary>The scroll anyone reads: its pictures over the reader, and from then on the figures it holds back leave the party be. It stays.</summary>
+        [PortedFrom("prophet-code2", "0x00046874")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the figures of type 0x15 ask for it in their step (0x00036f74), which comes with the fight")]
+        static IEnumerable<Request> ReadWarding(GameState g, ProphetHooks hooks, int member)
+        {
+            yield return Request.Call(ShowPictures(g, member, DrawnTwice));
+            hooks.WardingRead = true;
+        }
+
+        // ------------------------------------------------------------------ what comes later
+
+        /// <summary>
+        /// The items whose use comes with a later stage: they do nothing yet and are neither used up nor lose a charge. The
+        /// spells': the wands of the missiles 0, 3 and 6, the one that holds, the one that lays fire, the staff that strikes,
+        /// the spells in a hand and, by their kind, all scrolls. The story's: what starts a film or a conversation.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Placeholder, "0x00042f70 and 0x0001b3ac (charges), 0x00046b1c, 0x00023b58 and 0x00046708 (the staff and the spells in a hand), 0x00046874 (scrolls), 0x00046bdc, 0x0002f50c and 0x0002b474 (conversations and films)")]
+        public static readonly int[] Later =
+        {
+            0x3e, 0x188, 0x189, 0x1f6, 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x3f, 0x18a, 0x18b, 0x1fb, 0x1fc, 0x1fd, 0x40, 0x18c, 0x18d, 0x1fe,
+            0x41, 0x18e, 0x18f, 0x1ff, 0xc1, 0x184, 0x185, 0xc0, 0x182, 0x183,
+            0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
+            0x92, 0x94, 0xa0, 0xa2, 0xc7, 0xce,
+        };
+    }
+}

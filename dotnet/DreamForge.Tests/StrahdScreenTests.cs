@@ -96,7 +96,7 @@ namespace DreamForge.Tests
         {
             Assert.That(PlayScreen.PaletteSet(Strahd.Screen, 22), Is.EqualTo(4), "level 22 (start)");
             Assert.That(PlayScreen.PaletteSet(Strahd.Screen, 29), Is.EqualTo(0), "level 29");
-            Assert.That(PlayScreen.PaletteSet(Menzoberranzan.Profile.Screen, 22), Is.EqualTo(0), "M (no layout)");
+            Assert.That(PlayScreen.PaletteSet(Menzoberranzan.Profile.Screen, 22), Is.EqualTo(0), "M (its walls pick the palette)");
         }
 
         // ---- compass (revenloft-re src/engine/gfx/misc.c view_draw_compass, compass_shade) ----

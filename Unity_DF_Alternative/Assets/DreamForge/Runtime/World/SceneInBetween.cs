@@ -110,9 +110,15 @@ namespace DreamForge.World
 
         /// <summary>
         /// The scenes until figure <paramref name="figure"/> of <paramref name="g"/> acts again, the scene just drawn not
-        /// counted: its timer and the figures' pace (<see cref="ScenesToStep(int, int, int)"/>). At least 1.
+        /// counted: its timer and the figures' pace (<see cref="ScenesToStep(int, int, int)"/>), or for a figure that walks
+        /// freely (M) the first scene, one every <see cref="GameState.FrameTicks"/>, after the tick it waits for. At least 1.
         /// </summary>
-        public static int ScenesToStep(GameState g, PlacedObject figure) => ScenesToStep(figure.Timer, g.FigurePace, g.FigurePaceRest);
+        public static int ScenesToStep(GameState g, PlacedObject figure)
+        {
+            if (figure.Walk == null) return ScenesToStep(figure.Timer, g.FigurePace, g.FigurePaceRest);
+            long wait = (long)figure.Walk.ActsAt - g.Clock.Ticks;
+            return wait < 0 ? 1 : (int)(wait / Math.Max(1, g.FrameTicks)) + 1;
+        }
 
         /// <summary>
         /// The scenes (world steps) until a figure with <paramref name="timer"/> acts again, the scene just drawn not

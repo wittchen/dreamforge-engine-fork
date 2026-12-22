@@ -9,12 +9,25 @@ namespace DreamForge.Games
         public static readonly GameProfile Profile = new GameProfile
         {
             Key = "menzo",
-            Levels = new LevelLayout { HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, HeaderFormat = LevelHeaderFormat.WallSetFaces },
+            Levels = new LevelLayout { HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, HeaderFormat = LevelHeaderFormat.WallSetFaces,
+                Doors = DoorStyle.SplitSideways, ObjectRules = CellObjectRules.Ported, ExitsStartEnabled = true, OpenDoorsStay = true,
+                WorkFigureSize = MenzoRecords.FigureSize, WorkFixtureSize = MenzoRecords.OtherSize, WorkItemSize = MenzoRecords.OtherSize, WorkPlaceSize = MenzoRecords.PlaceSize,
+                PictureDoorsWallSet = 6, PictureDoorLow = 0x32, PictureDoorHigh = 0x37, NothingWallType = 0x3F,
+                DoorFrameOverlay = new[] { 0, 0, 36, 27, 0, 0, 0, 46, 48, 0, 0, 43, 0, 10, 0, 0 } },
             Textures = new TextureLayout { TextureType = 5, ShapeType = 6, WallHeight = 192, WallHeightPrefix = true, TileStatedSize = 4098 },
             // Steam: the DLC "Menzoberranzan" (1904550) of "Forgotten Realms: The Archives - Collection Three" (1904530).
             SteamAppId = 1904550,
             Title = "Menzoberranzan",
             LevelCount = 56,
+            Saves = MenzoSaves.Layout,
+            View = MenzoView.Layout,
+            Sprites = MenzoDrawList.Sprites,
+            Screen = MenzoScreen.Layout,
+            Text = new CharacterTextLayout { PossessedBit = 0x10, PossessedOffset = 0x60, DisguisedBit = MenzoScenes.StatusDisguised, StrangerOffset = 0xb6 },
+            Clicks = MenzoScreen.Clicks,
+            NpcTypes = MenzoData.NpcTypes, Init = MenzoData.Init,
+            AnglesClockwise = false,
+            World = MenzoWorld.Rules,
             // The original's program in the installed folder (Steam: GAME/MENZO/M.EXE).
             ProgramFile = "M.EXE",
             // No title picture yet: RES0 11 is the 320 x 400 title screen (docs/formats/images.md), but the COLORS palette

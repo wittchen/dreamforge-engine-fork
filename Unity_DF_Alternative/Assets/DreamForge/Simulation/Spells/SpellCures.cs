@@ -18,7 +18,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Spell <paramref name="spell"/> cast by member <paramref name="caster"/> cures member <paramref name="target"/>.
-        /// <see cref="Potion"/>: 1d4 + 8 hit points, poison and disease cleared. Raise dead: only a dead member who is not
+        /// <see cref="Potion"/>: 1d4 + 8 hit points, poison and disease cleared (<see cref="ItemTables.OintmentCures"/>). Raise dead: only a dead member who is not
         /// gone and not an elf, refused when a level slot is 0, then while the current constitution is not 0 and less than
         /// 5 above the rolled one: 1 hit point, alive, one point of constitution less; a message each way. The cures of
         /// wounds: 1d8, 2d8 + 1, 3d8 + 3 hit points, or 8, 16, 27 when the caster has <see cref="MaxCureEffect"/> (used
@@ -37,7 +37,7 @@ namespace DreamForge.Simulation
             int result = 1;
             if (spell == Potion)
             {
-                pm.Status &= ~(CombatRules.StatusPoisoned | CombatRules.StatusDiseased);
+                pm.Status &= ~g.Items.OintmentCures(pm);
                 pm.HitPoints += Dice.Roll(g.Random, 1, 4, 0, 8);
                 Cap(pm);
             }

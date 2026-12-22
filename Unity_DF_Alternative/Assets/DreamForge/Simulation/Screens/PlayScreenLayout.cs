@@ -26,7 +26,7 @@ namespace DreamForge.Simulation
         /// <summary>The one-picture frame's colours 104-127 are shown 48 palette entries on (seen in the original; the
         /// presentation applies it, <see cref="PlayScreen.Compose"/> does not).</summary>
         public bool ShiftColours = true;
-        /// <summary>Palette set (COLORS palette and picture set) per level; null = palette 0 everywhere.</summary>
+        /// <summary>Palette set (COLORS palette and picture set) per level; null = palette 0 everywhere, or the simulation's own per level (M: <see cref="GameState.PictureSet"/>, <see cref="WorldNumbers.WallSetPalette"/>).</summary>
         public int[] PaletteSetByLevel = null;
         /// <summary>The colour the frame has where the 3D view shows through, inside the 256 x 256 viewport at
         /// (32, 4); -1 = the whole viewport is see-through.</summary>
@@ -42,6 +42,8 @@ namespace DreamForge.Simulation
         public (int X, int Y)[] ViewPieces = System.Array.Empty<(int, int)>();
         /// <summary>The party strip drawn into the frame; null = portraits in the boxes with the engine's labels.</summary>
         public PartyStripLayout Strip = null;
+        /// <summary>What a game draws of its own on the frame, under the party strip (canvas, picture set, sheets, state); null: nothing.</summary>
+        public System.Action<IndexedCanvas, int, System.Func<int, int, Formats.SpriteSheet>, GameState> Own = null;
         /// <summary>RES0 entry of the mouse cursors.</summary>
         public int CursorEntry = 58;
         /// <summary>The compass over the frame (<see cref="PlayScreen.Compass"/>); null = none.</summary>
@@ -49,14 +51,33 @@ namespace DreamForge.Simulation
         /// <summary>The play screen's click areas and movement zones; null = the engine's controls of M (menu
         /// button, 3 x 3 arrow pad and view zones).</summary>
         public PlayScreenControls Controls = null;
+        /// <summary>Where the message line shows and how its text stands in it.</summary>
+        public MessageLineLayout Message = new MessageLineLayout();
+    }
+
+    /// <summary>The message line (<see cref="MessageLine"/>): its region of the screen, the rows that come back when it goes, its text.</summary>
+    public sealed class MessageLineLayout
+    {
+        /// <summary>The region the line is drawn in; a longer text is cut at its edges.</summary>
+        public ScreenBox Box = new ScreenBox(MessageLine.Col, MessageLine.Row, MessageLine.Cols, MessageLine.CopiedRows);
+        /// <summary>The rows of the region that are put back when the message goes or the next one comes.</summary>
+        public int SavedRows = MessageLine.SavedRows;
+        /// <summary>The text's row, its first column (not read when <see cref="Centred"/>) and its font.</summary>
+        public int TextRow = MessageLine.TextRow, TextCol = MessageLine.TextCol, Font = MessageLine.Font;
+        /// <summary>The text stands in the middle of the region.</summary>
+        public bool Centred = false;
     }
 
     /// <summary>The compass: a band picture that scrolls under a window of the frame with the party's facing.</summary>
     public sealed class CompassLayout
     {
-        /// <summary>RES0 entry of the band: one picture (stored one row per sprite) that repeats after
-        /// <see cref="PlayScreen.CompassPeriod"/> columns.</summary>
-        public int Entry;
+        /// <summary>RES file number and entry of the band: one picture (stored one row per sprite) that repeats after
+        /// <see cref="PlayScreen.CompassPeriod"/> columns; the entry goes this many on per palette set.</summary>
+        public int Group = 0, Entry, SetStride = 0;
+        /// <summary>The corners of the outer columns have fixed colours; otherwise they are shaded like the rest.</summary>
+        public bool FixedCorners = true;
+        /// <summary>The band gets darker towards its ends.</summary>
+        public bool ShadedEdges = true;
         /// <summary>The window on the screen the band shows in.</summary>
         public ScreenBox Window = new ScreenBox(140, 276, 40, 14);
     }
@@ -67,14 +88,35 @@ namespace DreamForge.Simulation
         /// <summary>Left edge of each member's column, and the strip's top row.</summary>
         public int[] Columns = { 0, 53, 211, 264 };
         public int Top = 275;
-        /// <summary>RES0 entries, each plus the palette set: an empty slot's picture, the portrait background, the caster icons.</summary>
+        /// <summary>The top row of each member's column when they differ (null: <see cref="Top"/> for all).</summary>
+        public int[] Tops = null;
+        /// <summary>The top row of member <paramref name="k"/>'s column.</summary>
+        public int TopOf(int k) => Tops == null ? Top : Tops[k];
+        /// <summary>RES file number of the entries below (the bare hands' too) and how many entries on each palette set is.</summary>
+        public int Group = 0, SetStride = 1;
+        /// <summary>The portrait background has a picture per member, this many entries on for each.</summary>
+        public int BackgroundStep = 0;
+        /// <summary>Entries, each plus the palette set: an empty slot's picture, the portrait background, the caster icons.</summary>
         public int EmptyEntry, BackgroundEntry, CasterEntry;
         /// <summary>The caster icon (sprite of <see cref="CasterEntry"/>) per caster kind value; -1 = none.</summary>
         public int[] CasterIcons = System.Array.Empty<int>();
-        /// <summary>RES0 entry of the bare-hand pictures; per sex, the faces (bit per face) that use picture 1 instead of 0.</summary>
-        public int BareHandEntry;
+        /// <summary>The caster icons, and the two bare hands, are entries one after another instead of sprites of one entry.</summary>
+        public bool CasterIconEntries = false, BareHandEntries = false;
+        /// <summary>The entry of the bare-hand pictures; per sex, the faces (bit per face) that use picture 1 instead of 0;
+        /// a member with a status bit of <see cref="BareHandPlainBits"/> has picture 0.</summary>
+        public int BareHandEntry, BareHandPlainBits = 0;
         public int[] BareHandMask = { 0, 0 };
-        /// <summary>Positions relative to (column, <see cref="Top"/>).</summary>
+        /// <summary>The same for the faces from 32 on (P).</summary>
+        public int[] BareHandMaskHigh = { 0, 0 };
+        /// <summary>The entry of a bare hand of a member whose people has its own, and its caster icon; -1: as the others'. Null: none has (S, M).</summary>
+        public System.Func<DreamForge.Formats.Character, int> OwnBareHand, OwnCasterIcon;
+        /// <summary>An empty slot's hands are cleared to colour 0 as well (P, whose picture of it covers the portrait only).</summary>
+        public bool EmptyHandsBlack;
+        /// <summary>P: a bar one column wide beside the health bar with the hours of water; full at <see cref="WaterFull"/>, 0: none.</summary>
+        public (int X, int Y) WaterBarAt;
+        public int WaterFull;
+        public byte WaterColour;
+        /// <summary>Positions relative to (column, <see cref="TopOf"/>).</summary>
         public (int X, int Y) EmptyAt = (2, 0), BackgroundAt = (1, 35), PortraitAt = (4, 37), CasterAt = (21, 0);
         /// <summary>The portrait's size, for its frames and the hurt picture's damage.</summary>
         public int PortraitWidth, PortraitHeight;
@@ -88,6 +130,8 @@ namespace DreamForge.Simulation
         /// damage under the portrait's top, centred over its width in font <see cref="DamageFont"/>.
         /// </summary>
         public int HurtEntry = -1, HurtTextY;
+        /// <summary>The picture gets worse with the wounds: one entry on below two thirds of the hit points, two on below one third.</summary>
+        public bool HurtByWounds = false;
         /// <summary>The health bar: top left, width and full height in rows.</summary>
         public (int X, int Y) BarAt = (48, 37);
         public int BarWidth = 4, BarHeight = 80;

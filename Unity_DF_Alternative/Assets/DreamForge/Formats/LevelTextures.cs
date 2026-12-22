@@ -20,7 +20,7 @@ namespace DreamForge.Formats
         Shape,
         /// <summary>Cannot be resolved: outside the wall set's block, outside RES4, or another kind of entry.</summary>
         Missing,
-        /// <summary>S: texture number 0x93, the original draws nothing there (the cell still stops the view).</summary>
+        /// <summary>The original draws nothing there, the cell still stops the view (S: texture number 0x93; M: wall type 0x3F).</summary>
         Nothing,
     }
 
@@ -36,9 +36,9 @@ namespace DreamForge.Formats
     {
         /// <summary>Key for a face or tile that is not drawn from a texture (yet); drawn as a placeholder.</summary>
         public const int Placeholder = -2;
-        /// <summary>Key for a face or band that is not drawn at all (S: texture number 0x93). For a wall face, LevelLayout.EmptyFaces says what stands in its place.</summary>
+        /// <summary>Key for a face or band that is not drawn at all (<see cref="TextureLayout.NothingNumber"/>, <see cref="LevelLayout.NothingWallType"/>). For a wall face, LevelLayout.EmptyFaces says what stands in its place.</summary>
         public const int Nothing = -3;
-        /// <summary>S: the texture number that means "draw nothing" (revenloft-re src/engine/view/raycast.c:66).</summary>
+        /// <summary>S's texture number for "draw nothing" (revenloft-re src/engine/view/raycast.c:66), the default of <see cref="TextureLayout.NothingNumber"/>.</summary>
         public const int NothingNumber = 0x93;
 
         /// <summary>
@@ -109,6 +109,41 @@ namespace DreamForge.Formats
         /// <summary>The band's height as a fraction of the wall's (BandTexels of the texture's rows).</summary>
         public float BandFraction => (float)BandTexels / layout.WallHeight;
 
+        LevelTextures[] regions;
+        Level level;
+
+        /// <summary>The textures of <paramref name="lv"/>; in a level made of regions (<see cref="Level.Regions"/>) each has its own (<see cref="At"/>).</summary>
+        public static LevelTextures Of(ResFile res4, Level lv, GameInit init, TextureLayout layout)
+        {
+            var t = new LevelTextures(res4, lv.Header, init, layout) { level = lv };
+            if (lv.Regions != null)
+                t.regions = System.Array.ConvertAll(lv.Regions, h => new LevelTextures(res4, h, init, layout) { level = lv });
+            return t;
+        }
+
+        /// <summary>The textures cell (<paramref name="x"/>, <paramref name="y"/>) has: its region's, or the level's own.</summary>
+        public LevelTextures At(int x, int y) => regions == null ? this : regions[level.RegionAt(x, y)];
+
+        /// <summary>The textures of every region, or of the level alone.</summary>
+        public IReadOnlyList<LevelTextures> Regions => regions ?? new[] { this };
+
+        /// <summary>The header these textures come from.</summary>
+        public LevelHeader Header => header;
+
+        /// <summary>
+        /// The texture of the third row on wall cell (<paramref name="x"/>, <paramref name="y"/>) (<see cref="ThirdRowRule"/>), picked by
+        /// the cell's number so that it stays; <see cref="Nothing"/> where the wall has none.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00053db0, 0x00053be0")]
+        public int ThirdRowEntry(int x, int y)
+        {
+            var rule = level?.Layout.ThirdRow;
+            if (rule == null || header.WallSet != rule.WallSet || !rule.TwoRowTypes.TryGetValue(level.Index, out var two)
+                || System.Array.IndexOf(two, level.At(x, y).WallType) >= 0) return Nothing;
+            int entry = setStart + rule.FirstTexture + (new OriginalRandom((uint)(y * level.Width + x)).Next() * rule.Textures >> 15);
+            return entry < setEnd && entry < res.Entries.Count ? entry : Placeholder;
+        }
+
         /// <param name="init">M, P: the wall-set and tile starts. S doesn't use it; it may be null there.</param>
         public LevelTextures(ResFile res4, LevelHeader header, GameInit init, TextureLayout layout)
         {
@@ -150,6 +185,7 @@ namespace DreamForge.Formats
         /// </summary>
         public FaceTexture Resolve(int wallType, int face, int row, int half, int offset)
         {
+            if (wallType == header.NothingWallType) return Nowhere;
             if (tables) return ResolveAbsolute(header.TextureTables[BaseTable(face)][wallType] + offset);
             int number = Number(header.WallTypes[wallType].Faces[face], row, half);
             var r = new FaceTexture { Number = number, Entry = -1, Kind = FaceTextureKind.Missing };
@@ -172,11 +208,13 @@ namespace DreamForge.Formats
             return r;
         }
 
-        /// <summary>S: a texture number is a RES4 entry index; 0x93 is nothing.</summary>
+        static readonly FaceTexture Nowhere = new FaceTexture { Number = -1, Entry = -1, Kind = FaceTextureKind.Nothing };
+
+        /// <summary>S: a texture number is a RES4 entry index; the layout's nothing number is nothing.</summary>
         FaceTexture ResolveAbsolute(int number)
         {
             var r = new FaceTexture { Number = number, Entry = number, Kind = FaceTextureKind.Missing };
-            if (number == NothingNumber) { r.Kind = FaceTextureKind.Nothing; r.Entry = -1; }
+            if (number == layout.NothingNumber) { r.Kind = FaceTextureKind.Nothing; r.Entry = -1; }
             else if (number < 0 || number >= res.Entries.Count)
                 r.Problem = $"texture {number} is outside RES4";
             else if (IsWall(res.Entries[number]))
@@ -194,11 +232,11 @@ namespace DreamForge.Formats
         /// <summary>S: what the upper band of a face of a wall type shows (for cells with Cell.UpperBand).</summary>
         public FaceTexture ResolveBand(int wallType, int face, int offset = 0) =>
             tables ? ResolveAbsolute(header.TextureTables[BandTable(face)][wallType] + offset)
-                   : new FaceTexture { Number = NothingNumber, Entry = -1, Kind = FaceTextureKind.Nothing };
+                   : Nowhere;
 
         /// <summary>
         /// RES4 entry of the upper band of a face (texel rows 0 .. BandTexels - 1 of it go on top of the wall), Nothing
-        /// when there is none (M, P, band height 0, number 0x93), Placeholder (with a warning) when it can't be resolved.
+        /// when there is none (M, P, band height 0, the nothing number), Placeholder (with a warning) when it can't be resolved.
         /// S adds <paramref name="offset"/> as <see cref="Resolve(int, int, int, int, int)"/> does.
         /// </summary>
         public int BandEntry(int wallType, int face, int offset = 0)
@@ -236,7 +274,7 @@ namespace DreamForge.Formats
 
         /// <summary>
         /// RES4 entry to draw for one half-row of a face: a wall texture, or a column shape drawn as a
-        /// masked wall. Placeholder (with a warning) only when it cannot be resolved; Nothing (S, 0x93) when the
+        /// masked wall. Placeholder (with a warning) only when it cannot be resolved; Nothing when the
         /// original draws nothing.
         /// </summary>
         public int WallEntry(int wallType, int face, int row, int half) => WallEntry(wallType, face, row, half, 0);

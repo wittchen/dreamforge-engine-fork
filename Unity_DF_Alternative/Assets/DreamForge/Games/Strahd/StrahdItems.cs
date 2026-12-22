@@ -15,9 +15,11 @@ namespace DreamForge.Games
             {
                 DexAdjust = DexAdjust, EncumbranceLimits = EncumbranceLimits, XpTable = XpTable,
                 DollMedium = DollMedium, DollSmall = DollSmall,
-                HandSpellFirst = 0x7E, HandSpellLast = 0x86,
+                HandSpellFirst = 0x7E, HandSpellLast = 0x86, WeaponSpellFirst = 0x7E, WeaponSpellLast = 0x86,
+                KindStones = 3, KindScrolls = 4, KindKeys = 5, KindArrows = 6,
+                KindHolds = new[] { new[] { 3, 5 }, new[] { 0, 3, 4, 5 }, new[] { 0, 1, 3, 4, 5, 6 } },      // container_accepts_kind
                 MageScrollFirst = 0xA7, MageScrollLast = 0xC9, PriestScrollFirst = 0xCA, PriestScrollLast = 0xE4, PriestScrollExtra = 0x12D,
-                Bow = 0x30, Sling = 0x31, Bracers = 0x51, DexterityGloves = 0x53, StrengthGloves = 0x54,
+                Bows = new[] { 0x30 }, Slings = new[] { 0x31, 0x5B }, AimingSlings = new[] { 0x5B }, Bracers = 0x51, DexterityGloves = 0x53, StrengthGloves = 0x54,
                 ProtectionRing = 0x46, SpellSlotRing = 0x48,
                 HandEffectItem = 0x67, HandItemEffect = 0x400000,
                 AnyContainerItem = 0x50, AnyContainerType = 0x14,
@@ -48,6 +50,7 @@ namespace DreamForge.Games
                     NoOintmentNeeded = "{0} does not need keoghtom's ointment",
                 },
             };
+            t.StartCharges = new int[15];
             for (int i = 0; i < t.StartCharges.Length; i++) t.StartCharges[i] = 12;
             int n = ContainerRows.GetLength(0);
             t.Containers = new ContainerType[n];
@@ -256,45 +259,6 @@ namespace DreamForge.Games
             if (m.Type == StaffImmune) return;
             m.Flags |= MonsterHeld;
             m.Timer = (int)((uint)(g.Random.Next() * 5) >> 15) * 180;
-        }
-
-        /// <summary>Potions with an effect over time: fire resistance, giant strength, speed.</summary>
-        public const int PotionFireResistance = 0x3D, PotionGiantStrength = 0x3E, PotionSpeed = 0x40;
-        const int FireResistEffect = 0x80000, SpeedEffect = 0x1000000, TicksPerTenHours = 0x2A30;
-
-        /// <summary>
-        /// Member <paramref name="member"/> drinks <paramref name="item"/>: fire resistance, giant strength (strength up by
-        /// at most 20 points, the change saved to be taken back; a second potion adds to it) or speed, each for 1d4+4 times ten hours. The dice are
-        /// rolled before the clock is read, as in the original.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/items/itemrule.c", "item_potion_drink")]
-        [OriginalBug("DF-E52", "the fork's find (review N8): a second potion of giant strength while the first works saves the strength it adds, 0 at the top, " +
-                               "in place of the first's boost, so the strength gained stays for good when the effect ends",
-                     "the second potion keeps the first's boost and adds what it adds; the effect ends with the strength from before (Thomas, 18.12.2026: fix)",
-                     "src/game/items/itemrule.c:71")]
-        public static void PotionDrink(GameState g, int member, int item)
-        {
-            var c = g.Party[member];
-            switch (item)
-            {
-                case PotionFireResistance:
-                    c.Effects |= FireResistEffect;
-                    c.EffectTimer[19] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
-                    break;
-                case PotionGiantStrength:
-                {
-                    int added = PartyInventory.AddStrength(g, member, 0x14);
-                    // DF-E52: a second potion while the first works keeps the first's boost and adds what it adds (0 at the top)
-                    c.GiantStrengthSaved = (c.Effects & PartyInventory.EffectGiantStrength) != 0 ? c.GiantStrengthSaved + added : added;
-                    c.Effects |= PartyInventory.EffectGiantStrength;
-                    c.EffectTimer[23] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
-                    break;
-                }
-                case PotionSpeed:
-                    c.Effects |= SpeedEffect;
-                    c.EffectTimer[24] = Dice.Roll(g.Random, 1, 4, 0, 4) * TicksPerTenHours + g.Clock.GameClock;
-                    break;
-            }
         }
 
         /// <summary>The five relics of the ending, asked in this order.</summary>

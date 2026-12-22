@@ -4,16 +4,21 @@
 // ghost), whether it is hostile, its wait between actions and its frames; its pictures, combat values, immunities,
 // special attacks and sounds. The game fills them from its type file (NPCS.DAT).
 using DreamForge.Core;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
     public sealed class MonsterType
     {
+        /// <summary>The bits of what the type can do as NPCS.DAT has them, for the game's own rules.</summary>
+        public int Abilities;
         /// <summary>A type with every field 0, for type numbers the table does not hold.</summary>
         public static readonly MonsterType None = new MonsterType();
 
         /// <summary>Half the side of the figure's square, 16.16 (+0x16 in S).</summary>
         public int Radius;
+        /// <summary>The height of its body (M: +0x16; <see cref="PartyMotion.SharesHeight"/>).</summary>
+        public int Height;
         /// <summary>Hit dice (+0x1d): a new figure rolls that many d8 when its flag word says so.</summary>
         public int HitDice;
         /// <summary>The flag word a new figure starts with (the dword at +0x35, MTYPE_MONSTER_FLAGS).</summary>
@@ -24,7 +29,7 @@ namespace DreamForge.Simulation
         public bool Ghost;
         /// <summary>The game's own rule (mon_type_is_hostile): the figure counts for move_point_in_hostile.</summary>
         public bool Hostile;
-        /// <summary>World steps between two of the figure's actions (+0x25, wait).</summary>
+        /// <summary>World steps between two of the figure's actions (+0x25, wait); in M clock ticks.</summary>
         public int Wait;
         /// <summary>Frames of its standing animation (+0x19, frames).</summary>
         public int Frames;
@@ -55,6 +60,22 @@ namespace DreamForge.Simulation
         public int KindFlags;
         /// <summary>Its sounds: growl (+0x3d), attack, hurt (from the monster sound base) and death (+0x3f to +0x43, from the world sound base; 0 none).</summary>
         public int Growl, AttackSound, HurtSound, DeathSound;
+        /// <summary>
+        /// M (NPCS.DAT): the number of its attacks (2: <see cref="SecondAttack"/> too); the first one's flags
+        /// (<see cref="NpcAttack.Ranged"/>); the second attack; the resistance word.
+        /// </summary>
+        public int Attacks, AttackFlags;
+        public NpcAttack SecondAttack = new NpcAttack();
+        public int Resistance;
+        /// <summary>M: half the reach of the first attack (16.16) and the picture it strikes in.</summary>
+        public int AttackHalfReach, AttackStrikePicture;
+
+        /// <summary>M: its attack <paramref name="number"/>, 1 or 2.</summary>
+        public NpcAttack Attack(int number) => number == 2 ? SecondAttack : new NpcAttack
+        {
+            Count = AttackCount, Sides = AttackSides, Add = AttackAdd, Flags = AttackFlags, Pictures = AttackPictures,
+            HalfReach = AttackHalfReach, StrikePicture = AttackStrikePicture,
+        };
 
         // Bits of the immunity word, the attack word and the kind flags (revenloft-re src/game/combat/combat.c,
         // combrule.c; include/records.h).

@@ -2,6 +2,8 @@
 // The conversation screen's layout as data in the original's pixels (docs/architecture.md, "Screens"): the game gives its
 // own (Games/<game>/...DialogueLayout). Places are given as the original gives them, a row (0 .. 399) and a column
 // (0 .. 319); the pictures as offsets from the conversations' RES entry (DialogueState.ResBase).
+using DreamForge.Core;
+
 namespace DreamForge.Simulation
 {
     /// <summary>Where the conversation screen draws and takes clicks, and which pictures, colours and texts it uses.</summary>
@@ -13,6 +15,12 @@ namespace DreamForge.Simulation
         /// <summary>The two halves of the background, the answer field, the speech box, an empty party slot, the four corners (frames 0 to 3), the middle piece of the party panel.</summary>
         public int TopPicture, BottomPicture, AnswerPicture, SpeechPicture, EmptySlotPicture, CornerPicture, MiddlePicture;
 
+        /// <summary>
+        /// A game whose screen is one picture: its entry in RES file <see cref="ScreenGroup"/>, counted from no base. The
+        /// speech box and the answer field are then the parts of it that are shown. -1: the pictures above.
+        /// </summary>
+        public int BackgroundPicture = -1, ScreenGroup = -1;
+
         // ---- the background
         /// <summary>Where the background's halves go.</summary>
         public int TopRow, TopCol, BottomRow, BottomCol;
@@ -22,6 +30,8 @@ namespace DreamForge.Simulation
         public int[] CornerRows = new int[4], CornerCols = new int[4];
         /// <summary>The field's part of the screen that is shown after the answer menu came up: row, column, rows, columns.</summary>
         public int FieldRow, FieldCol, FieldRows, FieldCols;
+        /// <summary>What is added to the row and column of every picture a script draws.</summary>
+        public int PictureRow, PictureCol;
         /// <summary>The clip window of a picture drawn in strips (script op 38): first and last row and column, both included (the column bounds as the original's clip window keeps them, on 4-pixel steps).</summary>
         public int ClipRow0, ClipCol0, ClipRow1, ClipCol1;
 
@@ -38,6 +48,13 @@ namespace DreamForge.Simulation
         public int AnswerTopRow, AnswerStep, AnswerNumberCol, AnswerTextCol, AnswerLineStep, AnswerTextWidth;
         /// <summary>The character after an answer's number.</summary>
         public char AnswerNumberMark = ':';
+        /// <summary>Each answer begins with the name of who says it and stands below the one before, however many lines that has; the rows left between two.</summary>
+        public bool AnswersWithNames;
+        public int AnswerGap;
+        /// <summary>What stands between the name and the answer.</summary>
+        public string NameSeparator = ": ";
+        /// <summary>The text's colour, and the one the answer under the pointer has instead.</summary>
+        public byte TextColour = DialogueState.TextRemapHighlight, HighlightColour = DialogueState.HighlightColour;
         /// <summary>The answer menu's pointer test: the row below the last answer's place, and the columns the original means to test (left, right).</summary>
         public int AnswerBottomRow, AnswerCol0, AnswerCol1;
 
@@ -50,6 +67,16 @@ namespace DreamForge.Simulation
         // ---- the party panel
         /// <summary>The portraits' row; the first one's column, the columns between two, the extra column of the right pair (members 2 and 3).</summary>
         public int PortraitRow, PortraitCol, PortraitStep, RightPairShift;
+        /// <summary>The portraits' columns, where they do not lie at even steps; null: the steps.</summary>
+        public int[] PortraitCols;
+        /// <summary>A frame of its own round each portrait (RES file <see cref="ScreenGroup"/>): its row and its column from the portrait's; null: none. The middle piece and the empty slots are then part of the background.</summary>
+        public int[] FramePictures;
+        public int FrameRow, FrameOffset;
+        /// <summary>A dead member's portrait is black.</summary>
+        public bool DeadIsBlack;
+        /// <summary>The button that writes the conversation into a file (<see cref="ConversationPrint"/>), its frames off and on: its picture (RES file <see cref="ScreenGroup"/>), its place, its click box; -1: none.</summary>
+        public int PrintPicture = -1, PrintRow, PrintCol;
+        public ScreenBox PrintBox;
         /// <summary>The black strip beside a portrait: its column after the portrait's, its rows and columns, its colour.</summary>
         public int StripOffset, StripRows, StripCols;
         public byte StripColour;
@@ -70,6 +97,9 @@ namespace DreamForge.Simulation
         public string DropPrompt = "";
         /// <summary>The click box of a portrait: rows from <see cref="DropClickRow"/>, <see cref="DropClickRows"/> of them; columns from the portrait's column without the right pair's extra column, <see cref="DropClickCols"/> of them.</summary>
         public int DropClickRow, DropClickRows, DropClickCols;
+
+        /// <summary>The first column of member <paramref name="k"/>'s portrait.</summary>
+        public int ColOf(int k) => PortraitCols != null ? PortraitCols[k] : k * PortraitStep + PortraitCol + (k >= 2 ? RightPairShift : 0);
 
         // ---- member status bits
         /// <summary>Status bits: gone (an empty slot, and every status at or above it), dead, paralysed, possessed, state 0x40, a companion who joined.</summary>

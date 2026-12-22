@@ -75,7 +75,7 @@ The export's manifests use the same names.
 |---|---|
 | Character screen | `RES2` 0 (statistics column and top of the paperdoll view), 2 (empty slot, spider web), 5 (switch box), 6 (AC shield), 7 (clock), 10 (backpack grid), 11 (spell book), 12–18 (mannequins); `RES1` portraits, item icons and worn pictures |
 | Paperdoll | worn picture = `RES1` *icon* + 360. Armour, cloaks and robes have a second picture (*icon* + 361) for short figures |
-| Play screen | `RES2` 95 (frame, buttons, arrow pad); portraits from `RES1` |
+| Play screen (*Stone Prophet*) | `RES2` 95 (frame, buttons, arrow pad); portraits from `RES1` |
 | Portraits | `RES1` 720–767 (men), 768–802 (women) |
 | Cursors | `RES0` 58, frames 0–11 (*Strahd's Possession*: `RES0` 62, frames 0–10) |
 | Compass (*Strahd's Possession*) | `RES0` 59, the band of 232 × 14 that scrolls under the compass window |
@@ -86,7 +86,7 @@ The export's manifests use the same names.
 - **Partial sets work.** Only pictures that have a file change.
 - **Keep the transparency** for icons, worn pictures, mannequin parts and cursors.
 - **The character screen** is composed at 4 × 320 × 400 once any of its art has an override (**CharacterScreen → Hd Scale**). Pictures without a file are drawn as blocks of their original pixels, so they look exactly as before.
-- **The play screen** (`RES2\95.png`) is used as it is. Its 256 × 256 viewport area is cut out so the 3D view shows through. The export writes it with the purple frame colours the original shows (colours 104–127 shifted by 48); start from that.
+- **The play screen** of *Menzoberranzan* and *Strahd's Possession* is composed from the game's pictures, frame and portraits, and takes no overrides; *Menzoberranzan* had them before its frame was composed. In *Stone Prophet* `RES2\95.png` is used as it is. Its 256 × 256 viewport area is cut out so the 3D view shows through. The export writes it with the purple frame colours the original shows (colours 104–127 shifted by 48); start from that.
 - **The compass band** (`RES0\59.png`, *Strahd's Possession*) replaces the whole band. Keep its shape: 232 wide to 14 high at any scale, with the first 40 columns repeated at the right end as in the original (columns c and c + 192 are the same). The window shows the band's middle part for the facing, placed by its share of the band's width, so a larger band moves in finer steps than the original's 192 positions. The edges are darkened by one factor per window column, the same darkening the original's palette shading gives on average; the original's fixed corner colours are not applied. The window is drawn at its place in the 320 × 400 screen and scales with it. Without the file the compass is the original, pixel for pixel.
 - **Films have no overrides.** While a film runs (*Strahd's Possession*'s `CINEnn.ANM`), the whole screen shows its pictures at 320 × 400 in the film's own palette, also when other whole-screen art has overrides.
 - **New files are picked up when Play starts.**

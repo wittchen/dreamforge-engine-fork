@@ -48,7 +48,7 @@ namespace DreamForge.Simulation
                     var src = DoorLeaves.Face(objects, nx, ny, face);
                     // Row 0, the only texture across: the number that draws nothing only comes with the texture-table
                     // header, whose walls are one row high with one texture across a face (Formats/LevelTextures).
-                    if (textures.WallEntry(src.WallType, face, 0, 0, src.Offset) != LevelTextures.Nothing) continue;
+                    if (textures.At(nx, ny).WallEntry(src.WallType, face, 0, 0, src.Offset) != LevelTextures.Nothing) continue;
                     result.Add(new EmptyFace { X = x, Y = y, Dx = dx, Dy = dy });
                 }
             }

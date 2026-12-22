@@ -34,15 +34,18 @@ namespace DreamForge.Simulation
         /// The shade pair of a sprite drawn at <paramref name="size"/> (the draw list's size, smaller for the two-layer
         /// figure): entry (size rounded down to whole 8ths, halved) plus <paramref name="shadeAdd"/> (the figure type's word
         /// +0x27, 0 for the other kinds) of the wall table; beyond the table's end unshaded (0, not the last pair as for
-        /// walls). Capped at 0x808 as one 16-bit number, before the odd columns swap the bytes.
+        /// walls). Capped at 0x808 as one 16-bit number, before the odd columns swap the bytes. <paramref name="light"/>
+        /// steps come off both (M, <see cref="DrawEntry.Light"/>), never below 0.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprscale.c", "view_draw_scaled_sprite")]
-        public static int Pair(RowShade s, int size, int shadeAdd)
+        [PortedFrom("menzo-code2", "0x0005160c")]
+        public static int Pair(RowShade s, int size, int shadeAdd, int light = 0)
         {
             if (s == null) throw new ArgumentNullException(nameof(s));
             int k = ((size & 0xFFF8) >> 1) + shadeAdd;
             int sh = k >= 0 && k < s.Walls.Length ? s.Walls[k] : 0;
-            return sh > 0x808 ? 0x808 : sh;
+            if (sh > 0x808) sh = 0x808;
+            return light == 0 ? sh : Math.Max(0, (sh & 0xFF) - light) | Math.Max(0, (sh >> 8) - light) << 8;
         }
 
         /// <summary>

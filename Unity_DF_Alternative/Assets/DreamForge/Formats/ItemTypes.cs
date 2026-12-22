@@ -36,6 +36,8 @@ namespace DreamForge.Formats
         public int Grip;
         /// <summary>Bits 2-5 of the u16 at +0x35: speed, ticks between blows / 9.</summary>
         public int Speed;
+        /// <summary>+0x36, u8: the speed in the second game's data, ticks between blows / 9 (menzo-code2 0x0003a720); there the byte at +0x35 is the grip alone.</summary>
+        public int SpeedByte;
         /// <summary>+0x39, +0x3A: damage sides and add (damage = <see cref="DamageDice"/> d sides + add).</summary>
         public int DamageSides, DamageAdd;
         /// <summary>+0x3B..+0x3D: damage against large targets: dice, sides, add.</summary>
@@ -99,6 +101,7 @@ namespace DreamForge.Formats
                     Magic = (short)(b[o + 0x32] | b[o + 0x33] << 8),
                     Grip = b[o + 0x35] & 3,
                     Speed = b[o + 0x35] >> 2 & 0xF,
+                    SpeedByte = b[o + 0x36],
                     DamageSides = b[o + 0x39],
                     DamageAdd = b[o + 0x3A],
                     LargeDice = b[o + 0x3B],

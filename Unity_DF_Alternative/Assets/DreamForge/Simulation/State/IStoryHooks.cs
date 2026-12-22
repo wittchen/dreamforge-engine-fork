@@ -12,7 +12,8 @@ namespace DreamForge.Simulation
         /// The party walks into a solid wall of wall type <paramref name="slot"/> (story_mirror_touch, revenloft-re
         /// src/game/party/move.c:265): <paramref name="result"/> gets 0 when the wall blocks, 1 when the game moved the
         /// party elsewhere (the move counts as free), 2 when the game handled the touch and put the party back (the move
-        /// ends there, blocked; B109).
+        /// ends there, blocked; B109), <see cref="PartyMotion.WallLetsThrough"/> when the party goes through this wall: its cell
+        /// does not block, the others are tested on.
         /// </summary>
         IEnumerable<Request> TouchWall(int slot, Out<int> result);
 
@@ -23,6 +24,18 @@ namespace DreamForge.Simulation
         /// elsewhere. It starts at -1.
         /// </summary>
         IEnumerable<Request> FixtureTouched(int fixture, Out<int> result);
+
+        /// <summary>The running game is collected into <paramref name="save"/>: the game puts in what only it has.</summary>
+        void Saving(DreamForge.Formats.SaveGame save);
+
+        /// <summary><paramref name="save"/>'s common parts are taken over, its level is entered next: the game takes what only it has.</summary>
+        void Loading(DreamForge.Formats.SaveGame save);
+
+        /// <summary><paramref name="save"/>'s level is entered: the game sets what the entry had changed.</summary>
+        void Loaded(DreamForge.Formats.SaveGame save);
+
+        /// <summary>The party is about to go from level <paramref name="level"/> to <paramref name="newLevel"/>, which is not read yet.</summary>
+        void Leaving(int level, int newLevel);
 
         /// <summary>The quest flags entering level <paramref name="level"/> sets, also when it is the current one (level_entry_flags, src/game/level/load.c:311).</summary>
         void LevelEntryFlags(int level);
@@ -92,7 +105,9 @@ namespace DreamForge.Simulation
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (the third argument of
         /// item_use_hand is <paramref name="target"/>): <paramref name="handled"/> gets 1 when the game's own item numbers
         /// took the use (the story items, documents and the game's special cases of item_use_hand,
-        /// src/game/items/use.c:777), 0 when the general rules go on.
+        /// src/game/items/use.c:777), 0 when the general rules go on. Hand -1: the item on the cursor
+        /// (<see cref="GameState.HeldItem"/>), used on the member's doll (<see cref="ItemTables.DrunkAtHead"/>); no hand is
+        /// busy then, and an item used up empties the cursor.
         /// </summary>
         IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled);
 
@@ -101,6 +116,34 @@ namespace DreamForge.Simulation
         /// puzzle at the end of floor_item_drop, src/game/world/interact.c:609).
         /// </summary>
         IEnumerable<Request> ItemDropped(int type);
+
+        // ==== Stage "items and inventory" (begin) ====
+
+        /// <summary>
+        /// Item slot <paramref name="slot"/> of member <paramref name="member"/> holds <paramref name="newItem"/> now, where
+        /// <paramref name="oldItem"/> was (-1: empty): called after the change on every way an item takes, for what an item
+        /// does while it is worn (M: the helms). The general effects (gloves, rings) are the mechanics' own.
+        /// </summary>
+        void SlotChanged(int member, int slot, int oldItem, int newItem);
+
+        /// <summary>
+        /// The item that <paramref name="held"/>, put on <paramref name="inSlot"/>, becomes with it
+        /// (<see cref="ItemTables.Joins"/>), with what the story starts then; -1 when the two do not go together. The caller
+        /// puts the new item into the slot and empties the cursor.
+        /// </summary>
+        int JoinItems(int inSlot, int held);
+
+        /// <summary>
+        /// Timed effect <paramref name="effect"/> (its number, over both words) of member <paramref name="member"/> has ended,
+        /// its bit and end time cleared: what the game undoes besides the general effects (MemberEffects.EffectExpire). What
+        /// takes frames, as a fall, is the game's main loop's, after MemberEffects.ExpireEffects.
+        /// </summary>
+        void EffectEnded(int member, int effect);
+
+        /// <summary>Half an hour of game time has passed, after the poison and disease step (<see cref="GameClock.AdvanceTime"/>).</summary>
+        IEnumerable<Request> HalfHourPassed();
+
+        // ==== Stage "items and inventory" (end) ====
 
         // Combat: the game's rules for its own figure types and people (revenloft-re src/game/combat/combrule.c, damage.c).
         // None of them shows a picture or waits.
@@ -145,6 +188,33 @@ namespace DreamForge.Simulation
         /// <paramref name="damage"/> itself; false when the figure's immunities apply. <paramref name="roll"/> is the d20 shown.
         /// </summary>
         bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage);
+
+        /// <summary>What the game's own things take off the number member <paramref name="member"/> must reach in a saving throw, against spells (<paramref name="spell"/>) or death.</summary>
+        int SaveBonus(int member, bool spell);
+
+        /// <summary>What the game's own effects of the party add to a figure's attack roll against member <paramref name="member"/>.</summary>
+        int FigureRollChange(int member);
+
+        /// <summary><paramref name="figure"/> cannot see member <paramref name="member"/>, by a rule of the game's own.</summary>
+        bool HiddenFrom(int member, PlacedObject figure);
+
+        /// <summary>
+        /// The blow of <paramref name="figure"/>, with the flags of its attack (<see cref="Formats.NpcAttack"/>), has hit
+        /// member <paramref name="member"/>: what it does beside the damage happens here; returns the damage.
+        /// </summary>
+        int FigureHits(PlacedObject figure, int member, int flags, int damage);
+
+        /// <summary>Figure <paramref name="index"/> of the level, dead, has fallen: what follows in the story.</summary>
+        IEnumerable<Request> FigureFell(int index);
+
+        /// <summary>The blow of <paramref name="figure"/> has hurt member <paramref name="member"/>: what follows in the story.</summary>
+        IEnumerable<Request> BlowLanded(PlacedObject figure, int member);
+
+        /// <summary>Member <paramref name="member"/> dies of its wounds, its magic is gone: what it still says, before <see cref="MemberDied"/>.</summary>
+        IEnumerable<Request> MemberDies(int member);
+
+        /// <summary>The party has come into another cell of its level.</summary>
+        IEnumerable<Request> CellEntered();
 
         /// <summary>Member <paramref name="member"/> has died of its wounds (combat_member_died, damage.c:47-57: the game's story of a death).</summary>
         void MemberDied(int member);
@@ -206,8 +276,14 @@ namespace DreamForge.Simulation
         // Conversations: the game's own numbers around the conversation interpreter and the companions
         // (revenloft-re src/game/script/dialogue.c).
 
-        /// <summary>The party holds all pieces of the game's item in pieces (script op 8 with 0xffff, party_has_all_item_pieces).</summary>
-        bool HasAllItemPieces();
+        /// <summary>
+        /// Script op 8 with <paramref name="word"/> when it means something of the game's own (all pieces of an item, an
+        /// item with two numbers): <paramref name="has"/> says whether the party has it. False: an item's number like any other.
+        /// </summary>
+        bool HasScriptItem(int word, out bool has);
+
+        /// <summary>Script op 40 with <paramref name="word"/> when the game takes something else than that one item; false: that item.</summary>
+        bool RemoveScriptItem(int word);
 
         /// <summary>
         /// Script op 22 with <paramref name="word"/>: the figures of that type leave the level, with the game's own words
@@ -239,6 +315,18 @@ namespace DreamForge.Simulation
 
         /// <summary>Script op 29 does nothing in conversation <paramref name="conversation"/> but skip its operand (script_step).</summary>
         bool ConversationSkipsMusic(int conversation);
+
+        /// <summary>Script op 2 is about to say text <paramref name="text"/> with voice <paramref name="voice"/>: the game may say another.</summary>
+        void LineSaid(int conversation, ref int voice, ref int text);
+
+        /// <summary>The member who says an answer whatever its conditions, the answer's last text being <paramref name="text"/> (-1: not chosen yet); -1: the conditions choose.</summary>
+        int AnswerSpeaker(int conversation, int text);
+
+        /// <summary>The companion of template <paramref name="template"/> has joined in slot <paramref name="slot"/>.</summary>
+        void CompanionJoined(int slot, int template);
+
+        /// <summary>The companion of slot <paramref name="slot"/> has left and lies in template <paramref name="template"/> again, without its items.</summary>
+        IEnumerable<Request> CompanionStored(int slot, int template);
 
         /// <summary>Member <paramref name="member"/> cannot be chosen to leave in conversation <paramref name="conversation"/>, besides the general rules (dialogue_choose_member_to_drop).</summary>
         bool StaysInConversation(int conversation, int member);

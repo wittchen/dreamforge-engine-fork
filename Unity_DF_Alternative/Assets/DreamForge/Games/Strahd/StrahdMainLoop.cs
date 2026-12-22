@@ -112,51 +112,51 @@ namespace DreamForge.Games
                 switch ((ushort)code)
                 {
                     case 0x53:
-                        yield return Request.Call(QuickSave(g));
+                        yield return Request.Call(SaveScreens.QuickSave(g));
                         break;
                     case 0x149:
-                        if (Keyboard.IsDown(g, Keyboard.ScanUp)) Intent(m, 4, 1);
-                        else if (Keyboard.IsDown(g, Keyboard.ScanDown)) Intent(m, 5, 1);
-                        else Intent(m, 1, 1);
+                        if (Keyboard.IsDown(g, Keyboard.ScanUp)) PartyDrive.Intent(m, 4, 1);
+                        else if (Keyboard.IsDown(g, Keyboard.ScanDown)) PartyDrive.Intent(m, 5, 1);
+                        else PartyDrive.Intent(m, 1, 1);
                         break;
                     case 0x147:
-                        if (Keyboard.IsDown(g, Keyboard.ScanUp)) Intent(m, 4, -1);
-                        else if (Keyboard.IsDown(g, Keyboard.ScanDown)) Intent(m, 5, -1);
-                        else Intent(m, 1, -1);
+                        if (Keyboard.IsDown(g, Keyboard.ScanUp)) PartyDrive.Intent(m, 4, -1);
+                        else if (Keyboard.IsDown(g, Keyboard.ScanDown)) PartyDrive.Intent(m, 5, -1);
+                        else PartyDrive.Intent(m, 1, -1);
                         break;
                     case 0x148:
-                        if (Keyboard.IsDown(g, Keyboard.ScanHome)) Intent(m, 4, -1);
-                        else if (Keyboard.IsDown(g, Keyboard.ScanPageUp)) Intent(m, 4, 1);
-                        else Intent(m, 0, -1);
+                        if (Keyboard.IsDown(g, Keyboard.ScanHome)) PartyDrive.Intent(m, 4, -1);
+                        else if (Keyboard.IsDown(g, Keyboard.ScanPageUp)) PartyDrive.Intent(m, 4, 1);
+                        else PartyDrive.Intent(m, 0, -1);
                         break;
                     case 0x150:
-                        if (Keyboard.IsDown(g, Keyboard.ScanHome)) Intent(m, 5, -1);
-                        else if (Keyboard.IsDown(g, Keyboard.ScanPageUp)) Intent(m, 5, 1);
-                        else Intent(m, 0, 1);
+                        if (Keyboard.IsDown(g, Keyboard.ScanHome)) PartyDrive.Intent(m, 5, -1);
+                        else if (Keyboard.IsDown(g, Keyboard.ScanPageUp)) PartyDrive.Intent(m, 5, 1);
+                        else PartyDrive.Intent(m, 0, 1);
                         break;
                     case 0x14d:
                     case 0x151:
-                        Intent(m, 2, 1);
+                        PartyDrive.Intent(m, 2, 1);
                         break;
                     case 0x14b:
                     case 0x14f:
-                        Intent(m, 2, -1);
+                        PartyDrive.Intent(m, 2, -1);
                         break;
                     case 0x14c:
                         Array.Clear(m.Velocity, 0, MotionState.Axes);
                         m.IntentA = -1;
                         break;
                     case 0x52:
-                        if (Keyboard.ShiftState(g, Keyboard.ShiftLeft | Keyboard.ShiftRight) != 0) yield return Request.Call(QuickLoad(g));
+                        if (Keyboard.ShiftState(g, Keyboard.ShiftLeft | Keyboard.ShiftRight) != 0) yield return Request.Call(SaveScreens.QuickLoad(g));
                         break;
                     case 0x54:
                         ShowTimeOfDay(g);
                         break;
                 }
                 Keyboard.Drain(g);
-                if (g.PauseRequested != 0) yield return Request.Call(Pause(g));
+                if (g.PauseRequested != 0) yield return Request.Call(GamePause.Run(g));
                 Keyboard.Drain(g);
-                Accelerate(g);
+                PartyDrive.Accelerate(g);
                 Keyboard.Drain(g);
                 m.IntentA = -1;
                 Ticks.FrameMark(g);
@@ -190,83 +190,7 @@ namespace DreamForge.Games
             }
         }
 
-        static void Intent(MotionState m, int a, int b)
-        {
-            m.IntentA = a;
-            m.IntentB = b;
-        }
-
-        // The loop's velocity part: the intent's axis accelerates (going forward or back while turning drives the forward
-        // and turn axes together), the others brake towards 0 (axis 5 never brakes), then this frame's motion values: the
-        // mouse's when it moved, else the velocities'.
-        static void Accelerate(GameState g)
-        {
-            var m = g.Motion;
-            var v = m.Velocity;
-            int a = m.IntentA, b = m.IntentB, i = 0;
-            if (a > -1)
-            {
-                if (a == 4 && v[4] == 0) v[4] = (short)(Math.Abs((int)v[0]) * b);
-                if (a == 5 && v[5] == 0) v[5] = (short)(Math.Abs((int)v[5]) * b);   // B761: the original reads v[5], not v[0]
-                v[a] = (short)(v[a] + b * m.Accel[a]);
-                MovePanel.ClampAxis(g, a);
-                if (a == 4)
-                {
-                    v[0] = (short)-Math.Abs((int)v[4]);
-                    v[1] = v[4];
-                    MovePanel.ClampAxis(g, 0);
-                    i = 2;
-                    MovePanel.ClampAxis(g, 1);
-                }
-                if (a == 5)
-                {
-                    v[0] = (short)Math.Abs((int)v[5]);
-                    v[1] = v[5];
-                    MovePanel.ClampAxis(g, 0);
-                    i = 2;
-                    MovePanel.ClampAxis(g, 1);
-                }
-            }
-            for (; i < 5; i++)
-            {
-                if (i == a && b * v[i] >= 0) continue;
-                if (v[i] > 0)
-                {
-                    v[i] = (short)(v[i] - m.Decel[i]);
-                    if (v[i] < 0) v[i] = 0;
-                }
-                else if (v[i] < 0)
-                {
-                    v[i] = (short)(v[i] + m.Decel[i]);
-                    if (v[i] > 0) v[i] = 0;
-                }
-            }
-            unchecked
-            {
-                if (m.Forward != 0 || m.Turn != 0 || m.Strafe != 0)
-                {
-                    m.Turn = (short)((uint)(m.Turn * 10) >> 3);
-                    m.Forward = (short)((uint)(m.Forward * 20) >> 3);
-                }
-                else
-                {
-                    m.Strafe = v[2];
-                    m.Turn = (short)((uint)(v[1] * 20) >> 3);
-                    m.Forward = (short)((uint)((v[3] + v[0]) * 20) >> 3);
-                }
-            }
-        }
-
-        /// <summary>The key code of P, which ends the pause (the code the event reader gives for scan code 0x19).</summary>
-        public const int PauseKey = 0x50;
-        /// <summary>
-        /// The pause's message (g_msg_game_paused) and the time of day's (g_fmt_time_of_day, the hour and the next). The
-        /// pause key is the presentation's (Runtime/World/SimulationKeys.cs: B goes in as the original's P); when that table
-        /// changes, change the key named here too.
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel; " +
-                                               "the original says: Game is paused...Press 'P' to continue")]
-        public const string PausedMessage = "Game is paused...Press 'B' to continue";
+        /// <summary>The time of day's message (g_fmt_time_of_day, the hour and the next).</summary>
         public const string TimeOfDayFormat = "It is currently between {0}:00 and {1}:00 R.S.T.";
 
         /// <summary>The T key's case: the message line shows the hour of the time of day and the next one.</summary>
@@ -276,32 +200,6 @@ namespace DreamForge.Games
             int hour = g.Clock.TimeOfDay >> 16;
             g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
             MessageLine.Draw(g);
-        }
-
-        /// <summary>
-        /// The pause: the world and the game clock stand and the message line says so; it waits until P, held when the
-        /// pause began, is let go and pressed again, takes that key, ends the message and goes on.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_pause")]
-        [NotOriginal(NotOriginalKind.Addition, "a P pressed and let go between two ticks also ends the pause (the request its press posts is read); " +
-                                               "the original reads the key without pause, the simulation once a tick; so a P held at the start, let go and pressed again " +
-                                               "within one tick is missed, and P must be pressed once more")]
-        public static IEnumerable<Request> Pause(GameState g)
-        {
-            g.WorldActive = 0;
-            Ticks.Push(g, 0);
-            g.PostMessage(PausedMessage);
-            MessageLine.Draw(g);
-            while (Keyboard.NextEvent(g, false) == PauseKey) yield return Request.Frame(1);
-            g.PauseRequested = 0;
-            while (Keyboard.NextEvent(g, false) != PauseKey && g.PauseRequested == 0) yield return Request.Frame(1);
-            if (Keyboard.NextEvent(g, false) == PauseKey) Keyboard.NextEvent(g, true);
-            g.MessageExpires = g.Clock.Ticks - 1;
-            MessageLine.Expire(g);
-            Ticks.Pop(g);
-            g.WorldActive = 1;
-            Keyboard.Drain(g);
-            g.PauseRequested = 0;
         }
 
         /// <summary>
@@ -465,44 +363,5 @@ namespace DreamForge.Games
         static IEnumerable<Request> GameMenu(GameState g) => Simulation.GameMenu.Run(g);
 
         // ==== Stage "spells and rest", area 4: the game menu (end) ====
-
-        // ==== Stage "saves", area 2: quick save and quick load (begin) ====
-
-        /// <summary>
-        /// The quick save: the game into the quick save's slot (SAVE00) under the quick save's name; when the slot cannot be
-        /// written the message line says so. Without the game's save layout or slots nothing happens.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_quick_save")]
-        [OriginalBug("DF-E63", "after the quick save the level saving stayed inhibited until the game menu closed, so a level left before that came back as it was at the quick save: figures killed stood again, items taken lay there again (the fork's find)",
-                     "no inhibit: every visited level lives in GameState.Levels and is written with each save", "src/game/save/save.c:336-338")]
-        [OriginalBug("B039", "a failure left the slot folder template cut at SAVE00, so the slot lists read every slot as empty until a later success", "each slot's folder is named anew (SaveGames.SlotFolder)", "src/game/save/save.c:342-346")]
-        [NotOriginal(NotOriginalKind.Addition, "the slot is written whole or not at all, so a failure is the original's failed copy (Could not quick save in the message line); " +
-                                               "the original's panel for a SAVE.DAT that could not be written in the work folder (Game not quick saved ...) has no work folder to fail in")]
-        static IEnumerable<Request> QuickSave(GameState g)
-        {
-            var l = g.SaveScreen;
-            if (l == null || g.SaveStore == null) yield break;
-            if (!SaveGames.Save(g, g.SaveStore, SaveGames.QuickSlot, l.QuickName)) g.PostMessage(l.QuickSaveFailed);
-        }
-
-        /// <summary>
-        /// The quick load: the quick save's slot (SAVE00) loaded into the running game; when it holds no save, or none that
-        /// reads, the message line says so and the game stays as it was. Without the game's save layout or slots nothing happens.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/save/save.c", "save_quick_load")]
-        [OriginalBug("B038", "a failure left the slot folder template cut at SAVE00, so the slot lists read every slot as empty until a later success", "each slot's folder is named anew (SaveGames.SlotFolder)", "src/game/save/save.c:358-372")]
-        [OriginalBug("DF-E60", "the work folder was emptied and SAVE00 copied in before it was known that it held a readable save, and a failed read said nothing (the fork's find)",
-                     "the slot is read whole first; when it holds no readable save the game stays as it was and the message line says Could not quick restore", "src/game/save/save.c:367-375")]
-        static IEnumerable<Request> QuickLoad(GameState g)
-        {
-            var l = g.SaveScreen;
-            if (l == null || g.SaveStore == null) yield break;
-            var loaded = new Out<bool>();
-            if (g.SaveStore.Exists(SaveGames.QuickSlot)) yield return Request.Call(SaveGames.Load(g, g.SaveStore, SaveGames.QuickSlot, loaded));
-            if (!loaded.Value) g.PostMessage(l.QuickRestoreFailed);
-        }
-
-        // ==== Stage "saves", area 2: quick save and quick load (end) ====
-
     }
 }

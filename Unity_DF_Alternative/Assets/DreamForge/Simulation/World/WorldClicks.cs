@@ -21,7 +21,7 @@ namespace DreamForge.Simulation
         public const int ScreenView = 0, ScreenInventory = 1, ScreenAutomap = 4;
         /// <summary>The presentation's hit kinds (<see cref="InputState.SightKind"/>).</summary>
         public const int SightFigure = 1, SightFixture = 2, SightFloorItem = 3;
-        /// <summary>A click in the view below this screen row drops the held item.</summary>
+        /// <summary>A click in the view below this screen row drops the held item (S; a game's own: <see cref="ClickTables.DropRow"/>).</summary>
         public const int DropRow = 0xbc;
         /// <summary>The view's first screen column: the column records count from here.</summary>
         public const int ViewColumn0 = 0x20;
@@ -95,7 +95,10 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
         {
             int i = CaseAt(g.Controls, x, y);
-            if (i == CaseView)
+            if (i < 0) yield break;
+            var area = g.Controls.Areas[i];
+            if (area.Action == ScreenAction.View && g.Clicks.ByRecord) yield return Request.Call(ClickViewByRecord(g, x, y, fl, sightKind, sightIndex));
+            else if (area.Action == ScreenAction.View)
             {
                 bool walk = true, miss = false;
                 if ((fl & 2) != 0)
@@ -103,7 +106,7 @@ namespace DreamForge.Simulation
                     HandUse.SelectNextHand(g);
                     walk = false;
                 }
-                else if (g.HeldItem != -1 && x > DropRow)
+                else if (g.HeldItem != -1 && x > g.Clicks.DropRow)
                 {
                     yield return Request.Call(FloorItems.DropChecked(g, y, g.HeldItem, g.HeldFlag, g.PartyX, g.PartyY, true, true));
                     walk = false;
@@ -134,7 +137,7 @@ namespace DreamForge.Simulation
                                         yield return Request.Call(ClickLock(g, p.Row, p.Position, p.Texture, obj, used));
                                         if (used.Value != 0) walk = false;
                                         break;
-                                    case CellObjects.KindPicture:
+                                    case var _ when g.Here.Objects.IsPicture(obj):
                                         yield return Request.Call(PicturePage.Show(g, obj.ExtraArg1));
                                         walk = false;
                                         break;
@@ -162,24 +165,65 @@ namespace DreamForge.Simulation
                 }
                 yield break;
             }
-            if (i >= 1 && i <= 16)
+            else if (area.Action == ScreenAction.Hand) yield return Request.Call(HandUse.ClickHand(g, area.Member, area.Index, fl));
+            else if (area.Action == ScreenAction.Caster) SpellPanels.Toggle(g, area.Member);
+            else if (area.Action == ScreenAction.Portrait) yield return Request.Call(HandUse.ClickMember(g, area.Member, x, y, fl));
+            else if (area.Action == ScreenAction.SpellBar)
             {
-                int member = (i - 1) / 4;
-                switch ((i - 1) % 4)
+                if (g.SpellPanelOpen[area.Index] != SpellPanels.Closed) yield return Request.Call(SpellPanels.Click(g, area.Index, x, y));
+            }
+            else if (area.Action == ScreenAction.StepToggle) ToggleStepMode(g);
+            else if (area.Action == ScreenAction.MovePanel) MovePanel.ClickMove(g, x, y);
+            else if (area.Action == ScreenAction.QuickSave) yield return Request.Call(SaveScreens.QuickSave(g));
+            else if (area.Action == ScreenAction.QuickLoad) yield return Request.Call(SaveScreens.QuickLoad(g));
+            else if (area.Action == ScreenAction.GameMenu && g.OwnMenu != null) yield return Request.Call(g.OwnMenu(g));
+        }
+
+        /// <summary>
+        /// A click in the view by M's rules. The right button takes the floor item under it; with an item on the pointer it
+        /// puts the item down below <see cref="ClickTables.DropRow"/> and throws it above, but an item that cannot be put
+        /// down (<see cref="ClickTables.Undroppable"/>) only raises its story event. The left button uses what is under it,
+        /// a figure, then the door, switch, lock or picture on the wall (<see cref="RecordClicks.PointAt"/>), and else
+        /// walks the party towards it.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00037328")]
+        [OriginalBug("DF-E241", "as B143: a right click that took nothing, an item that cannot be put down and a picture looked at walked the party; the walk's first tick took the column less the view's first",
+                     "only an unused left click walks, to its own column", "0x00037328")]
+        static IEnumerable<Request> ClickViewByRecord(GameState g, int x, int y, int fl, int sightKind, int sightIndex)
+        {
+            var used = new Out<int>();
+            if ((fl & Mouse.ButtonRight) != 0)
+            {
+                int item = g.HeldItem;
+                if (item == -1) yield return Request.Call(Sprites(g, fl, sightKind, sightIndex, used));
+                else if (FloorItems.Refuses(g, item)) yield break;
+                else if (x > g.Clicks.DropRow) yield return Request.Call(FloorItems.DropChecked(g, y, item, g.HeldFlag, g.PartyX, g.PartyY, true, true));
+                else
                 {
-                    case 0: yield return Request.Call(HandUse.ClickHand(g, member, 0, fl)); break;
-                    case 1: SpellPanels.Toggle(g, member); break;
-                    case 2: yield return Request.Call(HandUse.ClickHand(g, member, 1, fl)); break;
-                    case 3: yield return Request.Call(HandUse.ClickMember(g, member, x, y, fl)); break;
+                    yield return Request.Call(ThrownItems.Throw(g, item, g.HeldFlag, y - ViewColumn0, -1));
+                    g.SetHeldItem(-1, 0);
+                }
+                yield break;
+            }
+            if ((fl & Mouse.ButtonLeft) == 0) yield break;
+            yield return Request.Call(Sprites(g, fl, sightKind, sightIndex, used));
+            if (used.Value == 0 && RecordClicks.PointAt(g, x, y - ViewColumn0, out var p))
+            {
+                var obj = g.Here.Objects.Find(p.CellX, p.CellY);
+                if (obj?.Kind == CellObjects.KindDoor) used.Value = ToggleDoor(g, p.CellX, p.CellY, obj) ? 1 : 0;
+                else if (obj?.Kind == CellObjects.KindSwitch) yield return Request.Call(ClickSwitch(g, p.Row, p.Position, p.Texture, obj, used));
+                else if (obj?.Kind == CellObjects.KindLock) yield return Request.Call(ClickLock(g, p.Row, p.Position, p.Texture, obj, used));
+                else if (g.Here.Objects.IsPicture(obj))
+                {
+                    used.Value = 1;
+                    int picture = obj.Overlay >> 8 & 0xff;
+                    if (picture == g.Clicks.StoryPicture) yield return Request.Call(Conversation.Start(g, g.Clicks.StoryConversation));
+                    else if (g.Clicks.SpokenFrom < 0 || picture < g.Clicks.SpokenFrom) yield return Request.Call(PicturePage.Show(g, picture));
                 }
             }
-            else if (i == CaseSpellPanel0 || i == CaseSpellPanel1)
-            {
-                int panel = i - CaseSpellPanel0;
-                if (g.SpellPanelOpen[panel] != SpellPanels.Closed) yield return Request.Call(SpellPanels.Click(g, panel, x, y));
-            }
-            else if (i == CaseStepMode) ToggleStepMode(g);
-            else if (i == CaseMovePanel) MovePanel.ClickMove(g, x, y);
+            if (used.Value != 0) yield break;
+            MovePanel.BeginViewClick(g);
+            MovePanel.ClickMove(g, x, y);
         }
 
         /// <summary>The click case under screen row <paramref name="x"/>, column <paramref name="y"/>: the index of the first click area holding it, -1 for none.</summary>
@@ -215,16 +259,17 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> Sprites(GameState g, int fl, int kind, int index, Out<int> taken)
         {
             taken.Value = 0;
-            if (kind < SightFigure || kind > SightFloorItem || !InReach(g, kind, index, DrawList.ClickMinScale)) yield break;   // view_sprite_screen_box
+            if (kind < SightFigure || kind > SightFloorItem || !InReach(g, kind, index, g.Clicks.ClickMinScale)) yield break;   // view_sprite_screen_box
             if (kind == SightFloorItem)
             {
-                if ((fl & 1) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
+                if ((fl & (g.Clicks.ByRecord ? Mouse.ButtonRight : Mouse.ButtonLeft)) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
                 if (g.HeldItem != -1)
                 {
                     taken.Value = 1;
                     yield break;
                 }
                 int type = g.Here.FloorItems[index].Type;
+                if (g.Numbers.ItemTrap != null) yield return Request.Call(g.Numbers.ItemTrap(g, g.Here.FloorItems[index]));
                 FloorItems.Take(g, index);
                 var info = g.ItemTypes?[type];
                 string text = g.Clicks.PickUpMessage + (g.ItemTypes != null ? g.ItemTypes.Name(type) : "");
@@ -237,7 +282,7 @@ namespace DreamForge.Simulation
             {
                 // The game's figures to talk to or greet are no hostile types, so the original's order (talk, greet, then
                 // the attack) holds when the attack comes first here.
-                if (g.Here.Monsters[index].Absent || !g.DrawList.InAttackReach(index)) yield break;
+                if (!g.Numbers.FiguresFight || !FigureCombat.Strikeable(g, g.Here.Monsters[index]) || !g.DrawList.InAttackReach(index)) yield break;
                 int member = g.ActiveHand / 2, hand = g.ActiveHand % 2;
                 if ((fl & 1) != 0 && g.Party[member] != null && HandRules.Usable(g, member, hand) && HandRules.CanAttack(g, member, hand))
                     yield return Request.Call(HandUse.UseHand(g, member, hand, index));
@@ -250,12 +295,13 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// What the pointer is over in the 3D view, for its picture: the presentation's hit (<paramref name="kind"/>,
-        /// <paramref name="index"/>) after the game's rules: 2 something to click or talk to, 1 a hostile figure, 0 nothing
+        /// <paramref name="index"/>) after the game's rules: 3 a floor item (M only), 2 something to click or talk to, 1 a hostile figure, 0 nothing
         /// (also while a screen other than the view is up, such as a picture; a spoken sentence or a placard is no screen).
         /// A figure or fixture the last frame's draw list does not show at <see cref="PointerMinScale"/> or more (too far, or
         /// not drawn) counts as nothing, and so does a hostile figure not near enough to attack (<see cref="DrawList.InAttackReach"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
+        [PortedFrom("menzo-code2", "0x0004a110")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the pointer, not the draw list's " +
                                                "click boxes; a hostile figure the original skips does not show one behind it. " +
                                                "The box the sprite pass gives from PointerMinScale on is Unity's hit; the boxes a click writes from CLICK_MIN_SCALE on, " +
@@ -267,8 +313,10 @@ namespace DreamForge.Simulation
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (g.UiScreen != ScreenView || g.Story == null) return 0;
-            if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, PointerMinScale)) return 0;   // the box the sprite pass gave
-            if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile && !g.DrawList.InAttackReach(index)) return 0;   // B101
+            if (kind == SightFloorItem) return g.Clicks.ByRecord && InReach(g, kind, index, g.Clicks.PointerMinScale) ? 3 : 0;
+            if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, g.Clicks.PointerMinScale)) return 0;   // the box the sprite pass gave
+            if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile
+                && (!g.Numbers.FiguresFight || !FigureCombat.Strikeable(g, g.Here.Monsters[index]) || !g.DrawList.InAttackReach(index))) return 0;   // B101
             return kind == SightFigure || kind == SightFixture ? g.Story.PointerTarget(kind, index) : 0;
         }
 
@@ -293,7 +341,7 @@ namespace DreamForge.Simulation
         {
             var columns = g.Rays.Columns;
             int size = column < columns.Length ? columns[column].Height / 8 : 0;
-            if (size < NearWall)
+            if (size < g.Clicks.NearWall)
             {
                 p = default;
                 return false;
@@ -338,6 +386,7 @@ namespace DreamForge.Simulation
         /// and runs its trigger script; <paramref name="hit"/> is then 1.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_switch")]
+        [PortedFrom("menzo-code2", "0x00035d34")]
         [OriginalBug("B139", "the table scan ended only on a match (the end test compared a zero-extended word with -1), so a texture that is no switch " +
                              "scanned past the table: the end marker matched textures 0xfffe and 0xffff and the door sound table behind it others",
                      "the end of the table means no switch", "src/game/world/interact.c:339-348")]
@@ -348,9 +397,10 @@ namespace DreamForge.Simulation
             hit.Value = 0;
             if (!sw.Enabled) yield break;
             var t = g.Clicks;
-            if (!t.InSwitchArea(texture, row, col)) yield break;
+            if (!(t.ByRecord ? RecordClicks.Hit(g, sw, texture, row, col) : t.InSwitchArea(texture, row, col))) yield break;
             int sound = t.SwitchSound(WallTypeAt(g, sw.X, sw.Y));
             sw.Flags ^= 0x01;
+            if (t.ByRecord && sw.Overlay != 0) sw.Overlay += (short)((sw.Flags & 0x03) != 0 ? 1 : -1);      // the picture of its position: up while one of its two state bits is set
             g.WallsChanged++;
             SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 2);
             hit.Value = 1;
@@ -368,6 +418,9 @@ namespace DreamForge.Simulation
         /// trigger script, and the lock stays open (enabled flag cleared).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click_lock")]
+        [PortedFrom("menzo-code2", "0x00035b5c, 0x00035ae4")]
+        [OriginalBug("DF-E240", "Menzoberranzan has B081 too: the pick opened on a roll of at least the thief's level + 3",
+                     "it opens on a roll of at most level + 3, a 20 always fails", "0x00035b5c")]
         [OriginalBug("B081", "the pick opened on a roll of at least the thief's level + 3, so a higher level picked worse (level 1: 80 %, from level 17 never)",
                      "it opens on a roll of at most level + 3, a 20 always fails (level 1, 5, 10, 15: 20, 40, 65, 90 %)", "src/game/world/interact.c:298-300")]
         public static IEnumerable<Request> ClickLock(GameState g, int row, int col, int texture, CellRecord lk, Out<int> hit)
@@ -375,11 +428,16 @@ namespace DreamForge.Simulation
             hit.Value = 0;
             if (!lk.Enabled) yield break;
             var t = g.Clicks;
-            if (!t.InKeyhole(texture, row, col)) yield break;
+            if (!(t.ByRecord ? RecordClicks.Hit(g, lk, texture, row, col) : t.InKeyhole(texture, row, col))) yield break;
             hit.Value = 1;
+            if (t.LockUsed != null)
+            {
+                yield return Request.Call(t.LockUsed(g, lk));
+                yield break;
+            }
             if (g.HeldItem != -1 && g.HeldItem == t.ThievesTools)
             {
-                if (!t.Pickable(lk.Arg6))
+                if (!t.Pickable(g.Level, lk))
                 {
                     g.PendingStoryEvent = t.NotPickableEvent;
                     yield break;
@@ -402,16 +460,16 @@ namespace DreamForge.Simulation
                 yield break;
             }
             if (g.HeldItem == -1) yield break;
-            if (Containers.Holds(g, g.HeldItem, lk.Arg6)) yield return Request.Call(Unlock(g, lk));
+            if (g.HeldItem == lk.Arg6 || HandUse.HasContents(g, g.HeldItem) && Containers.Holds(g, g.HeldItem, lk.Arg6)) yield return Request.Call(Unlock(g, lk));
             else g.PendingStoryEvent = t.WrongKeyEvent;
         }
 
-        // The lock opens: the unlock sound, its trigger script, the enabled flag cleared.
+        // The lock opens: the unlock sound, its trigger script, the enabled flag cleared. M's lock stays enabled: the key locks again.
         static IEnumerable<Request> Unlock(GameState g, CellRecord lk)
         {
             SoundQueue.Queue(g, g.WorldSoundBase + g.Clicks.UnlockSound, SoundQueue.FullVolume, 1, 2);
             yield return Request.Call(TriggerScripts.Run(g, lk.Trigger));
-            lk.Flags = (byte)(lk.Flags & ~0x04);
+            if (!g.Clicks.ByRecord) lk.Flags = (byte)(lk.Flags & ~0x04);
         }
 
         /// <summary>
@@ -464,6 +522,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "door_try_toggle")]
         public static bool ToggleDoor(GameState g, int x, int y, CellRecord door)
         {
+            g.Clicks?.DoorTouched?.Invoke(g, door);
             if (!g.Here.Doors.TryToggle(door, PartyMotion.DoorwayClear(g, x, y))) return false;
             DoorSound(g, door);
             return true;
@@ -495,6 +554,7 @@ namespace DreamForge.Simulation
             var lv = g.Here.Data;
             var tables = lv.Header.TextureTables;
             int k = lv.WordAt(x + lv.Width * y) & 0x3f;
+            if (g.Clicks.ByRecord) return k;       // M's table names wall types, not textures
             return tables.Length > 0 && tables[0] != null && k < tables[0].Length ? tables[0][k] : -1;   // a level without tables: no type
         }
     }

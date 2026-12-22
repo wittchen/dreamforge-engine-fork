@@ -161,6 +161,30 @@ namespace DreamForge.Tests.Audio
         }
 
         /// <summary>
+        /// M's sound entries hold the samples alone: as a voice file they play whole at 11111 Hz. All of its entries but those
+        /// too short for a sound give one.
+        /// </summary>
+        [TestCase("RES6"), TestCase("RES10")]
+        public void TheBareSamplesOfMenzoberranzanPlayAsAVoiceFile(string name)
+        {
+            var res = ResFile.Open(GameData.Require("menzo", name));
+            int played = 0;
+            foreach (var e in res.Entries)
+            {
+                if (e.Kind != ResEntryKind.Eh || e.Type != 4) continue;
+                var entry = res.ReadEntry(e);
+                if (!VocFile.SoundPayload(entry, out int bare, out int samples) || samples < 22) continue;
+                Assert.That(VocFile.SoundData(entry, out var data, out int at, out int n), Is.True);
+                var st = VocFile.Scan(data, at, n);
+                Assert.That((st.PcmBytes, st.Rates[0], st.Terminated, st.TailBytes), Is.EqualTo((samples, 11111L, true, 0L)), $"{name} {e.Index}");
+                Assert.That(data[32 + samples - 1], Is.EqualTo(entry[bare + samples - 1]), $"{name} {e.Index}: the last sample");
+                Assert.That(new VocPlayer(22050).Load(data, at, n, -1), Is.True, $"{name} {e.Index}: loads");
+                played++;
+            }
+            Assert.That(played, Is.GreaterThan(200));
+        }
+
+        /// <summary>
         /// t_audio_data.c with the game's own samples: every entry of RES6 and RES10 is a terminated Creative Voice File and
         /// plays to Done in the frames its blocks give, src × 22050 × (256 − tc) / 10^6, within the chunk after them (a block
         /// 9 alone plays nothing). Nothing derived from the data is kept.

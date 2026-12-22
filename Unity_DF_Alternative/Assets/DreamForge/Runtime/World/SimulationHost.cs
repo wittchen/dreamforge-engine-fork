@@ -73,6 +73,9 @@ namespace DreamForge.World
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetProgram() => program = new ProgramConfig();
 
+        /// <summary>The films the program shows instead of the game's intro (<see cref="ProgramConfig.Films"/>); null: the intro.</summary>
+        public static void ShowFilms(int[] films) => program.Films = films;
+
         // ==== Stage "title, menus and character creation", area 1: the start (end) ====
 
         // ==== Stage "title, menus and character creation", area 2: the options (begin) ====
@@ -309,6 +312,10 @@ namespace DreamForge.World
                     figuresVersion = s.FiguresVersion;
                     between?.Reset();
                 }
+                else if (s.PaletteSet != loader.PaletteSet)
+                {
+                    if (loader.ShowPaletteSet(s.PaletteSet)) wallsVersion = s.WallsVersion;     // it built the walls too
+                }
                 if (s.WallsVersion != wallsVersion) { loader.RebuildWalls(); wallsVersion = s.WallsVersion; }
                 if (s.FiguresVersion != figuresVersion) { loader.RebuildSprites(); figuresVersion = s.FiguresVersion; }
                 // the figures and missiles first: they glide on from where they are shown, over the span the scene before
@@ -318,7 +325,7 @@ namespace DreamForge.World
                 between?.Take(s.PartyX, s.PartyY);
                 sceneVersion = s.Version;
             }
-            if (shownLevel >= 0)
+            if (shownLevel >= 0 && s.Level == shownLevel)   // a level that isn't in the state (the world map) leaves the last one standing
             {
                 int x = s.PartyX, y = s.PartyY;
                 if (between != null)

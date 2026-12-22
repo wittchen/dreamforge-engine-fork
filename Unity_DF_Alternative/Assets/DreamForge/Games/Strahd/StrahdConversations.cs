@@ -143,7 +143,7 @@ namespace DreamForge.Games
                 var f = fixtures[k];
                 if (f.Type != DissolvingFixture) continue;
                 foreach (int item in DissolvedInto)
-                    yield return Request.Call(FloorItems.DropChecked(g, FloorItems.PartyDropColumn, item, 0, f.Col, f.Row, false, false));
+                    yield return Request.Call(FloorItems.DropChecked(g, g.Numbers.AheadColumn, item, 0, f.Col, f.Row, false, false));
                 fixtures.RemoveAt(k);
                 g.FiguresChanged++;
                 yield break;

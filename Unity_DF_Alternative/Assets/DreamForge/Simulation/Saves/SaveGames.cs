@@ -53,7 +53,7 @@ namespace DreamForge.Simulation
             var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase) { [SaveFile] = Collect(g, name).ToBytes(g.SaveLayout) };
             foreach (var level in g.Levels)
             {
-                var work = level.Value.ToWork(g.BuildAutomapCells?.Invoke(g, level.Value));
+                var work = level.Value.ToWork(g.BuildAutomapCells?.Invoke(g, level.Value), g.Numbers.Records);
                 if (level.Value == g.Here) work.Map = MarkedCellRestored(g);
                 files[LevelFile(level.Key)] = work.ToBytes();
             }
@@ -78,6 +78,20 @@ namespace DreamForge.Simulation
             word |= m.SavedCellWord & 0x3F;
             map[cell] = new Cell((byte)word, (byte)(word >> 8));
             return map;
+        }
+
+        // After loading: the party has stood in its cell already when the save holds the level; a save without it (the game's
+        // start) is of a party that has not, so its first step enters the cell, and so is one made on arriving where something waits (SaveGame.CellPending).
+        [OriginalBug("DF-E299", "loading in play kept the last cell of the running game: the first step after it left that cell in the loaded level (a trigger there ran, a marked cell got the wall of the old game) " +
+                                "and entered anew the cell the party stood in, whose trap or trigger ran again",
+                     "the loaded cell is the last cell (owner, 22 December 2026, for both games)", "src/game/party/move.c:553-590, menzo-code2 0x00043bdc")]
+        static void StandInLoadedCell(GameState g, bool entered)
+        {
+            PartyMotion.ForgetCell(g);
+            g.Motion.SavedCellWord = 0;
+            if (!entered) return;
+            g.Motion.LastRow = (short)(g.PartyY >> 16);
+            g.Motion.LastCol = (short)(g.PartyX >> 16);
         }
 
         // After loading: the party standing in a marked cell whose wall the save holds takes it off as entering it does
@@ -126,7 +140,7 @@ namespace DreamForge.Simulation
             for (int i = 0; i < g.QuestFlags.Length; i++) BitConverter.GetBytes(g.QuestFlags[i]).CopyTo(s.QuestFlags, 4 * i);
             for (int m = 0; m < GameState.PartySize; m++) s.Party[m] = g.Party[m];
             int missiles = Math.Max(0, Math.Min(g.MissileCount, g.Missiles.Count));
-            s.Missiles = PlacedObject.ToBytes(g.Missiles.GetRange(0, missiles));
+            s.Missiles = g.Numbers.Records.ToBytes(LifeKind.Missile, g.Missiles, missiles);
             s.SpellPanelMember[0] = g.SpellPanelMember[0];
             s.SpellPanelMember[1] = g.SpellPanelMember[1];
             int types = g.Items.Containers.Length;
@@ -141,6 +155,7 @@ namespace DreamForge.Simulation
                 s.ContainerMasks[t] = have?.Mask ?? 0;
             }
             s.HasContainers = types > 0;
+            if (g.SaveLayout.ContainerBonus) s.ContainerBonus = Array.ConvertAll(g.Containers, c => c.Bonus);
             for (int m = 0; m < g.OpenContainers.Length; m++)
             {
                 var c = g.OpenContainers[m];
@@ -149,7 +164,19 @@ namespace DreamForge.Simulation
                 s.OpenContainers[4 * m + 2] = c.State;
                 s.OpenContainers[4 * m + 3] = (sbyte)c.Item;      // DF-E4: the save keeps the low byte
             }
+            s.CellPending = CellPending(g);
+            g.Story?.Saving(s);
             return s;
+        }
+
+        // Whether the party stands in a cell it has not entered yet, as after an exit, and something there happens on entering.
+        [NotOriginal(NotOriginalKind.Addition, "the original's saves do not tell it (rest of DF-E299): saved at once after arriving, the trigger of the cell would be lost with the load; Strahd has about twenty such arrivals, Menzoberranzan two")]
+        static bool CellPending(GameState g)
+        {
+            int row = (short)(g.PartyY >> 16), col = (short)(g.PartyX >> 16);
+            if (g.Here == null || g.Motion.LastRow == row && g.Motion.LastCol == col) return false;
+            var there = g.Here.Objects.Find(col, row);
+            return there != null && (there.Kind == CellObjects.KindMarker || g.Here.Objects.IsExit(there) || there.Kind == CellObjects.KindSpinner);
         }
 
         /// <summary>
@@ -171,7 +198,8 @@ namespace DreamForge.Simulation
             foreach (var level in levels) g.Levels[level.Number] = level;
             g.Here = null;
             yield return Request.Call(g.ReadSave(save));
-            StandInMarkedCell(g);
+            StandInLoadedCell(g, !save.CellPending && levels.Exists(l => l.Number == save.Level));
+            if (!save.CellPending) StandInMarkedCell(g);
             loaded.Value = true;
         }
 
@@ -196,7 +224,7 @@ namespace DreamForge.Simulation
                     else if (LevelNumber(f.Key) is int n)
                     {
                         if (g.LevelLayout == null) return false;
-                        levels.Add(LevelState.FromWork(n, LevelWork.Parse(f.Value, n, g.LevelLayout)));
+                        levels.Add(LevelState.FromWork(n, LevelWork.Parse(f.Value, n, g.LevelLayout), g.Numbers));
                     }
                 }
             }

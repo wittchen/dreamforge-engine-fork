@@ -6,9 +6,9 @@ namespace DreamForge.Core
 {
     /// <summary>
     /// The member is ported from an original program or from revenloft-re. <see cref="Source"/> is a source id
-    /// whose exact file or commit is pinned by checksum in DreamForge.Games (for example "strahd-code2" or
-    /// "revenloft-re"). <see cref="Symbol"/> is the address or function name there; <see cref="File"/> the source
-    /// file for revenloft-re.
+    /// whose exact file or commit is pinned in DreamForge.Games (PortSources). <see cref="Symbol"/> is the function
+    /// name there, or the address ("0x000495dc") in a source that is a program; <see cref="File"/> the source file, if
+    /// the source has any.
     /// </summary>
     [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Method | AttributeTargets.Constructor | AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = true, Inherited = false)]
     public sealed class PortedFromAttribute : Attribute
