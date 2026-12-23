@@ -276,6 +276,22 @@ namespace DreamForge.Tests
             Assert.That((p.G.Music.Enabled, p.G.Music.Playing), Is.EqualTo((false, false)));
         }
 
+        /// <summary>The film before the cards shows: the title went dark before it, and a dark window lights up only with a fade in.</summary>
+        [Test]
+        public void TheFilmBeforeTheCardsIsSeen()
+        {
+            var start = Start();
+            var film = new DfaWriter(320, 400);
+            for (int k = 0; k < 40; k++) film.Frame(DfaWriter.Palette(20), DfaWriter.Picture(new byte[320 * 400]));
+            var p = new TitlePlayer(Prophet, n => n.Contains('/') ? film.ToArray() : Read(n), g => ProphetTitle.Run(g, start, new ProgramConfig { IntroDone = true }));
+            p.Wait(20);
+            p.Click(316, 100);
+            for (int k = 0; k < 200 && p.G.FilmPalette == null; k++) p.Wait(1);
+            Assert.That(p.G.FilmPalette, Is.Not.Null, "the film runs");
+            Assert.That(p.G.PaletteFadesOut, Is.GreaterThan(0), "the title went dark");
+            Assert.That(p.G.PaletteFadesIn, Is.GreaterThan(p.G.PaletteFadesOut), "the film is seen");
+        }
+
         /// <summary>The creation opens after its film, and Escape leads back to the title; quit ends the program.</summary>
         [Test]
         public void TheCreationAndBack()

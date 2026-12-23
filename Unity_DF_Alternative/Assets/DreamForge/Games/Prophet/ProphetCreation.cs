@@ -70,6 +70,7 @@ namespace DreamForge.Games
         {
             var pages = g.Screen.Pages;
             int page = pages.DrawPage, palette = g.ScreenPalette;
+            TitleScreen.ShowPalette(g, palette);        // the title went dark: the film would run unseen behind the presentation's cover
             yield return Request.Call(ProphetFilms.Play(g, ProphetFilms.FileOf(Film), new Out<FilmResult>()));
             yield return Request.Call(MenzoStory.EscapeReleased(g));
             g.Input.EscapePressed = false;
