@@ -20,7 +20,6 @@ namespace DreamForge.Games
         /// zones share their edges; the first one counts.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00040678, 0x0003610c, 0x000364a4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the options open the engine's menu until the game's own screen is there; the automap comes with its stage")]
         static PlayScreenControls Controls()
         {
             var m = MenzoScreen.Layout.Controls;
@@ -39,7 +38,7 @@ namespace DreamForge.Games
 
         static ClickArea[] Areas(ClickArea[] menzo)
         {
-            var kept = Array.FindAll(menzo, a => a.Action != ScreenAction.GameMenu && a.Action != ScreenAction.MovePanel && a.Action != ScreenAction.Automap);
+            var kept = Array.FindAll(menzo, a => a.Action != ScreenAction.GameMenu && a.Action != ScreenAction.MovePanel);
             var areas = new ClickArea[kept.Length + 2];
             kept.CopyTo(areas, 0);
             areas[kept.Length] = new ClickArea(Box(136, 285, 184, 358), ScreenAction.MovePanel);

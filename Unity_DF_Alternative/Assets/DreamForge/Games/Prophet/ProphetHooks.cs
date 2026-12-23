@@ -31,14 +31,16 @@ namespace DreamForge.Games
         public bool WardingRead;
         /// <summary>The state of <see cref="ProphetFilmsEnd"/>: its number, the game time it began at, the hours counted since, the last part of film 0x0b shown.</summary>
         public int EndState, EndBegan, EndHours, Film0BPart;
+        /// <summary>Film 0x0b has begun: its music goes on through everything (<see cref="ProphetMusic"/>).</summary>
+        internal bool EndHasBegun => EndState == ProphetFilmsEnd.State2;
         /// <summary>Item 0x94 was taken from the floor, and what follows has not come yet.</summary>
         internal bool Item94Taken;
         /// <summary>The great deeds of the party, which the story counts (0x0008a4c0).</summary>
         public int Deeds;
         /// <summary>The cell of the figure the party speaks with, for scene 0x15 (0x000a0c8c, 0x000a0c88).</summary>
         public int SpeakerCol, SpeakerRow;
-        /// <summary>The song group that played before the music box's.</summary>
-        internal int MusicBeforeBox = MusicState.None;
+        /// <summary>The second at which an enemy the party does not see came near (0x00094ecc); 0: none is (<see cref="ProphetMusic"/>).</summary>
+        internal uint UnseenSince;
         /// <summary>The clock tick until which the box's song counts as heard (0x000951fc); 0: it does not. Never saved.</summary>
         internal uint MusicBoxUntil;
         public bool MusicBoxPlays => MusicBoxUntil != 0;
@@ -52,6 +54,11 @@ namespace DreamForge.Games
 
         /// <summary>The song the desert had last; the two come by turns (<see cref="LevelMusic"/>).</summary>
         int desertSong = SecondDesertSong;
+        /// <summary>The song group of the level the party is in.</summary>
+        public int LevelGroup => g.Here == null ? MusicState.None : g.Here.Data.Header.Music;
+
+        /// <summary>The party falls through a pit into another level or place (0x0008f62c): it cries out there (<see cref="ProphetCells.Fallen"/>).</summary>
+        internal bool Falls;
 
         bool loading, settled;
         int cameFrom = -1;
@@ -62,6 +69,7 @@ namespace DreamForge.Games
             g.PartyHeight = g.Numbers.HeightOnFloor;
             g.BuildAutomapCells = ProphetAutomap.ForWork;
             g.OwnMenu = ProphetSaveScreens.Menu;
+            g.OwnOptions = ProphetSaveScreens.RunOptions;
             g.Dialogue.Rules = ProphetConversations.Rules();
             g.Dialogue.ScriptSoundBase = 0;
         }
@@ -70,7 +78,11 @@ namespace DreamForge.Games
 
         readonly ProphetSaves.Kept kept = new ProphetSaves.Kept();
 
-        public override void Saving(SaveGame save) => ProphetSaves.Put(g, save, kept, this);
+        public override void Saving(SaveGame save)
+        {
+            MenzoAutomap.Remember(g, g.Here);
+            ProphetSaves.Put(g, save, kept, this);
+        }
 
         /// <summary>A save is taken over: nothing of the running game stays, and how strong the party was found is the save's.</summary>
         [PortedFrom("prophet-code2", "0x00017ff4")]
@@ -82,13 +94,16 @@ namespace DreamForge.Games
         {
             loading = true;
             newLevel = !g.Levels.ContainsKey(save.Level);
-            HeightBarHeld = MovedByStone = Item94Taken = false;
+            HeightBarHeld = MovedByStone = Item94Taken = Falls = false;
+            HeldFastUntil = 0;
+            poisonMark = 0;
             FlashFrames = NextFlash = 0;
-            MusicBeforeBox = MusicState.None;
-            MusicBoxUntil = 0;
+            MusicBoxUntil = UnseenSince = 0;
             g.PendingStoryEvent = 0;
             failedLocks.Clear();
             ProphetSaves.Take(g, save, kept, this);
+            SoundQueue.Clear(g);
+            MusicPlayer.SetVolume(g, EndHasBegun ? ProphetFilms.FilmVolume : MusicState.StartVolume);
             settled = false;
             if (g.Levels.Count > 0) Settle(ProphetSaves.Difficulty(save));
         }
@@ -99,6 +114,7 @@ namespace DreamForge.Games
             loading = false;
             ProphetSaves.TakePlace(g, save, this);
             if (newLevel && g.Here != null) LightFigures(true);
+            if (EndHasBegun) ProphetMusic.StartEnd(g);
             HandUse.SettleHand(g);
             if (g.Here != null)
             {
@@ -128,39 +144,40 @@ namespace DreamForge.Games
         }
 
         // The types' values as the game's files have them, which each game starts from.
-        (int Dice, int Xp, int ToHit)[] plainTypes;
+        (int Dice, int Xp, int ToHit, int Sides)[] plainTypes;
 
         [PortedFrom("prophet-code2", "0x0003a444, 0x0003a3f8")]
         [OriginalBug("DF-E346", "a figure type grew harder to escape with every one of its figures a level read", "once for the type (owner, 22 December 2026)", "0x0003a3f8")]
         void Settle(int difficulty)
         {
             settled = true;
-            plainTypes ??= Array.ConvertAll(g.MonsterTypes, t => (t.HitDice, t.Xp, t.ToHit));
-            for (int i = 0; i < plainTypes.Length; i++) Set(i, plainTypes[i].Dice, plainTypes[i].Xp, plainTypes[i].ToHit);
+            plainTypes ??= Array.ConvertAll(g.MonsterTypes, t => (t.HitDice, t.Xp, t.ToHit, t.AttackSides));
+            for (int i = 0; i < plainTypes.Length; i++) Set(i, plainTypes[i].Dice, plainTypes[i].Xp, plainTypes[i].ToHit, plainTypes[i].Sides);
             Difficulty = difficulty;
             if (Difficulty == 0)
             {
                 Set(8, 6, 500, 15);
-                Set(0xd, 8, 3000, 13);
+                Set(0xd, 8, 3000, 13, 8);
                 Set(0x13, 8, 3000, 13);
             }
             else if (Difficulty == 3)
             {
                 Set(8, 10, 2500, 11);
-                Set(0xd, 16, 11000, 5);
+                Set(0xd, 16, 11000, 5, 0xc);
                 Set(0x13, 16, 11000, 5);
             }
             if (Difficulty > 1) Set(0x10, 10, 6000, 11);
             foreach (var t in g.MonsterTypes) t.ToHit -= Math.Min(Difficulty, 2);
         }
 
-        void Set(int type, int dice, int xp, int toHit)
+        void Set(int type, int dice, int xp, int toHit, int sides = 0)
         {
             if (type >= g.MonsterTypes.Length) return;
             var t = g.MonsterTypes[type];
             t.HitDice = dice;
             t.Xp = xp;
             t.ToHit = toHit;
+            if (sides != 0) t.AttackSides = sides;
         }
 
         // ------------------------------------------------------------------ levels
@@ -187,7 +204,15 @@ namespace DreamForge.Games
             yield break;
         }
 
-        public override void Leaving(int level, int newLevel) => ThrownItems.ReturnToThrowers(g);
+        /// <summary>The level is left: the sound of it (a stone has had its own), and what was queued to sound is dropped.</summary>
+        [PortedFrom("prophet-code2", "0x0004ec3c, 0x00034304, 0x0004b830")]
+        public override void Leaving(int level, int newLevel)
+        {
+            if (!MovedByStone) SoundQueue.Play(g, g.WorldSoundBase + OtherLevelSound);
+            SoundQueue.Clear(g);
+            MenzoAutomap.Remember(g, g.Here);
+            ThrownItems.ReturnToThrowers(g);
+        }
 
         // The loaded save has no file of its level, which was read from the game's levels.
         bool newLevel;
@@ -212,6 +237,7 @@ namespace DreamForge.Games
         public override IEnumerable<Request> Arrive(int level, int oldLevel)
         {
             if (loading) yield break;
+            yield return Request.Call(ProphetCells.Fallen(g, this));
             LightFigures(false);
             yield return Request.Call(ProphetStory.Arrived(g, this));
             yield return Request.Call(ProphetFilmsEnd.Arrived(g, this, oldLevel));
@@ -224,30 +250,44 @@ namespace DreamForge.Games
 
         const int SameLevelSound = 0x3e, OtherLevelSound = 0x4f;
 
-        /// <summary>Through an exit or by magic: the sound of it (a stone has had its own), what the place does, and a party in the air without a hold falls.</summary>
+        /// <summary>Through an exit or by magic: the sound of it within a level, what the place does, and a party in the air without a hold falls.</summary>
         [PortedFrom("prophet-code2", "0x0004ec3c")]
         public override IEnumerable<Request> Teleported(int oldLevel)
         {
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
             Type36Until = 0;
-            if (!MovedByStone) SoundQueue.Queue(g, g.WorldSoundBase + (oldLevel == g.Level ? SameLevelSound : OtherLevelSound), SoundQueue.FullVolume, 1, 2);
+            if (!MovedByStone && oldLevel == g.Level)
+            {
+                SoundQueue.Queue(g, g.WorldSoundBase + SameLevelSound, SoundQueue.FullVolume, 0, 1);
+                SoundQueue.Flush(g);
+            }
             yield return Request.Call(ProphetDesert.Edge(g, this));
             OnHazard = ProphetCells.IsHazard(g, col, row);
             yield return Request.Call(ProphetHeight.Land(g));
         }
 
+        /// <summary>The music after the play screen is drawn again.</summary>
+        public override void UpdateAmbient() => ProphetMusic.Follow(g, this);
+
         const int FirstDesertSong = 11, SecondDesertSong = 12;
 
-        /// <summary>The desert has two songs by turns; group 0x3d goes on through every level; level 0x28 goes on with the song before.</summary>
+        /// <summary>
+        /// The desert has two songs by turns, and its header, with it the save, keeps the one it has; the music of the end goes
+        /// on through every level (DF-E641); level 0x28 goes on with the song before.
+        /// </summary>
         [PortedFrom("prophet-code2", "0x00034304")]
+        [NotOriginal(NotOriginalKind.Addition, "level 0x28 has its header's music when there is none to go on with, as after a load in a new start of the game, or only that of an end the save does not know")]
         public static int LevelMusic(GameState g, LevelState here)
         {
-            const int stays = 0x3d;
-            if (here.Number == 0x28 || g.Music.Group == stays) return -1;
-            int song = here.Data.Header.Music;
-            if (here.Number != ProphetDesert.Level || g.Music.Group == song) return song;
             var hooks = (ProphetHooks)g.Story;
-            return hooks.desertSong = FirstDesertSong + SecondDesertSong - hooks.desertSong;
+            var header = here.Data.Header;
+            if (hooks.EndHasBegun || here.Number == 0x28 && g.Music.Group != MusicState.None && g.Music.Group != ProphetMusic.EndGroup) return -1;
+            int song = header.Music;
+            if (here.Number != ProphetDesert.Level) return song;
+            if (g.Music.Group != song || g.Music.Song != MusicPlayer.LevelSong)
+                song = hooks.desertSong = FirstDesertSong + SecondDesertSong - hooks.desertSong;
+            header.Music = (byte)song;
+            return song;
         }
 
         // ------------------------------------------------------------------ films
@@ -281,7 +321,7 @@ namespace DreamForge.Games
         public override void HideFigures(int word) => ProphetConversations.HideFigures(g, word);
         public override void GiveItem(int type) => PartyInventory.Give(g, type);
         public override bool ConversationSkipsMusic(int conversation) => ProphetConversations.SkipsMusic(g);
-        public override bool ConversationKeepsMusic(int conversation) => g.Music.Group == 0x3d;
+        public override bool ConversationKeepsMusic(int conversation) => g.Music.Group == ProphetMusic.EndGroup;
         public override IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack)
         {
             ProphetConversations.Ended(g, conversation, musicBack);
@@ -432,7 +472,17 @@ namespace DreamForge.Games
         public override IEnumerable<Request> WallSpoken(int picture) => ProphetStory.WallSpoken(g, picture);
         public override (int File, int Entry, int Turns)? SpeakerPicture(int speaker) => ProphetStory.SpeakerPicture(g, speaker);
         public override IEnumerable<Request> FigureFell(int index) => ProphetStory.Fell(g, this, g.Here.Monsters[index]);
-        public override IEnumerable<Request> BlowLanded(PlacedObject figure, int member) => ProphetStory.Struck(g, figure);
+        public override int SaveBonus(int member, bool spell) => ProphetCombat.SaveBonus(g, member, spell);
+        public override bool WeaponHit(int member, int weapon, PlacedObject monster, int roll, ref int damage)
+        {
+            ProphetCombat.WeaponHit(g, member, weapon, monster, ref damage);
+            return false;
+        }
+
+        /// <summary>Until this tick of the game's clock the party cannot walk; a blow of one figure type holds it (the original has it in no save either).</summary>
+        internal int HeldFastUntil;
+        // The tick of the game's clock at which the poisoned figures suffered last.
+        int poisonMark;
 
         /// <summary>The game ticks until companion 5's rule is due: thirty days.</summary>
         const int Companion5Ticks = 0xbdd80;
@@ -440,6 +490,7 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x000219b0")]
         public override void MemberDied(int member)
         {
+            ProphetCombat.MemberDied(g, member);
             if (g.Party[member].Race == ProphetItems.DeadRace) Companion5Due = g.Clock.GameClock + Companion5Ticks;
         }
 
@@ -502,11 +553,11 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x0003a6d4, 0x00055c44, 0x00033fb8")]
         [OriginalBug("DF-E348", "the day was counted once for each member, water ran out with every change of level, and an undead's healing went past its hit points",
                      "once a day, by the clock alone, up to the hit points (owner, 22 December 2026)", "0x00055c44")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the end of a poisoning by its hours (record + 0x32F) and Cure Disease anew for paladins with the spells")]
+        [NotOriginal(NotOriginalKind.Placeholder, "Cure Disease anew for paladins comes with the spells")]
         public IEnumerable<Request> HourPassed(int before)
         {
-            ProphetItemUse.MusicAfterBox(g, this);      // asked every frame, as this whole rule is
             Companion5Rule();
+            Suffering();
             int hour = g.Clock.TimeOfDay >> 16;
             if (hour == before) yield break;
             for (int h = before; h != hour; h = (h + 1) % 24)
@@ -522,6 +573,7 @@ namespace DreamForge.Games
                         if (c.HitPoints >= 0) c.Status &= ~CombatRules.StatusDead;     // it comes back from the dead
                     }
                     if (c.Status >= CombatRules.StatusDead) continue;
+                    if (c.BlindHours > 0 && --c.BlindHours == 0 && !ProphetItems.BlindForGood(c)) c.Status &= ~ProphetCombat.StatusBlinded;
                     if (ProphetItems.Drinks(c))
                     {
                         if (c.Water > 0) c.Water--;
@@ -535,6 +587,22 @@ namespace DreamForge.Games
                 WeekDay = 0;
                 Spoil(g);
             }
+        }
+
+        // The poison of a weapon in the figures, and the end of a daze.
+        [PortedFrom("prophet-code2", "0x0003c534, 0x0001a2b4")]
+        void Suffering()
+        {
+            int now = g.Clock.GameClock;
+            foreach (var c in g.Party)
+                if (c != null && c.DazedUntil != 0 && c.DazedUntil <= now)
+                {
+                    c.DazedUntil = 0;
+                    c.Status &= ~ProphetCombat.StatusDazed;
+                }
+            if (now >= poisonMark && now - poisonMark <= ProphetCombat.PoisonStep || g.Here == null) return;
+            poisonMark = now;
+            ProphetCombat.PoisonedSuffer(g);
         }
 
         // What spoils is gone from the party with its bags, and from the floor of the level.

@@ -6,6 +6,7 @@
 // "Games"); the empty tables here let the rules run without a game.
 using System;
 using System.Collections.Generic;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
@@ -42,8 +43,54 @@ namespace DreamForge.Simulation
         public int LeastDamage = 1;
         /// <summary>A figure's death is worth its type's experience this many times.</summary>
         public int XpFactor = 1;
-        /// <summary>The effect that ends as its bearer attacks, beside everybody's Invisibility.</summary>
-        public int EndsOnAttack = CombatRules.InvisibleToUndeadTimer;
+        /// <summary>The effects that end as their bearer attacks, beside everybody's Invisibility.</summary>
+        public int[] EndsOnAttack = { CombatRules.InvisibleToUndeadTimer };
+        /// <summary>The status bits of a member whose Invisibility no attack ends.</summary>
+        public int KeepsInvisible;
+        /// <summary>The sounds of a member's Invisibility that an attack ends, and of the attacker's Invisibility to Undead, from the combat's sound base (GameState.CombatSoundBase); -1 none.</summary>
+        public int InvisibleEndSound = -1, UndeadInvisibleEndSound = -1;
+        /// <summary>The attack flags of a figure that reaches the party from afar, and those of a touch, which reaches one cell whatever its record says.</summary>
+        public int FarFlags = NpcAttack.Ranged, TouchFlags;
+        /// <summary>Undead figures up to these hit dice do not see who is Invisible to Undead.</summary>
+        public int UndeadSightDice = 4;
+        /// <summary>The figure types no blow hits, unless something holds them.</summary>
+        public int[] NeverHitTypes = Array.Empty<int>();
+        /// <summary>The flag of a figure nobody sees, which is 4 harder to hit; 0: none.</summary>
+        public int UnseenBit;
+        /// <summary>What a member's status bits change in its attack roll.</summary>
+        public (int Status, int Change)[] StatusRollChange = Array.Empty<(int, int)>();
+        /// <summary>The bits of a type proof against blunt and against edged weapons.</summary>
+        public int BluntBits = MonsterType.ImmuneBlunt, EdgedBits = MonsterType.ImmuneEdged;
+        /// <summary>The types, by the sound of their growl, that an enchantment below +2 does not hurt, whatever their bits say.</summary>
+        public int[] HardToHurtGrowls = Array.Empty<int>();
+        /// <summary>Strength counts for bare hands too.</summary>
+        public bool FistsAddStrength;
+        /// <summary>The sound of a member's blow that lands, from the world sound base (GameState.WorldSoundBase); -1 none.</summary>
+        public int HitSound = -1;
+        /// <summary>The status bits a member keeps in death.</summary>
+        public int DeathKeeps = 0xE3FF;
+        /// <summary>The fixed hit points of the high levels have the bonus of constitution on top.</summary>
+        public bool FixedGainWithCon = true;
+        /// <summary>The bonus of constitution is added to what a level brings after that is shared among the classes.</summary>
+        public bool ConUndivided;
+        /// <summary>The members who neither get experience nor share it; null: everybody who can act does.</summary>
+        public Func<Character, bool> LearnsNothing;
+        /// <summary>A class at this level gets no more experience.</summary>
+        public int LastLevel = int.MaxValue;
+        /// <summary>The abilities of each class, by class code, that add a tenth to its experience when all of them are 16 or more; empty: none.</summary>
+        public int[][] PrimeAbilities = Array.Empty<int[]>();
+        /// <summary>The flag of a figure whose fall gives no experience; 0: none.</summary>
+        public int NoExperienceBit;
+        /// <summary>The flag of a figure of a hostile type that is no enemy any more: nobody strikes it, and harm does not wake it; 0: none.</summary>
+        public int PeacefulBit;
+        /// <summary>Figures make no sound when they are hurt, and die unheard when they are out of sight or have no sound for it.</summary>
+        public bool FiguresDieInSight;
+        /// <summary>What else follows when a figure was hurt: the state, its number in the level, and whether it died of it. Null: nothing.</summary>
+        public Action<GameState, int, bool> FigureHurt;
+        /// <summary>What a game's thrown item does to a figure instead of its dice: the state, the item, the figure's number; returns the damage, -1: its dice. Null: always those.</summary>
+        public Func<GameState, PlacedObject, int, int> ItemOnFigure;
+        /// <summary>What the thrower adds to the damage of a thrown item. Null: nothing.</summary>
+        public Func<GameState, PlacedObject, int> ThrowersBonus;
         /// <summary>The story event of a figure that leaves something behind as it dies; 0 none.</summary>
         public int LootEvent;
         /// <summary>The effects that keep poison from hurting.</summary>
@@ -71,6 +118,8 @@ namespace DreamForge.Simulation
         public int DefeatSound = -1;
         /// <summary>The sound of a miss, a member's or a figure's, from the world sound base (GameState.WorldSoundBase); -1 none.</summary>
         public int MissSound = -1;
+        /// <summary>How that of a member's miss stands against other sounds of the same moment.</summary>
+        public int MissSoundRank = 1;
         /// <summary>The missile type a figure's shot launches (<see cref="MonsterStrike.Shoot"/>).</summary>
         public int ShotMissile;
         /// <summary>The line of a member hurt by poison and by disease: {0} the member's name (g_msg_poison, g_msg_disease).</summary>

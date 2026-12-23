@@ -16,7 +16,7 @@ namespace DreamForge.Games
         /// <summary>The game's inventory screen layout.</summary>
         [PortedFrom("prophet-code2", "0x000254d0, 0x00025d9c, 0x00025e0c, 0x00025e50, 0x00025e94, 0x000260ac, 0x00026b24, 0x00026c9c, 0x00027598, 0x00029e34, 0x00044048")]
         [NotOriginal(NotOriginalKind.Addition, "the wording before an item's charges is the engine's own")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the tint of status 0x10 while the count at record + 0x32F runs comes with the fight that sets it; the document fields with the reading of documents")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the document fields come with the reading of documents")]
         [OriginalBug("DF-E357", "the container window stands five rows higher than in the game before, but the click still counted its rows from the old place: the top of the lower row of slots took from the upper one",
                      "Thomas, 22.12.2026: a click takes the slot it is on", "0x000285cc")]
         [OriginalBug("DF-E263", "the current scores' colour was given to the sheet in place of a colour its fonts do not have, so current and rolled scores were both white",
@@ -44,7 +44,7 @@ namespace DreamForge.Games
             HealthOverColour = 0x0f, HealthColour = 0xef, HealthLowColour = 0xb5, HealthLow = 0x14,
             WaterCol = 0x31, WaterWidth = 1, WaterColour = 0xe4, WaterFull = ProphetItems.HoursOfWater,
             EffectsIconEntry = 8, AilmentsIconEntry = 7, NoIconEntry = 0x5e, IconRow = 0x2a, EffectsIconCol = 0x43, AilmentsIconCol = 0x38,
-            StatusTints = new[] { (0x4000, 0), (0x2000, 0), (0x1000, 4), (0x800, 3), (0x400, 5), (0x200, 4), (0x100, 6), (8, 5), (4, 1) },
+            StatusTints = new[] { (0x4000, 0), (0x2000, 0), (0x1000, 4), (0x800, 3), (0x400, 5), (0x200, 4), (0x100, 6), (8, 5), (4, 1) }, BlindTint = 1, BlindBefore = 8, BlindStatus = ProphetCombat.StatusBlinded,
             TintEffect = 0x35, MoreTintEffects = new[] { 5, 9 }, EffectTint = 1,
 
             // the badge (0x25d9c)
@@ -138,12 +138,15 @@ namespace DreamForge.Games
 
         /// <summary>
         /// Writing a scroll into the spell book: the first and last scroll of each level, and the most spells a level of the
-        /// book takes. For <see cref="WorldRules.Spells"/>, which the stage of the spells fills with the rest.
+        /// book takes; and the tables a new party's books are opened and cut by, the rule book's. For <see cref="WorldRules.Spells"/>, which the stage of the spells fills with the rest.
         /// </summary>
-        [PortedFrom("prophet-code2", "0x00027bb4")]
+        [PortedFrom("prophet-code2", "0x00027bb4, 0x00082bfb, 0x00082c1c, 0x00082ccc, 0x00082d6c, 0x00082e0c, 0x00082edc, 0x00082efc")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the messages is the engine's own")]
         public static readonly SpellTables Scribing = new SpellTables
         {
+            MageSlots = StrahdSpells.Tables.MageSlots, ClericSlots = StrahdSpells.Tables.ClericSlots, PaladinSlots = StrahdSpells.Tables.PaladinSlots,
+            MageMaxLevelByInt = StrahdSpells.Tables.MageMaxLevelByInt, PriestBonusByWis = StrahdSpells.Tables.PriestBonusByWis,
+            PriestSpellsPerLevel = new[] { 11, 8, 7, 6, 5, 3, 0, 0 }, MageSpellsPerLevel = new[] { 12, 12, 13, 7, 4, 7, 0, 0 }, PriestBase = 0x90, TurnsUndead = false, LayOnHands = 0x6e,
             MageScrollFirst = 0xdc, MageScrollLast = 0x112, NameBase = 0x47, ScribeMessageTicks = 0x36,
             ScrollRanges = new[] { new[] { 0xe7, 0xdc }, new[] { 0xf3, 0xe8 }, new[] { 0x100, 0xf4 }, new[] { 0x107, 0x101 }, new[] { 0x10b, 0x108 }, new[] { 0x112, 0x10c } },
             MageMaxSpellsByInt = MenzoSpells.Tables.MageMaxSpellsByInt,

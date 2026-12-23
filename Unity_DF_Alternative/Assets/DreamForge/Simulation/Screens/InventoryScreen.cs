@@ -769,6 +769,17 @@ namespace DreamForge.Simulation
             g.PanelY = panel;
         }
 
+        /// <summary>The four members' columns, each as <see cref="GameState.SheetMode"/> says, with <paramref name="text"/> in the bar: for a party looked at outside the game.</summary>
+        [PortedFrom("prophet-code2", "0x000304d4, 0x00027718")]
+        public static void DrawSheets(GameState g, string text)
+        {
+            int selected = g.PanelSelected;
+            g.PanelSelected = -1;
+            RedrawAll(g);
+            g.PanelSelected = selected;
+            DrawTitleBar(g, text);
+        }
+
         // The doll with what has changed on it: the whole column where the bar lies over the doll. The caller describes the cursor's item again.
         static void DollChanged(GameState g, int member)
         {
@@ -783,7 +794,11 @@ namespace DreamForge.Simulation
         public static int StatusTint(GameState g, Character c)
         {
             var l = g?.InventoryLayout ?? NoLayout;
-            foreach (var (status, tint) in l.StatusTints) if ((c.Status & status) != 0) return tint;
+            foreach (var (status, tint) in l.StatusTints)
+            {
+                if (l.BlindTint != -1 && status == l.BlindBefore && c.BlindHours != 0 && (c.Status & l.BlindStatus) != 0) return l.BlindTint;
+                if ((c.Status & status) != 0) return tint;
+            }
             if (l.TintEffect != -1 && c.HasEffect(l.TintEffect)) return l.EffectTint;
             foreach (int effect in l.MoreTintEffects) if (c.HasEffect(effect)) return l.EffectTint;
             return l.PlainTint;

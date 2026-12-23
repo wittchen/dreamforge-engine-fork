@@ -61,6 +61,8 @@ namespace DreamForge.Simulation
         public IOptionsStore Options;
         /// <summary>The films to show instead of the intro, by their numbers, <see cref="Credits"/> among them for the credits (the start option -film); null: the intro.</summary>
         public int[] Films;
+        /// <summary>The saves of the first game of the series, from which the third takes over a party; null: none. Only read.</summary>
+        public ISaveStore PartySaves;
         /// <summary>The number that stands for the credits in <see cref="Films"/>.</summary>
         public const int Credits = -1;
     }
@@ -329,6 +331,9 @@ namespace DreamForge.Simulation
             foreach (var dir in System.IO.Directory.GetDirectories(System.IO.Path.GetDirectoryName(init)))
                 if (string.Equals(System.IO.Path.GetFileName(dir), l.StartSaveFolder, StringComparison.OrdinalIgnoreCase))
                     return DataPaths.FindFile(new[] { dir }, l.StartSaveFile.Length > 0 ? l.StartSaveFile : "SAVE.DAT");
+            // a game whose installed files lie apart from its saves
+            foreach (string save in DataPaths.SaveFiles(init, DataPaths.Folders(game, overrideFolder)))
+                if (string.Equals(System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(save)), l.StartSaveFolder, StringComparison.OrdinalIgnoreCase)) return save;
             return null;
         }
 

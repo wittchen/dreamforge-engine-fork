@@ -43,7 +43,7 @@ namespace DreamForge.Simulation
                 for (int i = 0; i < here.Monsters.Count; i++)
                 {
                     acted |= g.Numbers.FigureStep(g, i, out var happens);
-                    if (happens == FigureEvent.Strikes && g.Numbers.FiguresFight) yield return Request.Call(FigureCombat.Blow(g, i));
+                    if (happens == FigureEvent.Strikes && g.Numbers.FiguresFight) yield return Request.Call(g.Numbers.FigureBlow(g, i));
                     if (happens == FigureEvent.Fell && g.Story != null) yield return Request.Call(g.Story.FigureFell(i));
                 }
             }

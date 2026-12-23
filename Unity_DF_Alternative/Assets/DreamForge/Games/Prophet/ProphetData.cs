@@ -14,10 +14,10 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00030ed8, 0x000338d4, 0x00036f74, 0x0003a444")]
         public static readonly NpcTypeLayout NpcTypes = new NpcTypeLayout
         {
-            LightAt = 0x1C, AttacksAt = 0x1D, AttackDiceAt = 0x1E, AttackFlagsAt = 0x21, AttackPicturesAt = 0x23,
+            LightAt = 0x1C, AttacksAt = 0x1D, AttackDiceAt = 0x1E, AttackFlagsAt = 0x21, AttackPicturesAt = 0x23, AttackReachAt = 0x24, AttackStrikeAt = 0x26,
             SecondAttackAt = 0x27, HitDiceAt = 0x30, ArmourClassAt = 0x31, ToHitAt = 0x32, WaitAt = 0x33, ShadeAt = 0x36,
             WaitSize = 1, XpAt = 0x34, XpSize = 2, StepsAt = 0x38, ResistanceAt = 0x40, ImmunityAt = 0x44, FlagsAt = 0x48,
-            OpensDoorsBit = 4, GhostBit = 8, MoveBitsAt = 0x4C, MoreMoveBitsAt = 0x4D, GrowlAt = 0x50, SoundsAt = 0x52,
+            OpensDoorsBit = 4, GhostBit = 8, UndeadBit = 0x200, MoveBitsAt = 0x4C, MoreMoveBitsAt = 0x4D, GrowlAt = 0x50, SoundsAt = 0x52,
             // Read only for a type whose flag word has the sequence bit: the same bytes as the step lengths.
             SequenceAt = 0x38,
         };

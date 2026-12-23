@@ -9,6 +9,7 @@ using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
+using DreamForge.Tests.Creation;
 using DreamForge.Tests.Films;
 using NUnit.Framework;
 
@@ -145,52 +146,9 @@ namespace DreamForge.Tests.Menzo
             return film.ToArray();
         }
 
-        /// <summary>The player: moves, clicks and types, and the state runs on.</summary>
-        sealed class Player
+        sealed class Player : TitlePlayer
         {
-            public readonly GameState G;
-            public readonly List<GameEvent> Events = new List<GameEvent>();
-            readonly SequenceRunner runner;
-            Request last;
-
-            public Player(Func<GameState, IEnumerable<Request>> sequence)
-            {
-                G = GameWorld.Create(Menzo, LevelsFile.Open(GameData.Require(Menzo.Key, "LEVELS.DAT")), Read);
-                runner = new SequenceRunner(sequence(G), G);
-                last = runner.Advance(0, null);
-            }
-
-            public bool Done => last.Kind == RequestKind.Done;
-
-            public void Wait(int ticks, params InputEvent[] input)
-            {
-                for (int k = 0; k < ticks && !Done; k++)
-                {
-                    last = runner.Advance(1, k == 0 ? input : null);
-                    while (G.Events.TryTake(out var e)) Events.Add(e);
-                }
-            }
-
-            public void Move(int row, int col) => Wait(3, InputEvent.Pointer(0, col, row));
-
-            public void Click(int row, int col, int button = Mouse.ButtonLeft)
-            {
-                Move(row, col);
-                Wait(2, InputEvent.Pointer(button, col, row));
-                Wait(16, InputEvent.Pointer(0, col, row));
-            }
-
-            public void Escape()
-            {
-                Wait(1, InputEvent.KeyDown(1));
-                Wait(16, InputEvent.KeyUp(1));
-            }
-
-            public void Type(string text)
-            {
-                foreach (char c in text) Wait(2, InputEvent.Key(c));
-                Wait(16, InputEvent.Key(TextEntry.Enter));
-            }
+            public Player(Func<GameState, IEnumerable<Request>> sequence) : base(Menzo, Read, sequence) { }
 
             /// <summary>A figure from the choice of its sex to its name: a man, the race at the place, a fighter, the alignment offered first.</summary>
             public void Figure(string name, int row, int col)

@@ -17,7 +17,7 @@ namespace DreamForge.Tests
     {
         const int Hand0 = PartyInventory.SlotHand0, Hand1 = Hand0 + 1, Cursor = -1;
         const int Extra = 0x2e, Healing = 0x31, Herb = 0xa7, Jump = 0x2d, Fly = 0x3b, Ointment = 0x34, Bow = 0x22, Sling = 0x23, Arrow = 0x2b, Bullet = 0x2c, Quiver = 0x175;
-        const int Finder = 0x3d, Creeping = 0x10, JumpCell = 0x73;
+        const int Finder = 0x3d, Blinded = 0x10, JumpCell = 0x73;
 
         /// <summary>The party of the item tests, with the timers and books a save of the game gives its members.</summary>
         static GameState Party()
@@ -33,16 +33,16 @@ namespace DreamForge.Tests
             return g;
         }
 
-        /// <summary>Runs a sequence on the state's clock, the left button pressed and released by turns; `each` sees the state at every wait.</summary>
+        /// <summary>Runs a sequence on the state's clock, the left button (on the automap the right, which leaves it) pressed and released by turns; `each` sees the state at every wait.</summary>
         static void Play(GameState g, IEnumerable<Request> sequence, Action each = null, bool click = true)
         {
             var runner = new SequenceRunner(sequence, g);
             int waits = 0;
-            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(1, null))
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(1, g.UiScreen == WorldClicks.ScreenAutomap ? new[] { InputEvent.Pointer(waits % 8 >= 4 ? Mouse.ButtonRight : 0, 100, 100) } : null))
             {
                 Assert.That(++waits, Is.LessThan(3000), "the sequence never ends");
                 each?.Invoke();
-                g.Input.Buttons = click && waits % 8 >= 4 ? Mouse.ButtonLeft : 0;
+                g.Input.Buttons = click && waits % 8 >= 4 && g.UiScreen != WorldClicks.ScreenAutomap ? Mouse.ButtonLeft : 0;
             }
             g.Input.Buttons = 0;
         }
@@ -140,18 +140,18 @@ namespace DreamForge.Tests
             Assert.That((c.MageSpells[JumpCell], c.Caster & 0x10, c.Status & 4), Is.EqualTo(((byte)0xff, 0, 0)));
         }
 
-        /// <summary>DF-E352: the ointment takes the creeping poison away, but not where the companion mark and face 0x2e meet.</summary>
+        /// <summary>DF-E352: the ointment ends blindness, but not where the companion mark and face 0x2e meet.</summary>
         [Test]
-        public void TheOintmentEndsCreepingPoison()
+        public void TheOintmentEndsBlindness()
         {
             var g = Party();
             var c = g.Party[0];
-            c.Status = Creeping;
+            c.Status = Blinded;
             Use(g, 0, Ointment);
             Assert.That((c.Status, Left(g, 0)), Is.EqualTo((0, -1)));
-            (c.Status, c.Portrait) = (Creeping | 0x80, 0x2e);
+            (c.Status, c.Portrait) = (Blinded | 0x80, 0x2e);
             Use(g, 0, Ointment);
-            Assert.That((c.Status, Left(g, 0)), Is.EqualTo((Creeping | 0x80, Ointment)));
+            Assert.That((c.Status, Left(g, 0)), Is.EqualTo((Blinded | 0x80, Ointment)));
         }
 
         /// <summary>A skin lasts two days for the living; the wrapped one can empty it from a hand, the dead one cannot use it.</summary>
@@ -234,7 +234,9 @@ namespace DreamForge.Tests
             var g = Party();
             int slot = g.ItemTypes[Finder].Sub;
             g.ItemCharges[slot] = 2;
-            Use(g, 0, Finder);
+            bool map = false;
+            Use(g, 0, Finder, () => map |= g.UiScreen == WorldClicks.ScreenAutomap);
+            Assert.That(map, Is.True, "the map opens to show them");
             Assert.That((g.ItemCharges[slot], Left(g, 0), Busy(g), g.DetectEnemies), Is.EqualTo((1, Finder, 0x24, 1)));
             Use(g, 0, Finder);
             Assert.That((g.ItemCharges[slot], Left(g, 0), Busy(g), g.DetectEnemies), Is.EqualTo((0, -1, 0x24, 1)));
@@ -351,22 +353,22 @@ namespace DreamForge.Tests
             Assert.That(changed, Is.GreaterThanOrEqualTo(8), "the story counts eight");
         }
 
-        /// <summary>The box's song ends by itself, then the music from before plays again; music group 0x3d takes no box.</summary>
+        /// <summary>The box's song ends by itself, then the level's music plays again; music group 0x3d takes no box.</summary>
         [Test]
-        public void TheMusicBeforeTheBoxComesBack()
+        public void TheLevelsMusicComesBackAfterTheBox()
         {
             var g = Party();
             var hooks = (ProphetHooks)g.Story;
-            void Frame() => Play(g, hooks.HourPassed(g.Clock.TimeOfDay >> 16));
-            MusicPlayer.Play(g, 11, MusicPlayer.LevelSong);
+            MusicPlayer.Play(g, hooks.LevelGroup, MusicPlayer.LevelSong);
+            g.Here.Monsters.Clear();
             Use(g, 0, 0xc6);
             Use(g, 0, 0xc6);
             Assert.That((g.Music.Group, Left(g, 0), Busy(g)), Is.EqualTo((0x31, 0xc6, 0x12)));
-            Frame();
+            hooks.UpdateAmbient();
             Assert.That(g.Music.Group, Is.EqualTo(0x31));
             g.Clock.Ticks += (uint)g.Music.SongLength;
-            Frame();
-            Assert.That((g.Music.Group, g.Music.Song), Is.EqualTo((11, MusicPlayer.LevelSong)));
+            hooks.UpdateAmbient();
+            Assert.That((g.Music.Group, g.Music.Song), Is.EqualTo((hooks.LevelGroup, MusicPlayer.LevelSong)));
             MusicPlayer.Play(g, 0x3d, MusicPlayer.LevelSong);
             Use(g, 0, 0xc6);
             Assert.That((g.Music.Group, Busy(g)), Is.EqualTo((0x3d, 0)));

@@ -70,7 +70,7 @@ namespace DreamForge.Tests.Menzo
             var own = MenzoAutomap.Layout.Own;
             own.Opening(h);
             var plain = own.Cells(h, h.Here);
-            Map(h).ShowMemory = true;
+            h.Automap.ShowMemory = true;
             var shown = own.Cells(h, h.Here);
             Assert.Multiple(() =>
             {
@@ -155,7 +155,7 @@ namespace DreamForge.Tests.Menzo
             Press(g, runner, MenzoAutomapScreen.ButtonToggleNotes);
             Assert.That(g.Automap.ShowNotes, Is.EqualTo(!notes));
             Press(g, runner, MenzoAutomapScreen.ButtonShowMemory);
-            Assert.That(Map(g).ShowMemory, Is.True);
+            Assert.That(g.Automap.ShowMemory, Is.True);
             Press(g, runner, MenzoAutomapScreen.ButtonAreas);
             Assert.That(Map(g).AreaView, Is.False, "nothing shows the areas yet");
             Press(g, runner, MenzoAutomapScreen.ButtonNextLevel);

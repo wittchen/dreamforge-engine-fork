@@ -28,7 +28,7 @@ namespace DreamForge.Tests
         static GameState Game() =>
             StoneProphetFilmTests.Short(GameWorld.Create(Prophet, LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT")), name => File.ReadAllBytes(GameData.Require(Prophet.Key, name))));
 
-        static GameState Started()
+        internal static GameState Started()
         {
             var g = Game();
             TestWorld.RunClicking(g, GameWorld.Start(g, SaveGame.Parse(StartSave(), Prophet.Saves)));
@@ -67,7 +67,7 @@ namespace DreamForge.Tests
                  o => o >= MissilesAt && o < MissilesAt + parsed.MissileCount * ProphetRecords.OtherSize || o >= DifficultyAt && o < DifficultyAt + 4 || o >= FreeAt && o < FreeEnd || o >= save.Length - VersionBytes);
         }
 
-        const int Desert = 0x29, OnTheWay = 0x5a;
+        const int Desert = 0x29, OnTheWay = 0x5a, DesertMusicAt = 0x839;
 
         static ProphetHooks Hooks(GameState g) => (ProphetHooks)g.Story;
         static Character Someone(GameState g) => g.Party.First(c => c != null && !c.IsEmpty);
@@ -89,7 +89,7 @@ namespace DreamForge.Tests
             TestWorld.RunClicking(g, ViewRedraw.Redraw(g));       // a load draws the view once
             g.Missiles.Clear();
             var figure = g.Here.Monsters[g.Here.Monsters.Count - 1];
-            (figure.Hp, figure.Walk.Stirred, figure.Walk.ShieldedUntil, figure.Walk.StepsLeft, figure.Walk.Frame) = (7, true, 12345, 5, 11);
+            (figure.Hp, figure.Walk.Stirred, figure.Walk.PoisonedUntil, figure.Walk.StepsLeft, figure.Walk.Frame) = (7, true, 12345, 5, 11);
             figure.Walk.Carried[1] = 0x21;
             Assert.That(ProphetMissiles.Place(g, ProphetMissiles.Fire, 90, 500, g.PartyY + 0x30000, g.PartyX), Is.Not.Null);
             for (int i = 0; i < g.ItemCharges.Length; i++) g.ItemCharges[i] = i + 1;
@@ -121,7 +121,7 @@ namespace DreamForge.Tests
             {
                 Assert.That(h.Here.Data.Regions, Is.Not.Null, "the desert's regions");
                 Assert.That(h.Here.Monsters.Select(m => (m.Type, m.Hp, m.Col, m.Row, m.Flags)), Is.EqualTo(g.Here.Monsters.Select(m => (m.Type, m.Hp, m.Col, m.Row, m.Flags))), "the figures");
-                Assert.That((Last(h).Walk.Stirred, Last(h).Walk.ShieldedUntil, Last(h).Walk.StepsLeft, Last(h).Walk.Frame, Last(h).Walk.Carried[1]), Is.EqualTo((true, 12345u, 5, 11, 0x21)), "a figure's walk");
+                Assert.That((Last(h).Walk.Stirred, Last(h).Walk.PoisonedUntil, Last(h).Walk.StepsLeft, Last(h).Walk.Frame, Last(h).Walk.Carried[1]), Is.EqualTo((true, 12345u, 5, 11, 0x21)), "a figure's walk");
                 Assert.That((Egg(h).Frame, Egg(h).Holds[0], Egg(h).Holds[1]), Is.EqualTo((9, 0x21, 0x2e)), "what holds items");
                 var item = h.Levels[other].FloorItems.Last();
                 Assert.That((item.Type, item.Count, item.Identified, item.Top, item.Owner, item.Direction, item.StateBits & ProphetClicks.TrappedBit),
@@ -135,7 +135,9 @@ namespace DreamForge.Tests
                 Assert.That((h.Level, h.PartyX, h.PartyY, h.Facing, h.Clock.GameClock), Is.EqualTo((g.Level, g.PartyX, g.PartyY, g.Facing, g.Clock.GameClock)), "place and time");
             });
             var was = store.ReadSlot(3);
-            foreach (var file in SaveGames.Files(h, "changed")) Same(file.Key, was[file.Key], file.Value);
+            string desert = SaveGames.LevelFile(Desert);
+            // With no music yet the desert takes the other of its two groups, and its header keeps it.
+            foreach (var file in SaveGames.Files(h, "changed")) Same(file.Key, was[file.Key], file.Value, 0, o => file.Key == desert && o == DesertMusicAt);
         }
 
         /// <summary>The figure types are as hard as the save's party was found, whatever game ran before, and a save without the further charges brings the start's.</summary>
@@ -190,15 +192,15 @@ namespace DreamForge.Tests
             public void Answer(bool yes) => Click((yes ? ConfirmDialog.YesCol : ConfirmDialog.NoCol) + 8, ConfirmDialog.ButtonRow + 8);
         }
 
-        /// <summary>The menu's options ask for the engine's own menu, as long as the game's are not there.</summary>
+        /// <summary>The menu's options open the game's own, not the engine's menu.</summary>
         [Test]
-        public void TheOptionsLeadToTheEnginesMenu()
+        public void TheOptionsAreTheGamesOwn()
         {
             var g = Started();
             var p = new Player(g);
             p.Click(160, 373);
             p.Entry(GameMenu.Options);
-            Assert.That((g.MenuOpen, g.EngineMenuRequests), Is.EqualTo((false, 1)));
+            Assert.That((g.MenuOpen, g.EngineMenuRequests), Is.EqualTo((true, 0)));
         }
 
         /// <summary>The player's way: menu, save under a name and load; the key loads the quick save at once, a click on its picture asks before.</summary>

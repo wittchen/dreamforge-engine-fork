@@ -27,6 +27,9 @@ namespace DreamForge.Simulation
         /// <summary>Draws what stands on map cell (<paramref name="x"/>, <paramref name="y"/>), whose top left is at (<paramref name="col"/>, <paramref name="row"/>).</summary>
         public abstract void DrawCellObjects(GameState g, int x, int y, int row, int col);
 
+        /// <summary>Something else than a fixture stands on the cell that the text file marks like one.</summary>
+        public virtual bool HasMark(GameState g, int x, int y) => false;
+
         /// <summary>Something else stands in the window's place, so the window is not drawn.</summary>
         public abstract bool HidesWindow(GameState g);
 

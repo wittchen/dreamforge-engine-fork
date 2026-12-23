@@ -95,6 +95,9 @@ namespace DreamForge.Games
             }
         }
 
+        /// <summary>The time of a fall: a view of 0x100 rows rolls up by 0x20 a tick.</summary>
+        const int FallTicks = 0x100 / 0x20;
+
         static bool IsOpen(CellRecord pit) => (pit.Flags & 3) != 0;
 
         static IEnumerable<Request> Leave(GameState g, int col, int row, CellRecord exit)
@@ -106,15 +109,27 @@ namespace DreamForge.Games
 
         [PortedFrom("prophet-code2", "0x0004f038, 0x00019d28")]
         [OriginalBug("DF-E342", "through a pit, a party still held up by a spell came out a hair below the floor, where it could neither walk nor fall", "it comes out on the floor (owner, 22 December 2026)", "0x0004f038")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the picture that rolls upwards during the fall (0x0003413c)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the picture that rolls upwards during the fall (0x0003413c); its time passes")]
         static IEnumerable<Request> FallThrough(GameState g, int col, int row, CellRecord pit)
         {
             pit.Flags = (byte)(pit.Flags & ~3 | 1);
             var to = ExitDestination.Of(pit, g.LevelLayout.ExitTarget);
-            Cry(g, true);
+            var hooks = (ProphetHooks)g.Story;
+            hooks.Falls = true;
             yield return Request.Call(PartyMotion.Teleport(g, col, row, to.X, to.Y, 0, to.Level));
+            yield return Request.Call(Fallen(g, hooks));
             g.PartyHeight = Floor;
             yield return Request.Call(ProphetHeight.Fall(g));
+        }
+
+        /// <summary>The cry of a party that fell, where it comes out: before anything happens there, and over the sound of the way.</summary>
+        [PortedFrom("prophet-code2", "0x0003413c")]
+        internal static IEnumerable<Request> Fallen(GameState g, ProphetHooks hooks)
+        {
+            if (!hooks.Falls) yield break;
+            hooks.Falls = false;
+            Cry(g, true);
+            yield return Request.Frame(FallTicks);
         }
 
         /// <summary>The ways the story opens: each needs its quest flags.</summary>
@@ -133,7 +148,7 @@ namespace DreamForge.Games
             foreach (var c in g.Party)
                 if (c != null && c.Status < 0x1000 && (c.Status & 0x200) == 0) balance += c.Sex == 1 ? 1 : -1;
             bool first = balance != 0 ? balance > 0 : Monsters.Below(g, 100) > 50;
-            SoundQueue.Queue(g, g.WorldSoundBase + (first ? falls ? 0x5a : 0x5b : falls ? 0x5f : 0x39), SoundQueue.FullVolume, 1, 2);
+            SoundQueue.Play(g, g.WorldSoundBase + (first ? falls ? 0x5a : 0x5b : falls ? 0x5f : 0x39));
         }
 
         /// <summary>One step of the field that pushes the party. For the main loop, after the clock.</summary>
@@ -165,11 +180,11 @@ namespace DreamForge.Games
                 if (c == null || c.Status >= CombatRules.StatusDead || c.HasEffect(WardEffect)) continue;
                 if (sickens)
                 {
-                    if (c.ClassIds[0] != ClassPaladin && !ProphetHooks.Has(g, c, DiseaseWard) && !Saves(g, c)) c.Status |= CombatRules.StatusDiseased;
+                    if (c.ClassIds[0] != ClassPaladin && !ProphetHooks.Has(g, c, DiseaseWard) && !CombatRules.SavingThrow(g, i)) c.Status |= CombatRules.StatusDiseased;
                 }
                 else if (poisons)
                 {
-                    if (g.TestQuestFlag(PoisonWardFlag) == 0 && !Saves(g, c)) c.Status |= CombatRules.StatusPoisoned;
+                    if (g.TestQuestFlag(PoisonWardFlag) == 0 && !CombatRules.SavingThrow(g, i)) c.Status |= CombatRules.StatusPoisoned;
                 }
                 else
                 {
@@ -177,22 +192,6 @@ namespace DreamForge.Games
                     yield return Request.Call(CombatFlow.DamageMember(g, i, 2));
                 }
             }
-        }
-
-        /// <summary>What a dwarf's constitution adds to the saving throw.</summary>
-        static readonly int[] DwarfBonus = { 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5 };
-
-        static readonly (int Item, int Bonus)[] PoisonCharms = { (0xb5, 1), (0xca, 2), (0xcb, 3), (0xcc, 4) };
-
-        /// <summary>The saving throw against poison: 1d20 and the bonuses of what the member carries, against the first class's number.</summary>
-        [PortedFrom("prophet-code2", "0x00021b94, 0x000444d8, 0x00044560")]
-        static bool Saves(GameState g, Character c)
-        {
-            int bonus = 0;
-            foreach (var (item, helps) in PoisonCharms) if (ProphetHooks.Has(g, c, item)) bonus = Math.Max(bonus, helps);
-            if (ProphetHooks.Has(g, c, 0xa4)) bonus++;
-            if (c.Race == PartyMotion.RaceDwarf) bonus += DwarfBonus[Math.Clamp(c.Ability[2], 0, DwarfBonus.Length - 1)];
-            return Dice.Roll(g.Random, 1, 20, 0, bonus) >= g.Combat.SaveDeath[c.ClassIds[0], c.Levels[0]];
         }
     }
 }

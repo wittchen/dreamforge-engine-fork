@@ -26,7 +26,7 @@ namespace DreamForge.Games
             HandReadyAt = 0x2B7, LastDamageAt = 0x2C3, ItemStrengthAt = 0x2CF, GiantStrengthAt = 0x2D7,
             ItemEffectsAt = 0x2DB, ItemTimerAt = 0x2DF, ItemEffectCount = 12,
             AbsorbAt = 0x30F, StrengthDrainAt = 0x313, StoneskinAt = 0x317, BarkSkinAt = 0x31B,
-            WaterAt = 0x327, TriedLockLevelAt = 0x337, TriedLockCellAt = 0x33B,
+            WaterAt = 0x327, DazedUntilAt = 0x32B, BlindHoursAt = 0x32F, TriedLockLevelAt = 0x337, TriedLockCellAt = 0x33B,
             KeepsFront = true,
             MissileCountAt = 0x372A + SaveGame.PartySize * Character.RecordSize, MissileSize = ProphetRecords.OtherSize, SpellPanelMembers = 0,
             ContainerBonus = true, ChargesFromEnd = 0x18 + SaveGame.BuiltIns * Character.RecordSize + 0x14,
@@ -134,6 +134,27 @@ namespace DreamForge.Games
             f[FreeAt] = (byte)more;
             for (int i = 0; i < more; i++) f[FreeAt + 1 + i] = (byte)g.ItemCharges[Layout.Charges + i];
             f[WardingAt] = (byte)(hooks.WardingRead ? 1 : 0);
+        }
+
+        /// <summary>
+        /// Makes <paramref name="save"/> the start of a new game: the place the program begins at, nothing done yet, and the
+        /// things' charges of <paramref name="g"/>. A clean copy's save holds these values already.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x0003dd04")]
+        [NotOriginal(NotOriginalKind.Addition, "the original keeps the player's first slot where the game copy's own save lies, so somebody may have saved over it; only the companions' records, " +
+                                               "which are in no other file, are still taken from it")]
+        internal static void Begin(GameState g, SaveGame save)
+        {
+            (save.Level, save.X, save.Y, save.Angle) = (0x29, 0xe8 + 0.5, 0x1b + 0.5, 0x2d);
+            (save.HeldItem, save.HeldFlag, save.MissileCount) = (-1, 0, 0);
+            save.DetectUndead = save.DetectEnemies = save.SeeIllusions = save.DetectMagic = 0;
+            if (save.ItemCharges != null) Array.Copy(g.ItemCharges, save.ItemCharges, Math.Min(g.ItemCharges.Length, save.ItemCharges.Length));
+            foreach (int at in new[] { SpinAt, PushAngleAt, PushLeftAt, PushesAt, DifficultyAt, WeekDayAt, CleanAirAt, ChangedWallsAt, RationsAt, OnEdgeAt, EdgeHarmsAt, DaysAt, DeedsAt,
+                                       EndStateAt, EndBeganAt, Film0BPartAt, EndHoursAt, UsedAtPlaceAt, Type36UntilAt, Companion5DueAt })
+                MenzoSaves.Set(save.Front, at, 0, 4);
+            foreach (var counter in Counters) MenzoSaves.Set(save.Front, counter.At, 0, 4);
+            MenzoSaves.Set(save.Front, HeightAt, g.Numbers.HeightOnFloor, 4);
+            save.Front[HeldBonusAt] = save.Front[FreeAt] = save.Front[WardingAt] = 0;
         }
 
         /// <summary>Takes this game's own fields from <paramref name="save"/>, before its level is entered.</summary>

@@ -8,8 +8,8 @@ namespace DreamForge.Simulation
 {
     public sealed class AutomapState
     {
-        /// <summary>One class byte per map cell, 128 x 128 at most (g_automap_cells): see <see cref="AutomapCells"/>.</summary>
-        public const int CellsSize = 0x4000;
+        /// <summary>One class byte per map cell, 256 x 256 at most (P's largest level; S's g_automap_cells holds 128 x 128): see <see cref="AutomapCells"/>.</summary>
+        public const int CellsSize = 0x10000;
 
         /// <summary>What the game brings (pictures, rectangles, tables, strings); null: the game has no automap.</summary>
         public AutomapLayout Layout;
@@ -28,6 +28,8 @@ namespace DreamForge.Simulation
         public int OriginX, OriginY;
         /// <summary>The notes are shown (g_automap_show_notes, on at the start).</summary>
         public bool ShowNotes = true;
+        /// <summary>M, P: the cells remembered from earlier games are shown too; off each time the screen opens.</summary>
+        public bool ShowMemory;
         /// <summary>The scroll command (g_automap_scroll_cmd): bits 0 to 3 four cells to the left, right, up and down on the screen (<see cref="OriginY"/> - 4, + 4, <see cref="OriginX"/> - 4, + 4); bits 4 to 7 the same by a page of 40.</summary>
         public int ScrollCommand;
         /// <summary>The title drawn over the window, empty until it is read (g_automap_title).</summary>

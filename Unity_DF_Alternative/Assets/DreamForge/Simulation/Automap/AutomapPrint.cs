@@ -70,8 +70,11 @@ namespace DreamForge.Simulation
                 }
                 for (int row = 0; row < rows; row++)
                     if (a.Cells[col + cols * row] < AutomapCells.Remembered)
+                    {
+                        if (layout.Own != null && layout.Own.HasMark(g, col, row)) marks[row] = 0xFE;
                         for (int f = AutomapCells.FindFixture(shown.Fixtures, col, row, 0); f != -1; f = AutomapCells.FindFixture(shown.Fixtures, col, row, f + 1))
                             marks[row] = shown.Fixtures[f].Type >= layout.TreeFirst && shown.Fixtures[f].Type <= layout.StarLast ? (byte)'*' : (byte)0xFE;
+                    }
                 // DF-E115: the cursor runs ahead of the row by two after each label; DF-E116: nothing past the line's end
                 for (int row = 0, cursor = 0; row < rows; cursor++, row++)
                     if (AutomapNotes.LabelAt(shown.Notes, col, row, out char first, out char second))

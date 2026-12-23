@@ -11,14 +11,19 @@ namespace DreamForge.Games
 {
     public static class ProphetFigures
     {
-        /// <summary>The bits of a figure's flag word that only this game has: hidden in the ground, rises again, shielded, has growled, runs from the party.</summary>
-        public const int HiddenBit = 0x01000000, RisesBit = 0x2000, ShieldedBit = 0x8000, GrowledBit = 0x10000, SmallBit = PlacedObject.AmbientBit;
+        /// <summary>The bits of a figure's flag word that only this game has: hidden in the ground, rises again, poisoned by a weapon, has growled, runs from the party.</summary>
+        public const int HiddenBit = 0x01000000, RisesBit = 0x2000, PoisonedBit = 0x8000, GrowledBit = 0x10000, SmallBit = PlacedObject.AmbientBit;
         /// <summary>Nobody sees the figure; it does no harm for good.</summary>
         public const int InvisibleBit = 0x20, PeacefulBit = unchecked((int)0x80000000);
+        /// <summary>A missile has dazed it: 2 off its attack roll for a while.</summary>
+        internal const int DazedBit = 0x400;
         const int AiBits = FigureWalk.AwakeBit | FigureWalk.AsleepBit, ActingBits = AiBits | PlacedObject.ErraticBit | HiddenBit | RisesBit;
 
         // The states beside FigureWalk's: coming up with the pictures counting down, and up.
-        const int StateRises = 5, StateEmerges = 6;
+        // From StateMarksTime on it moves its feet where it stands, one state less with every picture.
+        const int StateRises = 5, StateEmerges = 6, StateMarksTime = 7;
+        /// <summary>The types that move their feet between two attacks; the others stand still.</summary>
+        static readonly int[] MarksTime = { 3, 8, 0xa, 0xb, 0xc, 0x13, 0x14, 0x16, 0x19, 0x1d, 0x1f };
         const int FirstRisePicture = 0x1e, LastRisePicture = 0x21;
 
         /// <summary>The ticks every hostile figure waits longer, and type 0x38 in two of its pictures.</summary>
@@ -28,13 +33,12 @@ namespace DreamForge.Games
         const int FarAttack = 0x8d;
 
         /// <summary>The levels in which the figures notice the party from twice as far: under the open sky.</summary>
-        static bool FarSight(int level) => level == 0x25 || level == 0x26 || level == 0x29;
+        internal static bool FarSight(int level) => level == 0x25 || level == 0x26 || level == 0x29;
 
         /// <summary>One world step of figure <paramref name="index"/> of the current level (<see cref="WorldNumbers.FigureStep"/>).</summary>
-        [PortedFrom("prophet-code2", "0x00037bb0")]
+        [PortedFrom("prophet-code2", "0x00037bb0, 0x00044614")]
         [NotOriginal(NotOriginalKind.Addition, "the waiting time divided by the game's figure pace (owner, 22 December 2026: three quarters, as in the other two games); a figure that is away rests, " +
                                                "where the original turns its pictures and moves the small ones on unseen")]
-        [NotOriginal(NotOriginalKind.Placeholder, "ahead of its stage: the attack states and what follows a blow come with the combat")]
         public static bool Step(GameState g, int index, out FigureEvent happens)
         {
             happens = FigureEvent.None;
@@ -65,6 +69,21 @@ namespace DreamForge.Games
                         changed = type.Frames > 1;
                     }
                     break;
+                case 1:
+                case 2:
+                    var attack = type.Attack(w.State);
+                    w.Frame = attack.Pictures == 0 ? 0 : (w.Frame + 1) % attack.Pictures;
+                    if (w.Frame == attack.StrikePicture) happens = FigureEvent.Strikes;
+                    w.Attack = w.State;
+                    if (w.Frame == 0)
+                    {
+                        int rest = Monsters.Below(g, 36 - 9 * ((g.Story as ProphetHooks)?.Difficulty ?? 0));
+                        bool marks = Array.IndexOf(MarksTime, m.Type) >= 0;
+                        w.State = !marks ? 0 : StateMarksTime + (type.Wait == 0 ? 0 : rest / (type.Wait + 4));
+                        if (!marks) delay = rest;
+                    }
+                    changed = true;
+                    break;
                 case 3:
                     w.Frame = (w.Frame + 1) % 4;
                     if (w.Frame == 0)
@@ -87,6 +106,11 @@ namespace DreamForge.Games
                     if (++w.Frame > LastRisePicture) w.Frame = w.State = 0;
                     changed = true;
                     break;
+                default:
+                    w.Frame = type.Frames == 0 ? 0 : (w.Frame + 1) % type.Frames;
+                    w.State = w.State == StateMarksTime ? 0 : w.State - 1;
+                    changed = true;
+                    break;
             }
             delay += type.Wait;
             if ((m.Flags & PlacedObject.SlowBit) != 0) delay *= 3;
@@ -103,13 +127,12 @@ namespace DreamForge.Games
 
         // The step of a figure that is awake, asleep, wandering, hidden or rises again.
         [PortedFrom("prophet-code2", "0x00036f74")]
-        [NotOriginal(NotOriginalKind.Placeholder, "ahead of their stage: the blow itself and the harm of the desert's edge come with the combat")]
         static bool Walk(GameState g, PlacedObject m, MonsterType type, int index)
         {
             if (m.Dead) return Recover(g, m, type);
             var w = m.Walk;
             FigureWalk.EndStates(g, m);
-            if ((m.Flags & ShieldedBit) != 0 && g.Clock.Ticks > w.ShieldedUntil) { w.ShieldedUntil = 0; m.Flags &= ~ShieldedBit; }
+            if ((m.Flags & PoisonedBit) != 0 && g.Clock.Ticks > w.PoisonedUntil) { w.PoisonedUntil = 0; m.Flags &= ~PoisonedBit; }
             if ((m.Flags & FigureWalk.HeldBit) != 0) return false;
             int dx = Math.Abs(m.Col - g.PartyX), dy = Math.Abs(m.Row - g.PartyY);
             bool seen = Monsters.InView(g, m.Cell);
@@ -162,15 +185,37 @@ namespace DreamForge.Games
                 }
                 int cols = Math.Abs((m.Col >> 16) - (g.PartyX >> 16)), rows = Math.Abs((m.Row >> 16) - (g.PartyY >> 16));
                 if (g.StepMovement && cols + rows == 1) strikes = true;
-                // What would strike doesn't growl; the blow itself comes with the combat stage (0x000376e0).
-                if (!strikes && (m.Flags & GrowledBit) == 0 && (type.Growl != 0 || m.Type == 1) && Monsters.InView(g, m.Cell) && (cols <= 2 || rows <= 2))
+                if (strikes)
+                {
+                    int attack = FigureCombat.Choose(g, m, type);
+                    if (attack != 0)
+                    {
+                        w.State = attack;
+                        w.Frame = 0;
+                    }
+                }
+                else if ((m.Flags & GrowledBit) == 0 && (type.Growl != 0 || m.Type == 1) && Monsters.InView(g, m.Cell) && (cols <= 2 || rows <= 2))
                 {
                     m.Flags |= GrowledBit;
                     Growl(g, type);
                 }
                 changed = moved || w.Angle != angle;
             }
+            EdgeHarms(g, m, type, index);
             return Recover(g, m, type) || changed;
+        }
+
+        // The edge of the desert wears down the figures as well, until a flag is set; there none rises again.
+        [PortedFrom("prophet-code2", "0x00036f74")]
+        [OriginalBug("DF-E561", "on the western edge nothing happened to them, the rule asked for the high columns only", "the west harms them as the other edges do (owner, 23 December 2026)", "0x00037a68")]
+        static void EdgeHarms(GameState g, PlacedObject m, MonsterType type, int index)
+        {
+            const int first = 0x10, last = 0xef, ends = 0x2a;
+            if (g.Level != ProphetDesert.Level || g.TestQuestFlag(ends) != 0) return;
+            int row = m.Row >> 16, col = m.Col >> 16;
+            if (row >= first && row <= last && col >= first && col <= last) return;
+            FigureCombat.Hurt(g, index, type.HitDice);
+            m.Flags &= ~RisesBit;
         }
 
         /// <summary>Type 0x36 has a rule of its own near the party, by a song group and a tick; <see cref="ProphetFilmsEnd.Step"/> ends it.</summary>
@@ -205,7 +250,7 @@ namespace DreamForge.Games
         }
 
         // Whether the figures of this type turn away from the party: a living member is invisible, or all of them are to the undead.
-        const int UndeadAbility = 0x200;
+        internal const int UndeadAbility = 0x200;
 
         [PortedFrom("prophet-code2", "0x000368f4")]
         static bool PartyHides(GameState g, MonsterType type)

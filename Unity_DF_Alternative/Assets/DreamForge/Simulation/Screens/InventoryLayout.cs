@@ -92,6 +92,8 @@ namespace DreamForge.Simulation
         /// number, none of them <see cref="PlainTint"/>. The default is S's: dead, paralysed, the 0x40 state, poisoned, diseased.
         /// </summary>
         public (int Status, int Tint)[] StatusTints = { (0x4000, 0), (0x1000, 4), (0x40, 1), (0x800, 3), (0x400, 5) };
+        /// <summary>P: the tint of a member who has <see cref="BlindStatus"/> for some hours, asked for before the status <see cref="BlindBefore"/> of the list; -1: none.</summary>
+        public int BlindTint = -1, BlindBefore, BlindStatus;
         /// <summary>The tint of a member without any of them.</summary>
         public int PlainTint = 2;
         /// <summary>An effect (its number, <see cref="DreamForge.Formats.Character.HasEffect"/>) that tints a member none of <see cref="StatusTints"/> applies to, and its tint; -1: none.</summary>

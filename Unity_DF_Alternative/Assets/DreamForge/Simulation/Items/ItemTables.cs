@@ -157,6 +157,8 @@ namespace DreamForge.Simulation
         // game has no such item.
         /// <summary>The spell items that work from a hand, <see cref="HandSpellFirst"/> .. <see cref="HandSpellLast"/> (ITEM_SPELL_FIRST, _LAST).</summary>
         public int HandSpellFirst = -1, HandSpellLast = -2;
+        /// <summary>Weapons that are wands as well: used from the hand they shoot (<see cref="IStoryHooks.UseItem"/>), at a figure that is clicked they strike.</summary>
+        public int[] StrikingWands = System.Array.Empty<int>();
         /// <summary>Those of the spell items that count as weapons (<see cref="ItemRules.IsWeapon"/>); S: all of them.</summary>
         public int WeaponSpellFirst = -1, WeaponSpellLast = -2;
         /// <summary>Mage scrolls, priest scrolls and the one priest scroll outside their range (ITEM_SCROLL_*).</summary>

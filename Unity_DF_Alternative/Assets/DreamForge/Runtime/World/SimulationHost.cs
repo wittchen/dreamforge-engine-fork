@@ -202,6 +202,7 @@ namespace DreamForge.World
                     next.Options.Store = store;
                     OptionsFile.Load(next);
                 }
+                program.PartySaves = profile.PartyFrom == null ? null : LevelLoader.SavesOf(profile.PartyFrom, null);
                 nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title, quickSave), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }

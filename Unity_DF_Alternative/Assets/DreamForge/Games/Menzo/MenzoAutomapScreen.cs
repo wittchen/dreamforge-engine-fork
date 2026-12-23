@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Menzoberranzan: its own part of the automap screen: the frame and its buttons, what stands on a cell, the memory's two
+// Menzoberranzan: its own part of the automap screen (MemoryAutomapScreen): what stands on a cell, the places of its
 // buttons, and the map of the areas. Rows come before columns, as in the original.
 using System;
 using System.Collections.Generic;
@@ -9,14 +9,13 @@ using DreamForge.Simulation;
 
 namespace DreamForge.Games
 {
-    public sealed class MenzoAutomapScreen : OwnAutomap
+    public sealed class MenzoAutomapScreen : MemoryAutomapScreen
     {
-        /// <summary>The buttons of the layout's table; 0 to 3 are the arrows.</summary>
-        public const int ButtonPreviousLevel = 4, ButtonNextLevel = 5, ButtonAddNote = 6, ButtonToggleNotes = 7, ButtonDeleteNote = 8, ButtonPrint = 9, ButtonSaveFile = 10,
-                         ButtonExit = 11, ButtonAreas = 12, ButtonKeepMemory = 13, ButtonShowMemory = 14;
+        /// <summary>The button that shows the areas, and the way back from them.</summary>
+        public const int ButtonAreas = 12;
 
         // The pictures past the layout's base.
-        const int Panel = 0, TopBottom = 0x0A, RightSide = 0x0B, LeftSide = 0x0C, Divider = 0x0D, AreaPicture = 0x1E, AreaLit = 0x1F, AreaPlain = 0x2E, AreaPanel = 0x3D;
+        const int AreaPicture = 0x1E, AreaLit = 0x1F, AreaPlain = 0x2E, AreaPanel = 0x3D;
 
         /// <summary>The quest flag of the thing that shows the areas; without it the button is not there.</summary>
         const int AreasFlag = 0x40;
@@ -31,135 +30,48 @@ namespace DreamForge.Games
         public override void Opening(GameState g)
         {
             var map = Map(g);
-            map.ShowMemory = false;
             map.Lit = -1;
             if (g.TestQuestFlag(AreasFlag) == 0) map.AreaView = false;
-            MenzoAutomap.Remember(g, g.Here);
+            base.Opening(g);
         }
 
-        [PortedFrom("menzo-code2", "0x00011870")]
-        [OriginalBug("DF-E481", "the memory's button, pressed on another level, showed the cells of the party's own level under the other one's title, mixed with the other's memory; after turning to another level the memory was missing or a wrong one",
-                     "each level shows its own cells and its own memory, for as long as the button is down (the owner's choice, 23.12.2026)", "0x000134d3, 0x00012c7c")]
-        public override byte[] Cells(GameState g, LevelState level)
-        {
-            var cells = MenzoAutomap.Classes(g, level, Map(g).ShowMemory ? MenzoAutomap.Memory(g, level) : null);
-            for (int i = 0; i < cells.Length; i++) if (cells[i] == MenzoAutomap.None) cells[i] = AutomapCells.None;
-            return cells;
-        }
+        protected override byte[] Classes(GameState g, LevelState level, byte[] memory) => MenzoAutomap.Classes(g, level, memory);
 
         public override bool HidesWindow(GameState g) => Map(g).AreaView;
 
-        // A piece of stone, one of three pictures.
-        static void Stone(GameState g, int first, int row, int col) =>
-            AutomapScreen.Res(g, g.Automap.Layout.Stones, first + (int)((uint)g.Random.Next() * 3 >> 15), row, col);
-
         [PortedFrom("menzo-code2", "0x000119c4")]
         [OriginalBug("DF-E102", "the legend's tree is shown only on a level without a sky and hidden on a level with one, where the trees stand", "the tree is shown on a level with a sky (the owner's decision for S, 19.12.2026)", "0x000119c4")]
+        protected override bool LegendHas(GameState g, int entry) => entry != g.Automap.Layout.LegendTree || g.Here.Data.Header.Sky != AutomapCells.NoSky;
+
+        [PortedFrom("menzo-code2", "0x000119c4")]
         [OriginalBug("DF-E484", "going from the map of the areas back to the level's by the button left the stones of the border undrawn, so what the areas' picture had put there stayed", "the whole frame is drawn", "0x000119c4, 0x000133d8")]
-        public override void DrawFrame(GameState g)
+        protected override void DrawPanel(GameState g)
         {
-            var a = g.Automap;
-            var l = a.Layout;
-            var map = Map(g);
-            for (int col = 0; col < 3 * 0x60; col += 0x60)
-                for (int row = 0; row <= 200; row += 200) AutomapScreen.Res(g, l.Backdrop, 0, row, col);
-            a.BorderSeed = unchecked((int)g.Clock.Ticks);
-            AutomapScreen.SeedFromTicks(g, a.BorderSeed);
-            for (int col = 8; col < 0x138; col += 8)
-            {
-                Stone(g, 10, 0, col);
-                Stone(g, 13, 0x180, col);
-            }
-            for (int row = 0x10; row < 0x180; row += 0x10)
-            {
-                Stone(g, 7, row, 0);
-                Stone(g, 4, row, 0xEC);
-                Stone(g, 4, row, 0x138);
-            }
-            AutomapScreen.Res(g, l.Stones, 0, 0, 0);
-            AutomapScreen.Res(g, l.Stones, 1, 0x180, 0);
-            AutomapScreen.Res(g, l.Stones, 2, 0, 0x138);
-            AutomapScreen.Res(g, l.Stones, 3, 0x180, 0x138);
-            if (map.AreaView)
+            if (Map(g).AreaView)
             {
                 AutomapScreen.Res(g, AreaPicture, 0, 0, 0);
                 DrawAreas(g, -1);
                 AutomapScreen.Res(g, AreaPanel, 0, 0x14, 0xF4);
+                return;
             }
-            else
-            {
-                AutomapScreen.Res(g, Panel, 0, 0x14, 0xF4);
-                if (g.TestQuestFlag(AreasFlag) != 0) Draw(g, Picture.Areas, false);
-                var font = g.Art?.Font(l.Font);
-                bool sky = g.Here.Data.Header.Sky != AutomapCells.NoSky;
-                for (int k = 0, row = 0x1A; k < l.LegendTiles.Length; k++)
-                {
-                    if (k == l.LegendTree && !sky) continue;
-                    AutomapScreen.Res(g, l.CellPictures, l.LegendTiles[k], row, 0xF6);
-                    if (font != null) g.Screen.Pages.Draw.Text(font, g.Art.Text(l.LegendText + k), 0xFF, row);
-                    row += 10;
-                }
-                DrawOverlay(g);
-            }
-            DrawDivider(g);
-            if (map.AreaView)
+            base.DrawPanel(g);
+            if (g.TestQuestFlag(AreasFlag) != 0) Draw(g, Picture.Areas, false);
+        }
+
+        protected override void DrawSwitches(GameState g)
+        {
+            if (Map(g).AreaView)
             {
                 Draw(g, Picture.Exit, false);
                 Draw(g, Picture.Back, false);
             }
-            else
-            {
-                Draw(g, Picture.Notes, a.ShowNotes);
-                Draw(g, Picture.ShowMemory, map.ShowMemory);
-            }
-            AutomapScreen.Res(g, l.Key, 0, 0, 0xF0);
-        }
-
-        static void DrawDivider(GameState g)
-        {
-            AutomapScreen.Res(g, Divider, 0, 0, 0xE4);
-            AutomapScreen.Res(g, Divider, 1, 0x17B, 0xE4);
-        }
-
-        /// <summary>The stones of the border's left part and of the divider, from the seed they were first drawn with.</summary>
-        [PortedFrom("menzo-code2", "0x00012064")]
-        [OriginalBugKept("DF-E104", "kept as in S: fewer pieces are drawn before the left edge than the first time, so many stones there and on the divider change their picture with a note mode", "0x00012064")]
-        public override void DrawBorder(GameState g)
-        {
-            AutomapScreen.SeedFromTicks(g, g.Automap.BorderSeed);
-            for (int col = 8; col < 0xB8; col += 8)
-            {
-                Stone(g, 10, 0, col);
-                Stone(g, 13, 0x180, col);
-            }
-            for (int row = 0x10; row < 0x180; row += 0x10)
-            {
-                Stone(g, 7, row, 0);
-                Stone(g, 4, row, 0xEC);
-            }
-            AutomapScreen.Res(g, g.Automap.Layout.Stones, 0, 0, 0);
-            AutomapScreen.Res(g, g.Automap.Layout.Stones, 1, 0x180, 0);
-            DrawDivider(g);
-        }
-
-        [PortedFrom("menzo-code2", "0x00011130")]
-        public override void DrawOverlay(GameState g)
-        {
-            AutomapScreen.Res(g, TopBottom, 0, 0x175, 0x65);
-            AutomapScreen.Res(g, TopBottom, 1, 0, 0x65);
-            AutomapScreen.Res(g, RightSide, 0, 0xA3, 0xE4);
-            AutomapScreen.Res(g, LeftSide, 0, 0xA3, 0);
-            AutomapScreen.Res(g, g.Automap.Layout.Stones, 0, 0, 0);
-            AutomapScreen.Res(g, g.Automap.Layout.Stones, 1, 0x180, 0);
-            DrawDivider(g);
+            else base.DrawSwitches(g);
         }
 
         // ==== What stands on a cell ====
 
         /// <summary>The fixture that has the tree's symbol besides the layout's.</summary>
         const int OtherTree = 0x66;
-
-        static bool On(PlacedObject o, int x, int y) => o.Col >> 16 == x && o.Row >> 16 == y;
 
         [PortedFrom("menzo-code2", "0x00038cf0, 0x00038d54")]
         static bool Friendly(int type) =>
@@ -202,33 +114,14 @@ namespace DreamForge.Games
 
         // ==== The buttons ====
 
-        // A button's picture, in the order of the original's table; the way to the areas and back share a place.
-        enum Picture { AddNote, Notes, DeleteNote, Print, SaveFile, Exit, Areas, Back, PreviousLevel = 9, NextLevel, KeepMemory, ShowMemory }
-
         [PortedFrom("menzo-code2", "0x000666ec")]
-        static readonly (int Row, int Col)[] Places =
+        static readonly (int Row, int Col)[] ButtonPlaces =
         {
             (205, 246), (205, 281), (240, 246), (240, 281), (275, 263), (310, 246), (310, 281), (310, 281), (310, 281), (165, 246), (165, 295), (354, 247), (354, 290),
         };
 
-        /// <summary>A button's part of the screen: rows and columns.</summary>
-        const int ButtonRows = 39, ButtonCols = 40;
-
-        [PortedFrom("menzo-code2", "0x00010750, 0x000107f0")]
-        static void Draw(GameState g, Picture button, bool pressed)
-        {
-            int b = (int)button;
-            var (row, col) = Places[b];
-            var (down, up, first) = b < 5 ? (1, 6, 0) : b < 9 ? (2, 7, 5) : b < 11 ? (4, 8, 9) : (5, 9, 11);
-            AutomapScreen.Res(g, pressed ? down : up, b - first, row, col);
-        }
-
-        static void Show(GameState g, Picture button, bool pressed)
-        {
-            Draw(g, button, pressed);
-            var (row, col) = Places[(int)button];
-            AutomapScreen.CopyToShown(g, row, col, ButtonRows, ButtonCols);
-        }
+        protected override (int Row, int Col)[] Places => ButtonPlaces;
+        protected override int ButtonRows => 39;
 
         // The whole screen anew, on both pages.
         static void ShowAll(GameState g)
@@ -246,88 +139,23 @@ namespace DreamForge.Games
             pages.DrawPage ^= 1;
         }
 
-        /// <summary>
-        /// A click. The right button scrolls by ten steps on an arrow and leaves everywhere else. The notes' two modes, the
-        /// print and the file work on the party's level only, the modes only while the notes show. In the map of the areas
-        /// only the way out, the way back and the areas themselves do something.
-        /// </summary>
+        /// <summary>A click. In the map of the areas only the way out, the way back and the areas themselves do something.</summary>
         [PortedFrom("menzo-code2", "0x00012f8c")]
-        [NotOriginal(NotOriginalKind.Addition, "print writes the same text file as the file's button, and both show the notice that it is written (the owner's decisions for S, 19. and 20.12.2026); " +
-                                               "a button that works at once stands pressed for a tick, in the original as long as its work took")]
         public override IEnumerable<Request> Click(GameState g, int row, int col, int buttons)
         {
-            var a = g.Automap;
             var map = Map(g);
-            int button = Array.FindIndex(a.Layout.ButtonBoxes, b => row >= b.Row0 && row <= b.Row1 && col >= b.Col0 && col <= b.Col1);
-            bool right = (buttons & Mouse.ButtonRight) != 0, arrow = button >= 0 && button < ButtonPreviousLevel;
-            if (right && !arrow) button = ButtonExit;
-            if (map.AreaView && button != ButtonExit && button != ButtonAreas)
+            int button = ButtonAt(g, row, col, buttons);
+            if (button == ButtonAreas)
             {
-                if (row >= AutomapScreen.NoteRowFirst && row <= AutomapScreen.NoteRowLast && col >= AutomapScreen.NoteColFirst && col <= AutomapScreen.NoteColLast)
-                    yield return Request.Call(ClickArea(g));
-                yield break;
+                if (g.TestQuestFlag(AreasFlag) == 0) yield break;
+                yield return Request.Call(Press(g, map.AreaView ? Picture.Back : Picture.Areas));
+                map.AreaView = !map.AreaView;
+                map.Lit = -1;
+                ShowAll(g);
             }
-            if (arrow)
-            {
-                a.ScrollCommand = 1 << (right ? button + 4 : button);
-                yield break;
-            }
-            switch (button)
-            {
-                case ButtonPreviousLevel:
-                case ButtonNextLevel:
-                    yield return Request.Call(Press(g, button == ButtonNextLevel ? Picture.NextLevel : Picture.PreviousLevel));
-                    AutomapScreen.ShowLevel(g, a.Level, button == ButtonNextLevel ? 1 : -1);
-                    AutomapScreen.ShowWindow(g);
-                    break;
-                case ButtonAddNote:
-                case ButtonDeleteNote:
-                    if (!a.ShowNotes || !a.Live) break;
-                    var mode = button == ButtonAddNote ? Picture.AddNote : Picture.DeleteNote;
-                    Show(g, mode, true);
-                    yield return Request.Call(button == ButtonAddNote ? AutomapScreen.NoteMode(g) : AutomapScreen.DeleteNoteMode(g));
-                    Show(g, mode, false);
-                    break;
-                case ButtonToggleNotes:
-                    a.ShowNotes = !a.ShowNotes;
-                    Show(g, Picture.Notes, a.ShowNotes);
-                    AutomapScreen.ShowWindow(g);
-                    break;
-                case ButtonPrint:
-                case ButtonSaveFile:
-                    if (!a.Live) break;
-                    yield return Request.Call(Press(g, button == ButtonPrint ? Picture.Print : Picture.SaveFile));
-                    if (AutomapPrint.SaveFile(g, g.Level)) AutomapScreen.ShowSaved(g);
-                    break;
-                case ButtonExit:
-                    Show(g, Picture.Exit, true);
-                    yield return Request.Call(AutomapScreen.Leave(g));
-                    break;
-                case ButtonAreas:
-                    if (g.TestQuestFlag(AreasFlag) == 0) break;
-                    yield return Request.Call(Press(g, map.AreaView ? Picture.Back : Picture.Areas));
-                    map.AreaView = !map.AreaView;
-                    map.Lit = -1;
-                    ShowAll(g);
-                    break;
-                case ButtonKeepMemory:
-                    yield return Request.Call(Press(g, Picture.KeepMemory));
-                    if (a.Live) MenzoAutomap.Remember(g, g.Here);
-                    break;
-                case ButtonShowMemory:
-                    map.ShowMemory = !map.ShowMemory;
-                    Show(g, Picture.ShowMemory, map.ShowMemory);
-                    AutomapCells.Load(g, a.Level);
-                    AutomapScreen.ShowWindow(g);
-                    break;
-            }
-        }
-
-        static IEnumerable<Request> Press(GameState g, Picture button)
-        {
-            Show(g, button, true);
-            yield return Request.Frame(1);
-            Show(g, button, false);
+            else if (!map.AreaView || button == ButtonExit) yield return Request.Call(base.Click(g, row, col, buttons));
+            else if (row >= AutomapScreen.NoteRowFirst && row <= AutomapScreen.NoteRowLast && col >= AutomapScreen.NoteColFirst && col <= AutomapScreen.NoteColLast)
+                yield return Request.Call(ClickArea(g));
         }
 
         // ==== The map of the areas ====

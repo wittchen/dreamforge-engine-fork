@@ -18,7 +18,7 @@ namespace DreamForge.Games
 
         // Where the fields lie: first those of every state, then a figure's, a fixture's, an item's and a missile's.
         const int AngleAt = PlaceSize, CellAt = AngleAt + 2, TypeAt = AngleAt + 4, FrameAt = AngleAt + 6, ActsAt = AngleAt + 8, BitsAt = AngleAt + 0xC, HeightAt = AngleAt + 0x12;
-        const int FlagsAt = AngleAt + 0xE, TurnedAt = AngleAt + 0x14, SlowAt = AngleAt + 0x18, HeldAt = AngleAt + 0x1C, ParalysedAt = AngleAt + 0x20, ShieldedAt = AngleAt + 0x24,
+        const int FlagsAt = AngleAt + 0xE, TurnedAt = AngleAt + 0x14, SlowAt = AngleAt + 0x18, HeldAt = AngleAt + 0x1C, ParalysedAt = AngleAt + 0x20, PoisonedAt = AngleAt + 0x24,
                   StateAt = AngleAt + 0x28, HitPointsAt = AngleAt + 0x2A, CarriedAt = AngleAt + 0x2C;
         const int OffsetAt = AngleAt + 0x20, HoldsAt = AngleAt + 0x28;
         const int RangeAt = AngleAt + 0xE, EndsAt = AngleAt + 0x14;
@@ -28,6 +28,8 @@ namespace DreamForge.Games
         const int StirredBit = 0x10, FlyingBit = 1, IdentifiedBit = 2, WayOutBit = 4, TrapBit = 0x10, OwnerShift = 5;
         /// <summary>The bit half of the fixtures of some types get at random. Nothing in the program reads it; it is kept for the save.</summary>
         const int RandomBit = 0x10;
+        /// <summary>The fixture that speaks has spoken (<see cref="ProphetVoice"/>).</summary>
+        internal const int SpokenBit = 1;
 
         public override int SizeOf(LifeKind kind) => kind == LifeKind.Figure ? FigureSize : OtherSize;
 
@@ -49,7 +51,7 @@ namespace DreamForge.Games
                 {
                     Angle = angle, State = S16(raw, StateAt), Frame = S16(raw, FrameAt), ActsAt = (uint)S32(raw, ActsAt), StepsLeft = bits & 0xF, Stirred = bits >> 4 != 0,
                     TurnedUntil = (uint)S32(raw, TurnedAt), SlowUntil = (uint)S32(raw, SlowAt), HeldUntil = (uint)S32(raw, HeldAt), ParalysedUntil = (uint)S32(raw, ParalysedAt),
-                    ShieldedUntil = (uint)S32(raw, ShieldedAt),
+                    PoisonedUntil = (uint)S32(raw, PoisonedAt),
                 };
                 for (int i = 0; i < p.Walk.Carried.Length; i++) p.Walk.Carried[i] = S16(raw, CarriedAt + 2 * i);
                 return p;
@@ -57,6 +59,7 @@ namespace DreamForge.Games
             if (kind != LifeKind.FloorItem) SetFrame(p, S16(raw, FrameAt));
             if (kind == LifeKind.Fixture)
             {
+                p.Flags = raw[FlagsAt] & SpokenBit;
                 if (Holding(p.Type)) p.Holds = new[] { S16(raw, HoldsAt), S16(raw, HoldsAt + 2) };
                 return p;
             }
@@ -98,7 +101,7 @@ namespace DreamForge.Games
                     Put(q, SlowAt, (int)w.SlowUntil, 4);
                     Put(q, HeldAt, (int)w.HeldUntil, 4);
                     Put(q, ParalysedAt, (int)w.ParalysedUntil, 4);
-                    Put(q, ShieldedAt, (int)w.ShieldedUntil, 4);
+                    Put(q, PoisonedAt, (int)w.PoisonedUntil, 4);
                     Put(q, StateAt, w.State, 2);
                     Put(q, HitPointsAt, p.Hp, 2);
                     for (int i = 0; i < w.Carried.Length; i++) Put(q, CarriedAt + 2 * i, w.Carried[i], 2);
@@ -106,6 +109,7 @@ namespace DreamForge.Games
                 case LifeKind.Fixture:
                     if (p.Face != FaceOf(S16(q, AngleAt))) Put(q, AngleAt, AngleOf(p.Face), 2);
                     Put(q, FrameAt, p.Frame, 2);
+                    q[FlagsAt] = (byte)(q[FlagsAt] & ~SpokenBit | p.Flags & SpokenBit);
                     for (int i = 0; p.Holds != null && i < p.Holds.Length; i++) Put(q, HoldsAt + 2 * i, p.Holds[i], 2);
                     break;
                 case LifeKind.Missile:

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Stone Prophet: its save and load screens' pictures and places, its game menu and the question before a quick load. All of it
+// Stone Prophet: its save and load screens' pictures and places, its game menu, its options and the question before a quick load. All of it
 // is laid out as in Menzoberranzan (MenzoSaveScreens, MenzoMenu), with other pictures and colours. The words are the engine's own.
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -30,7 +30,15 @@ namespace DreamForge.Games
         static readonly byte[][] MenuColours = { MenzoMenu.Remap(FirstColour, 0x90), MenzoMenu.Remap(FirstColour, 0xa0), MenzoMenu.Remap(FirstColour, 0x70) };
 
         [PortedFrom("prophet-code2", "0x00019530, 0x000194d0")]
-        [NotOriginal(NotOriginalKind.Placeholder, "rest, pray, memorize and automap say that they are not there yet; the options leave the menu and open the engine's")]
+        [NotOriginal(NotOriginalKind.Placeholder, "rest, pray and memorize say that they are not there yet")]
         public static IEnumerable<Request> Menu(GameState g) => MenzoMenu.Run(g, MenuColours, null);
+
+        /// <summary>The options screen, as in Menzoberranzan on this game's stones.</summary>
+        [PortedFrom("prophet-code2", "0x00017154, 0x00017828, 0x00016f20")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's eleventh line, the size of the view's window, is left out: the view fills the window (Thomas, 23 December 2026)")]
+        public static readonly OptionsLayout Options = MenzoMenu.OptionsOf(Stones, 0xfa);
+
+        [PortedFrom("prophet-code2", "0x00016df0, 0x00017828")]
+        public static IEnumerable<Request> RunOptions(GameState g) => MenzoMenu.RunOptions(g, Options);
     }
 }

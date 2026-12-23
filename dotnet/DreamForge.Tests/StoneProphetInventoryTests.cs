@@ -311,8 +311,10 @@ namespace DreamForge.Tests
             Assert.That(Samples(g), Is.EqualTo(new[] { SwapSound, WindowSound }));
             Click(g, OnDoll(g, 2, PartyInventory.SlotHand1));
             Assert.That(g.HeldItem, Is.EqualTo(loud));
-            Assert.That(Samples(g), Is.EqualTo(new[] { WindowSound, SwapSound }));
+            Assert.That(Samples(g), Is.EqualTo(new[] { WindowSound }), "the exchange's sound is lost while the window's plays (DF-E643)");
+            g.Clock.Ticks += 1000;
             OpenWindow(g, 2, Bag);
+            g.Clock.Ticks += 1000;
             Click(g, OnDoll(g, 2, PartyInventory.SlotHand1));
             Assert.That(Samples(g), Is.EqualTo(new[] { SwapSound, SwapSound }), "a bag makes none of its own");
         }

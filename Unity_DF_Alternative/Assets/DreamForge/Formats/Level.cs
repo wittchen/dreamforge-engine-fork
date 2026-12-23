@@ -584,7 +584,7 @@ namespace DreamForge.Formats
 
         /// <summary>
         /// The header a work file gets: S's fields put over <see cref="HeaderBytes"/> (<see cref="WriteTextureTablesHeader"/>); in the
-        /// other layout, of which the game changes the counts, the fog range and the pictures of its wall types, those put over it.
+        /// other layout, of which the game changes the counts, the fog range, the music and the pictures of its wall types, those put over it.
         /// </summary>
         [PortedFrom("menzo-code2", "0x0002bd80")]
         internal byte[] WriteWorkHeader(int npcs, int items, int objects)
@@ -595,6 +595,7 @@ namespace DreamForge.Formats
             Put16(b, Layout.CountsOffset + 2, items);
             Put16(b, Layout.CountsOffset + 4, objects);
             Put16(b, 0x81A, Header.FogRange);
+            b[0x81C] = Header.Music;     // P: its desert has two groups by turns
             for (int t = 0; t < Header.WallTypes.Length; t++)
                 for (int f = 0; f < 4; f++)
                 {

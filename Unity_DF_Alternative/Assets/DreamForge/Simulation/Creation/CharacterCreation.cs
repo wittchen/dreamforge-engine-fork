@@ -95,6 +95,7 @@ namespace DreamForge.Simulation
 
         /// <summary>The main loop (chargen_main_loop): the title animation, then the screens one after the other until the member screen is left; <paramref name="result"/> gets <see cref="ExitPlay"/> when both members were made, else <see cref="ExitNone"/>.</summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_main_loop")]
+        [PortedFrom("prophet-code1", "0x00016134")]
         [NotOriginal(NotOriginalKind.Addition, "Escape ends the screens' sequences and the main loop, and Run leaves as the Esc hook's chargen_finish_and_exit(10) did; the original left the program from inside the poll")]
         public static IEnumerable<Request> MainLoop(CreationScreen c, Out<int> result)
         {
@@ -102,7 +103,7 @@ namespace DreamForge.Simulation
             result.Value = ExitNone;
             c.Step = StepMember;
             // pal_load_colours(g_palette, 0, 8, "COLORS", 0x100): the palette Run set
-            yield return Request.Call(CreationCards.TitleAnimation(c));
+            yield return Request.Call(c.L.Opening != null ? c.L.Opening(c.G) : CreationCards.TitleAnimation(c));
             if (c.Left) yield break;
             do
             {
@@ -112,7 +113,11 @@ namespace DreamForge.Simulation
                 yield return Request.Call(Released(c));
                 if (c.Left) yield break;
             } while (s.Slot != -1);
-            if (s.Made[0] && s.Made[1]) result.Value = ExitPlay;
+            if (s.Made[0] && s.Made[1])
+            {
+                result.Value = ExitPlay;
+                if (c.L.Voices != null) yield return Request.Call(c.Speak(c.L.Voices.Leave));
+            }
         }
 
         // The screen of the step table (g_step_table[g_chargen_step]).
@@ -185,6 +190,7 @@ namespace DreamForge.Simulation
         /// (the sex screen next). The back card leaves the creation (slot -1). Its caption says play when both are made.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_select_member")]
+        [PortedFrom("prophet-code1", "0x000127e8")]
         public static IEnumerable<Request> SelectMember(CreationScreen c)
         {
             CreationState s = c.S;
@@ -203,6 +209,11 @@ namespace DreamForge.Simulation
                     if (choice.Value >= HitFirst && choice.Value <= HitSecond)
                     {
                         int slot = choice.Value - HitFirst;
+                        if (l.Voices != null)
+                        {
+                            yield return Request.Call(c.Speak(s.Made[0] || s.Made[1] ? l.Voices.NextMember : l.Voices.FirstMember));
+                            if (c.Left) yield break;
+                        }
                         s.Slot = slot;
                         if (s.Made[slot])
                         {
@@ -276,6 +287,7 @@ namespace DreamForge.Simulation
 
         /// <summary>The sex screen: cards 2 and 3 (hit 3 and 4) are male and female; the back card steps back to the member screen.</summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_sex")]
+        [PortedFrom("prophet-code1", "0x00012994")]
         public static IEnumerable<Request> Sex(CreationScreen c)
         {
             CreationLayout l = c.L;
@@ -290,6 +302,8 @@ namespace DreamForge.Simulation
                 {
                     if (choice.Value < HitFirst || choice.Value > HitSecond) continue;
                     c.S.Current.Sex = choice.Value - HitFirst;
+                    yield return Request.Call(c.Speak(CreationVoices.Of(l.Voices?.Sex, choice.Value - HitFirst)));
+                    if (c.Left) yield break;
                     c.Step++;
                     yield return Request.Call(CreationCards.PickCardAnim(c, choice.Value - 1, l.SheetRow, l.SheetSexCol, 1));
                 }
@@ -304,10 +318,11 @@ namespace DreamForge.Simulation
 
         /// <summary>The race screen: the six race cards (card k is race k); the back card steps back to the sex screen.</summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_race")]
+        [PortedFrom("prophet-code1", "0x00012a88")]
         public static IEnumerable<Request> Race(CreationScreen c)
         {
             CreationLayout l = c.L;
-            yield return Request.Call(CreationCards.SetupScreen(c, 1, Cards(0, 1, 2, 3, 4, 5), l.TextBackRace, -1, l.MessageRace));
+            yield return Request.Call(CreationCards.SetupScreen(c, 1, Cards(0, 1, 2, 3, 4, 5), l.TextBackRace, -1, l.MessageRace, l.Voices?.AskRace ?? -1));
             if (c.Left) yield break;
             var choice = new Out<int>();
             yield return Request.Call(WaitChoice(c, choice));
@@ -315,6 +330,8 @@ namespace DreamForge.Simulation
             if (choice.Value != 0)
             {
                 c.S.Current.Race = choice.Value - 1;
+                yield return Request.Call(c.Speak(CreationVoices.Of(l.Voices?.Race, choice.Value - 1)));
+                if (c.Left) yield break;
                 c.Step++;
                 yield return Request.Call(CreationCards.PickCardAnim(c, choice.Value - 1, l.SheetRow, l.SheetRaceCol, 2));
             }
@@ -333,6 +350,7 @@ namespace DreamForge.Simulation
         /// taken puts the classes in their order (CreationRules.OrderClasses) and goes on to the alignment.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_class")]
+        [PortedFrom("prophet-code1", "0x000136c8")]
         public static IEnumerable<Request> Classes(CreationScreen c)
         {
             CreationState s = c.S;
@@ -385,7 +403,7 @@ namespace DreamForge.Simulation
                 else
                 {
                     yield return Request.Call(CreationCards.SetupScreen(c, 3, Cards(classSprite[0], classSprite[1], classSprite[2], classSprite[3], classSprite[4], classSprite[5]),
-                                                                       l.TextBackClass, -1, l.MessageClass));
+                                                                       l.TextBackClass, -1, l.MessageClass, l.Voices?.AskClass ?? -1));
                     screenShown = true;
                 }
                 if (c.Left) yield break;
@@ -401,6 +419,8 @@ namespace DreamForge.Simulation
                     {
                         if (classSprite[choice - 1] != l.CardBlank)
                         {
+                            yield return Request.Call(c.Speak(slot == 0 ? CreationVoices.Of(l.Voices?.Class, choice - 1) : (slot == 1 ? l.Voices?.SecondClass : l.Voices?.ThirdClass) ?? -1));
+                            if (c.Left) yield break;
                             s.Current.SetClass(slot, choice - 1);
                             result = 1;
                             pickState = 1;
@@ -417,6 +437,7 @@ namespace DreamForge.Simulation
                         {
                             CreationRules.ClearClasses(s);
                             slot = -1;
+                            if (l.ClassBackDealsAnew) screenShown = false;
                         }
                         else result = -1;
                         pickState = 1;
@@ -433,6 +454,7 @@ namespace DreamForge.Simulation
 
         /// <summary>The alignment screen: the six alignment cards, blank where the classes allow none (CreationRules.AllowedAlignments); the back card steps back to the class screen.</summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_alignment")]
+        [PortedFrom("prophet-code1", "0x00013be0")]
         public static IEnumerable<Request> Alignment(CreationScreen c)
         {
             CreationLayout l = c.L;
@@ -440,7 +462,8 @@ namespace DreamForge.Simulation
             var sprite = new int[6];
             CreationRules.AllowedAlignments(c.S, allowed);
             for (int i = 0; i < 6; i++) sprite[i] = allowed[i] ? i + l.AlignIcon : l.CardBlank;
-            yield return Request.Call(CreationCards.SetupScreen(c, 3, Cards(sprite[0], sprite[1], sprite[2], sprite[3], sprite[4], sprite[5]), l.TextBackAlignment, -1, l.MessageAlignment));
+            yield return Request.Call(CreationCards.SetupScreen(c, 3, Cards(sprite[0], sprite[1], sprite[2], sprite[3], sprite[4], sprite[5]), l.TextBackAlignment, -1, l.MessageAlignment,
+                                                               l.Voices?.AskAlignment ?? -1));
             if (c.Left) yield break;
             var choice = new Out<int>();
             for (;;)
@@ -450,6 +473,11 @@ namespace DreamForge.Simulation
                 if (choice.Value != 0)
                 {
                     if (sprite[choice.Value - 1] == l.CardBlank) continue;
+                    if (l.Voices != null && choice.Value <= l.Voices.Alignments.Length)
+                    {
+                        yield return Request.Call(c.Speak(l.Voices.Alignments[choice.Value - 1]));
+                        if (c.Left) yield break;
+                    }
                     c.S.Current.Alignment = choice.Value - 1;
                     c.Step++;
                     yield return Request.Call(CreationCards.PickCardAnim(c, choice.Value - 1, l.SheetRow, l.SheetAlignmentCol, 4));
@@ -465,7 +493,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The portraits of the member's sex offered on the six cards of a page (<see cref="CreationLayout.FacesPerPage"/>
-        /// pages of <see cref="CreationLayout.FacesOffered"/>): false where the card is blank, the portrait the other
+        /// pages of <see cref="CreationLayout.FacesOffered"/>, or of <see cref="CreationLayout.FacesOfSex"/>): false where the card is blank, the portrait the other
         /// member made of the same sex uses, or the portrait never offered (<see cref="CreationLayout.FaceBlocked"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_portrait")]
@@ -480,7 +508,7 @@ namespace DreamForge.Simulation
             {
                 if (s.Party[other].Sex == sex && s.Made[other] && s.Party[other].Face == page + k) offered[k] = false;
                 else if (page + k == c.L.FaceBlocked) offered[k] = false;      // DF-E86
-                else offered[k] = true;
+                else offered[k] = c.L.FacesOfSex == null || page + k < c.L.FacesOfSex[sex];
             }
         }
 
@@ -490,6 +518,7 @@ namespace DreamForge.Simulation
         /// the back card steps back to the alignment.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_portrait")]
+        [PortedFrom("prophet-code1", "0x00013d38")]
         [NotOriginal(NotOriginalKind.Addition, "the pointer and the buttons are asked once a tick; the original asked without pause")]
         public static IEnumerable<Request> Portrait(CreationScreen c)
         {
@@ -508,7 +537,7 @@ namespace DreamForge.Simulation
                 if (first)
                 {
                     yield return Request.Call(CreationCards.SetupScreen(c, 4, Cards(c.Cards[0].Next, c.Cards[1].Next, c.Cards[2].Next, c.Cards[3].Next, c.Cards[4].Next, c.Cards[5].Next),
-                                                                       l.TextBackPortrait, l.TextMore, l.MessagePortrait));
+                                                                       l.TextBackPortrait, l.TextMore, l.MessagePortrait, l.Voices?.AskPortrait ?? -1));
                     first = false;
                 }
                 else yield return Request.Call(CreationCards.FlipCards(c, 0, 6));
@@ -545,13 +574,16 @@ namespace DreamForge.Simulation
                             s.Current.Face = page + hit - 1;
                             yield return Request.Call(CreationCards.PickCardAnim(c, hit - 1, l.SheetRow, l.SheetPortraitCol, 5));
                             if (c.Left) yield break;
+                            yield return Request.Call(c.Speak(CreationVoices.Of(l.Voices?.Portrait, sex)));
+                            if (c.Left) yield break;
                             state = 2;
                             c.Step++;
                         }
                     }
                     else if (hit == CreationRules.HitAccept)
                     {
-                        page = (page + l.FacesPerPage) % l.FacesOffered;
+                        page += l.FacesPerPage;
+                        if (page >= (l.FacesOfSex != null ? l.FacesOfSex[sex] : l.FacesOffered)) page = 0;
                         state = 1;
                     }
                     else

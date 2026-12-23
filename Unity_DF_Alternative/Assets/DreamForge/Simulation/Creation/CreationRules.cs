@@ -15,6 +15,7 @@ namespace DreamForge.Simulation
     /// <summary>One row of the starting equipment (struct start_equipment): head, body armour, main hand, off hand and the first ten pack slots; -1 empty.</summary>
     public sealed class StartEquipment
     {
+        /// <summary>What it wears, holds and carries (item types, -1: nothing); a pack shorter than ten leaves the rest empty.</summary>
         public readonly int Head, Body, Hand0, Hand1;
         public readonly int[] Pack;
 
@@ -56,6 +57,11 @@ namespace DreamForge.Simulation
         public int[] DexAcAdjust = new int[19];
         /// <summary>The starting equipment by class combination (<see cref="CreationRules.ClassCombo"/>, 15) and race (g_start_equipment).</summary>
         public StartEquipment[,] StartEquipment = new StartEquipment[15, 0];
+
+        /// <summary>A strength of 18 gets and raises its percentile for a ranger or fighter in any class slot (P), else by <see cref="CreationRules.RollAbilities"/>' and <see cref="CreationRules.AdjustStat"/>'s own rules (S, M).</summary>
+        public bool ExceptionalInAnyClass;
+        /// <summary>A low constitution takes hit points away (P), else its loss counts 0 (S, M).</summary>
+        public bool ConstitutionLossCounts;
 
         /// <summary>These tables with another starting equipment and other second classes, for a game whose creation differs in nothing else; the other tables are shared.</summary>
         public CreationTables With(StartEquipment[,] equipment, bool[,,] raceClass2Allowed)
@@ -522,9 +528,10 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Rolls the six ability scores of the member being made, 3d6 + 3 each, as the rolled scores; a strength of 18 or
         /// more rolls the exceptional strength percentile (d100) for a fighter, paladin or ranger first class or a fighter
-        /// in a later slot, unless the member is a halfling. Both columns of the abilities are cleared first.
+        /// (with <see cref="CreationTables.ExceptionalInAnyClass"/> also a ranger) in a later slot, unless the member is a halfling. Both columns of the abilities are cleared first.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_roll_abilities")]
+        [PortedFrom("prophet-code1", "0x000148d4")]
         public static void RollAbilities(CreationState s)
         {
             CreationMember member = s.Current;
@@ -532,7 +539,7 @@ namespace DreamForge.Simulation
             for (int k = 0; k < 6; k++) member.SetAbility(k, Rolled, Dice.Roll(s.Random, 3, 6, 0, 0) + 3);
             if (member.Ability(AbilityStrength, Rolled) >= 18 && member.Race != RaceHalfling
                 && (member.Class(0) == ClassPaladin || member.Class(0) == ClassRanger || member.Class(0) == ClassFighter
-                    || member.Class(1) == ClassFighter || member.Class(2) == ClassFighter))
+                    || member.Class(1) == ClassFighter || member.Class(2) == ClassFighter || s.Tables.ExceptionalInAnyClass && ExceptionalStrength(member)))
                 member.SetAbility(AbilityStrengthPercent, Rolled, Dice.Roll(s.Random, 1, 100, 0, 0));
         }
 
@@ -569,15 +576,21 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The constitution bonus per level the upper bound counts for <paramref name="member"/> with constitution
-        /// <paramref name="con"/>: the row of the first class, or of the ranger as second class; a negative adjustment counts 0.
+        /// <paramref name="con"/>: the row of the first class, or of the ranger as second class; a negative adjustment counts 0
+        /// unless <see cref="CreationTables.ConstitutionLossCounts"/>.
         /// </summary>
         static int ConBonusPerLevel(CreationTables t, CreationMember member, int con)
         {
             int cls = member.Class(0);
             if (member.Class(1) == ClassRanger) cls = ClassRanger;
             int bonus = t.ConHpAdjust[cls / 3, con - 1];
-            return bonus < 0 ? 0 : bonus;
+            return bonus < 0 && !t.ConstitutionLossCounts ? 0 : bonus;
         }
+
+        /// <summary>Whether strength 18 has a percentile for <paramref name="member"/>: a paladin as first class, a ranger or fighter in any slot (the limits of every game).</summary>
+        static bool ExceptionalStrength(CreationMember member) =>
+            member.Class(0) == ClassPaladin || member.Class(0) == ClassRanger || member.Class(1) == ClassRanger || member.Class(2) == ClassRanger
+            || member.Class(0) == ClassFighter || member.Class(1) == ClassFighter || member.Class(2) == ClassFighter;
 
         // The score ability k will have after the limits: the racial least and most plus the racial adjustment, then the
         // least score of each class (the ability part of chargen_apply_limits, for one ability).
@@ -609,6 +622,7 @@ namespace DreamForge.Simulation
         /// bonus); the maximum hit points are brought into that range and the armour class base is reset to 10.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_apply_limits")]
+        [PortedFrom("prophet-code1", "0x00014a3c")]
         [OriginalBugKept("B003", "session's decision (stage title, menus and character creation, 19.12.2026): the table of class minimums keeps its 15 columns, of which only the six class codes are read",
                          "src/app/code1/main_data.c:123-129")]
         public static void ApplyLimits(CreationState s)
@@ -624,9 +638,7 @@ namespace DreamForge.Simulation
             }
             if (member.Ability(AbilityStrength, Rolled) == 18 && member.Ability(AbilityStrengthPercent, Rolled) == 0)
                 member.SetAbility(AbilityStrengthPercent, Rolled, member.Ability(AbilityStrengthPercent, Rolled) + 1);
-            if (member.Ability(AbilityStrength, Rolled) < 18 || !(member.Class(0) == ClassPaladin || member.Class(0) == ClassRanger
-                || member.Class(1) == ClassRanger || member.Class(2) == ClassRanger || member.Class(0) == ClassFighter
-                || member.Class(1) == ClassFighter || member.Class(2) == ClassFighter))
+            if (member.Ability(AbilityStrength, Rolled) < 18 || !ExceptionalStrength(member))
                 member.SetAbility(AbilityStrengthPercent, Rolled, 0);
             for (int k = 0; k < 6; k++)
                 for (int j = 0; j < 3; j++)
@@ -652,6 +664,7 @@ namespace DreamForge.Simulation
             int conBonus = ConBonusPerLevel(t, member, member.Ability(AbilityConstitution, Rolled));
             s.HpMax += conBonus * maxLevel;
             s.HpMin += conBonus * maxLevel;
+            if (s.HpMin < 1 && t.ConstitutionLossCounts) s.HpMin = 1;
             member.ArmourClassBase = ArmourClassStart;
             if (s.HpMax < s.HpMin) s.HpMax = s.HpMin;
             if (member.MaxHitPoints < s.HpMin) member.MaxHitPoints = s.HpMin;
@@ -713,6 +726,7 @@ namespace DreamForge.Simulation
         /// when no line is selected.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/statedit.c", "chargen_stat_adjust")]
+        [PortedFrom("prophet-code1", "0x0001561c")]
         [OriginalBugKept("DF-E94", "session's decision (stage title, menus and character creation, 19.12.2026; found in the fork's port, not in revenloft-re's list), reported to the lead: " +
                          "the left button's lower card does nothing on strength 18 of a member who is not a fighter, paladin or ranger - its percentile is 0, the lower takes it to 255 and the limits clear it again; another button still lowers it",
                          "src/game/chargen/statedit.c:39-40")]
@@ -735,7 +749,8 @@ namespace DreamForge.Simulation
                         {
                             if (raise)
                             {
-                                if (member.Class(0) == ClassPaladin || member.Class(0) == ClassRanger || member.Class(0) == ClassFighter)
+                                if (member.Class(0) == ClassPaladin || member.Class(0) == ClassRanger || member.Class(0) == ClassFighter
+                                    || s.Tables.ExceptionalInAnyClass && ExceptionalStrength(member))
                                     member.SetAbility(AbilityStrengthPercent, Rolled, member.Ability(AbilityStrengthPercent, Rolled) + 1);
                             }
                             else if (member.Ability(AbilityStrengthPercent, Rolled) != 1)
@@ -816,7 +831,7 @@ namespace DreamForge.Simulation
                 pm.SetItem(SlotHand1, start.Hand1);
                 pm.SetItem(SlotBody, start.Body);
                 pm.SetItem(SlotHead, start.Head);
-                for (int slot = 0; slot < PackSlots; slot++) pm.SetItem(slot, start.Pack[slot]);
+                for (int slot = 0; slot < PackSlots; slot++) pm.SetItem(slot, slot < start.Pack.Length ? start.Pack[slot] : -1);
             }
             if (ClassCombo(s.Party[0]) == ClassCombo(s.Party[1]) && s.Party[0].Race == s.Party[1].Race)
             {

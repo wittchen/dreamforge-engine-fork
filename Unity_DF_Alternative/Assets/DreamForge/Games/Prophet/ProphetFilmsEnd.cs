@@ -27,6 +27,7 @@ namespace DreamForge.Games
 
         /// <summary>The party takes an exit: this one is heard first, to its end; with a figure of type 1 near, that one is absent from then on and the state is <see cref="State1"/>.</summary>
         [PortedFrom("prophet-code2", "0x0004ec3c")]
+        [OriginalBugKept("DF-E644", "session, 23 December 2026: the way back was to have the same sound, but its rule asks for the wrong level and never holds; it stays silent", "0x0004ec3c")]
         public static IEnumerable<Request> WayTaken(GameState g, ProphetHooks hooks, int col, int row, int toCol, int toRow, int toLevel)
         {
             if (g.Level != FromLevel || col != FromCol || row != FromRow || toLevel != ToLevel || toCol != ToCol || toRow != ToRow) yield break;
@@ -37,8 +38,7 @@ namespace DreamForge.Games
                 m.Absent = true;
                 hooks.EndState = State1;
             }
-            SoundQueue.Queue(g, g.WorldSoundBase + ExitSound, SoundQueue.FullVolume, 0, 1);
-            SoundQueue.Flush(g);
+            SoundQueue.Play(g, g.WorldSoundBase + ExitSound);
             yield return Request.Call(ProphetClicks.SoundEnds(g));
         }
 
@@ -107,6 +107,7 @@ namespace DreamForge.Games
             PartyMotion.ForgetCell(g);
             hooks.EndState = State2;       // before the film: nothing of this may run twice
             yield return Request.Call(Film0B(g, hooks, 1));
+            ProphetMusic.StartEnd(g);      // a film broken off early, or not there, has not
             g.WorldActive = 1;
             foreach (var (x, y) in new[] { (0xb, 0x13), (0xb, 0x15), (0xa, 0x14) })
             {
@@ -172,7 +173,6 @@ namespace DreamForge.Games
 
         /// <summary>Film 0x0d and those that follow it, the texts, the credits; then the game starts anew.</summary>
         [PortedFrom("prophet-code2", "0x0002117c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original's starter shows the title then, which comes with the title")]
         public static IEnumerable<Request> Ending0D(GameState g)
         {
             yield return Request.Call(Dark(g));
@@ -189,7 +189,6 @@ namespace DreamForge.Games
 
         /// <summary>Film 0x0c, the texts, the credits; then the game starts anew.</summary>
         [PortedFrom("prophet-code2", "0x0002159c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original's starter shows the title then, which comes with the title")]
         public static IEnumerable<Request> Ending0C(GameState g)
         {
             yield return Request.Call(Dark(g));

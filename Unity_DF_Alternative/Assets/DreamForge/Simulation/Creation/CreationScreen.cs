@@ -12,6 +12,7 @@
 // The cards' parts (CreationCards) and the steps (CharacterCreation) add their own members to CreationScreen in their own
 // files (the class is partial).
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -23,6 +24,9 @@ namespace DreamForge.Simulation
     /// </summary>
     public sealed class CreationLayout
     {
+        /// <summary>A copy, for a game whose screens differ in some of the values only.</summary>
+        public CreationLayout Copy() => (CreationLayout)MemberwiseClone();
+
         /// <summary>The RES file the creation's pictures are in, and the one of the portraits (RES1, from the portrait base).</summary>
         public int Group, FaceGroup;
         /// <summary>The COLORS entry the creation and its title are shown in (pal_load_colours(…, 8, …)).</summary>
@@ -36,6 +40,13 @@ namespace DreamForge.Simulation
         /// the start option sets another. Without a game's value 1, so an animation never stands no time at all.
         /// </summary>
         public int FrameTicks = 1;
+
+        /// <summary>What the creation begins with in place of the title animation (<see cref="CreationCards.TitleAnimation"/>), with the screen dark; null: the animation.</summary>
+        public Func<GameState, IEnumerable<Request>> Opening;
+        /// <summary>The lines spoken at the screens and choices; null: none.</summary>
+        public CreationVoices Voices;
+        /// <summary>The back card at a later class deals the class cards anew; else they only turn.</summary>
+        public bool ClassBackDealsAnew;
 
         // ---- the screens' pictures (entries of Group) ----
         /// <summary>The two halves of the screens' background: the upper only on the member screen, the lower at row <see cref="BackgroundLowerRow"/>.</summary>
@@ -77,6 +88,10 @@ namespace DreamForge.Simulation
         // ---- portraits ----
         /// <summary>Portraits per sex, of both sexes, per page, offered (three pages), and the one never offered (DF-E86).</summary>
         public int FacesPerSex, FaceCount, FacesPerPage, FacesOffered, FaceBlocked = -1;
+        /// <summary>The portraits offered of each sex, where they differ: the last page is filled with blank cards; null: <see cref="FacesOffered"/> of both.</summary>
+        public int[] FacesOfSex;
+        /// <summary>The first colours the first fade table leaves as they are.</summary>
+        public int FadeKeeps;
         /// <summary>The grey ramp of the palette the grey tables map to (its first entries), and the colour match's range.</summary>
         public int GreyRamp, MatchRange;
 
@@ -108,6 +123,23 @@ namespace DreamForge.Simulation
         public int TitleBandFrames, TitleBandSoundAt, TitleLogoSoundAt;
         /// <summary>The title's music; its two sounds past the sound base (GameState.WorldSoundBase: CODE.1's INIT entry 0xb).</summary>
         public int TitleMusic = -1, TitleSoundLogo = -1, TitleSoundBand = -1;
+    }
+
+    /// <summary>The numbers of the lines the creation speaks (<see cref="CreationScreen.Speak"/>); -1: silent.</summary>
+    public sealed class CreationVoices
+    {
+        /// <summary>A member card taken: with nobody made yet, with one made; leaving with both made.</summary>
+        public int FirstMember = -1, NextMember = -1, Leave = -1;
+        /// <summary>The first of the lines for the sexes and for the portraits of each sex, and of those for the races and the first classes, counted by their numbers.</summary>
+        public int Sex = -1, Portrait = -1, Race = -1, Class = -1;
+        /// <summary>The second and third class; the alignments by their numbers.</summary>
+        public int SecondClass = -1, ThirdClass = -1;
+        public int[] Alignments = Array.Empty<int>();
+        /// <summary>The lines before the cards of a screen are dealt.</summary>
+        public int AskRace = -1, AskClass = -1, AskAlignment = -1, AskPortrait = -1;
+
+        /// <summary>The line at <paramref name="index"/> of those from <paramref name="first"/>; silent without them.</summary>
+        public static int Of(int? first, int index) => first is int line && line >= 0 ? line + index : -1;
     }
 
     /// <summary>One card's pictures: the one it shows and the one it is to show next (struct card_slot); -1 none.</summary>
@@ -345,6 +377,24 @@ namespace DreamForge.Simulation
             var f = Font(font);
             if (f == null || s == null) return col;
             return Draw.Text(f, s, col, row, colour);
+        }
+
+        // ---- the spoken lines ----
+
+        /// <summary>
+        /// Line <paramref name="line"/> is spoken and everything waits for its end. A key or a new press of a button ends it
+        /// early, and neither is taken by it, so the press already counts for the screen; the press that chose the card has to
+        /// be let go first.
+        /// </summary>
+        [PortedFrom("prophet-code1", "0x000103fc")]
+        [NotOriginal(NotOriginalKind.Addition, "asked once a tick; the original asked without pause")]
+        public IEnumerable<Request> Speak(int line)
+        {
+            if (line < 0) yield break;
+            SoundQueue.PlayVoice(G, line);
+            while (SoundQueue.IsPlaying(G) && PollButtons() != 0 && !Left) yield return Request.Frame(1);
+            while (SoundQueue.IsPlaying(G) && PollButtons() == 0 && Keyboard.Peek(G) == 0 && !Left) yield return Request.Frame(1);
+            SoundQueue.Stop(G);
         }
 
         // ---- Escape ----

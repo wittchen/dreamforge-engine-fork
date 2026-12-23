@@ -17,13 +17,13 @@ namespace DreamForge.Games
         const int Night = 0x7f, FirstFollows = 0x2d, SecondFollows = 0x33;
         const int FirstFollower = 0x1f, SecondFollower = 0xe;
         /// <summary>The song group that goes on through everything.</summary>
-        const int Group3D = 0x3d;
+        const int Group3D = ProphetMusic.EndGroup;
 
         [PortedFrom("prophet-code2", "0x0002f50c, 0x0002e1e4, 0x0002ef6c, 0x0002bcfc")]
         public static ConversationRules Rules() => new ConversationRules
         {
             Script = new ScriptForm { AnswersByCondition = true, ConditionEnd = Anyone, StoryOps = true },
-            MusicVolume = 0x32, MusicSong = 0, SceneGoesOn = true, PageShownOnce = true, Palette = 0, PaletteOf = Palette,
+            MusicVolume = 0x32, MusicSong = 0, LevelMusicAfterSilence = true, SceneGoesOn = true, PageShownOnce = true, Palette = 0, PaletteOf = Palette,
             OverView = OverView, HidesHeldItem = true, RightClickLeaves = id => id != ProphetDialogueLayout.Narrow,
             Holds = Holds, SilentRace = 9, Refuses = ProphetCompanions.Refuses,
             OpenField = ProphetDialogueScroll.Open, CloseField = ProphetDialogueScroll.Close,
@@ -35,6 +35,8 @@ namespace DreamForge.Games
         static bool OverView(int id) => id >= 0x24 && id <= 0x2d || IsAnimal(id);
 
         static bool IsAnimal(int id) => id >= 0x31 && id <= 0x3a;
+
+        internal static bool IsAnimalType(int type) => IsAnimal(type - FirstType);
 
         [PortedFrom("prophet-code2", "0x0002f43c")]
         static int Palette(GameState g, int id)

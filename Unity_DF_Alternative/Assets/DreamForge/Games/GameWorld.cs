@@ -91,6 +91,8 @@ namespace DreamForge.Games
         public int MusicStartVolume;
         /// <summary>The music's volume reaches every song (<see cref="MusicState.VolumeHolds"/>).</summary>
         public bool MusicVolumeHolds;
+        /// <summary>What was queued while a sample plays is dropped (<see cref="SoundState.PlaysOut"/>).</summary>
+        public bool SoundsPlayOut;
         // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
         // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
         /// <summary>The file name of film n as a format string (S: "CINE{0:D2}.ANM", in the CD folder); null: the game has no films (placards).</summary>
@@ -147,7 +149,7 @@ namespace DreamForge.Games
                 AttackPictures = npcs[i].AttackPictures, Light = npcs[i].Light, Flee = npcs[i].Flee,
                 AttackCount = npcs[i].AttackCount, AttackSides = npcs[i].AttackSides, AttackAdd = npcs[i].AttackAdd,
                 ArmourClass = npcs[i].ArmourClass, ToHit = npcs[i].ToHit, Xp = npcs[i].Xp, Shade = npcs[i].Shade,
-                Steps = (int[])npcs[i].Steps.Clone(), Immunity = npcs[i].Immunity, AttackBits = npcs[i].AttackBits, KindFlags = npcs[i].KindFlags,
+                Steps = (int[])npcs[i].Steps.Clone(), Immunity = npcs[i].Immunity, AttackBits = npcs[i].AttackBits, KindFlags = npcs[i].KindFlags | ((npcs[i].MoveBits & npcLayout.UndeadBit) != 0 ? MonsterType.Undead : 0),
                 Growl = npcs[i].Growl, AttackSound = npcs[i].AttackSound, HurtSound = npcs[i].HurtSound, DeathSound = npcs[i].DeathSound,
                 Attacks = npcs[i].Attacks, AttackFlags = npcs[i].AttackFlags,
                 SecondAttack = npcs[i].SecondAttack, Resistance = npcs[i].Resistance,
@@ -183,6 +185,7 @@ namespace DreamForge.Games
             g.Music.FadeTime = w.MusicFade >= 0 ? w.MusicFade : MusicState.OriginalFadeTime;    // stage "sound", area "music in the simulation"
             g.Music.SongIntervals = SongIntervals(read);      // stage "sound", area "music in the simulation": the songs that end
             g.Music.VolumeHolds = w.MusicVolumeHolds;
+            g.Sound.PlaysOut = w.SoundsPlayOut;
             if (w.MusicStartVolume > 0) MusicPlayer.SetVolume(g, w.MusicStartVolume);          // the program's start (game_init), before anything plays
             g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
             g.DrawTables.Groups = g.Numbers.Groups;

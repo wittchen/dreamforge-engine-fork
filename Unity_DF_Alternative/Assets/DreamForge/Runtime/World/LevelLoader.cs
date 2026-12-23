@@ -665,13 +665,16 @@ namespace DreamForge.World
         /// one with the game's own SAVEnn: the one with INIT, or Stone Prophet's installed folder beside its disc) where the player's lacks a slot, so the start save shows in slot 1
         /// until the player saves there.
         /// </summary>
-        ISaveStore Saves()
+        ISaveStore Saves() => SavesOf(game, localFolderOverride);
+
+        /// <summary>The slots of game <paramref name="game"/> as its own load screen shows them.</summary>
+        internal static ISaveStore SavesOf(string game, string localFolderOverride)
         {
             string init = DataPaths.Resolve(game, "INIT", localFolderOverride, out _);
             string gameFolder = init != null ? System.IO.Path.GetDirectoryName(init) : null;
             var own = init != null ? DataPaths.SaveFiles(init, DataPaths.Folders(game, localFolderOverride)) : null;
             if (own != null && own.Count > 0) gameFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(own[0]));
-            try { return new FolderSaveStore(DreamForge.Data.UnityDataPaths.SavesFolder(Profile.Key), gameFolder); }
+            try { return new FolderSaveStore(DreamForge.Data.UnityDataPaths.SavesFolder(game), gameFolder); }
             catch (Exception ex)                        // a saves folder inside the game's folder, or a path the system refuses: the game starts without saves
             {
                 Debug.LogWarning($"[SIM] no saving: {ex.Message}");

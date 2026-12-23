@@ -198,7 +198,7 @@ namespace DreamForge.Games
         {
             const int hatched = 0x11;
             int growl = g.TypeNumbered(hatched).Growl;
-            if (growl >= 0) SoundQueue.Queue(g, g.MonsterSoundBase + growl, SoundQueue.FullVolume, 1, 2);
+            if (growl >= 0) SoundQueue.Queue(g, g.MonsterSoundBase + growl, SoundQueue.FullVolume, 0, 0);
             for (int i = 1; i <= EggPictures; i++)
             {
                 egg.Frame = 1;

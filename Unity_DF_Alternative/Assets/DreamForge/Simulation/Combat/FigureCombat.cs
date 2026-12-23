@@ -35,10 +35,12 @@ namespace DreamForge.Simulation
             return Within(g, m, Math.Min(first, second)) ? near : Within(g, m, Math.Max(first, second)) ? 3 - near : 0;
         }
 
-        static int Reach(GameState g, NpcAttack attack) =>
-            (attack.Flags & NpcAttack.Ranged) != 0 ? RangedReach : g.StepMovement ? StepReach : 2 * attack.HalfReach;
+        static int Reach(GameState g, NpcAttack attack) => (attack.Flags & g.Combat.FarFlags) != 0 ? RangedReach : NearReach(g, attack);
 
-        static bool Within(GameState g, PlacedObject m, int reach) => Math.Abs(m.Col - g.PartyX) <= reach && Math.Abs(m.Row - g.PartyY) <= reach;
+        /// <summary>The reach of the blow of <paramref name="attack"/>, also of one that can shoot.</summary>
+        public static int NearReach(GameState g, NpcAttack attack) => g.StepMovement || (attack.Flags & g.Combat.TouchFlags) != 0 ? StepReach : 2 * attack.HalfReach;
+
+        public static bool Within(GameState g, PlacedObject m, int reach) => Math.Abs(m.Col - g.PartyX) <= reach && Math.Abs(m.Row - g.PartyY) <= reach;
 
         /// <summary>
         /// Figure <paramref name="index"/> strikes, in the picture of its attack for it. From afar it only sometimes shoots
@@ -128,7 +130,7 @@ namespace DreamForge.Simulation
         /// <summary>Whether the party can strike <paramref name="figure"/>: not one that is away, dead or dying, nor one at another height.</summary>
         [PortedFrom("menzo-code2", "0x0001fdf0, 0x00036d34")]
         public static bool Strikeable(GameState g, PlacedObject figure) =>
-            !figure.Absent && (!g.Numbers.FiguresWalkFreely || !figure.Dead && figure.Walk?.State != FigureWalkState.Dying && PartyMotion.SharesHeight(g, figure.Raise, g.TypeNumbered(figure.Type).Height));
+            !figure.Absent && (figure.Flags & g.Combat.PeacefulBit) == 0 && (!g.Numbers.FiguresWalkFreely || !figure.Dead && figure.Walk?.State != FigureWalkState.Dying && PartyMotion.SharesHeight(g, figure.Raise, g.TypeNumbered(figure.Type).Height));
 
         /// <summary>The figure member <paramref name="member"/> strikes with a hand's button: the nearest in reach on its side that can be struck; -1 none.</summary>
         public static int PickTarget(GameState g, int member) => g.DrawList.PickTarget(g.Here.Monsters, member, m => Strikeable(g, m));
@@ -152,20 +154,27 @@ namespace DreamForge.Simulation
                 w.Frame = m.Hp / 10 < damage ? 1 : 0;
             }
             m.Hp = (short)(m.Hp - damage);
-            if (type.Hostile) m.Flags = m.Flags & ~AiBits | AwakeBit;
+            if (type.Hostile && (m.Flags & g.Combat.PeacefulBit) == 0) m.Flags = m.Flags & ~AiBits | AwakeBit;
             g.FiguresChanged++;
+            bool quiet = g.Combat.FiguresDieInSight;
             if (m.Hp > 0)
             {
-                SoundQueue.Queue(g, type.HurtSound + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);
+                if (!quiet) SoundQueue.Queue(g, type.HurtSound + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);
+                g.Combat.FigureHurt?.Invoke(g, index, false);
                 return;
             }
             m.Flags &= ~EndsWithLife;
             g.Story?.MonsterDied(m);
             if (FigureWalk.DropCarried(g, m, false) && g.Combat.LootEvent != 0) g.PendingStoryEvent = g.Combat.LootEvent;
-            SoundQueue.Queue(g, type.DeathSound == 0 ? g.WorldSoundBase : type.DeathSound + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);
+            if (!quiet || type.DeathSound != 0 && InSight(g, index)) SoundQueue.Queue(g, type.DeathSound == 0 ? g.WorldSoundBase : type.DeathSound + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);
             w.State = FigureWalkState.Dying;
             w.Frame = 0;
-            CombatRules.AwardXp(g, type.Xp * g.Combat.XpFactor);
+            if ((m.Flags & g.Combat.NoExperienceBit) == 0) CombatRules.AwardXp(g, type.Xp * g.Combat.XpFactor);
+            g.Combat.FigureHurt?.Invoke(g, index, true);
         }
+
+        /// <summary>The figure was drawn in the last picture; the original asks for a size as well, but every drawn entry passes.</summary>
+        [PortedFrom("prophet-code2", "0x00044258")]
+        public static bool InSight(GameState g, int index) => g.DrawList.ScaleOf(SpriteKind.Monster, index) >= 0;
     }
 }
