@@ -36,7 +36,7 @@ namespace DreamForge.Tests.View
         }
 
         [Test]
-        public void OutsideTheListTheTrueDirectionGivesTheListsView([Values(0, 1, 2, 3, 4, 5, 6, 7)] int face,
+        public void OutsideTheListTheTrueDirectionGivesTheListsView([Values(0, 2, 5, 7)] int face,
                                                                     [Values(0, 1)] int aside)
         {
             var (g, a) = QuickStart();

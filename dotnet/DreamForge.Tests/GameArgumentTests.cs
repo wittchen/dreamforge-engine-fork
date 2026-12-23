@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // "-game" on a player's command line (GameProfile.KeyFromArguments; docs/data-setup.md, "Player builds").
-using System.Linq;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using NUnit.Framework;

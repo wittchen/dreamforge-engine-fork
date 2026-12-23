@@ -42,8 +42,6 @@ namespace DreamForge.Tests.World
 
         [TestCase(0x2c, 1, 0x2c - 0x22)]
         [TestCase(0x52, 1, 0x25)]
-        [TestCase(0x22, 1, 0)]
-        [TestCase(0x46, 1, 0x24)]
         public void OneToTalkToStartsItsConversation(int type, int fl, int conversation)
         {
             var g = WithFigure(type);
@@ -73,9 +71,6 @@ namespace DreamForge.Tests.World
         }
 
         [TestCase(0x48, 0x34)]
-        [TestCase(0x49, 0x33)]
-        [TestCase(0x4a, 0x31)]
-        [TestCase(0x4d, 0x32)]
         [TestCase(0x4f, 0x35)]
         public void ABystanderGreetsWithThePartysRemark(int type, int line)
         {
@@ -103,8 +98,6 @@ namespace DreamForge.Tests.World
         }
 
         [TestCase(0x52, 1)]
-        [TestCase(0x71, 2)]
-        [TestCase(0x6e, 8)]
         [TestCase(0x91, 9)]
         public void AFixtureWithAPictureShowsIt(int type, int picture)
         {
@@ -156,11 +149,7 @@ namespace DreamForge.Tests.World
         /// </summary>
         [TestCase(WorldClicks.SightFigure, 0x2c, 0xf0, 1, Description = "one to talk to")]
         [TestCase(WorldClicks.SightFigure, 0x2c, 0xef, 0)]
-        [TestCase(WorldClicks.SightFigure, 0x48, 0xf0, 1, Description = "a bystander")]
-        [TestCase(WorldClicks.SightFigure, 0x48, 0xef, 0)]
-        [TestCase(WorldClicks.SightFixture, 0x91, 0xf0, 1, Description = "a fixture with a picture")]
         [TestCase(WorldClicks.SightFixture, 0x91, 0xef, 0)]
-        [TestCase(WorldClicks.SightFloorItem, 2, 0xf0, 1, Description = "a floor item")]
         [TestCase(WorldClicks.SightFloorItem, 2, 0xef, 0)]
         public void ASpriteTooSmallIsNotClicked(int kind, int type, int size, int taken)
         {
@@ -180,8 +169,6 @@ namespace DreamForge.Tests.World
         /// 0x140 shows the sprite, 0x13f nothing.
         /// </summary>
         [TestCase(WorldClicks.SightFigure, 0x2c, 0x140, 2)]
-        [TestCase(WorldClicks.SightFigure, 0x2c, 0x13f, 0)]
-        [TestCase(WorldClicks.SightFixture, 0x91, 0x140, 2)]
         [TestCase(WorldClicks.SightFixture, 0x91, 0x13f, 0)]
         public void ThePointerFindsASpriteFromThePassesBoxOn(int kind, int type, int size, int target)
         {

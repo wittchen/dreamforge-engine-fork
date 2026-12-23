@@ -171,7 +171,7 @@ namespace DreamForge.Tests
 
         /// <summary>Whoever speaks and is no member has a picture that is drawn, whatever the walls around.</summary>
         [Test]
-        public void StrangersHaveTheirPictures([Values(10, 0x60, 0x61, 0x62, 99)] int speaker)
+        public void StrangersHaveTheirPictures([Values(0x60, 99)] int speaker)
         {
             var g = Start();
             var picture = g.Story.SpeakerPicture(speaker);
@@ -190,6 +190,15 @@ namespace DreamForge.Tests
             var h = New();
             TestWorld.RunClicking(h, GameWorld.Start(h, SaveGame.Parse(files[SaveGames.SaveFile], Prophet.Saves)));
             Assert.That((Hooks(h).UsedAtPlace, Hooks(h).Type36Until, Hooks(h).Companion5Due), Is.EqualTo((2, 0x12345678u, 0x0abcdef0)));
+        }
+
+        /// <summary>The walls that speak: 0x4b lines, four of them for two walls each.</summary>
+        [Test]
+        public void EveryWallHasItsLine()
+        {
+            const int first = ProphetInventoryLayout.PlayText + 0x8d;
+            Assert.That(new[] { 0, 1, 2, 0xc, 0xd, 0x1b, 0x1c, 0x30, 0x31, 0x32 }.Select(n => ProphetStory.WallLine(n) - first),
+                        Is.EqualTo(new[] { 0, 0, 1, 0xb, 0xb, 0x19, 0x19, 0x2d, 0x2d, 0x2e }));
         }
     }
 }

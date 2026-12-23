@@ -3,7 +3,6 @@
 // tests/expected/code2/amap4.txt print.4 and print.7 (built as tests/game/ui/t_amap4.c builds them),
 // the text as UTF-8, the beep when nothing can be written and a smoke test on the quick start.
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -139,6 +138,17 @@ namespace DreamForge.Tests.Automap
             {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
+        }
+
+        [Test]
+        public void TheFileNamesDigitsAreHundredsTensUnits()
+        {
+            // B033: the original's save.* names level 12 AUTO021.MAP, level 123 AUTO132.MAP, level 31 AUTO013.MAP
+            var layout = StrahdAutomap.Layout;
+            Assert.That(new[] { 0, 7, 12, 123, 31 }.Select(level => AutomapPrint.FileName(layout, level)),
+                        Is.EqualTo(new[] { "AUTO000.MAP", "AUTO007.MAP", "AUTO012.MAP", "AUTO123.MAP", "AUTO031.MAP" }));
+            var a = new AutomapState { Layout = layout, FileFolder = Path.Combine("x", "y") };
+            Assert.That(AutomapPrint.FilePath(a, 12), Is.EqualTo(Path.Combine("x", "y", "AUTOMAPS", "AUTO012.MAP")), "below the folder, in the game's subfolder");
         }
     }
 }

@@ -116,7 +116,5 @@ namespace DreamForge.Tests.Items
             Assert.That((g.Party[0].Items[PartyInventory.SlotHand1], g.HeldItem), Is.EqualTo((-1, Bag)), "with an empty hand the doll's box gives the bag back");
             Assert.That((open.Kind, open.Type, open.Item), Is.EqualTo((-1, -1, -1)), "the window closed; the empty hand is no container (B061)");
         }
-
-        // ---- the screen from the game's files
     }
 }

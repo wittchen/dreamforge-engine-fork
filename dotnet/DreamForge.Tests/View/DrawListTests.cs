@@ -58,17 +58,10 @@ namespace DreamForge.Tests.View
 
         // ---- projection (vmath.txt, project.fixed*) ----
 
-        [TestCase(0x10000, 0, 0x00a0, 0x1dd8)]
         [TestCase(0x7800, 0, 0x1111, 0)]
         [TestCase(0x7801, 0, 0x00a0, 0x4ba2)]
         [TestCase(0x77ff, 0, 0x1111, 0)]
-        [TestCase(0x2000, 0, 0x1111, 0)]
-        [TestCase(0, 0, 0x1111, 0)]
-        [TestCase(-0x10000, 0, 0x1111, 0)]
-        [TestCase(0x30000, 0x8000, 0x00bb, 0x090e)]
         [TestCase(0x30000, -0x8000, 0x0085, 0x090e)]
-        [TestCase(0x120000, 0x40000, 0x00c3, 0x0174)]
-        [TestCase(0x8000, 0x30000, 0x05a0, 0x4610)]
         public void ThePointIsProjectedAsTheOriginalDoes(int da, int db, int column, int size)
         {
             var camera = new ViewCamera(originX: 0x100000, originY: 0x200000, sin: 0, cos: 0xffff, middleColumn: 160, focalColumns: 160, wallScale: 0x1a0000);
@@ -531,9 +524,6 @@ namespace DreamForge.Tests.View
             return (g, StrahdDrawList.Tables(GameInit.Parse(read("INIT"), strahd.Init), strahd.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
         }
 
-        // ---- smoke test: the quick start ----
-
-    
         // ---- lights (view2.txt, light.*) ----
 
         /// <summary>

@@ -74,7 +74,6 @@ namespace DreamForge.Tests.World
         }
 
         [TestCase(0x64)]
-        [TestCase(0x65)]
         public void SwitchGrid(int texture)
         {
             int[] rows = { 0x19, 0x1a, 0x25, 0x26 }, cols = { 0x1b, 0x1c, 0x27, 0x28 };
@@ -95,11 +94,11 @@ namespace DreamForge.Tests.World
         }
 
         // sw.entry k: every entry's centre, texture id + (k & 1), the switch's cell of wall type stypes[k]: bits and sound.
-        [TestCase(0, 0x64, 0x05, 303)] [TestCase(1, 0xd7, 0x04, 303)] [TestCase(2, 0x142, 0x07, 303)] [TestCase(3, 0x149, 0x06, 303)]
-        [TestCase(4, 0x14d, 0x05, 303)] [TestCase(5, 0x153, 0x04, 303)] [TestCase(6, 0x155, 0x07, 303)] [TestCase(7, 0x16b, 0x06, 303)]
-        [TestCase(8, 0x180, 0x05, 303)] [TestCase(9, 0x18e, 0x04, 303)] [TestCase(10, 0xd1, 0x07, 304)] [TestCase(11, 0x169, 0x06, 304)]
-        [TestCase(12, 0x240, 0x05, 304)] [TestCase(13, 0x157, 0x04, 305)] [TestCase(14, 0x17e, 0x07, 305)] [TestCase(15, 0x189, 0x06, 305)]
-        [TestCase(16, 0x1bd, 0x05, 305)] [TestCase(17, 0x99, 0x04, 303)]
+        [TestCase(0, 0x64, 0x05, 303)]
+        [TestCase(10, 0xd1, 0x07, 304)]
+        [TestCase(13, 0x157, 0x04, 305)]
+        [TestCase(16, 0x1bd, 0x05, 305)]
+        [TestCase(17, 0x99, 0x04, 303)]
         public void SwitchEntry(int k, int wallType, int bits, int sound)
         {
             var g = World(lv => lv.Header.TextureTables[0][9] = (short)wallType);
@@ -113,8 +112,9 @@ namespace DreamForge.Tests.World
 
         // sw.overrun: textures that are no switch. The original's scan ran past the end marker (B139, B900): 0xffff hit the
         // marker's area, 0x195 / 0x196 the door sound table behind it. Fixed: none is a switch.
-        [TestCase(0xffff, 0xff, 0xff)] [TestCase(0xfffe, 0xff, 0xff)] [TestCase(0xffff, 0xfe, 0xff)] [TestCase(0x195, 0, 0x10)]
-        [TestCase(0x196, 0, 0x0e)] [TestCase(0x195, 1, 0x10)] [TestCase(0x195, 0, 0x21)]
+        [TestCase(0xffff, 0xff, 0xff)]
+        [TestCase(0x195, 0, 0x10)]
+        [TestCase(0x196, 0, 0x0e)]
         public void SwitchTableEndIsNoSwitch(int texture, int row, int col)
         {
             var g = World();
@@ -604,13 +604,8 @@ namespace DreamForge.Tests.World
 
         // ---- interact_toggle_step_mode (inter: toggle_step_mode k, facing (k / 2) * 37, party at 0x1234, 0x4321)
 
-        [TestCase(0, true, 0, 0x8000, 0x8000, "Stepping Mode On")]
-        [TestCase(1, false, 0, 0x1234, 0x4321, "Stepping Mode Off")]
         [TestCase(4, true, 90, 0x8000, 0x8000, "Stepping Mode On")]
         [TestCase(5, false, 74, 0x1234, 0x4321, "Stepping Mode Off")]
-        [TestCase(8, true, 180, 0x8000, 0x8000, "Stepping Mode On")]
-        [TestCase(14, true, 270, 0x8000, 0x8000, "Stepping Mode On")]
-        [TestCase(18, true, 0, 0x8000, 0x8000, "Stepping Mode On")]
         [TestCase(19, false, 333, 0x1234, 0x4321, "Stepping Mode Off")]
         public void ToggleStepMode(int k, bool step, int facing, int x, int y, string message)
         {

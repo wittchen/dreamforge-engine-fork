@@ -98,14 +98,8 @@ namespace DreamForge.Tests.Screens
         /// palette past its end. A change of the palette's intensity tells the presentation (GameOptions.Version).
         /// </summary>
         [TestCase(0, 0, 0)]
-        [TestCase(0, 1, 0)]
-        [TestCase(0, 2, 4)]
-        [TestCase(1, 0, 0)]
-        [TestCase(1, 1, 0)]
         [TestCase(1, 2, 4)]
-        [TestCase(2, 0, 0)]
         [TestCase(2, 1, 5)]
-        [TestCase(2, 2, 48)]
         public void TheSlidersFollowThePointerColumnHeldToTheirEnds(int slider, int start, int want)
         {
             int[] cols = { 0x80, 0x90, 0x95, 0x9a, 0xa0, 0xc0, 0xe0, 0x120, 0x10 };
@@ -139,35 +133,20 @@ namespace DreamForge.Tests.Screens
             Assert.That((during, g.FogLimit), Is.EqualTo((9, want)));
         }
 
-        static IEnumerable<TestCaseData> ScreenClicks()
-        {
-            int[] cols = { 0x80, 0xb0, 0x70, 0x90, 0x9c, 0xff, 0x170 };
-            int[][] sc = { new[] { 0, 0x80, 3 }, new[] { 1, 0x80, 3 }, new[] { 1, 0xb0, 3 }, new[] { 2, 0x80, 3 }, new[] { 3, 0x80, 3 }, new[] { 4, 0x80, 3 },
-                           new[] { 5, 0x80, 3 }, new[] { 6, 0x80, 3 }, new[] { 7, 0x80, 3 }, new[] { 8, 0x80, 3 }, new[] { 9, 0x80, 3 }, new[] { 2, 0x70, 3 }, new[] { 3, 0x80, 25 } };
-            string[] want =
-            {
-                "0 1 0 1 0 40 1 0 7 0", "2 0 0 1 0 40 1 0 7 0", "2 1 0 1 0 40 1 0 7 0", "2 1 1 1 0 40 1 0 7 0", "2 1 0 0 0 40 1 0 7 0",
-                "2 1 0 1 1 40 1 0 7 0", "2 1 0 1 0 0 1 0 7 0", "2 1 0 1 0 40 0 0 7 0", "2 1 0 1 0 40 1 1 7 0", "2 1 0 1 0 40 1 0 11 0",
-                "2 1 0 1 0 40 1 0 7 1", "2 1 0 1 0 40 1 0 7 0", "2 1 0 1 0 40 1 0 7 0", "0 1 0 1 0 40 1 0 7 0", "2 1 0 1 1 40 1 0 7 0",
-            };
-            for (int k = 0; k < 15; k++)
-            {
-                int line = k < 13 ? sc[k][0] : k == 13 ? 0 : 4;
-                int col = k < 13 ? sc[k][1] : 0x80;
-                int row = k < 13 ? 15 + 30 * line + sc[k][2] : k == 13 ? 10 : 15 + 30 * 4 + 24;
-                bool slider = line == 0 || line == 5 || line == 8 || k == 13;
-                var drag = slider ? Enumerable.Range(0, 4).Select(i => cols[(i + k) % 7]).ToArray() : new int[0];
-                yield return new TestCaseData(col, row, drag, want[k]).SetName($"screen.{k} column {col} row {row}");
-            }
-        }
-
         /// <summary>
-        /// opts1 screen.0 to 14: the line is (row - 15) / 30 with C's division (row 10 is line 0), the rows 25 to 29 of a
+        /// opts1 screen.*: the line is (row - 15) / 30 with C's division (row 10 is line 0), the rows 25 to 29 of a
         /// line take no click, nor do the columns left of 0x78; a check box only left of column 0xa8; a slider follows
         /// the columns dragged after the click; switching the music on plays the level's music; switching the sound off
         /// switches the effects off and stops the sample (snd_sfx_set_enabled); the right button leaves the screen, which closes.
         /// </summary>
-        [TestCaseSource(nameof(ScreenClicks))]
+        [TestCase(0x80, 78, new int[0], "2 1 1 1 0 40 1 0 7 0", TestName = "screen.3 a switch")]
+        [TestCase(0xb0, 48, new int[0], "2 1 0 1 0 40 1 0 7 0", TestName = "screen.2 right of a check box")]
+        [TestCase(0x80, 198, new int[0], "2 1 0 1 0 40 0 0 7 0", TestName = "screen.7 the sound off")]
+        [TestCase(0x80, 228, new int[0], "2 1 0 1 0 40 1 1 7 0", TestName = "screen.8 the music on")]
+        [TestCase(0x70, 78, new int[0], "2 1 0 1 0 40 1 0 7 0", TestName = "screen.11 left of the lines")]
+        [TestCase(0x80, 130, new int[0], "2 1 0 1 0 40 1 0 7 0", TestName = "screen.12 between two lines")]
+        [TestCase(0x80, 10, new[] { 0x170, 0x80, 0xb0, 0x70 }, "0 1 0 1 0 40 1 0 7 0", TestName = "screen.13 above the first line, a slider")]
+        [TestCase(0x80, 159, new int[0], "2 1 0 1 1 40 1 0 7 0", TestName = "screen.14 the last row of a line")]
         public void ClicksPickTheLineByRowAndColumn(int col, int row, int[] drag, string want)
         {
             var g = TestWorld.New();

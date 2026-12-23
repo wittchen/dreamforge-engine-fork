@@ -3,7 +3,6 @@
 // SINTAB (tile_count 127, shade_max 508, view_param_a 179 200) at S's hours, worked out from revenloft-re
 // src/engine/view/sky.c (shade_build_table) and floor.c (quad_span reads byte r from s_quad_span_dv; the window starts at
 // page row 4; floor.asm keeps g_view_row_shade_rev and g_view_row_shade behind its 4 bytes).
-using System.Linq;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using NUnit.Framework;

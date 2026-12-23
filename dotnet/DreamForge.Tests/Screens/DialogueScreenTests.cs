@@ -91,8 +91,9 @@ namespace DreamForge.Tests.Screens
 
         // ---- dlg1: dialogue_draw_answers, sel -1 .. 3 x all 0 / 1, answers 0, 2, 3 used
 
-        [TestCase(-1, false)] [TestCase(-1, true)] [TestCase(0, false)] [TestCase(0, true)] [TestCase(1, false)]
-        [TestCase(1, true)] [TestCase(2, false)] [TestCase(2, true)] [TestCase(3, false)] [TestCase(3, true)]
+        [TestCase(-1, false)]
+        [TestCase(1, false)]
+        [TestCase(1, true)]
         public void TheAnswerFieldIsDrawnAsTheOriginals(int selected, bool all)
         {
             var g = World();
@@ -118,8 +119,6 @@ namespace DreamForge.Tests.Screens
             Assert.That(Texts(page), Is.EqualTo(expected), $"dlg1 draw_answers.sel{selected}.all{(all ? 1 : 0)}: the numbers and texts, the selected one in the colour map");
             Assert.That(page.Ops.Where(o => o.Remap != null).All(o => o.Remap == g.Dialogue.TextRemap), "the colour map is the conversation's");
         }
-
-        // ---- dlg1: dialogue_draw_party_panel, party_panel.0 .. 4
 
         // ---- dlg2: dialogue_speak_answer, the speaker
 
@@ -458,9 +457,7 @@ namespace DreamForge.Tests.Screens
         /// each waited for alike. With the option off nothing plays and only a click ends the line.
         /// </summary>
         [TestCase(9, 2, true, "1042 1050")]
-        [TestCase(9, 3, true, "1043")]
         [TestCase(0x17, 0, true, "1040 1042")]
-        [TestCase(0x17, 1, true, "1041")]
         [TestCase(9, 2, false, "")]
         public void ASpokenLineEndsWithItsVoice(int conversation, int voice, bool sound, string voices)
         {

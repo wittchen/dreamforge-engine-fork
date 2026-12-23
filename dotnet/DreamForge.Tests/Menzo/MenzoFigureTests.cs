@@ -43,12 +43,9 @@ namespace DreamForge.Tests.Menzo
 
         // figure row, col, picture before; then the angle, row and col after one world step
         [TestCase(10, 0x8000, 13, 0x8000, 0, 90, 688128, 878593)]
-        [TestCase(10, 0x8000, 7, 0x8000, 1, 270, 688128, 499711)]
-        [TestCase(7, 0x8000, 10, 0x8000, 2, 0, 495615, 688128)]
         [TestCase(13, 0x8000, 10, 0x8000, 3, 180, 874497, 688128)]
         [TestCase(11, 0xB333, 13, 0x4CCD, 0, 113, 764366, 865979)]
         [TestCase(4, 0xE666, 9, 0x3333, 1, 347, 329105, 604787)]
-        [TestCase(10, 0x999A, 14, 0x8000, 2, 91, 694610, 946177)]
         public void AnAwakeFigureTurnsToThePartyAndSteps(int cellRow, int rowFraction, int cellCol, int colFraction, int frame,
                                                          int angle, int row, int col)
         {

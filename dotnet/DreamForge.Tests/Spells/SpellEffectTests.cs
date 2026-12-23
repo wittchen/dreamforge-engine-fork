@@ -287,8 +287,6 @@ namespace DreamForge.Tests.Spells
             Assert.That((g.PartyX, g.PartyY), Is.EqualTo((Fx(1, 0x8000), Fx(9, 0x8000))), "put back");
         }
 
-        // ---- spell_mark_undead (spl3 mark.*)
-
         // ---- the fixes at their places
 
         /// <summary>

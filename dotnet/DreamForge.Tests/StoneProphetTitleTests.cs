@@ -111,7 +111,7 @@ namespace DreamForge.Tests
             mage.Ability[1] = mage.BaseAbility[1] = 16;
             for (int k = 0; k < mage.Items.Length; k++) mage.Items[k] = -1;
             mage.Items[0] = 0x1a;
-            mage.Items[3] = 0x14;
+            mage.Items[3] = 0x23;
             mage.Identified = 1;
             for (int k = 0; k < mage.MageSpells.Length; k++) mage.MageSpells[k] = 0xff;
             mage.MageSpells[mage.SpellsPerLevel] = 0x12;
@@ -141,7 +141,7 @@ namespace DreamForge.Tests
             int moved = Array.IndexOf(anna.Items, 0x6b);
             Assert.That(moved, Is.GreaterThan(0), "what lay there has moved");
             Assert.That(anna.Identified & 1 << moved, Is.Not.Zero, "and is still known");
-            Assert.That(anna.Items[3], Is.EqualTo(ProphetStrahdParty.ItemOf(0x14)));
+            Assert.That(anna.Items[3], Is.EqualTo(0x15), "the third of a run of things");
             Assert.That((bert.Items[0], bert.Identified & 1), Is.EqualTo((0x6b, 1)), "no mage, no book");
             Assert.That(anna.MageSpells[anna.SpellsPerLevel], Is.EqualTo(0x12), "a known spell with its readied number");
             Assert.That(anna.MageSpells.Take(anna.SpellsPerLevel), Has.All.EqualTo(0xff), "no starting spells");

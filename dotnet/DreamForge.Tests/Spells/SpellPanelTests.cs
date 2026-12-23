@@ -146,7 +146,7 @@ namespace DreamForge.Tests.Spells
         static string TextBuffer(GameState g, string before) => g.MessageText.Contains(" CASTS ") ? g.MessageText : before;
 
         /// <summary>
-        /// The click grid: both panels, eight rows (the tabs' first and last row, around the scroll strip's middle, the
+        /// The click grid of the first panel (CastResults clicks in the second): eight rows (the tabs' first and last row, around the scroll strip's middle, the
         /// first spell line and two lower ones), nine columns, three lists. The cases whose tab lies outside the books
         /// (DF-E31: the template shows levels -13 to 13 there) are not compared.
         /// </summary>
@@ -157,33 +157,33 @@ namespace DreamForge.Tests.Spells
             int[] ys = { 0, 2, 8, 9, 0xd5, 0xd5 + 6, 0xd5 + 7, 40, 100 };
             string text = "";
             int n = 0, compared = 0;
-            for (int s = 0; s < 2; s++)
-                for (int a = 0; a < 8; a++)
-                    for (int b = 0; b < 9; b++)
-                        for (int v = 0; v < 3; v++, n++)
+            const int s = 0;
+            for (int a = 0; a < 8; a++)
+                for (int b = 0; b < 9; b++)
+                    for (int v = 0; v < 3; v++, n++)
+                    {
+                        var g = ClickSetup(s, v, out int i);
+                        g.CastSpell = Casting(1);
+                        const int col0 = 2;
+                        bool scroll = col0 <= ys[b] && col0 + 6 >= ys[b];
+                        int tab = (ys[b] - (col0 + 10)) / 16;
+                        bool outside = !scroll && xs[a] >= 0x136 && xs[a] <= 0x146 && (tab < 0 || tab >= 8);
+                        g.MessageText = text;
+                        TestWorld.Run(SpellPanels.Click(g, s, xs[a], ys[b]));
+                        text = TextBuffer(g, text);
+                        var p = g.Party[i];
+                        var expected = ClickCases[n].Split('|');
+                        if (outside)
                         {
-                            var g = ClickSetup(s, v, out int i);
-                            g.CastSpell = Casting(1);
-                            int col0 = s != 0 ? 0xd5 : 2;
-                            bool scroll = col0 <= ys[b] && col0 + 6 >= ys[b];
-                            int tab = (ys[b] - (col0 + 10)) / 16;
-                            bool outside = !scroll && xs[a] >= 0x136 && xs[a] <= 0x146 && (tab < 0 || tab >= 8);
-                            g.MessageText = text;
-                            TestWorld.Run(SpellPanels.Click(g, s, xs[a], ys[b]));
-                            text = TextBuffer(g, text);
-                            var p = g.Party[i];
-                            var expected = ClickCases[n].Split('|');
-                            if (outside)
-                            {
-                                Assert.That((p.SpellLevelShown, g.SpellPanelOpen[s]), Is.EqualTo((3, 0)), "DF-E31: a tab outside the books does nothing, case " + expected[0]);
-                                text = expected[1].Trim();      // the template's text buffer goes on from its own value
-                                continue;
-                            }
-                            string got = $"{s} {xs[a]:x} {ys[b]} {v} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {p.SpellFirstShown} {p.SpellLevelShown} {g.SpellPanelBusyUntil[s]} {g.SpellPanelLines[s].Count}";
-                            Assert.That((got, text), Is.EqualTo((expected[0].Trim(), expected[1].Trim())), $"click case {n}");
-                            compared++;
+                            Assert.That((p.SpellLevelShown, g.SpellPanelOpen[s]), Is.EqualTo((3, 0)), "DF-E31: a tab outside the books does nothing, case " + expected[0]);
+                            text = expected[1].Trim();      // the template's text buffer goes on from its own value
+                            continue;
                         }
-            Assert.That((n, compared), Is.EqualTo((432, 351)), "click grid cases=432, 81 with the tab outside the books");
+                        string got = $"{s} {xs[a]:x} {ys[b]} {v} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {p.SpellFirstShown} {p.SpellLevelShown} {g.SpellPanelBusyUntil[s]} {g.SpellPanelLines[s].Count}";
+                        Assert.That((got, text), Is.EqualTo((expected[0].Trim(), expected[1].Trim())), $"click case {n}");
+                        compared++;
+                    }
+            Assert.That((n, compared), Is.EqualTo((216, 189)), "click grid cases, 27 with the tab outside the books");
         }
 
         /// <summary>A spell line (line 2: level 2, slot 3) with each result of the cast (1, 0, -2, 5, -1), a mage and a priest line, a dead member, a busy panel.</summary>

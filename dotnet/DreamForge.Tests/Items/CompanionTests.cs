@@ -182,5 +182,16 @@ namespace DreamForge.Tests.Items
             Companions.StoreTemplate(g, 2);
             Assert.That(g.NpcTemplates, Is.EqualTo(before), "no template of that name");
         }
+
+        [Test]
+        public void AClericTakesTheEmptyFirstSlot()
+        {
+            // dlg2 "npc_join.0": member 0 free, template 3 a cleric of level 5 -> slot 0, status 0x80, the others stay
+            var g = World(new[] { 0x8000, 0, 0, 0 }, "0 3");
+            g.NpcTemplates[3] = Member("TPL3", 0, cls: 3, level: 5);
+            Assert.That(Companions.JoinFreeSlot(g), Is.True);
+            Assert.That(g.Party.Select(m => m.Name), Is.EqualTo(new[] { "TPL3", "M1", "M2", "M3" }));
+            Assert.That((g.Party[0].Status, g.Party[0].Caster, g.Dialogue.Pc), Is.EqualTo((0x80, 1, 2)));
+        }
     }
 }

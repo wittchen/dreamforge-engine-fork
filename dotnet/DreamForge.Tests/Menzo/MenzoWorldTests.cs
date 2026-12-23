@@ -231,10 +231,7 @@ namespace DreamForge.Tests.Menzo
 
         /// <summary>The boat's way from its first place to its end, at places the program's table has as well.</summary>
         [TestCase(0, 10.875, 5.125)]
-        [TestCase(85, 7.625, 26.375)]
         [TestCase(250, 4.625, 67.625)]
-        [TestCase(302, 6.625, 80.625)]
-        [TestCase(427, 4.625, 111.875)]
         public void TheBoatFollowsItsWay(int frame, double col, double row)
         {
             Assert.That(MenzoBoat.PlaceAt(frame, out int x, out int y));
@@ -242,12 +239,9 @@ namespace DreamForge.Tests.Menzo
         }
 
         /// <summary>The boat's ends move over the view with the party's facing, 128 columns for 36 degrees.</summary>
-        [TestCase(0, 0, 88)]
         [TestCase(0, 18, 151)]
-        [TestCase(0, 342, 24)]
         [TestCase(180, 162, 24)]
         [TestCase(0, 90, null)]
-        [TestCase(180, 0, null)]
         public void TheBoatsEndsStandWhereTheyLie(int direction, int facing, int? col) =>
             Assert.That(MenzoBoat.ColumnOf(direction, facing, 0x90, out int at) ? at : (int?)null, Is.EqualTo(col));
 

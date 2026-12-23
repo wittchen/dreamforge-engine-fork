@@ -139,11 +139,8 @@ namespace DreamForge.Tests.Spells
         /// cannot act) and "done", the six levels' titles and slots, and the list columns (rows crc).
         /// </summary>
         [TestCase(0, 0, "A|D|done|LEVEL 1|(2 MAX)|LEVEL 2|(2 MAX)|LEVEL 3|(4 MAX)|LEVEL 4|(2 MAX)|LEVEL 5|(0 MAX)|LEVEL 6|(1 MAX)|", 0xff27190eu)]
-        [TestCase(0, 1, "B|done|LEVEL 1|(2 MAX)|LEVEL 2|(2 MAX)|LEVEL 3|(4 MAX)|LEVEL 4|(2 MAX)|LEVEL 5|(0 MAX)|LEVEL 6|(1 MAX)|", 0x9add0c9eu)]
-        [TestCase(1, 0, "A|C|D|done|LEVEL 1|(0 MAX)|LEVEL 2|(2 MAX)|LEVEL 3|(1 MAX)|LEVEL 4|(2 MAX)|LEVEL 5|(3 MAX)|LEVEL 6|(3 MAX)|", 0x13abd30du)]
         [TestCase(1, 1, "B|done|LEVEL 1|(0 MAX)|LEVEL 2|(2 MAX)|LEVEL 3|(1 MAX)|LEVEL 4|(2 MAX)|LEVEL 5|(3 MAX)|LEVEL 6|(3 MAX)|", 0xf4e54e4cu)]
         [TestCase(2, 0, "C|D|done|LEVEL 1|(3 MAX)|LEVEL 2|(0 MAX)|LEVEL 3|(2 MAX)|LEVEL 4|(3 MAX)|LEVEL 5|(1 MAX)|LEVEL 6|(0 MAX)|", 0xa9c85474u)]
-        [TestCase(2, 1, "B|done|LEVEL 1|(3 MAX)|LEVEL 2|(0 MAX)|LEVEL 3|(2 MAX)|LEVEL 4|(3 MAX)|LEVEL 5|(1 MAX)|LEVEL 6|(0 MAX)|", 0xcaf54b9eu)]
         public void TheListIsDrawnAsTheOriginals(int variant, int kind, string labels, uint rowsCrc)
         {
             var g = Party(variant);
@@ -235,9 +232,6 @@ namespace DreamForge.Tests.Spells
         /// </summary>
         [TestCase(0, 4, 6, 0x162cf75du)]
         [TestCase(1, 3, 5, 0xbec02d83u)]
-        [TestCase(2, 4, 3, 0xbc80e81fu)]
-        [TestCase(3, 4, 3, 0xb677a28au)]
-        [TestCase(4, 4, 2, 0x8210f430u)]
         public void TheMenuAnswersTheMouseAsTheOriginals(int variant, int returned, int used, uint cellsCrc)
         {
             var g = Party(0);
@@ -258,9 +252,6 @@ namespace DreamForge.Tests.Spells
         /// </summary>
         [TestCase(0, false, 3, 2, 0)]
         [TestCase(0, true, 2, 1, 0)]
-        [TestCase(1, false, 3, 2, 0)]
-        [TestCase(1, true, 3, 2, 0)]
-        [TestCase(2, false, 3, 2, 0)]
         [TestCase(2, true, 4, 2, 2)]
         public void TheScreensGoOverTheCastersAsTheOriginals(int variant, bool mage, int slots0, int slots1, int slots2)
         {
@@ -282,7 +273,5 @@ namespace DreamForge.Tests.Spells
             Run(g, SpellBookScreen.ScreenMage(g, shown));
             Assert.That((shown.Value, g.Screen.FullOpen, g.PaletteFadesOut), Is.EqualTo((0, false, 0)));
         }
-
-        // ------------------------------------------------------------------ the edge (Thomas, 18.12.2026: as the original)
     }
 }

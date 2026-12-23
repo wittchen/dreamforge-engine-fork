@@ -173,5 +173,15 @@ namespace DreamForge.Tests.SaveSlots
             TestWorld.RunClicking(g, SaveGames.Load(g, g.SaveStore, 3, loaded));
             Assert.That((loaded.Value, g.Levels[level].Monsters.First().Hp), Is.EqualTo((true, 7)), $"the change survives (was {hp})");
         }
+
+        /// <summary>The slot list names a saved slot by its name and an empty one EMPTY.</summary>
+        [Test, Category(NeedsArea1)]
+        public void TheSlotListNamesTheSlots()
+        {
+            var g = QuickStart();
+            Assert.That(SaveGames.Save(g, g.SaveStore, 4, "FOURTH"), Is.True);
+            var list = SaveScreens.DrawSlotScreen(g, L, g.SaveStore, L.SaveButtons);
+            Assert.That((list.Names[0], list.Names[3], list.Names[4]), Is.EqualTo(("QUICKSAVE", "EMPTY", "FOURTH")));
+        }
     }
 }

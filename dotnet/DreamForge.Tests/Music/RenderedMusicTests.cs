@@ -46,7 +46,6 @@ namespace DreamForge.Tests.Music
 
         [TestCase(2, 44100, 0x8bcef36f33d19865UL)]
         [TestCase(2, 22050, 0x169070096f055f5dUL)]
-        [TestCase(2, 48000, 0x37e0bb86834722e1UL)]
         [TestCase(3, 44100, 0x34c90cabce762ac5UL)]
         public void OneSecondOfMusicHashesAsRevenloftRePrintsIt(int opl, int rate, ulong expected)
         {

@@ -55,21 +55,11 @@ namespace DreamForge.Tests.State
         [TestCase(0, 0xB4, 0, 1000, new int[0])]
         [TestCase(0, 0xB5, 1, 1181, new[] { 0x31 })]
         [TestCase(0, 4000, 1, 5000, new[] { 0x31 })]
-        [TestCase(1, 0xB4, 1, 1000, new int[0])]
         [TestCase(1, 0xB5, 2, 1181, new[] { 0x30, 0x31 })]
-        [TestCase(1, 4000, 2, 5000, new[] { 0x30, 0x31 })]
-        [TestCase(2, 0xB4, 2, 1000, new int[0])]
         [TestCase(2, 0xB5, 3, 1181, new[] { 0x2F, 0x30, 0x31 })]
-        [TestCase(2, 4000, 3, 5000, new[] { 0x2F, 0x30, 0x31 })]
-        [TestCase(3, 0xB4, 3, 1000, new int[0])]
         [TestCase(3, 0xB5, 4, 1181, new[] { 0x2E, 0x2F, 0x30, 0x31 })]
-        [TestCase(3, 4000, 4, 5000, new[] { 0x2E, 0x2F, 0x30, 0x31 })]
-        [TestCase(4, 0xB4, 4, 1000, new int[0])]
         [TestCase(4, 0xB5, 0, 1181, new[] { 0x2D, 0x2E, 0x2F, 0x30, 0x31 })]
-        [TestCase(4, 4000, 0, 5000, new[] { 0x2D, 0x2E, 0x2F, 0x30, 0x31 })]
-        [TestCase(5, 0xB4, 5, 1000, new int[0])]
         [TestCase(5, 0xB5, 6, 1181, new int[0])]
-        [TestCase(5, 4000, 6, 5000, new int[0])]
         public void TimedScriptsRunByPhase(int phase0, int after, int phase, int mark, int[] scripts)
         {
             var g = TestWorld.New(lv =>

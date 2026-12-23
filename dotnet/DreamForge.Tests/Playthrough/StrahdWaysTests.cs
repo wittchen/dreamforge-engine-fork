@@ -4,7 +4,7 @@
 // (StrahdWays) starts where the opening leaves the party and goes by the game's own rules until nothing new is reached;
 // what the story opens is a line in the table Story, each with what must be reached first. Then every figure, item,
 // marked cell, lock, switch, exit and fixture the playthrough's sections use must be within reach, in the one state the
-// levels have at the end. Three short ways walked frame by frame and click by click show that the search and the real walk agree.
+// levels have at the end. Two short ways walked frame by frame and click by click show that the search and the real walk agree.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -259,9 +259,6 @@ namespace DreamForge.Tests.Playthrough
         /// <summary>So near (16.16, both axes) a point counts as come to: half the slowest step.</summary>
         const int Near = 0x780;
 
-        /// <summary>Doors the player had to click open while walking.</summary>
-        public int DoorsClicked { get; private set; }
-
         /// <summary>Walks the way the search knows from where the party stands to a cell; every cell on it must be one the search entered.</summary>
         public void WalkTheWay(StrahdWays w, (int level, int col, int row) to)
         {
@@ -299,7 +296,6 @@ namespace DreamForge.Tests.Playthrough
                     Frames(1);
                     Click(ViewCol, ViewRow);
                     for (int k = 0; k < 30 && G.Here.Objects.DoorState(col, row) != 0; k++) Frames(1);
-                    if (G.Here.Objects.DoorState(col, row) == 0) DoorsClicked++;
                     continue;
                 }
                 Advance(0, new[] { InputEvent.Pointer(1, ArrowCol, ArrowRow) });

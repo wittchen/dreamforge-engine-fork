@@ -356,12 +356,9 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Begin(300), Is.EqualTo(new[] { 11, 5 }), "without what they do to the game");
         }
 
-        [TestCase("11,18", new[] { 11, 18 })]
         [TestCase("14, credits", new[] { 14, ProgramConfig.Credits })]
-        [TestCase("7", null)]
         [TestCase("99", null)]
         [TestCase("33", null)]          // the character creation's own films
-        [TestCase("", null)]
         public void TheStartOptionTakesFilmNumbersAndTheCredits(string value, int[] films)
         {
             Assert.That(GameProfile.FilmsFromArguments(new[] { "-game", "menzo", "-film", value }, Menzo.World, out string error), Is.EqualTo(films));

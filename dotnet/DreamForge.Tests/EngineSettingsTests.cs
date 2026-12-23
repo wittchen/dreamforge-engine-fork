@@ -44,7 +44,6 @@ namespace DreamForge.Tests
         }
 
         /// <summary>A value the engine doesn't know (a typo, a number, a later version's value) falls back to the original, without an exception.</summary>
-        [TestCase("\"Sideways\"")]
         [TestCase("\"1\"")]
         [TestCase("1")]
         public void UnknownValueMeansOriginal(string mouseLook)

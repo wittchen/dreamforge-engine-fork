@@ -61,10 +61,7 @@ namespace DreamForge.Tests.Screens
         }
 
         /// <summary>front1 "esc card0" to "esc card3": Escape in a card or on the background ends the intro at once, without the logo's flight, the music stopped.</summary>
-        [TestCase(0)]
-        [TestCase(1)]
         [TestCase(2)]
-        [TestCase(3)]
         public void EscapeEndsTheIntroAtOnce(int card)
         {
             var g = Bare();

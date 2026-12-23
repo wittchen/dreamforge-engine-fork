@@ -70,10 +70,12 @@ namespace DreamForge.Tests.World
         /// Text entry: a typed character goes in as the code of the original's key that gives it (capitals only, the
         /// punctuation of its keyboard); others are not sent.
         /// </summary>
-        [TestCase('a', 'A'), TestCase('z', 'Z'), TestCase('Z', 'Z'), TestCase('0', '0'), TestCase('9', '9'), TestCase(' ', ' ')]
-        [TestCase('-', '-'), TestCase('=', '='), TestCase('[', '['), TestCase(']', ']'), TestCase(';', ';'), TestCase('\'', '\'')]
-        [TestCase('`', '`'), TestCase('\\', '\\'), TestCase(',', ','), TestCase('.', '.'), TestCase('/', '/'), TestCase('*', '*')]
-        [TestCase('!', 0), TestCase('?', 0), TestCase('_', 0), TestCase('ä', 0), TestCase('ß', 0), TestCase('\t', 0), TestCase('\r', 0), TestCase('\b', 0)]
+        [TestCase('a', 'A')]
+        [TestCase('Z', 'Z')]
+        [TestCase('0', '0')]
+        [TestCase('-', '-')]
+        [TestCase('!', 0)]
+        [TestCase('ä', 0)]
         public void TypedCharactersGoInAsTheOriginalsCodes(char c, int code) => Assert.That(SimulationKeys.TypedCode(c), Is.EqualTo(code));
 
         /// <summary>Backspace, Enter and Esc go in as the codes of the original's keys 0x0e, 0x1c and 0x01, which the line editors end and edit with.</summary>

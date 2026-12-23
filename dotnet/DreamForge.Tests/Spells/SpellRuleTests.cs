@@ -316,7 +316,7 @@ namespace DreamForge.Tests.Spells
             }
         }
 
-        // ---- B045 (a), (b) ----
+        // ---- B045 (b) ----
 
         /// <summary>
         /// B045 (b), fixed (Thomas, 18.12.2026): Slow Poison's cast passes its effect number, and only a poisoned member may

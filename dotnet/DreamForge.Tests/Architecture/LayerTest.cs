@@ -8,7 +8,7 @@ using NUnit.Framework;
 
 namespace DreamForge.Tests.Architecture
 {
-    /// <summary>The layer rules of docs/architecture.md: references point down only, and only DreamForge.Games names a game.</summary>
+    /// <summary>The layer rules of docs/architecture.md: only DreamForge.Games names a game.</summary>
     public class LayerTest
     {
         static Assembly Load(string name) => AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name) ?? Assembly.Load(name);

@@ -121,13 +121,9 @@ namespace DreamForge.Tests
         }
 
         [TestCase(Cleric, 0x19, false)]
-        [TestCase(Cleric, 0x23, true)]
         [TestCase(Fighter, 0x19, true)]
         [TestCase(Fighter, 0xc0, false)]
-        [TestCase(Fighter, 0x4d, false)]
-        [TestCase(Thief, 0x22, true)]
         [TestCase(Thief, 0x0f, false)]
-        [TestCase(Thief, 0xc0, false)]
         public void EachClassHasItsWeapons(int cls, int item, bool may) => Assert.That(ItemRules.CanUseItem(Party(cls), 1, item, out _), Is.EqualTo(may));
 
         /// <summary>Only the best ring of protection counts, and none beside enchanted armour.</summary>

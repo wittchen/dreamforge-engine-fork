@@ -3,7 +3,6 @@
 // world (four fighters of strength 16, level 5, 10 hit points) with Strahd's combat tables and figure types made here;
 // the combat fields of the game's own type and INIT files with game data.
 using System;
-using System.IO;
 using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Games;
