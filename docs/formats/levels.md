@@ -257,9 +257,9 @@ As in S (below), with these differences, read from the program and checked again
 - **A state,** from its start: `s16` angle, `s16` cell, `s16` type, `s16` picture, at 0x08 the `u32` tick a figure acts at, at 0x0C a byte of bits, at 0x12 the `s16` height (0xD4 on the floor, 0x114 for an item, smaller is higher). A figure: flags at 0x0E, the ticks until which it stays turned, slowed, held and paralysed at 0x14, 0x18, 0x1C and 0x20, its state at 0x24, hit points at 0x26, three carried items from 0x28. A fixture: its height offset at 0x20. An item: its range at 0x0E; the bits are flying (1), identified (2), found a way out (4) and the thrower (from 0x20 on).
 - **Automap cells** are classed by M's own rule (`MenzoAutomap.ForWork`): 0x80 not shown; an unseen wall of type 0x3F is floor; walls of type 0xF in level 0x21, and doors of type 0xD without a record in level 0x1E, are closed doors.
 
-### The automap's memory (M)
+### The automap's memory (M, P)
 
-`GSR\AUTOnnn.MAP`, one byte per map cell, row by row: 1 where the cell was ever seen, in whatever game. The original adds to the level's file when the automap opens, when one of its two buttons is pressed and whenever it writes the level's work file; no new game and no save empties it. The automap shows a cell known only from there with bit 0x40 in its class byte, while the other button is down. The engine keeps the files in the game's own folder beside `settings.json` (`<key>/GSR/`), never in the original's (`MenzoAutomap.Remember`, `Memory`).
+`GSR\AUTOnnn.MAP`, one byte per map cell, row by row: 1 where the cell was ever seen, in whatever game. The original adds to the level's file when the automap opens, when one of its two buttons is pressed and whenever it writes the level's work file; no new game and no save empties it. The automap shows a cell known only from there with bit 0x40 in its class byte, while the other button is down. The engine keeps the files in the game's own folder beside `settings.json` (`<key>/GSR/`), never in the original's (`MenzoAutomap.Remember`, `Memory`). P's is the same, added to when the automap opens, by the button, on leaving a level and on saving.
 
 M's text file (`AUTOMAPS\AUTOnnn.MAP`) is S's but for three things: only the fixture types 0x5C to 0x5E are '*', a remembered cell is a space, and each note ends in one CR LF without the bare LF.
 
@@ -267,10 +267,10 @@ M's text file (`AUTOMAPS\AUTOnnn.MAP`) is S's but for three things: only the fix
 
 As M's, with these differences, read from the program (22 December 2026; `ProphetRecords`). No file the original wrote was at hand to compare.
 
-- **States** are 0x32 bytes for a figure and 0x2C for the others. A figure has a further tick at 0x24, until which it is shielded; its state, hit points and carried items follow 4 bytes later than in M. A fixture holds two items at 0x28 and 0x2A (−1 none). An item has its trap in bit 0x10 of the bits at 0x0C and a bonus at 0x1C.
+- **States** are 0x32 bytes for a figure and 0x2C for the others. A figure has a further tick at 0x24, until which it is poisoned; its state, hit points and carried items follow 4 bytes later than in M. A fixture holds two items at 0x28 and 0x2A (−1 none). An item has its trap in bit 0x10 of the bits at 0x0C and a bonus at 0x1C.
 - **Up to 250 figures and 256 columns** (`LevelLayout.MaxFigures`, `MaxWidth`).
 - **The desert is one file.** Its header carries the wall table of the region loaded last; the program loads the party's region again after reading, and the engine lays all sixteen over the level (`Level.ReadRegions`).
-- **Automap cells** by P's own rule (`ProphetAutomap.ForWork`): floor is 0x2D at the desert's edge, 0x2E on a hazard cell and otherwise as in M; a wall not seen counts when it borders on a cell seen; the walls of illusions have a value of their own.
+- **Automap cells** by P's own rule (`ProphetAutomap.Classes`): floor is 0x2D at the desert's edge, 0x2E on a hazard cell and otherwise as in M; a wall not seen counts when it borders on a cell seen; the walls of illusions have a value of their own.
 
 ### The work file (S)
 

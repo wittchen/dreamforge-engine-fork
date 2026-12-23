@@ -43,8 +43,8 @@ The story runs from the quick start to both endings in the tests, and every plac
 
 ### Ravenloft: Stone Prophet (1995)
 
-- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the figures walking, without fighting yet; items, the inventory, potions, documents and the stones that take the party elsewhere; the conversations, the companions, the party's remarks and the story's scenes; saving and loading with the original's menu and screens, quick save and quick load; the films with their music, sounds and voices, the intro and the credits.
-- Missing: the fight, the spells and the rest, the automap, the title.
+- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the fight against its figures with weapons, thrown things and missiles, experience and levels, the defeat; items, the inventory, potions, documents and the stones that take the party elsewhere; the conversations, the companions, the party's remarks and the story's scenes; saving and loading with the original's menu and screens, quick save and quick load; the films with their music, sounds and voices; the title with its menu, the creation of two characters on the cards, a new game with them or with the party of one of your own saves of the rebuilt *Strahd's Possession*, the options and the credits; the music of the places and of an enemy near, sound effects and voices; the automap with notes and memory.
+- Missing: the spells of the party and the rest.
 
 ## Playing
 

@@ -354,16 +354,18 @@ namespace DreamForge.Tests
                 Short(g);
                 var events = new List<GameEvent>();
                 var runner = new SequenceRunner(Prophet.World.Main(g, Save(), config), g);
-                for (int t = 0; t < 6000 && g.Here == null; t++)
+                bool title = false;
+                for (int t = 0; t < 6000 && !title; t++)
                 {
                     runner.Advance(1, Escapes(config.Films == null ? 1 : t));
+                    title = g.Screen.FullOpen && g.ScreenPalette == ProphetTitle.Layout.TitlePalette && g.FilmPalette == null && g.Music.Group == 1;
                     while (g.Events.TryTake(out var e)) events.Add(e);
                 }
-                Assert.That((g.Here != null, config.IntroDone), Is.EqualTo((true, true)));
+                Assert.That((title, g.Here, config.IntroDone), Is.EqualTo((true, (LevelState)null, true)));
                 return Scenes(events);
             }
             var program = new ProgramConfig();
-            Assert.That(Seen(program), Is.EqualTo(new[] { ProphetFilms.Logos, ProphetFilms.Card, ProphetFilms.Opening }));
+            Assert.That(Seen(program), Is.EqualTo(new[] { ProphetFilms.Logos }), "the title's menu and a new game show the others");
             Assert.That(Seen(program), Is.Empty, "once in a start of the program");
             Assert.That(Seen(new ProgramConfig { Films = new[] { 35, ProgramConfig.Credits } }), Is.Empty);
         }

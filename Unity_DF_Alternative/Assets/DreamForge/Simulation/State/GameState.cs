@@ -377,14 +377,20 @@ namespace DreamForge.Simulation
             HeldChanged++;
         }
 
+        /// <summary>The containers' contents as at the start of the program.</summary>
+        public void FillContainers()
+        {
+            Containers = new ContainerContents[Items.Containers.Length];
+            for (int t = 0; t < Containers.Length; t++)
+                Containers[t] = new ContainerContents((int[])Items.Containers[t].StartSlots.Clone(), Items.Containers[t].StartMask);
+        }
+
         /// <summary>Takes the game's item tables: the containers' contents and the charges as at the start of the program.</summary>
         [NotOriginal(NotOriginalKind.Addition, "the original's tables are initialised data of the program; the port copies the changing part into the state")]
         public void SetItemTables(ItemTables tables)
         {
             Items = tables ?? new ItemTables();
-            Containers = new ContainerContents[Items.Containers.Length];
-            for (int t = 0; t < Containers.Length; t++)
-                Containers[t] = new ContainerContents((int[])Items.Containers[t].StartSlots.Clone(), Items.Containers[t].StartMask);
+            FillContainers();
             ItemCharges = (int[])Items.StartCharges.Clone();
             SwitchedBurn = new int[Items.Switched.Length];
             foreach (var (item, type) in Items.ContainerOf)

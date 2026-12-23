@@ -25,8 +25,8 @@ namespace DreamForge.Simulation
         public int StepsLeft;
         /// <summary>The ticks at which being turned, slowed, held and paralysed end.</summary>
         public uint TurnedUntil, SlowUntil, HeldUntil, ParalysedUntil;
-        /// <summary>P: the tick at which its flag 0x8000 ends.</summary>
-        public uint ShieldedUntil;
+        /// <summary>P: the tick at which the poison of a weapon in it ends.</summary>
+        public uint PoisonedUntil;
         /// <summary>P: a small figure has begun to run; type 0 has sent its missile.</summary>
         public bool Stirred;
         /// <summary>The items it carries, -1 none.</summary>

@@ -13,7 +13,7 @@ namespace DreamForge.Games
     {
         /// <summary>The music group that goes on through a film and is not faded before it.</summary>
         const int Group3D = 0x3d;
-        const int FullVolume = 100, FullTempo = 100;
+        internal const int FullVolume = 100, FullTempo = 100;
 
         /// <summary>The first and the last hour of the day's pictures; at the others a film with two versions has its night.</summary>
         [PortedFrom("prophet-code2", "0x0009769c, 0x0002b474")]
@@ -112,19 +112,22 @@ namespace DreamForge.Games
             if (result != null) result.Value = played.Value;
         }
 
-        /// <summary>The song of before starts anew, once the film's own music has faded out; <paramref name="hard"/>: at once.</summary>
+        /// <summary>The song of before starts anew and fades in, once the film's own music has faded out; <paramref name="hard"/>: that one stops at once.</summary>
         [PortedFrom("prophet-code2", "0x0002b474")]
+        [OriginalBug("DF-E580", "the music from before the film was to fade in, but the volume set right after it ended the fade at once: a hard start",
+                     "it fades in, as decided for Menzoberranzan (owner, 23 December 2026)", "0x0002b474")]
         internal static IEnumerable<Request> MusicBack(GameState g, int group, int song, bool hard = false)
         {
-            if (hard && g.Music.Group != group) MusicPlayer.Stop(g);
-            else if (g.Music.Group != group && g.Music.Group != MusicState.None)
+            bool same = g.Music.Group == group;
+            if (hard && !same) MusicPlayer.Stop(g);
+            else if (!same && g.Music.Group != MusicState.None)
             {
                 MusicPlayer.FadeOut(g, g.Music.FadeTime);
                 yield return Request.Call(MusicPlayer.WaitFade(g));
             }
             MusicPlayer.SetTempo(g, FullTempo);
             MusicPlayer.SetVolume(g, FullVolume);
-            if (group != MusicState.None && song != MusicState.None) MusicPlayer.Play(g, group, song);
+            if (group != MusicState.None && song != MusicState.None) MusicPlayer.PlayFade(g, group, song, same ? 0 : g.Music.FadeTime);
         }
 
         /// <summary>What film <paramref name="number"/> does to the game.</summary>
@@ -188,56 +191,21 @@ namespace DreamForge.Games
             g.FiguresChanged++;
         }
 
-        /// <summary>
-        /// The game's start from the game list: its three films once in a start of the program, Esc ending them all, or in
-        /// their place the files the start option names; then the game from <paramref name="save"/>.
-        /// </summary>
+        /// <summary>The program's start: the title, until a game was loaded or a new one began, and then the game.</summary>
         [PortedFrom("prophet-code2", "0x0003d45c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the title and its menu, which the original shows between the first film and the other two, come with a later stage: the game goes on from its start save")]
-        [NotOriginal(NotOriginalKind.Addition, "the intro once in a start of the program, films and credits chosen with a start option (owner, 22 December 2026, as in Menzoberranzan); " +
-                                               "the game's music begins at full volume, where the original kept the films' until the first film in the game")]
         public static IEnumerable<Request> Main(GameState g, SaveGame save, ProgramConfig config)
         {
             g.Options.Store = config.Options;
             OptionsFile.Load(g);
-            if (!config.IntroDone)
-            {
-                if (config.Films == null) yield return Request.Call(Intro(g));
-                else
-                    foreach (int file in config.Films)
-                    {
-                        yield return Request.Call(file == ProgramConfig.Credits ? ProphetFilmsCredits.Run(g) : File(g, file, null, LineOf(file)));
-                        yield return Request.Call(MenzoStory.EscapeReleased(g));
-                    }
-                config.IntroDone = true;
-                MusicPlayer.Stop(g);
-                g.Music.Group = MusicState.None;
-                MusicPlayer.SetVolume(g, FullVolume);
-            }
-            g.Screen.CloseFull();
-            g.ScreenPalette = SpellBookScreen.NoPalette;
-            if (g.PaletteFadesOut >= g.PaletteFadesIn && g.PaletteFadesOut > 0) g.PaletteFadesIn = g.PaletteFadesOut + 1;
-            yield return Request.Call(GameWorld.Start(g, save));
-            g.PendingStoryEvent = 0x4d;
+            yield return Request.Call(ProphetTitle.Run(g, save, config));
             yield return Request.Call(ProphetMainLoop.Loop(g));
         }
 
         // The line a film without an end is shown with when the start option names it: the first it has in the game.
-        static int LineOf(int file)
+        internal static int LineOf(int file)
         {
             int number = ProphetFilms.NumberOf(file);
             return number == ProphetFilms.Film10 ? ProphetFilmsEnd.FirstSpeech : number == ProphetFilms.Film12 ? ProphetFilmsEnd.LastLines : -1;
-        }
-
-        static IEnumerable<Request> Intro(GameState g)
-        {
-            var film = new Out<FilmResult>();
-            foreach (int number in new[] { ProphetFilms.Logos, ProphetFilms.Card, ProphetFilms.Opening })
-            {
-                g.Events.Post(GameEventKind.Scene, number);
-                yield return Request.Call(File(g, ProphetFilms.FileOf(number), film));
-                if (film.Value != FilmResult.Played) yield break;
-            }
         }
     }
 }

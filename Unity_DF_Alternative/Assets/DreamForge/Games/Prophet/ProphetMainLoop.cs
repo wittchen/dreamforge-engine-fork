@@ -22,7 +22,6 @@ namespace DreamForge.Games
         const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
 
         [PortedFrom("prophet-code2", "0x0003d010, 0x0003c534")]
-        [NotOriginal(NotOriginalKind.Placeholder, "not there yet: the choice between the level's and the fight's music")]
         public static IEnumerable<Request> Loop(GameState g)
         {
             var m = g.Motion;
@@ -49,15 +48,16 @@ namespace DreamForge.Games
                 yield return Request.Call(ProphetHeight.Land(g));
                 SpellPanels.ExpireBusy(g);
                 Mouse.TakeTurn(g);
-                if (!MenzoHeight.CanWalk(g)) m.Forward = m.Strafe = 0;      // who only levitates turns, but does not walk
-                int col = g.PartyX, row = g.PartyY;
+                if (!MenzoHeight.CanWalk(g) || g.Clock.GameClock < hooks.HeldFastUntil) m.Forward = m.Strafe = 0;      // who only levitates or is held fast turns, but does not walk
+                bool walks = m.Forward != 0 || m.Strafe != 0;
                 if (g.Here != null) yield return Request.Call(PartyMotion.MotionUpdate(g));
-                if (g.Here != null && (g.PartyX != col || g.PartyY != row)) yield return Request.Call(ProphetMissiles.Met(g));
+                if (g.Here != null && walks) yield return Request.Call(ProphetMissiles.Met(g));
                 if (g.Here != null) yield return Request.Call(ProphetFilmsEnd.Step(g, hooks));
                 g.Here?.Doors.Step();
                 yield return Request.Call(WorldStepAndRender(g));
                 yield return Request.Call(ProphetStory.WardingScrollRead(g, hooks));
                 SoundQueue.Flush(g);
+                ProphetMusic.Follow(g, hooks);
                 yield return Request.Frame(FrameTicks);
                 Keyboard.Drain(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(g.Story.DispatchEvent());
@@ -80,7 +80,10 @@ namespace DreamForge.Games
                 if (g.Here == null) continue;
                 yield return Request.Call(StrahdMainLoop.RunTimedTriggers(g));
                 if (g.Level >= FirstHaunted && g.Level <= LastHaunted && Monsters.Below(g, 1000) == 0)
-                    SoundQueue.Queue(g, g.WorldSoundBase + HauntedSound, SoundQueue.FullVolume, 1, 2);
+                {
+                    SoundQueue.Queue(g, g.WorldSoundBase + HauntedSound, SoundQueue.FullVolume, 0, 1);
+                    SoundQueue.Flush(g);
+                }
                 yield return Request.Call(ProphetDesert.Stay(g, hooks));
             }
         }
@@ -141,6 +144,7 @@ namespace DreamForge.Games
         {
             Cast(g);
             yield return Request.Call(WorldStep.Step(g));
+            ProphetVoice.Step(g);
             Show(g);
         }
 

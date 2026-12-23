@@ -79,7 +79,8 @@ Read from the game's own program (`CODE.2`, December 2026) and played by `Prophe
 
 | Number | Files (`-film`) | What starts it |
 |---|---|---|
-| 0, 0x0f, 1 | `LOGOS` (0), `CARD-M1` (27), `OPEN` (1) | the start |
+| 0 | `LOGOS` (0) | the start, once |
+| 0x0f, 1 | `CARD-M1` (27), `OPEN` (1) | a new game with two characters from the cards; with a party from *Strahd's Possession* only 1; 1 also from the title's menu and before the first level of a loaded game that has not been past it |
 | 2 | `AWAKE` (2) | scene 0x17 |
 | 3 | `SHIP1`, `SHIP2` (3, 4; the second with quest flag 5) | a conversation |
 | 4 | `RAYS` (5) | item 0xc7 near figure 0x44 |
@@ -99,7 +100,7 @@ Read from the game's own program (`CODE.2`, December 2026) and played by `Prophe
 - **Effects** (`ProphetFilmsRun.Effect`) happen also after Esc. The film leads back to the screen of before, the play screen or a conversation's.
 - **Scenes without a file** (from 0x14 on, `ProphetFilmsScenes`): trigger operation 11 starts 0x14 on level 4, 0x18 and 0x19 on level 0x29, 0x1a on 0x1e, 0x1b on 0x14 and 0x1c on 2; conversations start 0x15 and 0x16, an item or the fixture it belongs to 0x17, item 0xa2 also 0x19. 0x18 and 0x1a are conversations.
 - **Films 0x0b to 0x0d** (`ProphetFilmsEnd`): an exit of level 0x14 starts the first part of 0x0b, the others follow by place and state; 0x0c and 0x0d end the game. The rule is in the code (DF-E507).
-- **The credits** (`ProphetFilmsCredits`) follow 0x0c and 0x0d: 140 strings, two rows every two ticks, darker towards the window's edges, with a voice; the right mouse button or Esc ends them.
+- **The credits** (`ProphetFilmsCredits`) follow 0x0c and 0x0d: 140 strings, two rows every two ticks, darker towards the window's edges, with a voice; the right mouse button or Esc ends them. The title's menu has a shorter list, the first 119 strings once round with song 0x40, which any key or button ends.
 
 ## `.ANM` (*Strahd's Possession*)
 

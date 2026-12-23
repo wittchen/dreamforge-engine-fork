@@ -317,10 +317,10 @@ namespace DreamForge.Games
         }
 
         // The 90 rows of the equipment table, six races per class combination.
-        static StartEquipment[,] Rows(params StartEquipment[] rows)
+        internal static StartEquipment[,] Rows(params StartEquipment[] rows)
         {
             var t = new StartEquipment[15, 6];
-            for (int i = 0; i < rows.Length; i++) t[i / 6, i % 6] = rows[i];
+            for (int i = 0; i < rows.Length; i++) t[i / 6, i % 6] = rows[i] ?? new StartEquipment(-1, -1, -1, -1);
             return t;
         }
     }

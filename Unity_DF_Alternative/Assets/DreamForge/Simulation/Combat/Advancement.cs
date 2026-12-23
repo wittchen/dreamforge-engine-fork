@@ -19,8 +19,9 @@ namespace DreamForge.Simulation
         /// the hit die rolled: the die and the constitution bonus, or the bonus and a fixed gain past the class's die levels
         /// (+3 fighters, paladins, rangers after 9; +2 clerics after 9; +1 mages after 10; +2 thieves after 10).
         /// </summary>
-        static int LevelHp(int classCode, int level, int roll, int conBonus, int otherwise)
+        static int LevelHp(GameState g, int classCode, int level, int roll, int conBonus, int otherwise)
         {
+            if (!g.Combat.FixedGainWithCon && level >= (classCode == ItemRules.ClassMage || classCode == ItemRules.ClassThief ? 11 : 10)) conBonus = 0;
             switch (classCode)
             {
                 case ItemRules.ClassFighter: case ItemRules.ClassPaladin: case ItemRules.ClassRanger: return level < 10 ? roll + conBonus : conBonus + 3;
@@ -48,7 +49,7 @@ namespace DreamForge.Simulation
                 int hitDie = g.Combat.ClassHitDie[classCode];
                 int conBonus = ConBonus(g, c, classCode);
                 for (int lv = 1; lv <= c.Levels[k]; lv++)
-                    total += lv < 10 ? hitDie + conBonus : conBonus + 3;     // B054: the rule of slot 0-2, the fighter's
+                    total += lv < 10 ? hitDie + conBonus : (g.Combat.FixedGainWithCon ? conBonus : 0) + 3;     // B054: the rule of slot 0-2, the fighter's
             }
             return total / k;
         }
@@ -64,7 +65,7 @@ namespace DreamForge.Simulation
             var c = g.Party[member];
             int limit = MaxHp(g, member);
             int roll = Dice.Roll(g.Random, 1, g.Combat.ClassHitDie[classCode], 0, 0);
-            int loss = LevelHp(classCode, oldLevel, roll, ConBonus(g, c, classCode), 0);
+            int loss = LevelHp(g, classCode, oldLevel, roll, ConBonus(g, c, classCode), 0);
             if (loss < 1) loss = 1;
             c.MaxHitPoints -= loss;
             if (c.MaxHitPoints < 1) c.MaxHitPoints = 1;
@@ -163,9 +164,11 @@ namespace DreamForge.Simulation
             int roll = Dice.Roll(g.Random, 1, cls >= 0 ? g.Combat.ClassHitDie[cls] : g.Combat.ConHpBonus[1, 18], 0, 0);
             int conBonus = g.Combat.ConHpBonus[cls / 3, c.Ability[Constitution] - 1];
             if (roll < 1) roll = 1;
-            int gain = LevelHp(cls, level, roll, conBonus, level);
+            bool undivided = g.Combat.ConUndivided;
+            int gain = LevelHp(g, cls, level, roll, undivided ? 0 : conBonus, level);
             if (gain < 1) gain = 1;
             if (c.ClassIds[1] != ItemRules.ClassNone) gain /= c.ClassIds[2] != ItemRules.ClassNone ? 3 : 2;
+            if (undivided) gain = System.Math.Max(1, System.Math.Max(1, gain) + LevelHp(g, cls, level, 0, conBonus, 0) - LevelHp(g, cls, level, 0, 0, 0));     // DF-E553
             c.MaxHitPoints += gain;
             c.HitPoints += gain;
         }

@@ -12,8 +12,6 @@ namespace DreamForge.Games
     /// <summary>What the automap keeps while the game runs.</summary>
     public sealed class MenzoMap
     {
-        /// <summary>The cells remembered from earlier are shown too; off each time the screen opens.</summary>
-        public bool ShowMemory;
         /// <summary>The map of the areas stands in place of the level's; stays so from one opening to the next.</summary>
         public bool AreaView;
         /// <summary>The area under the pointer, a place in <see cref="MenzoAutomapScreen"/>'s table; -1 none.</summary>
@@ -124,15 +122,16 @@ namespace DreamForge.Games
             return level.Objects.DoorState(x, y) == 0x8000 ? AutomapCells.DoorClosed : AutomapCells.Door;
         }
 
-        // ==== The memory: what was ever seen of a level, in whatever game ====
+        // ==== The memory: what was ever seen of a level, in whatever game (Stone Prophet's too) ====
 
         const string MemoryFolder = "GSR";
 
         static string MemoryPath(GameState g, int level) =>
-            string.IsNullOrEmpty(g.Automap.FileFolder) ? null : Path.Combine(g.Automap.FileFolder, MemoryFolder, AutomapPrint.FileName(Layout, level));
+            string.IsNullOrEmpty(g.Automap.FileFolder) || g.Automap.Layout == null ? null : Path.Combine(g.Automap.FileFolder, MemoryFolder, AutomapPrint.FileName(g.Automap.Layout, level));
 
         /// <summary>One byte per cell of <paramref name="level"/>, 1 where it was ever seen; all 0 without a file.</summary>
         [PortedFrom("menzo-code2", "0x00013b80")]
+        [PortedFrom("prophet-code2", "0x000140ec")]
         public static byte[] Memory(GameState g, LevelState level)
         {
             var seen = new byte[level.Data.Width * level.Data.Height];
@@ -158,6 +157,7 @@ namespace DreamForge.Games
 
         /// <summary>Adds the cells seen of <paramref name="level"/> to its memory: when the map opens, when the party leaves the level and when the game is saved.</summary>
         [PortedFrom("menzo-code2", "0x00013c80, 0x0002bd80")]
+        [PortedFrom("prophet-code2", "0x000141ec, 0x00031db0")]
         [NotOriginal(NotOriginalKind.Addition, "the files lie in the game's own folder that the presentation gives, never in the folder of the original; as there, no save and no new game empties them (the owner's choice, 23.12.2026)")]
         public static void Remember(GameState g, LevelState level)
         {

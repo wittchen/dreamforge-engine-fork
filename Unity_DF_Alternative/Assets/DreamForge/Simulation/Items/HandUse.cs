@@ -283,7 +283,7 @@ namespace DreamForge.Simulation
         [PortedFrom("prophet-code2", "0x00046630")]
         [OriginalBug("DF-E350", "Stone Prophet's dispatcher emptied the hand after a healing potion a second time, whether it had healed or not, so at full hit points it was drunk for nothing",
                      "it stays, as in the other two games (Thomas, 22.12.2026)", "0x00046e7c")]
-        public static void PotionHeal(GameState g, int member, int hand, int amount, int sound = 2)
+        public static void PotionHeal(GameState g, int member, int hand, int amount, int sound = 2, bool soundsAtOnce = false)
         {
             var c = g.Party[member];
             if (!HandRules.NeedsHealing(g, member))
@@ -291,7 +291,8 @@ namespace DreamForge.Simulation
                 g.PostMessage(string.Format(g.Items.Texts.NoHealingNeeded, c.Name));
                 return;
             }
-            if (sound != -1) SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 1);
+            if (sound != -1 && soundsAtOnce) SoundQueue.Play(g, g.WorldSoundBase + sound);
+            else if (sound != -1) SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 1);
             g.PostMessage(string.Format(g.Items.Texts.FeelsBetter, c.Name));
             HandRules.Heal(g, member, amount);
             UseUp(g, member, hand);
@@ -462,7 +463,7 @@ namespace DreamForge.Simulation
                 RearmHand(g, member, hand, id);
                 SetHandCooldown(g, member, hand, ChargedCooldown);
             }
-            else if (cls == ItemClass.Blunt || cls == ItemClass.Edged || cls == ItemClass.Thrown)
+            else if ((cls == ItemClass.Blunt || cls == ItemClass.Edged || cls == ItemClass.Thrown) && !(target == -1 && Array.IndexOf(g.Items.StrikingWands, id) >= 0))
             {
                 if (g.Numbers.FiguresFight) yield return Request.Call(CombatFlow.PartyAttack(g, member, hand, id, target, m => FigureCombat.PickTarget(g, m)));
             }

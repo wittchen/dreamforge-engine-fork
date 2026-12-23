@@ -31,6 +31,8 @@ namespace DreamForge.Formats
         public int MoreMoveBitsAt = -1;
         /// <summary>The bits of that byte: the type opens doors, the type is a ghost (S, M; P: 4 and 8).</summary>
         public int OpensDoorsBit = 0x40, GhostBit = 0x80;
+        /// <summary>The bit there of an undead type, in a layout without <see cref="KindFlagsAt"/>; 0: none (P: 0x200).</summary>
+        public int UndeadBit;
 
         // The fields of combat and of the draw list (S: revenloft-re include/records.h, struct monster_type +0x1a to +0x44).
         /// <summary>u8: pictures of the attack states (unk_1a); u8: light it gives the view columns; u8: flee threshold, also the pictures of state 3.</summary>

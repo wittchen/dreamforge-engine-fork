@@ -47,7 +47,9 @@ namespace DreamForge.Games
         const int Rate = 6;
 
         /// <summary>The music group of film 0 (INIT's); the defeat has that of film 0x0c. The volume and the tempo a film's music starts at.</summary>
-        const int MusicBase = 50, FilmVolume = 70, FilmTempo = 100;
+        const int MusicBase = 50, FilmTempo = 100;
+        /// <summary>The volume of the films' music.</summary>
+        internal const int FilmVolume = 70;
 
         /// <summary>The RES10 entry of line 0 (INIT's). A line's caption is the string of its number, counted from <see cref="ScreenArt.FilmTextBase"/>.</summary>
         const int VoiceBase = 0;

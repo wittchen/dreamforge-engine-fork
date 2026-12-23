@@ -63,7 +63,7 @@ namespace DreamForge.Games
             }
             else hooks.FlashPicture = (hooks.FlashPicture + 1) % pictures;
             hooks.FlashFrames--;
-            if (hooks.FlashFrames == 1) SoundQueue.Queue(g, g.WorldSoundBase + thunder, SoundQueue.FullVolume, 1, 2);
+            if (hooks.FlashFrames == 1) SoundQueue.Queue(g, g.WorldSoundBase + thunder, SoundQueue.FullVolume, 0, 0);
             int picture = first + hooks.FlashPicture;
             g.Flash = new SkyFlash { Entry = picture, Angle = hooks.FlashAngle, Width = picture == wide ? 0x60 : 0x40 };
         }

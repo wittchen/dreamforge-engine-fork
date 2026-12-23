@@ -352,7 +352,7 @@ namespace DreamForge.Simulation
         /// in 12 steps, what lies behind it kept and put back per page, and drops the empty card on both pages.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_deal_cards")]
-        public static IEnumerable<Request> DealCards(CreationScreen c, int sheetStep)
+        public static IEnumerable<Request> DealCards(CreationScreen c, int sheetStep, int voice = -1)
         {
             var l = c.L;
             for (int i = 0; i < 2; i++)
@@ -366,6 +366,8 @@ namespace DreamForge.Simulation
                 yield return c.Flip();
                 if (c.Left) yield break;
             }
+            yield return Request.Call(c.Speak(voice));
+            if (c.Left) yield break;
             var saved = new CreationScreen.Block[2];
             for (int k = 0; k < 9; k++)
             {
@@ -406,14 +408,14 @@ namespace DreamForge.Simulation
         /// them in: cards 2 and 3 on the first two screens, 0 to 5 on the others, 6 to 8 on the review screen.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_setup_screen")]
-        public static IEnumerable<Request> SetupScreen(CreationScreen c, int sheetStep, int[] cards, int bottomCaption, int secondCaption, int message)
+        public static IEnumerable<Request> SetupScreen(CreationScreen c, int sheetStep, int[] cards, int bottomCaption, int secondCaption, int message, int voice = -1)
         {
             for (int i = 0; i < 11; i++) c.Cards[i].Old = c.L.CardBlank;
             for (int k = 0; k < 9; k++) c.Cards[k].Next = cards[k];
             c.Cards[CaptionBottom].Next = bottomCaption;
             c.Cards[CaptionSecond].Next = secondCaption;
             c.Message = message == -1 ? "" : c.Text(message);
-            yield return Request.Call(DealCards(c, sheetStep));
+            yield return Request.Call(DealCards(c, sheetStep, voice));
             if (c.Left) yield break;
             if (c.Step < 2) yield return Request.Call(FlipCards(c, 2, 4));
             else if (c.Step != CreationRules.StepReview) yield return Request.Call(FlipCards(c, 0, 6));
@@ -564,6 +566,7 @@ namespace DreamForge.Simulation
                     int db = ((0x3f - b) * level + 2) / 4 + b;
                     c.Fade[level][colour] = (byte)match.Nearest((byte)dr, (byte)dg, (byte)db, (short)c.L.MatchRange);
                 }
+            for (int colour = 0; colour < c.L.FadeKeeps; colour++) c.Fade[0][colour] = (byte)colour;
         }
 
         /// <summary>

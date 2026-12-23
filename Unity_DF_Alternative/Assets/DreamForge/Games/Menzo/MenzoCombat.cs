@@ -44,7 +44,7 @@ namespace DreamForge.Games
             MissSound = 9,
 
             FigureHitBonus = 2, PlusAddsDamage = true, LargeTypes = new[] { 1, 3, 4, 6, 0xb, 0x13, 0x18 }, LeastDamage = 0, XpFactor = 3,
-            EndsOnAttack = 0x35, LootEvent = 0xc, PoisonWards = new[] { WardsPoisonOfOne, 0x23, 0x2e }, SlowPoisonSlowsDisease = false,
+            EndsOnAttack = new[] { 0x35 }, LootEvent = 0xc, PoisonWards = new[] { WardsPoisonOfOne, 0x23, 0x2e }, SlowPoisonSlowsDisease = false,
 
             MissileDice = new[]
             {
@@ -118,10 +118,14 @@ namespace DreamForge.Games
         {
             var c = g.Party[member];
             int change = Array.Exists(HardToHit, c.HasEffect) ? -2 : 0;
-            bool glow = Array.Exists(OwnGlow, c.HasEffect) || SwitchedItems.GroupOn(g, SwitchGroup.Protection)
-                        || Array.Exists(g.Party, p => p != null && Array.Exists(AnyGlow, p.HasEffect));
-            return glow ? change - 2 : change;
+            return Glows(g, c) ? change - 2 : change;
         }
+
+        /// <summary>A light on <paramref name="c"/> that makes it easier to miss: of its own, of what the party carries lit, or of some of the others'.</summary>
+        [PortedFrom("menzo-code2", "0x0001f06c")]
+        [PortedFrom("prophet-code2", "0x00020dc4")]
+        internal static bool Glows(GameState g, Character c) =>
+            Array.Exists(OwnGlow, c.HasEffect) || SwitchedItems.GroupOn(g, SwitchGroup.Protection) || Array.Exists(g.Party, p => p != null && Array.Exists(AnyGlow, p.HasEffect));
 
         /// <summary>Some of the drow cannot make out a member under one effect.</summary>
         [PortedFrom("menzo-code2", "0x0001f7fc")]

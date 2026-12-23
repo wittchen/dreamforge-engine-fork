@@ -81,8 +81,12 @@ namespace DreamForge.Simulation
         public bool FiguresWalkFreely;
         /// <summary>One world step of a figure that walks freely (P has its own).</summary>
         public FigureStepRule FigureStep = FigureWalk.Step;
-        /// <summary>One world step of a missile in a game that moves them its own way (P); whether it is done and leaves the list. Null: <see cref="Missiles.WorldStep"/>'s.</summary>
-        public Func<GameState, PlacedObject, bool> MissileStep;
+        /// <summary>The blow of a figure that walks freely, by its number in the level (P has its own).</summary>
+        public Func<GameState, int, IEnumerable<Request>> FigureBlow = FigureCombat.Blow;
+        /// <summary>One world step of a missile in a game that moves them its own way (P); the result: it is done and leaves the list. Null: <see cref="Missiles.WorldStep"/>'s.</summary>
+        public Func<GameState, PlacedObject, Out<bool>, IEnumerable<Request>> MissileStep;
+        /// <summary>The launch of a missile in such a game: its type, angle, caster, row and column. Null: <see cref="Missiles.Launch"/>'s.</summary>
+        public Func<GameState, int, int, int, int, int, IEnumerable<Request>> MissileLaunch;
         /// <summary>
         /// A game's own exits and pits in passable walls (P, column and row, its record): asked when the party touches one;
         /// 0 it blocks, 1 the party passes, 2 it went elsewhere. Then figures and missiles never pass them. Null: an exit
@@ -93,6 +97,8 @@ namespace DreamForge.Simulation
         public Func<GameState, int, int, CellRecord, IEnumerable<Request>> CellEntered;
         /// <summary>The music group of a level just entered, -1 to leave what plays (P). Null: the level header's.</summary>
         public Func<GameState, LevelState, int> LevelMusic;
+        /// <summary>The music group and song that belong to the place the party is in, for what brings its music back (P). Null: the level header's, <see cref="MusicPlayer.LevelSong"/>.</summary>
+        public Func<GameState, (int Group, int Song)> PlaceMusic;
         /// <summary>The trap of an item about to be taken from the floor (P); null: none.</summary>
         public Func<GameState, PlacedObject, IEnumerable<Request>> ItemTrap;
         /// <summary>Fixture types that hold up to two items the level places on their very spot (P: the chests).</summary>

@@ -122,12 +122,11 @@ namespace DreamForge.Games
 
         const int Type15 = 0x15, Companion5 = 5;
 
-        /// <summary>Figure <paramref name="m"/> lies there: types 0x17, 0x1f and 0x15 have rules of their own.</summary>
+        /// <summary>Figure <paramref name="m"/> lies there: types 0x17, 0x1f and 0x15 have rules of their own, and three send a last missile at the party.</summary>
         [PortedFrom("prophet-code2", "0x00036dd4, 0x00023880")]
         [OriginalBug("DF-E521", "the line that sets flag 0x5f after the fall of type 0x17 was never reached, so promise 4 always counted as broken",
                      "the flag is set (owner, 22 December 2026)", "0x00036dd4, 0x0002f31c")]
         [NotOriginal(NotOriginalKind.Addition, "session, 22 December 2026: the deed counts once, as all the others do, not for every figure of the type")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the missiles types 7, 0xb and 0x13 leave behind come with the fight")]
         internal static IEnumerable<Request> Fell(GameState g, ProphetHooks hooks, PlacedObject m)
         {
             const int type17 = 0x17, itsLevel = 0xc, remarked = 0x1f, known = 0x7b;
@@ -141,6 +140,8 @@ namespace DreamForge.Games
                 Deed(g, hooks, 8);
             }
             else if (m.Type == remarked && g.TestQuestFlag(known) != 0) g.PendingStoryEvent = 1;
+            else if (m.Type == 7 || m.Type == 0xb || m.Type == 0x13)
+                yield return Request.Call(ProphetMissiles.Launch(g, m.Type == 0xb ? 1 : 0, FigureWalk.Bearing(m.Row, m.Col, g.PartyY, g.PartyX) % 360, Missiles.CasterFigure, m.Row, m.Col));
             else if (m.Type == Type15 && g.TestQuestFlag(Companion5) != 0) yield return Request.Call(ProphetCompanions.Says(g, Companion5, 0x2ec, 0xf0, 7));
         }
 
@@ -150,7 +151,6 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("prophet-code2", "0x00036f74")]
         [NotOriginal(NotOriginalKind.Addition, "asked once a frame for all the figures instead of in the step of each; with companion 5 dead nothing more happens, where the original looked at what lies before the party's records")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the threefold experience and the line of the figure come with the fight")]
         internal static IEnumerable<Request> WardingScrollRead(GameState g, ProphetHooks hooks)
         {
             const int near = 0x20000, sound = 0x55, scroll = 0xa3, flag2B = 0x2b, down = 0xD000;
@@ -161,6 +161,8 @@ namespace DreamForge.Games
             SoundQueue.Play(g, g.WorldSoundBase + sound);
             PartyInventory.RemoveItem(g, scroll);
             m.Flags &= ~ProphetFigures.RisesBit;
+            CombatRules.AwardXp(g, g.TypeNumbered(m.Type).Xp * g.Combat.XpFactor);
+            ProphetCombat.TellFall(g, m.Type);
             g.SetQuestFlag(flag2B);
             if (g.TestQuestFlag(Companion5) == 0 || ProphetCompanions.Find(g, Companion5) < 0) yield break;
             Deed(g, hooks, 1);
@@ -180,7 +182,6 @@ namespace DreamForge.Games
 
         /// <summary>The first blow of a figure of type 0x1e: a line of companion 6 and one of speaker 0x60.</summary>
         [PortedFrom("prophet-code2", "0x0002229c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "only after a blow that hurts (IStoryHooks.BlowLanded); the original's comes before the blow is thrown, with the fight")]
         internal static IEnumerable<Request> Struck(GameState g, PlacedObject figure)
         {
             const int type1E = 0x1e, once = 0x72, who = 6;

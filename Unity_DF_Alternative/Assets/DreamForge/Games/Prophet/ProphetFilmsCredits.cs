@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Stone Prophet: the credits after an ending, 140 lines that scroll up on the black screen while a voice speaks
-// (docs/formats/cutscenes.md). The title's menu has a shorter list with music, which comes with the title.
+// (docs/formats/cutscenes.md), and the title's shorter list, the first 119 of them with music.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -62,15 +62,60 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x000243f0")]
         public static byte Shade(int row) => (byte)Math.Clamp(Math.Min(row - Top + 1, Top + WindowRows - row + 1) / 2, 0, Letter);
 
+        /// <summary>The title's list: its lines, the place they start at, its frames and its song.</summary>
+        public const int ShortCount = 0x77, ShortStart = 0x660, ShortFrames = 0x38e;
+        const int ShortSong = 0x40, SongFade = 0x9c4;
+
+        /// <summary>The credits of the title's menu: once round with their own song; any button or key ends them. The screen is dark and still afterwards.</summary>
+        [PortedFrom("prophet-code2", "0x0002472c, 0x00024664, 0x00024294")]
+        [NotOriginal(NotOriginalKind.Addition, "a key is looked for each tick, not only at each picture, so that a short press counts")]
+        public static IEnumerable<Request> RunShort(GameState g)
+        {
+            MusicPlayer.FadeOut(g, SongFade);
+            yield return Request.Call(MenzoStory.FadeOut(g));
+            yield return Request.Call(MusicPlayer.WaitFade(g));
+            MusicPlayer.PlayFade(g, ShortSong, 0, SongFade);
+            var page = g.Screen.OpenFull();
+            page.Fill(IndexedCanvas.Clear);
+            g.FilmHidesPointer = true;
+            TitleScreen.ShowPalette(g, ProphetFilmsEnd.Palette);
+            while (Mouse.PollButtons(g) != 0 || Keyboard.NextEvent(g, false) != 0) yield return Request.Frame(1);
+            var lines = new string[Buffers];
+            int at = ShortStart;
+            bool ended = false;
+            for (int n = 0; n < ShortFrames && !ended; n++)
+            {
+                Ticks.FrameMark(g);
+                page.Fill(IndexedCanvas.Clear);
+                Lines(g, lines, at, page, ShortCount);
+                g.Screen.Version++;
+                for (int step = 0; step < 2; step++)
+                {
+                    at = (at + 1) % (ShortCount * LineHeight);
+                    if (step == 0) Lines(g, lines, at, null, ShortCount);
+                }
+                for (int tick = 0; tick < StepTicks && !ended; tick++)
+                {
+                    yield return Request.Frame(1);
+                    ended = Mouse.PollButtons(g) != 0 || Keyboard.NextEvent(g, false) != 0;
+                }
+            }
+            MusicPlayer.FadeOut(g, SongFade);
+            yield return Request.Call(MenzoStory.FadeOut(g));
+            yield return Request.Call(MusicPlayer.WaitFade(g));
+            g.FilmHidesPointer = false;
+            Keyboard.Drain(g);
+        }
+
         /// <summary>The 17 lines at position <paramref name="at"/>: at a line's border they move up by one and the next comes in; with a <paramref name="page"/> they are drawn there.</summary>
         [PortedFrom("prophet-code2", "0x00024598, 0x000242f8, 0x0002435c")]
-        public static void Lines(GameState g, string[] lines, int at, IndexedCanvas page)
+        public static void Lines(GameState g, string[] lines, int at, IndexedCanvas page, int count = LineCount)
         {
             int line = at / LineHeight, off = at % LineHeight;
             if (off == 0)
             {
                 Array.Copy(lines, 1, lines, 0, Buffers - 1);
-                lines[Buffers - 1] = g.Art?.Text(g.Art.CreditsTextBase + (line + LineHeight) % LineCount) ?? "";
+                lines[Buffers - 1] = g.Art?.Text(g.Art.CreditsTextBase + (line + LineHeight) % count) ?? "";
             }
             var font = g.Art?.Font(Font);
             if (page == null || font == null) return;
@@ -81,7 +126,7 @@ namespace DreamForge.Games
                 string text = lines[k] ?? "";
                 int row = Top - off + k * LineHeight, tab = text.IndexOf('\t');
                 letters[Letter] = Shade(row);
-                if (Array.IndexOf(Headings, (line + k) % LineCount) >= 0)
+                if (Array.IndexOf(Headings, (line + k) % count) >= 0)
                 {
                     page.Text(font, text, (TextWrap.ScreenWidth - TextWrap.Measure(font, text)) / 2, row, letters);
                     continue;

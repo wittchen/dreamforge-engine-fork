@@ -21,6 +21,8 @@ namespace DreamForge.Simulation
         public const byte Wall = 1, Door = 2, DoorNoRecord = 3, DoorClosed = 4, MarkedWall = 5;
         /// <summary>Open floor under a ceiling and under the sky; also their tiles.</summary>
         public const byte FloorIndoor = (byte)'/', FloorOutdoor = (byte)'.';
+        /// <summary>P: the floor at the desert's edge.</summary>
+        public const byte FloorEdge = (byte)'-';
         /// <summary>A level header's sky byte for a level without a sky (the ceiling is drawn).</summary>
         public const int NoSky = 0xFF;
         /// <summary>The window: cells down (map columns) and across (map rows) (AUTOMAP_WINDOW_COLS, AUTOMAP_WINDOW_ROWS).</summary>
@@ -139,7 +141,7 @@ namespace DreamForge.Simulation
                 }
         }
 
-        static bool IsFloor(byte c) => (c & ~Remembered) == FloorIndoor || (c & ~Remembered) == FloorOutdoor;
+        static bool IsFloor(byte c) => (c & ~Remembered) == FloorIndoor || (c & ~Remembered) == FloorOutdoor || (c & ~Remembered) == FloorEdge;
         static bool IsWall(byte c) => (c & ~Remembered) < WallLimit;
 
         /// <summary>

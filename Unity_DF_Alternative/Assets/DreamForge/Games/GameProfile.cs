@@ -61,6 +61,8 @@ namespace DreamForge.Games
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "how the first-time setup tells the games' folders apart; the original knows only its own folder")]
         public string ProgramFile;
+        /// <summary>The key of the game from whose slots, as its own load screen shows them, a new game takes over a party (<see cref="ProgramConfig.PartySaves"/>); null = none.</summary>
+        public string PartyFrom;
         /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>
         public ScreenPicture TitlePicture;
         /// <summary>

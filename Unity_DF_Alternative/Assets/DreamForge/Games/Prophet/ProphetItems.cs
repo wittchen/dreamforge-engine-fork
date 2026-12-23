@@ -42,6 +42,7 @@ namespace DreamForge.Games
             },
             ShortBlades = new[] { 0x19, 0x198, 0x199, 0x19a, 0xbd },
             RearRankItems = new[] { 0x4e }, ReachesFromBehindRace = WrappedRace, StatusNoHands = 0x7200, NotUsedBy = new[] { (Water, DeadRace) },
+            StrikingWands = new[] { 0xc0, 0x182, 0x183 },
             HandSpellFirst = 0x4d, HandSpellLast = 0x57, WeaponSpellFirst = 0x4d, WeaponSpellLast = 0x57,
             MageScrollFirst = 0xdc, MageScrollLast = 0x112, PriestScrollFirst = 0x113, PriestScrollLast = 0x13a, FreeScrolls = new[] { 0x94, 0xa3 },
 
@@ -162,24 +163,28 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00037f28")]
         static void OilBursts(GameState g, PlacedObject oil)
         {
-            SoundQueue.Queue(g, g.WorldSoundBase + 0x4d, SoundQueue.FullVolume, 1, 3);
+            SoundQueue.Queue(g, g.WorldSoundBase + 0x4d, SoundQueue.FullVolume, 0, 1);
+            SoundQueue.Flush(g);
             ProphetMissiles.Place(g, ProphetMissiles.Fire, 0, 0x24, oil.Row, oil.Col);
             ProphetMissiles.Ignite(g, ProphetMissiles.Fire, oil.Col >> 16, oil.Row >> 16);
         }
 
-        const int StatusCreeping = 0x10, StatusFromFight = 0x100, StatusCompanion = 0x80, CreepingFace = 0x2e;
+        const int StatusCompanion = 0x80, BlindFace = 0x2e;
+
+        /// <summary>Blindness that nothing cures: where the companion mark and one face meet.</summary>
+        internal static bool BlindForGood(Character c) => (c.Status & StatusCompanion) != 0 && c.Portrait == BlindFace;
 
         /// <summary>
-        /// What the ointment cures: disease, poison, an ailment of the fight and the creeping poison, which
-        /// stays where the companion mark and one face meet.
+        /// What the ointment cures: disease, poison, a daze and blindness, which stays where the companion mark and one
+        /// face meet (<see cref="BlindForGood"/>).
         /// </summary>
         [PortedFrom("prophet-code2", "0x0001bde8, 0x00055c44")]
-        [OriginalBug("DF-E352", "the ointment was used up for the creeping poison, but cleared it only from a member with one certain face and no companion mark, so practically never",
+        [OriginalBug("DF-E352", "the ointment was used up for blindness, but cured it only from a member with one certain face and no companion mark, so practically never",
                      "Thomas, 22.12.2026: it cures it, but not where that face and the companion mark meet, as when the original cures it elsewhere", "0x0001bf5b")]
         static int OintmentCures(Character c)
         {
-            int cures = ItemRules.StatusDiseased | ItemRules.StatusPoisoned | StatusFromFight;
-            return (c.Status & StatusCompanion) != 0 && c.Portrait == CreepingFace ? cures : cures | StatusCreeping;
+            int cures = ItemRules.StatusDiseased | ItemRules.StatusPoisoned | ProphetCombat.StatusDazed;
+            return BlindForGood(c) ? cures : cures | ProphetCombat.StatusBlinded;
         }
 
         // ------------------------------------------------------------------ water

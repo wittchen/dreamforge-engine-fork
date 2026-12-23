@@ -261,6 +261,14 @@ namespace DreamForge.Simulation
             if (!loaded.Value) result.Value = Failed;
         }
 
+        /// <summary>The load screen on <paramref name="store"/>, read for its names only: <paramref name="slot"/> gets the slot clicked (0 to 9), -1 for the right button.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the load screen without a load, for a party taken from another game's saves")]
+        public static IEnumerable<Request> Choose(GameState g, SaveScreenLayout l, ISaveStore store, Out<int> slot)
+        {
+            DrawSlotScreen(g, l, store, l.LoadButtons);
+            yield return Request.Call(PickSlot(g, l, l.LoadButtons, slot));
+        }
+
         /// <summary>A menu's load entry: the load screen, then the view again.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
         public static IEnumerable<Request> LoadEntry(GameState g) =>

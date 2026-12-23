@@ -141,7 +141,11 @@ namespace DreamForge.Simulation
                         {
                             g.Options.Music ^= 1;
                             MusicPlayer.SetEnabled(g, g.Options.Music != 0);
-                            if (g.Options.Music != 0 && g.Here != null) MusicPlayer.PlayFade(g, g.Here.Data.Header.Music, MusicPlayer.LevelSong, g.Music.FadeTime);
+                            if (g.Options.Music != 0 && g.Here != null)
+                            {
+                                var (group, song) = LevelEntry.PlaceMusic(g);
+                                MusicPlayer.PlayFade(g, group, song, g.Music.FadeTime);
+                            }
                         }
                         break;
                     case Palette: yield return Request.Call(DragPalette(g, l, tiles, kept)); break;

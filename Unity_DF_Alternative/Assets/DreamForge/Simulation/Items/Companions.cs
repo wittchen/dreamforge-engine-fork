@@ -89,7 +89,7 @@ namespace DreamForge.Simulation
             m.ParalysedUntil = 0;
             m.SpellLevelShown = m.SpellFirstShown = 0;
             m.StoneskinCount = m.DisguisePortrait = 0;
-            m.Water = m.TriedLockLevel = m.TriedLockCell = 0;
+            m.Water = m.TriedLockLevel = m.TriedLockCell = m.BlindHours = m.DazedUntil = 0;
         }
 
         /// <summary>Party slot <paramref name="slot"/> is written back into the template of the same name, its items all empty; its number, or -1 when no template has the name.</summary>

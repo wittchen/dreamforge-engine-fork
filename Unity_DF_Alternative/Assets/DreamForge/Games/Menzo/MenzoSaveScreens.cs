@@ -81,16 +81,19 @@ namespace DreamForge.Games
         /// <summary>The options screen: the stone tiles of the save screens, and a volume slider beside the sound's and the music's switch.</summary>
         [PortedFrom("menzo-code2", "0x00016ed0, 0x00016800, 0x000165cc, 0x00068e40")]
         [NotOriginal(NotOriginalKind.Addition, "the original's eleventh line, the size of the view's window, is left out: the view fills the window (Thomas, 23 December 2026)")]
-        public static readonly OptionsLayout Options = new OptionsLayout
+        public static readonly OptionsLayout Options = OptionsOf(MenzoSaveScreens.Stones, 0x16b);
+
+        /// <summary>The options screen on a game's <paramref name="stones"/>, with its <paramref name="sample"/> for the sound's volume; everything else is the same in two games.</summary>
+        internal static OptionsLayout OptionsOf(StoneTiles stones, int sample) => new OptionsLayout
         {
-            Stones = MenzoSaveScreens.Stones, Controls = 0x40, EndPictures = 0x3e,
+            Stones = stones, Controls = 0x40, EndPictures = 0x3e,
             FirstRow = 0xf, RowStep = 0x1e, ClickRows = 0x19, LabelRow = 0x17, LabelCol = 0xf,
             ControlCol = 100, CheckBoxCols = 0x94, SliderZeroCol = 0x7c, SliderStep = 10,
             ClickSpeedMax = 9, DistancingMax = 0x80, PaletteMax = 14,
             StripRows = 0x19, StripCols = 200,
             FrameRows = 0x18, FrameColour = 0xa1, FrameCols = new[] { 0x89, 0xaf, 0xbb },
             MinCol = 0x67, MaxRightCols = new[] { 0xdc, 0x102, 0x10d },
-            Volumes = new VolumeSliders { Col = 0x98, ZeroCol = 0xb0, FrameCols = 0x93, MinCol = 0x9b, MaxCol = 0x11a, Sample = 0x16b },
+            Volumes = new VolumeSliders { Col = 0x98, ZeroCol = 0xb0, FrameCols = 0x93, MinCol = 0x9b, MaxCol = 0x11a, Sample = sample },
             SaveFailed = "The options could not be saved.", FileName = "GAME.OPT", Font = 0,
             Labels = new[] { "Double Click", "Floors", "Ceilings", "Sky", "Dithering", "Distance", "Sound", "Music", "Brightness", "Step Movement" },
         };
@@ -195,11 +198,14 @@ namespace DreamForge.Games
         /// <summary>The options screen, the options written to the file, the view drawn again: from the menu and from the play screen's area below the compass.</summary>
         [PortedFrom("menzo-code2", "0x00016ed0, 0x000164a0, 0x00037328")]
         [NotOriginal(NotOriginalKind.Addition, "a message tells when the options cannot be written")]
-        public static IEnumerable<Request> RunOptions(GameState g)
+        public static IEnumerable<Request> RunOptions(GameState g) => RunOptions(g, Options);
+
+        /// <summary>The same with the options screen <paramref name="layout"/> of a game.</summary>
+        internal static IEnumerable<Request> RunOptions(GameState g, OptionsLayout layout)
         {
             g.UiScreen = GameMenu.Screen;       // else a right click low on the screen waits for a second one and then counts in the play screen
-            yield return Request.Call(OptionsScreen.Run(g, Options));
-            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(Options.SaveFailed);
+            yield return Request.Call(OptionsScreen.Run(g, layout));
+            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(layout.SaveFailed);
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 

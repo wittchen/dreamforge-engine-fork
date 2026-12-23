@@ -36,6 +36,12 @@ namespace DreamForge.Simulation
             new SoundRequest { Sample = None, Volume = SoundQueue.FullVolume, Priority = None },
         };
 
+        /// <summary>
+        /// A sample or voice that plays is heard to its end: what a flush finds in the queue meanwhile is dropped (Stone
+        /// Prophet); false: the new one cuts it (S and Menzoberranzan). <see cref="SoundQueue.Play"/> cuts it either way.
+        /// </summary>
+        public bool PlaysOut;
+
         // ==== Stage "sound", area "effects and voices in the simulation": whether a sample plays (begin) ====
 
         /// <summary>
@@ -88,6 +94,9 @@ namespace DreamForge.Simulation
         /// priority and volume, as the original's, which nothing reads once the sample is gone.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_flush_queue")]
+        [PortedFrom("prophet-code2", "0x0004b770")]
+        [NotOriginal(NotOriginalKind.Addition, "a sample whose length the game's files do not tell holds no other up")]
+        [OriginalBugKept("DF-E643", "in Stone Prophet what is queued while a sample or voice plays is never heard; kept (owner, 23 December 2026): what sounds is heard to its end", "prophet-code2 0x0004b770")]
         [NotOriginal(NotOriginalKind.Addition, "the effects always count as running (g_snd_sfx_ready): whether a sound device plays them is the presentation's, which has a silent output")]
         [OriginalBug("B087", "the volume a request was queued with was stored and never used, so every sample played at full volume (a door far away as loud as one close by)",
                      "the request's volume goes with the sample to the presentation (Thomas, 20.12.2026); the bug's other half, the empty snd_sfx_queue_pan_stub that leaves a door between its phases silent, is not part of this fix",
@@ -95,6 +104,7 @@ namespace DreamForge.Simulation
         public static void Flush(GameState g)
         {
             var q = g.Sound.Slots;
+            if (g.Sound.PlaysOut && !g.Sound.LengthUnknown && IsPlaying(g)) Clear(g);
             bool first = q[0].Sample != SoundState.None, second = q[1].Sample != SoundState.None;
             if (first && second)
             {
@@ -114,6 +124,10 @@ namespace DreamForge.Simulation
                 q[1].Sample = SoundState.None;
             }
         }
+
+        /// <summary>Drops what is queued; the sample that plays goes on.</summary>
+        [PortedFrom("prophet-code2", "0x0004b830")]
+        public static void Clear(GameState g) => g.Sound.Slots[0].Sample = g.Sound.Slots[1].Sample = SoundState.None;
 
         /// <summary>
         /// Plays sample <paramref name="sample"/> of RES file <paramref name="file"/> at <paramref name="volume"/> (0 to

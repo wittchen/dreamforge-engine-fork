@@ -39,7 +39,7 @@ namespace DreamForge.Simulation
 
         static Character Member(GameState g, int member) => g.Party[member];
         static int Roll(GameState g, int n, int d, int perDie = 0, int bonus = 0) => Dice.Roll(g.Random, n, d, perDie, bonus);
-        internal static bool NoSkyHere(GameState g) => g.Here.Data.Header.Sky == NoSky;
+        public static bool NoSkyHere(GameState g) => g.Here.Data.Header.Sky == NoSky;
 
         // ------------------------------------------------------------------ a figure attacks
 
@@ -208,7 +208,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Can a figure of type <paramref name="type"/> not attack member <paramref name="member"/>? Not when the member is
-        /// dead or gone, Invisible, or Invisible to Undead against an undead type of 4 hit dice or fewer.
+        /// dead or gone, Invisible, or Invisible to Undead against an undead type of <see cref="CombatTables.UndeadSightDice"/> hit dice or fewer.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_member_untargetable")]
         public static bool MemberUntargetable(GameState g, int member, MonsterType type)
@@ -216,7 +216,7 @@ namespace DreamForge.Simulation
             var c = Member(g, member);
             if (c.Status >= StatusDead) return true;
             if ((c.Effects & EffectInvisible) != 0) return true;
-            return (c.Effects & EffectInvisibleToUndead) != 0 && type.HitDice <= 4 && type.IsUndead;
+            return (c.Effects & EffectInvisibleToUndead) != 0 && type.HitDice <= g.Combat.UndeadSightDice && type.IsUndead;
         }
 
         // ------------------------------------------------------------------ damage to a figure
@@ -341,6 +341,7 @@ namespace DreamForge.Simulation
         {
             roll = 0;
             if ((monster.Flags & PlacedObject.GlowBit) != 0) return true;
+            if (Array.IndexOf(g.Combat.NeverHitTypes, monster.Type) >= 0) return false;
             int bonus = -handBonus, rollBonus = 0;
             if (item != -1) bonus -= g.ItemTypes[item].Enchantment;
             if (useStrength) bonus -= StrengthHitBonus(g, member);
@@ -351,10 +352,12 @@ namespace DreamForge.Simulation
             var c = Member(g, member);
             int need = c.Thac0 - type.ArmourClass + bonus;
             if ((monster.Flags & PlacedObject.SlowBit) != 0) need -= 4;
+            if ((monster.Flags & g.Combat.UnseenBit) != 0) need += 4;
             if ((c.Effects & EffectBless) != 0) rollBonus++;
             if ((c.Effects & EffectRollBonus) != 0) rollBonus++;
             if (g.Combat.BackstabEffect >= 0 && c.HasEffect(g.Combat.BackstabEffect)) rollBonus += 4;
             if (c.Items[PartyInventory.SlotGloves] == g.Items.StrengthGloves && g.Items.StrengthGloves != -1) rollBonus += 3;
+            foreach (var (status, change) in g.Combat.StatusRollChange) if ((c.Status & status) != 0) rollBonus += change;
             int result = Roll(g, 1, 20, rollBonus);
             roll = result - rollBonus;
             if (result >= 20) return true;
@@ -388,11 +391,12 @@ namespace DreamForge.Simulation
                 enchantment += it.Enchantment;
             }
             if (enchantment != 0) kind = ItemClassEnchanted;
+            if (kind == ItemClassEnchanted && enchantment <= 2 && Array.IndexOf(g.Combat.HardToHurtGrowls, type.Growl) >= 0) return enchantment < 2 ? 0 : damage;
             int bit = 0;
             switch (kind)
             {
-                case ItemClassBlunt: bit = MonsterType.ImmuneBlunt; break;
-                case ItemClassEdged: bit = MonsterType.ImmuneEdged; break;
+                case ItemClassBlunt: bit = g.Combat.BluntBits; break;
+                case ItemClassEdged: bit = g.Combat.EdgedBits; break;
                 case ItemClassEnchanted: bit = enchantment <= 2 ? MonsterType.ImmuneMagicLow : MonsterType.ImmuneMagicHigh; break;
             }
             if ((type.Immunity & bit) != 0) damage = 0;
@@ -440,13 +444,9 @@ namespace DreamForge.Simulation
             int handBonus = c.SlotBonus[PartyInventory.SlotHand0 + hand];
             blow.Hit = MemberAttackRoll(g, member, monster, type, weapon, true, out blow.Roll, handBonus);
             if (!blow.Hit) return;
-            int strength = c.Ability[StrengthIndex], strengthDamage;
-            if (strength == StrengthExceptional && (ItemRules.HasClass(g, member, ItemRules.ClassPaladin) || ItemRules.HasClass(g, member, ItemRules.ClassThief)
-                                                    || ItemRules.HasClass(g, member, ItemRules.ClassFighter) || ItemRules.HasClass(g, member, ItemRules.ClassRanger)))
-                strengthDamage = ExceptionalDamageBonus(c.ExceptionalStrength);
-            else strengthDamage = g.Combat.StrengthDamage[strength - 1];
+            int strengthDamage = StrengthDamageBonus(g, member);
             int damage;
-            if (weapon == -1) damage = Roll(g, 1, 2);
+            if (weapon == -1) damage = Roll(g, 1, 2, 0, g.Combat.FistsAddStrength ? strengthDamage : 0);
             else if (weapon >= g.Items.HandSpellFirst && weapon <= g.Items.HandSpellLast) damage = g.Story.SpellItemDamage(member, weapon, monster, out blow.Sound);
             else
             {
@@ -497,14 +497,28 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when")]
         public static void BreakInvisibility(GameState g, int member)
         {
-            for (int k = 0; k < GameState.PartySize; k++) g.Party[k].Effects &= ~EffectInvisible;
+            for (int k = 0; k < GameState.PartySize; k++)
+            {
+                if ((g.Party[k].Effects & EffectInvisible) == 0 || (g.Party[k].Status & g.Combat.KeepsInvisible) != 0) continue;
+                EndSound(g, g.Combat.InvisibleEndSound);
+                g.Party[k].Effects &= ~EffectInvisible;
+            }
             if (member < 0) return;
             var c = Member(g, member);
-            int ends = g.Combat.EndsOnAttack;
-            if (!c.HasEffect(ends)) return;
-            c.EffectTimer[ends] = 0;
-            if (ends < Character.FirstWordEffects) c.Effects &= ~(1 << ends);
-            else c.Effects2 &= ~(1 << ends - Character.FirstWordEffects);
+            foreach (int ends in g.Combat.EndsOnAttack)
+            {
+                if (!c.HasEffect(ends)) continue;
+                if (ends == InvisibleToUndeadTimer) EndSound(g, g.Combat.UndeadInvisibleEndSound);
+                c.EffectTimer[ends] = 0;
+                if (ends < Character.FirstWordEffects) c.Effects &= ~(1 << ends);
+                else c.Effects2 &= ~(1 << ends - Character.FirstWordEffects);
+            }
+        }
+
+        [PortedFrom("prophet-code2", "0x00023a78")]
+        static void EndSound(GameState g, int sound)
+        {
+            if (sound >= 0) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);
         }
 
         /// <summary>The member's level in class <paramref name="classId"/> (one of its three class slots); 1 without the class.</summary>
@@ -555,7 +569,7 @@ namespace DreamForge.Simulation
             if (c.HitPoints > 0) return false;
             c.HitPoints = 0;
             c.Status |= StatusDead;
-            c.Status &= 0xE3FF;
+            c.Status &= g.Combat.DeathKeeps;
             return true;
         }
 
@@ -579,13 +593,13 @@ namespace DreamForge.Simulation
 
         // ------------------------------------------------------------------ saving throws and experience
 
-        /// <summary>The saving throw against death, paralysis, poison and drain: 1d20 reaching the table's entry for the first class and its level.</summary>
+        /// <summary>The saving throw against death, paralysis, poison and drain: 1d20 reaching the table's entry for the first class and its level; <paramref name="bonus"/> lowers the number to reach.</summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_saving_throw")]
         [OriginalBugKept("B056", "Thomas, 17.12.2026: kept - a member of several classes saves by its first class and level only", "src/game/combat/combat.c:248-252")]
-        public static bool SavingThrow(GameState g, int member)
+        public static bool SavingThrow(GameState g, int member, int bonus = 0)
         {
             var c = Member(g, member);
-            int target = g.Combat.SaveDeath[c.ClassIds[0], c.Levels[0]] - (g.Story?.SaveBonus(member, false) ?? 0);
+            int target = g.Combat.SaveDeath[c.ClassIds[0], c.Levels[0]] - bonus - (g.Story?.SaveBonus(member, false) ?? 0);
             return Roll(g, 1, 20) >= target;
         }
 
@@ -616,8 +630,9 @@ namespace DreamForge.Simulation
                      "Thomas, 18.12.2026: fixed - the book is opened with the cleric's (a paladin's: the paladin's) own level", "src/game/combat/combat.c:412-415")]
         public static void AwardXp(GameState g, int xp)
         {
+            bool Learns(Character p) => (p.Status & StatusCannotAct) == 0 && !(g.Combat.LearnsNothing?.Invoke(p) ?? false);
             int count = 0;
-            for (int k = 0; k < GameState.PartySize; k++) if ((g.Party[k].Status & StatusCannotAct) == 0) count++;
+            for (int k = 0; k < GameState.PartySize; k++) if (Learns(g.Party[k])) count++;
             if (count == 0) return;
             int memberShare = ((count >> 1) + xp) / count;
             if (memberShare == 0) memberShare = 1;
@@ -625,7 +640,7 @@ namespace DreamForge.Simulation
             for (int member = 0; member < GameState.PartySize; member++)
             {
                 var c = Member(g, member);
-                if ((c.Status & StatusCannotAct) != 0) continue;
+                if (!Learns(c)) continue;
                 int classCount = 1;
                 if (c.ClassIds[1] != ItemRules.ClassNone) classCount = 2;
                 if (c.ClassIds[2] != ItemRules.ClassNone) classCount++;
@@ -633,6 +648,8 @@ namespace DreamForge.Simulation
                 {
                     int classShare = ((classCount >> 1) + memberShare) / classCount;
                     if (classShare == 0) classShare = 1;
+                    if (c.Levels[slot] >= g.Combat.LastLevel) continue;
+                    if (Excels(g, c, c.ClassIds[slot])) classShare += (classShare + 5) / 10;
                     c.Experience[slot] += (uint)classShare;
                     int level;
                     for (level = 0; level < 20; level++)
@@ -640,6 +657,7 @@ namespace DreamForge.Simulation
                     if (c.Levels[slot] != level)
                     {
                         c.Levels[slot] = level;
+                        if (c.ClassIds[slot] == ItemRules.ClassThief) c.TriedLockLevel = c.TriedLockCell = 0;      // P: the lock that was too hard can be tried again
                         int priestSlot = SpellBooks.CasterSlot(g, SpellBooks.Priest, member);
                         if (priestSlot >= 0)
                         {
@@ -653,5 +671,21 @@ namespace DreamForge.Simulation
                 c.Thac0 = Advancement.Thac0(g, member);
             }
         }
+
+        /// <summary>What the strength of member <paramref name="member"/> adds to the damage of its blows; the fighting classes and thieves have more of 18 by its percentage.</summary>
+        [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "party_attack_resolve")]
+        public static int StrengthDamageBonus(GameState g, int member)
+        {
+            var c = Member(g, member);
+            int strength = c.Ability[StrengthIndex];
+            bool exceptional = strength == StrengthExceptional && (ItemRules.HasClass(g, member, ItemRules.ClassPaladin) || ItemRules.HasClass(g, member, ItemRules.ClassThief)
+                                                                   || ItemRules.HasClass(g, member, ItemRules.ClassFighter) || ItemRules.HasClass(g, member, ItemRules.ClassRanger));
+            return exceptional ? ExceptionalDamageBonus(c.ExceptionalStrength) : g.Combat.StrengthDamage[strength - 1];
+        }
+
+        // All the abilities the class lives by are 16 or more.
+        [PortedFrom("prophet-code2", "0x00044a14")]
+        static bool Excels(GameState g, Character c, int classId) =>
+            classId >= 0 && classId < g.Combat.PrimeAbilities.Length && Array.TrueForAll(g.Combat.PrimeAbilities[classId], a => c.Ability[a] >= 16);
     }
 }

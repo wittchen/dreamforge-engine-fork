@@ -69,6 +69,11 @@ namespace DreamForge.Simulation
                                                "so the presentation shows it; the original went on as fast as the machine drew")]
         public static IEnumerable<Request> Launch(GameState g, int type, int angle, int caster, int row, int col, int life = -1, int raise = 0, bool strikesAtOnce = false)
         {
+            if (g.Numbers.MissileLaunch != null)
+            {
+                yield return Request.Call(g.Numbers.MissileLaunch(g, type, angle, caster, row, col));
+                yield break;
+            }
             var t = g.Combat;
             bool member = caster >= 0 && caster < GameState.PartySize;
             if (member || !t.MissilesClearFigures) CombatRules.BreakInvisibility(g, member ? caster : -1);
@@ -245,7 +250,7 @@ namespace DreamForge.Simulation
                 var mon = monsters[i];
                 if (mon.Absent || mon.Dead || mon.Walk?.State == FigureWalkState.Dying) continue;
                 var type = g.TypeNumbered(mon.Type);
-                if (!type.Hostile) continue;        // the story's hostile types only
+                if (!type.Hostile || (mon.Flags & t.PeacefulBit) != 0) continue;        // the story's hostile types only
                 if (!InSquare(missile.Row, missile.Col, mon.Row, mon.Col, type.Radius)) continue;
                 if (isSpell)
                 {
@@ -266,7 +271,12 @@ namespace DreamForge.Simulation
                 {
                     var item = g.ItemTypes?[missile.Type];
                     result.Value = 0;
-                    if (missile.Type == t.BurstingItem)
+                    int own = t.ItemOnFigure?.Invoke(g, missile, i) ?? -1;
+                    if (own >= 0)
+                    {
+                        if (own > 0) yield return Request.Call(CombatFlow.DamageMonster(g, i, own, 1));
+                    }
+                    else if (missile.Type == t.BurstingItem)
                     {
                         int amount = Dice.Roll(g.Random, item?.DamageDice ?? 0, item?.DamageSides ?? 0, item?.DamageAdd ?? 0, 0);
                         yield return Request.Call(CombatFlow.DamageMonster(g, i, amount, 1));
@@ -276,12 +286,13 @@ namespace DreamForge.Simulation
                     else if (ItemRules.IsThrowable(g, missile.Type) && item != null && item.DamageDice != 0)
                     {
                         int amount = Dice.Roll(g.Random, item.DamageDice, item.DamageSides, item.DamageAdd, item.Enchantment);
+                        if (t.ThrownMeetsImmunity) amount = CombatRules.ApplyResistance(g, amount, type, missile.Type);
+                        amount += t.ThrowersBonus?.Invoke(g, missile) ?? 0;
                         if (missile.Type == t.UndeadBaneItem && type.IsUndead)
                         {
                             missile.Top = 1;
                             amount = mon.Hp;
                         }
-                        if (t.ThrownMeetsImmunity) amount = CombatRules.ApplyResistance(g, amount, type, missile.Type);
                         yield return Request.Call(CombatFlow.DamageMonster(g, i, amount, 1));
                     }
                 }
@@ -387,7 +398,9 @@ namespace DreamForge.Simulation
                 var m = list[i];
                 if (g.Numbers.MissileStep != null)
                 {
-                    if (g.Numbers.MissileStep(g, m)) i = RemoveRecord(g, m, i);
+                    var done = new Out<bool>();
+                    yield return Request.Call(g.Numbers.MissileStep(g, m, done));
+                    if (done.Value) i = RemoveRecord(g, m, i);
                     continue;
                 }
                 int frames = m.Type >= 0 && m.Type < g.MissileTypes.Length ? g.MissileTypes[m.Type].Frames : 0;
@@ -440,7 +453,7 @@ namespace DreamForge.Simulation
             g.Combat.ClockedMissiles != null && Array.IndexOf(g.Combat.ClockedMissiles, m.Type) >= 0 && m.Count < g.Clock.GameClock;
 
         // The missile's own record leaves the list; the loop goes on with the record after it.
-        static int RemoveRecord(GameState g, PlacedObject m, int i)
+        public static int RemoveRecord(GameState g, PlacedObject m, int i)
         {
             int at = g.Missiles.IndexOf(m);
             // Not reached as long as the world steps nested in a hit run with the world stopped (a launch's frame, a figure
@@ -454,7 +467,7 @@ namespace DreamForge.Simulation
         }
 
         // A member's mage level: the level of the last of its class slots that holds the mage class; 1 without one (B043, B221).
-        static int MageLevel(GameState g, int member)
+        public static int MageLevel(GameState g, int member)
         {
             var c = g.Party[member];
             int mult = 1;
@@ -467,7 +480,7 @@ namespace DreamForge.Simulation
         static int Immunity(GameState g, MonsterType type) => g.Combat.MissileImmunityInResistance ? type.Resistance >> 8 : (int)(((uint)type.Immunity >> 8) | ((uint)type.Flags << 24));
 
         // The original's box test: the bounds and the point compared as unsigned numbers.
-        static bool InSquare(int row, int col, int centreRow, int centreCol, int half)
+        public static bool InSquare(int row, int col, int centreRow, int centreCol, int half)
         {
             unchecked
             {

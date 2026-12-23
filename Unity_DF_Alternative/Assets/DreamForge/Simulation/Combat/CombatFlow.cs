@@ -196,13 +196,14 @@ namespace DreamForge.Simulation
             if (blow.Hit)
             {
                 if (blow.Sound != -1) SoundQueue.Queue(g, g.CombatSoundBase + blow.Sound, FullVolume, 0, 0);
+                else if (g.Combat.HitSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.HitSound, FullVolume, 1, 2);
                 yield return Request.Call(DamageMonster(g, blow.Monster, blow.Damage, 0));
             }
             else
             {
                 if (blow.Monster != -1)
                     g.PostMessage(string.Format(g.Combat.Texts.MemberMisses, g.Party[member].Name, g.TypeNumbered(g.Here.Monsters[blow.Monster].Type).Name));
-                if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, FullVolume, 1, 1);
+                if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, FullVolume, 1, g.Combat.MissSoundRank);
             }
             HandUse.SetHandCooldown(g, member, hand, CombatRules.AttackRecovery(g, member, hand, weapon, blow));
             if (hit != null) hit.Value = blow.Hit ? 1 : 0;

@@ -228,7 +228,7 @@ From revenloft-re (`src/game/ui/automap.c`, `amtables.c`, `automap_data.c`). The
 - **Click rectangles** (first row, first column, last row, last column, as the original keeps them): the arrows (180, 3, 218, 12), (180, 231, 218, 240), (6, 110, 24, 132), (375, 110, 394, 132); add a note (168, 248, 229, 281); delete a note (243, 245, 270, 286); next level (174, 292, 187, 302); previous level (243, 292, 256, 302); TEXT (282, 256, 306, 303); PRINT (310, 256, 334, 303); SAVE (338, 256, 362, 303); EXIT (366, 256, 390, 303).
 - **Notes** are drawn in font 1, kept to the window; a line break starts the next line at the note's first column, 12 rows below the line before. In the note mode a click in rows 8–392 and columns 4–206 opens the input with (392 − the click's row) / 12 lines, at most 4 (none when that is 0); a character goes on only while the text's width plus the click's column stays below 227, so a note begun near the window's right side takes few characters (`automap_note_mode`, `automap_edit_note`). The input's end (Escape, or Enter on the last line) also ends the note mode in the engine, as the quill clicked again does (the owner's decision, 20.12.2026; the original's mode went on until the quill was clicked again).
 
-## The automap (M)
+## The automap (M, P)
 
 Read from the program (23 December 2026; `MenzoAutomap`, `MenzoAutomapScreen`). The entries count from `RES0` 112, which `INIT` entry 1 names; sizes measured on the shipped data. Places are (column, row). The window, the cell pictures' numbers and the wall tile of each neighbour mask are S's.
 
@@ -237,6 +237,7 @@ Read from the program (23 December 2026; `MenzoAutomap`, `MenzoAutomapScreen`). 
 - **Legend:** 13 entries from text 357 on, 10 rows apart from row 0x1A, the symbol in column 0xF6, the text in column 0xFF. The title is text 885 + the level.
 - **Cells:** + 0x14, 64 pictures of 8 × 8. Floor that is only remembered goes through a colour map: colour *i* becomes 24 + *i* mod 24.
 - **Map of the areas:** + 0x1E (248 × 400) in the window's place with the panel + 0x3D; for each of the 15 areas + 0x1F on, lit, and + 0x2E on, plain, all of them stored one row per picture. An area visited is drawn lit and plain over it, the one under the pointer lit on top.
+- **P** (`ProphetAutomap`, `ProphetAutomapScreen`) counts from `RES0` 113, which its INIT entry 1 names, with the same pictures up to + 0x15. Its way out has a place of its own, (263, 310), and is drawn with the frame; after a press 42 rows are copied. The legend's texts start at 359, the titles at 1163. The symbols 0x35 (cells that harm) and 0x2E are the same picture.
 - **World map** (+ 0x3E, `RES0` 174, COLORS entry 25): the name of the open place under the pointer in font 0, its colour 0x17 as 0xFD, two rows below the place's rectangle and centred on it, or at the right edge where there is no room below.
 
 ## The intro and the title (S)

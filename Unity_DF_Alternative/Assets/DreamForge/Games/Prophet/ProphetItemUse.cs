@@ -29,6 +29,7 @@ namespace DreamForge.Games
             }
             if (hand == -1) yield break;
             if (Array.IndexOf(t.Bows, id) >= 0 || Array.IndexOf(t.Slings, id) >= 0) yield return Request.Call(Shoot(g, member, hand, id));
+            else if (Array.IndexOf(t.StrikingWands, id) >= 0) yield return Request.Call(ShootWand(g, member, hand, id));
             else if (Array.IndexOf(DetectsEnemies, id) >= 0) yield return Request.Call(FindEnemies(g, member, hand, id));
             else if (Stones.TryGetValue(id, out var goal)) yield return Request.Call(TravelByStone(g, hooks, goal));
             else
@@ -102,7 +103,7 @@ namespace DreamForge.Games
                 {
                     bool heals = HandRules.NeedsHealing(g, member);
                     int amount = id == 0x2e ? Dice.Roll(g.Random, 3, 8, 3, 0) : id == 0x31 ? Dice.Roll(g.Random, 2, 4, 2, 0) : Dice.Roll(g.Random, 1, 6, 0, 0);
-                    HandUse.PotionHeal(g, member, hand, amount, id == 0xa7 ? -1 : DrinkingSound);
+                    HandUse.PotionHeal(g, member, hand, amount, id == 0xa7 ? -1 : DrinkingSound, soundsAtOnce: true);
                     if (heals && hand != -1) yield return Request.Call(ShowPictures(g, member, 3));
                     yield break;
                 }
@@ -147,7 +148,7 @@ namespace DreamForge.Games
                     g.PendingStoryEvent = 0x3f;     // it does not drink, and the skin stays (0x00028c28)
                     yield break;
                 case ProphetItems.Water:
-                    SoundQueue.Queue(g, g.WorldSoundBase + DrinkingSound, SoundQueue.FullVolume, 1, 1);
+                    SoundQueue.Play(g, g.WorldSoundBase + DrinkingSound);
                     c.Water = ProphetItems.HoursOfWater;
                     break;
             }
@@ -176,7 +177,7 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00046b9c")]
         static IEnumerable<Request> Swallow(GameState g, int member, int hand, int pictures, bool silent = false)
         {
-            if (!silent) SoundQueue.Queue(g, g.WorldSoundBase + DrinkingSound, SoundQueue.FullVolume, 1, 1);
+            if (!silent) SoundQueue.Play(g, g.WorldSoundBase + DrinkingSound);
             if (hand != -1) yield return Request.Call(ShowPictures(g, member, pictures));
         }
 
@@ -229,7 +230,6 @@ namespace DreamForge.Games
 
         /// <summary>The bow and the slings: the hand is busy by the weapon's speed, also when nothing flew.</summary>
         [PortedFrom("prophet-code2", "0x00046e7c, 0x00046090, 0x0004623c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what flies meets nobody yet: the hits come with the fight")]
         static IEnumerable<Request> Shoot(GameState g, int member, int hand, int id)
         {
             if (Array.IndexOf(g.Items.Bows, id) >= 0) yield return Request.Call(HandUse.ShootBow(g, member, id, sound: -1));
@@ -242,9 +242,24 @@ namespace DreamForge.Games
         /// <summary>The game ticks a hand stays busy after an item with charges, twice as long as in the other two games.</summary>
         const int ChargedCooldown = 0x24;
 
+        /// <summary>A charge is a bolt of lightning where the player points; the last one uses the wand up. The hand is busy also without a charge.</summary>
+        [PortedFrom("prophet-code2", "0x00046b1c, 0x0001b1cc")]
+        [OriginalBug("DF-E560", "the bolt had the strength of the first member also when the second or third held the wand; only the fourth's own counted", "it has the strength of who holds the wand (owner, 23 December 2026)", "0x00046b1c, 0x00042f70")]
+        static IEnumerable<Request> ShootWand(GameState g, int member, int hand, int id)
+        {
+            if (ItemRules.ChargeLeft(g, id))
+            {
+                var direction = new Out<int>();
+                yield return Request.Call(SpellTargets.PickDirection(g, 1, direction));
+                CombatRules.BreakInvisibility(g, member);
+                yield return Request.Call(ProphetMissiles.Launch(g, ProphetMissiles.Bolt, direction.Value, member, g.PartyY, g.PartyX));
+                if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
+            }
+            HandUse.SetHandCooldown(g, member, hand, ChargedCooldown);
+        }
+
         /// <summary>A charge finds the enemies for a while and opens the map; the last one uses the item up.</summary>
         [PortedFrom("prophet-code2", "0x00046e7c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the map that shows them comes with the automap; without its layout nothing opens")]
         static IEnumerable<Request> FindEnemies(GameState g, int member, int hand, int id)
         {
             if (ItemRules.ChargeLeft(g, id))
@@ -292,28 +307,19 @@ namespace DreamForge.Games
 
         /// <summary>The game ticks a hand stays busy after an item with a place, whether it did anything or not.</summary>
         const int PlaceCooldown = 0x12;
-        internal const int BoxMusic = 0x31;
-        const int BoxSong = 0, EndMusic = 0x3d;
+        internal const int BoxMusic = ProphetMusic.BoxGroup;
+        const int BoxSong = 0;
         /// <summary>The ticks for which a conversation listens for the box's song.</summary>
         const uint BoxHeard = 0x21c;
 
-        /// <summary>The box plays its song once, unless music group 0x3d plays; then the music from before comes back (<see cref="MusicAfterBox"/>).</summary>
+        /// <summary>The box plays its song once, unless music group 0x3d plays; then the level's music comes back (<see cref="ProphetMusic.Follow"/>).</summary>
         [PortedFrom("prophet-code2", "0x00046e7c")]
         static void PlayMusic(GameState g, ProphetHooks hooks, int member, int hand)
         {
-            if (g.Music.Group == EndMusic) return;
-            if (g.Music.Group != BoxMusic) hooks.MusicBeforeBox = g.Music.Group;
+            if (g.Music.Group == ProphetMusic.EndGroup) return;
             MusicPlayer.Play(g, BoxMusic, BoxSong);
             hooks.MusicBoxUntil = g.Clock.Ticks + BoxHeard;
             HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
-        }
-
-        /// <summary>The box's song has ended: the music from before it starts anew.</summary>
-        [PortedFrom("prophet-code2", "0x0003b470")]
-        internal static void MusicAfterBox(GameState g, ProphetHooks hooks)
-        {
-            var m = g.Music;
-            if (m.Group == BoxMusic && hooks.MusicBeforeBox != MusicState.None && MusicPlayer.SongEnded(g)) MusicPlayer.Play(g, hooks.MusicBeforeBox, MusicPlayer.LevelSong);
         }
 
         const int SealItem = 0xd5, SealedLevel = 0x14, SealedCol = 8, SealedRow = 0xf, NearHeight = 0xc0, DoorWall = 0x33;
@@ -352,15 +358,12 @@ namespace DreamForge.Games
         /// <summary>So many walls want the item; with the last film 9 plays, and with every use after it.</summary>
         const int AllWalls = 8;
 
-        /// <summary>How large a sprite of this type must stand in view for an item to reach it.</summary>
-        const int NearScale = 100;
-
-        /// <summary>Whether a figure or a fixture of <paramref name="type"/> stands in view, near enough.</summary>
+        /// <summary>Whether a figure or a fixture of <paramref name="type"/> stands in view; the original asks for a size as well, but every drawn entry passes.</summary>
         [PortedFrom("prophet-code2", "0x00044124")]
         static bool IsNear(GameState g, SpriteKind kind, int type)
         {
             var all = kind == SpriteKind.Monster ? g.Here.Monsters : g.Here.Fixtures;
-            for (int i = 0; i < all.Count; i++) if (all[i].Type == type && g.DrawList.ScaleOf(kind, i) >= NearScale) return true;
+            for (int i = 0; i < all.Count; i++) if (all[i].Type == type && g.DrawList.ScaleOf(kind, i) >= 0) return true;
             return false;
         }
 
@@ -560,7 +563,7 @@ namespace DreamForge.Games
         static IEnumerable<Request> UseAtPlace(GameState g, ProphetHooks hooks, int member, int hand)
         {
             const int sound = 0x56, level = 0x12, times = 3, conversation = 0x1e;
-            SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 1);
+            SoundQueue.Play(g, g.WorldSoundBase + sound);
             HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
             if (g.Level != level || col < 7 || col > 9 || row < 0x14 || row > 0x16) hooks.UsedAtPlace = 0;
@@ -575,14 +578,14 @@ namespace DreamForge.Games
 
         /// <summary>
         /// The items whose use comes with a later stage: they do nothing yet and are neither used up nor lose a charge. The
-        /// spells': the wands of the missiles 0, 3 and 6, the one that holds, the one that lays fire, the staff that strikes,
+        /// spells': the wands of the missiles 0, 3 and 6, the one that holds, the one that lays fire,
         /// the spells in a hand and, by their kind, all scrolls.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "0x00042f70 and 0x0001b3ac (charges), 0x00046b1c, 0x00023b58 and 0x00046708 (the staff and the spells in a hand), 0x00046874 (scrolls)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "0x00042f70 and 0x0001b3ac (charges), 0x00023b58 and 0x00046708 (the spells in a hand), 0x00046874 (scrolls)")]
         public static readonly int[] Later =
         {
             0x3e, 0x188, 0x189, 0x1f6, 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x3f, 0x18a, 0x18b, 0x1fb, 0x1fc, 0x1fd, 0x40, 0x18c, 0x18d, 0x1fe,
-            0x41, 0x18e, 0x18f, 0x1ff, 0xc1, 0x184, 0x185, 0xc0, 0x182, 0x183,
+            0x41, 0x18e, 0x18f, 0x1ff, 0xc1, 0x184, 0x185,
             0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
         };
     }

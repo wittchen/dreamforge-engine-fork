@@ -82,6 +82,9 @@ namespace DreamForge.Simulation
             yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
 
+        /// <summary>The music group and song that belong to the place the party is in: the level header's, or the game's own (<see cref="WorldNumbers.PlaceMusic"/>).</summary>
+        public static (int Group, int Song) PlaceMusic(GameState g) => g.Numbers.PlaceMusic?.Invoke(g) ?? (g.Here.Data.Header.Music, MusicPlayer.LevelSong);
+
         // Whether the level's music plays: its group is the loaded one and song 1 the current (snd_music_get_group, _get_song).
         static bool LevelMusicPlays(GameState g, int group) => g.Music.Group == group && g.Music.Song == MusicPlayer.LevelSong;
 

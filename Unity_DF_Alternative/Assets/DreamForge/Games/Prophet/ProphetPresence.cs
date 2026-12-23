@@ -50,7 +50,6 @@ namespace DreamForge.Games
             g.PendingStoryEvent = story;
         }
 
-        [NotOriginal(NotOriginalKind.Placeholder, "flag 0x57 comes on with the first harm done to a figure of type 0x15 (0x00023880), with the fight")]
         static bool KeptAway(GameState g, PlacedObject m)
         {
             bool Flag(int i) => g.TestQuestFlag(i) != 0;

@@ -75,7 +75,7 @@ namespace DreamForge.Games
         static IEnumerable<Request> Harm(GameState g, ProphetHooks hooks)
         {
             hooks.EdgeMark = g.Clock.GameClock;
-            SoundQueue.Queue(g, g.WorldSoundBase + EdgeSound, SoundQueue.FullVolume, 1, 2);
+            SoundQueue.Play(g, g.WorldSoundBase + EdgeSound);
             for (int i = 0; i < GameState.PartySize; i++)
             {
                 var c = g.Party[i];

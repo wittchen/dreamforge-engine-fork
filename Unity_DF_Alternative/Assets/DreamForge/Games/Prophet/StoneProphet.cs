@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Ravenloft: Stone Prophet (1995). Sizes from docs/formats/levels.md and images.md.
 using DreamForge.Formats;
+using DreamForge.Simulation;
 
 namespace DreamForge.Games
 {
@@ -40,7 +41,8 @@ namespace DreamForge.Games
             World = ProphetWorld.Rules,
             // The original's program in the installed folder (Steam: GAME/PROPHET/SP.EXE).
             ProgramFile = "SP.EXE",
-            // No title picture yet: the title screen's entry and palette are not known, so the game list shows a grey tile.
+            PartyFrom = "strahd",
+            TitlePicture = new ScreenPicture { Group = 0, Entry = 12, Palette = ProphetTitle.Palette },
         };
     }
 }
