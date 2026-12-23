@@ -42,6 +42,15 @@ namespace DreamForge.Tests
             Assert.That((night.DecalRow(-10), night.DecalRow(300)), Is.EqualTo((7, 7)), "beyond the window: the edge rows");
         }
 
+        /// <summary>M (0x4c4c4): a picture on the floor is as dark as the floor in its row, also where the two halves of the block differ.</summary>
+        [Test]
+        public void APictureShadedAsTheFloorTakesTheFloorsRow()
+        {
+            var night = AtHour(0);
+            for (int row = 129; row < RowShade.WindowRows; row++) Assert.That(night.DecalRowAsFloor(row), Is.EqualTo(night.FloorRow(255 - row)), $"row {row}");
+            Assert.That((night.DecalRowAsFloor(221), night.DecalRow(221)), Is.EqualTo((8, 7)));
+        }
+
         [Test]
         public void ASpriteTakesThePairOfItsSizeAndUnshadedBeyondTheTable()
         {

@@ -71,6 +71,9 @@ namespace DreamForge.Simulation
         public int NotPickableEvent, PickFailedEvent, ToolsBrokenEvent;
         /// <summary>The RES9 picture shown with a caption, and the caption's string (ui_show_picture: picture 4, string 0x36f); -1: none.</summary>
         public int CaptionedPicture = -1, PictureCaption = -1;
+        /// <summary>The caption's font, and the font it is written in once more after a click for a party that reads it (<see cref="CaptionIsRead"/>); null: never.</summary>
+        public int CaptionFont = 2, CaptionReadFont = 2;
+        public Func<GameState, bool> CaptionIsRead;
         /// <summary>The picture whose record starts a conversation instead (M), and which; -1: none.</summary>
         public int StoryPicture = -1, StoryConversation = -1;
         /// <summary>The numbers from here on are texts spoken before the wall, no pictures (P); -1 none.</summary>

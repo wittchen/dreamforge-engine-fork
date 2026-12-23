@@ -24,7 +24,7 @@ namespace DreamForge.World
     /// <summary>
     /// The figures and missiles of the shown level as cards: <see cref="Take"/> at each new scene (which figures and
     /// missiles there are and where), <see cref="Place"/> every frame (where they stand now, gliding or not). Each figure
-    /// has three cards: its picture, the upper layer (the two-layer figure) and the glow; a missile has one. In a game whose
+    /// has three cards: its picture, the upper layer (the two-layer figure) and the glow, in M the shadow too; a missile has one. In a game whose
     /// objects have heights (M, DrawTables.RaiseOf) the fixtures and floor items are cards too, and they and the missiles
     /// have two: the picture and the upper layer.
     /// The eye shades the cards by their depth (Simulation.SpriteShade, shader mode 3): each card tells the shader what
@@ -34,8 +34,8 @@ namespace DreamForge.World
     /// </summary>
     public sealed class FigureCards
     {
-        /// <summary>Card layers: the picture, the upper layer, the glow.</summary>
-        public const int Picture = 0, Upper = 1, Halo = 2;
+        /// <summary>Card layers: the picture, the upper layer, the glow, the shadow.</summary>
+        public const int Picture = 0, Upper = 1, Halo = 2, Shadow = 3;
 
         /// <summary>
         /// The horizon's row on the canvas as a part of its height from the top, the point a smaller drawn picture shrinks
@@ -121,7 +121,7 @@ namespace DreamForge.World
             present.Clear();
             var monsters = state.Here.Monsters;
             for (int i = 0; i < monsters.Count; i++)
-                if (!monsters[i].Absent) Add(i, SpriteKind.Monster, i, monsters[i], 3, SceneInBetween.ScenesToStep(state, monsters[i]));
+                if (!monsters[i].Absent) Add(i, SpriteKind.Monster, i, monsters[i], state.DrawTables?.Shadow != null ? 4 : 3, SceneInBetween.ScenesToStep(state, monsters[i]));
             int missiles = System.Math.Min(state.MissileCount, state.Missiles.Count);
             stillThere.Clear();
             for (int i = 0; i < missiles; i++)
@@ -171,7 +171,7 @@ namespace DreamForge.World
                 t = new Thing { Kind = kind, Cards = new FigureCard[layers] };
                 for (int layer = 0; layer < layers; layer++)
                 {
-                    var go = new GameObject($"{(kind == SpriteKind.Monster ? "Figure" : kind.ToString())} {index} {(layer == Picture ? "" : layer == Upper ? "upper layer" : "glow")}".TrimEnd());
+                    var go = new GameObject($"{(kind == SpriteKind.Monster ? "Figure" : kind.ToString())} {index} {(layer == Picture ? "" : layer == Upper ? "upper layer" : layer == Halo ? "glow" : "shadow")}".TrimEnd());
                     go.transform.SetParent(parent.transform, false);
                     go.AddComponent<MeshFilter>().sharedMesh = quad;
                     var r = go.AddComponent<MeshRenderer>();
@@ -258,6 +258,7 @@ namespace DreamForge.World
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         internal Vector4 ShadeOf(Thing t, int layer, SpritePicture p)
         {
+            if (layer == Shadow) return new Vector4(0, 1, 0, 1);
             int add = t.Kind == SpriteKind.Monster && g?.Here != null && t.Index < g.Here.Monsters.Count ? g.TypeOf(t.Index).Shade : 0;
             bool smaller = layer != Halo && p.Scale != 1;
             return smaller ? new Vector4(add, DrawList.TwoLayerScaleNum, DrawList.TwoLayerScaleRound, DrawList.TwoLayerScaleDen)
@@ -266,6 +267,7 @@ namespace DreamForge.World
 
         internal Material MaterialOf(int entry) => cache.Material(entry);
         internal Material SeeThroughOf(int entry) => cache.SeeThrough(entry);
+        internal Material ShadowOf(int entry) => cache.Shadow(entry);
 
         /// <summary>Whether <paramref name="t"/> is drawn see-through (<see cref="DrawTables.SeeThrough"/>, P).</summary>
         internal bool IsSeeThrough(Thing t)
@@ -346,7 +348,7 @@ namespace DreamForge.World
             var parent = transform.parent;
             Vector3 eye = parent != null ? parent.InverseTransformPoint(cam.transform.position) : cam.transform.position;
             var p = owner.PictureOf(thing, cam, eye);
-            int entry = layer == FigureCards.Picture ? p.Image : layer == FigureCards.Upper ? p.UpperImage : p.HaloImage;
+            int entry = layer == FigureCards.Picture ? p.Image : layer == FigureCards.Upper ? p.UpperImage : layer == FigureCards.Halo ? p.HaloImage : p.ShadowImage;
             Entry = owner.Drawn(entry) ? entry : -1;
             if (Entry < 0 || WallShadeView.Beyond(cam, parent != null ? parent.TransformPoint(new Vector3(Anchor.x, 0, Anchor.y)) : new Vector3(Anchor.x, 0, Anchor.y)))
             {
@@ -355,13 +357,14 @@ namespace DreamForge.World
             }
             float size = layer == FigureCards.Halo ? 1f : (float)p.Scale;   // the glow is drawn at the figure's distance (view_draw_sprites)
             meshRenderer.enabled = true;
-            meshRenderer.sharedMaterial = owner.IsSeeThrough(thing) ? owner.SeeThroughOf(entry) : owner.MaterialOf(entry);
+            bool shadow = layer == FigureCards.Shadow;
+            meshRenderer.sharedMaterial = shadow ? owner.ShadowOf(entry) : owner.IsSeeThrough(thing) ? owner.SeeThroughOf(entry) : owner.MaterialOf(entry);
             shadeBlock ??= new MaterialPropertyBlock();
             shadeBlock.SetVector(SpriteShadeId, owner.ShadeOf(thing, layer, p));
-            shadeBlock.SetFloat(SpriteClassId, layer == FigureCards.Upper && p.Marked ? DrawList.MarkLight : p.Light);
+            shadeBlock.SetFloat(SpriteClassId, shadow ? 0 : layer == FigureCards.Upper && p.Marked ? DrawList.MarkLight : p.Light);
             meshRenderer.SetPropertyBlock(shadeBlock);
             transform.localScale = owner.ScaleOf(entry, size);
-            float top = owner.TopOf(size, p.Raise + (layer == FigureCards.Upper ? owner.UpperLiftOf(p) : 0));
+            float top = owner.TopOf(size, shadow ? p.ShadowRaise : p.Raise + (layer == FigureCards.Upper ? owner.UpperLiftOf(p) : layer == FigureCards.Halo ? p.HaloLift : 0));
             var at = new Vector3(Anchor.x, top, Anchor.y);
             if (parent != null) at = parent.TransformPoint(at);
             // The original projects a sprite as if it stood 1/8 cell nearer (view_project_point), as SpriteViews does.
@@ -369,7 +372,7 @@ namespace DreamForge.World
             if (faced) transform.rotation = r;
             Vector3 f = cam.transform.forward;
             f.y = 0;
-            // the layers in the original's order: the upper layer, then the picture, then the glow over them
+            // the layers in the original's order: the upper layer, then the picture, then the glow over them (the shadow's material is drawn before them all)
             float order = layer == FigureCards.Upper ? 0 : layer == FigureCards.Picture ? 1 : 2;
             transform.position = faced ? at - f.normalized * (owner.TowardsCamera + order * FigureCards.LayerStep * owner.CellSize) : at;
         }

@@ -49,8 +49,8 @@ Shader "DreamForge/LevelUnlit"
         CBUFFER_END
         float4 _DFWallShadeParams;      // on (eye camera), wall scale (view_param_a), 16.16 cells per unit, table entries
 
-        // Simulation.RowShade.DecalRaise: rows the original draws decals above the walls of the same depth.
-        #define DECAL_RAISE 4
+        // Rows the original draws decals above the walls of the same depth (Simulation.RowShade.DecalRaise; 0 with DecalRule.ShadedAsFloor).
+        float _DFDecalRaise;
 
         struct Attributes
         {
@@ -67,7 +67,7 @@ Shader "DreamForge/LevelUnlit"
             float3 positionWS : TEXCOORD1;
         };
 
-        // A decal in the eye (_WALLSHADE_ON, mode 2): DECAL_RAISE rows of the original's 256-row window higher, and behind
+        // A decal in the eye (_WALLSHADE_ON, mode 2): _DFDecalRaise rows of the original's 256-row window higher, and behind
         // everything but the picture behind the view (pushed along its ray, so it stays where it is drawn), as the original
         // draws decals after the floor and before the walls and sprites (decal.c decal_draw_square, frame.c).
         float4 DecalPosition(float3 positionWS)
@@ -75,7 +75,7 @@ Shader "DreamForge/LevelUnlit"
             float3 v = TransformWorldToView(positionWS);
             v *= (0.85 * _ProjectionParams.z) / max(-v.z, 1e-4);
             float4 c = TransformWViewToHClip(v);
-            c.y += _ProjectionParams.x * (DECAL_RAISE / 128.0) * c.w;
+            c.y += _ProjectionParams.x * (_DFDecalRaise / 128.0) * c.w;
             return c;
         }
 
@@ -197,7 +197,7 @@ Shader "DreamForge/LevelUnlit"
                 {
                     // The row it is drawn in (DecalPosition); a floor decal is cut at the horizon, a ceiling decal there
                     // too (the original's clip rows 0x84 to 0x103 and 4 to 0x83 of the page).
-                    int drawn = row - DECAL_RAISE;
+                    int drawn = row - (int)_DFDecalRaise;
                     bool floorDecal = input.positionWS.y < _WorldSpaceCameraPos.y;
                     if (floorDecal ? drawn < 128 : drawn > 127) discard;
                     return (int)round(LOAD_TEXTURE2D(_DFRowShadeTable, int2(clamp(drawn, 0, 255), 0)).r * 255.0);

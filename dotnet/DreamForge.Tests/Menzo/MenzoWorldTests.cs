@@ -30,6 +30,19 @@ namespace DreamForge.Tests.Menzo
 
         static int Middle(int cell) => cell << 16 | 0x8000;
 
+        /// <summary>The pictures on floors and ceilings: every one is a 64 x 64 texture of RES4, one alone hangs from a ceiling.</summary>
+        [Test]
+        public void FloorPicturesAreTextures()
+        {
+            var levels = LevelsFile.Open(GameData.Require(Menzo.Key, "LEVELS.DAT"));
+            var res = ResFile.Open(GameData.Require(Menzo.Key, "RES4"));
+            int first = Decals.TextureBase(Read("INIT"), Menzo.Levels.Decals.TextureBaseInitEntry);
+            var all = Enumerable.Range(0, Menzo.LevelCount).SelectMany(n => Decals.Find(new CellObjects(levels.ReadLevel(n, Menzo.Levels)), Menzo.Levels.Decals, first)).ToList();
+            Assert.That(all.Where(d => !Menzo.Textures.IsTile(res.Entries[d.Entry])), Is.Empty);
+            Assert.That(all.Select(d => d.Entry - first).Distinct().Count(), Is.GreaterThan(1), "the number is the record's, not always the first");
+            Assert.That((all.Count, all.Count(d => d.Ceiling)), Is.EqualTo((343, 1)));
+        }
+
         [Test]
         public void TheSaveBecomesTheState()
         {
@@ -70,6 +83,31 @@ namespace DreamForge.Tests.Menzo
                 }
             }
             Assert.That(seen.Select(s => s.Kind), Is.SupersetOf(new[] { SpriteKind.Monster, SpriteKind.Fixture, SpriteKind.FloorItem }));
+        }
+
+        /// <summary>A living figure in view has a shadow, and a mark at half its height while it is held or confused; a dead one has neither.</summary>
+        [TestCase(0, false, true, false)]
+        [TestCase(FigureWalk.HeldBit, false, true, true)]
+        [TestCase(FigureWalk.ImmobileBit, false, true, true)]
+        [TestCase(FigureWalk.HeldBit, true, false, false)]
+        public void AFiguresShadowAndMark(int state, bool dead, bool shadow, bool marked)
+        {
+            var g = Start();
+            foreach (var m in g.Here.Monsters)
+            {
+                m.Flags |= state;
+                m.Dead = dead;
+            }
+            var seen = new List<(bool Shadow, bool Marked)>();
+            for (g.Facing = 0; g.Facing < 360; g.Facing += 45)
+            {
+                MenzoView.Update(g);
+                SightCast.Cast(g);
+                g.DrawList.Build(DrawScene.Of(g, g.DrawTables));
+                for (int i = 0; i < g.DrawList.Count; i++)
+                    if (g.DrawList[i].Kind == SpriteKind.Monster) seen.Add((g.DrawList[i].ShadowImage >= 0, g.DrawList[i].HaloImage >= 0));
+            }
+            Assert.That(seen, Is.Not.Empty.And.All.EqualTo((shadow, marked)));
         }
 
         /// <summary>The first RES3 picture of what a draw list entry shows, and how many its type has (a figure's attacks and death after its steps).</summary>
@@ -227,6 +265,16 @@ namespace DreamForge.Tests.Menzo
             Assert.That(MenzoBoat.PlaceAt(frame, out int x, out int y));
             Assert.That((x / 65536.0, y / 65536.0), Is.EqualTo((col, row)));
         }
+
+        /// <summary>The boat's ends move over the view with the party's facing, 128 columns for 36 degrees.</summary>
+        [TestCase(0, 0, 88)]
+        [TestCase(0, 18, 151)]
+        [TestCase(0, 342, 24)]
+        [TestCase(180, 162, 24)]
+        [TestCase(0, 90, null)]
+        [TestCase(180, 0, null)]
+        public void TheBoatsEndsStandWhereTheyLie(int direction, int facing, int? col) =>
+            Assert.That(MenzoBoat.ColumnOf(direction, facing, 0x90, out int at) ? at : (int?)null, Is.EqualTo(col));
 
         [Test]
         public void TheBoatLetsThePartyOffAtTheEnd()

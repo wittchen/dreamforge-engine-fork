@@ -208,7 +208,7 @@ namespace DreamForge.Simulation
                 int full = System.Math.Min(s.BarHeight, (c.Water * s.BarHeight + s.WaterFull / 2) / s.WaterFull);
                 canvas.Rect(col + s.WaterBarAt.X, top + s.WaterBarAt.Y + s.BarHeight - full, 1, full, s.WaterColour);
             }
-            if (c.Effects != 0 && s.EffectsFrameColour >= 0)
+            if ((c.Effects | c.Effects2) != 0 && s.EffectsFrameColour >= 0)
                 Outline(canvas, px, py, s.PortraitWidth, s.PortraitHeight, (byte)s.EffectsFrameColour);
             if ((c.Status & s.ConditionBits) != 0 && s.ConditionFrameColour >= 0)
                 Outline(canvas, px + 1, py + 1, s.PortraitWidth - 2, s.PortraitHeight - 2, (byte)s.ConditionFrameColour);

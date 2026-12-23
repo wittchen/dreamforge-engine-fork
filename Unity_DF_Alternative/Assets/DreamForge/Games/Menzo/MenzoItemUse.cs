@@ -39,6 +39,13 @@ namespace DreamForge.Games
             [0x146] = new Document(7, 10, 4, 0x0f, 0x33, 0x2e), [0x148] = new Document(6, 8, 5, 0x31, 0x33, 0x2d),
         };
 
+        /// <summary>A member with this status bit or a higher one is out of action.</summary>
+        const int OutOfAction = 0x2000;
+
+        /// <summary>The spell of a member still in action lets it read the old writing on a wall; it stays for the next document.</summary>
+        [PortedFrom("menzo-code2", "0x00036a8c")]
+        public static bool CanReadWall(GameState g) => Array.Exists(g.Party, c => c.Status < OutOfAction && (c.HasEffect(ReadsWriting) || c.HasEffect(ReadsWritingScroll)));
+
         /// <summary>The figures the slings that aim shoot at: the hostile types, standing.</summary>
         [PortedFrom("menzo-code2", "0x00038c74")]
         static bool SlingAimsAt(PlacedObject figure) => figure.Type < 0x20 && !figure.Dead;

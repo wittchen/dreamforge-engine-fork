@@ -147,7 +147,7 @@ namespace DreamForge.Games
 
         /// <summary>The walls the effect leads through: a level and the wall type there.</summary>
         [PortedFrom("menzo-code2", "0x000435bc")]
-        static readonly (int Level, int WallType)[] OpenWalls = { (0x36, 0x0d), (0x35, 0x0d), (0x28, 0x0d), (0x23, 0x0f), (0x24, 0x0f), (0x21, 0x0f), (0x0e, 0x14) };
+        public static readonly (int Level, int WallType)[] OpenWalls = { (0x36, 0x0d), (0x35, 0x0d), (0x28, 0x0d), (0x23, 0x0f), (0x24, 0x0f), (0x21, 0x0f), (0x0e, 0x14) };
 
         /// <summary>Whether the party goes through a solid wall of type <paramref name="wallType"/> in the current level.</summary>
         [PortedFrom("menzo-code2", "0x000435bc, 0x00043664")]

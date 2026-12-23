@@ -38,8 +38,11 @@ namespace DreamForge.Simulation
         public int Cut;
         /// <summary>The upper layer drawn before it at <see cref="Size"/> with <see cref="SpriteFrames.UpperLayerCut"/>; -1 none.</summary>
         public int UpperImage;
-        /// <summary>The glow drawn after it at its distance, without a cut; -1 none.</summary>
+        /// <summary>The glow drawn after it at its distance, without a cut, or the mark of its state (<see cref="DrawTables.StateMark"/>), <see cref="HaloLift"/> rows higher; -1 none.</summary>
         public int HaloImage;
+        public int HaloLift;
+        /// <summary>The shadow drawn before it, unlit, and how many rows the foot of its canvas is above the floor (<see cref="DrawTables.Shadow"/>); -1 none.</summary>
+        public int ShadowImage, ShadowRaise;
         /// <summary>
         /// How many rows the foot of its picture's canvas is above the floor, 0 on it (a standing figure), below 0 sunk (a
         /// picture that stands on a higher row of its canvas); and how many more the upper layer's. Only in a game whose objects have heights (<see cref="DrawTables.RaiseOf"/>, M), else 0.
@@ -417,8 +420,8 @@ namespace DreamForge.Simulation
                 if (at < 0) break;
                 ref var e = ref entries[at];
                 e.Size = e.Distance;
-                e.Cut = e.UpperLift = 0;
-                e.UpperImage = e.HaloImage = -1;
+                e.Cut = e.UpperLift = e.HaloLift = e.ShadowRaise = 0;
+                e.UpperImage = e.HaloImage = e.ShadowImage = -1;
                 e.Raise = t.RaiseOf != null ? t.RaiseOf(t, e.Kind, ObjectOf(s, e)) : 0;
                 e.SeeThrough = t.SeeThrough != null && t.SeeThrough(e.Kind, ObjectOf(s, e));
                 PlacedObject monster = e.Kind == SpriteKind.Monster && e.Index < s.Monsters.Count ? s.Monsters[e.Index] : null;
@@ -443,6 +446,8 @@ namespace DreamForge.Simulation
                 }
                 if (monster != null && (monster.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0)
                     e.HaloImage = t.SpriteBase[(int)SpriteKind.Missile] + t.GlowPicture;
+                if (monster != null && s.StateMark != null) (e.HaloImage, e.HaloLift) = s.StateMark(monster);
+                if (monster != null && t.Shadow != null) (e.ShadowImage, e.ShadowRaise) = t.Shadow(monster);
                 e.Order = rank;
                 drawn[at] = true;
             }

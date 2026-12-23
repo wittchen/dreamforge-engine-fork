@@ -2,6 +2,7 @@
 // Menzoberranzan: the pictures of figures, fixtures and items in the view: which picture a figure's state and the angle
 // it is seen at give, how high it stands, and how the light spreads.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -60,6 +61,8 @@ namespace DreamForge.Games
             t.FlickeringMissiles = new[] { 0, 3, 4, 0x10, 0x19 };
             t.FlickerPicture = 10;
             t.FigureMark = FigureMark;
+            t.StateMark = StateMark;
+            t.Shadow = Shadow;
             return t;
         }
 
@@ -107,13 +110,49 @@ namespace DreamForge.Games
             return type.Hostile && MenzoHelm.Works(g, MarksEvil) ? (EvilPicture, lift, 0) : (-1, 0, 0);
         }
 
-        /// <summary>The row of the small mark an item or a potion puts on every hostile figure in view: the middle of the wall at its distance.</summary>
+        /// <summary>The missile types whose pictures stand over a held and over a confused figure, how many there are and that each shows for one frame.</summary>
+        const int HeldMissile = 0x13, ConfusedMissile = 0x14, StatePictures = 3;
+
+        /// <summary>The mark over a living figure that is held or confused, at half its height.</summary>
+        [PortedFrom("menzo-code2", "0x0004b000, 0x00033500")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 23.12.2026: one mark at a time, the held one before the other; the original drew both over each other")]
+        static (int Image, int Lift) StateMark(GameState g, PlacedObject m)
+        {
+            int missile = (m.Flags & FigureWalk.HeldBit) != 0 ? HeldMissile : (m.Flags & FigureWalk.ImmobileBit) != 0 ? ConfusedMissile : -1;
+            if (m.Dead || missile < 0) return (-1, 0);
+            int picture = (int)(g.Clock.Ticks / MenzoMainLoop.FrameTicks % StatePictures);
+            return (g.DrawTables.SpriteBase[(int)SpriteKind.Missile] + DrawScene.TypeIn(g.DrawTables.MissileTypes, missile).ShapeBase + picture, -g.TypeNumbered(m.Type).Height / 2);
+        }
+
+        /// <summary>The figure types whose shadow is not the widest one on the floor: the picture (RES3, from 0 on; 9 none) and how many rows it is sunk (table at 0x78bf4).</summary>
+        static readonly Dictionary<int, (int Picture, int Sunk)> Shadows = new Dictionary<int, (int, int)>
+        {
+            [0x00] = (0, 6), [0x01] = (0, 6), [0x03] = (0, 6), [0x04] = (0, 22), [0x06] = (1, 6), [0x07] = (1, 8), [0x08] = (1, 10), [0x09] = (0, 5),
+            [0x0a] = (1, 0), [0x0b] = (NoShadow, 0), [0x0c] = (0, 9), [0x0d] = (1, -35), [0x0e] = (NoShadow, 0), [0x0f] = (NoShadow, 0),
+            [0x10] = (1, 1), [0x11] = (NoShadow, 0), [0x12] = (2, 2), [0x13] = (NoShadow, 0), [0x14] = (0, 6), [0x15] = (2, 0), [0x16] = (1, 4), [0x17] = (0, -12),
+            [0x18] = (0, 6), [0x19] = (2, 0), [0x1a] = (2, 11), [0x1b] = (1, 4), [0x1c] = (1, 2), [0x1d] = (1, 2), [0x1e] = (2, 0), [0x1f] = (2, 2),
+            [0x22] = (NoShadow, 0), [0x23] = (2, 5), [0x24] = (NoShadow, 0), [0x32] = (2, 6), [0x33] = (2, 5), [0x34] = (NoShadow, 0), [0x36] = (0, 6), [0x37] = (2, 4),
+            [0x38] = (2, 3), [0x39] = (NoShadow, 0), [0x3a] = (0, 15), [0x3b] = (1, 15), [0x3d] = (1, 8), [0x3e] = (1, 8), [0x3f] = (0, 15), [0x40] = (1, 10),
+            [0x41] = (1, 1), [0x46] = (2, 5), [0x49] = (1, 7), [0x4a] = (2, 6), [0x50] = (2, 8), [0x52] = (2, 11), [0x53] = (1, 5), [0x54] = (2, 5),
+            [0x55] = (2, 5), [0x56] = (2, 5), [0x57] = (2, 5), [0x58] = (2, 5), [0x59] = (2, 5),
+        };
+        const int NoShadow = 9;
+
+        /// <summary>The shadow under a living figure: on the floor, however high the figure is.</summary>
+        [PortedFrom("menzo-code2", "0x0004af8c")]
+        static (int Image, int Raise) Shadow(PlacedObject m)
+        {
+            Shadows.TryGetValue(m.Type, out var shadow);
+            return m.Dead || shadow.Picture == NoShadow ? (-1, 0) : (shadow.Picture, -shadow.Sunk);
+        }
+
+        /// <summary>The row of the small mark an item or a potion puts on every hostile figure in view: the middle of the wall at its distance, and lower the higher the party is above a wall's height (on the floor by 0x14 of 0xc0).</summary>
         [PortedFrom("menzo-code2", "0x0004af18")]
         internal static int LabelRow(GameState g, int distance)
         {
             const int middle = 4 + 0x80, wall = 0xc0;
             int size = Math.Max(2, distance / 8 * 2);
-            return middle + (g.PartyHeight - g.Numbers.HeightOnFloor) * size / wall;
+            return middle - size + (g.PartyHeight * size + wall / 2) / wall;
         }
 
         /// <summary>A figure's flag word: it has a frame sequence.</summary>

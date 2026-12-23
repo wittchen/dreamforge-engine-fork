@@ -13,6 +13,27 @@ namespace DreamForge.Tests.Menzo
 {
     public class MenzoScreenTests
     {
+        /// <summary>The second writing runs over the first row by row and stands there whole at the end.</summary>
+        [Test]
+        public void TheSecondWritingRunsOverTheFirst()
+        {
+            var g = new GameState();
+            var page = g.Screen.OpenPage();
+            page.Fill(1);
+            var next = new IndexedCanvas(page.Width, page.Height);
+            next.Fill(2);
+            bool Row(int row, short colour) => Enumerable.Range(0, page.Width).All(x => page.Px[row * page.Width + x] == colour);
+            bool mixed = false;
+            int ticks = 0;
+            foreach (var _ in DocumentPage.RunOver(g, page, next))
+            {
+                ticks++;
+                mixed |= Enumerable.Range(0, page.Height).Any(row => page.Px[row * page.Width] == 2 && page.Px[(row + 1) * page.Width - 1] == 1);
+            }
+            Assert.That((mixed, Enumerable.Range(0, page.Height).All(row => Row(row, 2))), Is.EqualTo((true, true)));
+            Assert.That(ticks, Is.InRange(12, 40), "about a second");
+        }
+
         static readonly PlayScreenLayout Layout = MenzoScreen.Layout;
 
         static SpriteSheet Sheet(int group, int entry)

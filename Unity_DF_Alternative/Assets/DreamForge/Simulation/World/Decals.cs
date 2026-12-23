@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Floor and ceiling pictures (decals): a cell record with the decal flag lays a RES4 picture over its whole cell.
+// Floor and ceiling pictures (decals): a cell record with the decal flag lays a RES4 picture on its cell's floor or ceiling.
 // Ported from revenloft-re (commit 10017b3) src/engine/view/decal.c.
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -26,6 +26,7 @@ namespace DreamForge.Simulation
         /// extra flag. The picture is RES4 entry <paramref name="textureBase"/> + record byte 9.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/decal.c", "decal_draw_all")]
+        [PortedFrom("menzo-code2", "0x0004c7fc, 0x0004c630")]
         public static List<Decal> Find(CellObjects objects, DecalRule rule, int textureBase)
         {
             var result = new List<Decal>();
@@ -42,7 +43,7 @@ namespace DreamForge.Simulation
                 {
                     X = x, Y = y, Kind = r.Kind,
                     Ceiling = (r.Flags & rule.CeilingFlag) != 0,
-                    Entry = textureBase + (rule.PictureInLastByte ? r.Row : r.ExtraArg1),
+                    Entry = textureBase + (rule.PictureInOverlay ? r.Overlay >> 8 & 0xFF : rule.PictureInLastByte ? r.Row : r.ExtraArg1),
                 });
             }
             return result;
