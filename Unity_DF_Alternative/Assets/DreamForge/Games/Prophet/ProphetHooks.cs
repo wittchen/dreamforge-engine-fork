@@ -232,6 +232,8 @@ namespace DreamForge.Games
             foreach (var m in dark) ProphetMissiles.Place(g, ProphetMissiles.Wisp, 0, 0, m.Row, m.Col);
         }
 
+        public override IEnumerable<Request> BeforeColours() => ProphetCells.Fallen(g, this);
+
         /// <summary>The lights of figure type 0 stand in the level from its first visit on; the way between the desert and level 0 is a rope.</summary>
         [PortedFrom("prophet-code2", "0x000338d4, 0x00033e24, 0x00034304")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the two lines is the engine's own")]
@@ -239,7 +241,6 @@ namespace DreamForge.Games
         public override IEnumerable<Request> Arrive(int level, int oldLevel)
         {
             if (loading) yield break;
-            yield return Request.Call(ProphetCells.Fallen(g, this));
             LightFigures(false);
             yield return Request.Call(ProphetStory.Arrived(g, this));
             yield return Request.Call(ProphetFilmsEnd.Arrived(g, this, oldLevel));

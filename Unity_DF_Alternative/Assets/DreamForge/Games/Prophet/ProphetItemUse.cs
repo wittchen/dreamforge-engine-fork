@@ -14,10 +14,26 @@ namespace DreamForge.Games
     {
         /// <summary>
         /// Member <paramref name="member"/> uses the item in hand <paramref name="hand"/> (-1: the one on the cursor);
-        /// <paramref name="target"/> and <paramref name="handled"/> as in <see cref="IStoryHooks.UseItem"/>.
+        /// <paramref name="target"/> and <paramref name="handled"/> as in <see cref="IStoryHooks.UseItem"/>. What was
+        /// clicked meanwhile is dropped, but not after a scroll or a wand that strikes too.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00046e7c")]
         public static IEnumerable<Request> Use(GameState g, ProphetHooks hooks, int member, int hand, int target, Out<int> handled)
+        {
+            int id = HandUse.ItemIn(g, member, hand);
+            yield return Request.Call(UseIt(g, hooks, member, hand, target, handled));
+            if (!KeepsClicks(g, id)) WorldClicks.Flush(g);
+        }
+
+        const int WardingScroll = 0xa3;
+
+        static bool KeepsClicks(GameState g, int id)
+        {
+            var t = g.Items;
+            return id >= t.MageScrollFirst && id <= t.PriestScrollLast || id == ProphetFilmsEnd.Item94 || id == WardingScroll || Array.IndexOf(t.StrikingWands, id) >= 0;
+        }
+
+        static IEnumerable<Request> UseIt(GameState g, ProphetHooks hooks, int member, int hand, int target, Out<int> handled)
         {
             handled.Value = 1;
             int id = HandUse.ItemIn(g, member, hand);
@@ -64,7 +80,7 @@ namespace DreamForge.Games
                     case SealItem: OpenSealedDoor(g, member, hand); break;
                     case 0x92: yield return Request.Call(UseAtPlace(g, hooks, member, hand)); break;
                     case 0xa0: yield return Request.Call(hooks.Speak(0x18)); break;
-                    case 0xa3: yield return Request.Call(ReadWarding(g, hooks, member)); break;
+                    case WardingScroll: yield return Request.Call(ReadWarding(g, hooks, member)); break;
                     default: yield return Request.Call(Read(g, id, handled)); break;
                 }
         }
@@ -481,6 +497,7 @@ namespace DreamForge.Games
         /// mage misreads one in four: it harms whoever fails the saving throw, and stays.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00046874, 0x00046454, 0x00044484")]
+        [OriginalBugKept("DF-E621", "kept (Thomas, 23.12.2026): a misread scroll stays in the hand, where every other reading uses it up", "0x00046874")]
         [OriginalBug("DF-E667", "the two items that are no spell scrolls were told by a number that is the item's for one of them and the spell's for all scrolls, so the scrolls of two spells did nothing, and one of them stayed in the hand for good",
                      "Thomas, 23.12.2026: they are told by the item", "0x00046454")]
         [OriginalBug("DF-E675", "a scroll whose reader gave up the choice of its goal was lost: it had been taken before", "it comes back to the hand, as in the other two games (Thomas, 23.12.2026)", "0x00046874")]

@@ -191,13 +191,14 @@ namespace DreamForge.Tests
         public void TheTenthFilmChangesTheLevelOnceForTheStory()
         {
             var g = Start(12, 5, 0xf);
-            int items = g.Here.FloorItems.Count(f => f.Type == 0xa6), deeds = Hooks(g).Deeds;
+            int items = g.Here.FloorItems.Count(f => f.Type == 0xa6), deeds = Hooks(g).Deeds, built = g.WallsChanged;
             for (int n = 1; n <= 2; n++)
             {
                 ProphetFilmsRun.Effect(g, ProphetFilms.Tenth);
                 Assert.That((g.Here.FloorItems.Count(f => f.Type == 0xa6), Hooks(g).Deeds, g.TestQuestFlag(0x75) != 0), Is.EqualTo((items + 10 * n, deeds + 1, true)));
             }
             Assert.That((g.Here.Data.Header.FloorTile, g.Here.Data.HeaderBytes[7], g.Here.Data.HeaderBytes[8]), Is.EqualTo(((short)0x22, (byte)0x22, (byte)0)), "also in what a save keeps");
+            Assert.That(g.WallsChanged, Is.GreaterThan(built), "the floor is built anew");
             Assert.That(g.Here.FloorItems.All(f => f.Cell == (f.Row >> 16) * g.Here.Data.Width + (f.Col >> 16)), Is.True);
         }
 

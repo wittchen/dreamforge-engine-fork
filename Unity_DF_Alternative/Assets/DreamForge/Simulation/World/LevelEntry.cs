@@ -74,6 +74,7 @@ namespace DreamForge.Simulation
             int set = g.Numbers.WallSetPalette >= 0 && here != null ? here.Data.Header.WallSet + g.Numbers.WallSetPalette
                 : level >= 0 && level < g.PaletteSetByLevel.Length ? g.PaletteSetByLevel[level] : 0;
             if (set == 0 && g.PaletteSet == 0) g.PaletteSet = -1;
+            if (here != null && g.Story != null) yield return Request.Call(g.Story.BeforeColours());
             yield return Request.Call(SetPaletteSet(g, set));
             g.WorldActive = savedWorldActive;
             if (here != null && g.Story != null) yield return Request.Call(g.Story.Arrive(level, old));  // level_arrival_events, the story part of level_enter, level_arrival_quests

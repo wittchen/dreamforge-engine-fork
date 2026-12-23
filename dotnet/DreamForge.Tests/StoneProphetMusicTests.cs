@@ -204,6 +204,26 @@ namespace DreamForge.Tests
             Assert.That(heard[1], Is.EqualTo(0x5a).Or.EqualTo(0x5f));
         }
 
+        /// <summary>The view that rolls away is the one from above the pit, also where the level below has other colours, which draw the new view.</summary>
+        [Test]
+        public void TheViewAboveThePitRollsAway()
+        {
+            var g = Start();
+            if (g.Level != ProphetDesert.Level) TestWorld.RunClicking(g, LevelEntry.Enter(g, ProphetDesert.Level));
+            var pit = g.Here.Data.Records.Find(r => r.Kind == g.LevelLayout.PitKind);
+            Assert.That(g.LevelSource(ExitDestination.Of(pit, g.LevelLayout.ExitTarget).Level).Header.WallSet, Is.Not.EqualTo(g.Here.Data.Header.WallSet));
+            g.PartyHeight = MenzoHeight.Floor;
+            pit.Flags |= 1;
+            int before = g.Scene.Version, rolled = -1;
+            var runner = new SequenceRunner(ProphetCells.Touched(g, pit.X, pit.Y, pit, new Out<int>()));
+            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(10, null))
+            {
+                if (g.Scene.RolledUp == 0x100) rolled = g.Scene.Version;
+                g.Input.Buttons ^= 1;
+            }
+            Assert.That(rolled, Is.EqualTo(before));
+        }
+
         /// <summary>The fixture that speaks does so once, seen and near, and the save remembers it.</summary>
         [Test]
         public void TheVoiceAtTheFixtureIsHeardOnce()

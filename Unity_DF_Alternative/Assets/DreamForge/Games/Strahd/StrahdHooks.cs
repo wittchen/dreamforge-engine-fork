@@ -73,6 +73,8 @@ namespace DreamForge.Games
 
         public IEnumerable<Request> SetPresence() => StrahdWorld.SetPresence(g);
 
+        public IEnumerable<Request> BeforeColours() { yield break; }
+
         public IEnumerable<Request> Arrive(int level, int oldLevel) => StrahdWorld.Arrive(g, level, oldLevel);
 
         public IEnumerable<Request> Teleported(int oldLevel) => StrahdWorld.Teleported(g, oldLevel);

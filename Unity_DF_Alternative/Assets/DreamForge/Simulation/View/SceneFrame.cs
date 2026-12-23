@@ -23,6 +23,8 @@ namespace DreamForge.Simulation
         public int WallsVersion, DoorsVersion, FiguresVersion;
         /// <summary>The picture over the view (g_view_overlay_mode, the mirror flight) and the pointer's picture; -1 for none.</summary>
         public int ViewOverlay = -1, Pointer = -1;
+        /// <summary>How many of its 256 rows the picture shown last has rolled out of the view at the top, black below it (P's fall through a pit); 0 when it stands. The next capture ends it.</summary>
+        public int RolledUp;
 
         /// <summary>
         /// The shade class each wall cell the view's columns met is drawn with, where it is not 0: the map's class plus the
@@ -63,6 +65,7 @@ namespace DreamForge.Simulation
             WallsVersion = g.WallsChanged;
             FiguresVersion = g.FiguresChanged;
             ViewOverlay = g.ViewOverlay;
+            RolledUp = 0;
             WallClasses.Clear();
             if (g.Rays.Level == g.Level)
                 foreach (var c in g.Rays.Columns)
