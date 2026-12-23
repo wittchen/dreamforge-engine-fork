@@ -8,12 +8,12 @@ fits a build made on this machine, so Windows warns before the first start (Smar
 unsigned programs altogether until it is turned off), and macOS opens the installer only after *Open Anyway* in its
 settings (section *macOS: installing and the first start*); the macOS app is signed ad hoc, which costs nothing.
 
-State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux) and v0.2.0 (22 December
-2026, Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
+State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux) v0.2.0 (22 December
+2026) and v0.3.0 (23 December 2026; both Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
 release build looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
-owner ordered a macOS package that updates itself as well on 21 December 2026; it is in v0.2.0, and what was tried
+owner ordered a macOS package that updates itself as well on 21 December 2026; it is in the releases from v0.2.0 on, and what was tried
 of it on a Mac is in section *Tried*.
 
 ## Tools (on the Mac that builds)
@@ -108,11 +108,11 @@ of the list, no switch to turn it off, downloading only on a click).
   published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
   packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
   that was in them at first is deleted. v0.2.0 has seven: both installers, the full packages for Windows and macOS, the
-  Windows delta and both `releases` files.
+  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `RELEASES-osx`, `assets.*.json`) is not needed by
   the engine and not uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
-  an empty output folder first, then pack into that folder (done for Windows on 22 December 2026, 0.1.1 to 0.2.0: a delta of 426 KB came out, and the installed 0.1.1 updated with it from a local package folder; not tried yet for Linux and macOS):
+  an empty output folder first, then pack into that folder (done for Windows on 22 December 2026, 0.1.1 to 0.2.0: a delta of 426 KB came out, and the installed 0.1.1 updated with it from a local package folder; for Windows and macOS on 23 December 2026, 0.2.0 to 0.3.0: deltas of 939 and 886 KB; not tried yet for Linux):
 
   ```
   gh release download v<previous> --repo wittchen/dreamforge-engine-fork --dir <output> --pattern 'DreamForge-<previous>-full.nupkg' --pattern 'DreamForge-<previous>-linux-full.nupkg' --pattern 'DreamForge-<previous>-osx-full.nupkg' --pattern 'releases.*.json'
@@ -210,6 +210,25 @@ The macOS app of v0.2.0 (22 December 2026, macOS 27.3, Apple silicon): installed
 `~/Applications`, signed whole; the game list with all three games *Ready*; *Strahd's Possession* up to the start of the
 ending's film. Not tried in it: the credits after the film and the folder dialog.
 
+v0.3.0 (23 December 2026; the same VM, and macOS 27.3 on Apple silicon). Two builds were made that day: the first was
+tried in full, then the film before *Stone Prophet*'s character creation was put right (it ran unseen behind a black
+cover), and the second build, the one released, was tried on Windows for that film and the update.
+
+- **Update from the published release, Windows:** v0.2.0, installed from its published `Setup.exe`, showed *Version 0.3.0 is
+  out*, loaded the delta and came back as 0.3.0 within two minutes, which found nothing newer; its program files are
+  those of the release.
+- **Update from a local package folder:** the installed 0.2.0 came back as 0.3.0 by delta on Windows (about two and a half
+  minutes in the VM) and on macOS, with its settings and saves.
+- **The games:** all three start from the list; quick save and quick load, saving and loading in the menu, *Quit* back to
+  the list; a save of *Strahd's Possession* from 0.2.0 loads; its ending's film runs on both systems, on Windows with the
+  credits after it, and leads back to the list. On Windows also the intros and both character creations.
+- **Set up:** *Choose folder* opens in front of the window on both systems; a folder without a game is refused with its
+  reason; *Menzoberranzan* set up from a chosen folder turns *Ready*.
+- **A missing game file** is named on the screen or in the list, and the way back to the list works.
+- **Seen, not put right:** on Windows *Quit* loses the log of the game just played, since the new program writes
+  `Player.log` anew before the old one lets go of it.
+- **Not tried:** the sound by ear (all runs were mute), and the macOS app of the second build.
+
 On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and packages of its own low version numbers in a local folder
 (`DREAMFORGE_UPDATE_FEED`), installed from the command line into `~/Applications`:
 
@@ -231,7 +250,7 @@ On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and 
 - **Network** (`tools/net_probe.sh --allow-github`): the installed app, looking at the fork's GitHub releases, opened one
   connection, to GitHub (exit 0), and found nothing newer, since they hold no macOS package; the same build not installed opened none.
 
-- **Not tried yet:** on macOS an update from a GitHub release (none holds a macOS package yet), an
+- **Not tried yet:** on macOS an update from a GitHub release, an
   Intel Mac, other versions of macOS; a real Windows with a graphics card (Direct3D 12, the GPU choice of laptops with two chips, DPI
   scaling), Smart App Control switched on, and the German wording of the warnings.
 
