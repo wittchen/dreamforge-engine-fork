@@ -200,8 +200,8 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// At the largest tilt every pixel of the rows beyond the window is drawn: the floor below and the ceiling above,
-        /// each the texel minus the shade of its edge row (at light 10, darkness 3: floor 5, ceiling 5); the sky colour; a
-        /// sky set's top row repeated, without the sun that crosses the window's top edge.
+        /// each the texel minus the shade of its edge row (at light 10, darkness 3: floor 5, ceiling 5); the sky colour; the
+        /// clouds' top row repeated, and over it the sun that crosses the window's top edge.
         /// </summary>
         [Test]
         public void TheRowsBeyondTheWindowAreDrawnAtTheLargestTilt()
@@ -240,11 +240,42 @@ namespace DreamForge.Tests
             var window = ViewBackdrop.Draw(clouds);
             ViewBackdrop.DrawBeyond(clouds, strip, below: false);
             Assert.That(strip.Px.Count(p => p == IndexedCanvas.Clear), Is.EqualTo(0), "the clouds above");
-            for (int x = 0; x < ViewBackdrop.Size; x += 8)
-                Assert.That(strip.Px[(strip.Height - 1) * strip.Width + x], Is.EqualTo(strip.Px[x]).And.GreaterThanOrEqualTo(Base - 3),
-                            $"column {x}: the cloud tile's top row, repeated");
-            Assert.That(window.Px.Take(ViewBackdrop.Size).Contains((short)(50 - 1)), Is.True, "the sun at 12:00 (row -15) crosses the window's top row");
-            Assert.That(strip.Px.Contains((short)(50 - 1)), Is.False, "but not beyond the window");
+            // The sun, 16 x 40, at 12:00: row -15 on the screen, 19 rows above the window's top (screen row 4), columns 120 to 135.
+            const short Sun = 50 - 1;
+            for (int y = 0; y < strip.Height; y++)
+            for (int x = 0; x < strip.Width; x++)
+                Assert.That(strip.Px[y * strip.Width + x], Is.EqualTo(y >= strip.Height - 19 && x >= 120 && x < 136 ? Sun : window.Px[x / 8 * 8 + 100 * 256]),
+                            $"row {y - strip.Height}, column {x}: the sun, else the cloud tile's colour");
+            Assert.That(Enumerable.Range(0, 128).Where(y => window.Px[y * 256 + 120] == Sun), Is.EqualTo(Enumerable.Range(0, 21)), "the sun's other 21 rows, in the window");
+        }
+
+        /// <summary>
+        /// The strip above the window and the window are one sky: with the sun 80 rows lower nothing of it is cut, and that
+        /// picture's rows are the strip's last 80 and the window's first 48.
+        /// </summary>
+        [TestCase(12)]   // across the edge
+        [TestCase(14)]   // wholly above it
+        public void TheSunGoesOnAboveTheWindow(int hour)
+        {
+            var tab = Tables();
+            var view = StrahdsPossession.Profile.View;
+            const int Base = 100, Lower = 80;
+            var gradient = new byte[5 + 8 + 16 * 40];     // a sun whose rows all differ: 200, 201, ...
+            new byte[] { (byte)'E', (byte)'H', 1, 8, 0, 40, 0, 1, 0, 2, 0xFF, 0, 0 }.CopyTo(gradient, 0);
+            for (int i = 0; i < 16 * 40; i++) gradient[13 + i] = (byte)(200 + i / 16);
+            var sun = Picture.Of(SpriteSheet.Decode(gradient));
+            Picture Res(int e) => e == Base + 0x18 ? sun : ViewSkyTests.Plain(8, 128, (byte)e);
+            ViewBackdrop.Scene At(int row) => new ViewBackdrop.Scene
+            {
+                Tables = tab, Header = new LevelHeader { Sky = 0 }, Shade = RowShade.Build(tab, Scale, 3, 0), Layout = view,
+                Sky = new SkySet { TileBase = Base }, SkyPicture = Res,
+                SkyObjects = new[] { new SkyObject(0x18, (short)view.HourSunAngle[hour], 16, (short)row), new SkyObject(0, 0, 0, 0) },
+            };
+            var scene = At(view.HourSunRow[hour]);
+            var strip = new IndexedCanvas(ViewBackdrop.Size, ViewShift.MaxRows);
+            ViewBackdrop.DrawBeyond(scene, strip, below: false);
+            var both = strip.Px.Skip((ViewShift.MaxRows - Lower) * 256).Concat(ViewBackdrop.Draw(scene).Px.Take(48 * 256));
+            Assert.That(both, Is.EqualTo(ViewBackdrop.Draw(At(view.HourSunRow[hour] + Lower)).Px.Take(128 * 256)));
         }
 
         // ---- Strahd's data ----
