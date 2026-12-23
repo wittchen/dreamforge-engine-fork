@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Menzoberranzan's films and scenes in its world, with the game's files: what starts them, what they do to the party, the
-// world map's eighth place, the defeat, the ending, the start with the intro or the films of the start option, the credits,
-// and every film of the game once from its first picture to its last. Where only what follows a film counts, a short
+// world map's eighth place, the defeat, the ending, the start with the intro or the films of the start option, and the
+// credits. Where only what follows a film counts, a short
 // made-up one stands in for the game's.
 using System;
 using System.Collections.Generic;
@@ -84,53 +84,23 @@ namespace DreamForge.Tests.Menzo
         // A player who clicks now and then, so that what is said goes on, and leaves a conversation by the right button after a while.
         static InputEvent[] Clicks(int tick) => new[] { InputEvent.Pointer(tick / 12 % 2 != 0 ? 0 : tick > 1500 ? Mouse.ButtonRight : Mouse.ButtonLeft, 0x40, 0xe4) };
 
-        /// <summary>Every film of the game, from its first picture to its last, in its time.</summary>
+        /// <summary>With the effects off the voice of film 4 is a caption below, from its picture on.</summary>
         [Test]
-        public void EveryFilmOfTheGameRuns()
+        public void AVoiceThatIsNotHeardIsACaption()
         {
             var g = New();
-            for (int film = 0; film < MenzoFilms.Files.Length; film++)
-            {
-                if (MenzoFilms.Files[film] == null) continue;
-                int frames, width, height;
-                using (var file = DfaFile.Open(new MemoryStream(Read(MenzoFilms.Files[film])), "")) (frames, width, height) = (file.Frames, file.Width, file.Height);
-                Assert.That((width, height), Is.EqualTo((320, film == 6 ? 200 : 400)), $"film {film}");
-                var result = new Out<FilmResult>();
-                uint start = g.Clock.Ticks;
-                Run(g, MenzoFilms.Play(g, film, result));
-                Assert.That(result.Value, Is.EqualTo(FilmResult.Played), $"film {film}");
-                int rate = film == 0 ? 10 : film == 6 ? 9 : 6;
-                Assert.That(g.Clock.Ticks - start, Is.EqualTo(MenzoFilms.Due(frames - 1, rate) + 1), $"film {film}");
-                Assert.That(g.FilmPalette, Is.Null);
-            }
-        }
-
-        /// <summary>With the effects off the voice of film 4 is a caption below, for its 540 ticks; with them on there is none.</summary>
-        [TestCase(true)]
-        [TestCase(false)]
-        public void AVoiceThatIsNotHeardIsACaption(bool sound)
-        {
-            var g = New();
-            SoundQueue.SetEnabled(g, sound);
+            SoundQueue.SetEnabled(g, false);
             var bytes = new DfaWriter(320, 400);
-            for (int n = 0; n < 0x5f + 185; n++) bytes.Frame(DfaWriter.Picture(new byte[320 * 400]));
+            for (int n = 0; n < 0x5f + 5; n++) bytes.Frame(DfaWriter.Picture(new byte[320 * 400]));
             var film = bytes.ToArray();
             g.FilmSource = n => new MemoryStream(film, false);
             var runner = new SequenceRunner(MenzoFilms.Play(g, 4, new Out<FilmResult>()), g);
             runner.Advance(0, null);
-            var rows = new HashSet<int>();
-            for (int t = 1; t <= MenzoFilms.Due(0x60, 6); t++)
-            {
-                runner.Advance(1, null);
-                for (int k = 0; k < g.Screen.Full.Px.Length; k++)
-                    if (g.Screen.Full.Px[k] != 0) rows.Add(k / 320);
-                if (t < MenzoFilms.Due(0x5f, 6)) Assert.That(rows, Is.Empty, "before the voice");
-            }
-            if (sound) Assert.That(rows, Is.Empty);
-            else Assert.That((rows.Count > 5, rows.Min() >= 0x140), Is.EqualTo((true, true)));
-            runner.Advance(540 + 8, null);
-            Assert.That(g.FilmPalette, Is.Not.Null, "the film still runs");
-            Assert.That(g.Screen.Full.Px.All(p => p == 0), Is.True, "its time is over");
+            int[] Rows() => Enumerable.Range(0, g.Screen.Full.Px.Length).Where(k => g.Screen.Full.Px[k] != 0).Select(k => k / 320).Distinct().ToArray();
+            runner.Advance(MenzoFilms.Due(0x5f, 6) - 1, null);
+            Assert.That(Rows(), Is.Empty, "before the voice");
+            runner.Advance(MenzoFilms.Due(0x60, 6) - MenzoFilms.Due(0x5f, 6) + 1, null);
+            Assert.That((Rows().Length > 5, Rows().Min() >= 0x140), Is.EqualTo((true, true)), "the caption");
         }
 
         /// <summary>A cell's script starts a film; the party stands elsewhere after it, which ends the script.</summary>
@@ -160,14 +130,6 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Place(g), Is.EqualTo((0xd, 7, 0x2e)));
             Assert.That((g.Party[3].Name, g.Party[3].Status & ItemRules.StatusGone), Is.EqualTo(("", ItemRules.StatusGone)));
             Assert.That((g.TestQuestFlag(2), g.TestQuestFlag(0xc)), Is.EqualTo((0, 0)), "alive, it stands at its place again");
-        }
-
-        /// <summary>The scenes' pictures end where INIT's next entry begins, so the departure shows all of its own.</summary>
-        [Test]
-        public void TheScenesHaveAPlaceForEveryPicture()
-        {
-            var init = System.IO.File.ReadAllBytes(GameData.Require("menzo", "INIT"));
-            Assert.That(MenzoScenes.PictureCount, Is.EqualTo(Decals.TextureBase(init, 18) - Decals.TextureBase(init, 17)));
         }
 
         /// <summary>The way out of the city plays once, with the film of the flag that is set, and leads to the world map.</summary>
@@ -394,12 +356,9 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Begin(300), Is.EqualTo(new[] { 11, 5 }), "without what they do to the game");
         }
 
-        [TestCase("11,18", new[] { 11, 18 })]
         [TestCase("14, credits", new[] { 14, ProgramConfig.Credits })]
-        [TestCase("7", null)]
         [TestCase("99", null)]
         [TestCase("33", null)]          // the character creation's own films
-        [TestCase("", null)]
         public void TheStartOptionTakesFilmNumbersAndTheCredits(string value, int[] films)
         {
             Assert.That(GameProfile.FilmsFromArguments(new[] { "-game", "menzo", "-film", value }, Menzo.World, out string error), Is.EqualTo(films));

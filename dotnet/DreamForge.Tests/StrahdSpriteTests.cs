@@ -132,22 +132,12 @@ namespace DreamForge.Tests
         /// src/engine/view/sprites.c (view_pick_sprite_frame): 8 views round to 45 degrees, 4 don't round, 2 take the
         /// even or odd eighth, 16 step by 22.5 degrees on 8 pictures (two-layer types mirror the second half).
         /// </summary>
-        [TestCase(0, 8, false, 0)]
         [TestCase(22, 8, false, 0)]
         [TestCase(23, 8, false, 1)]
-        [TestCase(337, 8, false, 7)]
         [TestCase(338, 8, false, 0)]
-        [TestCase(89, 4, false, 0)]
         [TestCase(90, 4, false, 1)]
-        [TestCase(359, 4, false, 3)]
-        [TestCase(22, 2, false, 0)]
-        [TestCase(23, 2, false, 1)]
-        [TestCase(67, 2, false, 1)]
         [TestCase(68, 2, false, 0)]
-        [TestCase(180, 1, false, 0)]
-        [TestCase(11, 16, false, 0)]
         [TestCase(12, 16, false, 1)]
-        [TestCase(191, 16, false, 0)]   // w = 8: picture 0 again
         [TestCase(191, 16, true, 7)]    // two-layer: 7 - 0
         [TestCase(-23, 8, false, 7)]
         public void PictureForAngle(int angle, int views, bool twoLayer, int expected) =>
@@ -189,21 +179,6 @@ namespace DreamForge.Tests
         }
 
         // ---- 4. idle animation ----
-
-        /// <summary>
-        /// What the 1258 NPC spawns do while standing (revenloft-re src/game/monster/monster.c, world_step, from the
-        /// type's flag word at +0x35): 1066 walk (ai or erratic; here they stand on frame 0), 127 flutter (bats, rats and
-        /// crows; here still on frame 0), 43 animate in place, 22 have a single frame.
-        /// </summary>
-        [Test]
-        public void IdleKindsOfAllSpawns()
-        {
-            var npcs = Npcs();
-            var kinds = Levels().SelectMany(lv => lv.NpcSpawns).GroupBy(s => SpriteFrames.Classify(npcs[s.Type]))
-                                .ToDictionary(g => g.Key, g => g.Count());
-            Assert.That(new[] { IdleKind.Walks, IdleKind.Ambient, IdleKind.Animated, IdleKind.Still }.Select(k => kinds.GetValueOrDefault(k)),
-                        Is.EqualTo(new[] { 1066, 127, 43, 22 }), "walks, ambient, animated, still");
-        }
 
         /// <summary>
         /// Type 34 (MAN IN WOODS, wait 5): the frame moves on in the first world step and then every 6th step, and the

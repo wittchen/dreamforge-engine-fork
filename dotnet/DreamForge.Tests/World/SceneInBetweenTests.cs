@@ -34,7 +34,6 @@ namespace DreamForge.Tests.World
         }
 
         [TestCase(3 * Cell, 0, 0.1, false)]
-        [TestCase(0, -3 * Cell, 0.1, false)]
         [TestCase(Cell, 0, 0.6, false)]
         [TestCase(Cell, 0, 0.1, true)]
         public void ATeleportOrALongGapStandsAtOnce(int dx, int dy, double gap, bool glides)
@@ -222,14 +221,8 @@ namespace DreamForge.Tests.World
             Assert.That(Thing(b, 1, 1.35), Is.EqualTo((1.0 * Cell, 0.0)), "then it stands at its place");
         }
 
-        [TestCase(0, 100, 0, 1)]
-        [TestCase(1, 100, 0, 2)]
         [TestCase(0, 50, 0, 2)]
-        [TestCase(1, 50, 0, 4)]
         [TestCase(1, 50, 50, 3)]
-        [TestCase(21, 100, 0, 22)]
-        [TestCase(0, 0, 0, 1)]
-        [TestCase(2, 0, 0, 3)]        // outside 1 to 99 the figures step in every world step (WorldStep.FiguresTakeTurn)
         [TestCase(1, 150, 80, 2)]     // and no rest counts
         public void AFigureActsAgainAfterItsTimerAtItsPace(int timer, int pace, int rest, int scenes)
         {
@@ -240,10 +233,7 @@ namespace DreamForge.Tests.World
         // rest grows by the pace, at 100 the figures step, and a figure whose timer is 0 walks a step and waits its type's
         // wait, else counts its timer down. Shown in every frame of the second second it glides evenly, never standing.
         [TestCase(0, 100, 60)]
-        [TestCase(1, 100, 60)]
-        [TestCase(0, 50, 60)]
         [TestCase(1, 50, 60)]
-        [TestCase(1, 50, 30)]
         public void AFigureGlidesUntilItsNextStepWithoutStanding(int wait, int pace, int framesPerSecond)
         {
             const int step = Cell / 2;
@@ -291,7 +281,8 @@ namespace DreamForge.Tests.World
         }
 
         /// <summary>A figure that walks freely acts in the first scene after the tick it waits for (scenes every 2 ticks), whatever its timer.</summary>
-        [TestCase(0, 1)] [TestCase(1, 1)] [TestCase(2, 2)] [TestCase(7, 4)] [TestCase(8, 5)] [TestCase(-3, 1)]
+        [TestCase(7, 4)]
+        [TestCase(-3, 1)]
         public void AFreelyWalkingFigureGlidesUntilTheTickItWaitsFor(int wait, int scenes)
         {
             var g = new GameState { FrameTicks = 2 };

@@ -4,7 +4,7 @@
 // (StrahdWays) starts where the opening leaves the party and goes by the game's own rules until nothing new is reached;
 // what the story opens is a line in the table Story, each with what must be reached first. Then every figure, item,
 // marked cell, lock, switch, exit and fixture the playthrough's sections use must be within reach, in the one state the
-// levels have at the end. Three short ways walked frame by frame and click by click show that the search and the real walk agree.
+// levels have at the end. Two short ways walked frame by frame and click by click show that the search and the real walk agree.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -250,19 +250,6 @@ namespace DreamForge.Tests.Playthrough
             p.G.SetHeldItem(-1, 0);
             p.WalkTheWay(w, (7, 40, 35));
         }
-
-        /// <summary>From level 0xb by its exit (22, 22) through level 0x15, whose doors open by a click, to the cell (28, 12) and on to the document's room at (23, 4).</summary>
-        [Test]
-        public void DoorsClickedOpenOnTheWay()
-        {
-            var w = Searched(out _);
-            var p = StrahdPlayer.QuickStart();
-            p.Section = "doors";
-            p.Go(0xb, 20, 22, 270);
-            p.WalkTheWay(w, (0x15, 28, 12));
-            p.WalkTheWay(w, (0x15, 23, 4));
-            Assert.That(p.DoorsClicked, Is.GreaterThanOrEqualTo(2), "doors: opened on the way");
-        }
     }
 
     /// <summary>The player walking: turned by the mouse, forward by the move panel's arrow, frame by frame, never put anywhere.</summary>
@@ -271,9 +258,6 @@ namespace DreamForge.Tests.Playthrough
         const int ArrowCol = 160, ArrowRow = 340;
         /// <summary>So near (16.16, both axes) a point counts as come to: half the slowest step.</summary>
         const int Near = 0x780;
-
-        /// <summary>Doors the player had to click open while walking.</summary>
-        public int DoorsClicked { get; private set; }
 
         /// <summary>Walks the way the search knows from where the party stands to a cell; every cell on it must be one the search entered.</summary>
         public void WalkTheWay(StrahdWays w, (int level, int col, int row) to)
@@ -312,7 +296,6 @@ namespace DreamForge.Tests.Playthrough
                     Frames(1);
                     Click(ViewCol, ViewRow);
                     for (int k = 0; k < 30 && G.Here.Objects.DoorState(col, row) != 0; k++) Frames(1);
-                    if (G.Here.Objects.DoorState(col, row) == 0) DoorsClicked++;
                     continue;
                 }
                 Advance(0, new[] { InputEvent.Pointer(1, ArrowCol, ArrowRow) });

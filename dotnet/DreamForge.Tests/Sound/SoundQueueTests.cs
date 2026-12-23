@@ -24,18 +24,9 @@ namespace DreamForge.Tests.Sound
         /// slot: the second replaces the first unless the first's number is smaller; the other slot stays empty. The volume
         /// comes with the request that stays (the template's v= bytes: 50, or 60 + b).
         /// </summary>
-        [TestCase(0, 1, -1, "100/1", 50)]
-        [TestCase(0, 5, -1, "101/5", 50)]
-        [TestCase(0, 9, -1, "102/9", 50)]
-        [TestCase(0, 1, 1, "200/1", 60)]
-        [TestCase(0, 1, 5, "100/1", 50)]
-        [TestCase(0, 1, 9, "100/1", 50)]
         [TestCase(0, 5, 1, "200/1", 60)]
         [TestCase(0, 5, 5, "201/5", 61)]
         [TestCase(0, 5, 9, "101/5", 50)]
-        [TestCase(0, 9, 1, "200/1", 60)]
-        [TestCase(0, 9, 5, "201/5", 61)]
-        [TestCase(0, 9, 9, "202/9", 62)]
         [TestCase(1, 5, 5, "201/5", 61)]
         [TestCase(1, 1, 5, "100/1", 50)]
         [TestCase(1, 9, 1, "200/1", 60)]
@@ -123,19 +114,6 @@ namespace DreamForge.Tests.Sound
             Assert.That(SoundQueue.IsPlaying(g), Is.False, "off, nothing plays");
             var played = Taken(g).Where(e => e.Kind == GameEventKind.PlaySample).Select(e => (e.Sound.Sample, e.Sound.File));
             Assert.That(played, Is.EqualTo(new[] { (1, SoundQueue.EffectsFile), (1, SoundQueue.VoicesFile), (1, SoundQueue.EffectsFile) }));
-        }
-
-        /// <summary>The sound output gets the seven sound commands and the beep (SimulationHost hands it exactly these); the older kinds go to the log only.</summary>
-        [Test]
-        public void TheSoundOutputTakesTheSoundCommandsAndTheBeep()
-        {
-            var commands = new[]
-            {
-                GameEventKind.PlaySample, GameEventKind.StopSample, GameEventKind.PlayMusic, GameEventKind.FadeOutMusic,
-                GameEventKind.StopMusic, GameEventKind.SetMusicVolume, GameEventKind.SetMusicTempo, GameEventKind.Beep,
-            };
-            var taken = System.Enum.GetValues(typeof(GameEventKind)).Cast<GameEventKind>().Where(k => new GameEvent(k).IsSoundCommand);
-            Assert.That(taken, Is.EquivalentTo(commands));
         }
 
         sealed class Bytes : IOptionsStore

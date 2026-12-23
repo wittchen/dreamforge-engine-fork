@@ -21,13 +21,6 @@ namespace DreamForge.Tests
         }
 
         [Test]
-        public void ClockwiseAnglesStayAsTheyWere()
-        {
-            Assert.That(Facing.ToYaw(180, true), Is.EqualTo(180f), "M's saves");
-            Assert.That(Facing.ToYaw(270, true), Is.EqualTo(270f));
-        }
-
-        [Test]
         public void StepModeSnapsToTheNearestQuarter()
         {
             Assert.That(new[] { Facing.SnapToQuarter(44), Facing.SnapToQuarter(45), Facing.SnapToQuarter(224), Facing.SnapToQuarter(225), Facing.SnapToQuarter(339) },

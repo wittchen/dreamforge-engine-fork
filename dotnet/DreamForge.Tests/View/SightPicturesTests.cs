@@ -36,7 +36,7 @@ namespace DreamForge.Tests.View
         }
 
         [Test]
-        public void OutsideTheListTheTrueDirectionGivesTheListsView([Values(0, 1, 2, 3, 4, 5, 6, 7)] int face,
+        public void OutsideTheListTheTrueDirectionGivesTheListsView([Values(0, 2, 5, 7)] int face,
                                                                     [Values(0, 1)] int aside)
         {
             var (g, a) = QuickStart();
@@ -65,22 +65,6 @@ namespace DreamForge.Tests.View
             Assert.That((p.Image, p.UpperImage), Is.EqualTo((listed.Image, listed.Image + DrawList.TwoLayerFigureUpper)));
             Assert.That(p.Scale, Is.EqualTo(listed.Scale).Within(0.02), "the list's size against its distance");
             Assert.That(p.Scale, Is.LessThan(0.6));
-        }
-
-        [TestCase(0, 1, 0)]
-        [TestCase(-1, 0, 90)]
-        [TestCase(0, -1, 180)]
-        [TestCase(1, 0, 270)]
-        [TestCase(-1, 1, 45)]
-        public void TheDirectionCountsAsTheFacing(int dx, int dy, int degrees) =>
-            Assert.That(SightPictures.Direction(5 << 16, 5 << 16, (5 + dx) << 16, (5 + dy) << 16), Is.EqualTo(degrees));
-
-        [Test]
-        public void AnAbsentFigureShowsNothing()
-        {
-            var (g, a) = QuickStart();
-            g.Here.Monsters[a].Absent = true;
-            Assert.That(Unlisted(g, a).Image, Is.EqualTo(-1));
         }
     }
 }

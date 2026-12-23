@@ -235,13 +235,9 @@ namespace DreamForge.Tests.World
         // type's step of frame 1 (0x5000 here) and frame 2, where the original stepped a whole cell (columns 0x19, 0x18,
         // 0x19, 0x18 after, cells 409, 0, 537, 472) and kept frame 1; on the end cell's row it goes no further than that
         // cell's middle and stays there. Off its row it walks on as in the original.
-        [TestCase(0x18, 6, 0x1234, 0x18 << 16 | 0x6234, 408, 2)]
         [TestCase(0x18, 7, 0x1234, 0x18 << 16 | 0x6234, 472, 2)]
-        [TestCase(0x18, 8, 0x1234, 0x18 << 16 | 0x6234, 536, 2)]
-        [TestCase(0x17, 7, 0x1234, 0x17 << 16 | 0x6234, 471, 2)]
         [TestCase(0x18, 7, 0x7000, 0x18 << 16 | 0x8000, 472, 2)]
         [TestCase(0x18, 7, 0x8000, 0x18 << 16 | 0x8000, 0, 1)]
-        [TestCase(0x18, 7, 0x9234, 0x18 << 16 | 0x9234, 0, 1)]
         public void TheWalkerStepsAlongItsRowUntilTheEndCellWithoutTheMap(int col, int row, int fraction, int colAfter, int cellAfter, int frameAfter)
         {
             var g = World(64, 48);

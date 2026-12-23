@@ -33,13 +33,10 @@
     <Compile Include="$(EngineSrc)Runtime/World/SceneInBetween.cs" Link="World/SceneInBetween.cs" />
     <!-- A screen's own palette, dimmed, and the palette's fades: ScreenOverlay draws with them. -->
     <Compile Include="$(EngineSrc)Runtime/World/ScreenPalettes.cs" Link="World/ScreenPalettes.cs" />
-    <!-- The licence notices a player build carries; PlayerBuild (editor only) copies them with it. -->
-    <Compile Include="$(EngineSrc)Editor/BuildLicences.cs" Link="Build/BuildLicences.cs" />
+    <!-- Unity's services, off in a player build (PlayerBuild, editor only). -->
     <Compile Include="$(EngineSrc)Editor/BuildServices.cs" Link="Build/BuildServices.cs" />
     <!-- The check that a release build (PlayerBuild.Release*) holds no file of Steam. -->
     <Compile Include="$(EngineSrc)Editor/BuildRelease.cs" Link="Build/BuildRelease.cs" />
-    <!-- The version a player build carries (bundleVersion or -buildVersion). -->
-    <Compile Include="$(EngineSrc)Editor/BuildVersion.cs" Link="Build/BuildVersion.cs" />
     <!-- The sound output's Unity-free half: the command-line options, the playback of the commands across the two threads, the game's sound files. -->
     <Compile Include="$(EngineSrc)Runtime/Audio/AudioOptions.cs" Link="Audio/AudioOptions.cs" />
     <Compile Include="$(EngineSrc)Runtime/Audio/SoundPlayback.cs" Link="Audio/SoundPlayback.cs" />

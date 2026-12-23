@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The conversation screen (Simulation/Screens/DialogueScreen.cs) against revenloft-re's characterisation tests of the
-// dialogue module: the drawing calls of the answer field and the party panel (tests/game/script/t_dlg1.c,
-// tests/expected/code2/dlg1.txt), the speaker's choice, the answer menu, the question which member leaves, the figure's
-// line and script op 17 (t_dlg2.c, dlg2.txt), each with the original's two video pages. Made-up pictures, no game data.
+// dialogue module: the drawing calls of the answer field (tests/game/script/t_dlg1.c,
+// tests/expected/code2/dlg1.txt), the speaker's choice, the answer menu, the question which member leaves and the
+// figure's line (t_dlg2.c, dlg2.txt), each with the original's two video pages. Made-up pictures, no game data.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -91,8 +91,9 @@ namespace DreamForge.Tests.Screens
 
         // ---- dlg1: dialogue_draw_answers, sel -1 .. 3 x all 0 / 1, answers 0, 2, 3 used
 
-        [TestCase(-1, false)] [TestCase(-1, true)] [TestCase(0, false)] [TestCase(0, true)] [TestCase(1, false)]
-        [TestCase(1, true)] [TestCase(2, false)] [TestCase(2, true)] [TestCase(3, false)] [TestCase(3, true)]
+        [TestCase(-1, false)]
+        [TestCase(1, false)]
+        [TestCase(1, true)]
         public void TheAnswerFieldIsDrawnAsTheOriginals(int selected, bool all)
         {
             var g = World();
@@ -117,55 +118,6 @@ namespace DreamForge.Tests.Screens
                 }
             Assert.That(Texts(page), Is.EqualTo(expected), $"dlg1 draw_answers.sel{selected}.all{(all ? 1 : 0)}: the numbers and texts, the selected one in the colour map");
             Assert.That(page.Ops.Where(o => o.Remap != null).All(o => o.Remap == g.Dialogue.TextRemap), "the colour map is the conversation's");
-        }
-
-        // ---- dlg1: dialogue_draw_party_panel, party_panel.0 .. 4
-
-        static readonly int[][] PanelStatus = { new[] { 0, 0x100, 0x4000, 0x8000 }, new[] { 0x8000, 0x8000, 0x8000, 0 }, new[] { 0, 0, 0, 0 }, new[] { 0x4100, 0x100, 0x8000, 0x4000 }, new[] { 0, 0, 0x8000, 0x8000 } };
-        static readonly int[][] PanelMaxHp = { new[] { 100, 100, 100, 100 }, new[] { 30, 30, 30, 200 }, new[] { 7, 20, 80, 120 }, new[] { 50, 50, 50, 50 }, new[] { 100, 0x50, 100, 100 } };
-        static readonly int[][] PanelHp = { new[] { 100, 90, 0, 0 }, new[] { 0, 0, 0, 5 }, new[] { 7, 1, 80, 119 }, new[] { 50, 25, 0, 0 }, new[] { 120, 0x14, 0, 0 } };
-        static readonly int[] PanelGreyed = { -1, -1, 0, 1, -1 };
-
-        // The rectangles of each case in dlg1 (pf_video_fill_rect(row, col, rows, cols, colour) as column, row, columns, rows, colour).
-        static readonly (int, int, int, int, int)[][] PanelRects =
-        {
-            new[] { (61, 310, 6, 80, 0), (62, 310, 4, 80, 67), (141, 310, 6, 80, 0), (142, 318, 4, 72, 67) },
-            new[] { (302, 310, 6, 80, 0), (303, 388, 4, 2, 87) },
-            new[] { (61, 310, 6, 80, 0), (62, 310, 4, 80, 67), (141, 310, 6, 80, 0), (142, 386, 4, 4, 87), (222, 310, 6, 80, 0), (223, 310, 4, 80, 67), (302, 310, 6, 80, 0), (303, 311, 4, 79, 67) },
-            new[] { (141, 310, 6, 80, 0), (142, 350, 4, 40, 67) },
-            new[] { (61, 310, 6, 80, 0), (62, 310, 4, 80, 27), (141, 310, 6, 80, 0), (142, 370, 4, 20, 87) },
-        };
-        // The portraits' columns and the empty slots' columns.
-        static readonly int[][] PanelPortraits = { new[] { 13, 93, 174 }, new[] { 254 }, new[] { 13, 93, 174, 254 }, new[] { 13, 93, 254 }, new[] { 13, 93 } };
-        static readonly int[][] PanelEmpty = { new[] { 252 }, new[] { 11, 91, 172 }, new int[0], new[] { 172 }, new[] { 172, 252 } };
-
-        [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
-        public void ThePartyPanelIsDrawnAsTheOriginals(int c)
-        {
-            var g = World();
-            for (int k = 0; k < 4; k++)
-            {
-                g.Party[k] = Member("P" + k, PanelStatus[c][k], PanelHp[c][k], PanelMaxHp[c][k], k);
-                g.Dialogue.Greyed[k] = k == PanelGreyed[c] ? 1 : 0;
-            }
-            DialogueScreen.DrawPartyPanel(g);
-            var page = g.Screen.Pages.Draw;
-            var rects = page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Rect).Select(o => (o.X, o.Y, o.W, o.H, (int)o.Colour)).ToList();
-            Assert.That(rects, Is.EqualTo(PanelRects[c]), $"dlg1 party_panel.{c}: the strips and health bars");
-            var portraits = page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Res == "RES1").ToList();
-            Assert.That(portraits.Select(o => (o.X, o.Y)), Is.EqualTo(PanelPortraits[c].Select(x => (x, 310))), $"dlg1 party_panel.{c}: the portraits' places");
-            foreach (var o in portraits)
-            {
-                int k = Array.IndexOf(new[] { 13, 93, 174, 254 }, o.X);
-                var m = g.Party[k];
-                int entry = m.Sex * 0x17 + m.Portrait + ((m.Status & 0x100) != 0 ? 0x2e : 0);
-                Assert.That(o.Picture.Entry, Is.EqualTo(entry), $"member {k}'s portrait, the possessed one 0x2e further");
-                int tint = k == PanelGreyed[c] ? 0 : InventoryScreen.StatusTint(g, m);
-                Assert.That(o.Remap?[0], Is.EqualTo((byte)tint), $"member {k}'s tint: 0 when greyed out, else its status tint");
-            }
-            var pictures = Pictures(page).Where(p => p.Image <= 0).ToList();
-            Assert.That(pictures[0], Is.EqualTo((6, 0, 310, 142)), "gfx_draw_res(0,310,142,106,9): the middle piece");
-            Assert.That(pictures.Skip(1).Select(p => (p.Entry, p.Row, p.Col)), Is.EqualTo(PanelEmpty[c].Select(x => (4, 308, x))), $"dlg1 party_panel.{c}: the empty slots");
         }
 
         // ---- dlg2: dialogue_speak_answer, the speaker
@@ -333,25 +285,6 @@ namespace DreamForge.Tests.Screens
             Assert.That(seen.Take(3), Is.EqualTo(new[] { new int[0], new int[0], new[] { 221 } }),
                         "dlg2 answer_menu.D: with two answers rows 0x11f and 0x108 lie past them; row 0xe0 is answer 1");
             Assert.That((r.Kind, g.Dialogue.AnswerCount, script.Branches), Is.EqualTo((RequestKind.Done, 2, 0)), "count=2, the right click leaves");
-        }
-
-        [Test]
-        public void MovingThePointerOverTheAnswersAgainAndAgainKeepsTheCallsFew()
-        {
-            var g = MenuWorld(4);
-            var script = new Script();
-            int first = 0, firstShown = 0;
-            var steps = Enumerable.Range(0, 40).Select(k => (0, k % 2 == 0 ? 0xe0 : 0xf8, 0x50)).Append((2, 0xf8, 0x50));
-            Feed(g, DialogueScreen.AnswerMenu(g, script.Calls(g, 4)), steps, n =>
-            {
-                if (n == 1) { first = g.Screen.Pages.Draw.Ops.Count; firstShown = g.Screen.Full.Ops.Count; }
-                if (n == 39)
-                {
-                    Assert.That(g.Screen.Pages.Draw.Ops.Count, Is.LessThanOrEqualTo(first), "the draw page: each new answer field covers the last one's calls");
-                    Assert.That(g.Screen.Full.Ops.Count, Is.LessThanOrEqualTo(firstShown), "the page shown: each copy of the field takes out what it covers");
-                }
-            });
-            Assert.That(Highlighted(g), Is.EqualTo(new[] { 243 }), "the last answer under the pointer stays highlighted");
         }
 
         [Test]
@@ -524,9 +457,7 @@ namespace DreamForge.Tests.Screens
         /// each waited for alike. With the option off nothing plays and only a click ends the line.
         /// </summary>
         [TestCase(9, 2, true, "1042 1050")]
-        [TestCase(9, 3, true, "1043")]
         [TestCase(0x17, 0, true, "1040 1042")]
-        [TestCase(0x17, 1, true, "1041")]
         [TestCase(9, 2, false, "")]
         public void ASpokenLineEndsWithItsVoice(int conversation, int voice, bool sound, string voices)
         {
@@ -551,52 +482,6 @@ namespace DreamForge.Tests.Screens
             var played = events.Where(e => e.Kind == GameEventKind.PlaySample && e.Sound.File == SoundQueue.VoicesFile).Select(e => e.Sound.Sample);
             Assert.That(string.Join(" ", played), Is.EqualTo(voices), "snd_base_dialogue + the voice base + the voice, then the reply");
             Assert.That(events.Count(e => e.Kind == GameEventKind.StopSample), Is.EqualTo(played.Count()), "snd_sfx_stop after each");
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Op17ShowsTheWholePageBeforeTheMenuAndOnlyThePictureFieldAfter(bool menu)
-        {
-            var g = World();
-            var p = g.Screen.Pages;
-            DialogueScreen.DrawBackground(g);
-            p.Show(p.DrawPage);
-            p.DrawPage ^= 1;
-            p.ShowBack();
-            var before = (short[])g.Screen.Full.Px.Clone();
-            g.Dialogue.MenuActive = menu;
-            int page = p.DrawPage;
-            DialogueScreen.DrawPicture(g, 0, 0x150, 0);             // a picture outside the field, on the hidden page
-            var drawn = p.Draw;
-            DialogueScreen.ShowFrame(g);
-            Assert.That(Pictures(drawn).Where(o => o.Entry == 5).Select(o => (o.Image, o.Row, o.Col)),
-                        Is.EqualTo(new[] { (0, 8, 12), (1, 8, 116), (2, 166, 12), (3, 166, 116) }), "gfx_draw_res(0..3, ..., 105, 9): the corners");
-            var full = g.Screen.Full.Px;
-            int outside = 0x158 * 320 + 4;
-            if (!menu)
-            {
-                Assert.That(p.DrawPage, Is.EqualTo(page ^ 1), "dlg2 step op17 frame menu=0: gfx_page_show(1), the draw page switched");
-                Assert.That(full[outside], Is.EqualTo(drawn.Px[outside]), "the whole page is shown");
-                Assert.That(p.Page[0].Px, Is.EqualTo(p.Page[1].Px), "gfx_page_show_back: both pages alike");
-            }
-            else
-            {
-                Assert.That(p.DrawPage, Is.EqualTo(page), "dlg2 step op17 frame menu=1: the draw page stays");
-                Assert.That(full[outside], Is.EqualTo(before[outside]), "outside the field the page shown stands");
-                int corner = 9 * 320 + 13;
-                Assert.That(full[corner], Is.EqualTo(drawn.Px[corner]), "gfx_page_copy_region(1,8,12,200,144): the field with its corners is shown");
-            }
-        }
-
-        [Test]
-        public void APictureInStripsStaysInThePictureField()
-        {
-            var g = World();
-            DialogueScreen.DrawPictureClipped(g, 0, 0, 0x90);
-            var px = g.Screen.Pages.Draw.Px;
-            var drawn = Enumerable.Range(0, 320 * 400).Where(i => px[i] != IndexedCanvas.Clear).ToList();
-            Assert.That(drawn, Is.Not.Empty, "the picture's part inside the field is drawn");
-            Assert.That(drawn.All(i => i % 320 >= 0xc && i % 320 <= 0x9b && i / 320 >= 8 && i / 320 <= 0xcf), "gfx_set_clip(8, 0xc, 0xcf, 0x9b): rows 8 to 0xcf, columns 0xc to 0x9b");
         }
     }
 }

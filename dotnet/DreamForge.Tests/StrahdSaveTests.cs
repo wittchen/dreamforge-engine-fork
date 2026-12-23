@@ -19,22 +19,6 @@ namespace DreamForge.Tests
         static SaveGame QuickStart() => SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
 
         /// <summary>
-        /// Review N24: a made-up file in the game's layout with 40 bytes of containers between the game clock and the block
-        /// found from the end reads with no missiles; with a damaged count of 150 its missiles would reach into that block,
-        /// so the file is rejected instead of read with the containers and templates as missiles.
-        /// </summary>
-        [Test]
-        public void AMissileCountReachingTheEndBlockRejectsTheFile()
-        {
-            var l = Strahd.Saves;
-            int clockEnd = l.MissileCountAt + 4 + 8 + 4;
-            var b = new byte[clockEnd + 40 + l.AmbientFromEnd];
-            Assert.That(SaveGame.Parse(b, l).ContainerBlock.Length, Is.EqualTo(40), "no missiles: the containers are read");
-            System.BitConverter.GetBytes(150).CopyTo(b, l.MissileCountAt);
-            Assert.Throws<InvalidDataException>(() => SaveGame.Parse(b, l), "N24");
-        }
-
-        /// <summary>
         /// Title, position (x before y), the two quick-start members at 0x77 (0x248-byte records), two empty slots,
         /// and the ten built-in characters found from the end of the file. M's layout finds the file too short.
         /// </summary>

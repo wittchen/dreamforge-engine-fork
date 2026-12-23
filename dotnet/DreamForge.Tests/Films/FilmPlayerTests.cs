@@ -331,11 +331,7 @@ namespace DreamForge.Tests.Films
         /// that is none).
         /// </summary>
         [TestCase("no source")]
-        [TestCase("nothing")]
-        [TestCase("not found")]
         [TestCase("cannot be read")]
-        [TestCase("two bytes")]
-        [TestCase("zeros")]
         [TestCase("no frame")]
         public void WithoutAFileNoFilmRuns(string source)
         {

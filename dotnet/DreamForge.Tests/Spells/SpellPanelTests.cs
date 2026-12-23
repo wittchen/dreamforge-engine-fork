@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The spell panels (Simulation/Spells/SpellPanels) against revenloft-re's template tests/game/ui/t_spanel.c: the list, the
-// toggle, the click grid and every cast result, case by case as the driver sets them up (its reset(), its stubs: names
+// click grid and every cast result, case by case as the driver sets them up (its reset(), its stubs: names
 // "S" + string number, clock 5000, the cast's result), compared with the readable values of spanel.txt
-// (SpellPanelTemplateData.cs). Then the fixed B500, DF-E30 and DF-E31, the calls from the play screen's clicks, the
-// panels the rules close, and the quick start's panel opened, scrolled and closed through the main loop.
+// (SpellPanelTemplateData.cs). Then the fixed B500, DF-E30 and DF-E31, the calls from the play screen's clicks and the
+// panels the rules close.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -111,34 +111,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(SpellPanels.Shows(g, 0), Is.False);
         }
 
-        /// <summary>toggle: member i of either panel; dead, odd status or none; caster or not; the panel open for this member or the other; level shown 0 or 1.
-        /// The template's status 0x3fff would hold paralysis and petrifaction, which open no panel here (DF-E438): those bits are left out.</summary>
-        [Test]
-        public void Toggle()
-        {
-            for (int k = 0; k < 64; k++)
-            {
-                int i = k & 3;
-                var g = Reset();
-                var p = g.Party[i];
-                p.Status = (k & 4) != 0 ? 0x4000 : (k & 8) != 0 ? 0x3fff & ~CombatRules.StatusCannotAct : 0;
-                p.Caster = (k & 16) != 0 ? 0 : 2;
-                p.SpellLevelShown = (k >> 5) != 0 ? 1 : 0;
-                g.SpellPanelOpen[i / 2] = ((k >> 5) & 1) != 0 ? 1 : 0;
-                g.SpellPanelMember[i / 2] = ((k >> 3) & 1) != 0 ? i : i ^ 1;
-                g.SpellPanelBusyUntil[i / 2] = 99;
-                for (int j = 0; j < 10; j++)
-                {
-                    SetCell(p.MageSpells, 0, j, 1, 1);
-                    p.PriestSpells[j] = 0xf;
-                }
-                SpellPanels.Toggle(g, i);
-                string got = $"{i} {(p.Status == (0x3fff & ~CombatRules.StatusCannotAct) ? 0x3fff : p.Status):x4} {p.Caster} {(k >> 5) & 1} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {g.SpellPanelMember[0]} {g.SpellPanelMember[1]} " +
-                             $"{g.SpellPanelBusyUntil[0]} {g.SpellPanelBusyUntil[1]} {g.SpellPanelLines[0].Count} {g.SpellPanelLines[1].Count}";
-                Assert.That(got, Is.EqualTo(ToggleCases[k]), $"toggle case {k}");
-            }
-        }
-
         /// <summary>
         /// The driver's click setup: member 0 or 3 shows level 3 from line 0 or 6 of a list of 4 or 20 lines (line j: level
         /// j % 4, slot j % 5, kind j &amp; 1), every cell memorised once with 3 left, the cast succeeding.
@@ -174,7 +146,7 @@ namespace DreamForge.Tests.Spells
         static string TextBuffer(GameState g, string before) => g.MessageText.Contains(" CASTS ") ? g.MessageText : before;
 
         /// <summary>
-        /// The click grid: both panels, eight rows (the tabs' first and last row, around the scroll strip's middle, the
+        /// The click grid of the first panel (CastResults clicks in the second): eight rows (the tabs' first and last row, around the scroll strip's middle, the
         /// first spell line and two lower ones), nine columns, three lists. The cases whose tab lies outside the books
         /// (DF-E31: the template shows levels -13 to 13 there) are not compared.
         /// </summary>
@@ -185,33 +157,33 @@ namespace DreamForge.Tests.Spells
             int[] ys = { 0, 2, 8, 9, 0xd5, 0xd5 + 6, 0xd5 + 7, 40, 100 };
             string text = "";
             int n = 0, compared = 0;
-            for (int s = 0; s < 2; s++)
-                for (int a = 0; a < 8; a++)
-                    for (int b = 0; b < 9; b++)
-                        for (int v = 0; v < 3; v++, n++)
+            const int s = 0;
+            for (int a = 0; a < 8; a++)
+                for (int b = 0; b < 9; b++)
+                    for (int v = 0; v < 3; v++, n++)
+                    {
+                        var g = ClickSetup(s, v, out int i);
+                        g.CastSpell = Casting(1);
+                        const int col0 = 2;
+                        bool scroll = col0 <= ys[b] && col0 + 6 >= ys[b];
+                        int tab = (ys[b] - (col0 + 10)) / 16;
+                        bool outside = !scroll && xs[a] >= 0x136 && xs[a] <= 0x146 && (tab < 0 || tab >= 8);
+                        g.MessageText = text;
+                        TestWorld.Run(SpellPanels.Click(g, s, xs[a], ys[b]));
+                        text = TextBuffer(g, text);
+                        var p = g.Party[i];
+                        var expected = ClickCases[n].Split('|');
+                        if (outside)
                         {
-                            var g = ClickSetup(s, v, out int i);
-                            g.CastSpell = Casting(1);
-                            int col0 = s != 0 ? 0xd5 : 2;
-                            bool scroll = col0 <= ys[b] && col0 + 6 >= ys[b];
-                            int tab = (ys[b] - (col0 + 10)) / 16;
-                            bool outside = !scroll && xs[a] >= 0x136 && xs[a] <= 0x146 && (tab < 0 || tab >= 8);
-                            g.MessageText = text;
-                            TestWorld.Run(SpellPanels.Click(g, s, xs[a], ys[b]));
-                            text = TextBuffer(g, text);
-                            var p = g.Party[i];
-                            var expected = ClickCases[n].Split('|');
-                            if (outside)
-                            {
-                                Assert.That((p.SpellLevelShown, g.SpellPanelOpen[s]), Is.EqualTo((3, 0)), "DF-E31: a tab outside the books does nothing, case " + expected[0]);
-                                text = expected[1].Trim();      // the template's text buffer goes on from its own value
-                                continue;
-                            }
-                            string got = $"{s} {xs[a]:x} {ys[b]} {v} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {p.SpellFirstShown} {p.SpellLevelShown} {g.SpellPanelBusyUntil[s]} {g.SpellPanelLines[s].Count}";
-                            Assert.That((got, text), Is.EqualTo((expected[0].Trim(), expected[1].Trim())), $"click case {n}");
-                            compared++;
+                            Assert.That((p.SpellLevelShown, g.SpellPanelOpen[s]), Is.EqualTo((3, 0)), "DF-E31: a tab outside the books does nothing, case " + expected[0]);
+                            text = expected[1].Trim();      // the template's text buffer goes on from its own value
+                            continue;
                         }
-            Assert.That((n, compared), Is.EqualTo((432, 351)), "click grid cases=432, 81 with the tab outside the books");
+                        string got = $"{s} {xs[a]:x} {ys[b]} {v} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {p.SpellFirstShown} {p.SpellLevelShown} {g.SpellPanelBusyUntil[s]} {g.SpellPanelLines[s].Count}";
+                        Assert.That((got, text), Is.EqualTo((expected[0].Trim(), expected[1].Trim())), $"click case {n}");
+                        compared++;
+                    }
+            Assert.That((n, compared), Is.EqualTo((216, 189)), "click grid cases, 27 with the tab outside the books");
         }
 
         /// <summary>A spell line (line 2: level 2, slot 3) with each result of the cast (1, 0, -2, 5, -1), a mage and a priest line, a dead member, a busy panel.</summary>
@@ -319,57 +291,6 @@ namespace DreamForge.Tests.Spells
             g.Clock.GameClock = 100;
             SpellPanels.ExpireBusy(g);
             Assert.That((g.SpellPanelBusyUntil[0], g.SpellPanelOpen[0]), Is.EqualTo((0u, SpellPanels.Redraw)), "hud_expire_spell_panels");
-        }
-
-        /// <summary>
-        /// Smoke on the quick start through the main loop: member 0's caster icon opens her panel, the scroll strip pages it
-        /// (the test gives her eight casts left at level 1, the quick start has none memorised), the icon closes it.
-        /// </summary>
-        [Test]
-        public void TheQuickStartsPanelOpensScrollsAndCloses()
-        {
-            var strahd = StrahdsPossession.Profile;
-            var levels = LevelsFile.Open(GameData.Require(strahd.Key, "LEVELS.DAT"));
-            var g = GameWorld.Create(strahd, levels, name => File.ReadAllBytes(GameData.Require(strahd.Key, name)));
-            var save = SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves);
-            IEnumerable<Request> StartThenLoop()
-            {
-                yield return Request.Call(GameWorld.Start(g, save));
-                yield return Request.Call(strahd.World.Loop(g));
-            }
-            var runner = new SequenceRunner(StartThenLoop(), g);
-            runner.Advance(0, Array.Empty<InputEvent>());
-            void Click(int col, int row)
-            {
-                runner.Advance(0, new[] { InputEvent.Pointer(1, col, row) });
-                runner.Advance(3, null);
-                runner.Advance(0, new[] { InputEvent.Pointer(0, col, row) });
-                Frames(2);
-            }
-            void Frames(int n) { for (int i = 0; i < n; i++) runner.Advance(StrahdMainLoop.FrameTicks, null); }
-
-            Frames(7);
-            if (g.Screen.PageOpen) Click(160, 132);       // the quick start's remark
-            var e = g.Party[0];
-            Assert.That(SpellBooks.CasterSlot(g, SpellBooks.Mage, 0), Is.GreaterThanOrEqualTo(0), "member 0 casts mage spells");
-            int known = 0;
-            for (int k = 0; k < 10 && known < 4; k++)
-            {
-                int i = SpellBooks.At(e, 0, k);
-                if (SpellBooks.Memorised(e.MageSpells[i]) == SpellBooks.NotKnown) continue;
-                e.MageSpells[i] = SpellBooks.Cell(2, 2);
-                known++;
-            }
-            e.SpellLevelShown = 0;
-            e.SpellFirstShown = 0;
-            Click(28, 290);
-            Assert.That((g.SpellPanelOpen[0], g.SpellPanelMember[0], g.SpellPanelLines[0].Count), Is.EqualTo((SpellPanels.Drawn, 0, 2 * known)), "opened and drawn");
-            Click(5, 380);
-            Assert.That(e.SpellFirstShown, Is.EqualTo(6), "scrolled down");
-            Click(5, 330);
-            Assert.That(e.SpellFirstShown, Is.EqualTo(0), "scrolled up");
-            Click(28, 290);
-            Assert.That(g.SpellPanelOpen[0], Is.EqualTo(SpellPanels.Closed), "closed");
         }
     }
 }

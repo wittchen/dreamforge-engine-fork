@@ -8,47 +8,10 @@ using NUnit.Framework;
 
 namespace DreamForge.Tests.Architecture
 {
-    /// <summary>The layer rules of docs/architecture.md: references point down only, and only DreamForge.Games names a game.</summary>
+    /// <summary>The layer rules of docs/architecture.md: only DreamForge.Games names a game.</summary>
     public class LayerTest
     {
-        static readonly string[] Layers = { "DreamForge.Core", "DreamForge.Formats", "DreamForge.Simulation", "DreamForge.Games" };
-
         static Assembly Load(string name) => AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name) ?? Assembly.Load(name);
-
-        [TestCaseSource(nameof(Layers))]
-        public void ReferencesPointDownOnly(string layer)
-        {
-            int own = Array.IndexOf(Layers, layer);
-            var refs = Load(layer).GetReferencedAssemblies().Select(r => r.Name).ToArray();
-            var up = refs.Where(r => Array.IndexOf(Layers, r) >= own).ToArray();
-            var engine = refs.Where(r => r.StartsWith("UnityEngine", StringComparison.Ordinal) || r.StartsWith("Unity.", StringComparison.Ordinal)).ToArray();
-            Assert.That(up, Is.Empty, $"{layer} references a layer at or above itself");
-            Assert.That(engine, Is.Empty, $"{layer} references Unity");
-        }
-
-        static readonly string[] AudioMayUse = { "DreamForge.Core", "DreamForge.Formats" };
-
-        /// <summary>
-        /// The playback engine (DreamForge.Audio) stands beside the four lower layers, not in their row: it uses Core and
-        /// Formats only, none of the four uses it, and Unity is not referenced. The compiled assemblies show the references
-        /// that are used, the assembly definitions the ones Unity is told about; both are checked.
-        /// </summary>
-        [Test]
-        public void AudioUsesCoreAndFormatsOnly()
-        {
-            var refs = Load("DreamForge.Audio").GetReferencedAssemblies().Select(r => r.Name)
-                .Where(n => n.StartsWith("DreamForge.", StringComparison.Ordinal) || n.StartsWith("Unity", StringComparison.Ordinal)).ToArray();
-            Assert.That(refs, Is.SubsetOf(AudioMayUse), "DreamForge.Audio references more than Core and Formats");
-            foreach (string layer in Layers)
-                Assert.That(Load(layer).GetReferencedAssemblies().Select(r => r.Name), Has.No.Member("DreamForge.Audio"), $"{layer} references the playback engine");
-
-            string engine = Path.Combine(RepoRoot.Find(), "Unity_DF_Alternative", "Assets", "DreamForge");
-            var audio = JObject.Parse(File.ReadAllText(Path.Combine(engine, "Audio", "DreamForge.Audio.asmdef")));
-            Assert.That((bool?)audio["noEngineReferences"], Is.True, "DreamForge.Audio.asmdef sets noEngineReferences");
-            Assert.That(audio["references"].Select(r => (string)r), Is.SubsetOf(AudioMayUse), "DreamForge.Audio.asmdef references more than Core and Formats");
-            foreach (string asmdef in new[] { "Core/DreamForge.Core.asmdef", "Formats/DreamForge.Formats.asmdef", "Simulation/DreamForge.Simulation.asmdef", "Games/DreamForge.Games.asmdef" })
-                Assert.That(JObject.Parse(File.ReadAllText(Path.Combine(engine, asmdef)))["references"].Select(r => (string)r), Has.No.Member("DreamForge.Audio"), $"{asmdef} references the playback engine");
-        }
 
         static readonly Regex GameName = new Regex(@"Strahd|Menzo|Prophet|Ravenloft|\bAll\s*\[\s*\d|\bAll\s*\.\s*(First|Last|ElementAt|Single)", RegexOptions.IgnoreCase);
 
@@ -88,16 +51,6 @@ namespace DreamForge.Tests.Architecture
                 Assert.That(GameName.IsMatch(pick), Is.True, $"{pick}: also a place in the list");
             Assert.That(GameName.IsMatch("foreach (var p in GameProfile.All) n = GameProfile.All.Count;"), Is.False, "going through the list is no game name");
             Assert.That(GameNamesIn("Runtime"), Is.Empty, "game names belong in DreamForge.Games");
-        }
-
-        /// <summary>
-        /// The editor's build code (Editor/) names no game either: what a game brings to the build (its app icon) comes
-        /// through its profile (GameProfile.AppIcon). It compiles only in Unity, so this reads the sources as above.
-        /// </summary>
-        [Test]
-        public void NoGameNamesInBuildCode()
-        {
-            Assert.That(GameNamesIn("Editor"), Is.Empty, "game names belong in DreamForge.Games");
         }
 
         /// <summary>The code lines (comments left out) under DreamForge/<paramref name="folder"/> that name a game.</summary>

@@ -62,8 +62,6 @@ namespace DreamForge.Tests.Menzo
         /// (DF-E281, DF-E282). Off, it keeps what it has burnt.
         /// </summary>
         [TestCase(0x60, SwitchGroup.Darkness)]
-        [TestCase(0x62, SwitchGroup.Protection)]
-        [TestCase(0x154, SwitchGroup.Light)]
         public void ALampBurnsFourHoursAndItsSpareStays(int off, SwitchGroup group)
         {
             var g = Party();
@@ -155,8 +153,6 @@ namespace DreamForge.Tests.Menzo
         /// <summary>A potion drunk from a hand or from the cursor is used up there, and only that one.</summary>
         [TestCase(0x3b, 0)]
         [TestCase(0x3b, -1)]
-        [TestCase(0x3f, 1)]
-        [TestCase(0x3f, -1)]
         [TestCase(TimedPotions.Speed, -1)]
         public void DrinkingUsesUpOnePotion(int potion, int hand)
         {

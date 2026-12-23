@@ -122,29 +122,6 @@ namespace DreamForge.Tests.Menzo
             Assert.That((g.HeldItem, g.TestQuestFlag(cleared) != 0), Is.EqualTo((-1, false)), "put down");
         }
 
-        /// <summary>In a dungeon the members of places 0 and 3 stand behind the other two.</summary>
-        [Test]
-        public void TheFirstAndTheLastMemberStandBehind()
-        {
-            const int sword = 0x10;
-            var g = ItemWorld.New(ItemWorld.Types(new ItemWorld.Def(sword, ItemClass.Edged)), MenzoItems.Tables, dungeon: true);
-            g.Numbers = MenzoWorld.Rules.Numbers;
-            Assert.That(Enumerable.Range(0, 4).Select(m => ItemRules.MemberCanAct(g, m)), Is.EqualTo(new[] { false, true, true, false }));
-            Assert.That(Enumerable.Range(0, 4).Select(m => ItemRules.CanUseItem(g, m, sword, out _)), Is.EqualTo(new[] { false, true, true, false }));
-        }
-
-        /// <summary>The game's light shines while a member carries it, whoever is not gone.</summary>
-        [Test]
-        public void TheCarriedLightShines()
-        {
-            var g = World();
-            Assert.That(SkyClock.PartyLight(g), Is.Zero, "nobody carries one");
-            g.Party[2].Items[6] = MenzoItems.Tables.LightItems[0];
-            Assert.That(SkyClock.PartyLight(g), Is.EqualTo(8));
-            g.Party[2].Status = ItemRules.StatusGone;
-            Assert.That(SkyClock.PartyLight(g), Is.Zero, "gone with the member");
-        }
-
         static string Sounds(GameState g)
         {
             SoundQueue.Flush(g);

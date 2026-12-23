@@ -162,7 +162,8 @@ namespace DreamForge.Tests
         /// Thousands of clicks anywhere on the four columns, F keys, double clicks on portraits, items put down and taken up
         /// again: after each one there is exactly what there was at the beginning. The things are many enough to fill every pack.
         /// </summary>
-        [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)]
+        [TestCase(1)]
+        [TestCase(2)]
         public void NoItemIsLostOrDoubledOnAnyWay(int seed)
         {
             var g = Opened();

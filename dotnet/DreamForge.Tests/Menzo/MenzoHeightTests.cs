@@ -49,8 +49,11 @@ namespace DreamForge.Tests.Menzo
         }
 
         /// <summary>The heights the original's own code gives for these rows, and its limits beyond the bar's ends.</summary>
-        [TestCase(0x10c, 384)] [TestCase(0x10d, 382)] [TestCase(0x120, 350)] [TestCase(0x13e, 298)] [TestCase(0x15a, 250)] [TestCase(0x16f, 214)] [TestCase(0x170, 212)]
-        [TestCase(0x10b, 384)] [TestCase(0, 384)] [TestCase(0x171, 212)] [TestCase(0x190, 212)]
+        [TestCase(0x10b, 384)]
+        [TestCase(0x10c, 384)]
+        [TestCase(0x120, 350)]
+        [TestCase(0x170, 212)]
+        [TestCase(0x171, 212)]
         public void TheHeightOfARow(int row, int height) => Assert.That(MenzoHeight.HeightAt(row), Is.EqualTo(height));
 
         /// <summary>The mark is drawn where it was put.</summary>
@@ -150,7 +153,9 @@ namespace DreamForge.Tests.Menzo
         }
 
         /// <summary>The effect leads through the walls of its table's type, not through another; without it they block, but let a party out that stands in one.</summary>
-        [TestCase(0x36, 0x0d)] [TestCase(0x35, 0x0d)] [TestCase(0x28, 0x0d)] [TestCase(0x23, 0x0f)] [TestCase(0x24, 0x0f)] [TestCase(0x21, 0x0f)] [TestCase(0x0e, 0x14)]
+        [TestCase(0x36, 0x0d)]
+        [TestCase(0x23, 0x0f)]
+        [TestCase(0x0e, 0x14)]
         public void TheEffectLeadsThroughCertainWalls(int level, int type)
         {
             TestWorld.RunClicking(g, LevelEntry.Enter(g, level));

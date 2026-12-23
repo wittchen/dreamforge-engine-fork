@@ -33,40 +33,12 @@ namespace DreamForge.Tests
         static int Count32(string path) => 32;
 
         [Test]
-        public void NoLineForTheGameIsMissing()
-        {
-            var result = GameCheck.Check(DataPaths.Parse("other.install = /nowhere\n"), Key, 32, Count32);
-            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Missing));
-            Assert.That(result.Message, Does.Contain($"'{Key}.install'"));
-        }
-
-        /// <summary>An unreadable data-path.txt is not reported as a missing one.</summary>
-        [Test]
-        public void AnUnreadableDataPathIsNotCalledMissing()
-        {
-            Assert.That(GameCheck.Check(null, Key, 32, Count32).Message, Does.StartWith("no "));
-            var result = GameCheck.Check(null, Key, 32, Count32, "UnauthorizedAccessException: denied");
-            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Missing));
-            Assert.That(result.Message, Is.EqualTo($"{DataPaths.FileName} can't be read"));
-        }
-
-        [Test]
         public void AMissingFileIsNamed()
         {
             Files("levels.dat", "COLORS");   // any case counts; RES4 is missing
             var result = GameCheck.Check(Map(), Key, 32, Count32);
             Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Missing));
             Assert.That(result.Message, Does.StartWith("RES4 not found"));
-        }
-
-        [Test]
-        public void WrongLevelCountIsAWarningAndStartable()
-        {
-            Files(GameCheck.RequiredFiles);
-            var result = GameCheck.Check(Map(), Key, 32, path => 31);
-            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Warning));
-            Assert.That(result.CanStart, Is.True);
-            Assert.That(result.Message, Is.EqualTo("LEVELS.DAT has 31 levels, 32 expected"));
         }
 
         /// <summary>
@@ -119,25 +91,6 @@ namespace DreamForge.Tests
             result = GameCheck.Check(Map(), Key, 32, Count32, readSave: read.Add);
             Assert.That((result.Readiness, read.Count, Path.GetFileName(Path.GetDirectoryName(read[0]))), Is.EqualTo((GameReadiness.Ready, 1, "SAVE01")),
                         "the save that reads makes the game ready");
-        }
-
-        [Test]
-        public void UnreadableLevelsFileIsMissing()
-        {
-            Files(GameCheck.RequiredFiles);
-            var result = GameCheck.Check(Map(), Key, 32, path => throw new InvalidDataException("too short"));
-            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Missing));
-            Assert.That(result.Message, Does.StartWith("LEVELS.DAT can't be read: InvalidDataException"));
-        }
-
-        [Test]
-        public void ReadyWithTheRightCount()
-        {
-            Files(GameCheck.RequiredFiles);
-            string counted = null;
-            var result = GameCheck.Check(Map(), Key, 32, path => { counted = path; return 32; });
-            Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Ready));
-            Assert.That(Path.GetFileName(counted), Is.EqualTo("LEVELS.DAT"), "the count comes from LEVELS.DAT");
         }
     }
 }

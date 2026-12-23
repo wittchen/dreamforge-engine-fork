@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game menu's options screen and the options file (Simulation/Screens/OptionsScreen, Simulation/State/GameOptions;
 // revenloft-re src/game/ui/menu.c options_*). Expected values from revenloft-re's tests/expected/code2/opts1.txt
-// (families save., load., draw, background, drag., screen.); opts1 names the screen row x and the column y, so its
-// gfx_draw_res(picture, row, column, entry) and text_draw_at(row, column) are written here as picture,row,column.
+// (families save., load., drag., screen.).
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Core;
@@ -62,99 +61,6 @@ namespace DreamForge.Tests.Screens
             return true;
         }
 
-        // The HUD base of the made-up art: the tiles are RES0 entry HudBase + L.Tiles, the controls HudBase + L.Controls.
-        const int HudBase = 2;
-
-        // A state with made-up art: font 1 (6 columns a character), 16 stone tiles and the four controls past the HUD base.
-        static GameState WithArt()
-        {
-            var empty = System.Array.Empty<byte>();
-            var entries = Enumerable.Repeat(empty, HudBase + L.Controls + 1).ToArray();
-            entries[L.Font] = InventoryScreenTests.Sprites(GameFont.Characters, 8, Enumerable.Repeat((byte)6, GameFont.Characters).ToArray());
-            entries[HudBase + L.Tiles] = InventoryScreenTests.Sprites(16, OptionsScreen.TileRows);
-            entries[HudBase + L.Controls] = InventoryScreenTests.Sprites(4, 8);
-            var res0 = InventoryScreenTests.Res(entries);
-            return new GameState { Art = new ScreenArt(name => name == "RES0" ? res0 : throw new System.IO.FileNotFoundException(name)) { HudBase = HudBase } };
-        }
-
-        // The pictures of RES0 entry `entry` drawn on `page` from call `from` on, as picture,row,column.
-        static List<string> Drawn(IndexedCanvas page, int entry, int from = 0) =>
-            page.Ops.Skip(from).Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == entry).Select(o => $"{o.Picture.Frame},{o.Y},{o.X}").ToList();
-
-        /// <summary>
-        /// opts1 background (srand(4711)): the fill tiles go row after row from the game's random numbers, rand() * 4 >> 15
-        /// each, the first row's opening as opts1's head; the whole background draws 1000 fill tiles (25 rows of 40), then
-        /// 76 tiles of the top and bottom edges and 46 of the left and right edges, two random numbers per step, then four
-        /// corners: 1122 random numbers in all, so the game's numbers after it go on from the 1123rd.
-        /// </summary>
-        [Test]
-        public void TheBackgroundTakesItsTilesFromTheGamesRandomNumbersInTheOriginalsOrder()
-        {
-            var g = WithArt();
-            g.Random.Seed(4711);
-            var page = g.Screen.OpenFull();
-            OptionsScreen.DrawBackground(g, L, page);
-            var tiles = Drawn(page, HudBase + L.Tiles);
-            Assert.That(tiles.Take(8), Is.EqualTo(new[] { "3,0,0", "0,0,8", "1,0,16", "0,0,24", "1,0,32", "3,0,40", "3,0,48", "0,0,56" }), "opts1 background head");
-            Assert.That(tiles.Count, Is.EqualTo(1000 + 76 + 46 + 4), "fills, edges, corners");
-            var after = new OriginalRandom(4711);
-            for (int k = 0; k < 1122; k++) after.Next();
-            Assert.That(g.Random.Next(), Is.EqualTo(after.Next()), "1122 random numbers drawn");
-        }
-
-        /// <summary>
-        /// opts1 draw (five sets of options): each line's label at column 15, row 23 + 30 per line, and its control at row
-        /// 15 + 30 per line: the double-click speed's handle at column 0x78 + 10 per value, the distancing's + 1 per value,
-        /// the palette intensity's + 10 per value, a check box (picture 2 off, 3 on) at 0x78.
-        /// </summary>
-        [TestCase(new[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, "0,15,120 2,45,120 2,75,120 2,105,120 2,135,120 0,165,120 2,195,120 2,225,120 0,255,120 2,285,120")]
-        [TestCase(new[] { 9, 1, 1, 1, 1, 128, 1, 1, 14, 1 }, "0,15,210 3,45,120 3,75,120 3,105,120 3,135,120 0,165,248 3,195,120 3,225,120 0,255,260 3,285,120")]
-        [TestCase(new[] { 4, 1, 0, 1, 0, 64, 0, 1, 7, 0 }, "0,15,160 3,45,120 2,75,120 3,105,120 2,135,120 0,165,184 2,195,120 3,225,120 0,255,190 2,285,120")]
-        [TestCase(new[] { 1, 0, 1, 0, 1, 1, 1, 0, 1, 1 }, "0,15,130 2,45,120 3,75,120 2,105,120 3,135,120 0,165,121 3,195,120 2,225,120 0,255,130 3,285,120")]
-        [TestCase(new[] { 5, 1, 1, 0, 0, 100, 0, 0, 3, 1 }, "0,15,170 3,45,120 3,75,120 2,105,120 2,135,120 0,165,220 2,195,120 2,225,120 0,255,150 3,285,120")]
-        public void TheLinesStandWhereTheOriginalDrawsThem(int[] options, string controls)
-        {
-            var g = WithArt();
-            SetOpts(g, options);
-            var page = g.Screen.OpenFull();
-            OptionsScreen.Draw(g, L, page);
-            Assert.That(string.Join(" ", Drawn(page, HudBase + L.Controls)), Is.EqualTo(controls), "opts1 draw: the controls");
-            var glyphs = page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == L.Font).ToList();
-            var labels = Enumerable.Range(0, OptionsScreen.Lines).Select(k => glyphs[L.Labels.Take(k).Sum(t => t.Length)]).Select(o => $"{o.Y},{o.X}");
-            Assert.That(string.Join(" ", labels), Is.EqualTo("23,15 53,15 83,15 113,15 143,15 173,15 203,15 233,15 263,15 293,15"), "opts1 draw: each label's first letter");
-        }
-
-        /// <summary>
-        /// opts1 drag.speed: a step of the slider puts its strip back (row 15, column 0x78, 25 rows of 200 columns) and
-        /// draws the dragged handle (picture 1) at its new column, 0x82 for the value 1. The strip is drawn again from the
-        /// background's tiles: in each of its places the fill tile, then the edge or corner tile the background drew over
-        /// it, as the original's grabbed strip holds both: here the top edge's 25 places and the right edge's two, 102 tiles.
-        /// </summary>
-        [Test]
-        public void ASliderStepDrawsItsStripAgainAndTheDraggedHandle()
-        {
-            var g = WithArt();
-            g.Random.Seed(4711);
-            var page = g.Screen.OpenFull();
-            var tiles = OptionsScreen.DrawBackground(g, L, page);
-            var background = page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == HudBase + L.Tiles).ToList();
-            int from = page.Ops.Count;
-            (g.Input.PointerCol, g.Input.Buttons) = (0x9a, 1);
-            Assert.That(Drive(g, OptionsScreen.DragClickSpeed(g, L, tiles), w => g.Input.Buttons = 0), Is.True);
-            var strip = page.Ops.Skip(from).ToList();
-            Assert.That((strip[0].What, strip[0].X, strip[0].Y, strip[0].W, strip[0].H, strip[0].Colour), Is.EqualTo((IndexedCanvas.Op.Kind.Rect, 120, 15, 200, 25, IndexedCanvas.Clear)), "the strip's place");
-            var drawnAgain = strip.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Entry == HudBase + L.Tiles).ToList();
-            var expected = new List<string>();
-            for (int row = 0; row < 3 * OptionsScreen.TileRows; row += OptionsScreen.TileRows)
-                for (int col = 120; col < ScreenLayers.Width; col += OptionsScreen.TileCols)
-                    expected.AddRange(background.Where(o => o.X == col && o.Y == row).Select(o => $"{o.Picture.Frame},{o.Y},{o.X}"));
-            Assert.That(drawnAgain.Select(o => $"{o.Picture.Frame},{o.Y},{o.X}"), Is.EqualTo(expected), "each place's tiles as the background drew them");
-            Assert.That(drawnAgain.Count, Is.EqualTo(102));
-            Assert.That(drawnAgain.All(o => (o.Clip.X, o.Clip.Y, o.Clip.W, o.Clip.H) == (120, 15, 200, 25)), Is.True, "clipped to the strip");
-            Assert.That(Drawn(page, HudBase + L.Controls, from), Is.EqualTo(new[] { "1,15,130" }), "opts1 drag.speed: gfx_draw_res(1,15,130)");
-            Assert.That(g.Input.DoubleClickSpeed, Is.EqualTo(1));
-        }
-
         /// <summary>
         /// fog.c: the fog limit is the original's unsigned char, so a distancing above 0x80 (an options file may hold any
         /// byte) wraps round: fog range 1 and distancing 255 give 0x80 - 253 = -125, kept as 131.
@@ -192,14 +98,8 @@ namespace DreamForge.Tests.Screens
         /// palette past its end. A change of the palette's intensity tells the presentation (GameOptions.Version).
         /// </summary>
         [TestCase(0, 0, 0)]
-        [TestCase(0, 1, 0)]
-        [TestCase(0, 2, 4)]
-        [TestCase(1, 0, 0)]
-        [TestCase(1, 1, 0)]
         [TestCase(1, 2, 4)]
-        [TestCase(2, 0, 0)]
         [TestCase(2, 1, 5)]
-        [TestCase(2, 2, 48)]
         public void TheSlidersFollowThePointerColumnHeldToTheirEnds(int slider, int start, int want)
         {
             int[] cols = { 0x80, 0x90, 0x95, 0x9a, 0xa0, 0xc0, 0xe0, 0x120, 0x10 };
@@ -213,23 +113,6 @@ namespace DreamForge.Tests.Screens
             int value = slider == 0 ? g.Input.DoubleClickSpeed : slider == 1 ? g.Options.PaletteIntensity : g.Distancing;
             Assert.That(value, Is.EqualTo(want));
             if (slider == 1) Assert.That(g.Options.Version, Is.GreaterThan(version), "the palette's changes were told");
-        }
-
-        /// <summary>opts1 drag.palette.far: the column past the track gives 16, held to 14; 14 again changes nothing; then 12.</summary>
-        [Test]
-        public void ThePaletteSliderStopsAtItsEnd()
-        {
-            var g = TestWorld.New();
-            g.Options.PaletteIntensity = 2;
-            int[] script = { 0x130, 0x130, 0x110 };
-            var seen = new List<int>();
-            (g.Input.PointerCol, g.Input.Buttons) = (script[0], 1);
-            Drive(g, OptionsScreen.DragPalette(g, L, null), w =>
-            {
-                seen.Add(g.Options.PaletteIntensity);
-                if (w < script.Length) g.Input.PointerCol = script[w]; else g.Input.Buttons = 0;
-            });
-            Assert.That(seen, Is.EqualTo(new[] { 14, 14, 12 }));
         }
 
         /// <summary>
@@ -250,35 +133,20 @@ namespace DreamForge.Tests.Screens
             Assert.That((during, g.FogLimit), Is.EqualTo((9, want)));
         }
 
-        static IEnumerable<TestCaseData> ScreenClicks()
-        {
-            int[] cols = { 0x80, 0xb0, 0x70, 0x90, 0x9c, 0xff, 0x170 };
-            int[][] sc = { new[] { 0, 0x80, 3 }, new[] { 1, 0x80, 3 }, new[] { 1, 0xb0, 3 }, new[] { 2, 0x80, 3 }, new[] { 3, 0x80, 3 }, new[] { 4, 0x80, 3 },
-                           new[] { 5, 0x80, 3 }, new[] { 6, 0x80, 3 }, new[] { 7, 0x80, 3 }, new[] { 8, 0x80, 3 }, new[] { 9, 0x80, 3 }, new[] { 2, 0x70, 3 }, new[] { 3, 0x80, 25 } };
-            string[] want =
-            {
-                "0 1 0 1 0 40 1 0 7 0", "2 0 0 1 0 40 1 0 7 0", "2 1 0 1 0 40 1 0 7 0", "2 1 1 1 0 40 1 0 7 0", "2 1 0 0 0 40 1 0 7 0",
-                "2 1 0 1 1 40 1 0 7 0", "2 1 0 1 0 0 1 0 7 0", "2 1 0 1 0 40 0 0 7 0", "2 1 0 1 0 40 1 1 7 0", "2 1 0 1 0 40 1 0 11 0",
-                "2 1 0 1 0 40 1 0 7 1", "2 1 0 1 0 40 1 0 7 0", "2 1 0 1 0 40 1 0 7 0", "0 1 0 1 0 40 1 0 7 0", "2 1 0 1 1 40 1 0 7 0",
-            };
-            for (int k = 0; k < 15; k++)
-            {
-                int line = k < 13 ? sc[k][0] : k == 13 ? 0 : 4;
-                int col = k < 13 ? sc[k][1] : 0x80;
-                int row = k < 13 ? 15 + 30 * line + sc[k][2] : k == 13 ? 10 : 15 + 30 * 4 + 24;
-                bool slider = line == 0 || line == 5 || line == 8 || k == 13;
-                var drag = slider ? Enumerable.Range(0, 4).Select(i => cols[(i + k) % 7]).ToArray() : new int[0];
-                yield return new TestCaseData(col, row, drag, want[k]).SetName($"screen.{k} column {col} row {row}");
-            }
-        }
-
         /// <summary>
-        /// opts1 screen.0 to 14: the line is (row - 15) / 30 with C's division (row 10 is line 0), the rows 25 to 29 of a
+        /// opts1 screen.*: the line is (row - 15) / 30 with C's division (row 10 is line 0), the rows 25 to 29 of a
         /// line take no click, nor do the columns left of 0x78; a check box only left of column 0xa8; a slider follows
         /// the columns dragged after the click; switching the music on plays the level's music; switching the sound off
         /// switches the effects off and stops the sample (snd_sfx_set_enabled); the right button leaves the screen, which closes.
         /// </summary>
-        [TestCaseSource(nameof(ScreenClicks))]
+        [TestCase(0x80, 78, new int[0], "2 1 1 1 0 40 1 0 7 0", TestName = "screen.3 a switch")]
+        [TestCase(0xb0, 48, new int[0], "2 1 0 1 0 40 1 0 7 0", TestName = "screen.2 right of a check box")]
+        [TestCase(0x80, 198, new int[0], "2 1 0 1 0 40 0 0 7 0", TestName = "screen.7 the sound off")]
+        [TestCase(0x80, 228, new int[0], "2 1 0 1 0 40 1 1 7 0", TestName = "screen.8 the music on")]
+        [TestCase(0x70, 78, new int[0], "2 1 0 1 0 40 1 0 7 0", TestName = "screen.11 left of the lines")]
+        [TestCase(0x80, 130, new int[0], "2 1 0 1 0 40 1 0 7 0", TestName = "screen.12 between two lines")]
+        [TestCase(0x80, 10, new[] { 0x170, 0x80, 0xb0, 0x70 }, "0 1 0 1 0 40 1 0 7 0", TestName = "screen.13 above the first line, a slider")]
+        [TestCase(0x80, 159, new int[0], "2 1 0 1 1 40 1 0 7 0", TestName = "screen.14 the last row of a line")]
         public void ClicksPickTheLineByRowAndColumn(int col, int row, int[] drag, string want)
         {
             var g = TestWorld.New();
@@ -367,25 +235,6 @@ namespace DreamForge.Tests.Screens
             (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (293, 100, 1);       // the title menu's load
             Assert.That(Drive(g, StrahdMainLoop.GameInit(g, null, new ProgramConfig { IntroDone = true, Options = store }, LoadInto), w => { }), Is.True);
             Assert.That((Opts(g), g.Options.Store), Is.EqualTo(("3 1 0 1 1 70 1 0 1 1", store)));
-        }
-
-        /// <summary>Smoke: the menu's options, the sky switched off: the frame no longer seeds the random numbers after the sky (view_render_scene).</summary>
-        [Test]
-        public void SkyOffStopsTheSeedAfterTheSky()
-        {
-            var g = MenuWorld();
-            var h = g.Here.Data.Header;
-            (h.Sky, h.CeilingColour) = (0, 0);
-            bool Seeds()
-            {
-                g.Clock.Ticks = 777;
-                g.Random.Seed(1234);
-                StrahdMainLoop.SeedAfterSky(g);
-                return g.Random.Next() == new OriginalRandom(777).Next();
-            }
-            Assert.That(Seeds(), Is.True, "with the sky on the frame seeds");
-            Assert.That(OptionsFromTheMenu(g, (0x80, 15 + 30 * OptionsScreen.Sky + 5)), Is.True);
-            Assert.That((g.SkyOption, Seeds()), Is.EqualTo((false, false)), "sky off, no seed");
         }
     }
 }

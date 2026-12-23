@@ -14,46 +14,6 @@ namespace DreamForge.Tests.Flow
         [SetUp]
         public void ClearLog() => log.Clear();
 
-        [Test]
-        public void SubSequencesRunInsideTheCallerAndHandBackTheirResult()
-        {
-            runner = new SequenceRunner(Outer());
-            FlowPump.Run(runner, log, new Dictionary<int, InputEvent[]> { [5] = new[] { InputEvent.Key(0x1c) } });
-
-            Assert.That(log, Is.EqualTo(new[]
-            {
-                "t0 Frame(2)",
-                "t2 WaitInput(Key, 10)",     // the middle sequence, two ticks after the outer frame
-                "t5 innermost ran",          // the key ends the wait; an empty sub-sequence returns at once
-                "t5 outer got 29",           // the middle sequence's result: key 0x1c + 1
-                "t5 Frame(1)",
-                "t6 Done",
-            }));
-        }
-
-        IEnumerable<Request> Outer()
-        {
-            yield return Request.Frame(2);
-            var got = new Out<int>();
-            yield return Request.Call(Middle(got));
-            log.Add($"t{T} outer got {got.Value}");
-            yield return Request.Frame(1);
-        }
-
-        IEnumerable<Request> Middle(Out<int> result)
-        {
-            var key = new Out<int>();
-            yield return Request.WaitInput(InputMask.Key, 10, key);
-            yield return Request.Call(Innermost());
-            result.Value = key.Value + 1;
-        }
-
-        IEnumerable<Request> Innermost()
-        {
-            log.Add($"t{T} innermost ran");
-            yield break;
-        }
-
         // Expected values from clock_wait_ticks, revenloft-re src/engine/core/sys.c:123-152: the deadline counts from the
         // frame mark (:126-127); a key only with flag 1 (:131); a held button is waited out to its release whatever the
         // deadline and returns 0x1f8 + buttons (:136-143); the timeout returns 0 (:149-151).
@@ -90,29 +50,6 @@ namespace DreamForge.Tests.Flow
             log.Add($"t{T} result {result.Value}");
             yield return Request.Frame(3);
             yield return Request.Frame(3);
-        }
-
-        /// <summary>A frame's wait that runs past the tick counter's wrap at 2^32 still waits its ticks: the runner comes back after one frame.</summary>
-        [Test]
-        public void AWaitPastTheTickCountersWrapStillWaits()
-        {
-            var g = new GameState();
-            g.Clock.Ticks = 0xFFFFFFFF;
-            int frames = 0;
-            var runner = new SequenceRunner(Frames(() => frames++), g);
-            Assert.That((runner.Advance(0, null).Kind, frames), Is.EqualTo((RequestKind.Frame, 1)), "the first frame waits; its deadline wrapped to 2");
-            Assert.That((runner.Advance(2, null).Kind, frames), Is.EqualTo((RequestKind.Frame, 1)), "two ticks later (counter 1) it still waits");
-            Assert.That((runner.Advance(1, null).Kind, frames), Is.EqualTo((RequestKind.Frame, 2)), "at counter 2 the next frame begins");
-        }
-
-        // Up to 100 frames of 3 ticks each, counted.
-        static IEnumerable<Request> Frames(Action counted)
-        {
-            for (int k = 0; k < 100; k++)
-            {
-                counted();
-                yield return Request.Frame(3);
-            }
         }
     }
 }

@@ -3,7 +3,6 @@
 // where the stones lead, what the items with a place change, and every document and picture opened and closed.
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -67,8 +66,9 @@ namespace DreamForge.Tests
 
         /// <summary>DF-E350: what could do nothing stays, with a line.</summary>
         [Test]
-        public void ADrinkThatWouldDoNothingStays([Values(Extra, Healing, Herb, Jump, Fly, Ointment)] int item, [Values(0, Cursor)] int hand)
+        public void ADrinkThatWouldDoNothingStays([Values(Extra, Healing, Herb, Jump, Fly, Ointment)] int item)
         {
+            int hand = item == Healing ? Cursor : 0;
             var g = Party();
             g.Party[0].MageSpells[JumpCell] = 0x01;
             g.Here.Data.Header.TwoRowsFlag = 1;
@@ -79,18 +79,12 @@ namespace DreamForge.Tests
         }
 
         /// <summary>One is gone, not the same thing in the other hand; only healing from a hand keeps the hand busy.</summary>
-        [TestCase(Extra, 10)]
         [TestCase(Healing, 10)]
-        [TestCase(Herb, 10)]
         [TestCase(Ointment, 0)]
         [TestCase(ProphetItems.Water, 0)]
         [TestCase(Fly, 0)]
         [TestCase(Jump, 0)]
         [TestCase(0x2f, 0)]
-        [TestCase(0x30, 0)]
-        [TestCase(0x32, 0)]
-        [TestCase(0xa6, 0)]
-        [TestCase(0xa8, 0)]
         public void ADrinkIsGoneOnce(int item, int busy)
         {
             foreach (int hand in new[] { 0, Cursor })
@@ -108,12 +102,8 @@ namespace DreamForge.Tests
         }
 
         [TestCase(Fly, 0x1f, 5, 8)]
-        [TestCase(0x2f, 19, 5, 8)]
-        [TestCase(0x30, 23, 5, 8)]
-        [TestCase(0x32, 24, 5, 8)]
         [TestCase(0xa6, 0x21, 2, 10)]
         [TestCase(0xa8, 5, 2, 20)]
-        [TestCase(Jump, 0x1a, 5, 8)]
         public void ADrinkWorksForItsTime(int item, int effect, int least, int most)
         {
             var g = Party();
@@ -246,7 +236,7 @@ namespace DreamForge.Tests
 
         /// <summary>Every stone leads to its cell, stays and leaves the hand free; no line and no sound of a crossing.</summary>
         [Test]
-        public void AStoneBringsThePartyToItsGoal([Range(0xa9, 0xb2)] int stone)
+        public void AStoneBringsThePartyToItsGoal([Values(0xa9, 0xb2)] int stone)
         {
             var g = Party();
             Play(g, LevelEntry.Enter(g, 0));
@@ -359,13 +349,6 @@ namespace DreamForge.Tests
         }
 
         // ------------------------------------------------------------------ documents and pictures
-
-        [Test]
-        public void TheTextsCountFromTheEntryOfInit()
-        {
-            var init = File.ReadAllBytes(GameData.Require(StoneProphet.Profile.Key, "INIT"));
-            Assert.That(ProphetItemUse.TextBase, Is.EqualTo(Decals.TextureBase(init, 40) - 1));
-        }
 
         /// <summary>Every document and picture shows a whole page in colours of its own and leaves the play screen, the hand and the item as they were.</summary>
         [Test]

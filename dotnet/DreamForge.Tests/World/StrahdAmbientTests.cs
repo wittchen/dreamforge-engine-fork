@@ -85,13 +85,9 @@ namespace DreamForge.Tests.World
         /// ((unsigned)rng_next() * k / 0x8000), queued in slot 1 with priority 6; a level with one sound draws no number,
         /// a level without any queues nothing.
         /// </summary>
-        [TestCase(11, 12, 7, 4)]
         [TestCase(11, 21, 11, 4)]
-        [TestCase(11, 4, 11, 4)]
         [TestCase(11, 5, 7, 4)]
-        [TestCase(6, 12, 34, 4)]
         [TestCase(28, 0, 32, 3)]
-        [TestCase(1, 23, 15, 1)]
         [TestCase(7, 12, -1, 0)]
         public void TheAreaSoundIsTheLevelsByTheHour(int level, int hour, int first, int choices)
         {

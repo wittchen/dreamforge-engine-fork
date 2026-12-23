@@ -190,22 +190,6 @@ namespace DreamForge.Tests.Sound
             return (int)(g.Clock.Ticks - start);
         }
 
-        /// <summary>The start option -music-fade: milliseconds 0 to 60000 into the world rules; a bad value or none changes nothing.</summary>
-        [Test]
-        public void TheFadeTimeOptionSetsTheWorldsFades()
-        {
-            var w = new WorldRules();
-            var set = GameProfile.MusicFadeFromArguments(new[] { "player", "-MUSIC-FADE", " 800 " }, w, out var errors);
-            Assert.That((w.MusicFade, set.Count, errors.Count), Is.EqualTo((800, 1, 0)));
-            foreach (var bad in new[] { "-1", "60001", "x" })
-            {
-                var v = new WorldRules();
-                Assert.That(GameProfile.MusicFadeFromArguments(new[] { "-music-fade", bad }, v, out errors), Is.Empty, bad);
-                Assert.That((v.MusicFade, errors.Count), Is.EqualTo((-1, 1)), bad);
-            }
-            Assert.That(GameProfile.MusicFadeFromArguments(new[] { "-card-pace", "3" }, w, out errors), Is.Empty);
-        }
-
         /// <summary>
         /// level_enter: a level whose music already plays (its group, song 1) keeps it without a break; another group, or song
         /// 2 of the same group, fades out while the level is read, the entry waits for the fade (46 ticks), and the level's

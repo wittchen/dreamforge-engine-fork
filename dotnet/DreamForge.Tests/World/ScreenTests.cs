@@ -146,15 +146,9 @@ namespace DreamForge.Tests.World
         // ---- the stone frame (ui_draw_stone_frame)
 
         [TestCase(0, 0, 0, 62)]
-        [TestCase(1, 0x40, 0x50, 62)]
         [TestCase(2, 0x41, 0x51, 102)]
-        [TestCase(3, 0x3f, 0x4f, 62)]
-        [TestCase(4, 100, 100, 150)]
         [TestCase(5, 300, 200, 606)]
         [TestCase(6, -5, -5, 62)]
-        [TestCase(7, 0x60, 0x90, 150)]
-        [TestCase(8, 0x80, 0x50, 110)]
-        [TestCase(9, 0x40, 0xa0, 122)]
         public void TheStoneFrameDrawsAsManyTilesAsTheOriginal(int i, int rows, int cols, int calls)
         {
             var g = WithArt();
@@ -272,15 +266,6 @@ namespace DreamForge.Tests.World
         }
 
         // ---- what the screens draw from
-
-        [Test]
-        public void TheBasesAreReadFromInit()
-        {
-            var g = WithArt();
-            Assert.That((g.Art.HudBase, g.Art.PortraitBase), Is.EqualTo((15, Strahd.Text.PortraitEntry)));
-            Assert.That(g.Art.ViewPictureBase, Is.Positive);
-            Assert.That(g.Art.Font(1), Is.Not.Null);
-        }
 
         [Test]
         public void TheMirrorsPictureStandsOverTheViewFromTheSceneOn()

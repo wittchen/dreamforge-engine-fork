@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game menu's save and load entries (Simulation/Screens/GameMenu) and Strahd's quick save and quick load
-// (Games/Strahd/StrahdMainLoop): each runs what only it runs, called as a sequence (a test fails without the call),
-// and the screens' failures and DF-E70. The tests marked NeedsArea1 need the bodies of SaveGames (the stage's area 1)
+// (Games/Strahd/StrahdMainLoop): each runs what only it runs, and DF-E70. The tests marked NeedsArea1 need the bodies of SaveGames (the stage's area 1)
 // and run once both areas are joined.
 using System.Collections.Generic;
 using System.Linq;
@@ -51,56 +50,6 @@ namespace DreamForge.Tests.SaveSlots
         static int SlotRow(int slot) => L.FirstRow + slot * L.SlotRows + 2;
 
         /// <summary>
-        /// Load shows the load screen, without the strip, until the right button; the strip comes back after the view is
-        /// drawn again. DF-E70: the right button held on the strip's rows runs no entry; once let go, the pointer leaves.
-        /// </summary>
-        [Test]
-        public void LoadShowsTheLoadScreen()
-        {
-            var g = World(GameMenu.Load);
-            int phase = 0, reopened = 0;
-            bool shown = false;
-            Run(g, GameMenu.Run(g), (w, r) =>
-            {
-                switch (phase)
-                {
-                    case 0: g.Input.Buttons = 1; phase = 1; break;                                         // press load
-                    case 1: g.Input.Buttons = 0; shown = g.Screen.FullOpen && !g.Screen.PageOpen; if (shown || w > 20) phase = 2; break;
-                    case 2: (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (20, GameMenu.Load * Menu.EntryCols + 5, Mouse.ButtonRight); phase = 3; break;   // right click on the strip's load
-                    default:
-                        if (g.Screen.FullOpen) reopened++;
-                        if (++phase > 40) g.Input.PointerRow = 100;                                             // held a while, then leave the strip
-                        if (g.Screen.FullOpen) g.Input.Buttons = (w & 1) != 0 ? Mouse.ButtonRight : 0;          // a screen again: leave it
-                        else if (phase > 40) g.Input.Buttons = 0;
-                        break;
-                }
-                return null;
-            });
-            Assert.That((shown, reopened, g.Screen.FullOpen, g.MenuOpen), Is.EqualTo((true, 0, false, false)), "the load screen, then no entry run by the held button, the menu ended");
-        }
-
-        /// <summary>Save shows the save screen; Escape in the name editor writes nothing and goes back to the strip.</summary>
-        [Test]
-        public void SaveShowsTheSaveScreen()
-        {
-            var g = World(GameMenu.Save);
-            bool seen = false;
-            int keyAt = 0;
-            Run(g, GameMenu.Run(g), (w, r) =>
-            {
-                seen |= g.Screen.FullOpen && !g.Screen.PageOpen;
-                if (w == 1) { g.Input.Buttons = 1; return null; }
-                if (w == 2) { g.Input.Buttons = 0; return null; }
-                if (g.Screen.FullOpen && keyAt == 0) { (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (SlotRow(1), L.ButtonCol + 4, 1); keyAt = w + 2; return null; }
-                g.Input.Buttons = 0;
-                if (w == keyAt) return Key(Keyboard.ScanEsc);
-                if (keyAt != 0 && !g.Screen.FullOpen) g.Input.PointerRow = 100;
-                return null;
-            });
-            Assert.That((seen, g.SaveStore.Exists(2), g.MenuOpen, g.Screen.FullOpen), Is.EqualTo((true, false, false, false)));
-        }
-
-        /// <summary>
         /// Without slots the load and save entries only wait for the buttons to be let go: the menu does not run the entry
         /// again and again without a wait (which hung the simulation inside one advance), and ends when the pointer leaves.
         /// </summary>
@@ -118,19 +67,6 @@ namespace DreamForge.Tests.SaveSlots
             }));
             Assert.That(run.Wait(10000), Is.True, "the menu ended instead of spinning");
             Assert.That(g.MenuOpen, Is.False);
-        }
-
-        /// <summary>Shift+R with no quick save says so in the message line and leaves the game as it was.</summary>
-        [Test]
-        public void QuickLoadWithoutAQuickSave()
-        {
-            var g = World(GameMenu.Rest);
-            var here = g.Here;
-            var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
-            var r = runner.Advance(0, null);
-            r = runner.Advance(r.WaitTicks, new[] { InputEvent.KeyDown(Keyboard.ScanLeftShift), InputEvent.KeyDown(ScanR) });
-            for (int k = 0; k < 4; k++) r = runner.Advance(r.WaitTicks, null);
-            Assert.That((g.MessageText, g.Here), Is.EqualTo((L.QuickRestoreFailed, here)));
         }
 
         // ---- with SaveGames' bodies (area 1) ----

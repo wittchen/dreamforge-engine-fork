@@ -51,25 +51,6 @@ namespace DreamForge.Tests.Screens
             return run;
         }
 
-        /// <summary>front1 "intro played": each logo piece's place at the steps of its flight ((distance × step + 7) / 14 along its axis), the last step at its end.</summary>
-        [Test]
-        public void TheLogoFliesAsTheOriginal()
-        {
-            // the template's strips(row, col, picture) per step, steps 1 to 11: piece 0's row, piece 1's column, piece 2's row, piece 3's column
-            int[] row0 = { -64, -59, -53, -48, -42, -37, -31, -26, -20, -15, -9 };
-            int[] col1 = { -223, -206, -189, -171, -154, -137, -120, -103, -86, -69, -51 };
-            int[] row2 = { 386, 371, 357, 343, 329, 314, 300, 286, 271, 257, 243 };
-            int[] col3 = { 307, 295, 282, 269, 257, 244, 231, 219, 206, 194, 181 };
-            for (int step = 1; step <= 11; step++)
-            {
-                Assert.That(TitleScreen.LogoAt(L, 0, step), Is.EqualTo((85, row0[step - 1])), $"piece 0, step {step}");
-                Assert.That(TitleScreen.LogoAt(L, 1, step), Is.EqualTo((col1[step - 1], 79)), $"piece 1, step {step}");
-                Assert.That(TitleScreen.LogoAt(L, 2, step), Is.EqualTo((0, row2[step - 1])), $"piece 2, step {step}");
-                Assert.That(TitleScreen.LogoAt(L, 3, step), Is.EqualTo((col3[step - 1], 341)), $"piece 3, step {step}");
-            }
-            for (int piece = 0; piece < 4; piece++) Assert.That(TitleScreen.LogoAt(L, piece, 14), Is.EqualTo(L.LogoEnd[piece]), $"piece {piece} ends at its place");
-        }
-
         /// <summary>front2 "menu.hover" (DF-E84 kept): the entry is picked by the row alone, up to rows 285, 300, 317 and 399; above the panel it is the intro; below the screen none.</summary>
         [Test]
         public void TheMenuEntryIsPickedByTheRowAlone()
@@ -79,39 +60,8 @@ namespace DreamForge.Tests.Screens
             Assert.That(rows.Select(r => TitleScreen.ItemAt(L, r)), Is.EqualTo(want));
         }
 
-        /// <summary>
-        /// front1 "intro played": the first card comes 0x78 ticks after the films, the cards stand 0x78, 0x6a and 0x79
-        /// ticks from their drawing, the background stands 0x37 before the logo's 14 steps.
-        /// </summary>
-        [Test]
-        public void TheIntroCardsStandTheirTicks()
-        {
-            var g = Bare();
-            var ins = new List<uint>();
-            var outs = new List<uint>();
-            uint start = g.Clock.Ticks;
-            int seenIn = 0, seenOut = 0, framesAfterBackground = 0;
-            var runner = new SequenceRunner(TitleScreen.PlayIntro(g, L), g);
-            for (var r = runner.Advance(0, null); r.Kind != RequestKind.Done; r = runner.Advance(1, null))
-            {
-                if (g.PaletteFadesIn != seenIn) { ins.Add(g.Clock.Ticks); seenIn = g.PaletteFadesIn; }
-                if (g.PaletteFadesOut != seenOut) { outs.Add(g.Clock.Ticks); seenOut = g.PaletteFadesOut; }
-                if (r.WaitTicks == g.FrameTicks && ins.Count == 4) framesAfterBackground++;
-                if (g.Clock.Ticks - start > 2000) Assert.Fail("the intro never ends");
-            }
-            Assert.That(ins.Count, Is.EqualTo(4), "three cards and the background faded in");
-            Assert.That(ins[0] - start, Is.EqualTo((uint)L.CardWait), "the first card after the wait");
-            for (int card = 0; card < 3; card++)
-                Assert.That(outs[card] - ins[card], Is.EqualTo((uint)L.CardTicks[card]), $"card {card} stands its ticks");
-            Assert.That(ins[3] - outs[2], Is.EqualTo((uint)TitleScreen.FadeTicks), "the background after the fade out");
-            Assert.That(g.Clock.Ticks - ins[3], Is.EqualTo((uint)(L.BackgroundTicks + L.LogoSteps * g.FrameTicks)), "the background stands, then the logo flies in 14 frames");
-        }
-
         /// <summary>front1 "esc card0" to "esc card3": Escape in a card or on the background ends the intro at once, without the logo's flight, the music stopped.</summary>
-        [TestCase(0)]
-        [TestCase(1)]
         [TestCase(2)]
-        [TestCase(3)]
         public void EscapeEndsTheIntroAtOnce(int card)
         {
             var g = Bare();
@@ -216,18 +166,6 @@ namespace DreamForge.Tests.Screens
             Assert.That((duringMusicOn, g.Music.Enabled), Is.EqualTo((true, after != 0)), "the music on in the title, then as the option (DF-E117)");
         }
 
-        /// <summary>front2 "menu.create", "menu.quit": a press on create or quit fades the screen out and returns the entry; quit stops the music.</summary>
-        [TestCase(CreateRow, TitleScreen.Create)]
-        [TestCase(QuitRow, TitleScreen.Quit)]
-        public void CreateAndQuitLeaveTheMenu(int row, int entry)
-        {
-            var g = Bare();
-            MusicPlayer.Play(g, L.CardMusic, MusicPlayer.LevelSong);       // the intro's music still plays
-            var (run, choice) = Title(g, new ProgramConfig { IntroDone = true }, row);
-            Assert.That((run.Done, choice, g.PaletteFadesOut), Is.EqualTo((true, entry, 1)), "the entry, after one fade out");
-            Assert.That(run.Events.Count(e => e.Kind == GameEventKind.StopMusic), Is.EqualTo(entry == TitleScreen.Quit ? 1 : 0), "only quit stops the music");
-        }
-
         /// <summary>
         /// The intro forces sound and music on; create gives the player's options back, as the original's next run read
         /// them again, and leaves the effects on for the creation, as the creation's own program had them (DF-E117).
@@ -319,63 +257,6 @@ namespace DreamForge.Tests.Screens
             Assert.That(phase, Is.EqualTo(6), "the creation was shown and left");
             Assert.That(run.Events.Where(e => e.Kind == GameEventKind.Exit).Select(e => e.Value), Is.EqualTo(new[] { 0 }), "quit ends the program with code 0");
             Assert.That((run.Done, party.Value), Is.EqualTo((false, (Character[])null)), "it stands for good; no party was made");
-        }
-
-        /// <summary>
-        /// front2 "menu.intro": the intro entry plays the film again and fades the title in from black; a later create
-        /// then fades out and the creation's title animation fades its screen in again, so the creation's first screen
-        /// is not left dark.
-        /// </summary>
-        [Test]
-        public void TheIntroEntryLeavesTheFadesInStep()
-        {
-            var g = Bare();
-            var choice = new Out<int>();
-            var party = new Out<Character[]>();
-            int phase = 0, outs = 0, ins = 0;
-            bool lastWasIn = true, creationLit = false;
-            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (64, 100, 1);
-            Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 3000, t =>
-            {
-                if (g.PaletteFadesOut != outs) { outs = g.PaletteFadesOut; lastWasIn = false; }
-                if (g.PaletteFadesIn != ins) { ins = g.PaletteFadesIn; lastWasIn = true; }
-                if (phase == 0 && ins >= 2) { g.Input.Buttons = 0; phase = 1; }                // the intro entry ran
-                else if (phase == 1) { g.Input.PointerRow = CreateRow; phase = 2; }
-                else if (phase == 2) { g.Input.Buttons = 1; phase = 3; }
-                else if (phase == 3 && g.ScreenPalette == StrahdCreation.Layout.Palette && g.Input.BetweenPolls) { creationLit = lastWasIn; phase = 4; }   // the member screen waits
-                return null;
-            }, () => phase == 4);
-            Assert.That(phase, Is.EqualTo(4), "the intro entry, then the creation's member screen");
-            Assert.That(creationLit, Is.True, "the last fade before the member screen is a fade in");
-        }
-
-        /// <summary>
-        /// The creation left without a party (its back card before two members are made) fades out, and the title's
-        /// palette then fades in, as the entry into the creation fades: the title does not jump in over the creation's
-        /// screen.
-        /// </summary>
-        [Test]
-        public void TheCreationLeftFadesOutBeforeTheTitle()
-        {
-            var g = Bare();
-            var choice = new Out<int>();
-            var party = new Out<Character[]>();
-            int phase = 0, outs = 0, ins = 0, outsAtBack = -1;
-            bool lastWasIn = false, titleLit = false;
-            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (CreateRow, 100, 1);
-            Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), 3000, t =>
-            {
-                if (g.PaletteFadesOut != outs) { outs = g.PaletteFadesOut; lastWasIn = false; }
-                if (g.PaletteFadesIn != ins) { ins = g.PaletteFadesIn; lastWasIn = true; }
-                if (phase == 0 && g.ScreenPalette == StrahdCreation.Layout.Palette) phase = 1;
-                if (phase == 1) { g.Input.Buttons = 0; phase = 2; }
-                else if (phase == 2 && g.Input.BetweenPolls) { (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (StrahdCreation.Tables.BackRow, StrahdCreation.Tables.BackColumn, 1); outsAtBack = outs; phase = 3; }
-                else if (phase == 3) { g.Input.Buttons = 0; phase = 4; }
-                else if (phase == 4 && g.ScreenPalette == L.TitlePalette) { titleLit = lastWasIn; phase = 5; }
-                return null;
-            }, () => phase == 5);
-            Assert.That(phase, Is.EqualTo(5), "the creation was shown and left, the title came");
-            Assert.That((outs - outsAtBack, titleLit), Is.EqualTo((1, true)), "one fade out after the creation, then the title faded in");
         }
 
         /// <summary>

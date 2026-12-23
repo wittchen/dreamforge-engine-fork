@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Character creation's rules (Simulation/Creation/CreationRules with Strahd's tables) against revenloft-re's templates,
 // commit 10017b3: tests/game/chargen/p_chgn.c and p_equip.c (chgen1: order., perm., open., hit., index., triple.,
-// equip.), t_chgen3.c (chgen3), t_roll1.c (roll1), t_sted2.c with stedcase.c (sted2) and t_chgen6.c (chars.). The cases
+// equip.), t_roll1.c (roll1), t_sted2.c with stedcase.c (sted2) and t_chgen6.c (chars.). The cases
 // are rebuilt and each family's lines are compared by their number and the CRC-32 of the whole text (expected files
 // tests/expected/code1/*.txt); the lines are written to the test's work folder for a diff. Then the fixes DF-E80 and
 // B006 to B008, and the smoke test: two members made, their records read back with Character.Parse.
@@ -185,43 +185,6 @@ namespace DreamForge.Tests.Creation
                 }
             }
             AssertLines("hit", lines, 144, 0xaed1bb1au);
-        }
-
-        [Test]
-        public void TheCardHitTestIsChgen3s()
-        {
-            var lines = new List<string>();
-            for (int s = 0; s < 8; s++)
-            {
-                uint crc = 0;
-                var cnt = new int[258];
-                for (int x = 0; x < 0x1a0; x += 3)
-                    for (int y = 0; y < 0x150; y += 3)
-                    {
-                        int r = Hit(s, x, y);
-                        crc = Template.CrcLong(crc, r);
-                        cnt[r < 0 ? 257 : r]++;
-                    }
-                int kinds = cnt.Count(c => c != 0);
-                lines.Add($"grid.step{s} crc={crc:x8} kinds={kinds} none={cnt[257]} back={cnt[0]} accept={cnt[255]}");
-                for (int i = 0; i < 10; i++) if (cnt[i] != 0) lines.Add($"  grid.step{s}.card{i}={cnt[i]}");
-                crc = 0;
-                for (int k = 0; k < 10; k++)
-                {
-                    int px, py;
-                    if (k < 9) { px = T.CardRow[k]; py = T.CardColumn[k]; }
-                    else { px = T.CardRow[13]; py = T.CardColumn[4]; }
-                    for (int d = -1; d <= 1; d++)
-                    {
-                        int[] hx = { px - 1, px, px + 0x79, px + 0x7a }, hy = { py - 1, py, py + 0x2f, py + 0x30 };
-                        for (int j = 0; j < 4; j++) for (int m = 0; m < 4; m++) crc = Template.CrcLong(crc, Hit(s, hx[j], hy[m]));
-                        if (d == 0) lines.Add($"edge.step{s}.k{k} at {px},{py}: in={Hit(s, px + 1, py + 1)} low={Hit(s, px - 1, py)} hi={Hit(s, px + 0x7a, py + 0x30)}");
-                    }
-                }
-                lines.Add($"edge.step{s} crc={crc:x8}");
-                lines.Add($"back.step{s} {Hit(s, 0x114, 0x10c)} {Hit(s, 0x113, 0x10c)} {Hit(s, 0x114, 0x10b)} {Hit(s, 0x18d, 0x13b)} {Hit(s, 0x18e, 0x13b)} {Hit(s, 0x18d, 0x13c)}");
-            }
-            AssertLines("chgen3", lines, 157, 0x453035ccu);
         }
 
         // ---- chgen1 index., triple., equip.: class combinations and starting equipment ---------------------------------

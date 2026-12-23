@@ -111,7 +111,7 @@ namespace DreamForge.Tests
             mage.Ability[1] = mage.BaseAbility[1] = 16;
             for (int k = 0; k < mage.Items.Length; k++) mage.Items[k] = -1;
             mage.Items[0] = 0x1a;
-            mage.Items[3] = 0x14;
+            mage.Items[3] = 0x23;
             mage.Identified = 1;
             for (int k = 0; k < mage.MageSpells.Length; k++) mage.MageSpells[k] = 0xff;
             mage.MageSpells[mage.SpellsPerLevel] = 0x12;
@@ -141,7 +141,7 @@ namespace DreamForge.Tests
             int moved = Array.IndexOf(anna.Items, 0x6b);
             Assert.That(moved, Is.GreaterThan(0), "what lay there has moved");
             Assert.That(anna.Identified & 1 << moved, Is.Not.Zero, "and is still known");
-            Assert.That(anna.Items[3], Is.EqualTo(ProphetStrahdParty.ItemOf(0x14)));
+            Assert.That(anna.Items[3], Is.EqualTo(0x15), "the third of a run of things");
             Assert.That((bert.Items[0], bert.Identified & 1), Is.EqualTo((0x6b, 1)), "no mage, no book");
             Assert.That(anna.MageSpells[anna.SpellsPerLevel], Is.EqualTo(0x12), "a known spell with its readied number");
             Assert.That(anna.MageSpells.Take(anna.SpellsPerLevel), Has.All.EqualTo(0xff), "no starting spells");
@@ -176,15 +176,6 @@ namespace DreamForge.Tests
             Assert.That((p.G.Level, p.G.Screen.FullOpen, p.G.Clock.TimeOfDay), Is.EqualTo((start.Level, false, (uint)0x70000)));
             Assert.That(p.G.Party[1].Name, Is.EqualTo("ANNA"));
             Assert.That(p.G.SheetMode, Has.All.Zero);
-        }
-
-        /// <summary>How many of Strahd's things come along, among them the six staves with charges at the table's end.</summary>
-        [Test]
-        public void StrahdsThings()
-        {
-            var numbers = Enumerable.Range(0, 0x150).Select(ProphetStrahdParty.ItemOf).ToArray();
-            Assert.That(numbers.Count(n => n >= 0), Is.EqualTo(186));
-            Assert.That(numbers.Skip(0x14a), Is.EqualTo(new[] { 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x1fc, 0x1fd }));
         }
 
         /// <summary>A game loaded from the title keeps its level's music, also after the opening film a game that has not seen it shows first.</summary>

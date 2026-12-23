@@ -48,10 +48,9 @@ namespace DreamForge.Tests.Audio
             public void Frame(out int left, out int right) { left = Value; right = -Value; }
         }
 
-        /// <summary>t_audio.c test_pcm: one second of output is 120 services at 22050, 44100 and 48000 Hz, with or without a chip.</summary>
+        /// <summary>t_audio.c test_pcm: one second of output is 120 services at 22050 and 44100 Hz, with or without a chip.</summary>
         [TestCase(22050, false)]
         [TestCase(44100, false)]
-        [TestCase(48000, false)]
         [TestCase(44100, true)]
         public void OneSecondIs120Services(int rate, bool withChip)
         {

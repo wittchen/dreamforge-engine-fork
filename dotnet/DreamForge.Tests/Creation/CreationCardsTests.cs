@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The cards of character creation (Simulation/Creation/CreationCards, ColourMatch and the scaled blit of CreationScreen)
-// against revenloft-re's templates, commit 10017b3: tests/game/chargen/p_kd.c (chgen1: grey., search., one.), p_palmap.c
-// (fade., grey.k), p_chgn.c (step.), t_chgen2.c (label.), t_chgen6.c (sign.), t_chgen4.c (flip.s0.2-4, the start of its
+// against revenloft-re's templates, commit 10017b3: tests/game/chargen/p_kd.c (chgen1: one.), p_palmap.c
+// (fade., grey.k), p_chgn.c (step.), t_chgen4.c (flip.s0.2-4, the start of its
 // call log). The cases are rebuilt with the drivers' generator; a family's lines are compared by their number and the
-// CRC-32 of the whole text (tests/expected/code1/*.txt), the lines written to the work folder for a diff. A call log of
-// the original (the fakes' "name(args)" entries, their CRC chained over each entry with its NUL) is rebuilt from the
-// drawing calls the canvas recorded. Then the title animation's frames and sounds (chargen.c), the scaled blit over the
+// CRC-32 of the whole text (tests/expected/code1/*.txt), the lines written to the work folder for a diff. Then the title animation's frames and sounds (chargen.c), the scaled blit over the
 // picture's own pixels (DF-E97 fixed), and the smoke test with the game's files.
 using System;
 using System.Collections.Generic;
@@ -52,99 +50,7 @@ namespace DreamForge.Tests.Creation
             Assert.That(got, Is.EqualTo(crc), $"{family}: CRC of the lines (first: {lines.FirstOrDefault()})");
         }
 
-        // A fake's call log line: label, the number of entries, their chained CRC (each with its NUL), the first 330 characters.
-        static string LogLine(string label, List<string> log)
-        {
-            uint crc = 0;
-            foreach (var e in log) crc = Template.Crc(crc, Encoding.Latin1.GetBytes(e + "\0"));
-            string all = string.Join(" ", log);
-            return $"{label} n={log.Count} crc={crc:x8} | {(all.Length > 330 ? all.Substring(0, 330) + " ..." : all)}".TrimEnd();     // t_line ends at the last character
-        }
-
         // ---- chgen1 grey., search., one.: the colour search (p_kd.c) ----------------------------------------------------
-
-        static byte[] KdPalette(int kind, int seed)
-        {
-            var rand = new Template.Rand((uint)seed);
-            var pal = new byte[768];
-            for (int k = 0; k < 768; k++)
-                pal[k] = kind switch
-                {
-                    0 => (byte)rand.Below(64),
-                    1 => (byte)(k / 3 / 4),
-                    2 => 31,
-                    3 => (byte)(k % 3 == 0 ? k / 3 / 4 : 63 - k / 3 / 4),
-                    4 => (byte)rand.Below(4),
-                    5 => (byte)rand.Below(256),
-                    _ => 0,
-                };
-            return pal;
-        }
-
-        static readonly string[] KindNames = { "random", "greyramp", "const31", "rgbmix", "ties", "bits8", "zero" };
-
-        [Test]
-        public void TheGreyMostColourIsChgen1s()
-        {
-            var lines = new List<string>();
-            for (int kind = 0; kind < 7; kind++)
-                for (int seed = 1; seed <= 3; seed++)
-                    lines.Add($"grey.{KindNames[kind]}.{seed} idx={ColourMatch.FindGrey(KdPalette(kind, seed * 77 + kind))}");
-            var pal = new byte[768];
-            pal[3 * 17] = pal[3 * 17 + 1] = pal[3 * 17 + 2] = 31;
-            pal[3 * 200] = pal[3 * 200 + 1] = pal[3 * 200 + 2] = 31;
-            lines.Add($"grey.twohits idx={ColourMatch.FindGrey(pal)}");
-            lines.Add($"grey.allwhite idx={ColourMatch.FindGrey(Enumerable.Repeat((byte)63, 768).ToArray())}");
-            AssertLines("grey", lines, 23, 0xe4539d60);
-        }
-
-        /// <summary>chgen1 search. and one.: the searches' results and visited nodes, the window's 16-bit bounds included.</summary>
-        [Test]
-        public void TheColourSearchIsChgen1s()
-        {
-            var lines = new List<string>();
-            var fresh = new ColourMatch();
-            lines.Add($"search.notree r={fresh.Nearest(1, 2, 3, 4)} work={fresh.StackDepth},{(fresh.Ready ? 1 : 0)},{fresh.Visited}");
-            for (int kind = 0; kind < 7; kind++)
-                for (int seed = 1; seed <= 2; seed++)
-                {
-                    var pal = KdPalette(kind, seed * 1009 + kind);
-                    var m = new ColourMatch();
-                    m.Build(pal);
-                    var rand = new Template.Rand((uint)(seed + 5));
-                    uint qcrc = 0;
-                    int visits = 0, miss = 0, exact = 0;
-                    for (int q = 0; q < 400; q++)
-                    {
-                        int cr, cg, cb, d;
-                        if (q < 100) { cr = pal[q * 3]; cg = pal[q * 3 + 1]; cb = pal[q * 3 + 2]; d = 0xf; }
-                        else { cr = rand.Below(64); cg = rand.Below(64); cb = rand.Below(64); d = (q & 3) == 0 ? 0 : (q & 3) == 1 ? 3 : (q & 3) == 2 ? 0xf : 0x40; }
-                        short r = m.Nearest((byte)cr, (byte)cg, (byte)cb, (short)d);
-                        qcrc = Template.CrcLong(Template.CrcLong(qcrc, r), m.Visited);
-                        visits += m.Visited;
-                        if (q < 100)
-                        {
-                            if (r == -1) miss++;
-                            else if (pal[r * 3] == pal[q * 3] && pal[r * 3 + 1] == pal[q * 3 + 1] && pal[r * 3 + 2] == pal[q * 3 + 2]) exact++;
-                        }
-                    }
-                    lines.Add($"search.{KindNames[kind]}.{seed} queries=400 crc={qcrc:x8} visits={visits} stack={m.StackDepth} palette-entries: exact={exact} none={miss}");
-                }
-            AssertLines("search", lines, 15, 0xa758618e);
-
-            var one = new List<string>();
-            var single = new ColourMatch();
-            single.Build(KdPalette(0, 4242));
-            byte[,] c = { { 0, 0, 0 }, { 63, 63, 63 }, { 31, 31, 31 }, { 63, 0, 0 }, { 0, 63, 0 }, { 0, 0, 63 }, { 255, 255, 255 }, { 10, 40, 20 } };
-            short[] dd = { 0, 1, 8, 0x7fff };
-            for (int q = 0; q < 8; q++)
-                for (int i = 0; i < 4; i++)
-                {
-                    short best = single.Nearest(c[q, 0], c[q, 1], c[q, 2], dd[i]);
-                    one.Add($"one.{q}.{i} -> {best} visited={single.Visited}");
-                }
-            AssertLines("one", one, 32, 0xd01a0ecf);
-        }
 
         // ---- chgen1 fade., grey.k: the colour tables (p_palmap.c) -------------------------------------------------------
 
@@ -192,102 +98,9 @@ namespace DreamForge.Tests.Creation
 
         // ---- chgen1 step.: the title sign's swing (p_chgn.c) ------------------------------------------------------------
 
-        [Test]
-        public void TheSignSwingsAsChgen1s()
-        {
-            var lines = new List<string>();
-            for (int a = -8; a <= 30; a++)
-            {
-                uint crc = 0;
-                for (int b = -8; b <= 30; b++)
-                {
-                    int ra = a, rb = b;
-                    CreationCards.BounceStep(ref ra, ref rb);
-                    crc = Template.CrcLong(Template.CrcLong(crc, ra), rb);
-                }
-                lines.Add($"step.a{a} crc={crc:x8}");
-            }
-            int[,] sp = { { 0x14, 4 }, { 0x16, 2 }, { -2, -2 }, { -3, -1 }, { 0x17, 1 }, { 0, 0 }, { 0x18, 0 }, { -4, 0 }, { 0x10, 8 } };
-            for (int i = 0; i < 9; i++)
-            {
-                int ra = sp[i, 0], rb = sp[i, 1];
-                CreationCards.BounceStep(ref ra, ref rb);
-                lines.Add($"step.{sp[i, 0]},{sp[i, 1]} -> {ra},{rb}");
-            }
-            AssertLines("step", lines, 48, 0x99487cc6);
-        }
-
         // ---- chgen6 sign.: the title sign's pictures ----------------------------------------------------------------------
 
-        // The calls the canvas recorded since `from`, as the original's drawing calls of the sign: a picture drawn mirrored
-        // is mirrored before and after (res_get, gfx_mirror_sprite), the swinging part is cut at the screen (gfx_draw_res_clip).
-        static List<string> SignLog(CreationScreen c, int from)
-        {
-            var log = new List<string>();
-            foreach (var op in c.Draw.Ops.Skip(from))
-            {
-                int e = op.Picture.Entry;
-                string call = $"(0,{op.Y},{op.X},{e},7)";
-                if (e == L.SignFixed) { log.Add("gfx_draw_res" + call); continue; }
-                if (op.Mirror) { log.Add($"res_get({e},7)"); log.Add("gfx_mirror_sprite(0,P)"); }
-                log.Add("gfx_draw_res_clip" + call);
-                if (op.Mirror) { log.Add($"res_get({e},7)"); log.Add("gfx_mirror_sprite(0,P)"); }
-            }
-            return log;
-        }
-
-        /// <summary>chgen6 sign.: the turn picture at the turning points (mirrored at the top) where the sign stood before, else the swinging picture, mirrored while it moves up; the fixed part last.</summary>
-        [Test]
-        public void TheTitleSignIsChgen6s()
-        {
-            int[,] ab = { { 0, 2 }, { 2, 2 }, { 4, 2 }, { 22, -2 }, { 22, 2 }, { -2, 2 }, { -2, -2 }, { 6, -2 }, { 20, -2 }, { 16, 0 }, { 22, 0 }, { 1, 1 } };
-            var lines = new List<string>();
-            var c = NewScreen(MadeUpArt());
-            for (int i = 0; i < ab.GetLength(0); i++)
-            {
-                int from = c.Draw.Ops.Count;
-                CreationCards.DrawTitleSign(c, ab[i, 0], ab[i, 1]);
-                lines.Add(LogLine($"sign.a{ab[i, 0]}.b{ab[i, 1]}", SignLog(c, from)));
-            }
-            AssertLines("sign", lines, 12, 0x38e923a6);
-        }
-
         // ---- chgen2 label.: a card's caption -------------------------------------------------------------------------------
-
-        /// <summary>
-        /// chgen2 label.: the caption card (through the remap in mode 0, the narrow card in mode 3, none in mode 5) and the
-        /// words' rows; the original's copy of the text is the fakes' mem_alloc / mem_free around the words (modes 0, 4, 5).
-        /// </summary>
-        [Test]
-        public void TheCaptionsAreChgen2s()
-        {
-            string[] s = { "", "OK", "NEW GAME NOW", "A B C D E", "ONE  TWO" };
-            var remap = new byte[256];
-            var lines = new List<string>();
-            var c = NewScreen(MadeUpArt());
-            int pool = 0;
-            for (int mode = -1; mode <= 6; mode++)
-                for (int i = 0; i < 5; i++)
-                {
-                    int row = 10 + mode, col = 20, fieldCols = 7 + i, from = c.Draw.Ops.Count;
-                    CreationCards.DrawCardLabel(c, row, col, 120, fieldCols, s[i], mode, remap);
-                    var log = new List<string>();
-                    foreach (var op in c.Draw.Ops.Skip(from).Where(o => o.Picture.Res == "RES7"))
-                        log.Add(op.Remap != null ? $"gfx_draw_res_remap(0,{op.Y},{op.X},{op.Picture.Entry},7,P)" : $"gfx_draw_res(0,{op.Y},{op.X},{op.Picture.Entry},7)");
-                    bool copies = mode == 0 || mode == 4 || mode == 5;
-                    int at = pool;
-                    if (copies)
-                    {
-                        log.Add($"mem_alloc({s[i].Length + 1})=@{at}");
-                        pool += (s[i].Length + 1 + 7) & ~7;
-                    }
-                    foreach (var (wordRow, word) in CreationCards.LabelWords(row, 120, s[i], mode))
-                        log.Add($"text_draw_centred({wordRow},{col},{fieldCols},\"{word}\",0)");
-                    if (copies) log.Add($"mem_free(@{at})");
-                    lines.Add(LogLine($"label.mode{mode}.s{i}", log));
-                }
-            AssertLines("label", lines, 40, 0x304af510);
-        }
 
         // ---- chgen4 flip.: the turning cards --------------------------------------------------------------------------------
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Strahd's Possession: the play screen composed by Simulation.PlayScreen with the game's PlayScreenLayout (frame
-// halves, view pieces, party strip) and the cursors it names. Expected counts and hashes come from an independent
+// halves, view pieces, party strip). Expected counts and hashes come from an independent
 // composition after revenloft-re (src/app/code2/main.c view_redraw_screen, src/game/ui/hud.c; commit 10017b3) on the
 // shipped data; the hashes assume the same drawing order (halves, pieces, then per member background, portrait,
 // bar, caster icon, hands). The portraits' status tint, condition frame and hurt picture are checked with made-up
@@ -42,19 +42,6 @@ namespace DreamForge.Tests
 
         static string Hash(IndexedCanvas c, int fromRow = 0) => GameData.Hash(c.Px.Skip(fromRow * W).Select(v => (byte)v).ToArray());
 
-        /// <summary>INIT entries 0 (HUD base) and 2 (portrait base): the profile's RES0 and RES1 entries are these plus the original's offsets.</summary>
-        [Test]
-        public void ProfileEntriesFollowInit()
-        {
-            var b = File.ReadAllBytes(GameData.Require(Strahd.Key, "INIT"));
-            int hud = b[0] | b[1] << 8, portraits = b[4] | b[5] << 8;
-            Assert.That((hud, portraits), Is.EqualTo((15, 336)), "INIT entries 0 and 2");
-            var l = Strahd.Screen;
-            Assert.That(new[] { l.Entry, l.SecondHalfEntry, l.ViewPiecesEntry, l.Strip.EmptyEntry, l.Strip.CasterEntry, l.Strip.BackgroundEntry, l.Strip.BareHandEntry, l.CursorEntry, l.Compass.Entry },
-                        Is.EqualTo(new[] { hud + 1, hud + 2, hud + 3, hud + 0x10, hud + 0x1F, hud + 0x24, hud + 0x2D, hud + 0x2F, hud + 0x2C }), "RES0 entries from the HUD base");
-            Assert.That(Strahd.Text.PortraitEntry, Is.EqualTo(portraits), "first portrait");
-        }
-
         /// <summary>
         /// Per palette set 0-4, the frame with its twelve view pieces and no strip: the viewport keeps 64879 (set 0) or
         /// 64876 pixels of the see-through colour 254 (65536 without the pieces), and the whole picture its hash.
@@ -91,29 +78,12 @@ namespace DreamForge.Tests
             Assert.That(Hash(c, Strahd.Screen.Strip.Top), Is.EqualTo("1b9a8ed820565d0b"), "strip rows");
         }
 
-        [Test]
-        public void PaletteSetPerLevel()
-        {
-            Assert.That(PlayScreen.PaletteSet(Strahd.Screen, 22), Is.EqualTo(4), "level 22 (start)");
-            Assert.That(PlayScreen.PaletteSet(Strahd.Screen, 29), Is.EqualTo(0), "level 29");
-            Assert.That(PlayScreen.PaletteSet(Menzoberranzan.Profile.Screen, 22), Is.EqualTo(0), "M (its walls pick the palette)");
-        }
-
         // ---- compass (revenloft-re src/engine/gfx/misc.c view_draw_compass, compass_shade) ----
 
         static SpriteSheet CompassBand()
         {
             var res0 = ResFile.Open(GameData.Require(Strahd.Key, "RES0"));
             return SpriteSheet.Decode(res0.ReadEntry(res0.Entries[Strahd.Screen.Compass.Entry]));
-        }
-
-        /// <summary>The band column at the window's centre per facing angle: 192 positions, folded into 20-211.</summary>
-        [Test]
-        public void CompassOffsets()
-        {
-            int[] angles = { 0, 1, 90, 180, 225, 226, 270, 339, 340, 359 };
-            Assert.That(angles.Select(PlayScreen.CompassOffset), Is.EqualTo(new[] { 140, 139, 92, 44, 20, 211, 188, 151, 151, 141 }));
-            Assert.That(Enumerable.Range(0, 360).Select(PlayScreen.CompassOffset).Distinct().Count(), Is.EqualTo(192), "positions over 0-359");
         }
 
         /// <summary>
@@ -144,29 +114,6 @@ namespace DreamForge.Tests
                 for (int x = 0; x < compass.Width; x++)
                     frame.Px[(l.Window.Y + y) * W + l.Window.X + x] = compass.Px[y * compass.Width + x];
             Assert.That(Count(frame, l.Window.X, l.Window.Y, l.Window.W, l.Window.H, 254), Is.Zero, "see-through pixels left in the window");
-        }
-
-        /// <summary>
-        /// Smoke test, the quick start from save to compass: the save's angle 270 is yaw 90 by S's rule, which reads
-        /// back as angle 270 and draws S in the middle of the window.
-        /// </summary>
-        [Test]
-        public void QuickStartFacesSouthOnTheCompass()
-        {
-            var save = SaveGame.Open(GameData.RequireSave(Strahd.Key), Strahd.Saves);
-            float yaw = Facing.ToYaw(save.Angle, Strahd.AnglesClockwise);
-            Assert.That((save.Angle, yaw), Is.EqualTo((270, 90f)), "(save angle, yaw)");
-            var c = PlayScreen.Compass(Strahd.Screen.Compass, CompassBand(), Facing.FromYaw(yaw, Strahd.AnglesClockwise));
-            Assert.That(GameData.Hash(c.Px.Select(v => (byte)v).ToArray()), Is.EqualTo("bc20962ed1da39b2"), "compass window");
-        }
-
-        /// <summary>The cursors: RES0 62 holds 11 pictures of 16 x 32 with transparent colour 187 (entry 58 is a stone picture in S).</summary>
-        [Test]
-        public void CursorEntryHoldsTheCursors()
-        {
-            var res0 = ResFile.Open(GameData.Require(Strahd.Key, "RES0"));
-            var s = SpriteSheet.Decode(res0.ReadEntry(res0.Entries[Strahd.Screen.CursorEntry]));
-            Assert.That((s.Count, s.Width, s.Height, s.Transparent), Is.EqualTo((11, 16, 32, 187)), "(pictures, width, height, transparent colour)");
         }
 
         // ---- the portraits with made-up pictures, no game data

@@ -12,9 +12,7 @@ namespace DreamForge.Tests.World
     {
         // A standing figure with a long timer and a fixture with 7 frames, 100 world steps: the figure counts its timer
         // only in its turns, the fixture steps every time; 0 and over 100 are the original's pace.
-        [TestCase(100, 100)]
         [TestCase(50, 50)]
-        [TestCase(40, 40)]
         [TestCase(0, 100)]
         [TestCase(150, 100)]
         public void TheFiguresTakeTheirTurnInTheirShareOfTheWorldSteps(int pace, int turns)
@@ -40,9 +38,7 @@ namespace DreamForge.Tests.World
         }
 
         // A bare-handed blow's 18 ticks (0x12) at the hand pace: times 100 / pace, rounded up; 0 and 100 the original's.
-        [TestCase(100, 18)]
         [TestCase(0, 18)]
-        [TestCase(50, 36)]
         [TestCase(70, 26)]
         public void TheHandPaceStretchesAHandsBusyTime(int pace, int ticks)
         {

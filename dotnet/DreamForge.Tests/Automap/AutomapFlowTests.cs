@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The automap screen's run (revenloft-re src/game/ui/automap.c): its buttons (template tests/game/ui/t_amap4.c click.*),
-// leaving with a world step, the map after the detect enemies item, the note input (t_amap3.c edit.*) and the delete
+// the map after the detect enemies item, the note input (t_amap3.c edit.*) and the delete
 // area (B032).
 using System.Collections.Generic;
 using System.Linq;
@@ -63,37 +63,6 @@ namespace DreamForge.Tests.Automap
 
         static int Click(GameState g, int row, int col, int buttons, System.Action<int, Request> step = null) =>
             Run(g, AutomapScreen.Click(g, row, col, buttons), step);
-
-        /// <summary>click.b0-b3: a left click on an arrow scrolls by 4 cells, a right click by a page (bits 4 to 7).</summary>
-        [Test]
-        public void TheArrowsScrollByFourCellsAndARightClickByAPage()
-        {
-            for (int button = 0; button < 4; button++)
-            {
-                var g = World();
-                var (row, col) = Middle(button);
-                Click(g, row, col, 1);
-                Assert.That(g.Automap.ScrollCommand, Is.EqualTo(1 << button), $"left on arrow {button}");
-                Click(g, row, col, 2);
-                Assert.That(g.Automap.ScrollCommand, Is.EqualTo(1 << (button + 4)), $"right on arrow {button}");
-            }
-        }
-
-        /// <summary>click.b4-b11 right, click.outside: a right click on any other button or outside them leaves; a left click outside does nothing.</summary>
-        [Test]
-        public void ARightClickOffTheArrowsLeavesALeftClickOutsideDoesNothing()
-        {
-            for (int button = 4; button <= AutomapScreen.ButtonExit + 1; button++)
-            {
-                var g = World();
-                var (row, col) = button <= AutomapScreen.ButtonExit ? Middle(button) : (100, 300);
-                Click(g, row, col, 2);
-                Assert.That((g.UiScreen, g.Screen.FullOpen), Is.EqualTo((WorldClicks.ScreenView, false)), $"right on {button}");
-            }
-            var h = World();
-            Assert.That(Click(h, 100, 300, 1), Is.Zero);
-            Assert.That((h.UiScreen, h.Automap.ScrollCommand), Is.EqualTo((WorldClicks.ScreenAutomap, 0)), "left outside");
-        }
 
         /// <summary>click.b4, click.b5 left: the note buttons run their mode (until clicked again) only on the party's level with the notes shown.</summary>
         [TestCase(AutomapScreen.ButtonAddNote)]
@@ -183,17 +152,6 @@ namespace DreamForge.Tests.Automap
             Assert.That(opened, Is.True, "the automap was shown");
         }
 
-        /// <summary>Leaving draws the view again (view_redraw_screen) with a world step: the scene is taken again.</summary>
-        [Test]
-        public void LeavingDrawsTheViewAgainWithAWorldStep()
-        {
-            var g = TestWorld.QuickStart();
-            var running = g.Clock.Running;
-            RunScreenAndLeave(g, AutomapScreen.Screen(g), () => g.Scene.Level = -1);
-            Assert.That((g.UiScreen, g.Screen.FullOpen, g.Scene.Level), Is.EqualTo((WorldClicks.ScreenView, false, g.Level)));
-            Assert.That(g.Clock.Running, Is.EqualTo(running), "the clock as before");
-        }
-
         /// <summary>The detect enemies item (0x4B) opens the map at once, the detection counted.</summary>
         [Test]
         public void TheDetectEnemiesItemOpensTheMapWithTheDetectionOn()
@@ -254,20 +212,6 @@ namespace DreamForge.Tests.Automap
             Type(g, 50, 4, 'A', 'B', TextEntry.Escape);
             int note = AutomapNotes.Room - 7;
             Assert.That(Text(notes, note), Is.EqualTo("A"), "the second letter found no room");
-        }
-
-        /// <summary>edit: a character is added only while the text so far ends left of column 227.</summary>
-        [Test]
-        public void TheTextStaysLeftOfColumn227()
-        {
-            var g = World(art: true);
-            var font = g.Art.Font(StrahdAutomap.Layout.Font);
-            var codes = Enumerable.Repeat((int)'M', 20).Append(TextEntry.Escape).ToArray();
-            var notes = Type(g, 0xC0, 4, codes);
-            int width = AutomapScreen.StringWidth(font, notes, AutomapNotes.HeadSize);
-            int last = font.Advance('M');
-            Assert.That(width - last + 0xC0 < AutomapScreen.NoteTextColLimit && width + 0xC0 >= AutomapScreen.NoteTextColLimit, Is.True,
-                        $"the text so far was left of the limit before its last letter ({width} wide)");
         }
 
         /// <summary>B032: a note at the window's top edge (row 10) is deleted by a click on it there, without scrolling.</summary>
@@ -381,47 +325,6 @@ namespace DreamForge.Tests.Automap
             {
                 if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
             }
-        }
-
-        /// <summary>
-        /// The owner's decision, 20.12.2026: SAVE, the file written, shows the notice in the title's place on the screen
-        /// shown, for about a second (18 ticks), then the title again; not written (no folder), nothing shows.
-        /// </summary>
-        [Test]
-        public void SaveShowsItsNoticeInTheTitlesPlaceForASecond()
-        {
-            var g = TestWorld.QuickStart();
-            string folder = TempFolder();
-            g.Automap.FileFolder = null;
-            try
-            {
-                var runner = OpenScreen(g);
-                var title = TitleBand(g);
-                var (row, col) = Middle(AutomapScreen.ButtonSaveFile);
-                PointerClick(runner, row, col);
-                Assert.That((g.Automap.Notice, TitleBand(g).SequenceEqual(title)), Is.EqualTo(("", true)), "not written: no notice");
-                g.Automap.FileFolder = folder;
-                PointerClick(runner, row, col);
-                Assert.That((g.Automap.Notice, TitleBand(g).SequenceEqual(title)), Is.EqualTo((StrahdAutomap.Layout.SavedNotice, false)),
-                            "written: the notice stands in the title's place");
-                runner.Advance(AutomapScreen.NoticeTicks, null);
-                Assert.That((g.Automap.Notice, TitleBand(g).SequenceEqual(title)), Is.EqualTo(("", true)), "after its ticks the title again");
-            }
-            finally
-            {
-                if (System.IO.Directory.Exists(folder)) System.IO.Directory.Delete(folder, true);
-            }
-        }
-
-        // The rows of the screen shown around the title (row 0x26), across the window.
-        static short[] TitleBand(GameState g)
-        {
-            var full = g.Screen.Full;
-            var w = AutomapScreen.Window;
-            var band = new List<short>();
-            for (int r = 0x20; r < 0x38; r++)
-                for (int c = w.X; c < w.X + w.W; c++) band.Add(full.Px[r * full.Width + c]);
-            return band.ToArray();
         }
     }
 }

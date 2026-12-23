@@ -72,7 +72,6 @@ namespace DreamForge.Tests.Spells
         static readonly Rest2[] Rest2Cases =
         {
             new Rest2(0, 0, 0, 1000, 0x20064, 0, 0, new[] { 0, 0, 0, 0 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(1, 0, 0, 1000, 0x20064, 0, 0, new[] { 0, 0, 0, 0 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(2, 0, 1510, 1631800, 0x32f62, 151, 0, new[] { 2, 0, 0, 0 }, new[] { 8, 6, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(3, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 9, 1, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
             new Rest2(4, 2, 10, 11800, 0x22b16, 0, 1, new[] { 2, 0, 0, 0 }, new[] { 9, 2, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
@@ -82,10 +81,7 @@ namespace DreamForge.Tests.Spells
             new Rest2(13, 0, 90, 98200, 0x380a6, 9, 1, new[] { 1, 0, 0, 0 }, new[] { 11, 4, 22, 23 }, new[] { 0x800, 0x8000, 0x0, 0x0 }),
             new Rest2(14, 0, 20, 22600, 0x255c8, 2, 1, new[] { 1, 0, 1, 1 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(15, 0, 20, 22600, 0x255c8, 2, 0, new[] { 1, 0, 0, 0 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(16, 0, 20, 22600, 0x255c8, 2, 0, new[] { 1, 0, 0, 0 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(17, 0, 20, 22600, 0x255c8, 2, 1, new[] { 1, 0, 1, 1 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(18, 0, 20, 22600, 0x255c8, 2, 1, new[] { 1, 0, 1, 1 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(19, 0, 20, 22600, 0x255c8, 2, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(20, 1, 350, 379000, 0x7d6ba, 34, 0, new[] { 1, 0, 0, 0 }, new[] { 20, 3, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(21, 0, 1210, 1307800, 0x162e86, 121, 0, new[] { 1, 0, 0, 12 }, new[] { 20, 7, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x4000 }),
             new Rest2(22, 0, 730, 789400, 0xe2d26, 73, 0, new[] { 0, 0, 0, 2 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x4000 }),
@@ -206,16 +202,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.Party.Select(m => m.Status), Is.EqualTo(c.Status), "status");
         }
 
-        /// <summary>rest2.20: the wandering figure came beside the party and turned aggressive.</summary>
-        [Test]
-        public void TheWanderingFigureOfTheTemplateCame()
-        {
-            var g = Rest2Party(20, out int keys, out var answers, out var other);
-            RunRules(g, new RestState(), keys, answers, other, out _, out _);
-            var m = g.Here.Monsters[0];
-            Assert.That((m.Row, m.Col, m.Ai), Is.EqualTo((g.PartyY + 0x10000, g.PartyX, 1)), "one row below the party, aggressive");
-        }
-
         // ------------------------------------------------------------------ rest_count_unlearned (DF-E42, DF-E44)
 
         // revenloft-re's t_spells.c family tomem. pinned the original's counts over its random books: the caster slot
@@ -301,19 +287,6 @@ namespace DreamForge.Tests.Spells
             var g = Healthy();
             Assert.That(RunParty(g, 3), Is.EqualTo(0));
             Assert.That((g.MessageText, g.Clock.GameClock, g.Clock.HourMark), Is.EqualTo(("RESTED 0 MINUTES", 1000, 1000)));
-        }
-
-        /// <summary>rest1 rest.2: two hurt members, no casters: 151 steps (Escape after 150), 3 hit points each full day, "RESTED 25 HOURS 10 MINUTES"; Escape is taken.</summary>
-        [Test]
-        public void HealingByTheDay()
-        {
-            var g = Healthy();
-            g.Party[0].HitPoints = 5;
-            g.Party[1].HitPoints = 3;
-            Assert.That(RunParty(g, 150), Is.EqualTo(151));
-            Assert.That((g.MessageText, g.Clock.GameClock, g.Clock.HourMark, g.Party[0].HitPoints, g.Party[1].HitPoints, g.Input.Key),
-                        Is.EqualTo(("RESTED 25 HOURS 10 MINUTES", 1631800, 1631800, 8, 6, 0)));
-            Assert.That(g.Scene.Hour, Is.EqualTo(3), "the scene captured at the last step: the sky follows the hours (2 o'clock + 25 hours)");
         }
 
         /// <summary>

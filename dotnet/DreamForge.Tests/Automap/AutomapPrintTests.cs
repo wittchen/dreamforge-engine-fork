@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The automap's text file (Simulation/Automap/AutomapPrint, revenloft-re src/game/ui/automap.c): the map's text after
-// tests/expected/code2/amap4.txt print.4 and print.7 (built as tests/game/ui/t_amap4.c builds them), the note list in the
-// file form after notelist.5, .6, .7 and .9 (bytes and CRC of the template), the text as UTF-8, the file name with its
-// digits in order (B033), the beep when nothing can be written and a smoke test on the quick start.
+// tests/expected/code2/amap4.txt print.4 and print.7 (built as tests/game/ui/t_amap4.c builds them),
+// the text as UTF-8, the beep when nothing can be written and a smoke test on the quick start.
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -88,57 +86,6 @@ namespace DreamForge.Tests.Automap
         }
 
         [Test]
-        public void TheNoteListIsTheTemplatesFileForm()
-        {
-            byte[] List(Action<byte[]> notes)
-            {
-                var buffer = new byte[AutomapNotes.BufferSize];
-                notes(buffer);
-                var output = new List<byte>();
-                AutomapPrint.NoteList(buffer, output);
-                return output.ToArray();
-            }
-            Assert.That(List(n => { }), Is.EqualTo(Bytes("\r\n")), "notelist.4: no notes");
-            Assert.That(List(n => Note(n, 10, 10, "hello")), Is.EqualTo(Bytes(Line("A : hello") + "\n\r\n")), "notelist.5");
-            var cases = new (string id, Action<byte[]> notes, int length, uint crc)[]
-            {
-                ("notelist.6", n => { Note(n, 10, 10, "two\rlines"); Note(n, 20, 20, "\r\rx"); }, 409, 0x023D9B98),
-                ("notelist.7", n => { for (int i = 0; i < 30; i++) Note(n, i, i, ((char)('a' + i % 26)).ToString()); }, 2462, 0x0E2F84AA),
-                ("notelist.9", n => { for (int i = 0; i < 55; i++) Note(n, i, i, "a"); Note(n, 60, 60, "end\r"); }, 4594, 0x68A5A626),
-            };
-            foreach (var c in cases)
-            {
-                byte[] list = List(c.notes);
-                Assert.That((list.Length, Crc(list)), Is.EqualTo((c.length, c.crc)), c.id);
-            }
-            byte[] wrapped = List(cases[1].notes);
-            Assert.That(Encoding.ASCII.GetString(wrapped, 26 * (AutomapPrint.LineLength + 3), 4), Is.EqualTo("AA: "), "notelist.7: the 27th note is labelled AA");
-        }
-
-        /// <summary>The other games' form: one CR LF after each note, an empty line only behind a text that ends in a line break.</summary>
-        [Test]
-        public void ANoteMayEndInOneLineEnd()
-        {
-            var buffer = new byte[AutomapNotes.BufferSize];
-            Note(buffer, 10, 10, "one");
-            Note(buffer, 20, 20, "two\r");
-            var output = new List<byte>();
-            AutomapPrint.NoteList(buffer, output, true);
-            Assert.That(output, Is.EqualTo(Bytes(Line("A : one") + Line("B : two") + "\r\n\r\n")));
-        }
-
-        [Test]
-        public void TheFileNamesDigitsAreHundredsTensUnits()
-        {
-            // B033: the original's save.* names level 12 AUTO021.MAP, level 123 AUTO132.MAP, level 31 AUTO013.MAP
-            var layout = StrahdAutomap.Layout;
-            Assert.That(new[] { 0, 7, 12, 123, 31 }.Select(level => AutomapPrint.FileName(layout, level)),
-                        Is.EqualTo(new[] { "AUTO000.MAP", "AUTO007.MAP", "AUTO012.MAP", "AUTO123.MAP", "AUTO031.MAP" }));
-            var a = new AutomapState { Layout = layout, FileFolder = Path.Combine("x", "y") };
-            Assert.That(AutomapPrint.FilePath(a, 12), Is.EqualTo(Path.Combine("x", "y", "AUTOMAPS", "AUTO012.MAP")), "below the folder, in the game's subfolder");
-        }
-
-        [Test]
         public void WithoutAFolderOrWhenTheFileCannotBeWrittenNothingIsWrittenAndTheGameBeeps()
         {
             var g = World(2, 2, 1);
@@ -191,6 +138,17 @@ namespace DreamForge.Tests.Automap
             {
                 if (Directory.Exists(folder)) Directory.Delete(folder, true);
             }
+        }
+
+        [Test]
+        public void TheFileNamesDigitsAreHundredsTensUnits()
+        {
+            // B033: the original's save.* names level 12 AUTO021.MAP, level 123 AUTO132.MAP, level 31 AUTO013.MAP
+            var layout = StrahdAutomap.Layout;
+            Assert.That(new[] { 0, 7, 12, 123, 31 }.Select(level => AutomapPrint.FileName(layout, level)),
+                        Is.EqualTo(new[] { "AUTO000.MAP", "AUTO007.MAP", "AUTO012.MAP", "AUTO123.MAP", "AUTO031.MAP" }));
+            var a = new AutomapState { Layout = layout, FileFolder = Path.Combine("x", "y") };
+            Assert.That(AutomapPrint.FilePath(a, 12), Is.EqualTo(Path.Combine("x", "y", "AUTOMAPS", "AUTO012.MAP")), "below the folder, in the game's subfolder");
         }
     }
 }

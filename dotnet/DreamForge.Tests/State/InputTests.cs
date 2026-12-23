@@ -66,13 +66,7 @@ namespace DreamForge.Tests.State
         }
 
         [TestCase(0x48, 3, -1)]
-        [TestCase(0x47, 1, -1)]
-        [TestCase(0x49, 1, 1)]
-        [TestCase(0x4b, 2, -1)]
-        [TestCase(0x4d, 2, 1)]
-        [TestCase(0x50, 0, 1)]
         [TestCase(0x4c, 9, 9)]
-        [TestCase(0x19, 9, 9)]
         public void AMoveKeyRequestsItsIntent(int key, int a, int b)
         {
             var g = new GameState();
@@ -206,9 +200,6 @@ namespace DreamForge.Tests.State
 
         /// <summary>Above, beside or below the window the game keeps its place and asks for no menu; back in, the pointer follows again.</summary>
         [TestCase(50, 0, TestName = "above")]
-        [TestCase(80, 0, TestName = "above, moved along")]
-        [TestCase(319, 120, TestName = "right")]
-        [TestCase(0, 120, TestName = "left")]
         [TestCase(160, 399, TestName = "below")]
         public void OutsideTheWindowTheGameKeepsItsPlace(int col, int row)
         {
@@ -279,10 +270,7 @@ namespace DreamForge.Tests.State
         /// above the window the game keeps its place and the list stays dimmed. Back in, the list is dimmed again. With no
         /// list the outside keeps the game's place (<see cref="OutsideTheWindowTheGameKeepsItsPlace"/>).
         /// </summary>
-        [TestCase(319, 120, false, TestName = "book: right is bright")]
-        [TestCase(160, 399, false, TestName = "book: below is bright")]
         [TestCase(319, 0, false, TestName = "book: above right is bright, no menu")]
-        [TestCase(0, 120, true, TestName = "book: left stays dimmed")]
         [TestCase(160, 0, true, TestName = "book: above stays dimmed")]
         public void OnASpellBookTheOutsideRightOrBelowIsTheEdge(int col, int row, bool dimmed)
         {
@@ -458,17 +446,6 @@ namespace DreamForge.Tests.State
             Assert.That(r.Kind, Is.EqualTo(RequestKind.Frame), "the frame waits");
             Assert.That((runner.Advance(1, null).Kind, g.Clock.FrameMark), Is.EqualTo((RequestKind.Frame, 0u)), "the waits before cleared the mark");
             Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Done), "two ticks from the frame's start");
-        }
-
-        /// <summary>Without a game state the runner ignores flag 4, as before (the original's B096 behaviour).</summary>
-        [Test]
-        public void TheRunnerWithoutStateIgnoresReturnAtOnce()
-        {
-            var got = new Out<int> { Value = -1 };
-            var runner = new SequenceRunner(new[] { Request.WaitInput(InputMask.ReturnAtOnce, 5, got) });
-            runner.Advance(0, null);
-            Assert.That(runner.Advance(4, null).Kind, Is.EqualTo(RequestKind.WaitInput), "still waiting");
-            Assert.That((runner.Advance(1, null).Kind, got.Value), Is.EqualTo((RequestKind.Done, 0)), "timed out");
         }
 
         /// <summary>

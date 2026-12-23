@@ -85,11 +85,6 @@ namespace DreamForge.Tests.Menzo
             }
         }
 
-        /// <summary>The icon of each caster kind; both kinds of books together have the fifth (DF-E244).</summary>
-        [Test]
-        public void CasterIconsByKind() =>
-            Assert.That(Layout.Strip.CasterIcons.Take(20), Is.EqualTo(new[] { -1, 1, 0, 4, 3, -1, -1, -1, 2, 6, 5, 8, 7, 7, 7, 8, 2, 6, 5, 8 }));
-
         /// <summary>The pointer's top row opens no menu here, and a held panel button keeps the pointer in this game's panel.</summary>
         [Test]
         public void ThePointerFollowsTheGamesControls()

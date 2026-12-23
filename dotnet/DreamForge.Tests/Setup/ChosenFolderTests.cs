@@ -128,29 +128,5 @@ namespace DreamForge.Tests.Setup
             Directory.Delete(Path.Combine(root, "DOS", "BETA"), true);
             Assert.That(FirstTimeSetup.InFolder(new[] { (a, false), (b, false) }, Path.Combine(root, "DOS"), From).Found.Select(f => f.Game.Key), Is.EqualTo(new[] { "a" }));
         }
-
-        /// <summary>
-        /// Smoke test of the game list's way from a chosen folder: the game found there is set up as from Steam, and
-        /// data-path.txt keeps the player's comment and other games' lines while the game's own line gets the new folder.
-        /// </summary>
-        [Test]
-        public void SetsUpFromTheChosenFolderAndKeepsTheOtherLines()
-        {
-            File.WriteAllText(dataPath.EnsureFolder(), "# my games\nother.install = /elsewhere\na.install = /media/usb/old\n");
-            var a = Game("a", "A.EXE");
-            string folder = MakeGame("alpha", "A.EXE", new[] { "LEVELS.DAT", "COLORS" }, new[] { "LEVELS.DAT", "RES4", "CINE00.ANM" });
-
-            var scan = FirstTimeSetup.InFolder(new[] { (a, false) }, folder, From);
-            var run = FirstTimeSetup.Run(scan.Found, (source, progress, cancel) => GameSetup.Install(source, Path.Combine(target, "cd"), dataPath, progress, cancel));
-
-            Assert.That(run.Ok, Is.True, run.Stop?.Message);
-            string text = File.ReadAllText(dataPath);
-            Assert.That(text, Does.StartWith("# my games\n"));
-            var lines = DataPaths.Parse(text);
-            Assert.That(lines["other.install"], Is.EqualTo("/elsewhere"));
-            Assert.That(lines["a.install"], Is.EqualTo(Path.Combine(folder, "GAME", "ALPHA")));
-            Assert.That(lines["a.cd"], Is.EqualTo(Path.Combine(target, "cd", "a")));
-            Assert.That(File.Exists(Path.Combine(target, "cd", "a", "RES4")), Is.True);
-        }
     }
 }

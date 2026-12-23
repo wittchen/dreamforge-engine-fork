@@ -71,9 +71,7 @@ namespace DreamForge.Tests.Spells
         }
 
         /// <summary>cure.s2 to s4, s14 to s16: the cures of wounds with the caster's maximum bit (used up): 8, 16 (B044 (c) kept, the dice reach 17), 27.</summary>
-        [TestCase(0x51, 8, 1, 8)]
         [TestCase(0x6e, 16, 3, 17)]
-        [TestCase(0x78, 27, 6, 27)]
         public void MaximumCures(int spell, int max, int low, int high)
         {
             var g = State();

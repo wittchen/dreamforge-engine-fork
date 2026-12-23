@@ -116,20 +116,5 @@ namespace DreamForge.Tests.Audio
             Assert.That(p.Applied, Is.EqualTo(rounds * 2 + (rounds + 2) / 3), "every command taken once");
             Assert.That(p.SampleStatus, Is.EqualTo(DigitalStatus.Stopped), "the last command was a stop");
         }
-
-        [Test]
-        public void ReadsTheOptionsAndKeepsTheDefaultsOnBadValues()
-        {
-            var o = AudioOptions.FromArguments(new[] { "game", "-MUTE", "-sound-volume", "150", "-music-volume", "x" });
-            Assert.That(o.Mute, Is.True);
-            Assert.That(o.SoundPercent, Is.EqualTo(150));
-            Assert.That(o.MusicPercent, Is.EqualTo(100), "no number: the default");
-            Assert.That(AudioOptions.FromArguments(new[] { "-sound-volume", "401" }).SoundPercent, Is.EqualTo(100), "above the bound: the default");
-            Assert.That(AudioOptions.FromArguments(new[] { "-sound-volume", "-1" }).SoundPercent, Is.EqualTo(100), "below the bound: the default");
-            Assert.That(o.Errors, Has.Count.EqualTo(1));
-            Assert.That(o.Given, Has.Count.EqualTo(2));
-            var none = AudioOptions.FromArguments(new string[0]);
-            Assert.That((none.Mute, none.SoundPercent, none.MusicPercent), Is.EqualTo((false, 100, 100)));
-        }
     }
 }

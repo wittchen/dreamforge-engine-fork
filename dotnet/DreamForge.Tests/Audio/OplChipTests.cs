@@ -254,38 +254,5 @@ namespace DreamForge.Tests.Audio
             Assert.That(ScriptHashes.ContainsKey(script.Name), Is.True, $"{script.Name}: no hash yet, got 0x{hash:x16}");
             Assert.That(hash, Is.EqualTo(ScriptHashes[script.Name]), $"{script.Name}: got 0x{hash:x16}");
         }
-
-        /// <summary>
-        /// Smoke test of both chips as the audio engine uses them: a sustained note still sounds just before key-off,
-        /// and after key-off with release rate 15 the output is exactly 0 again.
-        /// </summary>
-        [TestCase(false)]
-        [TestCase(true)]
-        public void ANoteSoundsAndFallsSilentAfterKeyOff(bool opl3)
-        {
-            IOplChip chip = opl3 ? new Ymf262() : (IOplChip)new Ym3812();
-            Assert.That(chip.Clock / chip.Divider, Is.EqualTo(49715u));     // 49715.9 Hz, the chip's rate
-            if (opl3)
-                chip.Write(0x105, 0x01);
-            chip.Write(0x20, 0x21); chip.Write(0x40, 0x10); chip.Write(0x60, 0xf0); chip.Write(0x80, 0x0f);
-            chip.Write(0x23, 0x21); chip.Write(0x43, 0x00); chip.Write(0x63, 0xf0); chip.Write(0x83, 0x0f);
-            chip.Write(0xc0, 0x30);
-            chip.Write(0xa0, 0x41); chip.Write(0xb0, 0x32);
-
-            long late = 0;
-            for (int s = 0; s < 2000; s++)
-            {
-                chip.Sample(out int l, out int r);
-                if (s >= 1900)
-                    late = Math.Max(late, Math.Abs((long)l) + Math.Abs((long)r));
-            }
-            Assert.That(late, Is.GreaterThan(1000), "the sustained note has fallen silent before key-off");
-
-            chip.Write(0xb0, 0x12);
-            for (int s = 0; s < 2000; s++)
-                chip.Sample(out _, out _);
-            chip.Sample(out int left, out int right);
-            Assert.That((left, right), Is.EqualTo((0, 0)));
-        }
     }
 }

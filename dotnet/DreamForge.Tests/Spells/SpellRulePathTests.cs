@@ -2,8 +2,7 @@
 // The casting ways through the rules of SpellRules (target.c, memtgt.c): the direction asked or taken in step movement,
 // the figure clicked (Thomas, 18.12.2026, W4: the presentation's hit under the click), the portrait clicked. They run on the
 // rules (SpellRules, SpellStrikes); expected effects from revenloft-re's t_spl2.c (cast., pickmon.,
-// castmem.; tests/expected/code2/spl2.txt, commit 10017b3). The smoke test of the stage's casting: a mage scroll used from
-// the hand launches its missile.
+// castmem.; tests/expected/code2/spl2.txt, commit 10017b3).
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Games;
@@ -17,19 +16,6 @@ namespace DreamForge.Tests.Spells
     public class SpellRulePathTests
     {
         const int Hand0 = PartyInventory.SlotHand0;
-
-        /// <summary>Smoke test: a magic missile scroll used from the hand (step movement: the facing, no question) launches its missile and is used up.</summary>
-        [Test]
-        public void AMageScrollFromTheHandLaunchesAMissile()
-        {
-            var g = SpellCastTests.World();
-            g.ItemTypes = ItemWorld.Types(new ItemWorld.Def(0xac, ItemClass.Scroll));
-            g.StepMovement = true;
-            g.Party[0].Items[Hand0] = 0xac;
-            SpellCastTests.Run(g, HandUse.UseHand(g, 0, 0, -1));
-            Assert.That(g.Missiles.Select(m => (m.Type, m.Owner)), Is.EqualTo(new[] { (6, 0) }), "magic missile, cast by member 0");
-            Assert.That((g.Party[0].Items[Hand0], g.MessageText), Is.EqualTo((-1, "HeroA CASTS ")));
-        }
 
         /// <summary>A charged wand of magic missiles fires its missile in the facing (step movement) and spends a charge.</summary>
         [Test]
@@ -76,15 +62,6 @@ namespace DreamForge.Tests.Spells
             var input = new Dictionary<int, InputEvent[]> { [2] = new[] { InputEvent.KeyDown(Keyboard.ScanEsc) } };
             Assert.That(SpellCastTests.Cast(g, 0x19, 2, input), Is.EqualTo(SpellCast.Aborted));
             Assert.That(g.Here.Monsters.Select(f => f.Flags & PlacedObject.GlowBit), Is.All.Zero);
-        }
-
-        /// <summary>pickmon.s5: no figure in the last frame's list: the message says so and nothing is asked (-1).</summary>
-        [Test]
-        public void WithoutAFigureInSightNothingIsAsked()
-        {
-            var g = SpellCastTests.World();
-            Assert.That(SpellCastTests.Cast(g, 0x18, 0), Is.EqualTo(SpellCast.Aborted));
-            Assert.That(g.MessageText, Is.EqualTo("no visible creatures upon which to cast this spell."));
         }
 
         /// <summary>

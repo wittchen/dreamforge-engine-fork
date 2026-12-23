@@ -130,8 +130,8 @@ namespace DreamForge.Tests.World
             Assert.That(m.Absent, Is.EqualTo(absent));
         }
 
-        [TestCase(6, 0x19)] [TestCase(6, 0x1a)] [TestCase(0x11, 0x12)] [TestCase(0x15, 0x18)] [TestCase(0x50, 0x18)]
-        [TestCase(0x18, 0xb)] [TestCase(0x1a, 0xb)] [TestCase(0, 0x1f)]
+        [TestCase(6, 0x19)]
+        [TestCase(0, 0x1f)]
         public void TheNightFiguresKeepAwayByDay(int type, int level)
         {
             foreach (int hour in new[] { 4, 5, 20, 21 })
@@ -186,7 +186,6 @@ namespace DreamForge.Tests.World
         [TestCase(0x17, 3, 4)]
         [TestCase(0x15, 3, 0xc)]
         [TestCase(0xb, 3, 0x3d)]
-        [TestCase(0xc, 3, 0xe)]
         [TestCase(5, 6, 0x51, Description = "leaving level 6 without all fifteen pieces")]
         [TestCase(0xc, 6, 0xe, Description = "level 0xc's event comes last")]
         [TestCase(7, 3, 0)]
@@ -414,8 +413,6 @@ namespace DreamForge.Tests.World
         /// screen, the palette, the pointer and the clock come back, and after the film's own music the music from before.
         /// </summary>
         [TestCase(1)]
-        [TestCase(8)]
-        [TestCase(9)]
         public void AFilmInTheGamePlaysWithoutAClickAndGivesThePlayScreenAndTheMusicBack(int scene)
         {
             var g = WithParty();

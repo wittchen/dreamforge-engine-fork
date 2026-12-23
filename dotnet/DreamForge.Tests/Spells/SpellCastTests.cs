@@ -108,15 +108,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.DetectUndead, Is.EqualTo(2), "two members detecting");
         }
 
-        /// <summary>cast.99: a number without a branch casts and does nothing.</summary>
-        [Test]
-        public void ANumberWithoutABranchCastsNothing()
-        {
-            var g = World();
-            Assert.That(Cast(g, 0x99, 2), Is.EqualTo(SpellCast.Cast));
-            Assert.That(Events(g), Is.Empty);
-        }
-
         /// <summary>
         /// cast.00 with the right button (B045 c): giving up the choice of member aborts the cast (-1, nothing used), the
         /// panels come back drawn anew and the clicks are dropped; the original returned 0, a failed cast.

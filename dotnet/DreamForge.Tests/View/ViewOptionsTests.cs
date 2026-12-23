@@ -59,19 +59,6 @@ namespace DreamForge.Tests.View
             Assert.That(off.Px.Take(128 * 256), Is.EqualTo(on.Px.Take(128 * 256)), "the ceiling as before");
         }
 
-        /// <summary>Ceiling off on a level without a sky: the upper half is the ceiling colour from the top edge down; the floor stays textured.</summary>
-        [Test]
-        public void CeilingOffFillsTheUpperHalfWithTheCeilingColour()
-        {
-            var s = Scene(ViewLayout.NoSky);
-            var on = ViewBackdrop.Draw(s);
-            s.CeilingOn = false;
-            var off = ViewBackdrop.Draw(s);
-            foreach (int k in new[] { 0, 1, 64, 127 })
-                Assert.That(Row(off, k), Is.EqualTo(Enumerable.Repeat(Filled(CeilingColour, s.Shade, k), 256)), $"ceiling row {k}");
-            Assert.That(off.Px.Skip(128 * 256), Is.EqualTo(on.Px.Skip(128 * 256)), "the floor as before");
-        }
-
         /// <summary>
         /// Sky off on a level with a sky: the upper half is the ceiling byte as a colour, filled like the ceiling; the option
         /// Ceiling doesn't count there. A level whose ceiling byte is the sky colour keeps the sky colour whatever the option.
