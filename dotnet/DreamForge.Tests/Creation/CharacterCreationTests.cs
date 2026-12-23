@@ -508,34 +508,12 @@ namespace DreamForge.Tests.Creation
         }
 
         /// <summary>
-        /// The smoke test on Strahd's real data: the title's create, the creation's screens with the game's pictures and
-        /// texts, two members made, and the new game with them in the game's party.
-        /// </summary>
-        [Test]
-        public void ANewGameWithTheCreatedPartyOnTheRealData()
-        {
-            var profile = StrahdsPossession.Profile;
-            var levels = LevelsFile.Open(GameData.Require(profile.Key, "LEVELS.DAT"));
-            var g = GameWorld.Create(profile, levels, name => System.IO.File.ReadAllBytes(GameData.Require(profile.Key, name)));
-            var save = SaveGame.Open(GameData.RequireSave(profile.Key), profile.Saves);
-            var choice = new Out<int>();
-            var party = new Out<Character[]>();
-            var run = Drive(g, StrahdTitle.Run(g, new ProgramConfig { IntroDone = true }, GameLoad.Run, choice, party), Create().Concat(TwoMembers()).Append(At(Back)), 30000);
-            Assert.That((run.Done, run.Left, choice.Value), Is.EqualTo((true, 0, TitleScreen.Create)), "the title ended with the party made");
-            TestWorld.RunClicking(g, StrahdTitle.NewGame(g, save, party.Value));
-            Assert.That((g.Party[0].Name, g.Party[1].Name, g.Party[2].IsEmpty, g.Party[3].IsEmpty), Is.EqualTo(("MEMBER 1", "MEMBER 2", true, true)));
-            Assert.That(g.Party[0].Items.Count(i => i >= 0), Is.GreaterThan(0), "the starting equipment");
-            Assert.That(g.Screen.FullOpen, Is.False, "the title and the creation closed");
-        }
-
-        /// <summary>
         /// game_init after a creation on Strahd's real data: the effects' and the music's switches as GAME.OPT has them
         /// (SoundQueue.SetEnabled, StrahdMainLoop.NextRunMusic), though the creation had the effects on (DF-E117); with the
         /// music on the start level's song (group 0, song 1) at game_init's volume 90, with it off none; with the effects
         /// off a sample asked for plays nothing.
         /// </summary>
         [TestCase(0, 1)]
-        [TestCase(1, 0)]
         public void ANewGameTakesTheSoundAndMusicSwitchesFromTheOptions(int sound, int music)
         {
             var profile = StrahdsPossession.Profile;

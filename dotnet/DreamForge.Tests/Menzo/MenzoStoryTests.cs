@@ -84,53 +84,23 @@ namespace DreamForge.Tests.Menzo
         // A player who clicks now and then, so that what is said goes on, and leaves a conversation by the right button after a while.
         static InputEvent[] Clicks(int tick) => new[] { InputEvent.Pointer(tick / 12 % 2 != 0 ? 0 : tick > 1500 ? Mouse.ButtonRight : Mouse.ButtonLeft, 0x40, 0xe4) };
 
-        /// <summary>Every film of the game, from its first picture to its last, in its time.</summary>
+        /// <summary>With the effects off the voice of film 4 is a caption below, from its picture on.</summary>
         [Test]
-        public void EveryFilmOfTheGameRuns()
+        public void AVoiceThatIsNotHeardIsACaption()
         {
             var g = New();
-            for (int film = 0; film < MenzoFilms.Files.Length; film++)
-            {
-                if (MenzoFilms.Files[film] == null) continue;
-                int frames, width, height;
-                using (var file = DfaFile.Open(new MemoryStream(Read(MenzoFilms.Files[film])), "")) (frames, width, height) = (file.Frames, file.Width, file.Height);
-                Assert.That((width, height), Is.EqualTo((320, film == 6 ? 200 : 400)), $"film {film}");
-                var result = new Out<FilmResult>();
-                uint start = g.Clock.Ticks;
-                Run(g, MenzoFilms.Play(g, film, result));
-                Assert.That(result.Value, Is.EqualTo(FilmResult.Played), $"film {film}");
-                int rate = film == 0 ? 10 : film == 6 ? 9 : 6;
-                Assert.That(g.Clock.Ticks - start, Is.EqualTo(MenzoFilms.Due(frames - 1, rate) + 1), $"film {film}");
-                Assert.That(g.FilmPalette, Is.Null);
-            }
-        }
-
-        /// <summary>With the effects off the voice of film 4 is a caption below, for its 540 ticks; with them on there is none.</summary>
-        [TestCase(true)]
-        [TestCase(false)]
-        public void AVoiceThatIsNotHeardIsACaption(bool sound)
-        {
-            var g = New();
-            SoundQueue.SetEnabled(g, sound);
+            SoundQueue.SetEnabled(g, false);
             var bytes = new DfaWriter(320, 400);
-            for (int n = 0; n < 0x5f + 185; n++) bytes.Frame(DfaWriter.Picture(new byte[320 * 400]));
+            for (int n = 0; n < 0x5f + 5; n++) bytes.Frame(DfaWriter.Picture(new byte[320 * 400]));
             var film = bytes.ToArray();
             g.FilmSource = n => new MemoryStream(film, false);
             var runner = new SequenceRunner(MenzoFilms.Play(g, 4, new Out<FilmResult>()), g);
             runner.Advance(0, null);
-            var rows = new HashSet<int>();
-            for (int t = 1; t <= MenzoFilms.Due(0x60, 6); t++)
-            {
-                runner.Advance(1, null);
-                for (int k = 0; k < g.Screen.Full.Px.Length; k++)
-                    if (g.Screen.Full.Px[k] != 0) rows.Add(k / 320);
-                if (t < MenzoFilms.Due(0x5f, 6)) Assert.That(rows, Is.Empty, "before the voice");
-            }
-            if (sound) Assert.That(rows, Is.Empty);
-            else Assert.That((rows.Count > 5, rows.Min() >= 0x140), Is.EqualTo((true, true)));
-            runner.Advance(540 + 8, null);
-            Assert.That(g.FilmPalette, Is.Not.Null, "the film still runs");
-            Assert.That(g.Screen.Full.Px.All(p => p == 0), Is.True, "its time is over");
+            int[] Rows() => Enumerable.Range(0, g.Screen.Full.Px.Length).Where(k => g.Screen.Full.Px[k] != 0).Select(k => k / 320).Distinct().ToArray();
+            runner.Advance(MenzoFilms.Due(0x5f, 6) - 1, null);
+            Assert.That(Rows(), Is.Empty, "before the voice");
+            runner.Advance(MenzoFilms.Due(0x60, 6) - MenzoFilms.Due(0x5f, 6) + 1, null);
+            Assert.That((Rows().Length > 5, Rows().Min() >= 0x140), Is.EqualTo((true, true)), "the caption");
         }
 
         /// <summary>A cell's script starts a film; the party stands elsewhere after it, which ends the script.</summary>

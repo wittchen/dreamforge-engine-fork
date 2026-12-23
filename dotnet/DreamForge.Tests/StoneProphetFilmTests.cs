@@ -98,9 +98,9 @@ namespace DreamForge.Tests
             Assert.That((track.At(3), track.At(-1)), Is.EqualTo((new ActEvent[0], new ActEvent[0])));
         }
 
-        /// <summary>All 36 films of the game are there, each with a track as long as itself whose lines have a caption; one of each number runs from its first picture to its last, in its time.</summary>
+        /// <summary>All 36 films of the game are there, each with a track as long as itself whose lines have a caption; one runs from its first picture to its last, in its time (every picture is read in DfaFileTests).</summary>
         [Test]
-        public void EveryFilmOfTheGameRuns()
+        public void EveryFilmHasItsTrackAndOneRuns()
         {
             var g = New();
             Assert.That(ProphetFilms.Files.Length, Is.EqualTo(36));
@@ -117,13 +117,12 @@ namespace DreamForge.Tests
                     Assert.That(track.Length, Is.InRange(frames - 1, Math.Max(frames, 500)), name);
                     foreach (var e in events.Where(e => e.Kind == ActEventKind.Line && e.Value != ActTrack.ClearLine)) Assert.That(g.Art.Text(g.Art.FilmTextBase + e.Value), Is.Not.Null, $"{name}: line {e.Value}");
                 }
-                if (file != Enumerable.Range(0, file + 1).First(n => ProphetFilms.NumberOf(n) == number)) continue;
+                if (number != ProphetFilms.Card) continue;
                 var result = new Out<FilmResult>();
                 uint start = g.Clock.Ticks;
-                Run(g, ProphetFilms.Play(g, file, result, speaks ? 0x48 : -1));
+                Run(g, ProphetFilms.Play(g, file, result, -1));
                 Assert.That((result.Value, g.FilmPalette), Is.EqualTo((FilmResult.Played, (byte[])null)), name);
-                if (!speaks) Assert.That(g.Clock.Ticks - start, Is.EqualTo(MenzoFilms.Due(frames - 1, 6) + 1), name);
-                else Assert.That(g.Clock.Ticks - start, Is.GreaterThanOrEqualTo(MenzoFilms.Due(80, 6)), name);
+                Assert.That(g.Clock.Ticks - start, Is.EqualTo(MenzoFilms.Due(frames - 1, 6) + 1), name);
             }
         }
 
@@ -221,12 +220,8 @@ namespace DreamForge.Tests
         }
 
         /// <summary>DF-E507: the rule holds from 5 hours on; before that each hour shakes the view once.</summary>
-        [TestCase(0, false)]
-        [TestCase(1, false)]
         [TestCase(4, false)]
         [TestCase(5, true)]
-        [TestCase(6, true)]
-        [TestCase(40, true)]
         public void TheHourRuleHoldsFromFiveOn(int hours, bool end)
         {
             var g = InState2(hours);

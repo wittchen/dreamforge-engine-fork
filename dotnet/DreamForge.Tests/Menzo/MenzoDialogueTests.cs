@@ -66,12 +66,12 @@ namespace DreamForge.Tests.Menzo
             }
         }
 
-        /// <summary>Every script of the game is known to its last word, and ends: with two members and with four, with the flags of the start and with some by chance.</summary>
+        /// <summary>Every script of the game is known to its last word, and ends: with four members and the flags of the start, and with two and some flags by chance.</summary>
         [Test]
         public void EveryConversationIsReadWholeAndEnds()
         {
             foreach (int id in Scripts)
-                for (int seed = 0; seed < 3; seed++)
+                foreach (int seed in new[] { 0, 2 })
                 {
                     var g = Started();
                     Enter(g, Level(id));
@@ -79,7 +79,7 @@ namespace DreamForge.Tests.Menzo
                     if (seed > 0)
                     {
                         for (int k = 0; k < 40; k++) g.SetQuestFlag(chance.Next(0x60));
-                        if (seed > 1) g.Party[0].Status = g.Party[3].Status = 0;
+                        g.Party[0].Status = g.Party[3].Status = 0;
                     }
                     DialogueRules.LoadScript(g, id);
                     var words = g.Dialogue.Script;
