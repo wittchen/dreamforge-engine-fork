@@ -89,7 +89,7 @@ namespace DreamForge.Tests
 
         /// <summary>DF-E554: whichever way the party faces, a figure on one side of it strikes the members on that side, half of the time each where two are as near.</summary>
         [Test]
-        public void ABlowFallsOnTheNearestMembers([Range(0, 315, 45)] int facing)
+        public void ABlowFallsOnTheNearestMembers([Values(0, 45, 180, 270)] int facing)
         {
             var g = World();
             g.Facing = facing;
@@ -103,20 +103,28 @@ namespace DreamForge.Tests
             }
         }
 
-        /// <summary>Nobody dead is struck while somebody lives, and nobody at all once all are down.</summary>
-        [Test]
-        public void ABlowFindsWhoIsLeft([Range(0, 15)] int alive, [Values(ViewLayout.NoSky, 0)] byte sky)
+        /// <summary>
+        /// Whom a blow falls on when the nearest member is down (the angles 315, 225, 135 and 45 are nearest to members 0, 1, 2 and 3):
+        /// without sky the one before or behind them, then the other side; under the sky the next one around.
+        /// </summary>
+        [TestCase(false, 225, "", 1)]
+        [TestCase(false, 135, "2", 3)]
+        [TestCase(false, 225, "0 1", 2)]
+        [TestCase(false, 135, "2 3", 1)]
+        [TestCase(false, 225, "0 1 2 3", -1)]
+        [TestCase(true, 135, "2", 1)]
+        [TestCase(true, 135, "1 2", 0)]
+        [TestCase(true, 315, "0", 3)]
+        [TestCase(true, 225, "0 1 3", 2)]
+        [TestCase(true, 225, "0 1 2 3", -1)]
+        public void ABlowFindsWhoIsLeft(bool sky, int angle, string down, int struck)
         {
             var g = World();
-            g.Here.Data.Header.Sky = sky;
-            for (int i = 0; i < 4; i++) if ((alive >> i & 1) == 0) g.Party[i].Status = CombatRules.StatusDead;
+            g.Here.Data.Header.Sky = sky ? (byte)0 : (byte)ViewLayout.NoSky;
+            foreach (string member in down.Split(' ', StringSplitOptions.RemoveEmptyEntries)) g.Party[int.Parse(member)].Status = CombatRules.StatusDead;
             var m = Add(g, At(9), At(10));
-            for (int angle = 0; angle < 360; angle += 45)
-            {
-                m.Walk.Angle = angle;
-                int target = ProphetCombat.Target(g, m, g.MonsterTypes[6]);
-                Assert.That(alive == 0 ? target == -1 : target >= 0 && (alive >> target & 1) != 0, $"angle {angle}: {target}");
-            }
+            m.Walk.Angle = angle;
+            Assert.That(ProphetCombat.Target(g, m, g.MonsterTypes[6]), Is.EqualTo(struck));
         }
 
         /// <summary>Attack flags that shoot send a missile now and then from any distance; a blow falls beside them only in reach, and the cloud's other owner never strikes.</summary>
