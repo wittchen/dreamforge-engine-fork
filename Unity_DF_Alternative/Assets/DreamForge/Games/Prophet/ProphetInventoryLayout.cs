@@ -11,7 +11,7 @@ namespace DreamForge.Games
     public static class ProphetInventoryLayout
     {
         /// <summary>The program counts its strings from two bases: the names and the sheet's labels from the first, the lines of play from the second.</summary>
-        internal const int SheetText = 0, PlayText = 1098;
+        public const int SheetText = 0, PlayText = 1098;
 
         /// <summary>The game's inventory screen layout.</summary>
         [PortedFrom("prophet-code2", "0x000254d0, 0x00025d9c, 0x00025e0c, 0x00025e50, 0x00025e94, 0x000260ac, 0x00026b24, 0x00026c9c, 0x00027598, 0x00029e34, 0x00044048")]
@@ -118,7 +118,7 @@ namespace DreamForge.Games
 
         /// <summary>One container stays shut in one place of one level, with a beep; anywhere else it opens, and the first time the story hears of it.</summary>
         [PortedFrom("prophet-code2", "0x000278fc, 0x000285cc")]
-        [OriginalBugKept("DF-E365", "session, 22 December 2026: kept until the story is read - the two flags stand after any try, even when nothing goes in or something is taken out", "0x000278fc, 0x000285cc")]
+        [OriginalBugKept("DF-E365", "session, 22 December 2026: kept, as opening it is what the story waits for - the two flags stand after any try, even when nothing goes in or something is taken out", "0x000278fc, 0x000285cc")]
         static bool VesselOpens(GameState g, int container)
         {
             if (container != Vessel) return true;

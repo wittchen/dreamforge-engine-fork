@@ -18,6 +18,8 @@ namespace DreamForge.Simulation
     {
         public const int None = -1;
         public int Members, Picture = None, Frame, Row, Column, SecondColumn = None;
+        /// <summary>The row counts from each member's part of the strip.</summary>
+        public bool FromMember;
     }
 
     public sealed class ScreenLayers

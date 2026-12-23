@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
@@ -130,11 +131,11 @@ namespace DreamForge.Simulation
         {
             var c = g.Party[member];
             var t = g.Combat;
-            if (effect < Formats.Character.FirstWordEffects) c.Effects &= ~(1 << effect);   // DF-E12: the original toggles
-            else c.Effects2 &= ~(1 << effect - Formats.Character.FirstWordEffects);
+            Clear(c, effect);   // DF-E12: the original toggles
             string name = t.EffectNames >= 0 && g.Art != null ? g.Art.Text(t.EffectNames + effect) : "";
             g.PostMessage(string.Format(t.EffectWearsOff, c.Name, name));
             c.EffectTimer[effect] = 0;
+            Count(g, effect, -1);
             switch (effect)
             {
                 case EffectLight:
@@ -153,26 +154,42 @@ namespace DreamForge.Simulation
                 case EffectDexterity:
                     c.Ability[PartyInventory.Dexterity] = (c.Ability[PartyInventory.Dexterity] - c.DexBoost) & 0xFF;   // an unsigned byte, as stored
                     break;
-                case EffectSeeIllusions:
-                    g.SeeIllusions--;
-                    break;
-                case EffectDetectUndead:
-                    g.DetectUndead--;
-                    break;
-                case EffectDetectMagic:
-                    g.DetectMagic--;
-                    break;
                 case EffectPartyWide:
                     for (int k = 0; k < GameState.PartySize; k++) g.Party[k].Effects &= ~PartyWideBit;
                     break;
                 case EffectGiantStrength:
                     TakeBackStrength(g, member, c.GiantStrengthSaved);
                     break;
-                case EffectDetectEnemies:
-                    g.DetectEnemies--;
-                    break;
             }
             g.Story?.EffectEnded(member, effect);
+        }
+
+        /// <summary>Effect <paramref name="effect"/> (its number, in either of the two words) is on for <paramref name="c"/>.</summary>
+        public static void Set(Character c, int effect)
+        {
+            if (effect < Character.FirstWordEffects) c.Effects |= 1 << effect;
+            else c.Effects2 |= 1 << effect - Character.FirstWordEffects;
+        }
+
+        /// <summary>Effect <paramref name="effect"/> is off for <paramref name="c"/>; its timer stays.</summary>
+        public static void Clear(Character c, int effect)
+        {
+            if (effect < Character.FirstWordEffects) c.Effects &= ~(1 << effect);
+            else c.Effects2 &= ~(1 << effect - Character.FirstWordEffects);
+        }
+
+        /// <summary>One more or less of the members under <paramref name="effect"/>, when the party's counters count it (<see cref="CombatTables.CountedEffects"/>).</summary>
+        public static void Count(GameState g, int effect, int by)
+        {
+            foreach (var (counted, counter) in g.Combat.CountedEffects)
+                if (counted == effect)
+                    switch (counter)
+                    {
+                        case SpellCounter.SeeIllusions: g.SeeIllusions += by; break;
+                        case SpellCounter.DetectUndead: g.DetectUndead += by; break;
+                        case SpellCounter.DetectMagic: g.DetectMagic += by; break;
+                        case SpellCounter.DetectEnemies: g.DetectEnemies += by; break;
+                    }
         }
 
         /// <summary>

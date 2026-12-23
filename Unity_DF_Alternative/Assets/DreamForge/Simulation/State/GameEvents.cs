@@ -25,6 +25,8 @@ namespace DreamForge.Simulation
         /// simulation stands from here on; the presentation goes back to the title (a developer's start to its level), as the original's starter does.
         /// </summary>
         Defeat,
+        /// <summary>The defeat is over and the player goes on from the quick save (P). The simulation stands from here on; the presentation starts the game anew from that slot, so nothing of the defeat goes on.</summary>
+        DefeatUndone,
         /// <summary>
         /// The program ends with exit code <see cref="GameEvent.Value"/> (game_exit: 0 from the title's quit and the end of
         /// the credits after the game's ending, -1 from the game menu's). The simulation stands from here on; the presentation ends the program.

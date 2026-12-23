@@ -23,6 +23,8 @@ namespace DreamForge.Simulation
         public double Scale;
         /// <summary>How far above the floor the foot of the canvas is, the upper layer above the lower one, and the light on them (<see cref="DrawEntry.Raise"/>, <see cref="DrawEntry.UpperLift"/>, <see cref="DrawEntry.Light"/>).</summary>
         public int Raise, UpperLift, Light;
+        /// <summary>The upper layer is a mark (<see cref="DrawEntry.Marked"/>).</summary>
+        public bool Marked;
         /// <summary>Taken from the draw list.</summary>
         public bool FromList;
     }
@@ -72,6 +74,8 @@ namespace DreamForge.Simulation
                 p.UpperImage = p.Image + DrawList.TwoLayerFigureUpper;
                 p.Scale = (double)DrawList.TwoLayerScaleNum / DrawList.TwoLayerScaleDen;
             }
+            if (t.FigureMark != null) (p.UpperImage, p.UpperLift, p.Light) = t.FigureMark(g, m);
+            p.Marked = t.FigureMark != null;
             if ((m.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0) p.HaloImage = t.SpriteBase[(int)SpriteKind.Missile] + t.GlowPicture;
             return p;
         }
@@ -131,6 +135,7 @@ namespace DreamForge.Simulation
             Raise = e.Raise,
             UpperLift = e.UpperLift,
             Light = e.Light,
+            Marked = e.Marked,
             FromList = true,
         };
 

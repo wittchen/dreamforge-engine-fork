@@ -77,6 +77,8 @@ namespace DreamForge.Simulation
         /// layer, the lower one. Null: none.
         /// </summary>
         public Func<int, bool, (int Lower, int Upper, int Lift)> MissileLayers;
+        /// <summary>The mark over a figure the party has made out by a spell (M), how far above the figure's canvas it stands and how many shade steps lighter the figure is; picture -1: none. Null: a game without.</summary>
+        public Func<GameState, PlacedObject, (int Image, int Lift, int Lighter)> FigureMark;
         /// <summary>The first of the two pictures a flickering missile may show instead of its fifth, counted from its type's.</summary>
         public int FlickerPicture = 8;
 
@@ -122,6 +124,8 @@ namespace DreamForge.Simulation
         public int MissileCount;
         /// <summary>The figure types by number.</summary>
         public MonsterType[] MonsterTypes = Array.Empty<MonsterType>();
+        /// <summary><see cref="DrawTables.FigureMark"/> for this scene's party.</summary>
+        public Func<PlacedObject, (int Image, int Lift, int Lighter)> FigureMark;
         /// <summary>The fixture each fixture group takes its facing from (g_view_group_fixture), -1 none.</summary>
         public int[] GroupFixture = FixtureGroups.Default.NoFixtures();
         /// <summary>The map cell (row * width + column) was crossed by the last ray cast (map bit 6, in_view).</summary>
@@ -161,6 +165,7 @@ namespace DreamForge.Simulation
                 Missiles = g.Missiles,
                 MissileCount = Math.Min(g.MissileCount, g.Missiles.Count),
                 MonsterTypes = g.MonsterTypes,
+                FigureMark = tables.FigureMark == null ? null : m => tables.FigureMark(g, m),
                 GroupFixture = here.GroupFixture,
                 InView = cell => cell >= 0 && cell < map.Cells.Length && map.Cells[cell].InView,
                 FogLimit = g.FogLimit,

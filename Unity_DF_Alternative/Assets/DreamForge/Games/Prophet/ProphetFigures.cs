@@ -67,7 +67,12 @@ namespace DreamForge.Games
                     break;
                 case 3:
                     w.Frame = (w.Frame + 1) % 4;
-                    if (w.Frame == 0) { m.Raise = 0; m.Dead = true; }
+                    if (w.Frame == 0)
+                    {
+                        m.Raise = 0;
+                        m.Dead = true;
+                        happens = FigureEvent.Fell;
+                    }
                     changed = true;
                     break;
                 case 4:
@@ -98,7 +103,7 @@ namespace DreamForge.Games
 
         // The step of a figure that is awake, asleep, wandering, hidden or rises again.
         [PortedFrom("prophet-code2", "0x00036f74")]
-        [NotOriginal(NotOriginalKind.Placeholder, "ahead of their stages: the blow itself, the harm of the desert's edge and the final death of type 0x15 come with the combat, the meeting with type 0x36 with the story")]
+        [NotOriginal(NotOriginalKind.Placeholder, "ahead of their stage: the blow itself and the harm of the desert's edge come with the combat")]
         static bool Walk(GameState g, PlacedObject m, MonsterType type, int index)
         {
             if (m.Dead) return Recover(g, m, type);
@@ -118,6 +123,7 @@ namespace DreamForge.Games
             WakeOrSleep(g, m, dx, dy, seen);
             if (m.Type == ShapeChanger && (m.Flags & FigureWalk.AsleepBit) != 0) BecomeFixture(g, m);
             if (m.Type == BurningType && (m.Flags & FigureWalk.AwakeBit) != 0) ProphetMissiles.Burn(g, m);
+            if (m.Type == Type36 && dx <= 0x18000 && dy <= 0x18000 && Type36Near(g, m)) return true;
 
             int angle = w.Angle, row, col;
             if ((m.Flags & PlacedObject.ErraticBit) != 0)
@@ -165,6 +171,21 @@ namespace DreamForge.Games
                 changed = moved || w.Angle != angle;
             }
             return Recover(g, m, type) || changed;
+        }
+
+        /// <summary>Type 0x36 has a rule of its own near the party, by a song group and a tick; <see cref="ProphetFilmsEnd.Step"/> ends it.</summary>
+        internal const int Type36 = 0x36;
+        const uint Type36Ticks = 0x438;
+
+        [PortedFrom("prophet-code2", "0x00036f74")]
+        static bool Type36Near(GameState g, PlacedObject m)
+        {
+            const int box = 0xc6;
+            if (!(g.Story is ProphetHooks hooks) || hooks.MusicBoxPlays || g.Music.Group == ProphetItemUse.BoxMusic || hooks.Type36Until != 0) return false;
+            m.Absent = true;
+            hooks.Type36Until = g.Clock.Ticks + Type36Ticks;
+            g.PendingStoryEvent = PartyInventory.HasItem(g, box) ? 0x44 : 0x42;
+            return true;
         }
 
         static void Growl(GameState g, MonsterType type) => SoundQueue.Queue(g, type.Growl + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);

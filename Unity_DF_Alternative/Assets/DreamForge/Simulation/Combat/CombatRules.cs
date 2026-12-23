@@ -353,6 +353,7 @@ namespace DreamForge.Simulation
             if ((monster.Flags & PlacedObject.SlowBit) != 0) need -= 4;
             if ((c.Effects & EffectBless) != 0) rollBonus++;
             if ((c.Effects & EffectRollBonus) != 0) rollBonus++;
+            if (g.Combat.BackstabEffect >= 0 && c.HasEffect(g.Combat.BackstabEffect)) rollBonus += 4;
             if (c.Items[PartyInventory.SlotGloves] == g.Items.StrengthGloves && g.Items.StrengthGloves != -1) rollBonus += 3;
             int result = Roll(g, 1, 20, rollBonus);
             roll = result - rollBonus;
@@ -360,6 +361,10 @@ namespace DreamForge.Simulation
             if (result == 1) return false;
             return result >= need;
         }
+
+        /// <summary>A figure type is proof against what one of the bits of <paramref name="mask"/> stands for; where a type keeps them differs (<see cref="CombatTables.MissileImmunityInResistance"/>).</summary>
+        [PortedFrom("menzo-code2", "0x0001ba10, 0x0001c25c")]
+        public static bool Proof(GameState g, MonsterType type, int mask) => ((g.Combat.MissileImmunityInResistance ? type.Resistance : type.Immunity) & mask) != 0;
 
         /// <summary>
         /// The type's immunities on <paramref name="damage"/> from <paramref name="item"/> (-1 bare hands, a blunt blow):
@@ -452,6 +457,11 @@ namespace DreamForge.Simulation
                     : Roll(g, it.DamageDice, it.DamageSides, it.DamageAdd, strengthDamage);
             }
             if (!g.Story.WeaponHit(member, weapon, monster, blow.Roll, ref damage)) damage = ApplyResistance(g, damage, type, weapon, handBonus);
+            if (g.Combat.BackstabEffect >= 0 && c.HasEffect(g.Combat.BackstabEffect))
+            {
+                MemberEffects.Clear(c, g.Combat.BackstabEffect);
+                damage *= (ClassLevel(g, ItemRules.ClassThief, member) - 1) / 4 + 1;
+            }
             blow.Damage = damage;
         }
 

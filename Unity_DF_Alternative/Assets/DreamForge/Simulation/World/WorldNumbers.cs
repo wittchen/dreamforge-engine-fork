@@ -126,6 +126,8 @@ namespace DreamForge.Simulation
         public int[] RearRank = { 2, 3 };
         /// <summary>How the game's figures, fixtures, floor items and missiles are stored in a save.</summary>
         public LifeRecords Records = new LifeRecords();
+        /// <summary>A line with a voice (<see cref="PartySay"/>) goes when the voice has ended, if no click ended it before.</summary>
+        public bool VoiceEndsPage;
         /// <summary>The line of the member who spots a secret door.</summary>
         public int SpottedLine = PartyMotion.SpottedLine;
     }

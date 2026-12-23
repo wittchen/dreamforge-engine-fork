@@ -14,6 +14,8 @@ namespace DreamForge.Games
         // ------------------------------------------------------------------ locks
 
         const int ThievesTools = 0x24, UnlockSound = 0x40, PickSound = 0x4a, BreakSound = 0x4b;
+        /// <summary>The lines said at a lock: to a wrong key, to the tools where they are no use, by a thief who fails, and whose tools break.</summary>
+        const int WrongKey = ProphetInventoryLayout.PlayText + 0x87, NoTools = WrongKey + 1, ThiefFails = WrongKey + 2, ToolsBreak = WrongKey + 3;
 
         /// <summary>
         /// What the item on the pointer does to a lock. The tools pick every lock but the two of the story: by percentage,
@@ -23,16 +25,20 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x0003e72c, 0x0003e48c, 0x0003e4c4")]
         [OriginalBug("DF-E344", "a thief was remembered at a lock only by the last one tried, so two locks in turn let him try both for ever",
                      "he remembers every lock he failed at until he goes up a level (owner, 22 December 2026)", "0x0003e4c4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what the party says to each outcome comes with the story")]
         public static IEnumerable<Request> LockUsed(GameState g, CellRecord lk)
         {
             if (g.HeldItem == -1) yield break;
             if (g.HeldItem == ThievesTools)
             {
-                if (g.Level == 2 && lk.X == 1 && lk.Y == 0x13 || g.Level == 0x14 && lk.X == 0x28 && lk.Y == 0xe) yield break;
+                if (g.Level == 2 && lk.X == 1 && lk.Y == 0x13 || g.Level == 0x14 && lk.X == 0x28 && lk.Y == 0xe)
+                {
+                    yield return Request.Call(ProphetEvents.Anyone(g, NoTools));
+                    yield break;
+                }
                 var hooks = (ProphetHooks)g.Story;
                 int cell = lk.Y * g.Here.Data.Width + lk.X;
-                if (FindThief(g, hooks, cell, out int member, out int level))
+                bool tried = FindThief(g, hooks, cell, out int member, out int level, out bool any);
+                if (tried)
                 {
                     if (Dice.Roll(g.Random, 1, 100, 0, 0) <= LockChance(g.Party[member], level))
                     {
@@ -42,9 +48,14 @@ namespace DreamForge.Games
                     }
                     hooks.Failed(g.Party[member], level, g.Level, cell);
                 }
-                if (Dice.Roll(g.Random, 1, 20, 0, 0) > 2) yield break;
-                g.SetHeldItem(-1, 0);
-                Sound(g, BreakSound);
+                bool breaks = Dice.Roll(g.Random, 1, 20, 0, 0) <= 2;
+                if (breaks)
+                {
+                    g.SetHeldItem(-1, 0);
+                    Sound(g, BreakSound);
+                }
+                if (tried) yield return Request.Call(PartySay.Say(g, member, breaks ? ToolsBreak : ThiefFails));
+                else g.PendingStoryEvent = breaks ? 0xa : any ? 0x68 : 0x64;
                 yield break;
             }
             bool fits = lk.Arg6 == 0;
@@ -53,24 +64,27 @@ namespace DreamForge.Games
                 fits = true;
                 Sound(g, UnlockSound);
             }
-            if (fits) yield return Request.Call(TriggerScripts.Run(g, lk.Trigger));
+            yield return Request.Call(fits ? TriggerScripts.Run(g, lk.Trigger) : ProphetEvents.Anyone(g, WrongKey));
         }
 
         static void Sound(GameState g, int n) => SoundQueue.Queue(g, g.WorldSoundBase + n, SoundQueue.FullVolume, 1, 2);
 
-        // The first thief who can act and has not failed at this lock.
-        static bool FindThief(GameState g, ProphetHooks hooks, int cell, out int member, out int level)
+        // The first thief who can act and has not failed at this lock; `any`: there is one who can act.
+        static bool FindThief(GameState g, ProphetHooks hooks, int cell, out int member, out int level, out bool any)
         {
+            any = false;
             for (member = 0; member < GameState.PartySize; member++)
             {
                 var c = g.Party[member];
                 if (c == null || (c.Status & PartyMotion.CannotAct) != 0) continue;
                 for (int slot = 0; slot < Character.Classes; slot++)
-                    if (c.ClassIds[slot] == ItemRules.ClassThief && !hooks.HasFailed(c, c.Levels[slot], g.Level, cell))
-                    {
-                        level = c.Levels[slot];
-                        return true;
-                    }
+                {
+                    if (c.ClassIds[slot] != ItemRules.ClassThief) continue;
+                    any = true;
+                    if (hooks.HasFailed(c, c.Levels[slot], g.Level, cell)) continue;
+                    level = c.Levels[slot];
+                    return true;
+                }
             }
             level = 0;
             return false;
@@ -94,16 +108,15 @@ namespace DreamForge.Games
 
         // ------------------------------------------------------------------ fixtures
 
-        internal const int Egg = 0x54, Chest = 0x55, Supply = 0x88;
+        public const int Egg = 0x54, Chest = 0x55, Supply = 0x88;
         const int ChestPictures = 5, EggPictures = 9, Rations = 10, Ration = 0xcd;
 
         /// <summary>Whether a click does something to fixture <paramref name="f"/> now.</summary>
         [PortedFrom("prophet-code2", "0x00040bb4")]
-        internal static bool Clickable(PlacedObject f) => (f.Type == Egg || f.Type == Chest) && f.Frame == 0 || f.Type == Supply;
+        internal static bool Clickable(PlacedObject f) => (f.Type == Egg || f.Type == Chest) && f.Frame == 0 || f.Type == Supply || f.Type == Keyhole;
 
         /// <summary>A right click on a fixture: an egg hatches and those around it with it, a chest opens, a supply gives food.</summary>
         [PortedFrom("prophet-code2", "0x000400f4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the fixture that needs an item in hand (type 0xba) comes with the films, the party's word on the last ration with the story")]
         public static IEnumerable<Request> Fixture(GameState g, ProphetHooks hooks, int index, Out<int> handled)
         {
             var f = g.Here.Fixtures[index];
@@ -111,9 +124,26 @@ namespace DreamForge.Games
             handled.Value = 1;
             if (f.Type == Supply)
             {
-                if (hooks.RationsTaken >= Rations) yield break;
+                if (hooks.RationsTaken >= Rations)
+                {
+                    g.PendingStoryEvent = 0xc;
+                    yield break;
+                }
                 hooks.RationsTaken++;
                 g.SetHeldItem(Ration, 0);
+            }
+            else if (f.Type == Keyhole)
+            {
+                for (int i = 0; i < GameState.PartySize; i++)
+                {
+                    var c = g.Party[i];
+                    if (c == null || c.Status > 0xfff) continue;
+                    int hand = c.Items[PartyInventory.SlotHand0] == Key ? 0 : c.Items[PartyInventory.SlotHand1] == Key ? 1 : -1;
+                    if (hand < 0) continue;
+                    yield return Request.Call(Unlock(g));
+                    HandUse.SetHandCooldown(g, i, hand, KeyCooldown);
+                    break;
+                }
             }
             else if (f.Type == Chest)
             {
@@ -131,6 +161,25 @@ namespace DreamForge.Games
                 }
             }
             else yield return Request.Call(Hatch(g, f));
+        }
+
+        /// <summary>The fixture an item opens, the item, its sound, and how long the hand rests then.</summary>
+        internal const int Keyhole = 0xba, Key = 0xce;
+        const int KeySound = 0x45, KeyCooldown = 0x12;
+
+        /// <summary>The sound of the item in its place, waited for, then what it opens (scene 0x17, which happens once).</summary>
+        [PortedFrom("prophet-code2", "0x0003fcb4, 0x00046e7c")]
+        internal static IEnumerable<Request> Unlock(GameState g)
+        {
+            SoundQueue.Queue(g, g.WorldSoundBase + KeySound, SoundQueue.FullVolume, 0, 1);
+            SoundQueue.Flush(g);
+            yield return Request.Call(SoundEnds(g));
+            yield return Request.Call(ProphetFilmsRun.Play(g, 0x17));
+        }
+
+        internal static IEnumerable<Request> SoundEnds(GameState g)
+        {
+            while (SoundQueue.IsPlaying(g)) yield return Request.Frame(1);
         }
 
         [PortedFrom("prophet-code2", "0x000400f4, 0x0001014c")]
@@ -168,12 +217,11 @@ namespace DreamForge.Games
         /// A floor item's bit: taking it sets off a trap. The original's is 0x10 of its own floor record, where the engine's
         /// record has the picture's direction, so here it lies above the sixteen bits of that record.
         /// </summary>
-        internal const int TrappedBit = 0x10000;
+        public const int TrappedBit = 0x10000;
         const int WardEffect = 0x33;
 
         /// <summary>A trapped item: 1d7 to every member, unless one of them is warded; the ward is used up.</summary>
         [PortedFrom("prophet-code2", "0x0003fc3c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the program never traps an item; only a save of the original could hold a trapped one, whose bit comes with the reading of its floor items")]
         [OriginalBug("DF-E345", "the ward against a trapped item was never used up, as in Menzoberranzan it is", "it goes with the first trap (owner, 22 December 2026)", "0x0003fc3c")]
         public static IEnumerable<Request> Trap(GameState g, PlacedObject item)
         {

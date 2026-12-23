@@ -67,14 +67,15 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("menzo-code2", "0x00030300")]
         [NotOriginal(NotOriginalKind.Addition, "the waiting time divided by the game's figure pace (GameState.FigurePace, rounded), of an attack as of a step; Thomas, 17.12.2026, of Strahd: 'die geschwindigkeit im spiel eben war viel zu hoch'; for M confirmed at the stage's acceptance (Thomas, 22.12.2026)")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the ticks at which a figure stops being turned, slowed, held or paralysed are set by the spells, which are still to come, " +
-                                                  "as is the missile that holds a figure on whose place it lies")]
+        [OriginalBug("DF-E442", "a figure the spell of confusion had struck stayed harmless for good: only its next action was put off, the mark that keeps it from walking and striking was never taken away",
+                     "Thomas, 22.12.2026: the mark goes with the four hours the spell sets", "0x0001ce80, 0x0002fb00")]
         public static bool Step(GameState g, int index, out FigureEvent happens)
         {
             happens = FigureEvent.None;
             var m = g.Here.Monsters[index];
             var w = m.Walk;
-            if (m.Absent || m.Dead || g.Clock.Ticks <= w.ActsAt) return false;
+            if (m.Absent || m.Dead || HeldByMissile(g, m) || g.Clock.Ticks <= w.ActsAt) return false;
+            m.Flags &= ~ImmobileBit;                 // the time it could not act is over
             var type = g.TypeNumbered(m.Type);
             int delay = 0;
             bool changed = false;
@@ -123,6 +124,11 @@ namespace DreamForge.Simulation
             return changed;
         }
 
+        // A missile that holds lies exactly where the figure stands.
+        [PortedFrom("menzo-code2", "0x000394ac")]
+        static bool HeldByMissile(GameState g, PlacedObject m) =>
+            g.Combat.HoldingMissile >= 0 && g.Missiles.Exists(x => x.Type == g.Combat.HoldingMissile && x.Row == m.Row && x.Col == m.Col);
+
         /// <summary>A flying figure with this bit stays on the floor until the next full hour.</summary>
         public const int KeptDownBit = 0x1000;
         const int HeightStep = 10, Highest = 0xD3;
@@ -141,7 +147,6 @@ namespace DreamForge.Simulation
         // A figure that is awake, asleep or wandering: its timed states end, it wakes or falls asleep, then a wandering
         // one walks its random direction and an awake one turns to the party and walks.
         [PortedFrom("menzo-code2", "0x0002fb00")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell that keeps some types from striking and the one that makes them growl more often come with the spells")]
         static bool Walk(GameState g, PlacedObject m, MonsterType type, int index)
         {
             var w = m.Walk;
@@ -192,6 +197,7 @@ namespace DreamForge.Simulation
                           || type.Attacks == 2 && (type.SecondAttack.Flags & NpcAttack.Ranged) != 0;
                 Take(g, m, type, row, col);
             }
+            if (Array.IndexOf(g.Combat.SparingTypes, m.Type) >= 0 && Array.Exists(g.Party, p => p != null && (p.Status & ItemRules.StatusGone) == 0 && p.HasEffect(g.Combat.SparedEffect))) strikes = false;
             if (g.StepMovement)
             {
                 int cols = Math.Abs((m.Col >> 16) - (g.PartyX >> 16)), rows = Math.Abs((m.Row >> 16) - (g.PartyY >> 16));
@@ -207,10 +213,13 @@ namespace DreamForge.Simulation
                     return true;
                 }
             }
-            else if ((type.Growl != 0 || role == FigureRole.Grumbler) && Monsters.Below(g, 1000) > 996)
+            else if ((type.Growl != 0 || role == FigureRole.Grumbler) && Monsters.Below(g, 1000) > (Heard(g) ? 975 : 996))
                 SoundQueue.Queue(g, type.Growl + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);
             return moved || w.Angle != angle;
         }
+
+        [PortedFrom("menzo-code2", "0x00039500")]
+        static bool Heard(GameState g) => g.Combat.ListeningEffect >= 0 && Array.Exists(g.Party, p => p != null && p.Status < CombatRules.StatusParalysed && p.HasEffect(g.Combat.ListeningEffect));
 
         /// <summary>The figure's states whose time is over end: slowed, turned, held, paralysed.</summary>
         public static void EndStates(GameState g, PlacedObject m)

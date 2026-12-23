@@ -41,7 +41,7 @@ namespace DreamForge.Simulation
                 for (int k = 0; k < party.Count && k < l.Strip.Columns.Length; k++)
                     DrawMember(canvas, l.Strip, set, k, party[k], sheet, itemIcon, text, g);
                 if (g != null)
-                    for (int panel = 0; panel < 2; panel++)
+                    for (int panel = 0; panel < g.SpellPanelOpen.Length; panel++)
                         if (g.SpellPanelOpen[panel] != SpellPanels.Closed) SpellPanels.Draw(canvas, g, panel, set, sheet, l.Strip.HandTint);
                 if (g != null) DrawSpellFx(canvas, l.Strip, g, sheet);
             }
@@ -65,8 +65,9 @@ namespace DreamForge.Simulation
             for (int k = 0; k < s.Columns.Length && k < GameState.PartySize; k++)
             {
                 if ((fx.Members & 1 << k) == 0) continue;
-                canvas.Draw(picture, s.Columns[k] + fx.Column, fx.Row);                          // gfx_draw_res(frame, x, panel_y + y)
-                if (fx.SecondColumn != PortraitFx.None) canvas.Draw(picture, s.Columns[k] + fx.SecondColumn, fx.Row);
+                int row = fx.FromMember ? s.TopOf(k) + 1 + fx.Row : fx.Row;
+                canvas.Draw(picture, s.Columns[k] + fx.Column, row);                             // gfx_draw_res(frame, x, panel_y + y)
+                if (fx.SecondColumn != PortraitFx.None) canvas.Draw(picture, s.Columns[k] + fx.SecondColumn, row);
             }
         }
 
@@ -178,7 +179,7 @@ namespace DreamForge.Simulation
                 return;
             }
             if (visible) DrawPortrait(canvas, s, set, k, c, sheet, text, g);
-            int tint = g != null && g.SpellPanelOpen[k / 2] != SpellPanels.Closed && g.SpellPanelMember[k / 2] == k
+            int tint = g != null && SpellPanels.Shows(g, k)
                 ? g.Spells.Panel?.OwnerTint ?? -1 : g != null ? InventoryScreen.StatusTint(g, c) : -1;
             DrawCasterIcon(canvas, s, set, col, top, c, sheet, tint);
             for (int h = 0; h < s.HandX.Length; h++) DrawHand(canvas, s, col, k, h, c, sheet, itemIcon, g);

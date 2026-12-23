@@ -392,8 +392,10 @@ namespace DreamForge.Formats
         public byte[] Front { get; set; }
         /// <summary>The item charges (unsigned bytes) in front of the built-in characters; null when the layout has no end blocks.</summary>
         public int[] ItemCharges { get; set; }
-        /// <summary>The open container records, the file's last <see cref="SaveLayout.Tail"/> bytes: kind, type, state, item per member, each a signed byte; null when the layout has no end blocks.</summary>
+        /// <summary>The open container records, <see cref="SaveLayout.Tail"/> bytes behind the built-in characters: kind, type, state, item per member, each a signed byte; null when the layout has no end blocks.</summary>
         public int[] OpenContainers { get; set; }
+        /// <summary>The version text at the file's end as read; null: the layout's own is written (<see cref="SaveLayout.Version"/>).</summary>
+        public byte[] Version { get; set; }
         /// <summary>M's level offset, the default of <see cref="SaveLayout.LevelAt"/>.</summary>
         public const int PositionOffset = TitleSize + 0x38;
 
@@ -408,7 +410,7 @@ namespace DreamForge.Formats
         {
             layout ??= Character.DefaultLayout;
             int size = layout.RecordSize;
-            int builtInStart = b.Length - layout.Tail - layout.BuiltIns * size;
+            int builtInStart = b.Length - layout.BehindBuiltIns - layout.BuiltIns * size;
             if (builtInStart < layout.PartyOffset + PartySize * size)
                 throw new InvalidDataException($"SAVE.DAT: {b.Length} bytes is too short");
             int len = 0;
@@ -432,6 +434,11 @@ namespace DreamForge.Formats
                 s.Front = new byte[layout.PartyOffset];
                 Array.Copy(b, s.Front, s.Front.Length);
             }
+            if (layout.Version.Length > 0)
+            {
+                s.Version = new byte[layout.Version.Length];
+                Array.Copy(b, b.Length - s.Version.Length, s.Version, 0, s.Version.Length);
+            }
             if (layout.QuestFlagsAt >= 0) ReadGameState(s, b, layout);
             return s;
         }
@@ -453,7 +460,7 @@ namespace DreamForge.Formats
         {
             s.QuestFlags = new byte[layout.QuestFlagBytes];
             Array.Copy(b, layout.QuestFlagsAt, s.QuestFlags, 0, layout.QuestFlagBytes);
-            if (layout.DetectUndeadAt >= 0) s.DetectUndead = BitConverter.ToInt16(b, layout.DetectUndeadAt);
+            if (layout.DetectUndeadAt >= 0) s.DetectUndead = Counter(b, layout.DetectUndeadAt, layout.DetectBytes);
             if (layout.DetectEnemiesAt >= 0) s.DetectEnemies = Counter(b, layout.DetectEnemiesAt, layout.DetectBytes);
             if (layout.SeeIllusionsAt >= 0) s.SeeIllusions = BitConverter.ToInt32(b, layout.SeeIllusionsAt);
             if (layout.DetectMagicAt >= 0) s.DetectMagic = Counter(b, layout.DetectMagicAt, layout.DetectBytes);
@@ -487,11 +494,10 @@ namespace DreamForge.Formats
                     s.LightBoost = BitConverter.ToInt32(b, at + 4);
                     chargesAt += 8;
                 }
-                int builtInStart = b.Length - layout.Tail - layout.BuiltIns * layout.RecordSize;
-                s.ItemCharges = new int[Math.Max(0, builtInStart - chargesAt)];
+                s.ItemCharges = new int[layout.Charges];
                 for (int i = 0; i < s.ItemCharges.Length; i++) s.ItemCharges[i] = b[chargesAt + i];
                 s.OpenContainers = new int[layout.Tail];
-                for (int i = 0; i < s.OpenContainers.Length; i++) s.OpenContainers[i] = (sbyte)b[b.Length - layout.Tail + i];
+                for (int i = 0; i < s.OpenContainers.Length; i++) s.OpenContainers[i] = (sbyte)b[b.Length - layout.BehindBuiltIns + i];
                 if (layout.MissileCountAt >= 0 && at >= s.ContainersAt)
                 {
                     s.ContainerBlock = new byte[at - s.ContainersAt];
@@ -558,7 +564,8 @@ namespace DreamForge.Formats
             layout ??= Layout ?? Character.DefaultLayout;
             if (layout.QuestFlagsAt < 0 || layout.MissileCountAt < 0 || layout.EndBlocksFromEnd < 0 || layout.TimeOfDayAt < 0)
                 throw new InvalidOperationException("the game's save layout does not name the game state blocks: the file cannot be written");
-            int charges = layout.EndBlocksFromEnd - (layout.AmbientFromEnd >= 0 ? 8 : 0) - layout.Tail - layout.BuiltIns * layout.RecordSize;
+            if (Version != null && Version.Length != layout.Version.Length) throw new InvalidOperationException($"the version text has {Version.Length} bytes, the layout {layout.Version.Length}");
+            int charges = layout.Charges;
             if ((ItemCharges?.Length ?? 0) != charges || (BuiltIn?.Length ?? 0) != layout.BuiltIns || (OpenContainers?.Length ?? 0) != layout.Tail
                 || Array.Exists(Party, c => c == null) || Array.Exists(BuiltIn, c => c == null))
                 throw new InvalidOperationException($"the save's end blocks do not fit the layout ({charges} charges, {layout.BuiltIns} built-in characters, {layout.Tail} bytes of open containers) or a record is missing");
@@ -577,7 +584,7 @@ namespace DreamForge.Formats
             Put(front, layout.XAt, checked((int)Math.Round(X * 65536.0)), 4);
             Put(front, layout.YAt, checked((int)Math.Round(Y * 65536.0)), 4);
             Put(front, layout.AngleAt, Angle, 4);
-            if (layout.DetectUndeadAt >= 0) Put(front, layout.DetectUndeadAt, DetectUndead, 2);
+            if (layout.DetectUndeadAt >= 0) Put(front, layout.DetectUndeadAt, DetectUndead, layout.DetectBytes);
             Put(front, layout.DetectEnemiesAt, DetectEnemies, layout.DetectBytes);
             Put(front, layout.SeeIllusionsAt, SeeIllusions, 4);
             Put(front, layout.DetectMagicAt, DetectMagic, layout.DetectBytes);
@@ -609,6 +616,7 @@ namespace DreamForge.Formats
             foreach (int charge in ItemCharges) o.WriteByte((byte)charge);
             foreach (var c in BuiltIn) Write(o, c.Encode(layout));
             foreach (int v in OpenContainers) o.WriteByte((byte)v);
+            Write(o, Version ?? Encoding.ASCII.GetBytes(layout.Version));
             return o.ToArray();
         }
 

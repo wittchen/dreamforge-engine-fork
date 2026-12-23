@@ -25,10 +25,28 @@ namespace DreamForge.Games
         public int RationsTaken;
         /// <summary>A stone moves the party just now (<see cref="ProphetItemUse"/>): neither the sound of the crossing nor a line about the way.</summary>
         internal bool MovedByStone;
+        /// <summary>The draughts against foul air drunk, and the walls changed by the item that changes them.</summary>
+        public int CleanAirDrunk, ChangedWalls;
         /// <summary>The scroll against the figures of type 0x15 has been read (0x000951f4).</summary>
         public bool WardingRead;
+        /// <summary>The state of <see cref="ProphetFilmsEnd"/>: its number, the game time it began at, the hours counted since, the last part of film 0x0b shown.</summary>
+        public int EndState, EndBegan, EndHours, Film0BPart;
+        /// <summary>Item 0x94 was taken from the floor, and what follows has not come yet.</summary>
+        internal bool Item94Taken;
+        /// <summary>The great deeds of the party, which the story counts (0x0008a4c0).</summary>
+        public int Deeds;
+        /// <summary>The cell of the figure the party speaks with, for scene 0x15 (0x000a0c8c, 0x000a0c88).</summary>
+        public int SpeakerCol, SpeakerRow;
         /// <summary>The song group that played before the music box's.</summary>
         internal int MusicBeforeBox = MusicState.None;
+        /// <summary>The clock tick until which the box's song counts as heard (0x000951fc); 0: it does not. Never saved.</summary>
+        internal uint MusicBoxUntil;
+        public bool MusicBoxPlays => MusicBoxUntil != 0;
+        /// <summary>The clock tick that ends the rule of figure type 0x36 (0x0008a4f4), and the game time at which companion 5's rule is due (0x0008a4fc); 0: neither.</summary>
+        public uint Type36Until;
+        public int Companion5Due;
+        /// <summary>How often the item with a place in level 0x12 was used there (0x0008a4cc).</summary>
+        public int UsedAtPlace;
         /// <summary>Counts the midnights up to the seventh, and those of all days.</summary>
         public int WeekDay, Days;
 
@@ -42,13 +60,46 @@ namespace DreamForge.Games
         {
             g = state;
             g.PartyHeight = g.Numbers.HeightOnFloor;
+            g.BuildAutomapCells = ProphetAutomap.ForWork;
+            g.OwnMenu = ProphetSaveScreens.Menu;
+            g.Dialogue.Rules = ProphetConversations.Rules();
+            g.Dialogue.ScriptSoundBase = 0;
         }
 
-        public override void Loading(SaveGame save) => loading = true;
+        // ------------------------------------------------------------------ saves
+
+        readonly ProphetSaves.Kept kept = new ProphetSaves.Kept();
+
+        public override void Saving(SaveGame save) => ProphetSaves.Put(g, save, kept, this);
+
+        /// <summary>A save is taken over: nothing of the running game stays, and how strong the party was found is the save's.</summary>
+        [PortedFrom("prophet-code2", "0x00017ff4")]
+        [OriginalBug("DF-E503", "the figure types' values by how strong the party is were set only when a level was read for the first time and stood in no save: after a new start the figures of the levels known already were the weaker ones, " +
+                                "and another game loaded in play had those of the game before",
+                     "every load sets them by what the save holds (owner, 22 December 2026)", "0x0003a444, 0x0003a3f8, 0x000338d4")]
+        [NotOriginal(NotOriginalKind.Addition, "a save without any level is the game's start: the party is looked at on its first level, as in a new game")]
+        public override void Loading(SaveGame save)
+        {
+            loading = true;
+            newLevel = !g.Levels.ContainsKey(save.Level);
+            HeightBarHeld = MovedByStone = Item94Taken = false;
+            FlashFrames = NextFlash = 0;
+            MusicBeforeBox = MusicState.None;
+            MusicBoxUntil = 0;
+            g.PendingStoryEvent = 0;
+            failedLocks.Clear();
+            ProphetSaves.Take(g, save, kept, this);
+            settled = false;
+            if (g.Levels.Count > 0) Settle(ProphetSaves.Difficulty(save));
+        }
+
         /// <summary>The loaded party stands where it harms already, and its thieves know the lock they tried last.</summary>
         public override void Loaded(SaveGame save)
         {
             loading = false;
+            ProphetSaves.TakePlace(g, save, this);
+            if (newLevel && g.Here != null) LightFigures(true);
+            HandUse.SettleHand(g);
             if (g.Here != null)
             {
                 ProphetDesert.StandIn(g, this);
@@ -65,17 +116,28 @@ namespace DreamForge.Games
         /// <summary>0 to 3 by the party's average level, once and for all when it comes to its first level.</summary>
         public int Difficulty { get; private set; }
 
-        [PortedFrom("prophet-code2", "0x00039f6c, 0x0003a444, 0x0003a3f8")]
-        [OriginalBug("DF-E346", "a figure type grew harder to escape with every one of its figures a level read", "once for the type (owner, 22 December 2026)", "0x0003a3f8")]
-        void Settle()
+        [PortedFrom("prophet-code2", "0x00043660")]
+        int PartyStrength()
         {
-            settled = true;
             int levels = 0, classes = 0;
             foreach (var c in g.Party)
                 for (int k = 0; c != null && !c.IsEmpty && k < Character.Classes; k++)
                     if (c.Levels[k] > 0 && c.ClassIds[k] >= 0 && c.ClassIds[k] < 6) { levels += c.Levels[k]; classes++; }
             int average = classes == 0 ? 0 : levels / classes;
-            Difficulty = average < 7 ? 0 : average < 9 ? 1 : average == 9 ? 2 : 3;
+            return average < 7 ? 0 : average < 9 ? 1 : average == 9 ? 2 : 3;
+        }
+
+        // The types' values as the game's files have them, which each game starts from.
+        (int Dice, int Xp, int ToHit)[] plainTypes;
+
+        [PortedFrom("prophet-code2", "0x0003a444, 0x0003a3f8")]
+        [OriginalBug("DF-E346", "a figure type grew harder to escape with every one of its figures a level read", "once for the type (owner, 22 December 2026)", "0x0003a3f8")]
+        void Settle(int difficulty)
+        {
+            settled = true;
+            plainTypes ??= Array.ConvertAll(g.MonsterTypes, t => (t.HitDice, t.Xp, t.ToHit));
+            for (int i = 0; i < plainTypes.Length; i++) Set(i, plainTypes[i].Dice, plainTypes[i].Xp, plainTypes[i].ToHit);
+            Difficulty = difficulty;
             if (Difficulty == 0)
             {
                 Set(8, 6, 500, 15);
@@ -105,7 +167,7 @@ namespace DreamForge.Games
 
         public override void LevelEntryFlags(int level)
         {
-            if (!settled) Settle();
+            if (!settled) Settle(PartyStrength());
             cameFrom = g.Level;
             PushLeft = 0;                   // DF-E343
         }
@@ -127,31 +189,48 @@ namespace DreamForge.Games
 
         public override void Leaving(int level, int newLevel) => ThrownItems.ReturnToThrowers(g);
 
+        // The loaded save has no file of its level, which was read from the game's levels.
+        bool newLevel;
+
+        /// <summary>
+        /// The lights of figure type 0. In a level a load reads for the first time they take the places of the save's first
+        /// missiles (<paramref name="overSaved"/>), as the original writes them over those before it takes the save's count.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x000338d4, 0x00017ff4")]
+        void LightFigures(bool overSaved)
+        {
+            var dark = g.Here.Monsters.FindAll(m => m.Type == 0 && !g.Missiles.Exists(x => x.Type == ProphetMissiles.Wisp && x.Row == m.Row && x.Col == m.Col));
+            if (overSaved) g.Missiles.RemoveRange(0, Math.Min(dark.Count, g.Missiles.Count));
+            foreach (var m in dark) ProphetMissiles.Place(g, ProphetMissiles.Wisp, 0, 0, m.Row, m.Col);
+        }
+
         /// <summary>The lights of figure type 0 stand in the level from its first visit on; the way between the desert and level 0 is a rope.</summary>
-        [PortedFrom("prophet-code2", "0x000338d4, 0x00034304")]
+        [PortedFrom("prophet-code2", "0x000338d4, 0x00033e24, 0x00034304")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the two lines is the engine's own")]
         [NotOriginal(NotOriginalKind.Placeholder, "that a spell brings no such line, as a stone brings none, comes with the spells")]
+        [OriginalBug("DF-E504", "the rules on arriving ran after a quick load but not after a load from the menu", "after no load: the save holds what they did (owner, 22 December 2026)", "0x00034304, 0x00033e24")]
         public override IEnumerable<Request> Arrive(int level, int oldLevel)
         {
-            foreach (var m in g.Here.Monsters)
-                if (m.Type == 0 && !g.Missiles.Exists(x => x.Type == ProphetMissiles.Wisp && x.Row == m.Row && x.Col == m.Col))
-                    ProphetMissiles.Place(g, ProphetMissiles.Wisp, 0, 0, m.Row, m.Col);
+            if (loading) yield break;
+            LightFigures(false);
+            yield return Request.Call(ProphetStory.Arrived(g, this));
+            yield return Request.Call(ProphetFilmsEnd.Arrived(g, this, oldLevel));
+            if (level >= 0x12 && level <= 0x14) yield return Request.Call(ProphetCompanions.Says(g, 3, 0x2b7, 0xd4, 0xf));
             if (MovedByStone) yield break;
             if (oldLevel == ProphetDesert.Level && level == 0) g.PostMessage("Hand under hand, down the rope.");
             else if (oldLevel == 0 && level == ProphetDesert.Level) g.PostMessage("Back up the rope, into the sun.");
             yield break;
         }
 
-        const int SameLevelSound = 0x3e, OtherLevelSound = 0x4f, GateSound = 0x3f;
+        const int SameLevelSound = 0x3e, OtherLevelSound = 0x4f;
 
         /// <summary>Through an exit or by magic: the sound of it (a stone has had its own), what the place does, and a party in the air without a hold falls.</summary>
         [PortedFrom("prophet-code2", "0x0004ec3c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the scene the way from level 0x14 to 2 starts, and the second sound after it, come with the story")]
         public override IEnumerable<Request> Teleported(int oldLevel)
         {
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
-            bool gate = oldLevel == 0x14 && g.Level == 2 && col == 2 && row == 0x14;
-            if (!MovedByStone) SoundQueue.Queue(g, g.WorldSoundBase + (gate ? GateSound : oldLevel == g.Level ? SameLevelSound : OtherLevelSound), SoundQueue.FullVolume, 1, 2);
+            Type36Until = 0;
+            if (!MovedByStone) SoundQueue.Queue(g, g.WorldSoundBase + (oldLevel == g.Level ? SameLevelSound : OtherLevelSound), SoundQueue.FullVolume, 1, 2);
             yield return Request.Call(ProphetDesert.Edge(g, this));
             OnHazard = ProphetCells.IsHazard(g, col, row);
             yield return Request.Call(ProphetHeight.Land(g));
@@ -159,7 +238,7 @@ namespace DreamForge.Games
 
         const int FirstDesertSong = 11, SecondDesertSong = 12;
 
-        /// <summary>The desert has two songs by turns; the fight for the end keeps what plays; the gate's level goes on with the song before.</summary>
+        /// <summary>The desert has two songs by turns; group 0x3d goes on through every level; level 0x28 goes on with the song before.</summary>
         [PortedFrom("prophet-code2", "0x00034304")]
         public static int LevelMusic(GameState g, LevelState here)
         {
@@ -171,21 +250,80 @@ namespace DreamForge.Games
             return hooks.desertSong = FirstDesertSong + SecondDesertSong - hooks.desertSong;
         }
 
+        // ------------------------------------------------------------------ films
+
+        /// <summary>Operation 11 of a cell's script: a film or a scene. It ends the script when the party is in another level after it.</summary>
+        [PortedFrom("prophet-code2", "0x0002b474")]
+        public override IEnumerable<Request> TriggerStory(int argument, Out<int> endsScript)
+        {
+            int level = g.Level;
+            yield return Request.Call(ProphetFilmsRun.Play(g, argument));
+            endsScript.Value = g.Level != level ? 1 : 0;
+        }
+
+        /// <summary>A film or a scene from a conversation, which goes on after it on its own screen (operation 0x24).</summary>
+        public override IEnumerable<Request> PlayScene(int scene, Out<FilmResult> result = null) => ProphetFilmsRun.Play(g, scene, result);
+
+        /// <summary>The conversation that a scene is.</summary>
+        internal IEnumerable<Request> Speak(int conversation) => ProphetConversations.Start(g, this, conversation);
+
+        // ------------------------------------------------------------------ companions
+
+        public override void CompanionJoined(int slot, int template) => ProphetCompanions.Joined(g, slot, template);
+        public override IEnumerable<Request> CompanionFarewell(int slot) => ProphetCompanions.Farewell(g, this, slot);
+        public override IEnumerable<Request> CompanionAsked(int slot, Out<int> stays) => ProphetCompanions.Asked(g, slot, stays);
+
+        // ------------------------------------------------------------------ conversations (ProphetConversations)
+
+        public override IEnumerable<Request> ScriptOp(int op, Out<int> handled) => ProphetConversations.ScriptOp(g, this, op, handled);
+        public override bool ScriptFlag(int flag, out bool set) => ProphetConversations.ScriptFlag(g, flag, out set);
+        public override int NextConversation(int conversation) => ProphetConversations.Next(g, conversation);
+        public override void HideFigures(int word) => ProphetConversations.HideFigures(g, word);
+        public override void GiveItem(int type) => PartyInventory.Give(g, type);
+        public override bool ConversationSkipsMusic(int conversation) => ProphetConversations.SkipsMusic(g);
+        public override bool ConversationKeepsMusic(int conversation) => g.Music.Group == 0x3d;
+        public override IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack)
+        {
+            ProphetConversations.Ended(g, conversation, musicBack);
+            yield break;
+        }
+
+        /// <summary>An item was taken from the floor; the rule of item 0x94 goes on in the main loop (<see cref="ProphetFilmsEnd.Step"/>).</summary>
+        [PortedFrom("prophet-code2", "0x0003f450")]
+        public override void ItemTaken(int type)
+        {
+            if (type != ProphetFilmsEnd.Item94) return;
+            Item94Taken = true;
+            g.PendingStoryEvent = 0x55;
+        }
+
         const int DefeatLineTicks = 0x36;
 
-        /// <summary>The defeat (<see cref="CombatTables.OwnDefeat"/>): its line, <see cref="DefeatLineTicks"/> ticks, the music; then the program starts anew.</summary>
-        [PortedFrom("prophet-code2", "0x0002182c")]
-        [NotOriginal(NotOriginalKind.Addition, "the wording of the line is the engine's own")]
-        [NotOriginal(NotOriginalKind.Placeholder, "with a quick save the original asks whether to restore it; until the game saves, a click starts it anew")]
+        /// <summary>The defeat (<see cref="CombatTables.OwnDefeat"/>): its line, <see cref="DefeatLineTicks"/> ticks, its film; then the quick save, when there is one and the player wants it, or the program starts anew.</summary>
+        [PortedFrom("prophet-code2", "0x0002182c, 0x000218b8")]
+        [OriginalBug("DF-E505", "the quick save was loaded in the middle of what had defeated the party, which then went on in the loaded game (its blow, its scene, the way through an exit); " +
+                                "and only its folder was looked for, so that yes without a save in it went on with the dead party",
+                     "asked only with a quick save that reads, which then starts the game anew from it (owner, 22 December 2026)", "0x0002182c, 0x00018d08")]
+        [NotOriginal(NotOriginalKind.Addition, "the wording of the line and the question is the engine's own; without a quick save a click starts the game anew")]
         public static IEnumerable<Request> Defeat(GameState g)
         {
+            if (Array.Exists(g.Party, c => c != null && (c.Status & g.Combat.DownStatus) == 0 && c.Race == g.Combat.CompanionPeople)) yield return Request.Call(ProphetCompanions.Says(g, 6, 0x363, 0x125, 0x28));
             g.PostMessage("Your party has fallen.");
             MessageLine.Draw(g);
             yield return Request.Frame(DefeatLineTicks);
-            if (g.Combat.DefeatMusic >= 0) MusicPlayer.Play(g, g.Combat.DefeatMusic, MusicPlayer.LevelSong);
-            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
-            g.Events.Post(GameEventKind.Defeat);
+            yield return Request.Call(ProphetFilmsRun.Play(g, ProphetFilms.Defeat));
+            var quickSave = new Out<bool>();
+            if (g.SaveStore != null && SaveGames.Readable(g, g.SaveStore, SaveGames.QuickSlot))
+            {
+                if (g.Input.PointerMode == 0) Mouse.ToggleCapture(g);       // the captured mouse has no pointer to answer with, and the main loop that frees it runs no more
+                yield return Request.Call(SaveScreens.AskStanding(g, "Go on from the quick save?", quickSave));
+            }
+            else
+            {
+                while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            }
+            g.Events.Post(quickSave.Value ? GameEventKind.DefeatUndone : GameEventKind.Defeat);
             for (;;) yield return Request.Frame(CombatFlow.DefeatStepTicks);
         }
 
@@ -221,7 +359,7 @@ namespace DreamForge.Games
         public override FigureRole FigureRole(int type) => type == 1 ? DreamForge.Simulation.FigureRole.Rooted : DreamForge.Simulation.FigureRole.Plain;
 
         /// <summary>The figures a level holds at most.</summary>
-        const int MaxFigures = 250;
+        internal const int MaxFigures = 250;
 
         public IEnumerable<Request> CreateFigure(int type, int col, int row)
         {
@@ -231,7 +369,7 @@ namespace DreamForge.Games
 
         /// <summary>A new figure facing the party: at the end of the list, in a full one in the place of the first dead or absent one.</summary>
         [PortedFrom("prophet-code2", "0x00010010")]
-        internal static PlacedObject Create(GameState g, int type, int col, int row)
+        public static PlacedObject Create(GameState g, int type, int col, int row)
         {
             var figures = g.Here.Monsters;
             int at = figures.Count < MaxFigures ? figures.Count : figures.FindIndex(f => f.Dead || f.Absent);
@@ -258,28 +396,75 @@ namespace DreamForge.Games
 
         // ------------------------------------------------------------------ clicks
 
-        /// <summary>The one figure that never speaks once its flag is on, and the animals, which need a spell.</summary>
-        static bool Speaks(int type) => type >= 0x32 && type <= 0x6d && !(type >= 0x41 && type <= 0x43 || type == 0x5f || type == 0x60 || type == 0x6c || type == 0x6d);
-
-        [PortedFrom("prophet-code2", "0x00040bb4, 0x00043734")]
-        [NotOriginal(NotOriginalKind.Placeholder, "those who can be spoken to show no hand until the conversations are there")]
+        [PortedFrom("prophet-code2", "0x00040bb4, 0x00043734, 0x00056a80")]
+        [NotOriginal(NotOriginalKind.Addition, "session, 22 December 2026: the keyhole shows the hand as well; the original leaves the pointer as it is there")]
         public override int PointerTarget(int kind, int index)
         {
-            if (kind == WorldClicks.SightFigure && index < g.Here.Monsters.Count) return ProphetFigures.Hostile(g, g.Here.Monsters[index]) ? 1 : 0;
-            return kind == WorldClicks.SightFixture && index < g.Here.Fixtures.Count && g.HeldItem == -1 && ProphetClicks.Clickable(g.Here.Fixtures[index]) ? 2 : 0;
+            if (kind == WorldClicks.SightFigure && index < g.Here.Monsters.Count)
+            {
+                var m = g.Here.Monsters[index];
+                return ProphetFigures.Hostile(g, m) ? 1 : IsThere(m) && ProphetConversations.WouldAnswer(g, m.Type) ? 2 : 0;
+            }
+            return kind == WorldClicks.SightFixture && index < g.Here.Fixtures.Count && g.HeldItem == -1 && ProphetClicks.Clickable(g.Here.Fixtures[index]) ? 3 : 0;
         }
 
+        // Neither dead nor away, and at the party's height.
+        [PortedFrom("prophet-code2", "0x000442f8")]
+        bool IsThere(PlacedObject m) => !m.Dead && !m.Absent && PartyMotion.SharesHeight(g, m.Raise, g.TypeNumbered(m.Type).Height);
+
+        /// <summary>A left click on one who can speak starts the conversation, a right click there takes the next hand; both are used up, also when nothing comes of it.</summary>
+        [PortedFrom("prophet-code2", "0x0003fcb4")]
         public override IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled)
         {
+            if (kind == WorldClicks.SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.Here.Monsters[index] is var m && IsThere(m) && ProphetConversations.Speaks(m.Type))
+            {
+                handled.Value = 1;
+                if ((fl & Mouse.ButtonRight) != 0) HandUse.SelectNextHand(g);
+                else yield return Request.Call(ProphetConversations.With(g, this, m));
+                yield break;
+            }
             if (kind == WorldClicks.SightFixture && (fl & Mouse.ButtonRight) != 0 && index >= 0 && index < g.Here.Fixtures.Count)
                 yield return Request.Call(ProphetClicks.Fixture(g, this, index, handled));
+        }
+
+        // ------------------------------------------------------------------ what is said, and who falls
+
+        public override IEnumerable<Request> WallSpoken(int picture) => ProphetStory.WallSpoken(g, picture);
+        public override (int File, int Entry, int Turns)? SpeakerPicture(int speaker) => ProphetStory.SpeakerPicture(g, speaker);
+        public override IEnumerable<Request> FigureFell(int index) => ProphetStory.Fell(g, this, g.Here.Monsters[index]);
+        public override IEnumerable<Request> BlowLanded(PlacedObject figure, int member) => ProphetStory.Struck(g, figure);
+
+        /// <summary>The game ticks until companion 5's rule is due: thirty days.</summary>
+        const int Companion5Ticks = 0xbdd80;
+
+        [PortedFrom("prophet-code2", "0x000219b0")]
+        public override void MemberDied(int member)
+        {
+            if (g.Party[member].Race == ProphetItems.DeadRace) Companion5Due = g.Clock.GameClock + Companion5Ticks;
+        }
+
+        /// <summary>Companion 5's rule, once it is due (<see cref="Companion5Due"/>) and as long as it is with the party.</summary>
+        [PortedFrom("prophet-code2", "0x0001a2b4")]
+        void Companion5Rule()
+        {
+            const int with = 5;
+            if (Companion5Due == 0 || g.Clock.GameClock < Companion5Due || g.TestQuestFlag(with) == 0) return;
+            var c = Array.Find(g.Party, p => p != null && p.Race == ProphetItems.DeadRace && (p.Status & (Companions.Gone | Companions.Dead)) == Companions.Dead);
+            if (c == null) return;
+            c.HitPoints = 1;
+            c.Status &= ~Companions.Dead;
+            Companion5Due = 0;
         }
 
         // ------------------------------------------------------------------ items
 
         public override IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) => ProphetItemUse.Use(g, this, member, hand, target, handled);
 
-        public override void EffectEnded(int member, int effect) => ProphetItemUse.EffectEnded(g, member, effect);
+        public override void EffectEnded(int member, int effect)
+        {
+            ProphetItemUse.EffectEnded(g, member, effect);
+            ProphetSaves.CounterEnded(g, kept);
+        }
 
         /// <summary>Two pieces make a third, whichever of them is in the slot.</summary>
         [PortedFrom("prophet-code2", "0x00027d24")]
@@ -321,6 +506,7 @@ namespace DreamForge.Games
         public IEnumerable<Request> HourPassed(int before)
         {
             ProphetItemUse.MusicAfterBox(g, this);      // asked every frame, as this whole rule is
+            Companion5Rule();
             int hour = g.Clock.TimeOfDay >> 16;
             if (hour == before) yield break;
             for (int h = before; h != hour; h = (h + 1) % 24)
@@ -359,13 +545,7 @@ namespace DreamForge.Games
             if (g.Here != null && g.Here.FloorItems.RemoveAll(f => f.Type == SpoilingItem) > 0) g.FiguresChanged++;
         }
 
-        /// <summary>The story is not there yet: what it has pending is dropped.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the story events come with the story")]
-        public override IEnumerable<Request> DispatchEvent()
-        {
-            g.PendingStoryEvent = 0;
-            yield break;
-        }
+        public override IEnumerable<Request> DispatchEvent() => ProphetEvents.Dispatch(g);
 
         public override IEnumerable<Request> WorldStepAndRender() => ProphetMainLoop.WorldStepAndRender(g);
     }

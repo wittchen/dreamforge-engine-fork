@@ -38,13 +38,13 @@ The story runs from the quick start to both endings in the tests, and every plac
 
 ### Menzoberranzan (1994)
 
-- Runs: textured, walkable levels with doors, switches, secret walls and exits; items, inventory, keys and locks; the figures walking, following the party and fighting; the conversations, the companions and the story's scenes; the world map; saving and loading with the original's menu and screens, quick save and quick load; the play screen and the character screen; mouse and keyboard as in the original; the films with their music, sounds and voices, the intro and the credits.
-- Missing: spells, the rest, automap, the title, the choice of music by night and in a fight.
+- Runs: textured, walkable levels with doors, switches, secret walls and exits; items, inventory, keys and locks; the figures walking, following the party and fighting; the conversations, the companions and the story's scenes; the world map; saving and loading with the original's menu and screens, quick save and quick load; the play screen and the character screen; mouse and keyboard as in the original; the films with their music, sounds and voices, the intro and the credits; the spells of mages and priests, scrolls and wands, and the rest.
+- Missing: automap, the title, the choice of music by night and in a fight.
 
 ### Ravenloft: Stone Prophet (1995)
 
-- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the figures walking, without fighting yet; items, the inventory, potions, documents and the stones that take the party elsewhere.
-- Missing: the fight, the spells, the conversations, the films, the map, and saving.
+- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the figures walking, without fighting yet; items, the inventory, potions, documents and the stones that take the party elsewhere; the conversations, the companions, the party's remarks and the story's scenes; saving and loading with the original's menu and screens, quick save and quick load; the films with their music, sounds and voices, the intro and the credits.
+- Missing: the fight, the spells and the rest, the automap, the title.
 
 ## Playing
 
@@ -53,7 +53,7 @@ The story runs from the quick start to both endings in the tests, and every plac
 - **Mouse look** (settings row): off by default, so a game plays with the original's controls. On, the mouse turns and tilts the view and a click acts at the small crosshair in the middle; M switches it during play, holding the left Alt (Option) key frees the pointer for the party strip and the menu, Esc frees it until the next click.
 - **Quit** in a game goes back to the game list: DreamForge closes its window and starts again. What you haven't saved is lost. Close the list's window to end the program.
 - `-game strahd` (or `menzo`, `prophet`) on the command line skips the list; quitting then ends the program.
-- `-game menzo -film credits` shows *Menzoberranzan*'s credits before the game instead of the intro, `-film 11,18` films by their numbers ([docs/formats/cutscenes.md](docs/formats/cutscenes.md#menzoberranzans-films)).
+- `-game menzo -film credits` shows *Menzoberranzan*'s credits before the game instead of the intro, `-film 11,18` films by their numbers ([docs/formats/cutscenes.md](docs/formats/cutscenes.md#menzoberranzans-films)); `-game prophet` takes both as well ([its numbers](docs/formats/cutscenes.md#stone-prophets-films)).
 - **Steam** shows you as playing the original game only in a build of your own for macOS or Linux, and in the editor when switched on; the release packages hold nothing of Steam, and Windows builds leave the Steam module out ([docs/data-setup.md](docs/data-setup.md#4-steam-presence)).
 
 ## For developers

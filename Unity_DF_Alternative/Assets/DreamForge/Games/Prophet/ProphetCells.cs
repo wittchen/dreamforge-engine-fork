@@ -17,6 +17,8 @@ namespace DreamForge.Games
         const int HazardBit = 0x2000;
         /// <summary>The sound of a floor trigger that has one.</summary>
         const int TriggerSound = 0x3d;
+        /// <summary>The region of the desert in which companion 7's rule is asked.</summary>
+        const int Region9 = 9;
 
         /// <summary>The way through a wall that is an exit or a pit (<see cref="WorldNumbers.PassageTouched"/>).</summary>
         [PortedFrom("prophet-code2", "0x0004f038")]
@@ -39,17 +41,20 @@ namespace DreamForge.Games
 
         /// <summary>What the cell the party has just entered does (<see cref="WorldNumbers.CellEntered"/>).</summary>
         [PortedFrom("prophet-code2", "0x0004f644")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the film at the desert's southern end comes with the films")]
         public static IEnumerable<Request> Entered(GameState g, int col, int row, CellRecord cell)
         {
             var hooks = (ProphetHooks)g.Story;
             if (hooks.PushLeft > 0) hooks.PushLeft--;
             if (g.Level == ProphetDesert.Level)
             {
+                if (g.Here.Data.RegionAt(col, row) == Region9) yield return Request.Call(ProphetStory.Companion7Arrives(g, hooks));
                 if (ProphetDesert.OneRow(g)) yield return Request.Call(ProphetHeight.Sink(g));
                 yield return Request.Call(ProphetDesert.Edge(g, hooks));
+                yield return Request.Call(ProphetFilmsEnd.Arrived(g, hooks, g.Level));
             }
+            bool outside = !hooks.OnHazard;
             hooks.OnHazard = IsHazard(g, col, row);
+            if (hooks.OnHazard && outside) yield return Request.Call(ProphetCompanions.Says(g, 3, 0x2b9, 0xd6, 0x11));
             if (hooks.OnHazard) yield return Request.Call(Hazard(g));
             if (cell == null) yield break;
             if (cell.Kind == CellObjects.KindMarker)
@@ -95,7 +100,8 @@ namespace DreamForge.Games
         static IEnumerable<Request> Leave(GameState g, int col, int row, CellRecord exit)
         {
             var to = ExitDestination.Of(exit, g.LevelLayout.ExitTarget);
-            return PartyMotion.Teleport(g, col, row, to.X, to.Y, to.Turn, to.Level);
+            yield return Request.Call(ProphetFilmsEnd.WayTaken(g, (ProphetHooks)g.Story, col, row, to.X, to.Y, to.Level));
+            yield return Request.Call(PartyMotion.Teleport(g, col, row, to.X, to.Y, to.Turn, to.Level));
         }
 
         [PortedFrom("prophet-code2", "0x0004f038, 0x00019d28")]
@@ -150,7 +156,6 @@ namespace DreamForge.Games
 
         /// <summary>A cell of foul air: disease, poison or plain harm by the level, for those in the air as well.</summary>
         [PortedFrom("prophet-code2", "0x0004f644")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what the party says there comes with the story")]
         static IEnumerable<Request> Hazard(GameState g)
         {
             bool sickens = g.Level == 0x1f || g.Level == 0x14, poisons = g.Level == 0xc || g.Level == 0x11 || g.Level == 0x16 || g.Level == 0x17;
@@ -166,7 +171,11 @@ namespace DreamForge.Games
                 {
                     if (g.TestQuestFlag(PoisonWardFlag) == 0 && !Saves(g, c)) c.Status |= CombatRules.StatusPoisoned;
                 }
-                else yield return Request.Call(CombatFlow.DamageMember(g, i, 2));
+                else
+                {
+                    g.PendingStoryEvent = 0x4e;
+                    yield return Request.Call(CombatFlow.DamageMember(g, i, 2));
+                }
             }
         }
 

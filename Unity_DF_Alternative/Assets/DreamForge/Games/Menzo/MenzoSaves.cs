@@ -128,18 +128,40 @@ namespace DreamForge.Games
             for (int i = 0; i < Counters.Length; i++) kept.Off[i] = Int(f, Counters[i].At, Counters[i].Bytes) - Count(g, i);
         }
 
+        // The helm's hours and the item that shoots once a day.
+        const int DayShotAt = 0x2F57, HelmWaitAt = 0x2F58;
+
+        [PortedFrom("menzo-code2", "0x0001710c")]
+        public static void PutHelm(SaveGame save, MenzoHooks h)
+        {
+            if (save.Front[DayShotAt] != 0 != h.DayShotUsed) save.Front[DayShotAt] = (byte)(h.DayShotUsed ? 1 : 0);
+            for (int k = 0; k < h.HelmWait.Length; k++) Set(save.Front, HelmWaitAt + 2 * k, h.HelmWait[k], 2);
+        }
+
+        [PortedFrom("menzo-code2", "0x00017664")]
+        public static void TakeHelm(SaveGame save, MenzoHooks h)
+        {
+            h.DayShotUsed = save.Front[DayShotAt] != 0;
+            for (int k = 0; k < h.HelmWait.Length; k++)
+            {
+                h.HelmWait[k] = Int(save.Front, HelmWaitAt + 2 * k, 2);
+                h.HelmKept[k] = 0;
+            }
+            h.Hour = -1;
+        }
+
         /// <summary>The height the party had, once its level is entered: the entry puts it on the floor.</summary>
         [PortedFrom("menzo-code2", "0x00017664, 0x0002d6ec")]
         internal static void TakeHeight(GameState g, SaveGame save) => g.PartyHeight = Int(save.Front, HeightAt, 4);
 
-        static int Int(byte[] b, int at, int bytes)
+        internal static int Int(byte[] b, int at, int bytes)
         {
             int v = 0;
             for (int i = 0; i < bytes; i++) v |= b[at + i] << 8 * i;
             return v;
         }
 
-        static void Set(byte[] b, int at, int v, int bytes)
+        internal static void Set(byte[] b, int at, int v, int bytes)
         {
             for (int i = 0; i < bytes; i++) b[at + i] = (byte)(v >> 8 * i);
         }

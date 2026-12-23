@@ -8,6 +8,14 @@ namespace DreamForge.Simulation
 {
     public static class TextWrap
     {
+        /// <summary>The beginning of <paramref name="text"/> whose glyphs fit in <paramref name="room"/> columns (text_draw_clipped's cut).</summary>
+        public static string Clip(GameFont font, string text, int room)
+        {
+            int i = 0;
+            while (i < text.Length && (room -= font.Advance(text[i])) > 0) i++;
+            return text.Substring(0, i);
+        }
+
         /// <summary>The screen width the centred lines are centred in (text_draw_centred's span).</summary>
         public const int ScreenWidth = 0x140;
 

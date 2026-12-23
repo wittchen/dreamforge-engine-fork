@@ -17,6 +17,9 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Addition, "the wording of the lines is the engine's own")]
         [OriginalBug("DF-E378", "a trap's missile that hit figures, and one of a figure or of nobody, looked for its strength in the party's records behind the last member",
                      "session, confirmed by the owner, 22.12.2026: they count as the first level, a trap's twice against figures as the code sets it", "0x00019980, 0x00019d70")]
+        [OriginalBug("DF-E437", "against figures every spell missile's damage was multiplied by the caster's mage level, whatever its row of the dice table says; against the party the row was asked",
+                     "Thomas, 22.12.2026: the row counts on both sides, as in Strahd's Possession", "0x00019980")]
+        [OriginalBugKept("DF-E447", "session, confirmed by Thomas, 23.12.2026: kept - hiding is to add 1d4 to the next blow, but the blow takes the effect away before it is asked for (EndsOnAttack)", "0x000207dc, 0x00020694")]
         public static readonly CombatTables Tables = new CombatTables
         {
             ConHpBonus = StrahdCombat.Tables.ConHpBonus, ClassHitDie = StrahdCombat.Tables.ClassHitDie,
@@ -32,6 +35,10 @@ namespace DreamForge.Games
             },
             PoisonFeels = "The poison burns in {0}.", DiseaseFeels = "The sickness weakens {0}.", EffectWearsOff = "{1} no longer works on {0}.",
             EffectNames = MenzoInventoryLayout.PlayText,
+            CountedEffects = new[]
+            {
+                (0x11, SpellCounter.SeeIllusions), (0x29, SpellCounter.SeeIllusions), (0x14, SpellCounter.DetectMagic), (0x19, SpellCounter.DetectEnemies),
+            },
             SpellItems = new[] { 0x7b, 0x7c, 0x7d, 0x7e, 0x7f, 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86 },
             OwnDefeat = MenzoStory.Defeat,
             MissSound = 9,
@@ -52,9 +59,13 @@ namespace DreamForge.Games
             MissileSounds = new[] { 27, 54, 43, 13, 29, 77, 56, 101, 27, 27, 54, 81, 13, 99, 100, 75, 78, 27, 27, 54, 102, 85, 76, 74, 92, 103, 83 },
             MissileImpactSounds = new[] { 0x1c, 0x37, -1, -1, 0x1e, -1, 0x39 },
             MissileImmunities = new[] { 0x21, 3, 9, 9, 0x21, 0, 1 },
-            MissileImmunityInResistance = true, MissilesClearFigures = true, PiercingMissile = 1, MissileSinks = 0x40, MissilesNotSunk = new[] { 1, 5, 0xc }, ThrownMeetsImmunity = true,
-            FlyingMissiles = new[] { 0, 1, 2, 3, 4, 6, 0xd, 0x10, 0x15, 0x17, 0x18, 0x19 },
+            MissileImmunityInResistance = true, MissilesClearFigures = true, PiercingMissile = 1, MissileSinks = 0x40, MissilesNotSunk = new[] { 1, 5, 7, 0xd, 0x10, 0x16 }, ThrownMeetsImmunity = true,
+            FlyingMissiles = new[] { 0, 1, 2, 3, 4, 5, 6, 0xd, 0x10, 0x15, 0x17, 0x18, 0x19 },
             ClockedMissiles = new[] { 5, 7, 8, 9, 0xa, 0xb, 0xc, 0xe, 0x12, 0x13, 0x14, 0x16 }, TimedMissile = Oil, TimedMissileLife = 0x48,
+            MissilesPlaced = new[] { MenzoSpellCasts.Web }, HoldingMissile = MenzoSpellCasts.Web, MissileOnFigure = MenzoSpellCasts.MissileOnFigure,
+            ReturningMissile = 0xd, ReturningMissileItem = 0x7d,
+            BackstabEffect = 0x34, ListeningEffect = 0x36, SparedEffect = HiddenFromSome, SparingTypes = new[] { Type19, Type1B, Type1C, 0x1d, 0x1e },
+            CannotCast = CombatRules.StatusCannotAct | StatusPetrified,
             TrapMultiplier = 1, NobodyMultiplier = 3, TrapMultiplierOnFigures = 2, NobodyMultiplierOnFigures = 1,
             BurstingItem = 0x1b, BurstingDamage = 0x14, BurstingImmunity = 3, OilMissile = Oil,
         };
@@ -76,7 +87,9 @@ namespace DreamForge.Games
 
         /// <summary>The game ticks a paralysis lasts: three times ten hours.</summary>
         const int ParalysisTicks = 0x7e90;
-        const int StatusPetrified = 0x10;
+        [OriginalBug("DF-E435", "a petrified member still struck, read scrolls, used what it held and drank: the original asks for the status only in the portrait and the conversations",
+                     "Thomas, 23.12.2026: it uses nothing until it is healed (ItemTables.StatusUsesNothing), as it casts nothing (CannotCast)", "0x00039d80, 0x00035e50")]
+        internal const int StatusPetrified = 0x10;
 
         /// <summary>
         /// What helps member <paramref name="member"/> in a saving throw: one of three helms (2), an effect that helps by 0 or
@@ -100,6 +113,7 @@ namespace DreamForge.Games
 
         /// <summary>A figure's roll against member <paramref name="member"/>: 2 less under two of its effects, 2 less in a glow of its own, of what the party carries lit, or of some of the others'.</summary>
         [PortedFrom("menzo-code2", "0x0001f06c")]
+        [OriginalBugKept("DF-E453", "session, confirmed by Thomas, 23.12.2026: kept - an empty place in the party seems to glow, its record is all ones, so with fewer than four members every figure hits a little less often", "0x0001f06c")]
         public static int FigureRollChange(GameState g, int member)
         {
             var c = g.Party[member];

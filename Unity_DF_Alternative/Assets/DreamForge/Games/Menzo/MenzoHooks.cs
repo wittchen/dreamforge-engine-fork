@@ -21,13 +21,23 @@ namespace DreamForge.Games
         bool loading;
         readonly MenzoSaves.Kept kept = new MenzoSaves.Kept();
 
-        public override void Saving(SaveGame save) => MenzoSaves.Put(g, save, kept, Boat, FigurineSleepsAt);
+        /// <summary>The hours until the helm's lightning and its gust are free again, the end of the two effects that were put away with it, the hour last seen (-1: none yet), and whether the item that shoots once a day has shot.</summary>
+        public readonly int[] HelmWait = new int[2], HelmKept = new int[2];
+        public int Hour = -1;
+        public bool DayShotUsed;
+
+        public override void Saving(SaveGame save)
+        {
+            MenzoSaves.Put(g, save, kept, Boat, FigurineSleepsAt);
+            MenzoSaves.PutHelm(save, this);
+        }
 
         [PortedFrom("menzo-code2", "0x00017664")]
         public override void Loading(SaveGame save)
         {
             loading = true;
             MenzoSaves.Take(g, save, kept, Boat, out FigurineSleepsAt);
+            MenzoSaves.TakeHelm(save, this);
         }
 
         public override void Loaded(SaveGame save)
@@ -39,16 +49,20 @@ namespace DreamForge.Games
                     if (c.HandCooldown[hand] == int.MaxValue) c.HandCooldown[hand] = 0;
             FigurineStep = 0;
             HandUse.SettleHand(g);
+            MenzoHelm.Refresh(g);
         }
-
-        /// <summary>The second effect that sees through illusions, beside the one the shared rule knows.</summary>
-        const int SeesIllusionsToo = 0x29;
 
         [PortedFrom("menzo-code2", "0x0001951c")]
         public override void EffectEnded(int member, int effect)
         {
-            if (effect == SeesIllusionsToo) g.SeeIllusions--;
+            var c = g.Party[member];
+            if (effect == MenzoSpellCasts.FreeAction && c.ParalysedUntil > g.Clock.GameClock)      // the paralysis it held off goes on
+            {
+                c.Status |= CombatRules.StatusParalysed;
+                SpellPanels.CloseFor(g, member);
+            }
             MenzoSaves.CounterEnded(g, kept);
+            MenzoHelm.Refresh(g);
         }
 
         public MenzoHooks(GameState state)
@@ -124,7 +138,8 @@ namespace DreamForge.Games
         // ==== Stage "items and inventory", area "items": what taking, dropping, wearing and joining items starts (begin) ====
 
         /// <summary>An item of the story that stays in one level, and the flags that say how the party got there.</summary>
-        const int LevelItem = 0x147, ItemLevel = 9, ItemStaysFlag = 0x3c, ItemTakenFlag = 0x3d;
+        internal const int LevelItem = 0x147;
+        const int ItemLevel = 9, ItemStaysFlag = 0x3c, ItemTakenFlag = 0x3d;
 
         /// <summary>What an item does while it is worn: only the helm on a head, whatever way it took there or away.</summary>
         [PortedFrom("menzo-code2", "0x00024918")]
@@ -153,13 +168,13 @@ namespace DreamForge.Games
         /// to 4 sets the flag that moves a figure there; an item stays in its level.
         /// </summary>
         [PortedFrom("menzo-code2", "0x0002d440")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell bars it changes come with the spells")]
         public override void Leaving(int level, int newLevel)
         {
             ThrownItems.ReturnToThrowers(g);
             if (level == 0 && newLevel == 4 && g.TestQuestFlag(0x34) == 0) g.SetQuestFlag(0x45);
             if (level == 2 && g.TestQuestFlag(0x34) == 0) g.PendingStoryEvent = 5;
-            if (level == ItemLevel && g.TestQuestFlag(ItemStaysFlag) != 0 && g.TestQuestFlag(ItemTakenFlag) == 0) PartyInventory.RemoveItem(g, LevelItem);
+            if (level == ItemLevel && g.TestQuestFlag(ItemTakenFlag) != 0) MenzoSpells.JumpEnds(g);
+            else if (level == ItemLevel && g.TestQuestFlag(ItemStaysFlag) != 0) PartyInventory.RemoveItem(g, LevelItem);
         }
 
         /// <summary>The party has arrived in a level: the story's item there, a level that has changed, and the flags that hold for one way only.</summary>
@@ -173,7 +188,11 @@ namespace DreamForge.Games
             {
                 PartyInventory.RemoveItem(g, LevelItem);     // twice, as the original: each takes the first one found
                 PartyInventory.RemoveItem(g, LevelItem);
-                if (g.TestQuestFlag(ItemTakenFlag) != 0) g.PendingStoryEvent = 0x14;
+                if (g.TestQuestFlag(ItemTakenFlag) != 0)
+                {
+                    MenzoSpells.JumpEnds(g);
+                    g.PendingStoryEvent = 0x14;
+                }
                 else if (g.TestQuestFlag(ItemStaysFlag) != 0) g.PendingStoryEvent = 0x13;
                 if (g.TestQuestFlag(ItemStaysFlag) != 0)
                     g.Here.FloorItems.Add(new PlacedObject { Col = 0x158000, Row = 0x48000, Type = LevelItem, Cell = 4 * g.Here.Data.Width + 0x15 });
@@ -229,13 +248,19 @@ namespace DreamForge.Games
         [PortedFrom("menzo-code2", "0x0003b72c")]
         public override IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) => MenzoItemUse.Use(g, member, hand, target, handled);
 
-        /// <summary>What is switched on burns down.</summary>
-        [PortedFrom("menzo-code2", "0x00030fc4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what the deep levels do to a member who wears nothing against it (0x00030e30) comes with the spells and the rest")]
+        /// <summary>The deep levels harm whoever is not guarded, and what is switched on burns down.</summary>
+        [PortedFrom("menzo-code2", "0x00030fc4, 0x00030e30")]
+        [NotOriginal(NotOriginalKind.Addition, "the wording of the message is the engine's own")]
         public override IEnumerable<Request> HalfHourPassed()
         {
+            for (int member = 0; member < GameState.PartySize; member++)
+            {
+                int harm = MenzoSpells.DeepHarm(g, member);
+                if (harm == 0) continue;
+                g.PostMessage(string.Format("The depths burn {0}.", g.Party[member].Name));
+                yield return Request.Call(CombatFlow.DamageMember(g, member, harm));
+            }
             SwitchedItems.HalfHour(g);
-            yield break;
         }
 
         // ==== Stage "items and inventory", area "use" (end) ====

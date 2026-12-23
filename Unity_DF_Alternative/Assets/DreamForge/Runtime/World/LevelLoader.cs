@@ -361,9 +361,11 @@ namespace DreamForge.World
         /// </summary>
         void ShiftPicture(Camera cam)
         {
-            if (player.Pitch == 0) return;
+            int slide = host?.State?.ViewSlide ?? 0;       // the ground shakes: the picture some columns to the right
+            if (player.Pitch == 0 && slide == 0) return;
             var m = cam.projectionMatrix;
             m.m12 -= (float)ViewShift.MatrixOffset(ViewShift.Rows(player.Pitch, m.m11));
+            m.m02 -= (float)ViewShift.MatrixOffset(slide);
             cam.projectionMatrix = m;
         }
 
@@ -610,11 +612,16 @@ namespace DreamForge.World
         /// game taking <paramref name="save"/>. The host then shows the state's level. False when the game's files can't
         /// be read.
         /// </summary>
-        public bool StartSimulation(SaveGame save, bool atSave, bool title = false)
+        public bool StartSimulation(SaveGame save, bool atSave, bool title = false) => StartSimulation(save, atSave, title, false);
+
+        /// <summary>Starts the game anew from its quick save, without the title; false when it does not load.</summary>
+        public bool StartFromQuickSave() => StartSimulation(null, true, false, true);
+
+        bool StartSimulation(SaveGame save, bool atSave, bool title, bool quickSave)
         {
             int level = -1;
             var cell = Vector2Int.zero;
-            if (!atSave || save == null)
+            if (!quickSave && (!atSave || save == null))
             {
                 level = levelNumber;
                 try
@@ -648,20 +655,22 @@ namespace DreamForge.World
                 player.Driven = true;
             }
             // ==== Stage "title, menus and character creation", area 1: the title (end) ====
-            if (host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, title, Saves())) return true;
+            if (host.Begin(Profile, levelsFile, Read, save, level, cell, spawnFacing, title, Saves(), quickSave)) return true;
             shownLevelState = shownBefore;      // the running game goes on
             return false;
         }
 
         /// <summary>
         /// The game's slots: written in the player's folder (UnityDataPaths.SavesFolder), read from the game's folder (the
-        /// one with INIT and the game's own SAVEnn) where the player's lacks a slot, so the start save shows in slot 1
+        /// one with the game's own SAVEnn: the one with INIT, or Stone Prophet's installed folder beside its disc) where the player's lacks a slot, so the start save shows in slot 1
         /// until the player saves there.
         /// </summary>
         ISaveStore Saves()
         {
             string init = DataPaths.Resolve(game, "INIT", localFolderOverride, out _);
             string gameFolder = init != null ? System.IO.Path.GetDirectoryName(init) : null;
+            var own = init != null ? DataPaths.SaveFiles(init, DataPaths.Folders(game, localFolderOverride)) : null;
+            if (own != null && own.Count > 0) gameFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(own[0]));
             try { return new FolderSaveStore(DreamForge.Data.UnityDataPaths.SavesFolder(Profile.Key), gameFolder); }
             catch (Exception ex)                        // a saves folder inside the game's folder, or a path the system refuses: the game starts without saves
             {
@@ -1355,11 +1364,14 @@ namespace DreamForge.World
         /// <summary>The level's animated floor (ViewLayout.AnimatedFloorFirst on), empty for a still one; the picture shown and the scene it was taken for.</summary>
         readonly List<IndexedImage> animatedFloor = new List<IndexedImage>();
         int floorFrame, floorScene = -1;
+        /// <summary>The floor's number <see cref="BackdropTiles"/> read last.</summary>
+        int backdropFloorNumber = -1;
 
         /// <summary>Reads the level's floor tile and, without a sky, its ceiling tile; false when one isn't a tile.</summary>
         bool BackdropTiles(LevelHeader h)
         {
             var (floor, ceiling) = BackdropNumbers(h);
+            backdropFloorNumber = floor;
             backdropFloor = BackdropTile(floor);
             backdropCeiling = LevelTextures.HasSky(h) ? null : BackdropTile(ceiling);
             animatedFloor.Clear();
@@ -1396,6 +1408,7 @@ namespace DreamForge.World
             }
             var h = parsedLevel.HeaderAt(host.State.Scene.PartyX >> 16, host.State.Scene.PartyY >> 16);
             if (h != backdropHeader) { backdropHeader = h; backdropChanged = true; }
+            if (BackdropNumbers(parsedLevel.Header).Floor != backdropFloorNumber && BackdropTiles(parsedLevel.Header)) backdropChanged = true;     // changed by a film (P)
             if (backdrop == null) backdrop = new ViewBackdropView(eye, material);
             var state = host.State;
             var frame = state.Scene;

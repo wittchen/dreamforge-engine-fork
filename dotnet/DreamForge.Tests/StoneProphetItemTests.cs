@@ -23,7 +23,7 @@ namespace DreamForge.Tests
         /// <summary>Four members of one class with nothing on them, in the first level.</summary>
         internal static GameState Party(int cls = Fighter)
         {
-            var g = GameWorld.Create(Prophet, LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT")), Read);
+            var g = StoneProphetFilmTests.Short(GameWorld.Create(Prophet, LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT")), Read));
             for (int i = 0; i < GameState.PartySize; i++)
             {
                 var c = g.Party[i] = new Character { Name = "M" + i, HitPoints = 40, MaxHitPoints = 40, Water = ProphetItems.HoursOfWater };

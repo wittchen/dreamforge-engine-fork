@@ -24,7 +24,7 @@ namespace DreamForge.Games
             var t = g.Items;
             if (Array.IndexOf(t.DrunkAtHead, id) >= 0)
             {
-                yield return Request.Call(Drink(g, member, hand, id));
+                yield return Request.Call(Drink(g, hooks, member, hand, id));
                 yield break;
             }
             if (hand == -1) yield break;
@@ -35,8 +35,28 @@ namespace DreamForge.Games
                 switch (id)
                 {
                     case 0xc6: PlayMusic(g, hooks, member, hand); break;
-                    case 0xd4: ChangeWall(g, member, hand); break;
+                    case 0xd4:
+                        ChangeWall(g, hooks, member, hand);
+                        if (hooks.ChangedWalls == AllWalls) yield return Request.Call(ProphetFilmsRun.Play(g, ProphetFilms.Ninth));
+                        break;
+                    case 0xa2: yield return Request.Call(CompleteFixture(g, member, hand)); break;
+                    case 0xc7:
+                        if (IsNear(g, SpriteKind.Monster, 0x44)) yield return Request.Call(ProphetFilmsRun.Play(g, ProphetFilms.Fourth));
+                        HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
+                        break;
+                    case ProphetClicks.Key:
+                        HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
+                        if (!IsNear(g, SpriteKind.Fixture, ProphetClicks.Keyhole)) break;
+                        HandUse.UseUp(g, member, hand);
+                        yield return Request.Call(ProphetClicks.Unlock(g));
+                        break;
+                    case ProphetFilmsEnd.Item94:
+                        yield return Request.Call(ShowPictures(g, member, DrawnTwice));
+                        yield return Request.Call(ProphetFilmsEnd.Ending0D(g));
+                        break;
                     case SealItem: OpenSealedDoor(g, member, hand); break;
+                    case 0x92: yield return Request.Call(UseAtPlace(g, hooks, member, hand)); break;
+                    case 0xa0: yield return Request.Call(hooks.Speak(0x18)); break;
                     case 0xa3: yield return Request.Call(ReadWarding(g, hooks, member)); break;
                     default: yield return Request.Call(Read(g, id, handled)); break;
                 }
@@ -59,8 +79,8 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00046e7c, 0x00046a08")]
         [OriginalBug("DF-E350", "a potion that could do nothing was used up: healing at full hit points, flying where there is no room to, the jump for one who knows it",
                      "Thomas, 22.12.2026: it stays, and only the line comes", "0x00046e7c, 0x00046a08")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell the jump potion teaches is cast with the spells; the count of the draughts against foul air, by which level 12 lays out new ones, comes with the story (0x0008a4d0)")]
-        static IEnumerable<Request> Drink(GameState g, int member, int hand, int id)
+        [NotOriginal(NotOriginalKind.Placeholder, "the spell the jump potion teaches is cast with the spells")]
+        static IEnumerable<Request> Drink(GameState g, ProphetHooks hooks, int member, int hand, int id)
         {
             var c = g.Party[member];
             var texts = g.Items.Texts;
@@ -112,6 +132,7 @@ namespace DreamForge.Games
                 case 0xa6:
                     yield return Request.Call(Swallow(g, member, hand, 9, silent: true));
                     SetEffect(c, CleanAirEffect, now + Dice.Roll(g.Random, 2, 5, 0, 0) * TenHours);
+                    hooks.CleanAirDrunk++;
                     break;
                 case 0xa8:
                     yield return Request.Call(Swallow(g, member, hand, 1, silent: true));
@@ -122,6 +143,9 @@ namespace DreamForge.Games
                             SetEffect(each, InvisibleEffect, now + Dice.Roll(g.Random, 2, 10, 0, 0) * TenHours);
                         }
                     break;
+                case ProphetItems.Water when hand == -1 && c.Race == ProphetItems.WrappedRace:
+                    g.PendingStoryEvent = 0x3f;     // it does not drink, and the skin stays (0x00028c28)
+                    yield break;
                 case ProphetItems.Water:
                     SoundQueue.Queue(g, g.WorldSoundBase + DrinkingSound, SoundQueue.FullVolume, 1, 1);
                     c.Water = ProphetItems.HoursOfWater;
@@ -268,16 +292,19 @@ namespace DreamForge.Games
 
         /// <summary>The game ticks a hand stays busy after an item with a place, whether it did anything or not.</summary>
         const int PlaceCooldown = 0x12;
-        const int BoxMusic = 0x31, BoxSong = 0, EndMusic = 0x3d;
+        internal const int BoxMusic = 0x31;
+        const int BoxSong = 0, EndMusic = 0x3d;
+        /// <summary>The ticks for which a conversation listens for the box's song.</summary>
+        const uint BoxHeard = 0x21c;
 
-        /// <summary>The box plays its song once, unless the music of the end plays; then the music from before comes back (<see cref="MusicAfterBox"/>).</summary>
+        /// <summary>The box plays its song once, unless music group 0x3d plays; then the music from before comes back (<see cref="MusicAfterBox"/>).</summary>
         [PortedFrom("prophet-code2", "0x00046e7c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the time until which a conversation listens for the song (0x000951fc) comes with the conversations")]
         static void PlayMusic(GameState g, ProphetHooks hooks, int member, int hand)
         {
             if (g.Music.Group == EndMusic) return;
             if (g.Music.Group != BoxMusic) hooks.MusicBeforeBox = g.Music.Group;
             MusicPlayer.Play(g, BoxMusic, BoxSong);
+            hooks.MusicBoxUntil = g.Clock.Ticks + BoxHeard;
             HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
         }
 
@@ -322,12 +349,38 @@ namespace DreamForge.Games
         /// <summary>The two pictures on a wall the item takes to, in this order, and what they become.</summary>
         static readonly (int From, int To)[] WallPictures = { (0x7c, 0x7a), (0x7d, 0x7b) };
 
+        /// <summary>So many walls want the item; with the last film 9 plays, and with every use after it.</summary>
+        const int AllWalls = 8;
+
+        /// <summary>How large a sprite of this type must stand in view for an item to reach it.</summary>
+        const int NearScale = 100;
+
+        /// <summary>Whether a figure or a fixture of <paramref name="type"/> stands in view, near enough.</summary>
+        [PortedFrom("prophet-code2", "0x00044124")]
+        static bool IsNear(GameState g, SpriteKind kind, int type)
+        {
+            var all = kind == SpriteKind.Monster ? g.Here.Monsters : g.Here.Fixtures;
+            for (int i = 0; i < all.Count; i++) if (all[i].Type == type && g.DrawList.ScaleOf(kind, i) >= NearScale) return true;
+            return false;
+        }
+
+        /// <summary>The item completes the fixture it belongs to, and what that shows from then on is seen at once.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x00046e28")]
+        static IEnumerable<Request> CompleteFixture(GameState g, int member, int hand)
+        {
+            const int broken = 0xe9, whole = 0xea;
+            if (!IsNear(g, SpriteKind.Fixture, broken)) yield break;
+            HandUse.UseUp(g, member, hand);
+            ProphetFilmsScenes.Change(g, broken, whole);
+            g.SetQuestFlag(0x74);
+            yield return Request.Call(ProphetFilmsRun.Play(g, 0x19));
+        }
+
         /// <summary>The largest wall in view that wants the item takes it and shows another picture.</summary>
         [PortedFrom("prophet-code2", "0x00046e7c, 0x00046c70, 0x00046ce0")]
         [OriginalBug("DF-E366", "whether such a wall is in view was asked for every column of the view, but the one to change was not looked for in the leftmost, so a wall seen only there took the item and stayed as it was",
                      "session, 22 December 2026, as the item would be lost: every column counts both times, and without a changed wall the item stays", "0x00046c70, 0x00046ce0")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the count of the changed walls (0x0008a4d4) and the film after the eighth come with the story")]
-        static void ChangeWall(GameState g, int member, int hand)
+        static void ChangeWall(GameState g, ProphetHooks hooks, int member, int hand)
         {
             HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
             if (g.Rays.Level != g.Level) return;
@@ -337,6 +390,7 @@ namespace DreamForge.Games
                 if (wall == null) continue;
                 wall.Overlay = (short)(wall.Overlay & ~0xff | to);
                 g.WallsChanged++;
+                hooks.ChangedWalls++;
                 HandUse.UseUp(g, member, hand);
                 return;
             }
@@ -495,11 +549,26 @@ namespace DreamForge.Games
 
         /// <summary>The scroll anyone reads: its pictures over the reader, and from then on the figures it holds back leave the party be. It stays.</summary>
         [PortedFrom("prophet-code2", "0x00046874")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the figures of type 0x15 ask for it in their step (0x00036f74), which comes with the fight")]
         static IEnumerable<Request> ReadWarding(GameState g, ProphetHooks hooks, int member)
         {
             yield return Request.Call(ShowPictures(g, member, DrawnTwice));
             hooks.WardingRead = true;
+        }
+
+        /// <summary>Item 0x92 counts its uses in one place of level 0x12.</summary>
+        [PortedFrom("prophet-code2", "0x00046bdc")]
+        static IEnumerable<Request> UseAtPlace(GameState g, ProphetHooks hooks, int member, int hand)
+        {
+            const int sound = 0x56, level = 0x12, times = 3, conversation = 0x1e;
+            SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 1);
+            HandUse.SetHandCooldown(g, member, hand, PlaceCooldown);
+            int col = g.PartyX >> 16, row = g.PartyY >> 16;
+            if (g.Level != level || col < 7 || col > 9 || row < 0x14 || row > 0x16) hooks.UsedAtPlace = 0;
+            else if (g.Facing >= 0xe2 && g.Facing <= 0x13a && ++hooks.UsedAtPlace >= times)
+            {
+                hooks.UsedAtPlace = 0;
+                yield return Request.Call(hooks.Speak(conversation));
+            }
         }
 
         // ------------------------------------------------------------------ what comes later
@@ -507,15 +576,14 @@ namespace DreamForge.Games
         /// <summary>
         /// The items whose use comes with a later stage: they do nothing yet and are neither used up nor lose a charge. The
         /// spells': the wands of the missiles 0, 3 and 6, the one that holds, the one that lays fire, the staff that strikes,
-        /// the spells in a hand and, by their kind, all scrolls. The story's: what starts a film or a conversation.
+        /// the spells in a hand and, by their kind, all scrolls.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "0x00042f70 and 0x0001b3ac (charges), 0x00046b1c, 0x00023b58 and 0x00046708 (the staff and the spells in a hand), 0x00046874 (scrolls), 0x00046bdc, 0x0002f50c and 0x0002b474 (conversations and films)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "0x00042f70 and 0x0001b3ac (charges), 0x00046b1c, 0x00023b58 and 0x00046708 (the staff and the spells in a hand), 0x00046874 (scrolls)")]
         public static readonly int[] Later =
         {
             0x3e, 0x188, 0x189, 0x1f6, 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x3f, 0x18a, 0x18b, 0x1fb, 0x1fc, 0x1fd, 0x40, 0x18c, 0x18d, 0x1fe,
             0x41, 0x18e, 0x18f, 0x1ff, 0xc1, 0x184, 0x185, 0xc0, 0x182, 0x183,
             0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
-            0x92, 0x94, 0xa0, 0xa2, 0xc7, 0xce,
         };
     }
 }

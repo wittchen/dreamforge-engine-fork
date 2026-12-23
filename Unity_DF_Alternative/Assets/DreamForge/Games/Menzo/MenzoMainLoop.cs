@@ -72,6 +72,7 @@ namespace DreamForge.Games
                 int hour = g.Clock.TimeOfDay >> 16;
                 yield return Request.Call(GameClock.AdvanceTime(g));
                 MenzoPresence.HourPassed(g, hour);
+                MenzoHelm.ClockWentOn(g);
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
                 if (g.Input.MouseToggleRequest != 0 || Keyboard.TakeSpace(g) != 0)
                 {

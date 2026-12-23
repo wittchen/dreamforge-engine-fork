@@ -58,7 +58,7 @@ namespace DreamForge.Games
             if (id != -1 && g.ItemTypes?[id]?.Kind == ItemClass.Scroll)
             {
                 if (SpecialScrolls.TryGetValue(id, out int flag)) yield return Request.Call(StrahdStoryItems.SpecialScroll(g, flag, member, hand));
-                else if (ScrollSpells.TryGetValue(id, out int spell)) yield return Request.Call(CastFromScroll(g, spell, member, hand));
+                else if (ScrollSpells.TryGetValue(id, out int spell)) yield return Request.Call(SpellCast.FromScroll(g, spell, member, hand));
                 yield break;
             }
             int speedCooldown = id != -1 ? (g.ItemTypes?[id]?.Speed ?? 0) * 9 : 0;
@@ -240,38 +240,6 @@ namespace DreamForge.Games
                 case 0x65:
                     yield return Request.Call(StrahdStoryItems.DigWithPick(g));
                     break;
-            }
-        }
-
-        /// <summary>
-        /// Casts the spell of the scroll in hand <paramref name="hand"/> of member <paramref name="member"/>: the scroll leaves
-        /// the hand, the spell is cast (<see cref="GameState.CastSpell"/>); cast prints "&lt;member&gt; CASTS &lt;spell&gt;", failed the
-        /// failed cast's line (the scroll stays used up), aborted the aborted cast's line and the scroll goes back into the hand.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/items/use.c", "spell_cast_from_scroll")]
-        [OriginalBugKept("B085", "decision of the session (docs/architecture.md, Provenance): kept: a cast without a copy used (-2) is told like a cast; only Turn Undead returns it and no scroll casts it",
-                         "src/game/items/use.c:686-694")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the member's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state")]
-        internal static IEnumerable<Request> CastFromScroll(GameState g, int spell, int member, int hand)
-        {
-            var c = g.Party[member];
-            int slot = PartyInventory.SlotHand0 + hand;
-            int savedItem = c.Items[slot];
-            int savedIdentified = PartyInventory.SlotIdentified(g, member, slot);
-            c.Items[slot] = -1;
-            PartyInventory.SetSlotIdentified(g, member, slot, 0);
-            var result = new Out<int>();
-            yield return Request.Call(g.CastSpell(g, spell, member, result));
-            var t = g.Spells;
-            string name = SpellBooks.Name(g, spell);
-            if (result.Value == SpellCast.Cast) g.PostMessage(string.Format(t.Casts, c.Name) + name);
-            else if (result.Value == SpellCast.Failed) g.PostMessage(t.Fails);
-            else if (result.Value == SpellCast.CastNotUsed) g.PostMessage(string.Format(t.Casts, c.Name) + name);   // B085: as a cast
-            else
-            {
-                g.PostMessage(t.Aborted);
-                c.Items[slot] = savedItem;
-                PartyInventory.SetSlotIdentified(g, member, slot, savedIdentified);
             }
         }
 

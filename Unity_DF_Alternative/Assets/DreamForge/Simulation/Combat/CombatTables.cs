@@ -75,6 +75,12 @@ namespace DreamForge.Simulation
         public int ShotMissile;
         /// <summary>The line of a member hurt by poison and by disease: {0} the member's name (g_msg_poison, g_msg_disease).</summary>
         public string PoisonFeels = "{0}", DiseaseFeels = "{0}";
+        /// <summary>The effects (by number) the party's counters count, one per member who has them.</summary>
+        public (int Effect, SpellCounter Counter)[] CountedEffects =
+        {
+            (MemberEffects.EffectSeeIllusions, SpellCounter.SeeIllusions), (MemberEffects.EffectDetectUndead, SpellCounter.DetectUndead),
+            (MemberEffects.EffectDetectMagic, SpellCounter.DetectMagic), (MemberEffects.EffectDetectEnemies, SpellCounter.DetectEnemies),
+        };
         /// <summary>The line of an effect that ends: {0} the member's name, {1} the effect's name (g_effect_possessive_fmt, g_effect_wears_off).</summary>
         public string EffectWearsOff = "{0} {1}";
         /// <summary>The game string of effect 0's name; effect n's is this + n; -1 none.</summary>
@@ -109,6 +115,24 @@ namespace DreamForge.Simulation
         public bool MissilesClearFigures;
         /// <summary>The missile types that fly, where it is not those below <see cref="FirstStandingMissile"/>; null: those.</summary>
         public int[] FlyingMissiles;
+        /// <summary>The missile types beside the timed one that stay where they are launched, also on top of the party or a figure.</summary>
+        public int[] MissilesPlaced = Array.Empty<int>();
+        /// <summary>The missile that holds the figure on whose exact place it lies; -1 none.</summary>
+        public int HoldingMissile = -1;
+        /// <summary>The missile that turns at the first thing it meets and is back at the second (M's flying hand), and the spell item that throws it; -1: none.</summary>
+        public int ReturningMissile = -1, ReturningMissileItem = -1;
+        /// <summary>The effect of a member who strikes from behind: 4 better to hit until a blow lands, and that one times (thief level - 1) / 4 + 1; -1: none.</summary>
+        public int BackstabEffect = -1;
+        /// <summary>The effect of one who listens: wandering figures are heard eight times as often; -1: none. The figures some of which do not strike while a member has the other effect.</summary>
+        public int ListeningEffect = -1, SparedEffect = -1;
+        /// <summary>The status bits of a member who casts nothing (DF-E438); M's petrified have a bit of their own.</summary>
+        public int CannotCast = CombatRules.StatusCannotAct;
+        public int[] SparingTypes = Array.Empty<int>();
+        /// <summary>
+        /// What a game's missile does to a figure it meets beside its dice: the state, the missile's type, the figure, its type and
+        /// the damage so far (0 when the type is proof against it or the missile has no dice); returns the damage. Null: nothing.
+        /// </summary>
+        public Func<GameState, int, PlacedObject, MonsterType, int, int> MissileOnFigure;
         /// <summary>The missile types whose life ends at a game tick (<see cref="PlacedObject.Count"/>), <see cref="TimedMissileLife"/> after the launch; null: none, the timed type counts frames.</summary>
         public int[] ClockedMissiles;
         /// <summary>How far below its shooter's height a missile flies, and the types that a member's fly at it.</summary>

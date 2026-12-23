@@ -257,6 +257,15 @@ As in S (below), with these differences, read from the program and checked again
 - **A state,** from its start: `s16` angle, `s16` cell, `s16` type, `s16` picture, at 0x08 the `u32` tick a figure acts at, at 0x0C a byte of bits, at 0x12 the `s16` height (0xD4 on the floor, 0x114 for an item, smaller is higher). A figure: flags at 0x0E, the ticks until which it stays turned, slowed, held and paralysed at 0x14, 0x18, 0x1C and 0x20, its state at 0x24, hit points at 0x26, three carried items from 0x28. A fixture: its height offset at 0x20. An item: its range at 0x0E; the bits are flying (1), identified (2), found a way out (4) and the thrower (from 0x20 on).
 - **Automap cells** are classed by M's own rule (`MenzoAutomap.ForWork`).
 
+### The work file (P)
+
+As M's, with these differences, read from the program (22 December 2026; `ProphetRecords`). No file the original wrote was at hand to compare.
+
+- **States** are 0x32 bytes for a figure and 0x2C for the others. A figure has a further tick at 0x24, until which it is shielded; its state, hit points and carried items follow 4 bytes later than in M. A fixture holds two items at 0x28 and 0x2A (−1 none). An item has its trap in bit 0x10 of the bits at 0x0C and a bonus at 0x1C.
+- **Up to 250 figures and 256 columns** (`LevelLayout.MaxFigures`, `MaxWidth`).
+- **The desert is one file.** Its header carries the wall table of the region loaded last; the program loads the party's region again after reading, and the engine lays all sixteen over the level (`Level.ReadRegions`).
+- **Automap cells** by P's own rule (`ProphetAutomap.ForWork`): floor is 0x2D at the desert's edge, 0x2E on a hazard cell and otherwise as in M; a wall not seen counts when it borders on a cell seen; the walls of illusions have a value of their own.
+
 ### The work file (S)
 
 From revenloft-re (`src/game/level/load.c` `level_save_work` and the work file's branch of `level_read`, `src/res/level_fmt.c`), checked against the quick start's `SAVE01/LEV022.DAT` (6,028 bytes), which the engine reads and writes back byte for byte from byte 1 (`LevelWork`, `StrahdSaveWriteTests`). The original writes a level's work file into its folder `WORK` when the party leaves it, and the current level's just before saving, and copies `WORK` into a slot; the engine keeps the visited levels in memory (`GameState.Levels`) and writes each one's work file into the slot when saving (`SaveGames`).

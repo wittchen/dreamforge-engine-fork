@@ -219,7 +219,7 @@ namespace DreamForge.Games
         }
 
         [NotOriginal(NotOriginalKind.Addition, "the next film waits until Esc is let go, which would end it too; the original read its file meanwhile")]
-        static IEnumerable<Request> EscapeReleased(GameState g)
+        internal static IEnumerable<Request> EscapeReleased(GameState g)
         {
             while (Keyboard.NextEvent(g, false) == FilmPlayer.KeyEscape) yield return Request.Frame(1);
         }

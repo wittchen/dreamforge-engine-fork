@@ -47,7 +47,7 @@ namespace DreamForge.Games
 
             // Slots, armour and weight.
             KeySlotItems = Range(0x175, 0x17d).Concat(new[] { 6, AnimalQuiver, 0x169 }).ToArray(),
-            DrunkAtHead = new[] { 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x34, 0x3b, 0xa6, 0xa7, 0xa8, Water }, NotDrunkBy = new[] { (Water, WrappedRace), (Water, DeadRace) },
+            DrunkAtHead = new[] { 0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x34, 0x3b, 0xa6, 0xa7, 0xa8, Water }, NotDrunkBy = new[] { (Water, DeadRace) },
             ElvenChain = new[] { 0x81 }, ThiefArmour = new[] { 0x7b, 0x7c, 0x81, 0x1bb, 0x1bc, 0x1bd },
             RaceRules = new[]
             {
@@ -58,7 +58,7 @@ namespace DreamForge.Games
                     BarredSlots = Range(PartyInventory.PackSlots, PartyInventory.Slots - 1).Where(s => s != PartyInventory.SlotBody).ToArray(),
                 },
             },
-            SmallRaces = new[] { PartyInventory.RaceHalfling, PartyInventory.RaceGnome, PartyInventory.RaceDwarf, AnimalRace },
+            SmallRaces = new[] { PartyInventory.RaceHalfling, PartyInventory.RaceGnome, PartyInventory.RaceDwarf, AnimalRace, PartyInventory.Ageless },
             DoubleLoadRaces = new[] { AnimalRace, WrappedRace }, ShortPackRace = WrappedRace,
             Bracers = 0x42, DexterityGloves = 0x43, StrengthGloves = 0x44, SpellSlotRing = 0x3a, WardedArmour = 0,
             RankedRings = new[] { (0xd9, 4), (0xc9, 3), (0xc8, 2), (0x38, 1) },
@@ -170,12 +170,12 @@ namespace DreamForge.Games
         const int StatusCreeping = 0x10, StatusFromFight = 0x100, StatusCompanion = 0x80, CreepingFace = 0x2e;
 
         /// <summary>
-        /// What the ointment cures: disease, poison, an ailment of the fight and the creeping poison. One companion has the creeping
-        /// poison for good.
+        /// What the ointment cures: disease, poison, an ailment of the fight and the creeping poison, which
+        /// stays where the companion mark and one face meet.
         /// </summary>
         [PortedFrom("prophet-code2", "0x0001bde8, 0x00055c44")]
-        [OriginalBug("DF-E352", "the ointment was used up for the creeping poison, but cleared it only from a member with that companion's face who was no companion, so practically never",
-                     "Thomas, 22.12.2026: it cures it; the companion who has it for good keeps it, as when the original cures it elsewhere", "0x0001bf5b")]
+        [OriginalBug("DF-E352", "the ointment was used up for the creeping poison, but cleared it only from a member with one certain face and no companion mark, so practically never",
+                     "Thomas, 22.12.2026: it cures it, but not where that face and the companion mark meet, as when the original cures it elsewhere", "0x0001bf5b")]
         static int OintmentCures(Character c)
         {
             int cures = ItemRules.StatusDiseased | ItemRules.StatusPoisoned | StatusFromFight;
@@ -187,7 +187,6 @@ namespace DreamForge.Games
         /// <summary>The hours a skin of water lasts, and the flag of the story that ends all thirst.</summary>
         public const int HoursOfWater = 0x30;
         const int NoThirstFlag = 0x62, WeakStrength = 4, ThirstHarm = 3;
-        const string Thirsts = "{0} grows weak with thirst.";
 
         /// <summary>Whether member <paramref name="c"/> needs water at all.</summary>
         internal static bool Drinks(Character c) => c.Race != WrappedRace && c.Race != DeadRace;
@@ -199,7 +198,6 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("prophet-code2", "0x00055c44")]
         [OriginalBugKept("DF-E363", "session, 22 December 2026: with the story's flag against thirst set, strength lost before does not come back until the member drinks", "0x0001a2b4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what the party says of its thirst and of the last skin comes with the story (events 5 and 6, 0x00038e98); until then two lines in the engine's own words tell of it")]
         internal static IEnumerable<Request> Thirst(GameState g, int member, int hour)
         {
             var c = g.Party[member];
@@ -207,18 +205,15 @@ namespace DreamForge.Games
             {
                 PartyInventory.RemoveItem(g, Water);
                 c.Water = HoursOfWater;
-                if (g.TestQuestFlag(NoThirstFlag) == 0 && !PartyInventory.HasItem(g, Water)) g.PostMessage(string.Format("{0} empties the last skin of water.", c.Name));
+                g.PendingStoryEvent = 5;
+                if (g.TestQuestFlag(NoThirstFlag) == 0 && !PartyInventory.HasItem(g, Water)) yield return Request.Call(ProphetCompanions.Says(g, 3, 0x2b8, 0xd5, 10));
                 yield break;
             }
             if (g.TestQuestFlag(NoThirstFlag) != 0) yield break;
-            if (PartyInventory.BaseStrength(g, member) < WeakStrength)
-            {
-                g.PostMessage(string.Format(Thirsts, c.Name));
-                yield return Request.Call(CombatFlow.DamageMember(g, member, ThirstHarm));
-            }
+            g.PendingStoryEvent = 6;
+            if (PartyInventory.BaseStrength(g, member) < WeakStrength) yield return Request.Call(CombatFlow.DamageMember(g, member, ThirstHarm));
             else if (hour % 12 == 0)
             {
-                g.PostMessage(string.Format(Thirsts, c.Name));
                 PartyInventory.AddStrength(g, member, -1);
                 c.StrengthDrainTick = 1;
             }

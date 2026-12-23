@@ -53,6 +53,34 @@ Read from the game's own program (`CODE.2`, December 2026) and played by `MenzoF
 - **After a film** the music of before comes back (not after 4, 5, 6, 8, 10 and 11), then its effect on the game (`MenzoStory`).
 - **The credits** (`MenzoCredits`) belong to the title's menu, not to the ending: 94 strings over the title's picture, two rows a tick, until a key or a click.
 
+### *Stone Prophet*'s films
+
+Read from the game's own program (`CODE.2`, December 2026) and played by `ProphetFilms`. All 36 files lie in the game's folder `CINE`; the program names them by 19 numbers and writes the version into the name. The number of the start option `-film` is the file's place in this list, from 0.
+
+| Number | Files (`-film`) | What starts it |
+|---|---|---|
+| 0, 0x0f, 1 | `LOGOS` (0), `CARD-M1` (27), `OPEN` (1) | the start |
+| 2 | `AWAKE` (2) | scene 0x17 |
+| 3 | `SHIP1`, `SHIP2` (3, 4; the second with quest flag 5) | a conversation |
+| 4 | `RAYS` (5) | item 0xc7 near figure 0x44 |
+| 5 | `SLAB-D`, `SLAB-N` (6, 7; by day and by night) | scene 0x19 |
+| 6, 7 | `HISTORY` (8), `FALCON-D` (9) | conversations |
+| 8 | `CGEN` (10) | the making of the characters |
+| 9 | `TEARS` (11) | item 0xd4 on the last of its eight walls |
+| 0x0a | `WATER-D`, `WATER-N` (12, 13; by day, hours 4 to 20, and by night) | a conversation |
+| 0x0b | `BATTLE-1` to `-4` (14 to 17) | an exit of level 0x14, then places and a state, see below |
+| 0x0c, 0x0d, 0x11 | `FAIL-n` (18 to 21), `WIN-n` (22 to 25), `WIN-nB` (29 to 32) | the state of `ProphetFilmsEnd`; n is the number of members who live |
+| 0x0e | `DEATH` (26) | the defeat, before the question about the quick save |
+| 0x10, 0x12 | `URCHSPK` (28), `WINCAP1` to `3` (33 to 35) | after 0x0d; pictures without a track that repeat while a line is spoken |
+
+- **Time:** six pictures a second for every film. The events of a picture's track come as soon as the picture before stands, its caption with it; Esc ends the film. The game's clock stands meanwhile.
+- **Music** is group 50 + number (the defeat: film 0x0c's), at volume 70; before a film the game's music fades out for 2.5 s, except group 0x3d, and after the film's own has faded out it starts anew (not after 0x0b).
+- **Captions:** the original showed only some of film 3's when nothing could be heard; here every line that cannot be heard has its caption (DF-E506).
+- **Effects** (`ProphetFilmsRun.Effect`) happen also after Esc. The film leads back to the screen of before, the play screen or a conversation's.
+- **Scenes without a file** (from 0x14 on, `ProphetFilmsScenes`): trigger operation 11 starts 0x14 on level 4, 0x18 and 0x19 on level 0x29, 0x1a on 0x1e, 0x1b on 0x14 and 0x1c on 2; conversations start 0x15 and 0x16, an item or the fixture it belongs to 0x17, item 0xa2 also 0x19. 0x18 and 0x1a are conversations.
+- **Films 0x0b to 0x0d** (`ProphetFilmsEnd`): an exit of level 0x14 starts the first part of 0x0b, the others follow by place and state; 0x0c and 0x0d end the game. The rule is in the code (DF-E507).
+- **The credits** (`ProphetFilmsCredits`) follow 0x0c and 0x0d: 140 strings, two rows every two ticks, darker towards the window's edges, with a voice; the right mouse button or Esc ends them.
+
 ## `.ANM` (*Strahd's Possession*)
 
 `u16 frames`, `u16 ticks per frame`. Per frame: `u16` number of commands, each `u16 type`, `u32 size`, data. All words are little-endian. No magic, no version. The engine reads it frame by frame (`Formats/AnmFile.cs`); a command of more than 0x1F400 bytes (320 × 400, the original's buffer), a command whose data end before what it draws or says, or a file that ends inside a frame is a format error.
@@ -126,4 +154,6 @@ Event track for the `.DFA` of the same name, made of 16-bit signed words: a list
 
 A frame's list has pairs of event and argument: −50 caption, −51 music, −52 sound. Some negative arguments mean stop or fade.
 
-The number of lists matches the number of frames in 30 of the 32 files that have a `.DFA` of the same name.
+The number of lists matches the number of frames in 30 of the 32 files that have a `.DFA` of the same name (`LOGOS` has more, `CGEN` one less).
+
+The engine reads the format in `Formats/ActTrack.cs`: −51 with −4 fades the music out and with −3 stops it, −50 with −2 takes the caption away. A line or sound that is not in the lists before does nothing. `SHIP.ACT` has no film.

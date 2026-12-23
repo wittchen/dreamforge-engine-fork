@@ -17,7 +17,7 @@ namespace DreamForge.Simulation
         public StoneTiles Stones = StoneTiles.Default;
         /// <summary>Where a failure is said (<see cref="MessagePanel"/>).</summary>
         public MessagePanelLayout Panel = MessagePanelLayout.Default;
-        /// <summary>Whether the machine beeps after a quick save and a quick load (M).</summary>
+        /// <summary>Whether the machine beeps after a quick save and a quick load (M, P).</summary>
         public bool QuickBeep;
         /// <summary>The RES0 entries past the HUD base: the save screen's and the load screen's buttons (picture slot x 2 up, + 1 pressed).</summary>
         public int SaveButtons, LoadButtons;
@@ -31,6 +31,9 @@ namespace DreamForge.Simulation
         public string Empty = "", QuickName = "";
         /// <summary>The failures: the menu's load and save (message panel), the quick save and quick load (message line).</summary>
         public string RestoreFailed = "", SaveFailed = "", QuickSaveFailed = "", QuickRestoreFailed = "";
+        /// <summary>What a click on the quick load asks first (P); null: it loads at once. The font of that question and of the one before leaving the game.</summary>
+        public string QuickLoadQuestion;
+        public int QuestionFont = ConfirmDialog.Font;
     }
 
     /// <summary>The ten slots as the screens show them: the names, and the picture kept under each name.</summary>
@@ -326,6 +329,37 @@ namespace DreamForge.Simulation
             if (g.SaveStore.Exists(SaveGames.QuickSlot)) yield return Request.Call(SaveGames.Load(g, g.SaveStore, SaveGames.QuickSlot, loaded));
             if (!loaded.Value) g.PostMessage(l.QuickRestoreFailed);
             else if (l.QuickBeep) g.Events.Post(GameEventKind.Beep);
+        }
+
+        /// <summary>The quick load by a click on its picture: a game may ask first (<see cref="SaveScreenLayout.QuickLoadQuestion"/>); without a quick save there is nothing to ask.</summary>
+        [PortedFrom("prophet-code2", "0x00040678")]
+        public static IEnumerable<Request> QuickLoadClicked(GameState g)
+        {
+            var l = g.SaveScreen;
+            if (l?.QuickLoadQuestion != null && g.SaveStore != null && g.SaveStore.Exists(SaveGames.QuickSlot))
+            {
+                var yes = new Out<bool>();
+                yield return Request.Call(AskStanding(g, l.QuickLoadQuestion, yes));
+                if (!yes.Value) yield break;
+            }
+            yield return Request.Call(QuickLoad(g));
+        }
+
+        /// <summary>A question over the play screen while the clock and the world stand.</summary>
+        public static IEnumerable<Request> AskStanding(GameState g, string question, Out<bool> yes)
+        {
+            var answer = new Out<int>();
+            int active = g.WorldActive, screen = g.UiScreen;
+            g.WorldActive = 0;
+            g.UiScreen = GameMenu.Screen;
+            Ticks.Push(g, 0);
+            yield return Request.Call(ConfirmDialog.Ask(g, question, answer, textFont: g.SaveScreen?.QuestionFont ?? ConfirmDialog.Font));
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            WorldClicks.Flush(g);
+            Ticks.Pop(g);
+            g.UiScreen = screen;
+            g.WorldActive = active;
+            yes.Value = answer.Value != 0;
         }
 
         // The click of both screens: the buttons let go, then pressed; the right button gives -1, a press on a slot's

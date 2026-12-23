@@ -133,7 +133,7 @@ namespace DreamForge.Simulation
                 DetectUndead = g.DetectUndead, DetectEnemies = g.DetectEnemies, SeeIllusions = g.SeeIllusions, DetectMagic = g.DetectMagic,
                 Ticks = g.Clock.Ticks, TimeOfDay = g.Clock.TimeOfDay, HeldItem = g.HeldItem, HeldFlag = g.HeldFlag,
                 MissileCount = g.MissileCount, GameClock = g.Clock.GameClock, Ambient = g.Ambient, LightBoost = g.LightBoost,
-                ItemCharges = (int[])g.ItemCharges.Clone(),
+                ItemCharges = SavedCharges(g),
                 BuiltIn = Array.ConvertAll(g.NpcTemplates, c => c?.Copy()),
                 OpenContainers = new int[4 * g.OpenContainers.Length],
             };
@@ -167,6 +167,14 @@ namespace DreamForge.Simulation
             s.CellPending = CellPending(g);
             g.Story?.Saving(s);
             return s;
+        }
+
+        // The item charges the file has room for.
+        static int[] SavedCharges(GameState g)
+        {
+            var charges = new int[g.SaveLayout.EndBlocksFromEnd < 0 ? g.ItemCharges.Length : Math.Min(g.ItemCharges.Length, g.SaveLayout.Charges)];
+            Array.Copy(g.ItemCharges, charges, charges.Length);
+            return charges;
         }
 
         // Whether the party stands in a cell it has not entered yet, as after an exit, and something there happens on entering.
@@ -203,6 +211,9 @@ namespace DreamForge.Simulation
             loaded.Value = true;
         }
 
+        /// <summary>Whether slot <paramref name="slot"/> holds a save this game can load.</summary>
+        public static bool Readable(GameState g, ISaveStore store, int slot) => Read(g, store, slot, out _, out _);
+
         // The slot read whole: SAVE.DAT with the game's layout and every LEVnnn.DAT as a level; false when there is no
         // SAVE.DAT, a file does not read, the containers do not split by the game's capacities or the saved level is
         // neither in the slot nor in the game.
@@ -224,7 +235,9 @@ namespace DreamForge.Simulation
                     else if (LevelNumber(f.Key) is int n)
                     {
                         if (g.LevelLayout == null) return false;
-                        levels.Add(LevelState.FromWork(n, LevelWork.Parse(f.Value, n, g.LevelLayout), g.Numbers));
+                        var work = LevelWork.Parse(f.Value, n, g.LevelLayout);
+                        if (g.RegionData != null && g.LevelLayout.Regions?.Level == n) work.Level.ReadRegions(g.RegionData);
+                        levels.Add(LevelState.FromWork(n, work, g.Numbers));
                     }
                 }
             }

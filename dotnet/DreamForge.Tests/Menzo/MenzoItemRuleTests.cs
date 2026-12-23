@@ -51,6 +51,7 @@ namespace DreamForge.Tests.Menzo
             g.Clicks = MenzoScreen.Clicks;
             g.PartyHeight = g.Numbers.HeightOnFloor;
             g.Story = new MenzoHooks(g);
+            foreach (var c in g.Party) MenzoItemUseTests.GiveBooks(c);
             g.PartyY = TestWorld.Fx(2, 0x8000);
             g.PartyX = TestWorld.Fx(6, 0x8000);
             g.Facing = 0;

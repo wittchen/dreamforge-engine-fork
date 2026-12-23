@@ -27,6 +27,8 @@ namespace DreamForge.Simulation
         /// at the party's place with its identified flag.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "party_give_item_or_drop")]
+        [OriginalBug("DF-E445", "Menzoberranzan: only the item's number went into the pack, so a weapon driven out of the hand by a conjured one lost its identified mark and what a spell had added to it",
+                     "Thomas, 22.12.2026: both go with it (SpellTables.DrivenOutKeepsMarks)", "0x0001a434")]
         public static int GiveItemOrDrop(GameState g, int itemA, int itemB, int identA, int identB, bool takeA, int member)
         {
             var c = g.Party[member];
@@ -37,6 +39,11 @@ namespace DreamForge.Simulation
                 {
                     if (takeA) { result = 0; c.Items[slot] = itemA; }
                     else { result = 1; c.Items[slot] = itemB; }
+                    if (g.Spells.DrivenOutKeepsMarks)
+                    {
+                        PartyInventory.SetSlotIdentified(g, member, slot, takeA ? identA : identB);
+                        c.SlotBonus[slot] = c.SlotBonus[PartyInventory.SlotHand0 + result];
+                    }
                     break;
                 }
             }
@@ -58,6 +65,8 @@ namespace DreamForge.Simulation
         /// <paramref name="timerSlot"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_conjure_hand_item")]
+        [OriginalBug("DF-E436", "found in the fork's reading of Menzoberranzan, Strahd's Possession has the same: a conjured item that is gone after its blow left its effect running for hours, and until then " +
+                                "every new cast failed and was used up", "Thomas, 22.12.2026: fixed in both games - only the item still in a hand keeps the spell from being cast again", "0x0001a4f0, src/game/spells/cast.c")]
         [OriginalBugKept("B046", "Thomas, 18.12.2026: kept: the ammunition spell item goes only into a hand with ammunition, an empty hand does not take it and the cast fails",
                          "src/game/spells/cast.c:294-296")]
         [NotOriginal(NotOriginalKind.Placeholder, "the hand buttons drawn and copied to the shown page are the presentation's: it draws the party strip from the state")]
@@ -68,7 +77,7 @@ namespace DreamForge.Simulation
             int hand0 = c.Items[PartyInventory.SlotHand0], hand1 = c.Items[PartyInventory.SlotHand1];
             int ident0 = PartyInventory.SlotIdentified(g, member, PartyInventory.SlotHand0);
             int ident1 = PartyInventory.SlotIdentified(g, member, PartyInventory.SlotHand1);
-            if (effectBit != -1 && (c.ItemEffects & effectBit) != 0) return 0;
+            if (effectBit != -1 && (c.ItemEffects & effectBit) != 0 && (hand0 == item || hand1 == item)) return 0;
             int result = 1;
             bool hand1Ok = true, hand0Ok = true;
             int hand = 0;
@@ -91,6 +100,7 @@ namespace DreamForge.Simulation
             else if (hand1 == -1) hand = 1;
             else hand = GiveItemOrDrop(g, hand0, hand1, ident0, ident1, hand0Ok, member);
             if (hand == 1) g.OpenContainers[member] = OpenContainer.Closed;
+            int before0 = c.Items[PartyInventory.SlotHand0], before1 = c.Items[PartyInventory.SlotHand1];
             if (item == t.BothHandsSpellItem)
             {
                 c.Items[PartyInventory.SlotHand0] = item;
@@ -121,6 +131,8 @@ namespace DreamForge.Simulation
                 PartyInventory.SetSlotIdentified(g, member, PartyInventory.SlotHand0 + hand, 0);
                 result = 1;
             }
+            if (c.Items[PartyInventory.SlotHand0] != before0) c.SlotBonus[PartyInventory.SlotHand0] = 0;    // what a spell had added to the weapon that was there
+            if (c.Items[PartyInventory.SlotHand1] != before1) c.SlotBonus[PartyInventory.SlotHand1] = 0;
             if (sound >= 0)
             {
                 SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);
@@ -144,9 +156,9 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> PartyBuff(GameState g, int caster, int sound, int anim)
         {
             Sound(g, sound);
-            SpellTargets.HidePanels(g, out int left, out int right);          // the original writes ui_hide_side_panels' lines in place
+            int[] panels = SpellTargets.HidePanels(g);          // the original writes ui_hide_side_panels' lines in place
             yield return Request.Call(SpellFx.PlayFx(g, caster, anim, true));
-            SpellTargets.RestorePanels(g, left, right);
+            SpellTargets.RestorePanels(g, panels);
             SpellRules.PartyBuffApply(g, caster);
         }
 
@@ -156,9 +168,9 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> Invisibility(GameState g, int caster, int sound, int anim)
         {
             Sound(g, sound);
-            SpellTargets.HidePanels(g, out int left, out int right);
+            int[] panels = SpellTargets.HidePanels(g);
             yield return Request.Call(SpellFx.PlayFx(g, caster, anim, true));
-            SpellTargets.RestorePanels(g, left, right);
+            SpellTargets.RestorePanels(g, panels);
             SpellRules.InvisibilityApply(g, caster);
         }
 
@@ -177,9 +189,9 @@ namespace DreamForge.Simulation
                 yield break;
             }
             Sound(g, sound);
-            SpellTargets.HidePanels(g, out int left, out int right);
+            int[] panels = SpellTargets.HidePanels(g);
             yield return Request.Call(SpellFx.PlayFx(g, member, anim, false));
-            SpellTargets.RestorePanels(g, left, right);
+            SpellTargets.RestorePanels(g, panels);
             SpellRules.StrengthBoostApply(g, member);
             result.Value = 1;
         }
@@ -195,9 +207,9 @@ namespace DreamForge.Simulation
                 yield break;
             }
             Sound(g, sound);
-            SpellTargets.HidePanels(g, out int left, out int right);
+            int[] panels = SpellTargets.HidePanels(g);
             yield return Request.Call(SpellFx.PlayFx(g, member, anim, false));
-            SpellTargets.RestorePanels(g, left, right);
+            SpellTargets.RestorePanels(g, panels);
             SpellRules.DexterityBoostApply(g, member);
             result.Value = 1;
         }
@@ -335,10 +347,19 @@ namespace DreamForge.Simulation
             var hit = new SpellHit();
             bool savedStepMode = g.StepMovement;
             g.StepMovement = false;
-            SpellStrikes.RayFanBegin(g, rf, angleFirst, angleLast, range, damage, immunityMask, markCells, kind, originX, originY);
             int fired;
-            while ((fired = SpellStrikes.RayFanNext(g, rf, hit)) == SpellStrikes.RaysHit)
-                yield return Request.Call(CombatFlow.DamageMonster(g, hit.Monster, hit.Damage, 0));
+            if (g.Spells.RaysStrikeOnce)
+            {
+                var struck = SpellStrikes.RaysOnce(g, angleFirst, angleLast, range, immunityMask, markCells != 0, kind, originX, originY);
+                fired = struck == null ? SpellStrikes.RaysOffMap : SpellStrikes.RaysDone;
+                if (struck != null) foreach (int i in struck) yield return Request.Call(CombatFlow.DamageMonster(g, i, damage, 0));
+            }
+            else
+            {
+                SpellStrikes.RayFanBegin(g, rf, angleFirst, angleLast, range, damage, immunityMask, markCells, kind, originX, originY);
+                while ((fired = SpellStrikes.RayFanNext(g, rf, hit)) == SpellStrikes.RaysHit)
+                    yield return Request.Call(CombatFlow.DamageMonster(g, hit.Monster, hit.Damage, 0));
+            }
             if (fired == SpellStrikes.RaysDone)
             {
                 var t = g.Spells;
@@ -472,7 +493,7 @@ namespace DreamForge.Simulation
         /// then the frame shown for one frame of the main loop.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the frame stands one frame of the game's main loop (GameState.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew")]
-        internal static IEnumerable<Request> Render(GameState g, Action shown = null)
+        public static IEnumerable<Request> Render(GameState g, Action shown = null)
         {
             if (g.Story != null) yield return Request.Call(g.Story.WorldStepAndRender());
             shown?.Invoke();        // what the original does right after gfx_present_page (the sound queue's flush): with the frame, before its wait
@@ -480,7 +501,7 @@ namespace DreamForge.Simulation
         }
 
         // snd_sfx_queue(combat base + sound, 0xff, 0, 1); -1 none.
-        static void Sound(GameState g, int sound)
+        public static void Sound(GameState g, int sound)
         {
             if (sound >= 0) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);
         }

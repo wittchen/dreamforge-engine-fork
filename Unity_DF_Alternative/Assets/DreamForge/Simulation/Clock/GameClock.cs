@@ -65,7 +65,7 @@ namespace DreamForge.Simulation
                         foreach (var p in g.Party)
                         {
                             if (p == null || p.Status >= StatusDead) continue;
-                            if (p.ClassIds[0] == ItemRules.ClassPaladin) p.PriestSpells[SpellBooks.At(p, 0, SpellBooks.LayOnHandsCell)] = SpellBooks.Cell(1, 1);
+                            if (p.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.LayOnHandsAgain(g, p);
                             if (p.HitPoints < p.MaxHitPoints) p.HitPoints++;     // and the portrait redrawn
                         }
                         EndBonuses(g);
@@ -85,7 +85,7 @@ namespace DreamForge.Simulation
 
         // At midnight the bonus a spell gave a weapon ends, on the party and on the cursor; in a container it stays (M, as the original).
         [PortedFrom("menzo-code2", "0x00014d88")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the bonus of an item on the floor comes with the spells")]
+        [NotOriginal(NotOriginalKind.Addition, "session, 22.12.2026: a weapon laid on the floor or thrown loses at once what a spell had added to it; the original keeps it on the floor until midnight")]
         static void EndBonuses(GameState g)
         {
             foreach (var p in g.Party)

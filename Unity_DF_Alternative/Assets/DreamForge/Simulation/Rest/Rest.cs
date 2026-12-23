@@ -87,9 +87,10 @@ namespace DreamForge.Simulation
             var lv = g.Here.Data;
             foreach (var m in g.Here.Monsters)
             {
-                if (m.Absent) continue;
+                if (m.Absent || m.Dead) continue;                  // in M the dead lie where they fell
                 if (!g.TypeNumbered(m.Type).Hostile) continue;
                 if (Monsters.InView(g, m.Cell)) return true;
+                if (System.Math.Abs((m.Row >> 16) - row) < g.Spells.RestNearCells && System.Math.Abs((m.Col >> 16) - col) < g.Spells.RestNearCells) return true;
                 if (System.Math.Abs((m.Row >> 16) - row) < 0xf && System.Math.Abs((m.Col >> 16) - col) < 0xf && Seen(g, m.Cell)) return true;
             }
             return false;
@@ -131,7 +132,7 @@ namespace DreamForge.Simulation
                 for (int i = 0; i < monsters.Count; i++)
                 {
                     var m = monsters[i];
-                    if (m.Absent) continue;
+                    if (m.Absent || m.Dead) continue;
                     if (Monsters.InView(g, m.Cell)) continue;
                     if (m.Type != type) continue;
                     if (System.Math.Abs((short)(m.Col >> 16) - (short)(g.PartyX >> 16)) <= 10 || System.Math.Abs((short)(m.Row >> 16) - (short)(g.PartyY >> 16)) <= 10) continue;
@@ -180,7 +181,7 @@ namespace DreamForge.Simulation
             for (int i = 0; i < SpellTables.Levels * m.SpellsPerLevel; i++)
             {
                 int memorised = SpellBooks.Memorised(m.MageSpells[i]), left = SpellBooks.Left(m.MageSpells[i]);
-                if (mageSlot >= 0 && memorised != SpellBooks.NotKnown && memorised != left && left < memorised) rs.MagePending -= memorised - left;
+                if (mageSlot >= 0 && RestRules.Relearned(g, i / m.SpellsPerLevel) && memorised != SpellBooks.NotKnown && memorised != left && left < memorised) rs.MagePending -= memorised - left;
             }
             if (rs.PriestReadyMinute[member] != 0)
             {
@@ -266,7 +267,7 @@ namespace DreamForge.Simulation
                         continue;
                     }
                     var goOn = new Out<int>();
-                    yield return Request.Call(ConfirmDialog.Ask(g, ask == RestRules.AskPoison ? t.RestPoisoned : t.RestDiseased, goOn));
+                    yield return Request.Call(ConfirmDialog.Ask(g, ask == RestRules.AskPoison ? t.RestPoisoned : ask == RestRules.AskHarm ? t.RestHarmed : t.RestDiseased, goOn));
                     if (goOn.Value == 0)
                     {
                         GameClock.Set(g, g.Clock.GameClock);
@@ -293,13 +294,7 @@ namespace DreamForge.Simulation
             if (Keyboard.NextEvent(g, false) != 0) Keyboard.NextEvent(g, true);
             if (rs.AnyPending != 0)
             {
-                for (int panel = 0; panel < 2; panel++)
-                {
-                    if (g.SpellPanelOpen[panel] == SpellPanels.Closed) continue;
-                    g.SpellPanelOpen[panel] = SpellPanels.Redraw;
-                    int member = g.SpellPanelMember[panel];
-                    SpellPanels.BuildList(g, member, g.Party[member].SpellLevelShown & 0xff);
-                }
+                for (int panel = 0; panel < g.SpellPanelOpen.Length; panel++) SpellPanels.Rebuild(g, panel);
             }
             g.PostMessage(rs.Minute / RestRules.MinutesPerHour != 0
                 ? string.Format(t.RestHours, rs.Minute / RestRules.MinutesPerHour, rs.Minute % RestRules.MinutesPerHour)

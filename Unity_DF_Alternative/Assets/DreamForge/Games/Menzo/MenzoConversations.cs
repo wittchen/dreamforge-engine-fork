@@ -210,8 +210,8 @@ namespace DreamForge.Games
             if (template == Companion7Template) yield return Request.Call(Companion7Leaves(g));
         }
 
-        /// <summary>A newcomer has no container open, and what its class and people can cast without a book; one comes with news.</summary>
-        [PortedFrom("menzo-code2", "0x00028ac0")]
+        /// <summary>A newcomer has no container open, a mage's book no more prepared than its level allows, and what its class and people can cast without a book; one comes with news.</summary>
+        [PortedFrom("menzo-code2", "0x00028ac0, 0x00014188")]
         [OriginalBug("DF-E405", "a companion disguised with the party who was left behind and came back kept the disguise's mark, but lost its face and showed the first of all",
                      "session, confirmed by the owner, 22 December 2026: it comes back with the face it had", "0x00028ac0")]
         public static void Joined(GameState g, int slot, int template)
@@ -219,6 +219,8 @@ namespace DreamForge.Games
             const int withNews = 1, newsFlag = 0x22;
             g.OpenContainers[slot] = OpenContainer.Closed;
             if ((g.Party[slot].Status & MenzoScenes.StatusDisguised) != 0) g.Party[slot].DisguisePortrait = g.NpcTemplates[template].DisguisePortrait;
+            for (int k = 0; k < Character.Classes; k++)
+                if (g.Party[slot].ClassIds[k] == ItemRules.ClassMage && g.Party[slot].Levels[k] > 0) SpellBooks.FitMageSlots(g, slot, g.Party[slot].Levels[k]);
             MenzoSpells.GiveInborn(g.Party[slot]);
             if (template == withNews && g.TestQuestFlag(newsFlag) != 0) g.PendingStoryEvent = 9;
         }

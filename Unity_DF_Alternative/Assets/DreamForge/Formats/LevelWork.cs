@@ -16,7 +16,7 @@ namespace DreamForge.Formats
         public const int Sections = 7;
         /// <summary>S's life record (struct placed_object): figure, fixture, floor item. Another game's sizes are its layout's (<see cref="LevelLayout.WorkFigureSize"/>).</summary>
         public const int LifeRecordSize = 0x16;
-        /// <summary>The game's tables (B151): figures, fixtures, floor items, and the map's widest row.</summary>
+        /// <summary>S's tables (B151): figures, fixtures, floor items, and the map's widest row; another game's figures and width are its layout's (<see cref="LevelLayout.MaxFigures"/>).</summary>
         public const int MaxMonsters = 100, MaxFixtures = 450, MaxFloorItems = 300, MaxWidth = 0x80;
         /// <summary>Notes of this length or longer are not read (LEVEL_NOTES_LIMIT).</summary>
         public const int NotesLimit = 0x7FF;
@@ -51,7 +51,7 @@ namespace DreamForge.Formats
         [PortedFrom("revenloft-re", "src/game/level/load.c", "level_read (the work file's branch), level_open")]
         [PortedFrom("revenloft-re", "src/res/level_fmt.c", "level_fmt_seek_work, level_fmt_get_header, level_fmt_get_map_row, level_fmt_get_count, level_fmt_get_cell_objects, level_fmt_get_byte, level_fmt_get_objects, level_fmt_get_scripts, level_fmt_skip_automap_size, level_fmt_get_automap_cells, level_fmt_get_notes_length, level_fmt_get_notes")]
         [OriginalBug("B151", "the header's counts and width were not checked: counts above the figure, fixture and floor item tables or a width above 128 read past them and the map",
-                     "a count above 100, 450 or 300 figures, fixtures or floor items, a width or height above 128 or a list count below 0 rejects the file with a message", "src/game/level/load.c:421")]
+                     "a count above 100, 450 or 300 figures, fixtures or floor items, a width or height above 128 (P: 250 figures, 256) or a list count below 0 rejects the file with a message", "src/game/level/load.c:421")]
         [OriginalBugKept("B153", "the count word before the fixtures is read and not used: the header's count says how many fixtures follow (a word that differs is noted in the level's warnings)", "src/game/level/load.c:440")]
         [OriginalBug("B153", "the notes' length was read over the loop counter that held the fixture count word, so a file cut inside the length kept the counter's bytes as the length",
                      "a file cut short anywhere, inside the notes' length too, is rejected with a message", "src/game/level/load.c:450")]
@@ -65,9 +65,9 @@ namespace DreamForge.Formats
             lv.Header = Level.ReadHeader(lv.HeaderBytes, layout);
             var h = lv.Header;
             int width = h.Width, height = h.Height;
-            if (width <= 0 || height <= 0 || width > MaxWidth || height > MaxWidth)
+            if (width <= 0 || height <= 0 || width > layout.MaxWidth || height > layout.MaxWidth)
                 throw new InvalidDataException($"work file of level {index}: size {width}x{height}");
-            if (h.NpcCount < 0 || h.NpcCount > MaxMonsters || h.ObjectCount < 0 || h.ObjectCount > MaxFixtures || h.ItemCount < 0 || h.ItemCount > MaxFloorItems)
+            if (h.NpcCount < 0 || h.NpcCount > layout.MaxFigures || h.ObjectCount < 0 || h.ObjectCount > MaxFixtures || h.ItemCount < 0 || h.ItemCount > MaxFloorItems)
                 throw new InvalidDataException($"work file of level {index}: {h.NpcCount} figures, {h.ObjectCount} fixtures, {h.ItemCount} floor items: the file is damaged");
             var cells = r.Take(2 * width * height);
             lv.Cells = new Cell[width * height];
@@ -158,7 +158,7 @@ namespace DreamForge.Formats
             var l = lv.Layout;
             int monsters = Monsters.Length / l.WorkFigureSize, items = FloorItems.Length / l.WorkItemSize, fixtures = Fixtures.Length / l.WorkFixtureSize;
             if (Monsters.Length % l.WorkFigureSize != 0 || Fixtures.Length % l.WorkFixtureSize != 0 || FloorItems.Length % l.WorkItemSize != 0
-                || monsters > MaxMonsters || fixtures > MaxFixtures || items > MaxFloorItems)
+                || monsters > l.MaxFigures || fixtures > MaxFixtures || items > MaxFloorItems)
                 throw new InvalidOperationException($"work file of level {lv.Index}: {monsters} figures, {fixtures} fixtures, {items} floor items do not fit the game's tables");
             var o = new MemoryStream();
             var offsets = new long[Sections];

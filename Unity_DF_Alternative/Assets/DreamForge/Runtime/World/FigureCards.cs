@@ -358,7 +358,7 @@ namespace DreamForge.World
             meshRenderer.sharedMaterial = owner.IsSeeThrough(thing) ? owner.SeeThroughOf(entry) : owner.MaterialOf(entry);
             shadeBlock ??= new MaterialPropertyBlock();
             shadeBlock.SetVector(SpriteShadeId, owner.ShadeOf(thing, layer, p));
-            shadeBlock.SetFloat(SpriteClassId, p.Light);
+            shadeBlock.SetFloat(SpriteClassId, layer == FigureCards.Upper && p.Marked ? DrawList.MarkLight : p.Light);
             meshRenderer.SetPropertyBlock(shadeBlock);
             transform.localScale = owner.ScaleOf(entry, size);
             float top = owner.TopOf(size, p.Raise + (layer == FigureCards.Upper ? owner.UpperLiftOf(p) : 0));

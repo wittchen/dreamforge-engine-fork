@@ -59,6 +59,7 @@ namespace DreamForge.Games
             t.MissileLayers = MissileLayers;
             t.FlickeringMissiles = new[] { 0, 3, 4, 0x10, 0x19 };
             t.FlickerPicture = 10;
+            t.FigureMark = FigureMark;
             return t;
         }
 
@@ -84,6 +85,35 @@ namespace DreamForge.Games
                 case 2: return (type.ImageBase + walking + 3 + frame + first, false);
                 default: return (type.ImageBase + walking + 6 + frame + first, false);
             }
+        }
+
+        // The effects that mark figures: evil made out (one's own picture over every hostile figure), and what is made out near by (a missile type's four pictures).
+        const int MarksEvil = 0x22, EvilPicture = 0x18, NearMissile = 0x1a, NearCells = 5, MarkSinks = 0x40;
+        static readonly int[] MarksNear = { 0x2b, 0x2c };
+        /// <summary>The types beside the hostile ones that are made out near by.</summary>
+        const int FirstNear = 0x5a, LastNear = 0x62, NearToo = 0x41;
+
+        /// <summary>The mark over a living figure while a member's spell makes it out, its foot above the figure's head.</summary>
+        [PortedFrom("menzo-code2", "0x0004b000, 0x0004a590, 0x00038d54")]
+        [NotOriginal(NotOriginalKind.Addition, "one mark at a time, the near one before the other; the original drew both over each other")]
+        static (int Image, int Lift, int Lighter) FigureMark(GameState g, PlacedObject m)
+        {
+            if (m.Dead) return (-1, 0, 0);
+            var type = g.TypeNumbered(m.Type);
+            int lift = Math.Max(1, type.Height - MarkSinks);
+            int away = Math.Min(Math.Abs((m.Col >> 16) - (g.PartyX >> 16)), Math.Abs((m.Row >> 16) - (g.PartyY >> 16)));
+            if (away < NearCells && (type.Hostile || m.Type >= FirstNear && m.Type <= LastNear || m.Type == NearToo) && Array.Exists(MarksNear, effect => MenzoHelm.Works(g, effect)))
+                return (g.DrawTables.SpriteBase[(int)SpriteKind.Missile] + DrawScene.TypeIn(g.DrawTables.MissileTypes, NearMissile).ShapeBase + (int)(g.Clock.Ticks / MenzoMainLoop.FrameTicks & 3), lift, DrawList.MarkLight);
+            return type.Hostile && MenzoHelm.Works(g, MarksEvil) ? (EvilPicture, lift, 0) : (-1, 0, 0);
+        }
+
+        /// <summary>The row of the small mark an item or a potion puts on every hostile figure in view: the middle of the wall at its distance.</summary>
+        [PortedFrom("menzo-code2", "0x0004af18")]
+        internal static int LabelRow(GameState g, int distance)
+        {
+            const int middle = 4 + 0x80, wall = 0xc0;
+            int size = Math.Max(2, distance / 8 * 2);
+            return middle + (g.PartyHeight - g.Numbers.HeightOnFloor) * size / wall;
         }
 
         /// <summary>A figure's flag word: it has a frame sequence.</summary>

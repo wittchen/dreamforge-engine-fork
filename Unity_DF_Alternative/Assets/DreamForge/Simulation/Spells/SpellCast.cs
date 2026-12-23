@@ -52,7 +52,7 @@ namespace DreamForge.Simulation
                 case SpellForm.FlameStrike:
                     yield return Request.Call(SpellTargets.PickMonster(g, picked));
                     if (picked.Value != -1) yield return Request.Call(SpellEffects.FlameStrike(g, picked.Value, f.Sound, f.Sound2));
-                    else result.Value = Failed;
+                    else result.Value = f.GivenUpAborts ? Aborted : Failed;
                     break;
                 case SpellForm.RaysAroundMonster:
                     yield return Request.Call(SpellTargets.PickMonster(g, picked));
@@ -63,38 +63,32 @@ namespace DreamForge.Simulation
                         yield return Request.Call(SpellEffects.RayFan(g, f.AngleFirst, f.AngleLast, f.RayRange, f.Damage.Of(g, caster), f.ImmunityMask, f.MarkCells, f.RayKind,
                                                                       f.Sound, m.Col, m.Row));
                     }
-                    else result.Value = Failed;
+                    else result.Value = f.GivenUpAborts ? Aborted : Failed;
                     break;
                 case SpellForm.OnMember:
                     Sound(g, f.FirstSound);
                     yield return Request.Call(SpellTargets.CastOnMember(g, f.EffectMask, f.EffectIndex, f.Anim, f.Duration.Of(g, caster), f.Sound, caster, f.Cure, f.TickUnit, sub));
-                    result.Value = sub.Value;
+                    result.Value = f.NotUsedUp && sub.Value == Cast ? CastNotUsed : sub.Value;
                     break;
                 case SpellForm.SelfEffect:
                 {
                     var c = g.Party[caster];
-                    bool wasOn = (c.Effects & f.EffectMask) != 0;
-                    if (!f.CountOnce || !wasOn)                       // DF-E55: Detect Undead counted each cast
-                    {
-                        switch (f.Counter)
-                        {
-                            case SpellCounter.DetectUndead: g.DetectUndead++; break;
-                            case SpellCounter.SeeIllusions: g.SeeIllusions++; break;
-                            case SpellCounter.DetectMagic: g.DetectMagic++; break;
-                        }
-                    }
-                    c.Effects |= f.EffectMask;
+                    bool second = f.EffectIndex >= Formats.Character.FirstWordEffects;
+                    if (!(second ? c.HasEffect(f.EffectIndex) : (c.Effects & f.EffectMask) != 0)) MemberEffects.Count(g, f.EffectIndex, 1);     // DF-E55: Detect Undead counted each cast
+                    if (second) MemberEffects.Set(c, f.EffectIndex);
+                    else c.Effects |= f.EffectMask;
                     if (f.TickUnit != 0) c.EffectTimer[f.EffectIndex] = g.Clock.GameClock + f.Duration.Of(g, caster) * f.TickUnit;
                     Sound(g, f.Sound);
                     if (f.Light) SkyClock.SetBoost(g, g.LightBoost);  // shade_set_boost(g_light_boost)
+                    if (f.NotUsedUp) result.Value = CastNotUsed;
                     break;
                 }
                 case SpellForm.Identify:
                 {
                     Sound(g, f.Sound);
-                    SpellTargets.HidePanels(g, out int left, out int right);
+                    int[] panels = SpellTargets.HidePanels(g);
                     yield return Request.Call(SpellFx.PlayFx(g, caster, f.Anim, false));
-                    SpellTargets.RestorePanels(g, left, right);
+                    SpellTargets.RestorePanels(g, panels);
                     for (int k = 0; k < Formats.Character.ItemSlots; k++) PartyInventory.SetSlotIdentified(g, caster, k, 1);
                     result.Value = Cast;
                     break;
@@ -107,7 +101,7 @@ namespace DreamForge.Simulation
                     if (picked.Value != -1)
                     {
                         Sound(g, f.Sound);
-                        if ((g.TypeOf(picked.Value).Immunity & f.MonsterImmunity) == 0) g.Here.Monsters[picked.Value].Flags |= f.MonsterFlag;
+                        if (!CombatRules.Proof(g, g.TypeOf(picked.Value), f.MonsterImmunity)) g.Here.Monsters[picked.Value].Flags |= f.MonsterFlag;
                     }
                     else result.Value = Aborted;
                     break;
@@ -116,7 +110,7 @@ namespace DreamForge.Simulation
                     if (picked.Value != -1)
                     {
                         Sound(g, f.Sound);
-                        if ((g.TypeOf(picked.Value).Immunity & f.MonsterImmunity) == 0)
+                        if (!CombatRules.Proof(g, g.TypeOf(picked.Value), f.MonsterImmunity))
                         {
                             var m = g.Here.Monsters[picked.Value];
                             m.Flags |= f.MonsterFlag;
@@ -161,6 +155,19 @@ namespace DreamForge.Simulation
                     yield return Request.Call(SpellEffects.TurnUndead(g, caster, g.Party[caster].ClassIds[0] == ItemRules.ClassPaladin));
                     result.Value = CastNotUsed;
                     break;
+                case SpellForm.OnFigure:
+                    yield return Request.Call(SpellTargets.PickMonster(g, picked));
+                    if (picked.Value != -1)
+                    {
+                        Sound(g, f.Sound);
+                        if (!CombatRules.Proof(g, g.TypeOf(picked.Value), f.MonsterImmunity)) yield return Request.Call(f.Strikes(g, caster, picked.Value));
+                    }
+                    else result.Value = Aborted;
+                    break;
+                case SpellForm.Own:
+                    result.Value = f.NotUsedUp ? CastNotUsed : Cast;
+                    yield return Request.Call(f.Casts(g, caster, result));
+                    break;
                 case SpellForm.Strength:
                     yield return Request.Call(SpellEffects.StrengthBoost(g, caster, f.EffectMask, f.Sound, f.Anim, sub));
                     result.Value = sub.Value;
@@ -178,6 +185,38 @@ namespace DreamForge.Simulation
         static void Sound(GameState g, int sound)
         {
             if (sound >= 0) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);
+        }
+
+        /// <summary>
+        /// Casts the spell of the scroll in hand <paramref name="hand"/> of member <paramref name="member"/>: the scroll leaves
+        /// the hand, the spell is cast (<see cref="GameState.CastSpell"/>); cast prints "&lt;member&gt; CASTS &lt;spell&gt;", failed the
+        /// failed cast's line (the scroll stays used up), aborted the aborted cast's line and the scroll goes back into the hand.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/items/use.c", "spell_cast_from_scroll")]
+        [OriginalBugKept("B085", "decision of the session (docs/architecture.md, Provenance): kept: a cast without a copy used (-2) is told like a cast; only Turn Undead returns it and no scroll casts it",
+                         "src/game/items/use.c:686-694")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the member's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state")]
+        public static IEnumerable<Request> FromScroll(GameState g, int spell, int member, int hand)
+        {
+            var c = g.Party[member];
+            int slot = PartyInventory.SlotHand0 + hand;
+            int savedItem = c.Items[slot];
+            int savedIdentified = PartyInventory.SlotIdentified(g, member, slot);
+            c.Items[slot] = -1;
+            PartyInventory.SetSlotIdentified(g, member, slot, 0);
+            var result = new Out<int>();
+            yield return Request.Call(g.CastSpell(g, spell, member, result));
+            var t = g.Spells;
+            string name = SpellBooks.Name(g, spell);
+            if (result.Value == SpellCast.Cast) g.PostMessage(string.Format(t.Casts, c.Name) + name);
+            else if (result.Value == SpellCast.Failed) g.PostMessage(t.Fails);
+            else if (result.Value == SpellCast.CastNotUsed) g.PostMessage(string.Format(t.Casts, c.Name) + name);   // B085: as a cast
+            else
+            {
+                g.PostMessage(t.Aborted);
+                c.Items[slot] = savedItem;
+                PartyInventory.SetSlotIdentified(g, member, slot, savedIdentified);
+            }
         }
     }
 }

@@ -60,6 +60,7 @@ namespace DreamForge.Simulation
             fx.Picture = anim.Image;
             fx.Row = anim.X;
             fx.Column = anim.Y;
+            fx.FromMember = t.FxFromMember;
             fx.SecondColumn = animIndex == t.FxDrawnTwice ? anim.Y + t.FxSecondColumn : PortraitFx.None;
             for (int step = 0; step < anim.FrameCount; step++)
             {

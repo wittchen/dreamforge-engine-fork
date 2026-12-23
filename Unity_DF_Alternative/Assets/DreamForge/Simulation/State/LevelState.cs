@@ -127,7 +127,11 @@ namespace DreamForge.Simulation
         public int Frame
         {
             get => WideFrame != 0 ? WideFrame : (StateBits >> 6) & 7;
-            set => StateBits = (StateBits & ~(7 << 6)) | (value & 7) << 6;
+            set
+            {
+                WideFrame = 0;
+                StateBits = (StateBits & ~(7 << 6)) | (value & 7) << 6;
+            }
         }
 
         /// <summary>A figure's action state, bits 1-2 of the state word: 0 stands, 1 attacks next, 2 recovers, 3 flees.</summary>

@@ -20,7 +20,7 @@ namespace DreamForge.Games
         /// zones share their edges; the first one counts.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00040678, 0x0003610c, 0x000364a4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the options open the engine's menu until the game's own screen is there; the quick save, the quick load and the automap come with their stages")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the options open the engine's menu until the game's own screen is there; the automap comes with its stage")]
         static PlayScreenControls Controls()
         {
             var m = MenzoScreen.Layout.Controls;
@@ -39,7 +39,7 @@ namespace DreamForge.Games
 
         static ClickArea[] Areas(ClickArea[] menzo)
         {
-            var kept = Array.FindAll(menzo, a => a.Action != ScreenAction.GameMenu && a.Action != ScreenAction.MovePanel && a.Action != ScreenAction.QuickSave && a.Action != ScreenAction.QuickLoad);
+            var kept = Array.FindAll(menzo, a => a.Action != ScreenAction.GameMenu && a.Action != ScreenAction.MovePanel);
             var areas = new ClickArea[kept.Length + 2];
             kept.CopyTo(areas, 0);
             areas[kept.Length] = new ClickArea(Box(136, 285, 184, 358), ScreenAction.MovePanel);
@@ -117,7 +117,6 @@ namespace DreamForge.Games
         /// <summary>The click rules' numbers. The area of a switch or a lock is in its cell record.</summary>
         [PortedFrom("prophet-code2", "0x0003e2a0, 0x0003e3f8, 0x0003e72c, 0x00040678, 0x0003f570, 0x0003fa44, 0x0003fbc4")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the messages (an item picked up, step mode on and off) is the engine's own; the hand shows only from the size on at which the click works")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the texts spoken before a wall come with the conversations")]
         public static readonly ClickTables Clicks = new ClickTables
         {
             ByRecord = true,
