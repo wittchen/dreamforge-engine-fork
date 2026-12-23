@@ -131,13 +131,25 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// What the game does at once for an item put down or thrown (<see cref="IStoryHooks.ItemDropped"/> up to its first
-        /// frame or nested sequence), for the ways to the floor that are no sequences: M clears flags, S's puzzle does not run.
+        /// frame or nested sequence), for the ways to the floor that are no sequences: M clears flags. When there is more to do
+        /// (S's puzzle), the main loop does it (<see cref="CheckDropped"/>).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "session, 22 December 2026: the original's floor routine clears the flags itself on every way")]
         internal static void DroppedAtOnce(GameState g, int type)
         {
             if (g.Story == null) return;
-            using (var part = g.Story.ItemDropped(type).GetEnumerator()) part.MoveNext();
+            using (var part = g.Story.ItemDropped(type).GetEnumerator())
+                if (part.MoveNext()) g.DropToCheck = type;
+        }
+
+        /// <summary>The game's check of an item that fell to the floor outside a sequence (<see cref="DroppedAtOnce"/>), at the main loop's next pass.</summary>
+        [PortedFrom("revenloft-re", "src/game/world/interact.c", "floor_item_drop")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's floor routine runs the check itself, at once; here it waits for the main loop, since it may show a film")]
+        public static IEnumerable<Request> CheckDropped(GameState g)
+        {
+            int type = g.DropToCheck;
+            g.DropToCheck = -1;
+            if (type != -1 && g.Story != null) yield return Request.Call(g.Story.ItemDropped(type));
         }
 
         /// <summary>

@@ -11,8 +11,13 @@ namespace DreamForge.Simulation
     {
         const int Constitution = 2;
 
-        /// <summary>The constitution bonus to the hit points of a level of <paramref name="classCode"/> (warriors their own row).</summary>
-        static int ConBonus(GameState g, Character c, int classCode) => g.Combat.ConHpBonus[classCode / 3, c.Ability[Constitution] - 1];
+        /// <summary>
+        /// The constitution bonus to the hit points of a level of <paramref name="classCode"/> (warriors their own row). A
+        /// constitution outside the table counts as its nearest end: raising the dead takes a member down to 0.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "a constitution of 0 has the bonus of 1; the original read the byte ahead of the table and went on")]
+        static int ConBonus(GameState g, Character c, int classCode)
+            => g.Combat.ConHpBonus[classCode / 3, System.Math.Clamp(c.Ability[Constitution] - 1, 0, g.Combat.ConHpBonus.GetLength(1) - 1)];
 
         /// <summary>
         /// The hit points a level <paramref name="level"/> of class <paramref name="classCode"/> brings, with <paramref name="roll"/>
@@ -74,13 +79,15 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Level drain on member <paramref name="member"/>: the class of the highest level loses one (a random one among
-        /// equals), its experience goes to the middle of the new level's range, the message, the lost level's hit points
+        /// Level drain on member <paramref name="member"/>: the class of the highest level loses one (a random one among the
+        /// highest when they are equal), its experience goes to the middle of the new level's range, the message, the lost level's hit points
         /// (<see cref="DrainLevelHp"/>), and before the message the spell books fitted to the member's levels (a paladin's or
         /// a cleric's priest book, each mage class's mage book) and the member's open spell panel drawn again. A member at
         /// level 1 dies instead (hit points 0, level 0, dead, ailments cleared, its open spell panel closed).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/advance.c", "advance_drain_level")]
+        [OriginalBug("DF-E720", "of three classes, two of them equally high, the lot fell among all three, so it could take the lowest, and a member whose lowest class was at level 1 died of it (the fork's find; Stone Prophet has the same)",
+                     "Thomas, 23.12.2026: fixed - the lot falls only among the highest", "src/game/party/advance.c:96-101, prophet-code2 0x00021fd0")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state")]
         public static void DrainLevel(GameState g, int member)
         {
@@ -95,10 +102,10 @@ namespace DreamForge.Simulation
             }
             else
             {
-                slot = g.Random.Next() * 3 >> 15;
-                if (c.Levels[2] > c.Levels[0] && c.Levels[2] > c.Levels[1]) slot = 2;
-                if (c.Levels[1] > c.Levels[0] && c.Levels[1] > c.Levels[2]) slot = 1;
-                if (c.Levels[0] > c.Levels[1] && c.Levels[0] > c.Levels[2]) slot = 0;
+                int highest = System.Math.Max(c.Levels[0], System.Math.Max(c.Levels[1], c.Levels[2])), equals = 0;
+                for (int k = 0; k < Character.Classes; k++) if (c.Levels[k] == highest) equals++;
+                int lot = g.Random.Next() * equals >> 15;
+                for (slot = 0; c.Levels[slot] != highest || lot-- > 0; slot++) { }      // DF-E720
             }
             int oldLevel = c.Levels[slot];
             if (oldLevel > 1)
@@ -162,7 +169,7 @@ namespace DreamForge.Simulation
             int cls = c.ClassIds[slot];
             // B1062: without a class the original reads class_hit_die[-1], the last byte of the constitution table's second row
             int roll = Dice.Roll(g.Random, 1, cls >= 0 ? g.Combat.ClassHitDie[cls] : g.Combat.ConHpBonus[1, 18], 0, 0);
-            int conBonus = g.Combat.ConHpBonus[cls / 3, c.Ability[Constitution] - 1];
+            int conBonus = ConBonus(g, c, cls);
             if (roll < 1) roll = 1;
             bool undivided = g.Combat.ConUndivided;
             int gain = LevelHp(g, cls, level, roll, undivided ? 0 : conBonus, level);

@@ -16,21 +16,21 @@ namespace DreamForge.Games
         public LevelLayout Levels;
         /// <summary>How RES4 stores walls, tiles and column shapes.</summary>
         public TextureLayout Textures;
-        /// <summary>Where the fields of an NPCS.DAT record sit; null = M and P.</summary>
+        /// <summary>Where the fields of an NPCS.DAT record sit; all three games set it.</summary>
         public NpcTypeLayout NpcTypes;
-        /// <summary>Where INIT keeps sprite bases, object types and wall sets; null = M.</summary>
+        /// <summary>Where INIT keeps sprite bases, object types and wall sets; all three games set it.</summary>
         public GameInitLayout Init;
-        /// <summary>How sprites are drawn (canvas, scale, placement, views, animation); null = the engine's drawing of M.</summary>
+        /// <summary>How sprites are drawn (canvas, scale, placement, views, animation); null = the engine's own drawing.</summary>
         public SpriteLayout Sprites;
-        /// <summary>Where SAVE.DAT keeps its parts and a character record its fields; null = M.</summary>
+        /// <summary>Where SAVE.DAT keeps its parts and a character record its fields; all three games set it.</summary>
         public SaveLayout Saves;
-        /// <summary>Where T keeps the names of character fields, and which RES1 entry is a portrait; null = M.</summary>
+        /// <summary>Where T keeps the names of character fields, and which RES1 entry is a portrait; all three games set it.</summary>
         public CharacterTextLayout Text;
-        /// <summary>The play screen: frame pictures, palette sets, portrait boxes, party strip, cursors; null = M.</summary>
+        /// <summary>The play screen: frame pictures, palette sets, portrait boxes, party strip, cursors; null = the engine's default layout.</summary>
         public PlayScreenLayout Screen;
         /// <summary>
-        /// True: the character screen and the portrait effects are drawn from M's RES2 and RES0 pictures. False: the
-        /// engine's plain sheet and no portrait effects (the game's own pictures for them are not mapped yet).
+        /// Belongs to the character screen and the portrait effects of the old walker, which no game opens; false in all
+        /// three games.
         /// </summary>
         public bool HasCharacterScreenArt = true;
         /// <summary>
@@ -45,7 +45,7 @@ namespace DreamForge.Games
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "app id from the Steam store; the original knows no Steam")]
         public uint? SteamAppId;
-        /// <summary>How the 3D view is projected and drawn; null = the engine's view of M (<see cref="ViewLayout"/>).</summary>
+        /// <summary>How the 3D view is projected and drawn; null = the engine's own view (<see cref="ViewLayout"/>). All three games set it.</summary>
         public ViewLayout View;
         /// <summary>The game's name in the game list.</summary>
         public string Title;
@@ -76,7 +76,7 @@ namespace DreamForge.Games
         public delegate byte[] IconMaker(out string error);
         /// <summary>The tables a click in the view reads (switch areas, keyholes, sounds, messages); null = no game state yet.</summary>
         public ClickTables Clicks;
-        /// <summary>The world runs on the simulation: its main loop and the game's own rules (<see cref="GameWorld"/>); null = the walker (M, P).</summary>
+        /// <summary>The world runs on the simulation: its main loop and the game's own rules (<see cref="GameWorld"/>); all three games set it.</summary>
         public WorldRules World;
 
         static GameProfile[] all;
@@ -87,8 +87,7 @@ namespace DreamForge.Games
             all ??= new[] { StrahdsPossession.Profile, Menzoberranzan.Profile, StoneProphet.Profile };
 
         /// <summary>
-        /// The game a new scene component starts with and the example on the game list's help line: Strahd, because it is
-        /// the only game whose levels play so far and the only one with a known title picture.
+        /// The game a new scene component starts with and the example on the game list's help line: Strahd, the first in the list.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "one engine program with a game list; the original starts each game with its own program")]
         public static GameProfile Default => StrahdsPossession.Profile;

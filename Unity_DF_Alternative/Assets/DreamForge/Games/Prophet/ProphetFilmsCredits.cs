@@ -51,7 +51,7 @@ namespace DreamForge.Games
                 at = (at + 1) % (LineCount * LineHeight);
                 yield return Request.Frame(StepTicks);
             }
-            while (SoundQueue.IsPlaying(g)) yield return Request.Frame(1);
+            yield return Request.Call(SoundQueue.WaitEnd(g));
             yield return Request.Call(MenzoStory.FadeOut(g));
             g.FilmHidesPointer = false;
             Keyboard.Drain(g);

@@ -196,9 +196,9 @@ namespace DreamForge.Tests
             Assert.That(seen.Count, Is.EqualTo(ability == ProphetCombat.DrainsLevelAbility ? 4 : 10));
         }
 
-        /// <summary>Who has two classes above the first level and dies at the third, which has only one, dies as of any wound: nothing of its state stays.</summary>
+        /// <summary>Who has three classes at the first level dies of the drain as of any wound: nothing of its state stays.</summary>
         [Test]
-        public void ADrainedThirdClassKillsLikeAWound()
+        public void ADrainedClassKillsLikeAWound()
         {
             var g = World();
             var type = g.MonsterTypes[6];
@@ -209,13 +209,13 @@ namespace DreamForge.Tests
             (p.ClassIds[0], p.ClassIds[1], p.ClassIds[2]) = (ItemRules.ClassFighter, ItemRules.ClassMage, ItemRules.ClassThief);
             for (int i = 0; i < 2000 && p.Status < CombatRules.StatusDead; i++)
             {
-                (p.Levels[0], p.Levels[1], p.Levels[2]) = (2, 2, 1);
+                (p.Levels[0], p.Levels[1], p.Levels[2]) = (1, 1, 1);
                 p.Status |= ProphetCombat.StatusBlinded;
                 g.Clock.Ticks += 7;
                 p.HitPoints = p.MaxHitPoints = 30000;
                 TestWorld.Run(ProphetCombat.Blow(g, 0));
             }
-            Assert.That((p.Levels[0], p.Levels[1], p.Levels[2], p.HitPoints, p.Status), Is.EqualTo((2, 2, 0, 0, CombatRules.StatusDead)));
+            Assert.That((p.Levels.Sum(l => l), p.HitPoints, p.Status), Is.EqualTo((2, 0, CombatRules.StatusDead)));
         }
 
         /// <summary>DF-E559: the flag that wards the party keeps paralysis, poison and blindness off, by a blow as well.</summary>

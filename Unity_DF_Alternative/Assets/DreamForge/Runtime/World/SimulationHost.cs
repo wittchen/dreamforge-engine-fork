@@ -33,7 +33,8 @@ namespace DreamForge.World
     /// same number (a game loaded into the running one). The presentation never writes the state beyond its raw input and
     /// the slots at the start.
     /// A start with the title runs the game's program entry (WorldRules.Main: intro, title, new game or load, main loop);
-    /// the defeat and the ending go back to the title, the game's quit leaves the game (GameStart.Leave).
+    /// the defeat and the ending go back to the title, the game's quit leaves the game (GameStart.Leave). An exception while
+    /// the game runs ends this run of it: a notice, then the title (<see cref="BrokeOff"/>).
     /// </summary>
     [DefaultExecutionOrder(-40)]   // after MouseControls (-50) has set the pointer; before LevelLoader's LateUpdate
     [RequireComponent(typeof(LevelLoader))]
@@ -72,10 +73,22 @@ namespace DreamForge.World
 
         // Statics survive Play in the editor when "Enter Play Mode" skips the domain reload.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetProgram() => program = new ProgramConfig();
+        static void ResetProgram()
+        {
+            program = new ProgramConfig();
+            startedAgain = false;
+        }
 
         /// <summary>Back in the game list without a new start of the program: the next game begins as one, with its intro.</summary>
         internal static void ForgetProgram() => ResetProgram();
+
+        /// <summary>
+        /// The last run broke off and the game's scene has started again since (<see cref="BrokeOff"/>); <see cref="ran"/> is how
+        /// long this run has gone on, in seconds. A run that breaks off again before <see cref="SettledSeconds"/> is not started once more.
+        /// </summary>
+        static bool startedAgain;
+        double ran;
+        const double SettledSeconds = 10;
 
         /// <summary>The films the program shows instead of the game's intro (<see cref="ProgramConfig.Films"/>); null: the intro.</summary>
         public static void ShowFilms(int[] films) => program.Films = films;
@@ -178,21 +191,25 @@ namespace DreamForge.World
             if (settings.Presentation.InBetweenFrames) between = new SceneInBetween();
         }
 
+        /// <summary>Why the last <see cref="Begin"/> returned false, for the player; null when it didn't.</summary>
+        public string StartProblem { get; private set; }
+
         /// <summary>
         /// Starts the game anew: the state from the game's files, then <paramref name="save"/> or, for a developer's start
         /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>;
         /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
-        /// <paramref name="save"/> or a load), or with <paramref name="quickSave"/> the quick save of <paramref name="saves"/>. False when the files can't be read (the old state stays).
+        /// <paramref name="save"/> or a load), or with <paramref name="quickSave"/> the quick save of <paramref name="saves"/>. False when the files can't be read
+        /// (the old state stays) or the start throws; <see cref="StartProblem"/> says why.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a save chosen in the editor) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
         public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0, bool title = false,
                           ISaveStore saves = null, bool quickSave = false)
         {
-            GameState next;
-            SequenceRunner nextRunner;
+            StartProblem = null;
+            var before = g;
             try
             {
-                next = GameWorld.Create(profile, levels, read);
+                var next = GameWorld.Create(profile, levels, read);
                 next.SaveStore = saves;
                 if (quickSave && g != null) next.StepMovement = g.StepMovement;     // no save holds it, and a load leaves it as it is
                 // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
@@ -206,26 +223,28 @@ namespace DreamForge.World
                     OptionsFile.Load(next);
                 }
                 program.PartySaves = profile.PartyFrom == null ? null : LevelLoader.SavesOf(profile.PartyFrom, null);
-                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title, quickSave), next);
+                var nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title, quickSave), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
+                g = next;
+                runner = nextRunner;
+                screens.Layers = g.Screen;
+                input?.Dispose();
+                input = new SimulationInput();
+                SimulationKeys.TextEntry = false;
+                sceneVersion = -1;
+                shownLevel = -1;
+                optionsVersion = -1;
+                shownState = null;
+                tickRest = 0;
+                Present();
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[SIM] the game could not start: {ex.GetType().Name}: {ex.Message}");
+                if (g != before) runner = null;   // its first picture threw: nothing is pumped
+                StartProblem = $"{ex.GetType().Name}: {ex.Message}";
+                Debug.LogError($"[SIM] the game could not start: {ex}");
                 return false;
             }
-            g = next;
-            runner = nextRunner;
-            screens.Layers = g.Screen;
-            input?.Dispose();
-            input = new SimulationInput();
-            SimulationKeys.TextEntry = false;
-            sceneVersion = -1;
-            shownLevel = -1;
-            optionsVersion = -1;
-            shownState = null;
-            tickRest = 0;
-            Present();
             Debug.Log(title ? $"[SIM] started with the title, raw tick {g.Clock.Ticks}"
                             : $"[SIM] started: level {g.Level} at ({g.PartyX / 65536.0:0.###}, {g.PartyY / 65536.0:0.###}), facing {g.Facing}, raw tick {g.Clock.Ticks}");
             return true;
@@ -259,21 +278,22 @@ namespace DreamForge.World
             {
                 fromQuickSave = false;
                 Log("defeated: on from the quick save");
-                if (!loader.StartFromQuickSave()) BackToTitle("the quick save does not load");
+                if (!loader.StartFromQuickSave()) BrokeOff("the quick save does not load");
                 return;
             }
             var player = loader.Player;
             if (runner == null || player == null) return;
-            bool on = player.InputEnabled;
+            bool on = player.InputEnabled && !OnScreenLog.NoticeOpen;   // a notice is read before the game goes on
             if (on != pumping)
             {
                 // the clock stands while nothing is pumped: the raw tick counter before and after (the first cut's check)
                 Debug.Log($"[SIM] {(on ? "runs" : "stops")} at raw tick {g.Clock.Ticks}");
                 pumping = on;
                 tickRest = 0;
-                if (on) input.Swallow(Keyboard.current);   // a key that closed the view from above stays with it
+                if (on) input.Swallow(Keyboard.current);   // a key that closed the view from above or a notice stays with it
             }
             if (!on) return;
+            ran += Time.unscaledDeltaTime;
             tickRest += Time.unscaledDeltaTime * TicksPerSecond;
             int ticks = (int)tickRest;
             tickRest -= ticks;
@@ -291,15 +311,26 @@ namespace DreamForge.World
                 if (e.Kind == InputKind.Turn) lookSent += e.Code;
             SightKind = 0;
             SightIndex = -1;
-            var r = runner.Advance(ticks, events);
-            SimulationKeys.TextEntry = g.Input.TextEntry;   // the engine's keys rest while the game takes text
-            if (r.Kind == RequestKind.Done)
+            try
             {
-                Debug.Log("[SIM] the game's main loop ended");
-                runner = null;
-                SimulationKeys.TextEntry = false;
+                var r = runner.Advance(ticks, events);
+                SimulationKeys.TextEntry = g.Input.TextEntry;   // the engine's keys rest while the game takes text
+                if (r.Kind == RequestKind.Done)
+                {
+                    Debug.Log("[SIM] the game's main loop ended");
+                    runner = null;
+                    SimulationKeys.TextEntry = false;
+                }
+                Present();
             }
-            Present();
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                BrokeOff("an exception while the game ran");
+                return;
+            }
+            // the loop ends only with the program or the defeat, whose events Present has taken
+            if (runner == null && !leaving && !fromQuickSave) BrokeOff("the game's main loop ended by itself");
         }
 
         void OnDestroy()
@@ -418,9 +449,37 @@ namespace DreamForge.World
             if (leaving) return;
             leaving = true;
             runner = null;   // the defeat's sequence stands for good; nothing is pumped until the scene is gone
+            startedAgain = false;   // BrokeOff sets it behind this
             SimulationKeys.TextEntry = false;
             Log($"{why}: the game's scene starts again");
             GameStart.Begin(loader.Game);
+        }
+
+        /// <summary>
+        /// The game can't go on: an exception came out of its rules or out of the presentation. A rule broken off half way is
+        /// not played on with, not even when its caller could go on (the runner would resume it): the player gets a notice
+        /// with the place of the log, and the game starts again with its title, without the intro. Breaking off again soon
+        /// after that start would go on for ever; then the notice leaves the game. <paramref name="why"/> goes to the log.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "an exception in the frame ends the run with a notice and goes back to the title, with a single rule broken off too (owner, 23.12.2026)")]
+        void BrokeOff(string why)
+        {
+            if (leaving) return;
+            soundOutput.StopMusic();   // the output outlasts the scene (SoundOutput.Attach)
+            soundOutput.StopSample();
+            if (startedAgain && ran < SettledSeconds)
+            {
+                leaving = true;
+                runner = null;
+                SimulationKeys.TextEntry = false;
+                Log($"{why}, again right after a new start: the game stops");
+                OnScreenLog.Announce("The game ran into an error again and can't go on.", "to leave the game", () => GameStart.Leave(1));
+                return;
+            }
+            program.IntroDone = true;   // an intro that broke off is not tried again
+            OnScreenLog.Announce("The game ran into an error and starts again with the title. Anything not saved is lost.", "to go on");
+            BackToTitle(why);
+            startedAgain = true;
         }
 
         /// <summary>

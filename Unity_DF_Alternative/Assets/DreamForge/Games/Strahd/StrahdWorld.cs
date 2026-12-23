@@ -152,7 +152,7 @@ namespace DreamForge.Games
             if (slot != -1)
             {
                 yield return Request.Call(Say(g, slot, 0x2fb));
-                DropPack(g, slot);
+                Part(g, slot);
                 g.ClearQuestFlag(0xc);
                 Leave(g, slot);
             }
@@ -167,7 +167,7 @@ namespace DreamForge.Games
             if (slot != -1 && (g.Party[slot].Status & 0xFFFF) < Dead)
             {
                 g.PendingStoryEvent = 0x49;
-                DropPack(g, slot);
+                Part(g, slot);
                 g.ClearQuestFlag(9);
                 Leave(g, slot);
             }
@@ -179,6 +179,8 @@ namespace DreamForge.Games
         /// Irmgarde (alive) and Tatian leave the party with their quest flags (Tatian sets story event 0x11).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_finale_enter")]
+        [OriginalBug("DF-E730", "when the hand whose turn it was belonged to a companion who left here, the next click on a figure still struck with it (the fork's find)",
+                     "Thomas, 23.12.2026: fixed - the turn goes to the next hand that can strike", "src/game/party/move.c:112-160")]
         public static IEnumerable<Request> EnterFinale(GameState g)
         {
             g.PartyX = 0x26 << 16 | PartyMotion.CellCentre;
@@ -191,7 +193,7 @@ namespace DreamForge.Games
             {
                 if (i == vladislav)
                 {
-                    DropPack(g, i);
+                    Part(g, i);
                     g.ClearQuestFlag(0xc);
                     g.SetQuestFlag(0x17);
                     g.Party[i].Status = Gone;
@@ -203,7 +205,7 @@ namespace DreamForge.Games
                 }
                 if (i == irmgarde && (g.Party[i].Status & 0xFFFF) < Dead)
                 {
-                    DropPack(g, i);
+                    Part(g, i);
                     g.ClearQuestFlag(9);
                     g.SetQuestFlag(0x14);
                     g.Party[i].Status = Gone;
@@ -211,12 +213,13 @@ namespace DreamForge.Games
                 if (i == tatian)
                 {
                     g.PendingStoryEvent = 0x11;
-                    DropPack(g, i);
+                    Part(g, i);
                     g.ClearQuestFlag(8);
                     g.SetQuestFlag(0x13);
                     g.Party[i].Status = Gone;
                 }
             }
+            HandUse.SettleHand(g);      // DF-E730
             yield return Request.Call(CombatFlow.CheckAllDown(g));
         }
     }

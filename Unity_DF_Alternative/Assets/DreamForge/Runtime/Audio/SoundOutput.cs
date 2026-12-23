@@ -75,13 +75,19 @@ namespace DreamForge.Audio
                 Debug.LogWarning($"[SOUND] Unity gives an output rate of {rate} Hz: no sound device, every command is logged");
                 rate = 44100;                                  // only the log's lengths use it
             }
-            var given = device ? options : AudioOptions.FromArguments(new[] { AudioOptions.MuteOption });
-            playback = Make(given);
-            if (given.Mute)
+            playback = Make(device ? options : AudioOptions.FromArguments(new[] { AudioOptions.MuteOption }));
+            if (options.Mute)
             {
                 if (device) Debug.Log("[SOUND] muted: nothing plays, every command is logged");
                 return;
             }
+            AudioSettings.OnAudioConfigurationChanged += DeviceChanged;   // without a device too: one may come
+            if (device) Listen();
+        }
+
+        /// <summary>The source whose filter gives Unity's audio thread the engine's frames.</summary>
+        void Listen()
+        {
             rendering = true;
             source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
@@ -89,7 +95,6 @@ namespace DreamForge.Audio
             source.loop = true;
             source.clip = AudioClip.Create("DreamForge sound", rate, 2, rate, false);   // silent: the filter writes the frames
             source.Play();
-            AudioSettings.OnAudioConfigurationChanged += DeviceChanged;
             AudioSettings.GetDSPBufferSize(out int dsp, out int buffers);
             Debug.Log($"[SOUND] plays at {rate} Hz on Unity's audio thread, DSP buffer {dsp} frames x {buffers}");
         }
@@ -101,18 +106,25 @@ namespace DreamForge.Audio
         /// <summary>
         /// Another output device (headphones, a display's speakers): Unity stops the sources and may change the rate. The
         /// engine starts anew at the new rate (a sample that played is cut, the song that played starts again from its beginning) and the source plays again.
+        /// The first device of a program that started without one is heard from here on.
         /// </summary>
         void DeviceChanged(bool deviceWasChanged)
         {
-            if (source == null) return;
             int now = AudioSettings.outputSampleRate;
-            if (now >= AudioContext.MinRate && now <= AudioContext.MaxRate && now != rate)
+            bool usable = now >= AudioContext.MinRate && now <= AudioContext.MaxRate;
+            if (source == null && !usable) return;
+            if (usable && (now != rate || source == null))
             {
                 Played();
                 rate = now;
                 var old = playback;
                 playback = Make(options);
                 playback.ContinueMusicFrom(old);
+            }
+            if (source == null)
+            {
+                Listen();
+                return;
             }
             source.Play();
             Debug.Log($"[SOUND] the output device changed: plays at {rate} Hz");

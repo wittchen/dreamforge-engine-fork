@@ -118,13 +118,13 @@ namespace DreamForge.Tests.Combat
         }
 
         [Test]
-        public void TheRodDoesTwoDiceOfEightAndSixAgainstItsTypesWithoutATwenty()
+        public void TheRodDoesTwoDiceOfEightAndTwelveAgainstItsTypesWithoutATwenty()
         {
             var g = World(false, new ItemWorld.Def(Rod, 9, sub: 0));
             var monster = Figure(g, StrahdCombat.SmitingTypeA);
             int dealt = 4;
             StrahdCombat.WeaponHit(g, Rod, monster, 7, ref dealt);
-            Assert.That(dealt, Is.InRange(8, 22));
+            Assert.That(dealt, Is.InRange(14, 28));
             Assert.That(g.ItemCharges[0], Is.EqualTo(12), "no charge spent");
         }
 
@@ -148,6 +148,34 @@ namespace DreamForge.Tests.Combat
             Assert.That((c.Levels[0], c.Experience[0], c.Thac0, g.MessageText), Is.EqualTo((2, 2000u, 18, "M0 gains a level.")));
             Assert.That(c.MaxHitPoints, Is.InRange(11, 20), "a d10 more");
             Assert.That(c.HitPoints, Is.EqualTo(c.MaxHitPoints));
+        }
+
+        /// <summary>A member raised so often that its constitution is 0 gains its level with the bonus of 1, and those behind it get theirs.</summary>
+        [Test]
+        public void AConstitutionOfNothingDoesNotStopTheExperience()
+        {
+            var g = World();
+            foreach (var c in g.Party) c.Levels[0] = 1;
+            g.Party[1].Ability[2] = 0;
+            CombatRules.AwardXp(g, 8000);
+            Assert.That(g.Party.Select(c => (c.Levels[0], c.MaxHitPoints > 10)), Is.All.EqualTo((2, true)));
+        }
+
+        /// <summary>DF-E720: of three classes the lot falls only among the highest, on each of them.</summary>
+        [Test]
+        public void ALevelDrainSparesTheLowerClass()
+        {
+            var g = World();
+            var c = g.Party[0] = ItemWorld.Member(ItemRules.ClassFighter, ItemRules.ClassThief, ItemRules.ClassMage);
+            c.Name = "M0";
+            var hit = new System.Collections.Generic.HashSet<int>();
+            for (int i = 0; i < 100; i++)
+            {
+                (c.Levels[0], c.Levels[1], c.Levels[2]) = (2, 1, 2);
+                Advancement.DrainLevel(g, 0);
+                hit.Add(c.Levels[0] < 2 ? 0 : c.Levels[1] < 1 ? 1 : 2);
+            }
+            Assert.That(hit, Is.EquivalentTo(new[] { 0, 2 }));
         }
 
         [Test]

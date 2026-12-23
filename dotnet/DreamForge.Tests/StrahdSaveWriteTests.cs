@@ -38,32 +38,39 @@ namespace DreamForge.Tests
             return store;
         }
 
-        /// <summary>DF-E299, DF-E300: after loading in play the loaded cell is the last cell, and the half hours count from the loaded clock.</summary>
+        /// <summary>DF-E299, DF-E300, DF-E725, DF-E726: after loading in play the loaded cell is the last cell, the half hours count from the loaded clock and from the first, and the party stands, no click waiting.</summary>
         [Test]
         public void LoadingLeavesNothingOfTheRunningGame()
         {
             var g = TestWorld.QuickStart();
             (g.Motion.LastRow, g.Motion.LastCol) = (1, 2);
             g.Clock.EffectMark += 1000000;
+            g.Clock.EffectPhase = 3;
+            (g.Motion.Velocity[0], g.Motion.TurnAccum, g.Motion.MouseTurnAccum, g.Input.TurnHundredths) = (160, 7, 8, 9);
+            g.Input.ClickHead = (g.Input.ClickTail + 1) % InputState.ClickRingSize;
+            g.Input.ClickDeferPending = true;
             TestWorld.RunClicking(g, SaveGames.Load(g, QuickStartStore(), 1, new Out<bool>()));
             Assert.That((g.Motion.LastRow, g.Motion.LastCol), Is.EqualTo(((short)(g.PartyY >> 16), (short)(g.PartyX >> 16))), "the cell entered");
             Assert.That(g.Clock.EffectMark, Is.EqualTo(g.Clock.GameClock), "the half hour's mark");
+            Assert.That((g.Clock.EffectPhase, g.Motion.Velocity[0], g.Motion.TurnAccum, g.Motion.MouseTurnAccum, g.Input.TurnHundredths), Is.EqualTo((0, 0, 0, 0, 0)), "the phase and the motion");
+            Assert.That((WorldClicks.Pending(g), g.Input.ClickDeferPending), Is.EqualTo((false, false)), "the clicks");
             g.PostMessage("old");
             TestWorld.RunClicking(g, SaveGames.Load(g, QuickStartStore(), 1, new Out<bool>()));
             Assert.That((g.MessagePending, g.MessageExpires < g.Clock.Ticks), Is.EqualTo((0, true)), "the message line (DF-E301)");
         }
 
-        /// <summary>Saved at once after an arrival whose cell has a trigger, the loaded party enters the cell with its first step; once entered, it does not enter it again.</summary>
-        [TestCase(-1, true)]
-        [TestCase(93, false)]
-        public void ACellArrivedInIsEnteredAfterLoading(int lastRow, bool pending)
+        /// <summary>Saved at once after an arrival whose cell has a trigger, also under the longest name, the loaded party enters the cell with its first step; once entered, it does not enter it again.</summary>
+        [TestCase(-1, true, "arrived")]
+        [TestCase(-1, true, "a name of forty-nine characters, as many as go in")]
+        [TestCase(93, false, "arrived")]
+        public void ACellArrivedInIsEnteredAfterLoading(int lastRow, bool pending, string name)
         {
             var g = TestWorld.QuickStart();
             TestWorld.RunClicking(g, LevelEntry.Enter(g, 10));
             (g.PartyX, g.PartyY) = (22 << 16 | 0x8000, 93 << 16 | 0x8000);
             (g.Motion.LastRow, g.Motion.LastCol) = (lastRow, 22);
             var store = new MemorySaveStore();
-            Assert.That(SaveGames.Save(g, store, 2, "arrived"), Is.True);
+            Assert.That(SaveGames.Save(g, store, 2, name), Is.True);
             var loaded = new Out<bool>();
             TestWorld.RunClicking(g, SaveGames.Load(g, store, 2, loaded));
             Assert.That((loaded.Value, g.Motion.LastRow), Is.EqualTo((true, pending ? -1 : 93)));
@@ -134,7 +141,8 @@ namespace DreamForge.Tests
 
         /// <summary>
         /// B151: a work file whose header counts more figures than the game's table holds (100) is rejected; a work file cut
-        /// short is rejected, also one cut inside the notes' length (B153: the original read the length over its counter).
+        /// short is rejected, also one cut inside the notes' length (B153: the original read the length over its counter), and
+        /// one with a note that runs past the notes.
         /// </summary>
         [Test]
         public void ADamagedWorkFileIsRejected()
@@ -152,6 +160,11 @@ namespace DreamForge.Tests
             Assert.Throws<InvalidDataException>(() => LevelWork.Parse(lev.Take(lev.Length - 600).ToArray(), 22, Strahd.Levels), "cut short");
             int notesAt = System.BitConverter.ToInt32(lev, 1 + 4 * 6) + 4 + work.Level.Width * work.Level.Height;
             Assert.Throws<InvalidDataException>(() => LevelWork.Parse(lev.Take(notesAt + 2).ToArray(), 22, Strahd.Levels), "cut inside the notes' length");
+            work = LevelWork.Parse(lev, 22, Strahd.Levels);
+            work.Notes = new byte[] { 0, 0, 0, 0, 2, 0, 65, 66 };
+            Assert.DoesNotThrow(() => LevelWork.Parse(work.ToBytes(), 22, Strahd.Levels), "a note of two letters");
+            work.Notes[4] = 200;
+            Assert.Throws<InvalidDataException>(() => LevelWork.Parse(work.ToBytes(), 22, Strahd.Levels), "a note past the notes");
         }
 
         /// <summary>

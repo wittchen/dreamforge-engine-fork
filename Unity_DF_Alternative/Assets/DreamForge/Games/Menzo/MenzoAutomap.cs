@@ -173,13 +173,7 @@ namespace DreamForge.Games
                     more = true;
                 }
             if (!more) return;
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllBytes(path, seen);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            new FileOptionsStore(path).Write(seen);     // beside the old file and then in its place: a write that breaks off loses nothing
         }
 
         // ==== The areas ====

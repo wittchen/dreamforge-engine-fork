@@ -186,6 +186,26 @@ namespace DreamForge.Tests
             Assert.That(far, Is.EqualTo(length).Within(0x100));
         }
 
+        /// <summary>DF-E704: with a wall five cells ahead the ray strikes a figure three cells away, in step mode too.</summary>
+        [Test]
+        public void TheRayIsAsLongInStepMode([Values] bool steps)
+        {
+            const int ray = 0x5c, away = 3, wall = 5, hunting = 0x10000000, proof = 0x80000;
+            var g = Party(ItemRules.ClassMage, 14);
+            TestWorld.RunClicking(g, PartyMotion.Teleport(g, g.PartyX >> 16, g.PartyY >> 16, 0xa0, 0x60, 0, HighLevel));
+            g.Here.Monsters.Clear();
+            g.StepMovement = steps;
+            g.SetFacing(0);
+            int col = g.PartyX >> 16, row = g.PartyY >> 16;
+            var lv = g.Here.Data;
+            for (int k = 0; k <= wall; k++) lv.SetWordAt((row + k) * lv.Width + col, k == wall ? 1 : 0);
+            int type = Enumerable.Range(1, 0x20).First(t => !CombatRules.Proof(g, g.TypeNumbered(t), proof));
+            var m = new PlacedObject { Type = type, Hp = 1000, Flags = g.TypeNumbered(type).Flags | hunting, Walk = FigureWalkState.Facing(0), Row = g.PartyY + (away << 16), Col = g.PartyX, Cell = (row + away) * lv.Width + col };
+            g.Here.Monsters.Add(m);
+            Cast(g, ray, _ => (100, 160));
+            Assert.That((m.Hp < 1000, g.StepMovement), Is.EqualTo((true, steps)));
+        }
+
         /// <summary>Seven steps of the way ahead are felt; the party stands where it stood and faces along the map.</summary>
         [Test]
         public void FeelingAheadLeavesThePartyWhereItIs()

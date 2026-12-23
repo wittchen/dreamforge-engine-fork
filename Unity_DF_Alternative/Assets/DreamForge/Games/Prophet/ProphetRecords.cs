@@ -22,6 +22,11 @@ namespace DreamForge.Games
                   StateAt = AngleAt + 0x28, HitPointsAt = AngleAt + 0x2A, CarriedAt = AngleAt + 0x2C;
         const int OffsetAt = AngleAt + 0x20, HoldsAt = AngleAt + 0x28;
         const int RangeAt = AngleAt + 0xE, EndsAt = AngleAt + 0x14;
+        /// <summary>
+        /// Bytes of a missile's record the program neither sets nor reads, only keeps (what its memory was filled with, or 0):
+        /// here lies who sent a bite (<see cref="PlacedObject.Sender"/>), under the mark that tells it from those.
+        /// </summary>
+        const int SenderAt = AngleAt + 0x18, SenderBits = 0xFFFFFF, SenderMark = 0x5D000000;
 
         /// <summary>The height of what stands on the floor and of an item lying there; smaller is higher.</summary>
         const int Floor = 0xD4, ItemFloor = 0x114;
@@ -69,6 +74,8 @@ namespace DreamForge.Games
             if (kind == LifeKind.Missile)
             {
                 p.Count = S32(raw, EndsAt);
+                int sender = S32(raw, SenderAt);
+                if (p.Type == ProphetMissiles.Bite && (sender & ~SenderBits) == SenderMark) p.Sender = sender & SenderBits;
                 return p;
             }
             p.Count = S32(raw, RangeAt);
@@ -78,6 +85,8 @@ namespace DreamForge.Games
             return p;
         }
 
+        [OriginalBug("DF-E702", "no save told which figure had sent a bite in flight, so one that struck after loading did harm alone, without its paralysis, poison or blindness",
+                     "its sender is kept in bytes of its record the original saves and never uses (owner, 23 December 2026); an older save's bite does harm alone", "0x00017a78, 0x00042f70")]
         public override void Write(LifeKind kind, PlacedObject p, byte[] b, int o)
         {
             var q = p.Record != null ? (byte[])p.Record.Clone() : new byte[SizeOf(kind)];
@@ -116,6 +125,7 @@ namespace DreamForge.Games
                     Put(q, AngleAt, p.Direction, 2);
                     Put(q, FrameAt, p.Frame, 2);
                     Put(q, EndsAt, p.Count, 4);
+                    if (p.Type == ProphetMissiles.Bite && p.Sender != 0) Put(q, SenderAt, SenderMark | p.Sender & SenderBits, 4);
                     q[BitsAt] = (byte)(q[BitsAt] & ~(WayOutBit | 7 << OwnerShift) | (p.Top != 0 ? WayOutBit : 0) | p.Owner << OwnerShift);
                     break;
                 default:

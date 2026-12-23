@@ -161,6 +161,8 @@ namespace DreamForge.Simulation
 
         /// <summary>The story event to run at the end of the frame, 0 for none (g_pending_story_event).</summary>
         public int PendingStoryEvent;
+        /// <summary>An item put on the floor outside a sequence whose check has more to do than what runs at once (<see cref="FloorItems.CheckDropped"/>), -1 for none.</summary>
+        public int DropToCheck = -1;
         /// <summary>The picture drawn over the view (from the base of the view pictures), -1 for none: the mirror's flight and flash.</summary>
         public int ViewOverlay = -1;
         /// <summary>
@@ -429,10 +431,12 @@ namespace DreamForge.Simulation
         [OriginalBug("B1105", "a flag of 256 or more read behind the quest flags", "a flag outside 0 to 255 counts as not set", "src/game/story/events.c:44")]
         public int TestQuestFlag(int i) => IsQuestFlag(i) ? ((int)QuestFlags[i / 32] & (1 << (i % 32))) >> (i % 32) : 0;
 
-        /// <summary>Sets the facing; in step movement it snaps to the nearest of the four compass directions.</summary>
+        /// <summary>Sets the facing, brought into 0 to 359; in step movement it snaps to the nearest of the four compass directions.</summary>
         [PortedFrom("revenloft-re", "src/game/party/movement.c", "view_set_facing")]
+        [NotOriginal(NotOriginalKind.Addition, "any number of degrees is wrapped: the original wraps the facing only once after a turn (B108), so a save it wrote can hold one outside the circle")]
         public void SetFacing(int degrees)
         {
+            degrees = Simulation.Facing.Wrap(degrees);
             Facing = StepMovement ? ((degrees / 45 + 1) % 8) / 2 * 90 : degrees;
         }
 
@@ -449,6 +453,10 @@ namespace DreamForge.Simulation
                      "the half hour starts anew as the hour does (owner, 22 December 2026, for both games)", "src/game/save/save.c, menzo-code2 0x00017664")]
         [OriginalBug("DF-E301", "a message of the running game stayed in the message line after loading in play, with an older save until the ticks had passed the old game's",
                      "loading ends it (rest of DF-E299: nothing of the running game is left)", "src/game/save/save.c, menzo-code2 0x00017664")]
+        [OriginalBug("DF-E725", "loading left the count of half hours at which slowed poison takes effect where the running game had it",
+                     "Thomas, 23.12.2026: fixed - it starts anew", "src/game/save/save.c:180, src/game/clock/clock.c:30")]
+        [OriginalBug("DF-E726", "a party that ran while a game was loaded slid on at the loaded place by some two and a half cells; the turn begun and the clicks not yet handled went over too (the fork's find)",
+                     "loading ends them (rest of DF-E299: nothing of the running game is left); keys held down stay held", "src/game/save/save.c")]
         [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
                                                   "the templates are the records the layout finds from the end of the file; " +
                                                   "the portraits redrawn are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
@@ -489,6 +497,12 @@ namespace DreamForge.Simulation
             Array.Clear(SpellPanelBusyUntil, 0, SpellPanelBusyUntil.Length);      // by the clock before the load
             GameClock.Set(this, save.GameClock);
             Clock.EffectMark = save.GameClock;
+            Clock.EffectPhase = 0;                           // DF-E725
+            Array.Clear(Motion.Velocity, 0, MotionState.Axes);      // DF-E726
+            Motion.TurnAccum = Motion.MouseTurnAccum = Input.TurnHundredths = 0;
+            Input.ClickDeferPending = false;
+            WorldClicks.Flush(this);
+            DropToCheck = -1;
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
             Array.Clear(SheetMode, 0, SheetMode.Length);     // pnl->member_sheet_mode

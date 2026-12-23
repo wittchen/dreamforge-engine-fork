@@ -30,7 +30,7 @@ namespace DreamForge.World
     /// M's frame is composed as well. That took the HD frame (HD folder\RES2\95.png), the HD portraits in it and the names
     /// over the portraits from M.
     ///
-    /// Without a layout of the game (P) RES2 entry 95 is the frame, with its HD override, the portraits drawn over its
+    /// Without a layout of the game (all three have one) RES2 entry 95 is the frame, with its HD override, the portraits drawn over its
     /// four boxes (docs/formats/images.md, "The play screen"), left to right in the party's order. The screen is shown on
     /// a 4:3 display, so a pixel is 5/3 as wide as it is tall, the wall texel shape.
     /// NOT FROM DATA: the names and hit points written over the bottom of each portrait there.

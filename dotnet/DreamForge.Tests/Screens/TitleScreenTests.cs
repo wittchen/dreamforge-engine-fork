@@ -61,8 +61,9 @@ namespace DreamForge.Tests.Screens
         }
 
         /// <summary>front1 "esc card0" to "esc card3": Escape in a card or on the background ends the intro at once, without the logo's flight, the music stopped.</summary>
-        [TestCase(2)]
-        public void EscapeEndsTheIntroAtOnce(int card)
+        [TestCase(2, false)]
+        [TestCase(2, true, Description = "let go within the tick between two peeks")]
+        public void EscapeEndsTheIntroAtOnce(int card, bool quick)
         {
             var g = Bare();
             int pressedAt = -1;
@@ -70,7 +71,7 @@ namespace DreamForge.Tests.Screens
             {
                 if (pressedAt >= 0 || g.PaletteFadesIn != card + 1) return null;
                 pressedAt = t;
-                return new[] { InputEvent.KeyDown(ScanEscape) };
+                return quick ? new[] { InputEvent.KeyDown(ScanEscape), InputEvent.KeyUp(ScanEscape) } : new[] { InputEvent.KeyDown(ScanEscape) };
             });
             Assert.That(run.Done, Is.True, "the intro ended");
             Assert.That(g.PaletteFadesIn, Is.EqualTo(card + 1), "no card or background after it");

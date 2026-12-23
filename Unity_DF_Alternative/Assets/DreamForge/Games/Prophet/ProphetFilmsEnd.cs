@@ -39,7 +39,7 @@ namespace DreamForge.Games
                 hooks.EndState = State1;
             }
             SoundQueue.Play(g, g.WorldSoundBase + ExitSound);
-            yield return Request.Call(ProphetClicks.SoundEnds(g));
+            yield return Request.Call(SoundQueue.WaitEnd(g));
         }
 
         /// <summary>Each frame, once the party has moved (<see cref="ProphetMainLoop.Loop"/>).</summary>

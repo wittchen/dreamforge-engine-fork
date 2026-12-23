@@ -109,6 +109,7 @@ namespace DreamForge.Tests
             return at >= 0 && at / StateSize < n && at % StateSize == AbsenceByte && g.Here.Monsters[at / StateSize] is var m && m.Hp <= 0 && m.Absent;
         }
 
+        const int Bite = 0x18, Item94At = 0x36C7;
         const int Desert = 0x29, OnTheWay = 0x5a, DesertMusicAt = 0x839;
 
         static ProphetHooks Hooks(GameState g) => (ProphetHooks)g.Story;
@@ -134,6 +135,8 @@ namespace DreamForge.Tests
             (figure.Hp, figure.Walk.Stirred, figure.Walk.PoisonedUntil, figure.Walk.StepsLeft, figure.Walk.Frame) = (7, true, 12345, 5, 11);
             figure.Walk.Carried[1] = 0x21;
             Assert.That(ProphetMissiles.Place(g, ProphetMissiles.Fire, 90, 500, g.PartyY + 0x30000, g.PartyX), Is.Not.Null);
+            ProphetMissiles.Place(g, Bite, 90, 0, g.PartyY + 0x30000, g.PartyX).Sender = 6 | ProphetCombat.Poisons << 8;
+            g.Story.ItemTaken(ProphetFilmsEnd.Item94);
             for (int i = 0; i < g.ItemCharges.Length; i++) g.ItemCharges[i] = i + 1;
             var h = Hooks(g);
             (h.PushLeft, h.PushAngle, h.RationsTaken, h.WeekDay, h.Days, h.CleanAirDrunk, h.ChangedWalls, h.WardingRead) = (3, 270, 4, 5, 26, 2, 6, true);
@@ -168,7 +171,7 @@ namespace DreamForge.Tests
                 var item = h.Levels[other].FloorItems.Last();
                 Assert.That((item.Type, item.Count, item.Identified, item.Top, item.Owner, item.Direction, item.StateBits & ProphetClicks.TrappedBit),
                             Is.EqualTo((0x20, 70000, true, 1, 2, 135, ProphetClicks.TrappedBit)), "an item with a trap");
-                Assert.That(h.Missiles.Select(m => (m.Type, m.Col, m.Row, m.Count, m.Raise)), Is.EqualTo(g.Missiles.Select(m => (m.Type, m.Col, m.Row, m.Count, m.Raise))), "what burns, and until when");
+                Assert.That(h.Missiles.Select(m => (m.Type, m.Col, m.Row, m.Count, m.Raise, m.Sender)), Is.EqualTo(g.Missiles.Select(m => (m.Type, m.Col, m.Row, m.Count, m.Raise, m.Sender))), "what burns, and until when, and who sent a bite");
                 Assert.That(h.ItemCharges, Is.EqualTo(g.ItemCharges), "all charges");
                 Assert.That((b.PushLeft, b.PushAngle, b.RationsTaken, b.WeekDay, b.Days, b.CleanAirDrunk, b.ChangedWalls, b.WardingRead, b.Difficulty),
                             Is.EqualTo((a.PushLeft, a.PushAngle, a.RationsTaken, a.WeekDay, a.Days, a.CleanAirDrunk, a.ChangedWalls, a.WardingRead, a.Difficulty)), "the game's own counts");
@@ -177,9 +180,102 @@ namespace DreamForge.Tests
                 Assert.That((h.Level, h.PartyX, h.PartyY, h.Facing, h.Clock.GameClock), Is.EqualTo((g.Level, g.PartyX, g.PartyY, g.Facing, g.Clock.GameClock)), "place and time");
             });
             var was = store.ReadSlot(3);
+            Assert.That(was[SaveGames.SaveFile][Item94At], Is.EqualTo(1), "the rule of item 0x94 is still to come, also in the loaded game's own save below");
             string desert = SaveGames.LevelFile(Desert);
             // With no music yet the desert takes the other of its two groups, and its header keeps it.
             foreach (var file in SaveGames.Files(h, "changed")) Same(file.Key, was[file.Key], file.Value, 0, o => file.Key == desert && o == DesertMusicAt);
+        }
+
+        // Whether the thief at place `who` tries the lock. Tools that break say something else, so then once more.
+        static bool TriesLock(GameState g, int who, CellRecord lk)
+        {
+            const int tools = 0x24, allFailed = 0x68, none = -1;
+            var c = g.Party[who];
+            int last = c.TriedLockCell;
+            c.TriedLockCell = none;
+            for (int n = 0; n < 100; n++)
+            {
+                g.SetHeldItem(tools, 0);
+                g.PendingStoryEvent = 0;
+                TestWorld.RunClicking(g, ProphetClicks.LockUsed(g, lk));
+                if (c.TriedLockCell != none) return true;
+                if (g.PendingStoryEvent != allFailed) continue;
+                c.TriedLockCell = last;
+                return false;
+            }
+            throw new InvalidOperationException("the tools always break");
+        }
+
+        /// <summary>DF-E701: two thieves fail in turn at more locks than a save has room for. The latest come back, each to its thief, and nothing behind the unused bytes is written.</summary>
+        [Test]
+        public void ASaveKeepsTheLatestLocks()
+        {
+            const int level = 0xc, heavyArmour = 0x7d, each = 25, apart = 10, room = 39, recordsAt = 0x372A;
+            var g = Started();
+            TestWorld.RunClicking(g, GameWorld.Start(g, null, level, 5, 5, 0));
+            var thieves = Enumerable.Range(0, GameState.PartySize).Where(i => g.Party[i] != null && !g.Party[i].IsEmpty).Take(2).ToArray();
+            Assert.That(thieves, Has.Length.EqualTo(2));
+            foreach (int i in thieves)
+            {
+                var c = g.Party[i];
+                for (int k = 0; k < Character.Classes; k++) (c.ClassIds[k], c.Levels[k]) = (k == 0 ? ItemRules.ClassThief : -1, k == 0 ? 3 : 0);
+                c.Items[PartyInventory.SlotBody] = heavyArmour;     // in it he never succeeds
+            }
+            // Only the thief at `who` can act.
+            bool Tries(GameState s, int who, int x)
+            {
+                for (int i = 0; i < GameState.PartySize; i++) if (s.Party[i] != null) s.Party[i].Status = i == who ? 0 : s.Party[i].Status | PartyMotion.CannotAct;
+                return TriesLock(s, who, new CellRecord { X = (byte)x, Y = 3 });
+            }
+            var tried = new List<(int Who, int X)>();
+            for (int k = 0; k < each; k++)
+                for (int m = 0; m < 2; m++)
+                {
+                    tried.Add((thieves[m], 1 + k + m * apart));
+                    Assert.That(Tries(g, thieves[m], 1 + k + m * apart), Is.True);
+                }
+
+            byte[] Saved(ISaveStore to, int slot)
+            {
+                SaveGames.Save(g, to, slot, "locks");
+                return to.ReadSlot(slot)[SaveGames.SaveFile];
+            }
+            var store = new MemorySaveStore();
+            byte[] full = Saved(store, 1);
+            foreach (int i in thieves) g.Party[i].Levels[0]++;       // what they failed at counts no more, so none is saved
+            byte[] none = Saved(store, 2);
+            Assert.That((full[FreeEnd - 1] != 0, none[FreeEnd - 1]), Is.EqualTo((true, 0)), "full to the last byte, then empty");
+            var others = Enumerable.Range(0, full.Length).Where(o => (o < FreeAt || o >= FreeEnd) && full[o] != none[o]).ToArray();
+            Assert.That((others.Length, others.All(o => o >= recordsAt)), Is.EqualTo((thieves.Length, true)), "outside the unused bytes only the two levels differ");
+
+            var h = Loaded(store, 1);
+            Assert.That(tried.Select(t => Tries(h, t.Who, t.X)), Is.EqualTo(tried.Select((t, k) => k < tried.Count - room)));
+        }
+
+        /// <summary>DF-E701: a thief has failed at two locks. After loading he tries neither again, under another name too; from a save without the list only the last.</summary>
+        [Test]
+        public void AThiefKnowsHisLocksAfterLoading()
+        {
+            const int level = 0xc, heavyArmour = 0x7d, listAt = 0x36C8;
+            var (first, second) = (new CellRecord { X = 5, Y = 3 }, new CellRecord { X = 20, Y = 30 });
+            var g = Started();
+            TestWorld.RunClicking(g, GameWorld.Start(g, null, level, 5, 5, 0));
+            int who = Array.IndexOf(g.Party, Someone(g));
+            foreach (var c in g.Party) for (int k = 0; k < Character.Classes; k++) if (c.ClassIds[k] == ItemRules.ClassThief) c.ClassIds[k] = 0;
+            (g.Party[who].ClassIds[0], g.Party[who].Levels[0], g.Party[who].Items[PartyInventory.SlotBody]) = (ItemRules.ClassThief, 3, heavyArmour);     // in it he never succeeds
+
+            bool Tries(GameState s, CellRecord lk) => TriesLock(s, who, lk);
+            Assert.That((Tries(g, first), Tries(g, second), Tries(g, first)), Is.EqualTo((true, true, false)));
+            var store = new MemorySaveStore();
+            SaveGames.Save(g, store, 1, "locks");
+            var h = Loaded(store, 1);
+            h.Party[who].Name = "ANNA";
+            Assert.That((Tries(h, first), Tries(h, second)), Is.EqualTo((false, false)));
+            var old = store.ReadSlot(1).ToDictionary(f => f.Key, f => (byte[])f.Value.Clone());
+            Array.Clear(old[SaveGames.SaveFile], listAt, FreeEnd - listAt);
+            store.ReplaceSlot(2, old);
+            h = Loaded(store, 2);
+            Assert.That((Tries(h, second), Tries(h, first)), Is.EqualTo((false, true)), "a save without the list");
         }
 
         /// <summary>The figure types are as hard as the save's party was found, whatever game ran before, and a save without the further charges brings the start's.</summary>

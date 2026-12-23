@@ -20,6 +20,8 @@ namespace DreamForge.Games
 
         [PortedFrom("menzo-code2", "0x00033500")]
         [NotOriginal(NotOriginalKind.Placeholder, "the side blinds with their keys, comma and period, are left out (the lead, 22.12.2026)")]
+        [OriginalBug("DF-E688", "the clicks made while the game was paused were kept and ran once it went on: a door, a blow, an item taken up",
+                     "Thomas, 23.12.2026: they are dropped, as in Stone Prophet", "0x00032e94")]
         public static IEnumerable<Request> Loop(GameState g)
         {
             var m = g.Motion;
@@ -39,7 +41,11 @@ namespace DreamForge.Games
                 Keyboard.Drain(g);
                 PartyDrive.Accelerate(g);
                 m.IntentA = -1;
-                if (g.PauseRequested != 0) yield return Request.Call(GamePause.Run(g));
+                if (g.PauseRequested != 0)
+                {
+                    yield return Request.Call(GamePause.Run(g));
+                    WorldClicks.Flush(g);
+                }
                 Keyboard.Drain(g);
                 Ticks.FrameMark(g);
                 HandUse.ExpireTimers(g);
@@ -69,9 +75,7 @@ namespace DreamForge.Games
                 MenzoHeight.FollowBar(g);
                 MessageLine.Draw(g);
                 MessageLine.Expire(g);
-                int hour = g.Clock.TimeOfDay >> 16;
                 yield return Request.Call(GameClock.AdvanceTime(g));
-                MenzoPresence.HourPassed(g, hour);
                 MenzoHelm.ClockWentOn(g);
                 if (g.ViewSpin != 0) g.Facing = (g.Facing + (g.StepMovement ? 0x5a : 0xf)) % 360;
                 if (g.Input.MouseToggleRequest != 0 || Keyboard.TakeSpace(g) != 0)

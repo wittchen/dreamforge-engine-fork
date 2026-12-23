@@ -103,7 +103,7 @@ namespace DreamForge.Games
             FlashFrames = NextFlash = 0;
             MusicBoxUntil = UnseenSince = 0;
             g.PendingStoryEvent = 0;
-            failedLocks.Clear();
+            FailedLocks.Clear();
             ProphetSaves.Take(g, save, kept, this);
             SoundQueue.Clear(g);
             MusicPlayer.SetVolume(g, EndHasBegun ? ProphetFilms.FilmVolume : MusicState.StartVolume);
@@ -111,7 +111,7 @@ namespace DreamForge.Games
             if (g.Levels.Count > 0) Settle(ProphetSaves.Difficulty(save));
         }
 
-        /// <summary>The loaded party stands where it harms already, and its thieves know the lock they tried last.</summary>
+        /// <summary>The loaded party stands where it harms already, and its thieves know the lock they tried last, also from a save without the others (<see cref="ProphetSaves.Take"/>).</summary>
         public override void Loaded(SaveGame save)
         {
             loading = false;
@@ -126,8 +126,7 @@ namespace DreamForge.Games
                 OnHazard = ProphetCells.IsHazard(g, g.PartyX >> 16, g.PartyY >> 16);
             }
             foreach (var c in g.Party)
-                for (int slot = 0; c != null && c.TriedLockCell > 0 && slot < Character.Classes; slot++)
-                    if (c.ClassIds[slot] == ItemRules.ClassThief) failedLocks.Add((c.Name, c.Levels[slot], c.TriedLockLevel, c.TriedLockCell));
+                if (c != null && c.TriedLockCell > 0 && ThiefLevel(c) > 0) Remember(c, ThiefLevel(c), c.TriedLockLevel, c.TriedLockCell);
         }
 
         // ------------------------------------------------------------------ how strong the party is
@@ -185,11 +184,14 @@ namespace DreamForge.Games
 
         // ------------------------------------------------------------------ levels
 
+        [OriginalBug("DF-E699", "a party that a cell kept turning went on turning when a stone or a spell took it away, until it walked off another such cell",
+                     "it ends with the way there, as a push does (owner, 23 December 2026)", "0x0004f644, 0x0004ec3c")]
         public override void LevelEntryFlags(int level)
         {
             if (!settled) Settle(PartyStrength());
             cameFrom = g.Level;
             PushLeft = 0;                   // DF-E343
+            g.ViewSpin = 0;
         }
 
         /// <summary>The party keeps its height from level to level; one row of walls puts it on the floor, and a few ways lead out high above it.</summary>
@@ -255,10 +257,12 @@ namespace DreamForge.Games
 
         /// <summary>Through an exit or by magic: the sound of it within a level, what the place does, and a party in the air without a hold falls.</summary>
         [PortedFrom("prophet-code2", "0x0004ec3c")]
+        [OriginalBug("DF-E703", "a figure of type 0x36 that had gone from the party for a time stayed away until the level was entered anew when the party was moved within the level meanwhile",
+                     "it comes back in its time; only another level ends the wait, as all its figures are there anew (owner, 23 December 2026)", "0x0004ec3c, 0x00034304")]
         public override IEnumerable<Request> Teleported(int oldLevel)
         {
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
-            Type36Until = 0;
+            if (oldLevel != g.Level) Type36Until = 0;
             if (!MovedByStone && oldLevel == g.Level)
             {
                 SoundQueue.Queue(g, g.WorldSoundBase + SameLevelSound, SoundQueue.FullVolume, 0, 1);
@@ -536,17 +540,28 @@ namespace DreamForge.Games
             return -1;
         }
 
-        // The locks each thief has failed at, at the level he had then.
-        readonly HashSet<(string Name, int ThiefLevel, int Level, int Cell)> failedLocks = new HashSet<(string, int, int, int)>();
+        /// <summary>The locks each thief has failed at, at the level he had then, the latest at the end.</summary>
+        internal readonly List<(Character Thief, int ThiefLevel, int Level, int Cell)> FailedLocks = new List<(Character, int, int, int)>();
 
-        internal bool HasFailed(Character c, int thiefLevel, int level, int cell) =>
-            failedLocks.Contains((c.Name, thiefLevel, level, cell));
+        /// <summary>The level of <paramref name="c"/> as a thief, 0 for one who is none.</summary>
+        internal static int ThiefLevel(Character c)
+        {
+            int slot = Array.IndexOf(c.ClassIds, ItemRules.ClassThief);
+            return slot < 0 ? 0 : c.Levels[slot];
+        }
+
+        internal bool HasFailed(Character c, int thiefLevel, int level, int cell) => FailedLocks.Contains((c, thiefLevel, level, cell));
+
+        internal void Remember(Character c, int thiefLevel, int level, int cell)
+        {
+            if (!HasFailed(c, thiefLevel, level, cell)) FailedLocks.Add((c, thiefLevel, level, cell));
+        }
 
         internal void Failed(Character c, int thiefLevel, int level, int cell)
         {
             c.TriedLockLevel = level;
             c.TriedLockCell = cell;
-            failedLocks.Add((c.Name, thiefLevel, level, cell));
+            Remember(c, thiefLevel, level, cell);
         }
 
         // ------------------------------------------------------------------ time

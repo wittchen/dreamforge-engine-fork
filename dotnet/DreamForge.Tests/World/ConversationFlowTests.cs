@@ -234,6 +234,34 @@ namespace DreamForge.Tests.World
             Assert.That((g.TestQuestFlag(0xc), g.Here.FloorItems.Select(f => f.Type)), Is.EqualTo((0, new[] { 0x20 })), "his pack dropped");
         }
 
+        /// <summary>DF-E727 to DF-E730: with a companion who goes of its own accord go its magic, its spell panel, its container window and its turn to strike.</summary>
+        [TestCase(false)]
+        [TestCase(true, Description = "at the finale, where the record stays")]
+        public void ACompanionWhoGoesLeavesNothingOpen(bool finale)
+        {
+            var g = World(("A", 0), ("VLADISLAV", Companions.Guest));
+            g.Spells = StrahdSpells.Tables;
+            foreach (var c in g.Party) (c.ClassIds[0], c.ClassIds[1], c.ClassIds[2]) = (ItemRules.ClassFighter, -1, -1);
+            var gone = g.Party[1];
+            gone.Effects = CombatRules.EffectInvisible;
+            for (int k = 0; k < gone.EffectTimer.Length; k++) gone.EffectTimer[k] = int.MaxValue;
+            (g.SpellPanelMember[0], g.SpellPanelOpen[0]) = (1, SpellPanels.Drawn);
+            g.OpenContainers[1] = new OpenContainer { Kind = 1 };
+            g.ActiveHand = 2;
+            RunClicking(g, finale ? StrahdWorld.EnterFinale(g) : StrahdWorld.VladislavLeaves(g));
+            int effects = finale ? g.Party[1].Effects : g.NpcTemplates[8].Effects;
+            Assert.That((g.Party[1].Status & Companions.Gone, effects, g.SpellPanelOpen[0], g.OpenContainers[1].Kind, g.ActiveHand / 2), Is.EqualTo((Companions.Gone, 0, SpellPanels.Closed, -1, 0)));
+        }
+
+        /// <summary>A damaged script that jumps in a circle ends with an error instead of holding the program for ever.</summary>
+        [Test, CancelAfter(20000)]
+        public void AScriptThatRunsInACircleIsAnError()
+        {
+            var g = World(("A", 0));
+            g.Dialogue.Script = W($"{DialogueScript.Jump} 0");
+            Assert.Throws<System.IO.InvalidDataException>(() => Run(Conversation.RunToStop(g)));
+        }
+
         // ---- the encounter and the redraw ----
 
         // A figure that counts its timer in each world step with the world active, and a fixture with 7 frames that steps always.

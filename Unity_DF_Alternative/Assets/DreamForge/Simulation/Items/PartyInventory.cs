@@ -447,8 +447,8 @@ namespace DreamForge.Simulation
         }
 
         // floor_item_drop(0x80, item, identified, party_x, party_y, 1, 0): the item lands 1.5 cells ahead, 10 degrees left, or at the party.
-        [NotOriginal(NotOriginalKind.Placeholder, "floor_item_drop checks the seed puzzle for the marker item; these callers are no sequences, so of what the game does " +
-                                                  "for an item put down only the part that takes no frames runs (FloorItems.DropChecked does all of it)")]
+        [NotOriginal(NotOriginalKind.Addition, "floor_item_drop checks the seed puzzle for the marker item; these callers are no sequences, so of what the game does " +
+                                               "for an item put down the part that takes no frames runs here and the rest in the main loop (FloorItems.CheckDropped)")]
         static void DropAtParty(GameState g, int item, int identified)
         {
             if (g.Here == null) return;

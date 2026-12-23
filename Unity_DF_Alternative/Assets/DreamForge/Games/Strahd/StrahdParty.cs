@@ -142,9 +142,28 @@ namespace DreamForge.Games
         }
 
         /// <summary>
+        /// Companion <paramref name="slot"/>, about to go of its own accord: its magic ends, its spell panel and its container
+        /// window close, then it drops its pack (<see cref="DropPack"/>).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the magic ends before the pack falls, as in the other two games, so no conjured weapon is left on the floor")]
+        [OriginalBug("DF-E727", "the spell panel of a companion who went of its own accord stayed open over both portraits of its pair and took no click (the fork's find)",
+                     "Thomas, 23.12.2026: fixed - it closes", "src/game/party/move.c:112-160, :307-345")]
+        [OriginalBug("DF-E728", "what worked on a companion who went of its own accord never ended: its detections counted on for the party and into the saves, and a passing strength or dexterity stayed in its template (the fork's find)",
+                     "Thomas, 23.12.2026: fixed - its magic ends, as at a death", "src/game/party/move.c:112-160, :307-345")]
+        [OriginalBug("DF-E729", "the container window of a companion who went of its own accord stayed open in its slot and passed to whoever joined there (the fork's find)",
+                     "Thomas, 23.12.2026: fixed - it closes", "src/game/party/move.c:112-160, :307-345")]
+        public static void Part(GameState g, int slot)
+        {
+            MemberEffects.DispelMagic(g, slot);
+            SpellPanels.CloseFor(g, slot);
+            g.OpenContainers[slot] = OpenContainer.Closed;
+            DropPack(g, slot);
+        }
+
+        /// <summary>
         /// Companion <paramref name="slot"/> leaves the party for good: its items set to 0, its record stored into the
         /// companion's template (<see cref="Companions.StoreTemplate"/>, which empties the template's items), then every
-        /// byte of the slot's record 0xff and the slot marked gone.
+        /// byte of the slot's record 0xff and the slot marked gone; the active hand goes on when it was one of its.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "story_vladislav_leaves, story_irmgarde_leaves")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's")]
@@ -155,6 +174,7 @@ namespace DreamForge.Games
             Companions.StoreTemplate(g, slot);
             FillFF(c);
             c.Status = Gone;
+            HandUse.SettleHand(g);
         }
 
         // memset(&g->party[slot], 0xff, sizeof g->party[slot]): every field as its bytes all 0xff read (signed fields -1,

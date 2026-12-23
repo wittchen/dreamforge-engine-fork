@@ -97,6 +97,9 @@ namespace DreamForge.Simulation
         public ConversationRules Rules = new ConversationRules();
         /// <summary>The conversation's number (g_dialogue_id).</summary>
         public int Id;
+        /// <summary>The instructions run in the clock's tick <see cref="StepsTick"/> (a script that runs in a circle, <see cref="Conversation.Step"/>).</summary>
+        public int StepsInTick;
+        public uint StepsTick;
         /// <summary>The loaded script as its 16-bit words (g_dialogue_script); empty before the first.</summary>
         public ushort[] Script = Array.Empty<ushort>();
         /// <summary>The index of the next script word (g_dialogue_pc).</summary>

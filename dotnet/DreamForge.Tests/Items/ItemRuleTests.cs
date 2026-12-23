@@ -91,6 +91,8 @@ namespace DreamForge.Tests.Items
             Assert.That(HandRules.Usable(g, 0, 2), Is.False, "B084: a hand other than 0 and 1");
             g.Party[0].Status = ItemRules.StatusDead;
             Assert.That(Hands(g, 0), Is.EqualTo((false, false)), "dead");
+            g.Party[0].Status = CombatRules.StatusParalysed;
+            Assert.That(Hold(g, 0, -1, -1), Is.EqualTo((false, false)), "DF-E719: paralysed, with bare hands");
         }
 
         static bool CanUse(GameState g, int member, int item) => ItemRules.CanUseItem(g, member, item, out _);

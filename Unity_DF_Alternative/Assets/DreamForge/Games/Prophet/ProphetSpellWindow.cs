@@ -77,6 +77,8 @@ namespace DreamForge.Games
         /// The rest does nothing, nor does a line while the member may not cast again yet.
         /// </summary>
         [PortedFrom("prophet-code2", "0x000417b8")]
+        [OriginalBug("DF-E700", "the time a member may not cast again ran out only while the window was closed: opened too soon, it kept every line dull and dead until it was opened anew",
+                     "it runs out in the open window too, and the lines light up (owner, 23 December 2026)", "0x000417b8, 0x0003a3b0")]
         [NotOriginal(NotOriginalKind.Inferred, "a pressed button is seen for two ticks; the original shows it as long as the next picture takes to draw")]
         static IEnumerable<Request> Choose(GameState g, int member, Out<SpellPanelLine> chosen)
         {
@@ -86,7 +88,11 @@ namespace DreamForge.Games
             {
                 int buttons;
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                while ((buttons = Mouse.PollButtons(g)) == 0) yield return Request.Frame(1);
+                while ((buttons = Mouse.PollButtons(g)) == 0)
+                {
+                    yield return Request.Frame(1);
+                    EndBusy(g, member);
+                }
                 if ((buttons & Mouse.ButtonRight) != 0) break;
                 int row = g.Input.PointerRow, col = g.Input.PointerCol;
                 var who = g.Party[member];
@@ -129,6 +135,16 @@ namespace DreamForge.Games
                 }
             }
             g.SpellPanelOpen[member] = SpellPanels.Closed;
+        }
+
+        // The lines light up again when the member's time is over.
+        static void EndBusy(GameState g, int member)
+        {
+            if (g.SpellPanelBusyUntil[member] == 0) return;
+            SpellPanels.ExpireBusy(g);
+            if (g.SpellPanelBusyUntil[member] != 0) return;
+            g.SpellPanelOpen[member] = SpellPanels.Drawn;
+            Draw(g, member);
         }
 
         // Which of `count` boxes side by side holds the point, or -1.

@@ -143,7 +143,7 @@ namespace DreamForge.Games
                     g.PostMessage(string.Format(texts.FeelsBetter, c.Name));
                     break;
                 case 0x3b:
-                    if (g.Here.Data.Header.TwoRowsFlag != 0 && g.Level != ProphetDesert.Level)
+                    if (ProphetDesert.OneRow(g))
                     {
                         g.PostMessage(texts.NoRoomToFly);
                         yield break;
@@ -349,11 +349,10 @@ namespace DreamForge.Games
 
         /// <summary>The stone's sound to its end, then the party stands at its goal, without the sound and the line of another way there. The stone stays, the hand is not busy.</summary>
         [PortedFrom("prophet-code2", "0x00046e7c, 0x0004ec3c")]
-        [NotOriginal(NotOriginalKind.Addition, "a sound whose length the game's files do not tell is not waited for")]
         static IEnumerable<Request> TravelByStone(GameState g, ProphetHooks hooks, StoneGoal goal)
         {
             SoundQueue.Play(g, g.WorldSoundBase + StoneSound);
-            while (SoundQueue.IsPlaying(g) && !g.Sound.LengthUnknown) yield return Request.Frame(1);
+            yield return Request.Call(SoundQueue.WaitEnd(g));
             hooks.MovedByStone = true;
             g.Facing = goal.Facing;
             yield return Request.Call(PartyMotion.Teleport(g, g.PartyX >> 16, g.PartyY >> 16, goal.Col, goal.Row, 0, goal.Level));

@@ -255,12 +255,12 @@ namespace DreamForge.Games
 
         /// <summary>
         /// The Rod of Smiting: against types 0x17 and 0x1f a rolled 20 with a charge left slays (the figure's hit points as
-        /// damage, one charge spent), any other roll does 2d8+6; against other figures a rolled 20 with a charge left
+        /// damage, one charge spent), any other roll does 2d8+12 (6 on each die); against other figures a rolled 20 with a charge left
         /// triples the damage for one charge. Its hits take no immunities. A held or glowing figure is hit without a roll
         /// (<see cref="CombatRules.MemberAttackRoll"/>), so there the rod never slays or triples. Other weapons: false.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "party_attack_resolve")]
-        [OriginalBug("B057", "the rod's tests compared the attack roll's result (0 or 1) with 20, so it never slew or tripled and spent no charge; against types 0x17 and 0x1f it always did 2d8+6",
+        [OriginalBug("B057", "the rod's tests compared the attack roll's result (0 or 1) with 20, so it never slew or tripled and spent no charge; against types 0x17 and 0x1f it always did 2d8+12",
                      "a rolled 20 with a charge left slays types 0x17 and 0x1f and triples the damage against others, for one charge", "src/game/combat/combrule.c:322-333")]
         public static bool WeaponHit(GameState g, int weapon, PlacedObject m, int roll, ref int damage)
         {

@@ -99,7 +99,8 @@ namespace DreamForge.Simulation
         /// The slots per spell level (eight, into <see cref="GameState.SpellSlots"/>) member <paramref name="member"/> may
         /// memorise: row <paramref name="row"/> of <paramref name="table"/> (the row of the class level, from 0); for priests
         /// (<paramref name="mode"/> 0, not a paladin) the wisdom's bonus at the levels where the cleric table has slots in that
-        /// row; for mages (mode 1) the levels from the first one the intelligence no longer reaches cleared.
+        /// row; for mages (mode 1) the levels from the first one the intelligence no longer reaches cleared. No slots below the
+        /// first class level (a member who died of a level drain).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_slots_for_level")]
         [PortedFrom("prophet-code2", "0x00016bb8")]
@@ -111,6 +112,7 @@ namespace DreamForge.Simulation
             var t = g.Spells;
             var slots = g.SpellSlots;
             Array.Clear(slots, 0, SpellTables.Levels);
+            if (row < 0) return;
             Array.Copy(table, row * SpellTables.Levels, slots, 0, SpellTables.Levels);
             var m = g.Party[member];
             if (mode == Priest)

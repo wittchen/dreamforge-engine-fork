@@ -18,9 +18,8 @@ namespace DreamForge.World
     /// pictures, the portrait size, with a transparent colour: shrinking rings in blue, pink and green, coloured
     /// sparkles, golden swirls and floating bubbles. They look like spell effects shown on a portrait.
     /// NOT FROM DATA: which effect belongs to which spell or state, the frame rate and whether an effect loops.
-    /// Nothing starts them yet; that waits on the spell and status milestone. O cycles through them on the
-    /// character the sheet shows (or the first party member), for testing.
-    /// The entries are M's: a game whose profile has no character screen art (HasCharacterScreenArt) plays none.
+    /// No game starts them. O cycles through them on the character the sheet shows (or the first party member), for
+    /// testing, in a game whose profile has character screen art (HasCharacterScreenArt; none of the three). The entries are M's.
     /// <see cref="Frames"/> also loads other RES0 entries (the cursors) for every game.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]

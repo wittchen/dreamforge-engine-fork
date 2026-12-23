@@ -203,7 +203,8 @@ namespace DreamForge.Audio
         /// <summary>
         /// The song the music of <paramref name="old"/> plays, started here from its beginning: after another output device
         /// has made a new engine (SoundOutput), the music goes on at once instead of when the simulation starts the next song.
-        /// Nothing when no song sounds there (none started, or stopped or faded out since).
+        /// A song on its way to silence, or there already, goes on silently, so a volume sent to it makes it heard again.
+        /// Nothing when none plays there (none started, or stopped since).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the music across a change of output device, which the original never met; the song starts again, its place is lost")]
         public void ContinueMusicFrom(SoundPlayback old)
@@ -212,6 +213,12 @@ namespace DreamForge.Audio
             {
                 PlayMusic(group, song, 0, volume, tempo, false);
                 if (old.heard != 100) SetMusicVolume(old.heard, always: true);
+            }
+            else if (old?.fading is (int g, int k, int v, int t))
+            {
+                PlayMusic(g, k, 0, v, t, false);
+                SetMusicVolume(0, always: true);
+                (sounding, fading) = (null, sounding);
             }
         }
 
@@ -337,6 +344,11 @@ namespace DreamForge.Audio
             {                                                               // snd_music_switch to a song still loaded
                 music.SetVolume(k, c.Volume, 0);
                 music.Resume(k);
+                if (music.Status(k) == SequenceStatus.Stopped)
+                {                                                           // never started here: this engine is a new one (ContinueMusicFrom)
+                    music.Start(k);
+                    music.SetVolume(k, c.Volume, 0);
+                }
                 if (c.Fade != 0)
                 {
                     music.SetVolume(k, 0, 0);

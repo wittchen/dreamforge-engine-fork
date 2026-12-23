@@ -16,6 +16,8 @@ namespace DreamForge.Simulation
         public const int ScreenConversation = 2;
         // The sound effects' volume (snd_sfx_play: full).
         const int FullVolume = 0xff;
+        /// <summary>The most instructions a script runs within one tick; none of the games comes near it.</summary>
+        const int StepsPerTick = 100000;
 
         /// <summary>The screen's calls back into the interpreter: the timers and a branch run to its stop code.</summary>
         public static DialogueCalls Calls { get; } = new DialogueCalls { RunTimers = RunTimers, RunToStop = RunToStop };
@@ -39,6 +41,7 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E19", "found in the fork's port, not in revenloft-re's list: the answer of op 4 was not checked and wrote behind the four slots",
                      "an answer outside 0 to 3 changes nothing", "src/game/script/dialogue.c:602-606")]
         [NotOriginal(NotOriginalKind.Placeholder, "the busy pointer while op 38 draws is the presentation's")]
+        [NotOriginal(NotOriginalKind.Addition, "a script that jumps in a circle without waiting is an error after StepsPerTick instructions within one tick, so the presentation can say so; the original ran on for ever")]
         public static IEnumerable<Request> Step(GameState g, Out<int> step)
         {
             var d = g.Dialogue;
@@ -47,6 +50,8 @@ namespace DreamForge.Simulation
                 step.Value = DialogueState.StepEnd;
                 yield break;
             }
+            if (d.StepsTick != g.Clock.Ticks) (d.StepsTick, d.StepsInTick) = (g.Clock.Ticks, 0);
+            if (++d.StepsInTick > StepsPerTick) throw new System.IO.InvalidDataException($"conversation {d.Id}: the script runs in a circle at word {d.Pc}");
             int op = DialogueRules.Next(g);
             yield return Request.Call(DialogueRules.RuleOp(g, op, step));
             if (step.Value != DialogueState.ScriptOpUi) yield break;

@@ -20,7 +20,7 @@ namespace DreamForge.Simulation
         public int Row, Col, Direction, Cell, Type, Timer, Count, StateBits;
         /// <summary>How far above the floor it is, in the units of <see cref="GameState.PartyHeight"/>; only in a game with heights (M), and not in S's record.</summary>
         public int Raise;
-        /// <summary>P: what figure sent a missile and with which attack (its type, the flags 8 bits higher), 0 none; in no record.</summary>
+        /// <summary>P: what figure sent a missile and with which attack (its type, the flags 8 bits higher), 0 none; in the record of a bite alone (ProphetRecords).</summary>
         public int Sender;
         /// <summary>The record as the save held it, in a game whose records hold more than the fields here (M); null: none.</summary>
         public byte[] Record;

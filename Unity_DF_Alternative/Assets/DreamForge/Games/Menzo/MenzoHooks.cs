@@ -33,7 +33,7 @@ namespace DreamForge.Games
         {
             MenzoAutomap.Remember(g, g.Here);
             MenzoSaves.Put(g, save, kept, Boat, FigurineSleepsAt, Map.Areas);
-            MenzoSaves.PutHelm(save, this);
+            MenzoSaves.PutHelm(g, save, this);
         }
 
         [PortedFrom("menzo-code2", "0x00017664")]
@@ -41,17 +41,22 @@ namespace DreamForge.Games
         {
             loading = true;
             MenzoSaves.Take(g, save, kept, Boat, out FigurineSleepsAt, out Map.Areas);
-            MenzoSaves.TakeHelm(save, this);
+            MenzoSaves.TakeHelm(g, save, this);
         }
 
         public override void Loaded(SaveGame save)
         {
             loading = false;
             MenzoSaves.TakeHeight(g, save);
-            foreach (var c in g.Party)      // saved while the figurine's beast was out
+            for (int member = 0; member < g.Party.Length; member++)      // saved while the figurine's beast was out; a hand that flies still comes back
+            {
+                var c = g.Party[member];
+                bool flies = g.Missiles.Exists(m => m.Type == g.Combat.ReturningMissile && m.Owner == member);
                 for (int hand = 0; hand < c.HandCooldown.Length; hand++)
-                    if (c.HandCooldown[hand] == int.MaxValue) c.HandCooldown[hand] = 0;
+                    if (c.HandCooldown[hand] == int.MaxValue && !(flies && c.Items[PartyInventory.SlotHand0 + hand] == g.Combat.ReturningMissileItem)) c.HandCooldown[hand] = 0;
+            }
             FigurineStep = 0;
+            g.TypeNumbered(EnteringType).ImageBase = EntryPicture + EntryPictures;
             HandUse.SettleHand(g);
             MenzoHelm.Refresh(g);
         }
@@ -201,7 +206,10 @@ namespace DreamForge.Games
                 }
                 else if (g.TestQuestFlag(ItemStaysFlag) != 0) g.PendingStoryEvent = 0x13;
                 if (g.TestQuestFlag(ItemStaysFlag) != 0)
+                {
+                    if (g.Here.FloorItems.Count >= FloorItems.Max) g.Here.FloorItems.RemoveAt(0);
                     g.Here.FloorItems.Add(new PlacedObject { Col = 0x158000, Row = 0x48000, Type = LevelItem, Cell = 4 * g.Here.Data.Width + 0x15 });
+                }
             }
             else if (level == 0x2a && g.TestQuestFlag(0x53) != 0)
                 foreach (var f in g.Here.Fixtures)
@@ -235,7 +243,7 @@ namespace DreamForge.Games
             const int talks = 0x8f, talkedFlag = 0x33;
             if (type != talks || g.TestQuestFlag(talkedFlag) != 0) yield break;
             yield return Request.Call(Conversation.Start(g, MenzoConversations.OfItem));
-            g.SetQuestFlag(talkedFlag);
+            if (g.Dialogue.Script.Length > 0) g.SetQuestFlag(talkedFlag);      // a conversation that could not be read was not held
         }
 
         /// <summary>An item put down or thrown: two of the story's flags go.</summary>
@@ -387,7 +395,7 @@ namespace DreamForge.Games
 
         /// <summary>The figures a level holds at most.</summary>
         const int MaxFigures = 100;
-        /// <summary>The figure whose coming the party turns to and sees: its first picture, and how many there are.</summary>
+        /// <summary>The figure whose coming the party turns to and sees: the first picture of that, and how many there are; its own pictures follow them.</summary>
         const int EnteringType = 0xd, EntryPicture = 0x187, EntryPictures = 4;
 
         /// <summary>
@@ -397,6 +405,8 @@ namespace DreamForge.Games
         /// level places; three types have fixed ones. Nothing tests whether the cell is free.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00010010")]
+        [OriginalBug("DF-E687", "the type whose coming is seen kept the pictures its last coming or death had given it: a game loaded after a new start showed one still coming, and the death of one gave the others another type's",
+                     "Thomas, 23.12.2026: whoever stands there has the type's own pictures, after loading too", "0x00010010, 0x00030120, 0x0002af50")]
         public IEnumerable<Request> CreateFigure(int type, int col, int row)
         {
             var figures = g.Here.Monsters;

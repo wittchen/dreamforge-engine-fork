@@ -463,6 +463,20 @@ namespace DreamForge.Tests.World
             Assert.That(Taken(g).Where(e => e.Kind == GameEventKind.Exit).Select(e => e.Value), Is.EqualTo(new[] { 0 }), "the credits ran and ended the program");
         }
 
+        /// <summary>The seed puzzle is also looked at when a marker falls with a pack instead of being put down by hand.</summary>
+        [Test]
+        public void AMarkerThatFallsWithAPackIsLookedAt()
+        {
+            var g = WithParty();
+            g.Level = StrahdStoryItems.SeedPuzzleLevel;
+            foreach (var (col, row) in new[] { (13, 19), (11, 21), (13, 23), (15, 21) }) g.Here.FloorItems.Add(new PlacedObject { Type = StrahdHooks.PuzzleMarker, Col = Fx(col, 0x8000), Row = Fx(row, 0x8000) });
+            for (int k = 0; k < Character.ItemSlots; k++) g.Party[1].Items[k] = -1;
+            g.Party[1].Items[3] = StrahdHooks.PuzzleMarker;
+            StrahdParty.DropPack(g, 1);
+            DreamForge.Tests.World.TestWorld.RunClicking(g, FloorItems.CheckDropped(g));
+            Assert.That((g.TestQuestFlag(StrahdStoryItems.SeedPuzzleSolved), g.DropToCheck), Is.EqualTo((1, -1)));
+        }
+
         [Test]
         public void VladislavLeavesWhenThePartyLeavesLevel5()
         {

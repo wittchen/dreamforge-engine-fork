@@ -26,6 +26,7 @@ The game's own fields in the state block, read from the program (22 December 202
 |---|---|---|
 | 0x5A, 0x62 | `s32` | how many members are under effect 0x22, and under 0x2B or 0x2C |
 | 0x66 | `s32` | the view turns by itself |
+| 0x7A, 0x7C | `u16` | the engine's own, in bytes the program never uses: the ticks left of the effects 0x2E and 0x32 put away with a helm that was taken off, 0 for none (DF-E684) |
 | 0x2F0E | 4 × `u8` | the spell bars open |
 | 0x2F12 | `u8` | the world map is to open |
 | 0x2F1A | `s32` | the party's height, 212 on the floor |
@@ -38,6 +39,8 @@ The game's own fields in the state block, read from the program (22 December 202
 | 0x2F56 | `u8` | the counter of the switched protection |
 | 0x2F5C, 0x2F5D | `u8` | 1 while the effects 0x32 and 0x2E work: switches, the end of either on any member clears it |
 | 0x2F6C | `u8` | the plus a spell gave the item on the cursor |
+
+Quest flag 0xAA is the engine's own: the remark on an item left behind has been said (DF-E686).
 
 The records of the effects list are the missiles and thrown items: the place and state of a level's objects (levels.md, "The work file (M)"). The extra bytes of a container are the plus a spell gave the item in each slot.
 
@@ -57,8 +60,8 @@ Read from the program (22 December 2026), counted from the start of the file: th
 Written and read by the engine (22 December 2026; `SaveLayout`, `ProphetSaves`, `StoneProphetSaveTests`). The shipped save read and written gives the same bytes from 0x32, and through a running game all but the bytes named here:
 
 - **The last 8 bytes** name the version that wrote the file (`Ver 1.10`); neither program reads them. A save only read keeps its own, a running game writes `Ver 1.10`.
-- **Effect records** are stored one after the other as 0x10 bytes of place and 0x2C of state each; the tick on the game clock at which one ends stands at 0x14 of the state.
-- **Charges:** the file holds 20 of the 33. The engine puts the other 13 into 0x36A6–0x371D, which the program never refers to: their count, then one byte each (DF-E501). At 0x20 of the same range stands whether the one scroll that is read once was read (DF-E502). The original keeps these bytes and ignores them; a save without them brings the start's charges.
+- **Effect records** are stored one after the other as 0x10 bytes of place and 0x2C of state each; the tick on the game clock at which one ends stands at 0x14 of the state. A bite in flight (type 0x18) holds who sent it at 0x18 of the state (DF-E702), under 0x5D in the top byte: the figure's type, and its attack's flags from bit 8 on. The program neither sets nor reads these four bytes; without the mark the bite only hurts.
+- **Charges:** the file holds 20 of the 33. The engine puts the other 13 into 0x36A6–0x371D, which the program never refers to: their count, then one byte each (DF-E501). At 0x20 of the same range stands whether the one scroll that is read once was read (DF-E502). At 0x21 stands whether the rule of item 0x94 is still to come. From 0x22 on stand the locks each member has failed at as a thief (DF-E701): for each of the four members how many and the member's level as a thief, one byte each, then from 0x2A on two bytes for each lock, member after member, the level in the upper 5 bits and the cell in the lower 11; there is room for 39, the latest are kept. The original keeps these bytes and ignores them; a save without them brings the start's charges and only the last lock each thief tried.
 - **Strength of the enemies** (0x3662, 0 to 3): the original computes it only for a new game and adds it to the figure types in memory, so a program started later forgot it. The engine sets the types from the save after every load (DF-E503). A save without a level file is a new game's: the first level entered computes it anew.
 - **Further fields of the state block,** `s32` each: the party's height 0x3622, what pushes it 0x3646 (degrees), 0x364A (cells left) and 0x364E (on), the day of the week 0x366E and the days 0x369E, two counts of used items 0x3676 and 0x367A, rations taken 0x367E, the desert's edge 0x3682 and 0x3686, the deeds the story counts 0x3666, how often one item was used at its place 0x3672, a tick of figure type 0x36 0x369A, the game time of companion 5's rule 0x36A2, and the state of `ProphetFilmsEnd`: its number 0x368A, its start 0x368E, the last part of film 0x0b 0x3692, its hours 0x3696. The effect counters are 4 bytes wide.
 - **A member,** past *Menzoberranzan*'s fields: water in hours at 0x327, the level and cell of the lock last tried at 0x337 and 0x33B; the tick until which it is paralysed is at 0x19B.

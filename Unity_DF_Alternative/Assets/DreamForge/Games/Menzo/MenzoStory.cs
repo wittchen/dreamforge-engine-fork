@@ -256,6 +256,8 @@ namespace DreamForge.Games
         /// <summary>Its owner uses the figurine: its scene, then the awake one lies in the second hand, what that held in the first. Nobody else can.</summary>
         [PortedFrom("menzo-code2", "0x0003b72c")]
         [NotOriginal(NotOriginalKind.Addition, "used from the cursor it wakes there, where the original put it into the second hand, whatever that held")]
+        [OriginalBug("DF-E683", "the weapon that went from the second hand to the first lost the plus a spell had given it",
+                     "Thomas, 23.12.2026: it keeps it", "0x0003b72c")]
         internal static IEnumerable<Request> UseFigurine(GameState g, int member, int hand)
         {
             if (FigurineOwnerIn(g) != member) yield break;
@@ -268,7 +270,7 @@ namespace DreamForge.Games
                 if (hand == 0)
                 {
                     int kept = PartyInventory.SlotIdentified(g, member, second);
-                    PartyInventory.Put(g, member, first, g.Party[member].Items[second], kept);
+                    PartyInventory.Put(g, member, first, g.Party[member].Items[second], kept, g.Party[member].SlotBonus[second]);
                 }
                 PartyInventory.Put(g, member, second, FigurineAwake, 0);
             }

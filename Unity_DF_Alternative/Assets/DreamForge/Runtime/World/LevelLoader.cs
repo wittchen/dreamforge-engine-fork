@@ -20,7 +20,7 @@ namespace DreamForge.World
 {
     /// <summary>
     /// On Play, parses one level from the user's LEVELS.DAT, builds its geometry with collision (textured
-    /// from RES4 and COLORS, or in debug colours), and spawns a first-person player. Tab switches to a
+    /// from RES4 and COLORS, or in debug colours), and spawns a first-person player. In the editor Tab switches to a
     /// top-down view of the whole map. Everything is generated in memory at run time; nothing derived
     /// from game data is saved in the project.
     /// </summary>
@@ -465,7 +465,7 @@ namespace DreamForge.World
         /// <summary>Doors, triggers and exits of the current level.</summary>
         public LevelPlay Play => play;
 
-        /// <summary>The host of a game whose world runs on the simulation (GameProfile.World, S); null for the walker (M, P).</summary>
+        /// <summary>The host of a game whose world runs on the simulation (GameProfile.World, all three); null for the old walker, which no game uses any more.</summary>
         public SimulationHost Host => host;
         SimulationHost host;
         /// <summary>The world runs on the simulation: the level, the party and what lies about come from its state.</summary>
@@ -502,6 +502,16 @@ namespace DreamForge.World
         // Everything is set up in Awake, before the first frame is rendered, so the scene (which holds no
         // camera of its own) has the player's camera from frame one on an ordinary Play.
         void Awake()
+        {
+            try { StartGame(); }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                Fail($"{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        void StartGame()
         {
             if (GameStart.Key != null) game = GameStart.Key;   // chosen in the game list or with -game
             try
@@ -596,7 +606,7 @@ namespace DreamForge.World
                     catch (Exception ex) { Debug.LogWarning($"[SIM] the start save is not readable ({ex.GetType().Name}); a new game takes the first save folder's"); }
                 }
                 // ==== Stage "title, menus and character creation", area 1: the title (end) ====
-                if (!StartSimulation(save, atSave, title)) Fail("The game could not start on the simulation; see the console.");
+                if (!StartSimulation(save, atSave, title)) Fail(host.StartProblem ?? $"Level {levelNumber} can't be read.");
                 return;
             }
             if (startAtSavedPosition && save != null && LoadLevelAt(save.Level, new Vector2((float)save.X, (float)save.Y), SaveAngleToYaw(save.Angle)))
@@ -606,7 +616,7 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// Starts a game whose world runs on the simulation (S) anew: from <paramref name="save"/> when
+        /// Starts a game whose world runs on the simulation anew: from <paramref name="save"/> when
         /// <paramref name="atSave"/>, else the developer's start in <see cref="levelNumber"/> at <see cref="spawnCell"/>
         /// (or the level's start cell) with the save's party; with <paramref name="title"/> the game's title first, a new
         /// game taking <paramref name="save"/>. The host then shows the state's level. False when the game's files can't
@@ -1179,7 +1189,7 @@ namespace DreamForge.World
         {
             if (parsedLevel == null || root == null) return;
 
-            var keys = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // the keys are the game's text
+            var keys = SimulationKeys.TextEntry ? null : SystemKeys.DeveloperKeyboard;   // the keys are the game's text
             if (keys != null && player.InputEnabled && (keys.minusKey.wasPressedThisFrame || keys.equalsKey.wasPressedThisFrame))
             {
                 SetTexelAspect(texelAspect + (keys.equalsKey.wasPressedThisFrame ? TexelAspectStep : -TexelAspectStep));
@@ -1198,10 +1208,12 @@ namespace DreamForge.World
             if (wallsChanged) RebuildWalls();
 
             var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // the keys are the game's text
-            if (kb != null && kb.tabKey.wasPressedThisFrame)
+            // the view from above; not while the game shows a whole screen, which would hide it and stand still
+            var dev = SimulationKeys.TextEntry ? null : SystemKeys.DeveloperKeyboard;
+            if (dev != null && dev.tabKey.wasPressedThisFrame && (topDown.enabled || !(Simulated && host.State.Screen.FullOpen)))
                 SetTopDown(!topDown.enabled);
-            // E uses what the party faces, the engine's key in M and P; with the simulation (S) it does nothing, the
-            // game's own clicks use things.
+            // E uses what the party faces on the old walker; with the simulation (every game) it does nothing, the game's
+            // own clicks use things.
             if (kb != null && kb.eKey.wasPressedThisFrame && player.InputEnabled && !Simulated) UseFacing();
             StepSpriteAnimation();
         }
@@ -2271,7 +2283,10 @@ namespace DreamForge.World
             if (on) PlaceTopDownCamera();   // refit to the current window aspect
         }
 
-        /// <summary>Logs the error and shows a plain camera, so a failed load never leaves the Game view camera-less.</summary>
+        /// <summary>
+        /// Logs the error and tells the player, whose key or click then leaves the game (back to the game list, GameStart.Leave);
+        /// a plain camera, so a failed load never leaves the Game view camera-less.
+        /// </summary>
         void Fail(string message)
         {
             Debug.LogError($"[WALK] {message}");
@@ -2279,6 +2294,8 @@ namespace DreamForge.World
             cam.transform.SetParent(transform, false);
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = DebugPalette.Background;
+            if (GetComponent<OnScreenLog>() == null) gameObject.AddComponent<OnScreenLog>();   // it draws the notice
+            OnScreenLog.Announce($"{Profile.Title} can't start.\n{message}", "to leave the game", () => GameStart.Leave(1));
         }
 
         // ---- play ----
@@ -2531,7 +2548,8 @@ namespace DreamForge.World
                 sb.Append("  controls: the original's clicks: hold the left button in the view to move or turn (zones), click an item to take it and the view to throw it, " +
                           "a portrait for the inventory (a right click leaves it, Delete drops the held item); the top right button for the menu; " +
                           "arrow keys, W/A/S/D and the keypad move, T, R, B, Q, Space and Shift go to the game as its keys; C and 1-4 click a portrait; " +
-                          "M free mouse look (dev), L on-screen log, - = texel aspect, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");
+                          "M free mouse look, P party panel, H game screen frame, Esc release" +
+                          (SystemKeys.DeveloperHelps ? "; in the editor only: L on-screen log, - = texel aspect, Tab top-down view\n" : "\n"));
             else
                 sb.Append("  controls: hold the left button in the view to move or turn (zones), click portraits for the sheet and the top right button for the menu; W/S/up/down move, A/D and left/right strafe, keypad 7/9 turn (keypad like the arrow pad), Shift to run, M free mouse look (dev), E use (wall switches, locks) or pick up an item, I inventory ([ ] select, G drop), L on-screen log, - = texel aspect, 1-4 / C character sheet, P party panel, H game screen frame, O test portrait effect, Tab top-down view, Esc release\n");
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
