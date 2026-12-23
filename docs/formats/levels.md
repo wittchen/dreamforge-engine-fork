@@ -236,7 +236,7 @@ Nothing here has been traced in the game. It was inferred from M's data, built t
 
 ## Extra files in *Stone Prophet*
 
-- **`LEVINFO`**: 16 records of 0x801 bytes, each the "walls two rows high" byte and 64 wall types, for the 4 × 4 regions of the 256 × 256 level (64 cells each way; `Level.ReadRegions`). A record's wall set is not in it: the program holds the 16 numbers itself.
+- **`LEVINFO`**: 16 records of 0x801 bytes, each the "walls two rows high" byte and 64 wall types, for the 4 × 4 regions of the 256 × 256 level (64 cells each way; `Level.ReadRegions`). A record's wall set is not in it: the program holds the 16 numbers itself. `tools/level_dump.py prophet=DIR textures` resolves the regions' walls one by one.
 - **`TABLES`**: 15 records of 0x12400 bytes, one per wall set: four shading tables of 0x900 bytes (nine steps of 256 colour numbers each, one table for each zone: 0 plain, 1 the desert's edge, 2 hazard cells, 3 not used by the world; `ShadeTables`) and one table of 0x10000 bytes, the colour number for each pair of a see-through figure's colour and the one behind it.
 
 ## Saved levels (`LEVnnn.DAT`)

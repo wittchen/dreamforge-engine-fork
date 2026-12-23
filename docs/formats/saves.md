@@ -63,7 +63,9 @@ Written and read by the engine (22 December 2026; `SaveLayout`, `ProphetSaves`, 
 - **Further fields of the state block,** `s32` each: the party's height 0x3622, what pushes it 0x3646 (degrees), 0x364A (cells left) and 0x364E (on), the day of the week 0x366E and the days 0x369E, two counts of used items 0x3676 and 0x367A, rations taken 0x367E, the desert's edge 0x3682 and 0x3686, the deeds the story counts 0x3666, how often one item was used at its place 0x3672, a tick of figure type 0x36 0x369A, the game time of companion 5's rule 0x36A2, and the state of `ProphetFilmsEnd`: its number 0x368A, its start 0x368E, the last part of film 0x0b 0x3692, its hours 0x3696. The effect counters are 4 bytes wide.
 - **A member,** past *Menzoberranzan*'s fields: water in hours at 0x327, the level and cell of the lock last tried at 0x337 and 0x33B; the tick until which it is paralysed is at 0x19B.
 
-Not checked: a save of this engine in the original program, and a level file the original wrote (the shipped save has none).
+**Checked against the original** (23 December 2026, set up as in [tools.md](../tools.md#menzoberranzan-and-stone-prophet)):
+- **Its saves here.** Five slots written by the program, one of them with a level left, loaded and collected again by the engine, have the same bytes in `SAVE.DAT` from 0x32 and in every `LEVnnn.DAT`, but for three things meant so: the charges the original leaves out (DF-E501), the desert's music group, which changes with each arrival, and a hostile figure saved while it died, which is away after the load; the program sets the same bit when it loads that save. In a save made while the wind moved the party, the cells marked as in view are also those of the picture before, one cell off. The test is `StoneProphetSaveTests`, with the folder of such slots named by `DREAMFORGE_PROPHET_SAVES`; the slots stay the user's own.
+- **The engine's saves there.** Two slots, the start and a changed game (a second level with an item with a trap and a fixture that holds items, a fire burning, changed charges and counts), load in the program at the same place, where the wind the second save holds pushes the party on. It writes the file of the level left with the same bytes. In `SAVE.DAT` it changes its picture counters, the clocks, the hour of water a load costs there, the music number, the bonus of an item no longer on the cursor, the push of the wind and what a fight brought, and it drops effect records that ended. In the current level the figures have moved on, cells came into view, and the header holds the walls of the region the party stands in, since the program copies a region's walls over it.
 
 ## *Strahd's Possession*
 
@@ -132,7 +134,7 @@ In S the record also holds (revenloft-re `include/records.h`, `src/res/record_fm
 
 ### Reading a character (M) *(checked against data)*
 
-Checked with `tools/save_dump.py` on two saves of M, the shipped quick start and a quick save.
+Checked with `tools/save_dump.py` on two saves of M, the shipped quick start and a quick save, and on saves of P: the shipped one, one the original wrote and one of this engine's.
 
 - **Where the records are.** The party is at 50 + 0x2F2F + 12 = 0x2F6D. The built-in characters are the 9 records just before the last 0x10 bytes of the file, so they can be found without the container capacities. The ninth built-in record is all zeros.
 - **Empty party slot:** status 0x8000 and every other byte 0xFF.

@@ -48,14 +48,26 @@ Tools for analysing the original games, checking the engine against them and pre
 
 ## Checking against the original in DOSBox Staging
 
-How the comparisons of December 2026 ran (roadmap items 40 to 45). The configuration file stays local, as it names the game's folders.
+How the comparisons of *Strahd* of December 2026 ran (roadmap items 40 to 45); the other two games follow below. The configuration file stays local, as it names the game's folders.
 
 - **Settings:** `[render]` `shader = sharp`, `aspect = on`, `image_adjustments = off`, so the pixels stay sharp at 4:3 without colour changes; `[dosbox]` `machine = svga_s3`, `memsize = 16`; `[mixer]` `nosound = true` unless the sound is compared. `[autoexec]` mounts the install's `GAME` folder as C: and the CD image as D: (`imgmount … -t iso`), changes to `RLOFT` and calls `RLOFT.BAT`.
 - **Screenshots:** on macOS the default key Cmd+F5 belongs to VoiceOver. Bind another key in a mapper file (`[sdl]` `mapperfile`) to the event `hand_scrshot` (the comparisons used the key left of 1); the pictures land in the folder `capture_dir` of `[capture]`.
 - **What the original writes into its game folder:** S quick-saves into `SAVE00` (the fork's Q), SAVE in the menu bar writes a slot `SAVEnn`, SAVE and PRINT on the automap write `AUTOMAPS/`, leaving OPTIONS writes `GAME.OPT` *(likely, as the fork does)*. The install has the folders `SAVE00` to `SAVE10`; only `SAVE01`, the quick start, holds files. Copy saves only into free slots and take them out afterwards.
 - **Saves both ways:** slots written by the fork, copied into free slots of the original's folder, load in the original without a message; a slot the original saves shows on the fork's load screen, as the fork reads every slot it lacks from the game's folder ([data-setup.md](data-setup.md)). A save at any place comes from the save probe `tools/save_probe/` ([formats/saves.md](formats/saves.md#strahds-possession)).
 - **Sound:** DOSBox Staging brings no MT-32 ROMs, so set the original's music to the Ad Lib first ([formats/sound.md](formats/sound.md#the-sound-setup-file-soundcfg-s)).
-- **Input from outside** (keys and clicks sent to the DOSBox window) did not arrive in a try on 15.12.2026; the owner plays the original.
+- **Input from outside** (keys and clicks sent to the DOSBox window) did not arrive in a try on 15.12.2026; the owner plays the original. What works without a window is below.
+
+### *Menzoberranzan* and *Stone Prophet*
+
+How their saves were compared in both directions (22 and 23 December 2026, DOSBox Staging 0.83.1).
+
+- **To play:** mount the game's `GAME` folder as C: and the CD image as D: (`imgmount … -t iso`), as the shipped `game.conf` does. *Menzoberranzan* starts with `M.EXE` in `MENZO`, *Stone Prophet* with `PROPHET.BAT` in `PROPHET`.
+- **Work on a copy** of the whole game folder. The program writes into it, `WORK` and `SAVE00` at least.
+- **Without window and sound:** start DOSBox with `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`, `[mixer]` `nosound = true`, `[dosbox]` `memsize = 16` and a fixed `[cpu]` `cpu_cycles = 20000`.
+- **The game program alone:** `CODE.2`, copied to a name ending in `.EXE`, runs without the starter in front of it. A file `CHARS` in the game folder, the four character records of a `SAVE.DAT` (in *Stone Prophet* 0x1070 bytes from 0x372A), skips title and character creation. Started this way *Stone Prophet* looks for the CD's files on A:, so mount a folder with them there; without `CINE` in it the opening films are skipped.
+- **Reading and steering:** `[webserver]` `webserver_enabled = on`, bound to 127.0.0.1, reads and writes the guest's memory over HTTP. Search it for the string `SAVE??\SAVE.DAT` to find where the program was loaded; its variables follow from there. Keys go where the game's keyboard routine leaves them, not through `AUTOTYPE`, which cannot hold Shift. Pages that wait for a click need a small routine in front of INT 33h that reports a button.
+- **One round:** put the slot's files into `SAVE00`, press Shift+R (quick load), read level, place and angle from memory, play on if wanted, empty `SAVE00`, press S (quick save) and compare the files.
+- **What always differs:** the slot's name, the picture counters, the clocks, and in the current level what its figures did in the few pictures between. What else was found is in [formats/saves.md](formats/saves.md). `tools/save_dump.py` and `tools/level_dump.py savelev` read the files.
 
 ## Projects to learn from
 

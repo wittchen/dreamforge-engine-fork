@@ -1,6 +1,6 @@
 // Save probe: writes a save of Strahd's Possession at a chosen place, for comparisons with the original (DOSBox) and for
 // hand checks where the developer start's arguments (-level, -cell, -facing) are not enough, e.g. when a quest flag or the
-// time of day matters. Only Strahd for now: Menzoberranzan and Stone Prophet need their save format built first.
+// time of day matters. Only Strahd: Menzoberranzan and Stone Prophet are not in it.
 // It takes the developer start's way (GameWorld.Start at the cell with the first save of the game folder as the party, the
 // main loop until no page is open), sets the flags and the time, saves with SaveGames.Save (what the save screen calls)
 // and loads the slot back into a fresh world with SaveGames.Load as the check.
