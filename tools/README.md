@@ -16,8 +16,8 @@ Python 3, standard library only. Run them with `python3 -I`. They read your own 
 | `overview_sheet.py KIND_DIR OUTPREFIX` | Labelled contact sheets of the groups |
 | `dfa_dump.py info\|check\|frames\|raw ...` | `.DFA` cutscenes (*Menzoberranzan*, *Stone Prophet*) |
 | `anm_dump.py check\|frames ...` | `.ANM` cutscenes (*Strahd*) |
-| `level_dump.py [GAME=]GAMEDIR check\|level N\|map N\|textures\|savelev FILE` | Levels and saved levels of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`) |
-| `save_dump.py [GAME=]SAVE.DAT [--all]` | Party and built-in characters (fields only) of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`; not yet run on a save of that game) |
+| `level_dump.py [GAME=]GAMEDIR check\|level N\|map N\|textures\|savelev FILE` | Levels and saved levels of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`). `textures` gives *Stone Prophet*'s desert a further line for each of its 16 regions, from `LEVINFO` |
+| `save_dump.py [GAME=]SAVE.DAT [--all]` | Party and built-in characters (fields only) of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`) |
 | `level_cross.py GAME=DIR ...` | Check `LEVELS.DAT` of any of the games |
 | `script_cross.py check\|table GAME=RES9 ...` | Check the dialogue scripts' structure (no text) |
 | `hd_upscale.py HD_FOLDER --models DIR [--force]` | Upscale the engine's HD export 4× with transparency kept (fonts skipped). **Not stdlib-only:** needs PyTorch with GPU support (written and run with CUDA on NVIDIA; on AMD the ROCm build is the documented route, not measured yet), spandrel, numpy, Pillow, and model files you download. See [../docs/hd-textures.md](../docs/hd-textures.md#upscaling-the-exports) |
@@ -34,7 +34,7 @@ C# console programs, not Python: they reference `dotnet/DreamForge.Tests` and fi
 
 ## Save probe
 
-`save_probe/` writes a save of *Strahd* at a chosen place, for comparisons with the original in DOSBox and for hand checks where the app's `-level`/`-cell`/`-facing` start is not enough (a quest flag, the time of day). It starts there as the app does, closes the arrival's pages, sets the flags and time, saves with the fork's save code and loads the slot back as the check, printing one line (level, cell, facing, time, flags, file sizes). `OUT` is required and a slot already in it is never overwritten; keep it outside this repository and out of a game folder you play from, as the slot is game content. Same build and lock as the picture probes, the arguments are in its `Program.cs` header. *Menzoberranzan* and *Stone Prophet* need their save format first.
+`save_probe/` writes a save of *Strahd* at a chosen place, for comparisons with the original in DOSBox and for hand checks where the app's `-level`/`-cell`/`-facing` start is not enough (a quest flag, the time of day). It starts there as the app does, closes the arrival's pages, sets the flags and time, saves with the fork's save code and loads the slot back as the check, printing one line (level, cell, facing, time, flags, file sizes). `OUT` is required and a slot already in it is never overwritten; keep it outside this repository and out of a game folder you play from, as the slot is game content. Same build and lock as the picture probes, the arguments are in its `Program.cs` header. *Menzoberranzan* and *Stone Prophet* are not in it.
 
 ```bash
 tools/dotnet_lock.sh taskpolicy -b nice -n 15 dotnet build tools/save_probe -m:1

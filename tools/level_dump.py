@@ -7,7 +7,8 @@ usage: level_dump.py [GAME=]GAMEDIR check            validate all levels (summar
        level_dump.py [GAME=]GAMEDIR map N            print one level's header, ASCII map, wall types and records
                                                     (same text as the Unity LevelMapLogger, for diffing)
        level_dump.py [GAME=]GAMEDIR textures         resolve every real level's wall faces and tiles through INIT
-                                                    (same text as the Unity TextureResolutionLogger, for diffing)
+                                                    (same text as the Unity TextureResolutionLogger, for diffing;
+                                                    P's desert gets a further line for each of its 16 regions)
        level_dump.py [GAME=]GAMEDIR savelev FILE     parse a saved LEVnnn.DAT
 
 GAME: menzo (the default) or prophet. Both have the same sizes; what differs is the meaning of some record
@@ -29,8 +30,16 @@ KINDS_P = {0: 'decal', 1: 'door', 2: 'wall_switch', 3: 'floor_trigger', 4: 'lock
 # Per game (docs/formats/levels.md, "Cell records" and "Saved levels"): record kind names, the exit's kind, and the
 # state record sizes of a saved level's NPCs and of its objects and items, and the size of the placeholder levels.
 GAMES = {'menzo': dict(kinds=KINDS, exit=8, npc_state=0x2e, thing_state=0x24, placeholder=(12, 12)),
-         'prophet': dict(kinds=KINDS_P, exit=9, npc_state=0x32, thing_state=0x2c, placeholder=(1, 1))}
+         'prophet': dict(kinds=KINDS_P, exit=9, npc_state=0x32, thing_state=0x2c, placeholder=(1, 1), desert=0x29)}
 GAME = GAMES['menzo']
+
+# P's desert (level 0x29) is 4 x 4 regions of 64 cells, counted x * 4 + y. Each reads its walls from a record of LEVINFO, 0x801
+# bytes: the "walls two rows high" byte and the 64 wall types. Which record and which wall set a region has stands in the
+# program, not in the file (CODE.2, 0x00053d3c; the engine's copy is StoneProphet's RegionRule).
+REGION_CELLS, REGION_RECORD = 64, 0x801
+NOTHING_WALL = 0x3f     # the wall type that is not drawn
+REGION_WALLSETS = (4, 4, 4, 4, 7, 1, 1, 5, 1, 9, 1, 6, 9, 0, 8, 1)
+REGION_RECORDS = (12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3)
 
 
 class R:
@@ -210,11 +219,25 @@ def map_text(L, i):
     return '\n'.join(out)
 
 
+def regions(gd, L):
+    """The desert's regions as (header with the region's walls, bytes of the region's cells)."""
+    info = open(os.path.join(gd, 'LEVINFO'), 'rb').read()
+    H = L['hdr']; out = []
+    for i, (ws, rec) in enumerate(zip(REGION_WALLSETS, REGION_RECORDS)):
+        b = info[rec * REGION_RECORD:(rec + 1) * REGION_RECORD]
+        if len(b) != REGION_RECORD: raise ValueError('LEVINFO: %d bytes, record %d is not whole' % (len(info), rec))
+        x0, y0 = i // 4 * REGION_CELLS, i % 4 * REGION_CELLS
+        cells = b''.join(L['cells'][2 * (y * H['w'] + x0):2 * (y * H['w'] + x0 + REGION_CELLS)] for y in range(y0, y0 + REGION_CELLS))
+        out.append((dict(H, wallset=ws, one_story=b[0], walls=[struct.unpack_from('<16h', b, 1 + 32 * t) for t in range(64)]), cells))
+    return out
+
+
 def textures_report(gd):
     """One line per real level: every half-row of every face of every used wall type resolved through
     INIT's wall-set table (docs/formats/types.md, levels.md) to a RES4 entry, classified W (type-5 wall),
     S (type-6 shape) or M (missing); plus the floor and ceiling tiles. Same text as the Unity
-    TextureResolutionLogger, for diffing."""
+    TextureResolutionLogger, for diffing. P's desert has its line from the level header, as there, and then one line
+    per region from LEVINFO, which is what the game shows; the wall type that is not drawn (0x3F) is left out there."""
     import hashlib
     ini = open(os.path.join(gd, 'INIT'), 'rb').read()
     tile_start, = struct.unpack_from('<H', ini, 0x16)
@@ -227,16 +250,10 @@ def textures_report(gd):
         t = r4[offs[e] + 2]
         if t == 5: return {12290: 'W', 4098: 'T'}.get(struct.unpack_from('<I', r4, offs[e] + 6)[0], 'M')
         return 'S' if t == 6 else 'M'
-    out = []
-    all_levels = levels(gd)
-    copies = collections.Counter(all_levels)
-    for i, raw in enumerate(all_levels):
-        if copies[raw] > 1:  # placeholders: identical copies of one level (21 in M, 13 of 1 x 1 in P); real 12 x 12 levels exist
-            continue
-        L = level(raw); H = L['hdr']
+    def resolved(name, H, cells, undrawn=0):
         ws = H['wallset']; rows = 2 if H['one_story'] == 0 else 1
         start, end = (table[ws], table[ws + 1]) if ws < 14 else (None, None)
-        used = sorted({c & 0x3f for c in L['cells'][0::2]} - {0})
+        used = sorted({c & 0x3f for c in cells[0::2]} - {0, undrawn})
         lines = []; cnt = collections.Counter()
         for t in used:
             for f in range(4):
@@ -255,9 +272,20 @@ def textures_report(gd):
             if m == -1: return 'none'
             return str(tile_start + m) if m >= 0 and kind(tile_start + m) == 'T' else '?'
         digest = hashlib.sha256(''.join(lines).encode('ascii')).hexdigest()[:16]
-        out.append('%2d set %2d [%d,%d) rows %d types %2d: halves %4d walls %4d shapes %4d missing %d | floor %d->%s ceiling %d->%s | %s' % (
-            i, ws, start, end, rows, len(used), sum(cnt.values()), cnt['W'], cnt['S'], cnt['M'],
+        return ('%s set %2d [%d,%d) rows %d types %2d: halves %4d walls %4d shapes %4d missing %d | floor %d->%s ceiling %d->%s | %s' % (
+            name, ws, start, end, rows, len(used), sum(cnt.values()), cnt['W'], cnt['S'], cnt['M'],
             H['floor'], tile(H['floor']), H['ceiling'], tile(H['ceiling']), digest))
+    out = []
+    all_levels = levels(gd)
+    copies = collections.Counter(all_levels)
+    for i, raw in enumerate(all_levels):
+        if copies[raw] > 1:  # placeholders: identical copies of one level (21 in M, 13 of 1 x 1 in P); real 12 x 12 levels exist
+            continue
+        L = level(raw)
+        parts = [('%2d' % i, L['hdr'], L['cells'])]
+        if i == GAME.get('desert'):
+            parts += [('%2d region %2d' % (i, k), h, c, NOTHING_WALL) for k, (h, c) in enumerate(regions(gd, L))]
+        out += [resolved(*p) for p in parts]
     return '\n'.join(out)
 
 def game_dir(arg):

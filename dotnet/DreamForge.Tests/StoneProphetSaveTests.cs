@@ -67,6 +67,48 @@ namespace DreamForge.Tests
                  o => o >= MissilesAt && o < MissilesAt + parsed.MissileCount * ProphetRecords.OtherSize || o >= DifficultyAt && o < DifficultyAt + 4 || o >= FreeAt && o < FreeEnd || o >= save.Length - VersionBytes);
         }
 
+        /// <summary>The folder with the saves the original wrote, one folder per save with SAVE.DAT and its LEVnnn.DAT; they are the user's own and never committed.</summary>
+        const string OriginalSaves = "DREAMFORGE_PROPHET_SAVES";
+
+        static IEnumerable<string> OriginalSlots()
+        {
+            string dir = System.Environment.GetEnvironmentVariable(OriginalSaves);
+            return string.IsNullOrEmpty(dir) || !Directory.Exists(dir) ? new[] { "" } : Directory.GetDirectories(dir).OrderBy(d => d).Select(Path.GetFileName);
+        }
+
+        /// <summary>
+        /// A slot the original wrote, loaded into the running game and collected again, has the same files with the same bytes.
+        /// Three things differ on purpose: the charges the original leaves out (DF-E501), a hostile figure saved while it
+        /// died is away after the load, as in the original, and the desert's music changes with each arrival.
+        /// The party has to have stood still when it was saved: the cells marked as in view are those of the last picture.
+        /// </summary>
+        [TestCaseSource(nameof(OriginalSlots))]
+        public void ASlotOfTheOriginalComesBackUnchanged(string slot)
+        {
+            if (slot == "") Assert.Ignore($"no saves of the original: {OriginalSaves} names no folder");
+            var was = Directory.GetFiles(Path.Combine(System.Environment.GetEnvironmentVariable(OriginalSaves), slot)).ToDictionary(f => Path.GetFileName(f).ToUpperInvariant(), File.ReadAllBytes);
+            var store = new MemorySaveStore();
+            store.ReplaceSlot(1, was);
+            var g = Loaded(store, 1);
+            var now = SaveGames.Files(g, SaveGames.SlotName(store, 1));
+            Assert.That(now.Keys, Is.EquivalentTo(was.Keys));
+            Assert.Multiple(() =>
+            {
+                string here = SaveGames.LevelFile(g.Level);
+                foreach (var name in was.Keys)
+                    Same(name, was[name], now[name], name == SaveGames.SaveFile ? SaveGame.TitleSize : 0,
+                         o => name == SaveGames.SaveFile ? o >= FreeAt && o < FreeEnd : name == here && (g.Level == Desert && o == DesertMusicAt || IsAbsenceOfTheDead(g, was[here], o)));
+            });
+        }
+
+        // Whether offset <o> of the current level's file is the byte with the absence bit of a figure without hit points.
+        static bool IsAbsenceOfTheDead(GameState g, byte[] file, int o)
+        {
+            const int FiguresSection = 9, PlaceSize = 0x10, StateSize = 0x32, AbsenceByte = 0x11;
+            int n = g.Here.Monsters.Count, at = o - BitConverter.ToInt32(file, FiguresSection) - n * PlaceSize;
+            return at >= 0 && at / StateSize < n && at % StateSize == AbsenceByte && g.Here.Monsters[at / StateSize] is var m && m.Hp <= 0 && m.Absent;
+        }
+
         const int Desert = 0x29, OnTheWay = 0x5a, DesertMusicAt = 0x839;
 
         static ProphetHooks Hooks(GameState g) => (ProphetHooks)g.Story;
