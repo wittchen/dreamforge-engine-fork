@@ -24,7 +24,6 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_document")]
         [PortedFrom("menzo-code2", "0x0003a478")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the second writing stands there at once; the original lets it run down over the first column by column (0x0001f2b4)")]
         public static IEnumerable<Request> Show(GameState g, int picture, int caption, int textDx, int textDy, int music, int width = 0, int font = -1, int secondFont = -1, int voice = -1)
         {
             var l = g.InventoryLayout;
@@ -48,14 +47,49 @@ namespace DreamForge.Simulation
             yield return Request.Call(voice == -1 ? PicturePage.Clicked(g) : ReadOut(g, voice));
             if (secondFont != -1)
             {
-                DrawPicture(g, page, picture);
-                DrawCaption(g, page, at, caption, textDx, textDy, secondFont, width);
-                g.Screen.Version++;
+                var second = new IndexedCanvas(page.Width, page.Height);
+                second.CopyFrom(page);
+                DrawPicture(g, second, picture);
+                DrawCaption(g, second, at, caption, textDx, textDy, secondFont, width);
+                yield return Request.Call(RunOver(g, page, second));
                 yield return Request.Call(PicturePage.Clicked(g));
             }
             g.Screen.ClosePage();
             WorldClicks.Flush(g);
             yield return Request.Call(BringBack(g, savedGroup, savedSong));
+        }
+
+        /// <summary>The columns a row of the second writing goes on by; the passes over all rows in a tick.</summary>
+        const int RunStep = 4, RunPasses = 12;
+
+        /// <summary>
+        /// <paramref name="next"/> runs over <paramref name="page"/>: every row of the screen for itself from the left to the
+        /// right, four columns at a time, after a wait of 10 to 24 passes at first and up to 4 before each further step.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0001f2b4")]
+        [NotOriginal(NotOriginalKind.Addition, "twelve passes a tick, about a second in all (Thomas, 23.12.2026); the original ran them as fast as the machine could")]
+        public static IEnumerable<Request> RunOver(GameState g, IndexedCanvas page, IndexedCanvas next)
+        {
+            var reached = new int[page.Height];
+            var wait = new int[page.Height];
+            for (int row = 0; row < wait.Length; row++) wait[row] = (g.Random.Next() * 15 >> 15) + 10;
+            for (int running = page.Height; running > 0;)
+            {
+                for (int pass = 0; pass < RunPasses; pass++)
+                    for (int row = 0; row < page.Height; row++)
+                    {
+                        if (reached[row] >= page.Width || wait[row]-- > 0) continue;
+                        wait[row] = g.Random.Next() * 5 >> 15;
+                        int from = row * page.Width + reached[row];
+                        System.Array.Copy(next.Px, from, page.Px, from, System.Math.Min(RunStep, page.Width - reached[row]));     // the pixels alone; the calls follow at the end
+                        reached[row] += RunStep;
+                        if (reached[row] >= page.Width) running--;
+                    }
+                g.Screen.Version++;
+                yield return Request.Frame(1);
+            }
+            page.CopyFrom(next);
+            g.Screen.Version++;
         }
 
         /// <summary>The columns of the writing in a document with colours of its own: from the picture's left edge, and how wide.</summary>

@@ -176,6 +176,19 @@ namespace DreamForge.World
             return seeThrough[key] = m;
         }
 
+        readonly Dictionary<int, Material> shadows = new Dictionary<int, Material>();
+
+        /// <summary>The material of a figure's shadow <paramref name="key"/>: drawn after floor and walls and before every other sprite, and in no one's way.</summary>
+        public Material Shadow(int key)
+        {
+            if (shadows.TryGetValue(key, out var m)) return m;
+            m = new Material(baseMaterial) { name = $"Level texture {key} (shadow)", hideFlags = HideFlags.DontSave };
+            Dress(m, key, WallShading != null ? WallShading(key) : -1);
+            m.SetFloat("_ZWrite", 0f);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest - 1;
+            return shadows[key] = m;
+        }
+
         /// <summary>A material of its own for <paramref name="key"/> that always draws it, whatever <see cref="Show"/> shows on the level's faces of that key.</summary>
         public Material Still(int key)
         {
@@ -510,6 +523,8 @@ namespace DreamForge.World
             stills.Clear();
             foreach (var m in seeThrough.Values) UnityEngine.Object.Destroy(m);
             seeThrough.Clear();
+            foreach (var m in shadows.Values) UnityEngine.Object.Destroy(m);
+            shadows.Clear();
             textures.Clear();
             originals.Clear();
             plain.Clear();

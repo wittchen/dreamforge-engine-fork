@@ -123,6 +123,28 @@ namespace DreamForge.Tests.Menzo
             Assert.That(list.ScaleOf(SpriteKind.FloorItem, 1), Is.EqualTo(0x40), "the clicks find it in the list");
         }
 
+        /// <summary>A living figure has its shadow on the floor, however high it is, and the mark of what holds it at half its height.</summary>
+        [TestCase(8, FigureWalk.HeldBit, 201, -50, 1, -10)]
+        [TestCase(8, FigureWalk.ImmobileBit, 211, -50, 1, -10)]
+        [TestCase(8, FigureWalk.HeldBit | FigureWalk.ImmobileBit, 201, -50, 1, -10)]
+        [TestCase(0xB, 0, -1, 0, -1, 0)]
+        [TestCase(2, 0, -1, 0, 0, 0)]
+        public void FiguresHaveShadowsAndMarks(int type, int flags, int mark, int lift, int shadow, int raise)
+        {
+            var t = Tables();
+            t.MissileTypes = Enumerable.Range(0, 0x15).Select(i => new ObjectType { ShapeBase = i == 0x13 ? 200 : 210, Views = 1 }).ToArray();
+            var types = Enumerable.Range(0, 0xC).Select(_ => new MonsterType { Height = 100, Views = 1 }).ToArray();
+            var g = new GameState { Here = new LevelState(1, TestWorld.NewLevel()), DrawTables = t, MonsterTypes = types };
+            g.Clock.Ticks = 4 * MenzoMainLoop.FrameTicks;
+            var figure = new PlacedObject { Type = type, Flags = flags, Raise = 30 };
+            g.Here.Monsters.Add(figure);
+            var p = SightPictures.Figure(g, null, 0, 0, 0);
+            Assert.That((p.HaloImage, p.HaloLift, p.ShadowImage, p.ShadowRaise), Is.EqualTo((mark, lift, shadow, raise)));
+            figure.Dead = true;
+            p = SightPictures.Figure(g, null, 0, 0, 0);
+            Assert.That((p.HaloImage, p.ShadowImage), Is.EqualTo((-1, -1)), "dead");
+        }
+
         /// <summary>Two missile types fill both rows of a high level with two pictures (menzo-code2 0x0004b000); lying low, one of them shows its middle one.</summary>
         [TestCase(0xC, true, 102, 100, 0xC0)]
         [TestCase(0xC, false, 101, -1, 0)]

@@ -63,7 +63,7 @@ namespace DreamForge.Games
             FlyingMissiles = new[] { 0, 1, 2, 3, 4, 5, 6, 0xd, 0x10, 0x15, 0x17, 0x18, 0x19 },
             ClockedMissiles = new[] { 5, 7, 8, 9, 0xa, 0xb, 0xc, 0xe, 0x12, 0x13, 0x14, 0x16 }, TimedMissile = Oil, TimedMissileLife = 0x48,
             MissilesPlaced = new[] { MenzoSpellCasts.Web }, HoldingMissile = MenzoSpellCasts.Web, MissileOnFigure = MenzoSpellCasts.MissileOnFigure,
-            ReturningMissile = 0xd, ReturningMissileItem = 0x7d,
+            ReturningMissile = 0xd, ReturningMissileItem = 0x7d, FistsAddStrength = true,
             BackstabEffect = 0x34, ListeningEffect = 0x36, SparedEffect = HiddenFromSome, SparingTypes = new[] { Type19, Type1B, Type1C, 0x1d, 0x1e },
             CannotCast = CombatRules.StatusCannotAct | StatusPetrified,
             TrapMultiplier = 1, NobodyMultiplier = 3, TrapMultiplierOnFigures = 2, NobodyMultiplierOnFigures = 1,

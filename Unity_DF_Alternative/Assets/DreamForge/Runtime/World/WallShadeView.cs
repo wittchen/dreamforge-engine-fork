@@ -19,6 +19,7 @@ namespace DreamForge.World
     {
         static readonly int TableId = Shader.PropertyToID("_DFWallShadeTable");
         static readonly int RowTableId = Shader.PropertyToID("_DFRowShadeTable");
+        static readonly int DecalRaiseId = Shader.PropertyToID("_DFDecalRaise");
         static readonly int ParamsId = Shader.PropertyToID("_DFWallShadeParams");
         static readonly int FocalId = Shader.PropertyToID("_DFWallShadeFocal");
         static readonly int ForwardId = Shader.PropertyToID("_DFWallShadeForward");
@@ -84,7 +85,7 @@ namespace DreamForge.World
         /// The pairs and row shades for <paramref name="light"/>, <paramref name="dark"/>, <paramref name="darkness"/> and walls of
         /// <paramref name="wallTextures"/> textures one above the other, seen from the tables' eye (built again only when they change).
         /// </summary>
-        public void Refresh(int light, int dark, int[] lightLevelScale, float cellSize, int wallTextures, int darkness, bool fog = false)
+        public void Refresh(int light, int dark, int[] lightLevelScale, float cellSize, int wallTextures, int darkness, bool fog = false, bool decalsAsFloor = false)
         {
             cellsPerUnit = 1f / cellSize;
             if (built == (light, dark, wallTextures, darkness, tables.Eye, fog)) return;
@@ -93,11 +94,12 @@ namespace DreamForge.World
             for (int c = 0; c < Classes; c++) WallShade.Table(s, c).CopyTo(pairs, c * table.width * 4);
             table.SetPixelData(pairs, 0);
             table.Apply(false, false);
-            for (int r = 0; r < rows.Length; r++) rows[r] = (byte)s.DecalRow(r);
+            for (int r = 0; r < rows.Length; r++) rows[r] = (byte)(decalsAsFloor ? s.DecalRowAsFloor(r) : s.DecalRow(r));
             rowTable.SetPixelData(rows, 0);
             rowTable.Apply(false, false);
             Shader.SetGlobalTexture(TableId, table);
             Shader.SetGlobalTexture(RowTableId, rowTable);
+            Shader.SetGlobalFloat(DecalRaiseId, decalsAsFloor ? 0 : RowShade.DecalRaise);
             built = (light, dark, wallTextures, darkness, tables.Eye, fog);
         }
 

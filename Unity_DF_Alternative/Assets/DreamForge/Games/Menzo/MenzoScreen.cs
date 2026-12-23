@@ -153,6 +153,7 @@ namespace DreamForge.Games
             PickablePlaces = new[] { (0x1b, 25, 9), (0x1b, 23, 29), (0x1b, 26, 29), (0x31, 28, 29), (0x31, 20, 29), (0x31, 12, 29), (0x32, 2, 14) },
             Undroppable = new[] { 0xa3, 0xa4, 0xa5, 0x15d, 0x15, 0x16, 0x78, 0xe0, 0xde }, UndroppableEvent = 8,
             SwitchedOn = new[] { 0x71, 0x5f, 0x61, 0x63, 0x14b, 0x14d, 0x14f, 0x151, 0x153, 0x155 },
+            CaptionedPicture = 2, PictureCaption = 1047, CaptionFont = 7, CaptionReadFont = 8, CaptionIsRead = MenzoItemUse.CanReadWall,
             StoryPicture = 0x14, StoryConversation = MenzoConversations.OfPicture,
             PickUpMessage = "Picked up ",
             SteppingOn = "Step mode on",

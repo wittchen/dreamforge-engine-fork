@@ -141,7 +141,9 @@ namespace DreamForge.Games
             yield return Request.Call(WorldStep.Step(g));
             if (cast && g.Here != null && g.DrawTables != null) g.DrawList.Build(DrawScene.Of(g, g.DrawTables));
             g.Scene.Capture(g);
-            if (g.Story is MenzoHooks hooks) MenzoCombat.FigurineStep(g, hooks);
+            if (!(g.Story is MenzoHooks hooks)) yield break;
+            hooks.Boat.Draw(g);
+            MenzoCombat.FigurineStep(g, hooks);
         }
     }
 }

@@ -238,16 +238,26 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The effect <paramref name="effect"/> (0 to 8) of a spell in hand of member <paramref name="member"/> has run out:
-        /// its item (<see cref="CombatTables.SpellItems"/>) leaves whichever hand holds it.
+        /// its item (<see cref="CombatTables.SpellItems"/>) leaves whichever hand holds it. The item that flies and comes back
+        /// (M) goes in flight too, and the hand that waited for it is free.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_item_expire")]
+        [PortedFrom("menzo-code2", "0x0001938c, 0x00019340")]
         public static void SpellItemExpire(GameState g, int member, int effect)
         {
             var items = g.Combat.SpellItems;
             if (effect >= items.Length) return;
             var c = g.Party[member];
-            if (c.Items[PartyInventory.SlotHand0] == items[effect]) HandUse.ClearHand(g, member, 0);
-            if (c.Items[PartyInventory.SlotHand1] == items[effect]) HandUse.ClearHand(g, member, 1);
+            bool returning = items[effect] == g.Combat.ReturningMissileItem;
+            if (returning)
+                for (int i = g.MissileCount - 1; i >= 0; i--)
+                    if (g.Missiles[i].Type == g.Combat.ReturningMissile && g.Missiles[i].Owner == member) Missiles.Remove(g, i);
+            for (int hand = 0; hand < 2; hand++)
+                if (c.Items[PartyInventory.SlotHand0 + hand] == items[effect])
+                {
+                    HandUse.ClearHand(g, member, hand);
+                    if (returning) c.HandCooldown[hand] = 0;
+                }
         }
 
         /// <summary>

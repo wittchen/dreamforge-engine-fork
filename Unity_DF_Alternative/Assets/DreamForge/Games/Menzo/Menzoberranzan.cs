@@ -14,7 +14,8 @@ namespace DreamForge.Games
                 Doors = DoorStyle.SplitSideways, ObjectRules = CellObjectRules.Ported, ExitsStartEnabled = true, OpenDoorsStay = true,
                 WorkFigureSize = MenzoRecords.FigureSize, WorkFixtureSize = MenzoRecords.OtherSize, WorkItemSize = MenzoRecords.OtherSize, WorkPlaceSize = MenzoRecords.PlaceSize,
                 PictureDoorsWallSet = 6, PictureDoorLow = 0x32, PictureDoorHigh = 0x37, NothingWallType = 0x3F,
-                DoorFrameOverlay = new[] { 0, 0, 36, 27, 0, 0, 0, 46, 48, 0, 0, 43, 0, 10, 0, 0 } },
+                DoorFrameOverlay = new[] { 0, 0, 36, 27, 0, 0, 0, 46, 48, 0, 0, 43, 0, 10, 0, 0 },
+                Decals = new DecalRule { KindNeedingFlag = 3, KindFlag = 8, PictureInOverlay = true, TextureBaseInitEntry = 11, TowardsCamera = 1f / 8f, Margin = 5f / 16f, ShadedAsFloor = true } },
             Textures = new TextureLayout { TextureType = 5, ShapeType = 6, WallHeight = 192, WallHeightPrefix = true, TileStatedSize = 4098 },
             // Steam: the DLC "Menzoberranzan" (1904550) of "Forgotten Realms: The Archives - Collection Three" (1904530).
             SteamAppId = 1904550,

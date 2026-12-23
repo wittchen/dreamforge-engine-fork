@@ -39,7 +39,8 @@ The story runs from the quick start to both endings in the tests, and every plac
 ### Menzoberranzan (1994)
 
 - Runs: textured, walkable levels with doors, switches, secret walls and exits; items, inventory, keys and locks; the figures walking, following the party and fighting; the conversations, the companions and the story's scenes; the world map; saving and loading with the original's menu and screens, quick save and quick load; the play screen and the character screen; mouse and keyboard as in the original; the films with their music, sounds and voices, the intro and the credits; the music of the places and of a fight, sound effects and voices with their volumes; the spells of mages and priests, scrolls and wands, and the rest; the title, a party of one's own from the character creation, and the options; the automap with notes, memory and the map of the areas.
-- Not yet: played through from the start to the end, and checked against the original in play.
+
+The story runs from a new game to the ending in the tests, and a way leads to every place it needs. Not yet: played through by hand, and checked against the original in play.
 
 ### Ravenloft: Stone Prophet (1995)
 

@@ -70,7 +70,7 @@ namespace DreamForge.Simulation
             int pictureBase = art == null ? -1 : group == HudGroup ? art.HudBase : art.ViewPictureBase;
             if (picture >= 0 && pictureBase >= 0)
             {
-                layers.View.Draw(art.Sprite(group, pictureBase + picture, 0), col, row);   // gfx_draw_resource_picture(4, 0x20, base + i, group)
+                layers.View.Draw(art.Sprite(group, pictureBase + picture, 0), col, row, clip: new ScreenBox(Col, Row, Size, Size));   // gfx_draw_resource_picture(4, 0x20, base + i, group)
                 PlayScreen.DrawViewPieces(layers.View, art.Layout, set, art.Sheet);       // hud_draw_view_frame
             }
             layers.Version++;

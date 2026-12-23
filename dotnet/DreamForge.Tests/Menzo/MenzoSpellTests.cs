@@ -175,6 +175,18 @@ namespace DreamForge.Tests.Menzo
             Assert.That((c.HandCooldown[0], c.Items[Hand0]), Is.EqualTo((g.Clock.GameClock + 0x5a, 0x7d)));
         }
 
+        /// <summary>The spell ends while the hand flies: it is gone, and the member's hand is free.</summary>
+        [Test]
+        public void TheThrownHandEndsInFlight()
+        {
+            var g = Start();
+            var c = g.Party[Mage];
+            c.Items[Hand0] = 0x7d;
+            TestWorld.Run(g.Story.UseItem(Mage, 0, -1, new Out<int>()));
+            MemberEffects.SpellItemExpire(g, Mage, Array.IndexOf(g.Combat.SpellItems, 0x7d));
+            Assert.That((c.Items[Hand0], c.HandCooldown[0], g.MissileCount), Is.EqualTo((-1, 0, 0)));
+        }
+
         /// <summary>Item 0x147 lets every member jump until its level is left.</summary>
         [Test]
         public void TheJumpOfItem147EndsWithItsLevel()
@@ -358,6 +370,18 @@ namespace DreamForge.Tests.Menzo
             SightCast.Cast(g);
             g.Rays.Camera.Project(g.PartyY + dy, g.PartyX + dx, ref shown, out _);
             Assert.That(shown, Is.EqualTo(column).Within(6), $"bearing {bearing}");
+        }
+
+        /// <summary>The row of the small mark over a foe, worked out from the original's formula (0x4af18): on the floor (0xd4), at a wall's height (0xc0) and at the top.</summary>
+        [TestCase(0xd4, 0x200, 145)]
+        [TestCase(0xc0, 0x200, 132)]
+        [TestCase(0x180, 0x200, 260)]
+        [TestCase(0xd4, 4, 132)]
+        public void TheRowOfAFoesMark(int height, int distance, int row)
+        {
+            var g = Start();
+            g.PartyHeight = height;
+            Assert.That(g.Spells.DetectLabelRow(g, distance), Is.EqualTo(row));
         }
 
         /// <summary>A living foe is marked while a member's spell makes evil out; a dead one is not.</summary>

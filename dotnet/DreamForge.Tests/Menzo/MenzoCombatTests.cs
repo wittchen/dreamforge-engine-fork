@@ -64,6 +64,21 @@ namespace DreamForge.Tests.Menzo
 
         static int Wounded(GameState g) => g.Party.Count(c => c.HitPoints < 50);
 
+        /// <summary>A bare hand hurts for 1d2 and what strength adds, as a weapon does.</summary>
+        [Test]
+        public void StrengthAddsToABareHand()
+        {
+            var g = World();
+            Add(g, At(11), At(10), hp: 1000);
+            int front = Enumerable.Range(0, GameState.PartySize).First(m => ItemRules.MemberCanAct(g, m));
+            g.Party[front].Ability[0] = 19;
+            var blow = new MemberBlow();
+            for (int i = 0; i < 100 && !blow.Hit; i++) CombatRules.AttackResolve(g, front, -1, 0, blow);
+            int bonus = g.Combat.StrengthDamage[19 - 1];
+            Assert.That(bonus, Is.GreaterThan(2));
+            Assert.That(blow.Damage, Is.InRange(1 + bonus, 2 + bonus));
+        }
+
         // ---- a figure's blow ----
 
         /// <summary>DF-E372: in reach on one axis only the blow is lost, also that of an attack that does more than hurt.</summary>

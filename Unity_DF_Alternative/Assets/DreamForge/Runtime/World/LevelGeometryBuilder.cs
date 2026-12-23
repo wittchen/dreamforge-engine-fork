@@ -497,17 +497,17 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// Floor and ceiling pictures (Simulation.Decals): one textured quad over the whole cell, just above the floor
+        /// Floor and ceiling pictures (Simulation.Decals): one textured quad over the cell (less the rule's margin), just above the floor
         /// or just below the ceiling, in the tiles' orientation. The original draws them without transparency.
         /// </summary>
         public static MeshPart BuildDecals(Level lv, LevelGeometrySettings s, LevelTextures textures, IList<Decal> decals)
         {
-            float c = s.CellSize, lift = c * OverlayLift;
+            float c = s.CellSize, lift = c * OverlayLift, margin = lv.Layout.Decals?.Margin ?? 0f;
             float top = Heights(lv, s, textures).Ceiling;
             var m = new MeshData();
             foreach (var d in decals)
             {
-                float x0 = d.X * c, x1 = (d.X + 1) * c, zN = d.Y * c, zS = (d.Y + 1) * c;
+                float x0 = (d.X + margin) * c, x1 = (d.X + 1 - margin) * c, zN = (d.Y + margin) * c, zS = (d.Y + 1 - margin) * c;
                 if (d.Ceiling)
                     m.Quad(d.Entry, Vector3.down, Color.white, V(x0, top - lift, zS), V(x1, top - lift, zS), V(x1, top - lift, zN), V(x0, top - lift, zN));
                 else

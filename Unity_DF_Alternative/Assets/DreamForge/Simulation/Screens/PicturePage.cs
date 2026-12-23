@@ -15,8 +15,8 @@ namespace DreamForge.Simulation
         public const int Group = 9;
         /// <summary>The point the picture is centred on: row, column.</summary>
         public const int CentreRow = 0x84, CentreCol = 0xa0;
-        /// <summary>The caption's row, column, rows per line, width and font.</summary>
-        public const int CaptionRow = 0x20, CaptionCol = 0x40, CaptionStep = 0x12, CaptionWidth = 0xc0, CaptionFont = 2;
+        /// <summary>The caption's row, column, rows per line and width.</summary>
+        public const int CaptionRow = 0x20, CaptionCol = 0x40, CaptionStep = 0x12, CaptionWidth = 0xc0;
 
         /// <summary>
         /// Picture <paramref name="picture"/> centred on (0x84, 0xa0), never above or left of the screen's corner; the
@@ -24,9 +24,10 @@ namespace DreamForge.Simulation
         /// the picture screen until the buttons are released, then a button or key, then all released and no key held;
         /// then the play screen shows again, the queued clicks are dropped and the old screen comes back. With a palette of its
         /// own (<paramref name="palette"/>, a COLORS entry; -1: that of the play screen) the picture stands alone on the screen,
-        /// between fades.
+        /// between fades. A caption the party can read (<see cref="ClickTables.CaptionIsRead"/>, M) is written over it after the first click.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "ui_show_picture")]
+        [PortedFrom("menzo-code2", "0x00036a8c")]
         [PortedFrom("prophet-code2", "0x0003fa44")]
         public static IEnumerable<Request> Show(GameState g, int picture, int palette = -1)
         {
@@ -45,15 +46,28 @@ namespace DreamForge.Simulation
             DrawCentred(g, page, picture);
             var sheet = art?.Sheet(Group, picture);
             int rows = sheet == null ? 0 : sheet.Count * sheet.Height, cols = sheet?.Width ?? 0;
-            if (picture == g.Clicks.CaptionedPicture)
-                TextWrap.Draw(page, art?.Font(CaptionFont), false, CaptionRow, CaptionCol, CaptionStep, CaptionWidth, art?.Text(g.Clicks.PictureCaption) ?? "");
+            var clicks = g.Clicks;
+            bool captioned = picture == clicks.CaptionedPicture;
+            if (captioned) DrawCaption(g, page, clicks.CaptionFont);
             if (cols == 0x100 && rows == 0x100 && art != null) PlayScreen.DrawViewPieces(page, art.Layout, g.PictureSet, art.Sheet);
             g.Screen.Version++;
             yield return Request.Call(Clicked(g));
+            if (captioned && clicks.CaptionIsRead != null && clicks.CaptionIsRead(g))
+            {
+                var read = new IndexedCanvas(page.Width, page.Height);
+                read.CopyFrom(page);
+                DrawCentred(g, read, picture);
+                DrawCaption(g, read, clicks.CaptionReadFont);
+                yield return Request.Call(DocumentPage.RunOver(g, page, read));
+                yield return Request.Call(Clicked(g));
+            }
             g.Screen.ClosePage();
             WorldClicks.Flush(g);
             g.UiScreen = oldScreen;
         }
+
+        static void DrawCaption(GameState g, IndexedCanvas page, int font) =>
+            TextWrap.Draw(page, g.Art?.Font(font), false, CaptionRow, CaptionCol, CaptionStep, CaptionWidth, g.Art?.Text(g.Clicks.PictureCaption) ?? "");
 
         // The picture centred on the point, never above or left of the screen's corner; returns its corner.
         internal static (int Row, int Col) DrawCentred(GameState g, IndexedCanvas page, int picture)

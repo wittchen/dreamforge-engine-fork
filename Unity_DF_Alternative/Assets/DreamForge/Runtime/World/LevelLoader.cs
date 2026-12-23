@@ -1446,7 +1446,7 @@ namespace DreamForge.World
                 if (wallShade == null || wallShade.Eye != eye) { wallShade?.Destroy(); wallShade = new WallShadeView(eye, viewTables); wallClassesVersion = -1; }
                 wallShade.On = true;
                 wallShade.Sight = Profile.View.RayCells;
-                wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize, LevelTextures.Rows(h), frame.PartyDarkness, frame.Fog);
+                wallShade.Refresh(light, dark, Profile.View.LightLevelScale, cellSize, LevelTextures.Rows(h), frame.PartyDarkness, frame.Fog, parsedLevel.Layout.Decals?.ShadedAsFloor ?? false);
                 if (frame.Version != wallClassesVersion)   // the frame's lights on the walls (view_add_light_source)
                 {
                     var none = (System.Collections.Generic.IReadOnlyDictionary<int, int>)NoClasses;
@@ -1985,7 +1985,7 @@ namespace DreamForge.World
 
         /// <summary>RES4 entry the decal pictures count from (INIT entry of the level layout's decal rule); read once.</summary>
         int decalTextureBase = int.MinValue;
-        /// <summary>Floor and ceiling pictures drawn in the current level (S; none in M, P).</summary>
+        /// <summary>Floor and ceiling pictures drawn in the current level.</summary>
         public int DecalCount { get; private set; }
         GameObject decalPart;
 

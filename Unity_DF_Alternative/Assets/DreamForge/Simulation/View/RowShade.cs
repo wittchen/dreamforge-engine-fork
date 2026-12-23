@@ -81,6 +81,13 @@ namespace DreamForge.Simulation
         public int DecalRow(int row) => Block[Math.Max(0, Math.Min(WindowRows - 1, row))];
 
         /// <summary>
+        /// <see cref="DecalRow"/> for a game whose pictures on the floor are shaded like the floor beside them
+        /// (<see cref="Formats.DecalRule.ShadedAsFloor"/>): the row's distance from the horizon, counted down into the floor's half.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0004c4c4")]
+        public int DecalRowAsFloor(int row) => Block[Math.Max(0, Math.Min(WindowRows - 1, WindowRows - row))];
+
+        /// <summary>
         /// Builds the tables for <paramref name="lightLevel"/> (0..10) and extra darkness <paramref name="dark"/> (party
         /// light plus the scripted boost, at most 8), with the game's <paramref name="lightLevelScale"/> (11 values).
         /// A game whose eye rises (<see cref="ViewTables.Eye"/>) has its own tables (<see cref="BuildByEye"/>), for a wall of
