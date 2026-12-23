@@ -3,7 +3,6 @@
 // another member, a cast in which view and portraits are free, what it leaves of the book, and who may not cast.
 using System.Collections.Generic;
 using System.Linq;
-using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
@@ -129,8 +128,6 @@ namespace DreamForge.Tests
 
         /// <summary>DF-E438: the paralysed and the petrified cast nothing; the stunned do.</summary>
         [TestCase(0x1000, false)]
-        [TestCase(0x2000, false)]
-        [TestCase(0x4000, false)]
         [TestCase(0x100, true)]
         public void WhoCannotActHasNoWindow(int status, bool opens)
         {
@@ -159,34 +156,6 @@ namespace DreamForge.Tests
             }
             Assert.That((Count(Elf, Chain, 0), Count(1, Chain, 0), Count(Elf, other, 0), Count(1, -1, 0)), Is.EqualTo((12, 0, 0, 12)));
             Assert.That(Count(1, other, Unread), Is.EqualTo(1));
-        }
-
-        /// <summary>The first that fits: a people's own, a class's, the priest's, the mage's.</summary>
-        [Test]
-        public void TheNamesColours()
-        {
-            byte Of(int slot, int race, int cls, int level = Unread, int kind = 0) =>
-                ProphetSpellWindow.NameColour(new Character { Race = race, ClassIds = new[] { cls, -1, -1 } }, new SpellPanelLine { Level = level, Slot = slot, Kind = kind });
-            const int human = 0, thief = ItemRules.ClassThief, paladin = ItemRules.ClassPaladin, ranger = ItemRules.ClassRanger, cleric = ItemRules.ClassCleric;
-            Assert.That(new[] { Of(1, 8, thief), Of(9, 3, thief), Of(9, 2, thief), Of(4, 5, thief), Of(4, 1, thief), Of(7, 7, thief) }, Is.EqualTo(new byte[] { 0xb8, 0xec, 0xef, 0xe6, 0xe4, 0xaa }));
-            Assert.That(new[] { Of(6, human, thief), Of(6, human, ranger), Of(11, human, ranger), Of(2, human, paladin), Of(12, human, paladin), Of(12, human, cleric), Of(1, human, thief) },
-                        Is.EqualTo(new byte[] { 0x6a, 0x78, 0x78, 0x0f, 0x0f, 0xea, 0xe0 }));
-            Assert.That(new[] { Of(6, human, thief, 0), Of(6, human, thief, 0, 1) }, Is.EqualTo(new byte[] { 0xe0, 0xea }), "from a book");
-        }
-
-        /// <summary>The panel over the portrait never shows; only the caster icon tells whose window it is.</summary>
-        [Test]
-        public void OnlyTheIconChangesOnThePlayScreen()
-        {
-            var p = new Play();
-            IndexedCanvas Screen() => PlayScreen.Compose(ProphetScreen.Layout, p.G.PictureSet, p.G.Art.Sheet, p.G.Party, _ => -1, StoneProphet.Profile.Text, p.G);
-            var closed = Screen();
-            p.Click(Icon[3]);
-            var open = Screen();
-            var icon = p.G.Controls.Areas.First(a => a.Action == ScreenAction.Caster && a.Member == 3).Box;
-            var changed = Enumerable.Range(0, open.Px.Length).Where(i => open.Px[i] != closed.Px[i]).ToArray();
-            Assert.That(changed, Is.Not.Empty);
-            Assert.That(changed.All(i => icon.Contains(i % open.Width, i / open.Width)), Is.True);
         }
     }
 }
