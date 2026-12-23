@@ -53,6 +53,8 @@ namespace DreamForge.Formats
         public int Water, TriedLockLevel, TriedLockCell;
         /// <summary>P: the hours it is still blinded; 0 with the status: for good. The game tick at which it is dazed no more.</summary>
         public int BlindHours, DazedUntil;
+        /// <summary>P: the days since its death, and the game tick at which a curse a spell holds off comes back; 0 none.</summary>
+        public int DaysDead, CurseReturns;
         /// <summary>The bonus a spell gave the item in each slot (M); nothing sets it before the spells are there.</summary>
         public int[] SlotBonus = new int[ItemSlots];
         /// <summary>The face a disguised member shows (M), counted like <see cref="Portrait"/>.</summary>
@@ -178,6 +180,8 @@ namespace DreamForge.Formats
             c.Water = S32(b, o, layout.WaterAt);
             c.BlindHours = S32(b, o, layout.BlindHoursAt);
             c.DazedUntil = S32(b, o, layout.DazedUntilAt);
+            c.DaysDead = S32(b, o, layout.DaysDeadAt);
+            c.CurseReturns = S32(b, o, layout.CurseReturnsAt);
             c.TriedLockLevel = S32(b, o, layout.TriedLockLevelAt);
             c.TriedLockCell = S32(b, o, layout.TriedLockCellAt);
             if (layout.SlotBonusAt >= 0) for (int i = 0; i < ItemSlots; i++) c.SlotBonus[i] = b[o + layout.SlotBonusAt + i];
@@ -259,6 +263,8 @@ namespace DreamForge.Formats
             Put32(b, layout.BarkSkinAt, BarkSkin);
             Put32(b, layout.DisguisePortraitAt, DisguisePortrait);
             Put32(b, layout.WaterAt, Water);
+            Put32(b, layout.DaysDeadAt, DaysDead);
+            Put32(b, layout.CurseReturnsAt, CurseReturns);
             Put32(b, layout.BlindHoursAt, BlindHours);
             Put32(b, layout.DazedUntilAt, DazedUntil);
             Put32(b, layout.TriedLockLevelAt, TriedLockLevel);

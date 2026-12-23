@@ -195,7 +195,7 @@ namespace DreamForge.Simulation
             CombatRules.AttackResolve(g, member, weapon, target, blow, pickTarget, hand);
             if (blow.Hit)
             {
-                if (blow.Sound != -1) SoundQueue.Queue(g, g.CombatSoundBase + blow.Sound, FullVolume, 0, 0);
+                if (blow.Sound != -1) SoundQueue.Queue(g, g.CombatSoundBase + blow.Sound, FullVolume, 0, g.Combat.SpellSoundRank);
                 else if (g.Combat.HitSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.HitSound, FullVolume, 1, 2);
                 yield return Request.Call(DamageMonster(g, blow.Monster, blow.Damage, 0));
             }

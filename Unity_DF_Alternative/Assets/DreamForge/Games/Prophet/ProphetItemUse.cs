@@ -28,8 +28,14 @@ namespace DreamForge.Games
                 yield break;
             }
             if (hand == -1) yield break;
-            if (Array.IndexOf(t.Bows, id) >= 0 || Array.IndexOf(t.Slings, id) >= 0) yield return Request.Call(Shoot(g, member, hand, id));
-            else if (Array.IndexOf(t.StrikingWands, id) >= 0) yield return Request.Call(ShootWand(g, member, hand, id));
+            if (id >= t.MageScrollFirst && id <= t.PriestScrollLast) yield return Request.Call(ReadScroll(g, member, hand, id));
+            else if (Array.IndexOf(t.Bows, id) >= 0 || Array.IndexOf(t.Slings, id) >= 0) yield return Request.Call(Shoot(g, member, hand, id));
+            else if (Array.IndexOf(t.StrikingWands, id) >= 0) yield return Request.Call(ShootWand(g, member, hand, id, ProphetMissiles.Bolt));
+            else if (ShootingWands.TryGetValue(id, out int missile)) yield return Request.Call(ShootWand(g, member, hand, id, missile));
+            else if (Array.IndexOf(HoldingStaffs, id) >= 0) yield return Request.Call(HoldFigure(g, member, hand, id));
+            else if (Array.IndexOf(FireStaffs, id) >= 0) yield return Request.Call(LayFire(g, member, hand, id));
+            else if (id == ProphetCombat.ReturningSpell) yield return Request.Call(ThrowSpell(g, member, hand, target));
+            else if (ItemRules.IsHandSpell(g, id)) yield return Request.Call(StrikeWithSpell(g, member, hand, id, target));
             else if (Array.IndexOf(DetectsEnemies, id) >= 0) yield return Request.Call(FindEnemies(g, member, hand, id));
             else if (Stones.TryGetValue(id, out var goal)) yield return Request.Call(TravelByStone(g, hooks, goal));
             else
@@ -52,7 +58,7 @@ namespace DreamForge.Games
                         yield return Request.Call(ProphetClicks.Unlock(g));
                         break;
                     case ProphetFilmsEnd.Item94:
-                        yield return Request.Call(ShowPictures(g, member, DrawnTwice));
+                        yield return Request.Call(SpellFx.PlayFx(g, member, HandPictures, false));
                         yield return Request.Call(ProphetFilmsEnd.Ending0D(g));
                         break;
                     case SealItem: OpenSealedDoor(g, member, hand); break;
@@ -80,7 +86,6 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00046e7c, 0x00046a08")]
         [OriginalBug("DF-E350", "a potion that could do nothing was used up: healing at full hit points, flying where there is no room to, the jump for one who knows it",
                      "Thomas, 22.12.2026: it stays, and only the line comes", "0x00046e7c, 0x00046a08")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell the jump potion teaches is cast with the spells")]
         static IEnumerable<Request> Drink(GameState g, ProphetHooks hooks, int member, int hand, int id)
         {
             var c = g.Party[member];
@@ -104,7 +109,7 @@ namespace DreamForge.Games
                     bool heals = HandRules.NeedsHealing(g, member);
                     int amount = id == 0x2e ? Dice.Roll(g.Random, 3, 8, 3, 0) : id == 0x31 ? Dice.Roll(g.Random, 2, 4, 2, 0) : Dice.Roll(g.Random, 1, 6, 0, 0);
                     HandUse.PotionHeal(g, member, hand, amount, id == 0xa7 ? -1 : DrinkingSound, soundsAtOnce: true);
-                    if (heals && hand != -1) yield return Request.Call(ShowPictures(g, member, 3));
+                    if (heals && hand != -1) yield return Request.Call(SpellFx.PlayFx(g, member, 3, false));
                     yield break;
                 }
                 case 0x2f: case 0x30: case 0x32:
@@ -173,57 +178,15 @@ namespace DreamForge.Games
             c.Caster &= ~JumpCaster;
         }
 
+        /// <summary>The pictures over both hands (<see cref="ProphetSpells.Portraits"/>).</summary>
+        const int HandPictures = 5;
+
         // The drinking sound, and from a hand the pictures of row `pictures`.
         [PortedFrom("prophet-code2", "0x00046b9c")]
         static IEnumerable<Request> Swallow(GameState g, int member, int hand, int pictures, bool silent = false)
         {
             if (!silent) SoundQueue.Play(g, g.WorldSoundBase + DrinkingSound);
-            if (hand != -1) yield return Request.Call(ShowPictures(g, member, pictures));
-        }
-
-        /// <summary>The pictures shown over a portrait: the picture from the play screen's first, its row from the portrait's top, its frames in turn.</summary>
-        [PortedFrom("prophet-code2", "0x000831d8")]
-        static readonly SpellFxAnim[] PortraitPictures =
-        {
-            Pictures(66, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 1, 5),
-            Pictures(67, 36, 0, 1, 2, 3, 2, 4, 2, 3, 2, 4, 2, 3, 2, 4, 2, 1, 0),
-            Pictures(68, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
-            Pictures(69, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
-            Pictures(70, 36, 0, 1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 3, 4, 2, 1, 0),
-            Pictures(71, 0, 0, 1, 2, 3, 4, 5, 6, 7),
-            Pictures(46, 36, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
-            Pictures(43, 36, 0, 1, 2, 3, 4, 5),
-            Pictures(44, 36, 0, 1, 2, 3, 4, 5),
-            Pictures(45, 36, 0, 1, 2, 3, 4, 5),
-        };
-
-        /// <summary>The row whose picture is drawn twice, the second copy so many columns to the right.</summary>
-        const int DrawnTwice = 5, SecondColumn = 0x20;
-        const int PortraitColumn = 4, PictureTicks = 3;
-
-        static SpellFxAnim Pictures(int image, int row, params byte[] frames) => new SpellFxAnim(image, row, PortraitColumn, frames.Length, frames);
-
-        [PortedFrom("prophet-code2", "0x0001b95c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the table goes to the spell tables (SpellTables.FxAnims) with the spells, which show their pictures the same way")]
-        static IEnumerable<Request> ShowPictures(GameState g, int member, int row)
-        {
-            var strip = g.Art?.Layout?.Strip;
-            if (strip == null) yield break;
-            var anim = PortraitPictures[row];
-            var fx = g.Screen.Fx;
-            fx.Picture = anim.Image;
-            fx.Row = strip.TopOf(member) + 1 + anim.X;
-            fx.Column = anim.Y;
-            fx.SecondColumn = row == DrawnTwice ? anim.Y + SecondColumn : PortraitFx.None;
-            fx.Members = 1 << member;
-            foreach (int frame in anim.Frames)
-            {
-                Ticks.FrameMark(g);
-                fx.Frame = frame;
-                SoundQueue.Flush(g);
-                yield return Request.Frame(PictureTicks);
-            }
-            fx.Members = 0;
+            if (hand != -1) yield return Request.Call(SpellFx.PlayFx(g, member, pictures, false));
         }
 
         // ------------------------------------------------------------------ bow, slings and charges
@@ -242,17 +205,66 @@ namespace DreamForge.Games
         /// <summary>The game ticks a hand stays busy after an item with charges, twice as long as in the other two games.</summary>
         const int ChargedCooldown = 0x24;
 
-        /// <summary>A charge is a bolt of lightning where the player points; the last one uses the wand up. The hand is busy also without a charge.</summary>
-        [PortedFrom("prophet-code2", "0x00046b1c, 0x0001b1cc")]
+        /// <summary>The wands that shoot beside those that strike as well, and their missiles.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        static readonly Dictionary<int, int> ShootingWands = new Dictionary<int, int>
+        {
+            [0x3e] = 0, [0x188] = 0, [0x189] = 0, [0x1f6] = 0, [0x1f7] = 0, [0x1f8] = 0, [0x1f9] = 0, [0x1fa] = 0,
+            [0x3f] = 3, [0x18a] = 3, [0x18b] = 3, [0x1fb] = 3, [0x1fc] = 3, [0x1fd] = 3,
+            [0x40] = 6, [0x18c] = 6, [0x18d] = 6, [0x1fe] = 6,
+        };
+        static readonly int[] HoldingStaffs = { 0x41, 0x18e, 0x18f, 0x1ff }, FireStaffs = { 0xc1, 0x184, 0x185 };
+
+        /// <summary>A charge is a missile where the player points; the last one uses the wand up. The hand is busy also without a charge.</summary>
+        [PortedFrom("prophet-code2", "0x00046b1c, 0x00046e7c, 0x0001b1cc")]
         [OriginalBug("DF-E560", "the bolt had the strength of the first member also when the second or third held the wand; only the fourth's own counted", "it has the strength of who holds the wand (owner, 23 December 2026)", "0x00046b1c, 0x00042f70")]
-        static IEnumerable<Request> ShootWand(GameState g, int member, int hand, int id)
+        static IEnumerable<Request> ShootWand(GameState g, int member, int hand, int id, int missile)
         {
             if (ItemRules.ChargeLeft(g, id))
             {
                 var direction = new Out<int>();
                 yield return Request.Call(SpellTargets.PickDirection(g, 1, direction));
-                CombatRules.BreakInvisibility(g, member);
-                yield return Request.Call(ProphetMissiles.Launch(g, ProphetMissiles.Bolt, direction.Value, member, g.PartyY, g.PartyX));
+                yield return Request.Call(ProphetMissiles.Launch(g, missile, direction.Value, member, g.PartyY, g.PartyX, low: true));
+                if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
+            }
+            HandUse.SetHandCooldown(g, member, hand, ChargedCooldown);
+        }
+
+        /// <summary>A charge holds the figure the player picks; giving up, or picking one that cannot be held, costs none.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x0001b3ac")]
+        static IEnumerable<Request> HoldFigure(GameState g, int member, int hand, int id)
+        {
+            if (ItemRules.ChargeLeft(g, id))
+            {
+                var picked = new Out<int>();
+                yield return Request.Call(SpellTargets.PickMonster(g, picked));
+                if (picked.Value != -1 && ProphetCombat.CanBeHeld(g.TypeOf(picked.Value)))
+                {
+                    ProphetCombat.Hold(g, g.Here.Monsters[picked.Value]);
+                    if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
+                }
+            }
+            HandUse.SetHandCooldown(g, member, hand, ChargedCooldown);
+        }
+
+        /// <summary>The priest's spell the staff casts, and what it lays down for a mage: a missile that stands, for so many hours.</summary>
+        const int PriestsFire = 0xba, MagesFire = 0xf, MagesFireHours = 2;
+
+        /// <summary>A charge lays fire before the party, the priest's or the mage's; who is both gets either, who is neither nothing, and his hand stays free.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        static IEnumerable<Request> LayFire(GameState g, int member, int hand, int id)
+        {
+            var c = g.Party[member];
+            bool priest = Array.IndexOf(c.ClassIds, ItemRules.ClassCleric) >= 0, mage = SpellBooks.IsMage(g, member);
+            if (!priest && !mage) yield break;
+            if (priest && mage) priest = Monsters.Below(g, 100) > 50;
+            if (ItemRules.ChargeLeft(g, id))
+            {
+                if (priest) yield return Request.Call(g.CastSpell(g, PriestsFire, member, new Out<int>()));
+                else
+                {
+                    yield return Request.Call(ProphetSpellCasts.BeforeParty(g, member, MagesFire, MagesFireHours * ClockState.TicksPerHour));
+                }
                 if (ItemRules.SpendCharge(g, id)) HandUse.ClearHand(g, member, hand);
             }
             HandUse.SetHandCooldown(g, member, hand, ChargedCooldown);
@@ -269,6 +281,33 @@ namespace DreamForge.Games
                 yield return Request.Call(AutomapScreen.Screen(g));
             }
             HandUse.SetHandCooldown(g, member, hand, ChargedCooldown);
+        }
+
+        // ------------------------------------------------------------------ the spells in a hand
+
+        /// <summary>The spells that strike: some are spent with the blow, also with one that misses.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c, 0x00023b58")]
+        static IEnumerable<Request> StrikeWithSpell(GameState g, int member, int hand, int id, int target)
+        {
+            if (target == -1) target = FigureCombat.PickTarget(g, member);
+            var figure = target == -1 ? null : g.Here.Monsters[target];
+            var hit = new Out<int>();
+            yield return Request.Call(CombatFlow.PartyAttack(g, member, hand, id, target, hit: hit));
+            if (hit.Value != 0) ProphetCombat.SpellStruck(g, member, id, figure, g.Party[member].LastDamage[hand]);
+            if (ProphetCombat.SpentWithBlow(id)) HandUse.ClearHand(g, member, hand);
+        }
+
+        /// <summary>The spell that is thrown at the figure clicked, else at the one a blow would meet, else ahead: the hand waits until it is back.</summary>
+        [PortedFrom("prophet-code2", "0x00046708")]
+        [OriginalBug("DF-E674", "it was thrown at the foremost enemy in view, whichever was clicked", "Thomas, 23.12.2026: at the figure clicked, as a weapon that is thrown", "0x00046744")]
+        static IEnumerable<Request> ThrowSpell(GameState g, int member, int hand, int target)
+        {
+            if (target == -1) target = FigureCombat.PickTarget(g, member);
+            var figure = target == -1 ? null : g.Here.Monsters[target];
+            int angle = figure == null ? g.Facing : FigureWalk.Bearing(g.PartyY, g.PartyX, figure.Row, figure.Col) % 360;
+            g.Party[member].HandCooldown[hand] = int.MaxValue;
+            yield return Request.Call(ProphetMissiles.Launch(g, ProphetMissiles.Returning, angle, member, g.PartyY, g.PartyX));
+            if (!g.Missiles.Exists(m => m.Type == ProphetMissiles.Returning && m.Owner == member)) Missiles.BackInHand(g, member);       // no more missiles than the game holds
         }
 
         // ------------------------------------------------------------------ the stones, and the items with a place
@@ -420,6 +459,47 @@ namespace DreamForge.Games
 
         // ------------------------------------------------------------------ scrolls, documents and pictures
 
+        /// <summary>The first scroll of each level, the mage's six and the priest's six.</summary>
+        [PortedFrom("prophet-code2", "0x00044b30")]
+        static readonly int[] FirstScroll = { 0xdc, 0xe8, 0xf4, 0x101, 0x108, 0x10c, 0x113, 0x11e, 0x126, 0x12d, 0x133, 0x138 };
+        const int MageLevels = 6, SpellsPerLevel = 18, MisreadsBelow = 25;
+
+        /// <summary>The spell of scroll <paramref name="id"/>.</summary>
+        [PortedFrom("prophet-code2", "0x00046874")]
+        public static int SpellOf(int id) => SpellOf(id, out _);
+
+        static int SpellOf(int id, out int level)
+        {
+            int row = FirstScroll.Length - 1;
+            while (id < FirstScroll[row]) row--;
+            level = row % MageLevels;
+            return (row < MageLevels ? 0 : ProphetSpells.PriestBase) + level * SpellsPerLevel + id - FirstScroll[row];
+        }
+
+        /// <summary>
+        /// A scroll is read and gone, unless the reader gives up the choice of its goal. A thief who is neither priest nor
+        /// mage misreads one in four: it harms whoever fails the saving throw, and stays.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00046874, 0x00046454, 0x00044484")]
+        [OriginalBug("DF-E667", "the two items that are no spell scrolls were told by a number that is the item's for one of them and the spell's for all scrolls, so the scrolls of two spells did nothing, and one of them stayed in the hand for good",
+                     "Thomas, 23.12.2026: they are told by the item", "0x00046454")]
+        [OriginalBug("DF-E675", "a scroll whose reader gave up the choice of its goal was lost: it had been taken before", "it comes back to the hand, as in the other two games (Thomas, 23.12.2026)", "0x00046874")]
+        [NotOriginal(NotOriginalKind.Addition, "the wording of the message is the engine's own")]
+        static IEnumerable<Request> ReadScroll(GameState g, int member, int hand, int id)
+        {
+            bool Is(int cls) => Array.IndexOf(g.Party[member].ClassIds, cls) >= 0;
+            int spell = SpellOf(id, out int level);
+            if (!Is(ItemRules.ClassThief) || Is(ItemRules.ClassCleric) || Is(ItemRules.ClassMage) || Dice.Roll(g.Random, 1, 100, 0, 0) >= MisreadsBelow)
+            {
+                yield return Request.Call(SpellCast.FromScroll(g, spell, member, hand));
+                yield break;
+            }
+            for (int i = 0; i < GameState.PartySize; i++)
+                if (g.Party[i].Status < CombatRules.StatusDead && !CombatRules.SavingThrowSpell(g, i, -4))
+                    yield return Request.Call(CombatFlow.DamageMember(g, i, Dice.Roll(g.Random, 1, 2, level + 1, 0)));
+            g.PostMessage("Misread, the words turn on the readers.");
+        }
+
         /// <summary>
         /// A document: its picture, its text, the text's font, first row and the rows of a line; whether it rustles as it is
         /// opened, the voice that reads it out, the flag of the story it sets once read (-1: none).
@@ -493,7 +573,7 @@ namespace DreamForge.Games
             }
             else if (PictureItems.TryGetValue(id, out int picture)) yield return Request.Call(PicturePage.Show(g, picture, picture + PaletteBase));
             else if (id >= SheetParts && id < SheetParts + 2 * PartsOfSheet) yield return Request.Call(ShowSheet(g, (id - SheetParts) / PartsOfSheet));
-            else handled.Value = Array.IndexOf(Later, id) >= 0 || g.ItemTypes[id]?.Kind == ItemClass.Scroll ? 1 : 0;
+            else handled.Value = 0;
         }
 
         /// <summary>The first part of the two sheets, and how many parts each has.</summary>
@@ -554,7 +634,7 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00046874")]
         static IEnumerable<Request> ReadWarding(GameState g, ProphetHooks hooks, int member)
         {
-            yield return Request.Call(ShowPictures(g, member, DrawnTwice));
+            yield return Request.Call(SpellFx.PlayFx(g, member, HandPictures, false));
             hooks.WardingRead = true;
         }
 
@@ -573,20 +653,5 @@ namespace DreamForge.Games
                 yield return Request.Call(hooks.Speak(conversation));
             }
         }
-
-        // ------------------------------------------------------------------ what comes later
-
-        /// <summary>
-        /// The items whose use comes with a later stage: they do nothing yet and are neither used up nor lose a charge. The
-        /// spells': the wands of the missiles 0, 3 and 6, the one that holds, the one that lays fire,
-        /// the spells in a hand and, by their kind, all scrolls.
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "0x00042f70 and 0x0001b3ac (charges), 0x00023b58 and 0x00046708 (the spells in a hand), 0x00046874 (scrolls)")]
-        public static readonly int[] Later =
-        {
-            0x3e, 0x188, 0x189, 0x1f6, 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x3f, 0x18a, 0x18b, 0x1fb, 0x1fc, 0x1fd, 0x40, 0x18c, 0x18d, 0x1fe,
-            0x41, 0x18e, 0x18f, 0x1ff, 0xc1, 0x184, 0x185,
-            0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57,
-        };
     }
 }

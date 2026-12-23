@@ -17,6 +17,8 @@ namespace DreamForge.Games
         public const int InvisibleBit = 0x20, PeacefulBit = unchecked((int)0x80000000);
         /// <summary>A missile has dazed it: 2 off its attack roll for a while.</summary>
         internal const int DazedBit = 0x400;
+        /// <summary>Fire clings to it (<see cref="ProphetCombat.BurningSuffer"/>); its time is that of the daze, which it ends.</summary>
+        internal const int BurningBit = 0x40;
         const int AiBits = FigureWalk.AwakeBit | FigureWalk.AsleepBit, ActingBits = AiBits | PlacedObject.ErraticBit | HiddenBit | RisesBit;
 
         // The states beside FigureWalk's: coming up with the pictures counting down, and up.

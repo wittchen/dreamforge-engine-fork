@@ -89,7 +89,7 @@ Read from its own program (`prophet-code2`, 0x2e1e4) and built in `Games/Prophet
 
 - **Tests of the speaker.** 0 to 0x18 are the other games'. 0x19 to 0x1c: people 6 to 9. 0x1e to 0x23: fighter, ranger, paladin, mage, cleric, thief. 0x24, 0x25: male, female. 0x26: anyone, and the end of a list (0x21 in the other games). 0x27: companion 0.
 - **Anyone** is a member who can act and is no companion, else one who can act; people 9 speaks only an answer, and only when nobody else can (DF-E525).
-- Ops 9 and 13 with flag 0x80 ask whether the party understands foreign writing (one helm; the spells follow), not a flag.
+- Ops 9 and 13 with flag 0x80 ask whether the party understands foreign writing (one helm, a spell, a skill), not a flag.
 - Op 28's sounds have no base; op 29 plays song 0 of group INIT 44 + number. Scripts are counted from INIT 19 alone.
 - **The picture field** is as large as the first picture drawn. It is a scroll: op 17 unrolls it the first time, and it rolls up at the end of each conversation.
 - Op 35 never draws the same picture twice in a row. The original tested one by lot and drew another (DF-E524).

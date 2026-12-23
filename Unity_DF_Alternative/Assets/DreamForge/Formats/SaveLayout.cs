@@ -47,6 +47,8 @@ namespace DreamForge.Formats
         public int WaterAt = -1, TriedLockLevelAt = -1, TriedLockCellAt = -1;
         /// <summary>P: the hours a member is still blinded, and the game tick at which it is dazed no more (s32 each); -1 none.</summary>
         public int BlindHoursAt = -1, DazedUntilAt = -1;
+        /// <summary>P: the days since a member's death, and when its held off curse returns.</summary>
+        public int DaysDeadAt = -1, CurseReturnsAt = -1;
         /// <summary>S's spells per spell level in a book row (revenloft-re include/spells.h SPELLS_PER_LEVEL).</summary>
         public const int SpellsPerLevelS = 10;
         /// <summary>

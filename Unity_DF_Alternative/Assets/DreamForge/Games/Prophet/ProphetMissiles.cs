@@ -14,6 +14,10 @@ namespace DreamForge.Games
         /// <summary>The fire that burns on its place, and the light that wanders about.</summary>
         public const int Fire = 8, Wisp = 0x1a;
         internal const int Bolt = 1;
+        /// <summary>The weapon a spell puts into the hand, thrown: it comes back.</summary>
+        internal const int Returning = 0xd;
+        /// <summary>The fire that goes on burning in the figure it strikes.</summary>
+        const int Clinging = 0x16;
         const int SlowBolt = 5, Hold = 7, Bite = 0x18;
 
         /// <summary>The dice of each type; the ones without do harm by a rule of their own or none.</summary>
@@ -49,6 +53,9 @@ namespace DreamForge.Games
         static bool Cold(int type) => type == 2 || type == 3 || type == 9 || type == 0x19;
         /// <summary>How far above the floor's zero a trap's or figure's missile is (<see cref="PlacedObject.Raise"/>).</summary>
         const int TrapRaise = -0x40;
+        /// <summary>The types a member's spell sends as low as a trap does; the others leave at the party's own height.</summary>
+        [PortedFrom("prophet-code2", "0x0001ed0c")]
+        static readonly int[] Sunk = { 2, 3, 4, 6, 0xc, 0x14, 0x16, 0x17, 0x18, 0x19 };
         /// <summary>More of them than this, and one that meets a wall is gone.</summary>
         const int WispsStay = 75;
         const int WebBit = 0x4000;
@@ -76,6 +83,7 @@ namespace DreamForge.Games
             var m = new PlacedObject { Row = row, Col = col, Type = type, Owner = Missiles.CasterTrap, Raise = TrapRaise };
             Turn(m, angle);
             m.Cell = CellOf(g, row, col);
+            if (type == Returning) m.Top = 1;       // on its way out
             if (Timed(type)) m.Count = g.Clock.GameClock + ticks;
             g.Missiles.Add(m);
             g.MissileCount = g.Missiles.Count;
@@ -86,20 +94,23 @@ namespace DreamForge.Games
         /// <summary>
         /// A missile flies from (<paramref name="row"/>, <paramref name="col"/>): heard when a member sends it or its place is
         /// in view, and brought clear at once of the figures round a trap or a figure, of the party round a member. A bite
-        /// keeps what figure sent it and with which attack (<paramref name="sender"/>: the type, the flags 8 bits higher).
+        /// keeps what figure sent it and with which attack (<paramref name="sender"/>: the type, the flags 8 bits higher). One that
+        /// stands on its place does so for <paramref name="life"/> ticks. A member who sends one is no longer unseen;
+        /// it flies <paramref name="low"/> from a wand, whatever its type.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00042f70, 0x0004370c")]
         [OriginalBug("DF-E378", "on the lowest difficulty the strength of the missiles of traps and figures was read behind the party's four records, from bits of the quest flags",
                      "their strength is 1 there and 5, 6 and 7 on the others (session, 23 December 2026, as Thomas decided for Menzoberranzan)", "0x0001a5fc, 0x0001ac34")]
         [OriginalBug("DF-E376", "on its way out of the figures a missile passed by number 5 and the difficulty of the list, not by the one that sent it",
                      "it is brought clear of every figure (as Thomas decided for Menzoberranzan)", "0x00042f70")]
-        public static IEnumerable<Request> Launch(GameState g, int type, int angle, int caster, int row, int col, int sender = 0)
+        public static IEnumerable<Request> Launch(GameState g, int type, int angle, int caster, int row, int col, int sender = 0, int life = 0, bool low = false)
         {
             bool member = caster >= 0 && caster < GameState.PartySize;
-            var m = Place(g, type, angle, 0, row, col);
+            if (member) CombatRules.BreakInvisibility(g, caster);
+            var m = Place(g, type, angle, Math.Max(life, 0), row, col);
             if (m == null) yield break;
             m.Owner = member ? caster : Missiles.CasterTrap + ((g.Story as ProphetHooks)?.Difficulty ?? 0);
-            if (member) m.Raise = 0;
+            if (member && !low && Array.IndexOf(Sunk, type) < 0) m.Raise = 0;
             m.Sender = sender;
             int sound = type >= 0 && type < LaunchSounds.Length ? LaunchSounds[type] : -1;
             if (sound != -1 && Heard(g, m)) SoundQueue.Queue(g, g.CombatSoundBase + sound, SoundQueue.FullVolume, 0, 1);
@@ -108,6 +119,9 @@ namespace DreamForge.Games
             {
                 yield return Request.Call(Fly(g, m, !member, member, done));
                 if (!member) NextPicture(g, m);
+                if (type != Returning || m.Top != 0) continue;
+                Missiles.BackInHand(g, caster);     // what it met stood right before the party
+                done.Value = true;
             }
             if (done.Value) Missiles.RemoveRecord(g, m, 0);
         }
@@ -145,7 +159,6 @@ namespace DreamForge.Games
         // direction each time. What bars the way ends it, a wall also the ones that fly through figures and the party.
         [PortedFrom("prophet-code2", "0x000427b0, 0x0003dbec")]
         [OriginalBug("DF-E562", "a missile that met the party on its way out of the figures was not used up by that and struck a second time", "session, 23 December 2026: it strikes once", "0x000428f9")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the thrown weapon that turns back (0x0d) comes with the spells")]
         static IEnumerable<Request> Fly(GameState g, PlacedObject m, bool hitsParty, bool hitsFigures, Out<bool> done)
         {
             int length = m.Type == SlowBolt ? 0x5555 : m.Type == Wisp ? 0x28b6 : Missiles.StepDistance;
@@ -155,6 +168,11 @@ namespace DreamForge.Games
             m.Row += dRow;
             m.Col += dCol;
             m.Cell = CellOf(g, m.Row, m.Col);
+            if (m.Type == Returning)
+            {
+                TurnOrArrive(g, m, hitsParty, done);
+                yield break;
+            }
             if (Heat(m.Type) > 0) Ignite(g, m.Type, m.Col >> 16, m.Row >> 16);
             if (FloorItems.MissileFits(g, m.Row, m.Col)) yield break;
             var met = new Out<bool>();
@@ -175,6 +193,30 @@ namespace DreamForge.Games
             m.Col = col;
             m.Cell = CellOf(g, row, col);
             if (bounces) Turn(m, Bounced(g, m.Direction));
+        }
+
+        /// <summary>The thrown weapon goes no further from the party than this many cells, in either direction of the map.</summary>
+        const int ReturningReach = 15;
+
+        // The thrown weapon after a step: a figure, whom it hits, a wall or the end of its reach turns it back; on its way
+        // back it hits nobody, and the first thing in its way, the party or not, is the end: the hand has it again.
+        [PortedFrom("prophet-code2", "0x000427b0, 0x00042f70")]
+        [OriginalBug("DF-E451", "thrown slantwise it was still over the party after its first step, was taken for one on its way back and struck nobody",
+                     "as confirmed for Menzoberranzan (owner, 23 December 2026): only a figure or the end of its way turns it", "0x00042bcb")]
+        static void TurnOrArrive(GameState g, PlacedObject m, bool worldStep, Out<bool> done)
+        {
+            bool free = FloorItems.MissileFits(g, m.Row, m.Col);
+            if (free && Math.Abs((m.Row >> 16) - (g.PartyY >> 16)) < ReturningReach && Math.Abs((m.Col >> 16) - (g.PartyX >> 16)) < ReturningReach) return;
+            if (m.Top == 0)
+            {
+                done.Value = true;
+                Missiles.BackInHand(g, m.Owner);
+                return;
+            }
+            bool met = !free && HitFigures(g, m);
+            if (!free && !worldStep && !met && InMap(g, m.Col >> 16, m.Row >> 16) && (g.Here.Data.WordAt(m.Cell) & 0x3F) == 0) return;      // the party it leaves
+            m.Top = 0;
+            Turn(m, (m.Direction + 180) % 360);
         }
 
         // Mostly straight back, else to a side.
@@ -209,7 +251,6 @@ namespace DreamForge.Games
         /// those two less.
         /// </summary>
         [PortedFrom("prophet-code2", "0x0001a5fc")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what type 0x16 leaves burning in a figure comes with the spells")]
         [OriginalBug("DF-E563", "the slow cloud (type 5) did nothing to figures: its rule stood behind the one that a missile without dice does no harm", "its rule holds (owner, 23 December 2026)", "0x0001a752, 0x0001a905")]
         public static bool HitFigures(GameState g, PlacedObject m)
         {
@@ -227,6 +268,11 @@ namespace DreamForge.Games
                 if (m.Type == Hold)
                 {
                     figure.Flags |= ProphetFigures.DazedBit;
+                    figure.Walk.ParalysedUntil = g.Clock.Ticks + (uint)(Dice.Roll(g.Random, 1, 4, 1, 0) * DazeStep);
+                }
+                if (m.Type == Clinging)
+                {
+                    figure.Flags = figure.Flags & ~ProphetFigures.DazedBit | ProphetFigures.BurningBit;
                     figure.Walk.ParalysedUntil = g.Clock.Ticks + (uint)(Dice.Roll(g.Random, 1, 4, 1, 0) * DazeStep);
                 }
                 if (m.Type == SlowBolt) FigureCombat.Hurt(g, i, CloudHarm(g, figure, type));
@@ -325,7 +371,8 @@ namespace DreamForge.Games
 
         /// <summary>
         /// The party tries to walk, whether it gets anywhere or not: what missiles are there strike it. A flying one is gone
-        /// then, but for those that fly through; the wisp is heard and stays, and the first time a companion has a word for it.
+        /// then, but for those that fly through, and the thrown weapon is in its hand again; the wisp is heard and stays, and
+        /// the first time a companion has a word for it.
         /// </summary>
         [PortedFrom("prophet-code2", "0x0004e51c")]
         public static IEnumerable<Request> Met(GameState g)
@@ -344,6 +391,7 @@ namespace DreamForge.Games
                 yield return Request.Call(HitParty(g, m, new Out<bool>()));
                 PlayImpact(g, m);
                 if (Flies(m.Type) && m.Type != Bolt && m.Type != SlowBolt) Missiles.RemoveRecord(g, m, 0);
+                if (m.Type == Returning) Missiles.BackInHand(g, m.Owner);
             }
             if (!wisp) yield break;
             SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 0, 1);

@@ -35,6 +35,7 @@ namespace DreamForge.Simulation
             var t = g.Spells;
             var pm = g.Party[target];
             int result = 1;
+            if (t.Cures?.Invoke(g, spell, target, caster) is int own) return own;
             if (spell == Potion)
             {
                 pm.Status &= ~g.Items.OintmentCures(pm);

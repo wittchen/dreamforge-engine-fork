@@ -43,7 +43,7 @@ namespace DreamForge.Tests
         {
             var g = StoneProphetItemTests.Party(cls);
             g.Story = new Hooks(g);
-            g.Spells = ProphetInventoryLayout.Scribing;
+            g.Spells = ProphetSpells.Tables;
             InventoryScreenTests.Open(g);
             while (g.Events.TryTake(out _)) { }
             return g;

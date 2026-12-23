@@ -28,13 +28,13 @@ namespace DreamForge.Games
 
         [PortedFrom("prophet-code2", "0x000219b0, 0x00020dc4, 0x00020b10, 0x00020c7c, 0x0002337c, 0x0002324c, 0x00021cc0, 0x00021eb0, 0x00023b58, 0x00023a78, 0x000443e0, 0x00044a14, 0x000833a9, 0x000833e1, 0x000833fa")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the lines is the engine's own")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the names of the effects come with the spells")]
         [OriginalBug("DF-E552", "clerics got the tenth more experience for a high intelligence, as mages do, not for wisdom", "for wisdom, 16 or more (owner, 23 December 2026)", "0x00044a14")]
         [OriginalBug("DF-E553", "the bonus of constitution was added after a level's hit points were shared among the classes and had no least value, so a level could cost hit points",
                      "a level gives at least one (owner, 23 December 2026)", "0x0002324c")]
         internal static readonly CombatTables Tables = new CombatTables
         {
             PoisonFeels = "The poison burns in {0}.", DiseaseFeels = "The sickness weakens {0}.", EffectWearsOff = "{1} no longer works on {0}.",
+            EffectNames = ProphetInventoryLayout.PlayText,
             Texts = new CombatTexts
             {
                 LosesLevel = "{0} has lost a level.", GainsLevel = "{0} has reached a new level.",
@@ -49,9 +49,21 @@ namespace DreamForge.Games
             FarFlags = ShootsBite | ShootsLightning | ShootsFire, TouchFlags = ShootsCloud, UndeadSightDice = int.MaxValue,
             NoExperienceBit = ProphetFigures.RisesBit, PeacefulBit = ProphetFigures.PeacefulBit, FiguresDieInSight = true, FigureHurt = FigureHurt,
 
+            // the spells in hand, by their bit, and what the party's counters count
+            SpellItems = new[] { 0, 0x4d, 0x4e, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57 }, MissileSinks = 0x40,
+            TempHitPointItem = DrainingSpell, SpellSoundRank = 2, ReturningMissile = ProphetMissiles.Returning, ReturningMissileItem = ReturningSpell,
+            CountedEffects = new[]
+            {
+                (0x11, SpellCounter.SeeIllusions), (0x29, SpellCounter.SeeIllusions), (0x12, SpellCounter.DetectUndead),
+                (0x14, SpellCounter.DetectMagic), (0x19, SpellCounter.DetectEnemies),
+            },
+
+            SeesInvisibleEffect = 0x1d,
+            KeepsEffect = (c, effect) => effect == RecoveryEffect && c.Race == ProphetItems.WrappedRace && (c.Status & CombatRules.StatusDead) != 0,
+
             // the party's blows
             LargeTypes = new[] { 3, Type5, Type8, 0xd, 0xe, 0x10, Holder, 0x12, 0x13, CloudType, 0x1c, Type1E },
-            PlusAddsDamage = true, LeastDamage = 0, FistsAddStrength = true, HitSound = 0x41, MissSound = 0x42, MissSoundRank = 2, BackstabEffect = 0x34,
+            PlusAddsDamage = true, LeastDamage = 0, FistsAddStrength = true, HitSound = 0x41, MissSound = 0x42, MissSoundRank = 2, BackstabEffect = 0x34, BackstabEndsWithBlow = true,
             NeverHitTypes = new[] { Gazer, 0xf }, UnseenBit = ProphetFigures.InvisibleBit, StatusRollChange = new[] { (StatusDazed, -2), (StatusBlinded, -4) },
             BluntBits = MonsterType.ImmuneBlunt | 0x10000, EdgedBits = MonsterType.ImmuneEdged | 0x10000, HardToHurtGrowls = new[] { 0x4b, 0x15 },
             EndsOnAttack = new[] { CombatRules.InvisibleToUndeadTimer, 0x35 }, KeepsInvisible = 4, InvisibleEndSound = 0x2f, UndeadInvisibleEndSound = 0x31,
@@ -300,6 +312,7 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x0002229c")]
         [OriginalBug("DF-E559", "quest flag 100 warded off the paralysis and the blindness of a bite from afar but not those of a blow", "it wards off both (owner, 23 December 2026)", "0x0002229c")]
         [NotOriginal(NotOriginalKind.Inferred, "status 0x10 is taken for blindness: it takes 4 off the attack roll and does nothing else, and the program has no name for it")]
+        [OriginalBug("DF-E670", "the priest's spell that frees a member's limbs only ended a paralysis; while it lasted the next one took hold all the same", "Thomas, 23.12.2026: it wards it off, as the ring does", "0x0002229c")]
         internal static void Afflict(GameState g, int figureType, int flags, int member, bool fromAfar)
         {
             var c = g.Party[member];
@@ -307,7 +320,7 @@ namespace DreamForge.Games
             bool immune = c.Race == ProphetItems.DeadRace, warded = g.TestQuestFlag(WardFlag) != 0;
             if (fromAfar && immune) return;
             if (((flags & Paralyses) != 0 || (abilities & ParalysingAbility) != 0) && !InHand(c, HoldWard) && !GameClock.WearsRing(c, FreeActionRing)
-                && !CombatRules.SavingThrow(g, member) && !immune && !warded)
+                && !c.HasEffect(ProphetSpellCasts.FreeAction) && !CombatRules.SavingThrow(g, member) && !immune && !warded)
             {
                 c.Status |= CombatRules.StatusParalysed;
                 c.ParalysedUntil = g.Clock.GameClock + ParalysisTicks;
@@ -362,7 +375,7 @@ namespace DreamForge.Games
                      "it does the damage of its record (owner, 23 December 2026)", "0x00023b58")]
         public static void WeaponHit(GameState g, int member, int weapon, PlacedObject figure, ref int damage)
         {
-            const int beast = 0x38, wrappings = 4;
+            const int wrappings = 4;
             var c = g.Party[member];
             int strength = CombatRules.StrengthDamageBonus(g, member);
             if (weapon == -1)
@@ -372,7 +385,7 @@ namespace DreamForge.Games
                     int body = c.Items[PartyInventory.SlotBody];
                     damage = Dice.Roll(g.Random, 1, 5, 0, strength + 1) + (body != -1 && g.ItemTypes[body].Kind == wrappings ? 4 : 0);
                 }
-                else if (c.Race == ShifterRace && g.TestQuestFlag(beast) != 0) damage = Dice.Roll(g.Random, 1, 4, 0, strength);
+                else if (c.Race == ShifterRace && g.TestQuestFlag(ProphetChange.OtherShape) != 0) damage = Dice.Roll(g.Random, 1, 4, 0, strength);
             }
             else if (weapon == BaneOfUndead && g.TypeNumbered(figure.Type).IsUndead) damage = Dice.Roll(g.Random, 2, 4, 0, strength + g.ItemTypes[weapon].Enchantment);
             else if (weapon == PoisonedWeapon)
@@ -384,6 +397,66 @@ namespace DreamForge.Games
             }
         }
 
+        // ------------------------------------------------------------------ the spells in a hand
+
+        /// <summary>The spells in a hand the rules name: one that chills, the thrown one that comes back, one that gives what it takes, one that holds.</summary>
+        public const int ChillingSpell = 0x4d, ReturningSpell = 0x4e, DrainingSpell = 0x50, HoldingSpell = 0x57;
+        const int FirstSpentSpell = 0x52, UndoingSpell = 0x55, BurningSpell = 0x56;
+        /// <summary>What lets a dead member of the ninth people recover: it outlives death.</summary>
+        const int RecoveryEffect = 0x23;
+
+        /// <summary>Whether a spell in a hand is spent with one blow, whether it hits or not.</summary>
+        [PortedFrom("prophet-code2", "0x00046e7c")]
+        internal static bool SpentWithBlow(int item) => item == ChillingSpell || item == 0x4f || item == DrainingSpell || item >= FirstSpentSpell && item <= UndoingSpell;
+
+        /// <summary>The damage of the spells in a hand and their sound (<see cref="IStoryHooks.SpellItemDamage"/>); one leaves a figure 1d4 hit points at most.</summary>
+        [PortedFrom("prophet-code2", "0x00023b58")]
+        [OriginalBug("DF-E672", "what keeps two kinds of figures from rising again was told only after the blow of two spells in the hand, so one that died of it rose all the same", "Thomas, 23.12.2026: before the harm", "0x00023b58")]
+        public static int SpellItemDamage(GameState g, int member, int item, PlacedObject figure, out int sound)
+        {
+            int Roll(int count, int sides, int each = 0, int add = 0) => Dice.Roll(g.Random, count, sides, each, add);
+            sound = item == 0x51 ? 0xc : item == UndoingSpell ? 0x24 : item >= FirstSpentSpell && item < UndoingSpell ? 9 : -1;
+            int mage = CombatRules.ClassLevel(g, ItemRules.ClassMage, member);
+            if ((item == DrainingSpell || item == BurningSpell) && RisesAgain(figure.Type)) figure.Flags &= ~ProphetFigures.RisesBit;
+            switch (item)
+            {
+                case ChillingSpell: return Roll(1, 8, 0, mage);
+                case 0x4f: return Roll(2, 4);
+                case DrainingSpell: return Roll(mage / 2 + 1, 6);
+                case 0x51: return Roll(2, 6);
+                case 0x52: return Roll(1, 8);
+                case 0x53: return Roll(2, 8, 1);
+                case 0x54: return Roll(3, 8, 3);
+                case UndoingSpell: return Math.Max(0, figure.Hp - Roll(1, 4));
+                case BurningSpell: return Roll(1, 4, 4, 2);
+                case HoldingSpell: return Roll(1, 10);
+                default: return 0;
+            }
+        }
+
+        const int NotHeld = 0x20;
+
+        /// <summary>What a spell in the hand of member <paramref name="member"/> does beside the <paramref name="damage"/> it has done to <paramref name="figure"/>.</summary>
+        [PortedFrom("prophet-code2", "0x00023b58")]
+        public static void SpellStruck(GameState g, int member, int item, PlacedObject figure, int damage)
+        {
+            if (damage == 0) return;
+            var type = g.TypeNumbered(figure.Type);
+            if (item == HoldingSpell && ((type.Resistance | type.Immunity) & NotHeld) == 0) Hold(g, figure);
+        }
+
+        /// <summary>Whether the staff that holds has any hold on <paramref name="type"/>.</summary>
+        internal static bool CanBeHeld(MonsterType type) => (type.Resistance & NotHeld) == 0;
+
+        /// <summary>The figure stands still for up to 0x2d0 ticks, a fifth of the times for none.</summary>
+        [PortedFrom("prophet-code2", "0x00023b58, 0x00046e7c")]
+        [OriginalBug("DF-E673", "the end of the hold was written where a figure's step does not look, so its next step freed the figure", "Thomas, 23.12.2026: it is held as long as was rolled", "0x000478c5, 0x000240d5")]
+        internal static void Hold(GameState g, PlacedObject figure)
+        {
+            figure.Flags |= FigureWalk.HeldBit;
+            figure.Walk.HeldUntil = g.Clock.Ticks + (uint)(Monsters.Below(g, 5) * 0xb4);
+        }
+
         /// <summary>The game ticks between two points of harm the poison of the weapon does.</summary>
         public const int PoisonStep = 0x438;
 
@@ -392,6 +465,16 @@ namespace DreamForge.Games
         {
             for (int i = 0; i < g.Here.Monsters.Count; i++)
                 if ((g.Here.Monsters[i].Flags & ProphetFigures.PoisonedBit) != 0 && !g.Here.Monsters[i].Absent) FigureCombat.Hurt(g, i, 1);
+        }
+
+        /// <summary>The figures fire clings to take 1d3 in three of the five steps of the timed scripts, before those run.</summary>
+        [PortedFrom("prophet-code2", "0x0003c474, 0x0003c534")]
+        internal static void BurningSuffer(GameState g)
+        {
+            const int first = 2, last = 4, stepTicks = 0xB4;
+            if (g.Clock.GameClock <= g.TimedScriptMark + stepTicks || g.TimedScriptPhase < first || g.TimedScriptPhase > last) return;
+            for (int i = 0; i < g.Here.Monsters.Count; i++)
+                if ((g.Here.Monsters[i].Flags & ProphetFigures.BurningBit) != 0 && !g.Here.Monsters[i].Absent) FigureCombat.Hurt(g, i, Dice.Roll(g.Random, 1, 3, 0, 0));
         }
 
         /// <summary>A skin of water thrown at a figure: it burns two types and keeps them from rising again, two others flee, nobody else minds (<see cref="CombatTables.ItemOnFigure"/>).</summary>

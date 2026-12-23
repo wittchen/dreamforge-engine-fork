@@ -38,7 +38,7 @@ namespace DreamForge.Simulation
         public int Cut;
         /// <summary>The upper layer drawn before it at <see cref="Size"/> with <see cref="SpriteFrames.UpperLayerCut"/>; -1 none.</summary>
         public int UpperImage;
-        /// <summary>The glow drawn after it at its distance, without a cut, or the mark of its state (<see cref="DrawTables.StateMark"/>), <see cref="HaloLift"/> rows higher; -1 none.</summary>
+        /// <summary>The glow drawn after it at its distance, without a cut, or the mark of its state (<see cref="DrawTables.StateMark"/>), <see cref="HaloLift"/> rows higher (below 0 lower, <see cref="DrawTables.FigureGlow"/>); -1 none.</summary>
         public int HaloImage;
         public int HaloLift;
         /// <summary>The shadow drawn before it, unlit, and how many rows the foot of its canvas is above the floor (<see cref="DrawTables.Shadow"/>); -1 none.</summary>
@@ -231,7 +231,7 @@ namespace DreamForge.Simulation
             for (int i = 0; i < s.Monsters.Count; i++)
             {
                 var m = s.Monsters[i];
-                if (m.Absent || t.Hidden != null && t.Hidden(m, s.SeesHidden)) continue;
+                if (m.Absent || t.Hidden != null && t.Hidden(m)) continue;
                 ref var e = ref entries[count];
                 var type = s.MonsterTypeOf(m.Type);
                 if (!s.InView(m.Cell)) continue;
@@ -444,10 +444,13 @@ namespace DreamForge.Simulation
                     e.Marked = e.UpperImage >= 0;
                     e.Light += lighter;
                 }
-                if (monster != null && (monster.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0)
+                if (monster != null && (monster.Flags & PlacedObject.GlowBit) != 0 && s.FigureGlow != null) (e.HaloImage, e.HaloLift) = s.FigureGlow(monster);
+                else if (monster != null && (monster.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0)
                     e.HaloImage = t.SpriteBase[(int)SpriteKind.Missile] + t.GlowPicture;
                 if (monster != null && s.StateMark != null) (e.HaloImage, e.HaloLift) = s.StateMark(monster);
                 if (monster != null && t.Shadow != null) (e.ShadowImage, e.ShadowRaise) = t.Shadow(monster);
+                if (monster != null && t.SeenAs != null) e.Image += t.SeenAs(monster, s.SeesInvisible);
+                if (monster != null && t.Unseen != null && t.Unseen(monster, s.SeesInvisible)) e.Image = -1;
                 e.Order = rank;
                 drawn[at] = true;
             }
@@ -538,12 +541,12 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public static bool Labelled(GameState g, in DrawEntry e)
         {
-            if (g.DetectUndead == 0 && g.DetectEnemies == 0 || g.Spells.DetectLabelPicture < 0) return false;
+            if ((g.DetectUndead == 0 || g.Spells.DetectLabelEnemiesOnly) && g.DetectEnemies == 0 || g.Spells.DetectLabelPicture < 0) return false;
             if (e.Kind != SpriteKind.Monster || g.Here == null || e.Index < 0 || e.Index >= g.Here.Monsters.Count) return false;
             var m = g.Here.Monsters[e.Index];
-            if (g.Spells.DetectLabelTypesBelow == 0) return !m.Dead && g.TypeNumbered(m.Type).Hostile;
+            if (g.Spells.DetectLabelTypesBelow == 0) return !m.Dead && SpellRules.HostileFigure(g, m);
             if (m.Type >= g.Spells.DetectLabelTypesBelow) return false;
-            return g.DetectEnemies != 0 || (g.TypeNumbered(m.Type).Immunity & NoLabel) == 0;
+            return g.DetectEnemies != 0 || !CombatRules.Proof(g, g.TypeNumbered(m.Type), NoLabel);
         }
 
         /// <summary>A figure of the list is near enough for a click to attack it (ATTACK_MIN_SCALE).</summary>

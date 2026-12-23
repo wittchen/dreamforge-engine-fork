@@ -44,8 +44,8 @@ The story runs from a new game to the ending in the tests, and a way leads to ev
 
 ### Ravenloft: Stone Prophet (1995)
 
-- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the fight against its figures with weapons, thrown things and missiles, experience and levels, the defeat; items, the inventory, potions, documents and the stones that take the party elsewhere; the conversations, the companions, the party's remarks and the story's scenes; saving and loading with the original's menu and screens, quick save and quick load; the films with their music, sounds and voices; the title with its menu, the creation of two characters on the cards, a new game with them or with the party of one of your own saves of the rebuilt *Strahd's Possession*, the options and the credits; the music of the places and of an enemy near, sound effects and voices; the automap with notes and memory.
-- Missing: the spells of the party and the rest.
+- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the fight against its figures with weapons, thrown things and missiles, experience and levels, the defeat; items, the inventory, potions, documents and the stones that take the party elsewhere; the conversations, the companions, the party's remarks and the story's scenes; saving and loading with the original's menu and screens, quick save and quick load; the films with their music, sounds and voices; the title with its menu, the creation of two characters on the cards, a new game with them or with the party of one of your own saves of the rebuilt *Strahd's Possession*, the options and the credits; the music of the places and of an enemy near, sound effects and voices; the automap with notes and memory; the spells of mages and priests with their books and the window they are cast from, what a class or a people can do without a book, scrolls, wands and staffs, and the rest.
+- Not yet: played through from the start to the end, and checked against the original in play.
 
 ## Playing
 

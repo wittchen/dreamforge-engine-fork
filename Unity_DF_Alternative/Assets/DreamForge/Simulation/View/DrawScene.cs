@@ -44,6 +44,10 @@ namespace DreamForge.Simulation
         public int[] FlickeringMissiles = Array.Empty<int>();
         /// <summary>The glow drawn over a glowing figure, counted from the missiles' first picture (0x41 in the original's code); -1 none.</summary>
         public int GlowPicture = -1;
+        /// <summary>The glow over a glowing figure and how many rows higher than the figure's canvas it is drawn (below 0 lower), in a game whose glow moves (P); null for the one picture.</summary>
+        public Func<GameState, PlacedObject, (int Image, int Lift)> FigureGlow;
+        /// <summary>What is added to the picture of a figure seen by a party that does (not) see the invisible (P: the ones that hide in another shape); null: nothing.</summary>
+        public Func<PlacedObject, bool, int> SeenAs;
 
         /// <summary>The RES3 picture of a figure before its view, and whether its view is added, in a game with its own choice; null for S's.</summary>
         public Func<DrawTables, MonsterType, PlacedObject, (int Image, bool Turns)> FigurePicture;
@@ -61,8 +65,14 @@ namespace DreamForge.Simulation
         public bool NoLights;
         /// <summary>A figure type's shade is taken off the shade step like a light (P), not used as S's shift in the table.</summary>
         public bool ShadeIsLight;
-        /// <summary>The figures that are not drawn, by whether the party sees the invisible (<see cref="RayCastState.SeesHidden"/>), and what is drawn see-through (<see cref="DrawEntry.SeeThrough"/>); null: none.</summary>
-        public Func<PlacedObject, bool, bool> Hidden;
+        /// <summary>The figures that are not there for the view at all; null: none.</summary>
+        public Func<PlacedObject, bool> Hidden;
+        /// <summary>
+        /// The figures without a picture of their own, by whether the party sees the invisible (<see cref="RayCastState.SeesInvisible"/>):
+        /// they stay in the list, can be struck and show what marks them; null: none.
+        /// </summary>
+        public Func<PlacedObject, bool, bool> Unseen;
+        /// <summary>What is drawn see-through (<see cref="DrawEntry.SeeThrough"/>); null: nothing.</summary>
         public Func<SpriteKind, PlacedObject, bool> SeeThrough;
         /// <summary>The fixture types drawn in two layers, where they are no range; null: <see cref="TwoLayerFirst"/> to <see cref="TwoLayerLast"/>.</summary>
         public int[] TwoLayerTypes;
@@ -132,6 +142,8 @@ namespace DreamForge.Simulation
         public Func<PlacedObject, (int Image, int Lift, int Lighter)> FigureMark;
         /// <summary><see cref="DrawTables.StateMark"/> for this scene's party.</summary>
         public Func<PlacedObject, (int Image, int Lift)> StateMark;
+        /// <summary><see cref="DrawTables.FigureGlow"/> for this scene's party.</summary>
+        public Func<PlacedObject, (int Image, int Lift)> FigureGlow;
         /// <summary>The fixture each fixture group takes its facing from (g_view_group_fixture), -1 none.</summary>
         public int[] GroupFixture = FixtureGroups.Default.NoFixtures();
         /// <summary>The map cell (row * width + column) was crossed by the last ray cast (map bit 6, in_view).</summary>
@@ -147,8 +159,8 @@ namespace DreamForge.Simulation
         /// <summary>The column records of the last ray cast, which the lights the collectors meet brighten (g_view.columns), and the map's width.</summary>
         public ViewColumn[] Columns = Array.Empty<ViewColumn>();
         public int MapWidth;
-        /// <summary>The party sees the invisible (<see cref="RayCastState.SeesHidden"/>).</summary>
-        public bool SeesHidden;
+        /// <summary>The party sees the invisible (<see cref="RayCastState.SeesInvisible"/>).</summary>
+        public bool SeesInvisible;
         /// <summary>The level's walls are two rows high (<see cref="DrawTables.MissileLayers"/>).</summary>
         public bool TwoRows;
 
@@ -173,6 +185,7 @@ namespace DreamForge.Simulation
                 MonsterTypes = g.MonsterTypes,
                 FigureMark = tables.FigureMark == null ? null : m => tables.FigureMark(g, m),
                 StateMark = tables.StateMark == null ? null : m => tables.StateMark(g, m),
+                FigureGlow = tables.FigureGlow == null ? null : m => tables.FigureGlow(g, m),
                 GroupFixture = here.GroupFixture,
                 InView = cell => cell >= 0 && cell < map.Cells.Length && map.Cells[cell].InView,
                 FogLimit = g.FogLimit,
@@ -183,7 +196,7 @@ namespace DreamForge.Simulation
                 Ticks = () => g.Clock.Ticks,
                 Columns = g.Rays.Columns,
                 MapWidth = map.Width,
-                SeesHidden = g.Rays.SeesHidden,
+                SeesInvisible = g.Rays.SeesInvisible,
                 TwoRows = LevelTextures.Rows(map.Header) == 2,
             };
         }

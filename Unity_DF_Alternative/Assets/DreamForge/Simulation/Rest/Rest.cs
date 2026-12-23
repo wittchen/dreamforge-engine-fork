@@ -39,6 +39,7 @@ namespace DreamForge.Simulation
         /// a point where a hostile figure stands (<see cref="PartyMotion.PointInHostile"/>), else true.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_area_enclosed")]
+        [PortedFrom("prophet-code2", "0x00014cf0")]
         [NotOriginal(NotOriginalKind.Inferred, "a ray that leaves the map stops as at a wall: the levels are closed by walls, and the original read the bytes beyond the map")]
         [OriginalBug("DF-E45", "the rays took their step from move_step_vector, which with step movement on gives one whole-cell step per 45-degree sector: the 360 rays were eight rays stepping whole cells, " +
                                "a hostile figure off those eight lines was not met, and the quick start allowed the rest in step movement with the assassin in view (the fork's find)",
@@ -51,7 +52,7 @@ namespace DreamForge.Simulation
                 int col = g.PartyX, row = g.PartyY;
                 int dRow = FixedMath.MulTrig(RayStep, g.View.Sine[angle + 90]);     // move_step_vector's free movement (DF-E45)
                 int dCol = -FixedMath.MulTrig(RayStep, g.View.Sine[angle]);
-                for (;;)
+                for (int step = 0; g.Spells.RestRaySteps == 0 || step < g.Spells.RestRaySteps; step++)
                 {
                     col += dCol;
                     row += dRow;
@@ -76,6 +77,7 @@ namespace DreamForge.Simulation
         /// both axes on a cell that has been seen.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_blocked")]
+        [PortedFrom("prophet-code2", "0x00014dac")]
         [NotOriginal(NotOriginalKind.Addition, "the fixed places (level 0x1d east of column 0x41 refused, the room of level 0xb allowed) are the game's table (SpellTables.RestPlaces); " +
                                                "g_rest_enclosed, which the original sets here, is read nowhere and is not kept")]
         public static bool Blocked(GameState g)
@@ -87,8 +89,11 @@ namespace DreamForge.Simulation
             var lv = g.Here.Data;
             foreach (var m in g.Here.Monsters)
             {
-                if (m.Absent || m.Dead) continue;                  // in M the dead lie where they fell
-                if (!g.TypeNumbered(m.Type).Hostile) continue;
+                if (g.Spells.RestFears != null)
+                {
+                    if (!g.Spells.RestFears(g, m)) continue;
+                }
+                else if (m.Absent || m.Dead || !g.TypeNumbered(m.Type).Hostile) continue;     // in M the dead lie where they fell
                 if (Monsters.InView(g, m.Cell)) return true;
                 if (System.Math.Abs((m.Row >> 16) - row) < g.Spells.RestNearCells && System.Math.Abs((m.Col >> 16) - col) < g.Spells.RestNearCells) return true;
                 if (System.Math.Abs((m.Row >> 16) - row) < 0xf && System.Math.Abs((m.Col >> 16) - col) < 0xf && Seen(g, m.Cell)) return true;
@@ -117,6 +122,7 @@ namespace DreamForge.Simulation
         /// a figure that fits nowhere goes back. False when none came.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_wandering_monster")]
+        [PortedFrom("prophet-code2", "0x00014ef0")]
         [OriginalBug("B036", "the two column attempts took the party's row as the figure's column and kept the row of the attempt above, so the figure could land anywhere on the level and the rest still ended",
                      "Thomas, 18.12.2026: fixed - the left and right attempts stand on the party's row, one column beside the party's", "src/game/party/rest.c:137-141")]
         [OriginalBug("DF-E46", "the figure moved beside the party kept its old cell index, so the tests of its cell in view read the old cell until it moved (the fork's find)",
@@ -169,6 +175,7 @@ namespace DreamForge.Simulation
         /// priest whose prayers are pending (its ready minute set) leaves <see cref="RestState.PriestPending"/> once.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_count_unlearned")]
+        [PortedFrom("prophet-code2", "0x000150c0")]
         [OriginalBug("DF-E42", "the caster slot was tested as a truth value (slot != 0), so a member whose casting class is in its first class slot (a pure mage or cleric) left nothing, while one without the class (slot -1) counted its cells; " +
                                "a pure caster who died of poison or disease kept the rest from ending by itself (the fork's find)",
                      "Thomas, 18.12.2026: fixed - a mage caster (slot 0 or more) leaves its missing uses", "src/game/party/rest.c:170-171")]
@@ -197,6 +204,7 @@ namespace DreamForge.Simulation
         /// armed, else 0 (also at once for a cell not known or without casts left).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_cast_cure")]
+        [PortedFrom("prophet-code2", "0x00015208")]
         [NotOriginal(NotOriginalKind.Placeholder, "the party panels drawn after each cast (hud_draw_party_panels) are the presentation's: it draws the party strip from the state")]
         public static int CastCure(GameState g, RestState rs, RestCureRequest req)
         {
@@ -213,6 +221,7 @@ namespace DreamForge.Simulation
         /// The rest (the game menu's "rest"). Refused with a message when <see cref="Blocked"/>. Otherwise rests in steps of
         /// 10 game minutes until nothing is left to recover or Escape is pressed: once at the start, when someone is hurt
         /// and a priest with a healing spell (or a paladin) is there, the player is asked whether the casters should heal;
+        /// a game whose party thirsts asks too when no priest has prayed for water, and once when none is left;
         /// per step the effects expire, a wandering monster may end the rest at once, the first poisoning and the first
         /// disease ask whether to go on (no: the rest ends), poison and disease deal their damage, the casters heal, hit
         /// points come back by the day, and once the rest time is up each spell relearned is announced. At the end the open
@@ -221,6 +230,7 @@ namespace DreamForge.Simulation
         /// game clock first (game_menu does), so the rest's frames add no ticks to it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_party")]
+        [PortedFrom("prophet-code2", "0x000154dc")]
         [OriginalBug("B035", "(a) the answer to the healing prompt was only set when the prompt was asked, otherwise read from an uninitialised local",
                      "Thomas, 18.12.2026: fixed - not asked means no healing", "src/game/party/rest.c:222, :241")]
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 18.12.2026: the rest shows one frame per 10-minute step (SpellTables.RestStepTicks, the scene captured so the sky follows the hours), " +
@@ -244,6 +254,12 @@ namespace DreamForge.Simulation
                 yield return Request.Call(ConfirmDialog.Ask(g, t.RestHealPrompt, answer));
                 rs.HealWanted = answer.Value;
             }
+            if (RestRules.WaterPrayerMissing(g, rs))
+            {
+                var goOn = new Out<int>();
+                yield return Request.Call(ConfirmDialog.Ask(g, t.RestNoWaterPrayed, goOn));
+                if (goOn.Value == 0) yield break;
+            }
             var cure = new RestCureRequest();
             var learned = new RestLearned();
             var key = new Out<int>();
@@ -251,7 +267,20 @@ namespace DreamForge.Simulation
             do
             {
                 if (RestRules.Finished(rs)) break;
-                RestRules.StepTime(g, rs);
+                while (RestRules.StepTime(g, rs))
+                {
+                    int living = RestRules.Living(g);
+                    yield return Request.Call(t.RestHour(g, rs.HourBefore));
+                    RestRules.HourDone(g, rs, living);
+                    if (!RestRules.WaterGone(g, rs)) continue;
+                    var goOn = new Out<int>();
+                    yield return Request.Call(ConfirmDialog.Ask(g, t.RestWaterGone, goOn));
+                    if (goOn.Value == 0)
+                    {
+                        GameClock.Set(g, g.Clock.GameClock);
+                        yield break;
+                    }
+                }
                 MemberEffects.ExpireEffects(g);
                 if (RestRules.StepWander(g, rs) == RestRules.Monster)
                 {
@@ -276,6 +305,7 @@ namespace DreamForge.Simulation
                 }
                 if (rs.HealWanted != 0)
                     while (RestRules.HealNext(g, rs, cure)) RestRules.HealCured(rs, cure, CastCure(g, rs, cure));
+                RestRules.StepWater(g, rs);
                 RestRules.StepRecover(g, rs);
                 if (rs.TimeUp != 0)
                 {

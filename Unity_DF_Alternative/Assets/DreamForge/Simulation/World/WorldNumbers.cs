@@ -85,8 +85,8 @@ namespace DreamForge.Simulation
         public Func<GameState, int, IEnumerable<Request>> FigureBlow = FigureCombat.Blow;
         /// <summary>One world step of a missile in a game that moves them its own way (P); the result: it is done and leaves the list. Null: <see cref="Missiles.WorldStep"/>'s.</summary>
         public Func<GameState, PlacedObject, Out<bool>, IEnumerable<Request>> MissileStep;
-        /// <summary>The launch of a missile in such a game: its type, angle, caster, row and column. Null: <see cref="Missiles.Launch"/>'s.</summary>
-        public Func<GameState, int, int, int, int, int, IEnumerable<Request>> MissileLaunch;
+        /// <summary>The launch of a missile in such a game: its type, angle, caster, row, column and the ticks it lasts (-1 none given). Null: <see cref="Missiles.Launch"/>'s.</summary>
+        public Func<GameState, int, int, int, int, int, int, IEnumerable<Request>> MissileLaunch;
         /// <summary>
         /// A game's own exits and pits in passable walls (P, column and row, its record): asked when the party touches one;
         /// 0 it blocks, 1 the party passes, 2 it went elsewhere. Then figures and missiles never pass them. Null: an exit

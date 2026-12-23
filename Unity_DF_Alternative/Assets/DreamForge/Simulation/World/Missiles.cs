@@ -71,7 +71,7 @@ namespace DreamForge.Simulation
         {
             if (g.Numbers.MissileLaunch != null)
             {
-                yield return Request.Call(g.Numbers.MissileLaunch(g, type, angle, caster, row, col));
+                yield return Request.Call(g.Numbers.MissileLaunch(g, type, angle, caster, row, col, life));
                 yield break;
             }
             var t = g.Combat;

@@ -46,6 +46,14 @@ namespace DreamForge.Simulation
         /// the priest's member buttons (the mage's the next entry; picture 0 up, 1 chosen).
         /// </summary>
         public int PriestPicture, MagePicture, Buttons;
+        /// <summary>The mage's member buttons where they are not the entry after the priest's (P: one set for both books); -1: they are.</summary>
+        public int MageButtons = -1;
+        /// <summary>The row of the chosen member's name; the others' is 2.</summary>
+        public int TabRow = 1;
+        /// <summary>The column a name too wide for its button begins at, at the earliest (P: 0); without one it runs off the screen.</summary>
+        public int TabNameFrom = int.MinValue;
+        /// <summary>The picture stands dimmed behind the list and is shown bright at the screen's edge; false (P): it always has its own colours.</summary>
+        public bool Dimmed = true;
         /// <summary>The COLORS entries of the priest's and the mage's screen.</summary>
         public int PriestPalette, MagePalette;
         /// <summary>The six levels' lists: the top row and the left column of each (g_spellbook_list_pos).</summary>
@@ -180,7 +188,7 @@ namespace DreamForge.Simulation
             {
                 if (Mouse.PollButtons(g) == 0)
                 {
-                    if (g.Input.PointerRow == EdgeRow || g.Input.PointerCol == EdgeCol) PalettePeek(g, picture, palette);
+                    if ((g.Spells.Book?.Dimmed ?? true) && (g.Input.PointerRow == EdgeRow || g.Input.PointerCol == EdgeCol)) PalettePeek(g, picture, palette);
                     else PaletteDim(g, palette);
                     yield return Request.Frame(1);
                     continue;
@@ -216,6 +224,7 @@ namespace DreamForge.Simulation
         /// the screen fades out, the page is shown in palette <paramref name="palette"/> dimmed, and the screen fades in.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_draw_list")]
+        [PortedFrom("prophet-code2", "0x00016360, 0x00016a8c")]
         [NotOriginal(NotOriginalKind.Addition, "the palette's fades are the presentation's (GameState.PaletteFadesOut, PaletteFadesIn); each waits FadeTicks, as long as the original's fade took; " +
                                                "the whole-screen layer lies over the play screen until the list is shown (so the play screen and the page over it, the menu's strip, fade out), then instead of it, the page closed")]
         [NotOriginal(NotOriginalKind.Placeholder, "the pointer's pictures remapped to the colours the dimming leaves (gfx_image_remap of the cursor shapes) are the presentation's; the colour map is kept for the texts drawn later")]
@@ -239,9 +248,9 @@ namespace DreamForge.Simulation
                 if (k == DoneButton || SpellBooks.CasterSlot(g, kind, k) >= 0)
                 {
                     if (art != null && art.HudBase >= 0 && l != null)
-                        page.Draw(art.Sprite(0, art.HudBase + l.Buttons + kind, k == selected ? 1 : 0), k * ButtonStep + ButtonCol, ButtonRow);
+                        page.Draw(art.Sprite(0, art.HudBase + (kind == SpellBooks.Mage && l.MageButtons != -1 ? l.MageButtons : l.Buttons + kind), k == selected ? 1 : 0), k * ButtonStep + ButtonCol, ButtonRow);
                     string word = k == DoneButton ? l?.Done : g.Party[k].Name;
-                    Centred(page, font, b, (k != selected ? 1 : 0) + 1, k * ButtonStep + ButtonCol + 1, ButtonTextWidth, word);
+                    Centred(page, font, b, k != selected ? 2 : l?.TabRow ?? 1, k * ButtonStep + ButtonCol + 1, ButtonTextWidth, word, l?.TabNameFrom ?? int.MinValue);
                 }
             }
             for (int level = 0; level < Levels; level++)
@@ -269,7 +278,7 @@ namespace DreamForge.Simulation
             g.PaletteFadesOut++;
             yield return Request.Frame(FadeTicks);              // pal_fade_out
             g.ScreenPalette = palette;                          // pal_load, pal_blend_toward
-            g.ScreenPaletteDimmed = true;
+            g.ScreenPaletteDimmed = l?.Dimmed ?? true;
             SetIdentity(b.ColourMap);                           // the map the pointer's pictures were remapped through
             foreach (var (from, to) in l?.PointerColours ?? Array.Empty<(int, int)>()) b.ColourMap[from] = (byte)to;
             g.Screen.ClosePage();                               // the page over the play screen (the menu's strip) faded out with it and would lie over the list
@@ -404,11 +413,11 @@ namespace DreamForge.Simulation
                 for (int k = 0; k < sheet.Count; k++) page.Draw(Picture.Of(sheet, k, "RES0", entry), 0, row + k * sheet.Height, clip: clip);
         }
 
-        // text_draw_centred: `text` centred in `width` columns from `left`.
-        static void Centred(IndexedCanvas page, GameFont font, SpellBookState b, int row, int left, int width, string text)
+        // text_draw_centred: `text` centred in `width` columns from `left`, not further left than `from`.
+        static void Centred(IndexedCanvas page, GameFont font, SpellBookState b, int row, int left, int width, string text, int from = int.MinValue)
         {
             if (font == null || text == null) return;
-            page.Text(font, text, left + ((width - TextWrap.Measure(font, text)) >> 1), row, Colour(b));
+            page.Text(font, text, Math.Max(from, left + ((width - TextWrap.Measure(font, text)) >> 1)), row, Colour(b));
         }
 
         // text_draw_at

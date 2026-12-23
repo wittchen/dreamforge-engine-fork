@@ -4,6 +4,7 @@
 // the scribing items and the spell panel's layout. The game fills them (WorldRules.Spells); the bare state has empty ones.
 using System;
 using System.Collections.Generic;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -122,6 +123,40 @@ namespace DreamForge.Simulation
         public Action<GameState, int, int, int> EffectGiven;
         /// <summary>The priests of the game turn the undead, by the ninth cell of their first level.</summary>
         public bool TurnsUndead = true;
+        /// <summary>Bits of a type (MonsterType.Immunity) that keep it and the undead behind it in the list from being turned (P); 0: none.</summary>
+        public int TurnsNone;
+        /// <summary>May the member (the third number) take the spell or effect (the second)? Null, also as the answer: <see cref="SpellRules.MemberTargetable"/>'s own rule.</summary>
+        public Func<GameState, int, int, bool?> Targetable;
+        /// <summary>A game's own cure: the state, the spell, the target, the caster; the cast's result, null for <see cref="SpellCures.ApplyCure"/>'s own rule.</summary>
+        public Func<GameState, int, int, int, int?> Cures;
+        /// <summary>Whether a figure is one to pick or to slay, where its own marks count beside its type (P); null: its type alone.</summary>
+        public Func<GameState, PlacedObject, bool> HostileFigure;
+        /// <summary>A map word whose wall lets the rays through (P: a secret door that was found); null: none.</summary>
+        public Func<int, bool> RaysPass;
+        /// <summary>What the rays do to a figure they strike before its harm: the state, the figure's index, the rays' missile kind.</summary>
+        public Action<GameState, int, int> RayStrikes;
+        /// <summary>What Death Spell does to a figure before its harm: the state, the figure's index.</summary>
+        public Action<GameState, int> DeathStrikes;
+        /// <summary>The rays' sound before their last frame, by the one before the first; -1 none. Null: none.</summary>
+        public Func<int, int> RayEndSound;
+        /// <summary>The missile type of which every point of a ray has a picture of its own, as one that lies for a time does; -1: none.</summary>
+        public int FlickeringRay = -1;
+        /// <summary>The frames Flame Strike stands, the one its second sound comes with (0: the first), and how far below the floor its pillar begins.</summary>
+        public int FlameStrikeFrames = 4, FlameStrikeSoundFrame = 1, FlameStrikeSinks;
+        /// <summary>What the rays set alight where they lie: the state, their kind, their points. What burns then stays behind them.</summary>
+        public Action<GameState, int, List<PlacedObject>> RaysLight;
+        /// <summary>The doors and locks (column, row) Knock leaves alone; null: none.</summary>
+        public Func<GameState, int, int, bool> KnockExempt;
+        /// <summary>Dispel Magic takes the plus a spell gave to what a member carries (P).</summary>
+        public bool DispelsBonus;
+        /// <summary>What a cast adds to its message, once (P: no room to rise); null: nothing.</summary>
+        public Func<GameState, string> CastAdds;
+        /// <summary>The message of a cast that only says it was tried ({0} the member's name; the spell's follows).</summary>
+        public string Attempts = "{0}";
+        /// <summary>The game's own window of a member's spells (P), run instead of the panel over the portrait; null: the panel.</summary>
+        public Func<GameState, int, IEnumerable<Request>> Window;
+        /// <summary>The label over a figure shows with Detect Enemies only (P has another mark for the undead).</summary>
+        public bool DetectLabelEnemiesOnly;
 
         // ==== Stage "spells and rest", area 2: casting (fields end) ====
 
@@ -144,6 +179,22 @@ namespace DreamForge.Simulation
         public string RestHarmed = "";
         /// <summary>What a game does in each minute of a rest, after the clock went on.</summary>
         public Action<GameState> RestMinute;
+        /// <summary>The same where it can harm or speak (P: thirst): a sequence, given the hour of the day before the minute; null: nothing.</summary>
+        public Func<GameState, int, IEnumerable<Request>> RestHour;
+        /// <summary>Whether the dead member (the number) recovers in a rest, so that it goes on for them (P); null: none does.</summary>
+        public Func<GameState, int, bool> RestCountsDead;
+        /// <summary>Whether a figure near the party or in its view refuses the rest; null: a living one of a hostile type.</summary>
+        public Func<GameState, PlacedObject, bool> RestFears;
+        /// <summary>The steps a ray goes that tests an enclosed space (<see cref="Rest.AreaEnclosed"/>); 0: until a wall ends it.</summary>
+        public int RestRaySteps;
+        /// <summary>The priest's spell that gives the party water and the item it drinks; <see cref="NoSpell"/>: nobody thirsts in the game.</summary>
+        public int WaterSpell = NoSpell, WaterItem = -1;
+        /// <summary>Gives the living water where one of them has none; false: nobody lacks any.</summary>
+        public Func<GameState, bool> RestWater;
+        /// <summary>The questions whether to rest although no priest has prayed for water, and although there is none left to drink.</summary>
+        public string RestNoWaterPrayed = "", RestWaterGone = "";
+        /// <summary>An item whose bearer gets twice the points back that a day of rest gives; -1: none.</summary>
+        public int RestHealingItem = -1;
 
         // ==== Stage "spells and rest", area 3: rest (fields end) ====
 
@@ -256,7 +307,7 @@ namespace DreamForge.Simulation
         public int Sound2 = -1;
         /// <summary>The effect bits set and the effect (timer) number (spell_cast_on_member's effect_mask and spell_or_effect; a cure's spell number).</summary>
         public int EffectMask, EffectIndex;
-        /// <summary>The animation over the portrait (spell_play_fx), -1 none; whether the member's spell is a cure.</summary>
+        /// <summary>The animation over the portrait (spell_play_fx), -1 none (also of a self effect and a remark, over the caster); whether the member's spell is a cure.</summary>
         public int Anim = -1;
         public bool Cure;
         /// <summary>The duration in <see cref="TickUnit"/> game ticks (0: no timer).</summary>

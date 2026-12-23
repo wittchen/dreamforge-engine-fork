@@ -12,6 +12,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>spell_cast's results: cast (the copy is used up), failed (used up too), aborted (nothing used), cast without using a copy (Turn Undead without a target).</summary>
         public const int Cast = 1, Failed = 0, Aborted = -1, CastNotUsed = -2;
+        /// <summary>P's own: failed without using a copy, tried (a skill whose outcome is not told, nothing used), refused (used up, and the refusal has already been told), declined (told already too, but nothing used).</summary>
+        public const int FailedNotUsed = -3, Attempted = -4, Refused = 2, Declined = -5;
 
         /// <summary>
         /// Member <paramref name="member"/> casts spell <paramref name="spell"/> (a mage's number, or a priest's from
@@ -74,11 +76,17 @@ namespace DreamForge.Simulation
                 {
                     var c = g.Party[caster];
                     bool second = f.EffectIndex >= Formats.Character.FirstWordEffects;
+                    if (f.Anim >= 0 && !f.Light)
+                    {
+                        Sound(g, f.Sound);
+                        yield return Request.Call(SpellFx.PlayFx(g, caster, f.Anim, false));
+                    }
                     if (!(second ? c.HasEffect(f.EffectIndex) : (c.Effects & f.EffectMask) != 0)) MemberEffects.Count(g, f.EffectIndex, 1);     // DF-E55: Detect Undead counted each cast
                     if (second) MemberEffects.Set(c, f.EffectIndex);
                     else c.Effects |= f.EffectMask;
                     if (f.TickUnit != 0) c.EffectTimer[f.EffectIndex] = g.Clock.GameClock + f.Duration.Of(g, caster) * f.TickUnit;
-                    Sound(g, f.Sound);
+                    if (f.Anim < 0 || f.Light) Sound(g, f.Sound);
+                    if (f.Anim >= 0 && f.Light) yield return Request.Call(SpellFx.PlayFx(g, caster, f.Anim, false));
                     if (f.Light) SkyClock.SetBoost(g, g.LightBoost);  // shade_set_boost(g_light_boost)
                     if (f.NotUsedUp) result.Value = CastNotUsed;
                     break;
@@ -94,6 +102,7 @@ namespace DreamForge.Simulation
                     break;
                 }
                 case SpellForm.Conjure:
+                    if (f.Anim >= 0) yield return Request.Call(SpellFx.PlayFx(g, caster, f.Anim, false));
                     result.Value = SpellEffects.ConjureHandItem(g, f.Item, caster, f.Sound, f.ItemEffectBit, f.ItemTimerSlot, f.Duration.Of(g, caster), f.TickUnit);
                     break;
                 case SpellForm.Slow:
@@ -149,6 +158,7 @@ namespace DreamForge.Simulation
                     break;
                 case SpellForm.Remark:
                     Sound(g, f.Sound);
+                    if (f.Anim >= 0) yield return Request.Call(SpellFx.PlayFx(g, caster, f.Anim, false));
                     yield return Request.Call(PartySay.Say(g, caster, f.Line));
                     break;
                 case SpellForm.TurnUndead:
@@ -207,13 +217,14 @@ namespace DreamForge.Simulation
             var result = new Out<int>();
             yield return Request.Call(g.CastSpell(g, spell, member, result));
             var t = g.Spells;
-            string name = SpellBooks.Name(g, spell);
+            string name = SpellBooks.Name(g, spell) + (result.Value == Cast ? t.CastAdds?.Invoke(g) : null);
+            if (result.Value == Refused) yield break;       // told already; used up as from the book
             if (result.Value == SpellCast.Cast) g.PostMessage(string.Format(t.Casts, c.Name) + name);
             else if (result.Value == SpellCast.Failed) g.PostMessage(t.Fails);
             else if (result.Value == SpellCast.CastNotUsed) g.PostMessage(string.Format(t.Casts, c.Name) + name);   // B085: as a cast
             else
             {
-                g.PostMessage(t.Aborted);
+                if (result.Value != Declined) g.PostMessage(t.Aborted);
                 c.Items[slot] = savedItem;
                 PartyInventory.SetSlotIdentified(g, member, slot, savedIdentified);
             }

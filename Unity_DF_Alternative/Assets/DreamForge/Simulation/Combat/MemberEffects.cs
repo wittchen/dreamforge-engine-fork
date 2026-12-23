@@ -84,6 +84,11 @@ namespace DreamForge.Simulation
                     c.ParalysedUntil = 0;
                     c.Status &= ~CombatRules.StatusParalysed;
                 }
+                if (c.CurseReturns != 0 && c.CurseReturns <= now)
+                {
+                    c.CurseReturns = 0;
+                    c.Status |= CombatRules.StatusCursed;
+                }
                 if (c.ItemEffects != 0)
                     for (int effect = 0; effect < c.ItemTimer.Length; effect++)
                         if (c.ItemTimer[effect] != 0 && c.ItemTimer[effect] <= now)
@@ -108,6 +113,10 @@ namespace DreamForge.Simulation
             }
         }
 
+        /// <summary>Whether an effect works on anyone in the party; an empty place may hold what was left of a record.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original keeps a count for each such effect instead")]
+        public static bool Works(GameState g, int effect) => Array.Exists(g.Party, c => c != null && (c.Status & StatusGone) == 0 && c.HasEffect(effect));
+
         /// <summary>
         /// Timed effect <paramref name="effect"/> (its bit number) of member <paramref name="member"/> ends: its bit is
         /// cleared, the game's line of an ended effect (<see cref="CombatTables.EffectWearsOff"/>, with the member's
@@ -131,6 +140,7 @@ namespace DreamForge.Simulation
         {
             var c = g.Party[member];
             var t = g.Combat;
+            if (t.KeepsEffect != null && t.KeepsEffect(c, effect)) return;
             Clear(c, effect);   // DF-E12: the original toggles
             string name = t.EffectNames >= 0 && g.Art != null ? g.Art.Text(t.EffectNames + effect) : "";
             g.PostMessage(string.Format(t.EffectWearsOff, c.Name, name));
@@ -239,10 +249,11 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The effect <paramref name="effect"/> (0 to 8) of a spell in hand of member <paramref name="member"/> has run out:
         /// its item (<see cref="CombatTables.SpellItems"/>) leaves whichever hand holds it. The item that flies and comes back
-        /// (M) goes in flight too, and the hand that waited for it is free.
+        /// (M, P) goes in flight too, and the hand that waited for it is free.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_item_expire")]
         [PortedFrom("menzo-code2", "0x0001938c, 0x00019340")]
+        [PortedFrom("prophet-code2", "0x00019dfc, 0x00019dac")]
         public static void SpellItemExpire(GameState g, int member, int effect)
         {
             var items = g.Combat.SpellItems;
@@ -281,6 +292,7 @@ namespace DreamForge.Simulation
             {
                 var c = g.Party[member];
                 if ((c.Status & StatusGone) != 0) continue;
+                if (g.Spells.DispelsBonus) System.Array.Clear(c.SlotBonus, 0, c.SlotBonus.Length);
                 for (int effect = 0; effect < c.ItemTimer.Length; effect++)
                     if ((c.ItemEffects & (1 << effect)) != 0)
                     {

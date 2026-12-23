@@ -220,12 +220,12 @@ namespace DreamForge.World
             return true;
         }
 
-        /// <summary>The cards a click can meet (picture and upper layer, shown ones; no missile's), with the thing's kind and number.</summary>
+        /// <summary>The cards a click can meet (picture and upper layer, shown ones; no missile's, and no mark over a figure that is not seen), with the thing's kind and number.</summary>
         public IEnumerable<(GameObject Card, SpriteKind Kind, int Index)> Clickable()
         {
             foreach (var t in things.Values)
             {
-                if (!t.Present || t.Kind == SpriteKind.Missile) continue;
+                if (!t.Present || t.Kind == SpriteKind.Missile || t.Picture.Image < 0) continue;
                 for (int layer = Picture; layer <= Upper; layer++)
                     if (t.Cards[layer] != null && t.Cards[layer].Shown) yield return (t.Cards[layer].gameObject, t.Kind, t.Index);
             }

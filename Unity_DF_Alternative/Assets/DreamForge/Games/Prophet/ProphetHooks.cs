@@ -23,8 +23,11 @@ namespace DreamForge.Games
         public int FlashFrames, FlashPicture, FlashAngle, NextFlash;
         /// <summary>The food the party has taken from the one supply.</summary>
         public int RationsTaken;
-        /// <summary>A stone moves the party just now (<see cref="ProphetItemUse"/>): neither the sound of the crossing nor a line about the way.</summary>
-        internal bool MovedByStone;
+        /// <summary>A stone or a spell moves the party just now (<see cref="ProphetItemUse"/>, <see cref="ProphetSpellCasts"/>): neither the sound of the crossing nor a line about the way.</summary>
+        public bool MovedByStone;
+        /// <summary>A spell asks for a cell on the map (<see cref="ProphetAutomapScreen"/>), and the one picked; the party found no room above it to leap.</summary>
+        public bool PicksCell, NoRoomToLeap;
+        public (int Level, int Row, int Col) PickedCell;
         /// <summary>The draughts against foul air drunk, and the walls changed by the item that changes them.</summary>
         public int CleanAirDrunk, ChangedWalls;
         /// <summary>The scroll against the figures of type 0x15 has been read (0x000951f4).</summary>
@@ -94,7 +97,7 @@ namespace DreamForge.Games
         {
             loading = true;
             newLevel = !g.Levels.ContainsKey(save.Level);
-            HeightBarHeld = MovedByStone = Item94Taken = Falls = false;
+            HeightBarHeld = MovedByStone = PicksCell = NoRoomToLeap = Item94Taken = Falls = false;
             HeldFastUntil = 0;
             poisonMark = 0;
             FlashFrames = NextFlash = 0;
@@ -232,7 +235,6 @@ namespace DreamForge.Games
         /// <summary>The lights of figure type 0 stand in the level from its first visit on; the way between the desert and level 0 is a rope.</summary>
         [PortedFrom("prophet-code2", "0x000338d4, 0x00033e24, 0x00034304")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the two lines is the engine's own")]
-        [NotOriginal(NotOriginalKind.Placeholder, "that a spell brings no such line, as a stone brings none, comes with the spells")]
         [OriginalBug("DF-E504", "the rules on arriving ran after a quick load but not after a load from the menu", "after no load: the save holds what they did (owner, 22 December 2026)", "0x00034304, 0x00033e24")]
         public override IEnumerable<Request> Arrive(int level, int oldLevel)
         {
@@ -517,6 +519,13 @@ namespace DreamForge.Games
             ProphetSaves.CounterEnded(g, kept);
         }
 
+        /// <summary>A ranger hides only in light armour, whatever way it came to the body or away.</summary>
+        [PortedFrom("prophet-code2", "0x00027ebc")]
+        public override void SlotChanged(int member, int slot, int oldItem, int newItem)
+        {
+            if (slot == PartyInventory.SlotBody) ProphetSpells.RangerHides(g, g.Party[member], newItem);
+        }
+
         /// <summary>Two pieces make a third, whichever of them is in the slot.</summary>
         [PortedFrom("prophet-code2", "0x00027d24")]
         public override int JoinItems(int inSlot, int held)
@@ -541,7 +550,9 @@ namespace DreamForge.Games
 
         // ------------------------------------------------------------------ time
 
-        const int HealingEffect = 0x23, HealingItem = 0xb4, SpoilingItem = 0xd2;
+        const int HealingEffect = 0x23, SpoilingItem = 0xd2;
+        /// <summary>The item whose bearer heals faster by the day.</summary>
+        internal const int HealingItem = 0xb4;
 
         /// <summary>Whether member <paramref name="c"/> has the item, or a bag of theirs or the pointer holds it.</summary>
         [PortedFrom("prophet-code2", "0x00025200")]
@@ -549,57 +560,89 @@ namespace DreamForge.Games
             g.HeldItem != -1 && Containers.Holds(g, g.HeldItem, item)
             || (c.Status & ItemRules.StatusGone) == 0 && Array.Exists(c.Items, i => i != -1 && Containers.Holds(g, i, item));
 
-        /// <summary>The clock went on to the present hour from <paramref name="before"/>: water, what spoils, and those who heal.</summary>
-        [PortedFrom("prophet-code2", "0x0003a6d4, 0x00055c44, 0x00033fb8")]
-        [OriginalBug("DF-E348", "the day was counted once for each member, water ran out with every change of level, and an undead's healing went past its hit points",
-                     "once a day, by the clock alone, up to the hit points (owner, 22 December 2026)", "0x00055c44")]
-        [NotOriginal(NotOriginalKind.Placeholder, "Cure Disease anew for paladins comes with the spells")]
+        /// <summary>
+        /// Every frame, after the clock went on to the present hour from <paramref name="before"/>: who comes back, the end of a
+        /// daze, the poisoned figures, and each hour gone by (<see cref="Hour"/>). A rest runs its own hours
+        /// (<see cref="RestHour"/>) and leaves none of them to this.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x0003a6d4")]
         public IEnumerable<Request> HourPassed(int before)
         {
             Companion5Rule();
+            EndDaze();
             Suffering();
             int hour = g.Clock.TimeOfDay >> 16;
-            if (hour == before) yield break;
             for (int h = before; h != hour; h = (h + 1) % 24)
             {
-                bool midnight = (h + 1) % 24 == 0;
-                for (int i = 0; i < GameState.PartySize; i++)
-                {
-                    var c = g.Party[i];
-                    if (c == null || c.IsEmpty || (c.Status & ItemRules.StatusGone) != 0) continue;
-                    if (c.Race == ProphetItems.WrappedRace && c.HasEffect(HealingEffect) && c.HitPoints < c.MaxHitPoints && !GameClock.WearsRing(c, g.Numbers.RegenerationRing))
-                    {
-                        c.HitPoints = Math.Min(c.MaxHitPoints, c.HitPoints + 3);
-                        if (c.HitPoints >= 0) c.Status &= ~CombatRules.StatusDead;     // it comes back from the dead
-                    }
-                    if (c.Status >= CombatRules.StatusDead) continue;
-                    if (c.BlindHours > 0 && --c.BlindHours == 0 && !ProphetItems.BlindForGood(c)) c.Status &= ~ProphetCombat.StatusBlinded;
-                    if (ProphetItems.Drinks(c))
-                    {
-                        if (c.Water > 0) c.Water--;
-                        else yield return Request.Call(ProphetItems.Thirst(g, i, h));
-                    }
-                    if (midnight && c.HitPoints < c.MaxHitPoints && Has(g, c, HealingItem)) c.HitPoints++;
-                }
-                if (!midnight) continue;
-                Days++;
-                if (++WeekDay <= 6) continue;
-                WeekDay = 0;
-                Spoil(g);
+                yield return Request.Call(Hour(h));
+                if (h != 23) continue;
+                foreach (var c in g.Party)
+                    if (c != null && c.Status < CombatRules.StatusDead && c.HitPoints < c.MaxHitPoints && Has(g, c, HealingItem)) c.HitPoints++;
             }
         }
 
-        // The poison of a weapon in the figures, and the end of a daze.
-        [PortedFrom("prophet-code2", "0x0003c534, 0x0001a2b4")]
-        void Suffering()
+        /// <summary>A minute of a rest that went on from the hour <paramref name="before"/> (<see cref="SpellTables.RestHour"/>); at midnight it brings no point back, the rest has its own by the day.</summary>
+        [PortedFrom("prophet-code2", "0x000154dc, 0x0001a2b4")]
+        [OriginalBug("DF-E669", "a dead member of the ninth people whom a priest had healed for good was counted as hurt in a rest, but recovered by the hour only outside it, so the rest did not end and the member stayed dead",
+                     "Thomas, 23.12.2026: it recovers in a rest as outside", "0x00015713, 0x0003a6d4")]
+        internal IEnumerable<Request> RestHour(int before)
         {
-            int now = g.Clock.GameClock;
+            Companion5Rule();
+            EndDaze();
+            if (g.Clock.TimeOfDay >> 16 != before) yield return Request.Call(Hour(before));
+        }
+
+        /// <summary>Whether the rest goes on for the dead member: the ninth people with the healing effect, and companion 5's once its rule waits (<see cref="Companion5Rule"/>).</summary>
+        [PortedFrom("prophet-code2", "0x000154dc")]
+        internal bool Recovers(int member) => g.Party[member].Race == ProphetItems.DeadRace && Companion5Due != 0
+                                              || g.Party[member].Race == ProphetItems.WrappedRace && g.Party[member].HasEffect(HealingEffect);
+
+        /// <summary>The hour <paramref name="h"/> of the day is over: water, what spoils, the paladins' cure of the week, and those who heal.</summary>
+        [PortedFrom("prophet-code2", "0x0003a6d4, 0x00055c44, 0x00033fb8")]
+        [OriginalBug("DF-E348", "the day was counted once for each member, water ran out with every change of level, and an undead's healing went past its hit points",
+                     "once a day, by the clock alone, up to the hit points (owner, 22 December 2026)", "0x00055c44")]
+        [OriginalBugKept("DF-E676", "Thomas, 23.12.2026: kept - the days a member has been dead are never counted, because the count stands behind the test that leaves the dead out, so the dead can be raised after any time", "0x00055cac")]
+        IEnumerable<Request> Hour(int h)
+        {
+            bool midnight = h == 23;
+            if (midnight) Days++;
+            for (int i = 0; i < GameState.PartySize; i++)
+            {
+                var c = g.Party[i];
+                if (c == null || c.IsEmpty || (c.Status & ItemRules.StatusGone) != 0) continue;
+                if (c.Race == ProphetItems.WrappedRace && c.HasEffect(HealingEffect) && c.HitPoints < c.MaxHitPoints && !GameClock.WearsRing(c, g.Numbers.RegenerationRing))
+                {
+                    c.HitPoints = Math.Min(c.MaxHitPoints, c.HitPoints + 3);
+                    if (c.HitPoints >= 0) c.Status &= ~CombatRules.StatusDead;     // it comes back from the dead
+                }
+                if (c.Status >= CombatRules.StatusDead) continue;
+                if (midnight && Days % 7 == 0 && ItemRules.HasClass(g, i, ItemRules.ClassPaladin)) ProphetSpells.CureDiseaseAgain(c);
+                if (c.BlindHours > 0 && --c.BlindHours == 0 && !ProphetItems.BlindForGood(c)) c.Status &= ~ProphetCombat.StatusBlinded;
+                if (!ProphetItems.Drinks(c)) continue;
+                if (c.Water > 0) c.Water--;
+                else yield return Request.Call(ProphetItems.Thirst(g, i, h));
+            }
+            if (!midnight || ++WeekDay <= 6) yield break;
+            WeekDay = 0;
+            Spoil(g);
+        }
+
+        [PortedFrom("prophet-code2", "0x0001a2b4")]
+        void EndDaze()
+        {
             foreach (var c in g.Party)
-                if (c != null && c.DazedUntil != 0 && c.DazedUntil <= now)
+                if (c != null && c.DazedUntil != 0 && c.DazedUntil <= g.Clock.GameClock)
                 {
                     c.DazedUntil = 0;
                     c.Status &= ~ProphetCombat.StatusDazed;
                 }
+        }
+
+        // The poison of a weapon in the figures.
+        [PortedFrom("prophet-code2", "0x0003c534")]
+        void Suffering()
+        {
+            int now = g.Clock.GameClock;
             if (now >= poisonMark && now - poisonMark <= ProphetCombat.PoisonStep || g.Here == null) return;
             poisonMark = now;
             ProphetCombat.PoisonedSuffer(g);
@@ -612,6 +655,10 @@ namespace DreamForge.Games
             for (int left = PartyInventory.CountItem(g, SpoilingItem); left > 0; left--) PartyInventory.RemoveItem(g, SpoilingItem);
             if (g.Here != null && g.Here.FloorItems.RemoveAll(f => f.Type == SpoilingItem) > 0) g.FiguresChanged++;
         }
+
+        public override int SpellItemDamage(int member, int item, PlacedObject monster, out int sound) => ProphetCombat.SpellItemDamage(g, member, item, monster, out sound);
+
+        public override IEnumerable<Request> MemberDies(int member) => ProphetChange.Dies(g, member);
 
         public override IEnumerable<Request> DispatchEvent() => ProphetEvents.Dispatch(g);
 

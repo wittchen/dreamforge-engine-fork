@@ -67,7 +67,7 @@ namespace DreamForge.Simulation
         {
             if (sightKind != WorldClicks.SightFigure || g.Here == null || sightIndex < 0 || sightIndex >= g.Here.Monsters.Count) return -1;
             if (g.DrawList.ScaleOf(SpriteKind.Monster, sightIndex) < 0) return -1;      // in the list, view_sprite_screen_box(ent, 0)
-            if (!g.TypeOf(sightIndex).Hostile) return -1;                               // mon_type_is_hostile
+            if (!SpellRules.HostileFigure(g, g.Here.Monsters[sightIndex])) return -1;   // mon_type_is_hostile
             return sightIndex;
         }
 

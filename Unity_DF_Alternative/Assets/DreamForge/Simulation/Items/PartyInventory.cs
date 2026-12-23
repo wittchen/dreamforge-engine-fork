@@ -150,7 +150,7 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// Whether the party sees invisible figures and through walls that are illusions: by a spell, by an item one of them (or
+        /// Whether the party sees invisible figures and also through walls that are illusions: by a spell, by an item one of them (or
         /// the pointer) has, or by what a member able to act wears on the head.
         /// </summary>
         [PortedFrom("prophet-code2", "0x000444fc")]
@@ -160,6 +160,11 @@ namespace DreamForge.Simulation
             var t = g.Items;
             return t.SeeHiddenItem != -1 && HasItem(g, t.SeeHiddenItem) || t.SeeHiddenHelm != -1 && WearsHelm(g, t.SeeHiddenHelm);
         }
+
+        /// <summary>Whether the party sees invisible figures: with all that shows what is hidden, or by a spell that shows nothing else (<see cref="CombatTables.SeesInvisibleEffect"/>).</summary>
+        [PortedFrom("prophet-code2", "0x00057a00")]
+        public static bool SeesInvisible(GameState g) =>
+            SeesHidden(g) || g.Combat.SeesInvisibleEffect >= 0 && MemberEffects.Works(g, g.Combat.SeesInvisibleEffect);
 
         /// <summary>Whether a member able to act wears <paramref name="helm"/>.</summary>
         [PortedFrom("prophet-code2", "0x000445d0")]

@@ -316,7 +316,6 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_swap_hand_slot")]
         [PortedFrom("menzo-code2", "0x00023d30")]
         [PortedFrom("prophet-code2", "0x00027ebc")]
-        [NotOriginal(NotOriginalKind.Placeholder, "Stone Prophet's rangers lose or regain an ability with the weight of their armour (0x00027e78); it comes with the spells")]
         static void SwapHandSlot(GameState g, int member, int slot, int mode)
         {
             var l = L(g);

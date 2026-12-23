@@ -40,7 +40,7 @@ namespace DreamForge.Games
                 bool tried = FindThief(g, hooks, cell, out int member, out int level, out bool any);
                 if (tried)
                 {
-                    if (Dice.Roll(g.Random, 1, 100, 0, 0) <= LockChance(g.Party[member], level))
+                    if (Dice.Roll(g.Random, 1, 100, 0, 0) <= SkillChance(g.Party[member], level, LockSkill))
                     {
                         Sound(g, PickSound);
                         yield return Request.Call(TriggerScripts.Run(g, lk.Trigger));
@@ -90,20 +90,44 @@ namespace DreamForge.Games
             return false;
         }
 
-        static readonly int[] RaceChance = { 0, 0, 5, 5, 10, -5, 0, 0, 0, 0, 0 };
-        static readonly int[] DexterityChance = { -10, -5, 0, 0, 0, 0, 0, 5, 10, 15, 20 };   // 9 and less, 10 to 18, 19 and more
+        /// <summary>The columns of the thieves' skills: opening a lock, hiding, finding the trap of an item, and a last one nobody has the skill for.</summary>
+        internal const int LockSkill = 0, HideSkill = 1, TrapSkill = 2, LastSkill = 3;
 
-        /// <summary>The chance in a hundred to pick a lock: none in armour that is not a thief's.</summary>
         [PortedFrom("prophet-code2", "0x0003e5d8")]
-        internal static int LockChance(Character c, int level)
+        static readonly int[] SkillBase = { 25, 20, 20, 15 };
+        [PortedFrom("prophet-code2", "0x00094fe4")]
+        static readonly int[][] RaceChance = { new int[4], new[] { 0, 5, 0, 0 }, new[] { 5, 15, 5, -5 }, new[] { 5, 5, 10, 0 }, new[] { 10, 0, 15, -5 }, new[] { -5, 10, 0, 0 } };
+        /// <summary>By dexterity: 9 and less, 10 to 18, 19 and more.</summary>
+        [PortedFrom("prophet-code2", "0x00095094")]
+        static readonly int[][] DexterityChance =
+        {
+            new[] { -10, -10, -10, 0 }, new[] { -5, -5, -10, 0 }, new[] { 0, 0, -5, 0 }, new int[4], new int[4], new int[4], new int[4],
+            new[] { 5, 0, 0, 0 }, new[] { 10, 5, 0, 0 }, new[] { 15, 10, 5, 0 }, new[] { 20, 15, 10, 0 },
+        };
+        [PortedFrom("prophet-code2", "0x00095144, 0x00095154, 0x00095164")]
+        static readonly int[] InElvenChain = { -5, -10, -5, 0 }, InHeavierArmour = { -10, -20, -10, 0 }, Unarmoured = { 0, 5, 0, 0 };
+
+        /// <summary>The chance in a hundred of a thief of <paramref name="level"/> (0: no thief) in the skill of <paramref name="column"/>: none in armour that is not a thief's.</summary>
+        [PortedFrom("prophet-code2", "0x0003e5d8, 0x00044998")]
+        public static int SkillChance(Character c, int level, int column)
         {
             int armour = c.Items[PartyInventory.SlotBody], worn;
-            if (armour == -1 || armour >= 0x77 && armour <= 0x7b || armour == 0x8b || armour >= 0x1c6 && armour <= 0x1ca || armour == 0x1cd || armour == 0x1bb || armour == 0x1bc) worn = 0;
-            else if (armour == 0x81) worn = -5;
-            else if (armour == 0x7c || armour == 0x1bd) worn = -10;
+            if (armour == -1 || armour >= 0x77 && armour <= 0x7a || armour == 0x8b || armour >= 0x1c6 && armour <= 0x1ca || armour == 0x1cd) worn = Unarmoured[column];
+            else if (armour == 0x81) worn = InElvenChain[column];
+            else if (armour == 0x7c || armour == 0x1bd) worn = InHeavierArmour[column];
+            else if (armour == 0x7b || armour == 0x1bb || armour == 0x1bc) worn = 0;
             else return 0;
-            int race = c.Race < RaceChance.Length ? RaceChance[c.Race] : 0;
-            return 8 * level + 25 + race + DexterityChance[Math.Clamp(c.Ability[PartyInventory.Dexterity], 9, 19) - 9] + worn;
+            int race = c.Race < RaceChance.Length ? RaceChance[c.Race][column] : 0;
+            return 8 * level + SkillBase[column] + race + DexterityChance[Math.Clamp(c.Ability[PartyInventory.Dexterity], 9, 19) - 9][column] + worn;
+        }
+
+        /// <summary>Whether member <paramref name="member"/> succeeds in the skill of <paramref name="column"/> this time; who is no thief has the chance of one without a level.</summary>
+        [PortedFrom("prophet-code2", "0x0003e5d8, 0x0001ed0c")]
+        internal static bool SkillWorks(GameState g, int member, int column)
+        {
+            var c = g.Party[member];
+            int slot = Array.IndexOf(c.ClassIds, ItemRules.ClassThief);
+            return Dice.Roll(g.Random, 1, 100, 0, 0) <= SkillChance(c, slot < 0 ? 0 : c.Levels[slot], column);
         }
 
         // ------------------------------------------------------------------ fixtures
