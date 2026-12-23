@@ -82,7 +82,7 @@ namespace DreamForge.Simulation
         /// item under the click takes it, then the wall object under it: a door opens or closes, a switch, a lock, a
         /// picture. A click that hits nothing with an item held throws the item; a click that was not used walks the party
         /// towards it. A hand button goes to <see cref="HandUse.ClickHand"/>, a portrait to <see cref="HandUse.ClickMember"/>,
-        /// a caster icon opens or closes its member's spell panel (<see cref="SpellPanels.Toggle"/>), and the strip between a
+        /// a caster icon opens or closes its member's spell panel (<see cref="SpellPanels.Toggle"/>) or opens the game's own window (<see cref="SpellTables.Window"/>), and the strip between a
         /// pair's portraits goes to their spell panel when it is open (<see cref="SpellPanels.Click"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
@@ -166,6 +166,7 @@ namespace DreamForge.Simulation
                 yield break;
             }
             else if (area.Action == ScreenAction.Hand) yield return Request.Call(HandUse.ClickHand(g, area.Member, area.Index, fl));
+            else if (area.Action == ScreenAction.Caster && g.Spells.Window != null) yield return Request.Call(g.Spells.Window(g, area.Member));
             else if (area.Action == ScreenAction.Caster) SpellPanels.Toggle(g, area.Member);
             else if (area.Action == ScreenAction.Portrait) yield return Request.Call(HandUse.ClickMember(g, area.Member, x, y, fl));
             else if (area.Action == ScreenAction.SpellBar)

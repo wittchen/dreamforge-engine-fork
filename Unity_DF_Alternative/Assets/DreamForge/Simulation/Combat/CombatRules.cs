@@ -16,6 +16,8 @@ namespace DreamForge.Simulation
     {
         // Member status bits (revenloft-re include/codes.h).
         public const int StatusDiseased = 0x0400, StatusPoisoned = 0x0800, StatusParalysed = 0x1000, StatusDead = 0x4000;
+        /// <summary>P: cursed.</summary>
+        public const int StatusCursed = 0x08;
         /// <summary>The status bits of a member who cannot act (MEMBER_CANNOT_ACT) and of one who is down (MEMBER_DOWN_MASK: gone, dead, paralysed, state 0x40).</summary>
         public const int StatusCannotAct = 0xF240, StatusDown = 0xD040;
         // Effect bits (revenloft-re include/codes.h; 0x800 a roll bonus of a spell, 0x4000 the ward).
@@ -472,10 +474,12 @@ namespace DreamForge.Simulation
         /// now) and its damage. Returns the recovery (the hand's cooldown).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combrule.c", "party_attack_recovery")]
+        [PortedFrom("prophet-code2", "0x00023b58")]
         public static int AttackRecovery(GameState g, int member, int hand, int weapon, MemberBlow blow)
         {
             var c = Member(g, member);
             if (blow.Hit && weapon == g.Combat.TempHitPointItem && weapon != -1) c.TempHitPoints = blow.Damage;
+            if (g.Combat.BackstabEndsWithBlow) MemberEffects.Clear(c, g.Combat.BackstabEffect);
             int recovery = weapon == -1 || (weapon >= g.Items.HandSpellFirst && weapon <= g.Items.HandSpellLast) ? 0x12 : (g.Items.SpeedInOwnByte ? g.ItemTypes[weapon].SpeedByte : g.ItemTypes[weapon].Speed) * 9;
             if ((c.Effects & (EffectHaste | EffectSpeed)) != 0) recovery /= 2;
             if (blow.Hit)

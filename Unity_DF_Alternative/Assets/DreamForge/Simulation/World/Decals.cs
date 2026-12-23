@@ -27,6 +27,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/decal.c", "decal_draw_all")]
         [PortedFrom("menzo-code2", "0x0004c7fc, 0x0004c630")]
+        [PortedFrom("prophet-code2", "0x0005a6bc, 0x0005a4f0")]
         public static List<Decal> Find(CellObjects objects, DecalRule rule, int textureBase)
         {
             var result = new List<Decal>();

@@ -158,11 +158,11 @@ namespace DreamForge.Formats
         /// <summary>M: the picture number is the high byte of <see cref="CellRecord.Overlay"/> (byte 9 of the record too, which M's rows leave free).</summary>
         public bool PictureInOverlay;
         /// <summary>
-        /// M: a picture is shaded like the floor or ceiling it lies on, and lies in the rows it is projected to. Otherwise
+        /// M, P: a picture is shaded like the floor or ceiling it lies on, and lies in the rows it is projected to. Otherwise
         /// it takes the other half of the row shades and lies some rows higher, as in S (Simulation.RowShade.DecalRow, DecalRaise).
         /// </summary>
         public bool ShadedAsFloor;
-        /// <summary>How much of the cell the picture leaves free on every side, in cells (M: 0x5000 of 0x10000); 0 = it covers the cell.</summary>
+        /// <summary>How much of the cell the picture leaves free on every side, in cells (M, P: 0x5000 of 0x10000); 0 = it covers the cell.</summary>
         public float Margin;
     }
 

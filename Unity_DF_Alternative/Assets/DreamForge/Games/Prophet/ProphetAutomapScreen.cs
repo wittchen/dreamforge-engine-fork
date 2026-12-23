@@ -2,6 +2,7 @@
 // Stone Prophet: its own part of the automap screen (MemoryAutomapScreen): the legend's rule, the places of its buttons and
 // what stands on a cell. The map of the areas that Menzoberranzan has is still in the original's program, but nothing opens it.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -34,6 +35,35 @@ namespace DreamForge.Games
             base.DrawSwitches(g);
             Draw(g, Picture.Exit, false);
         }
+
+        // ==== The choice of a cell ====
+
+        /// <summary>
+        /// While a spell asks for a cell (<see cref="ProphetHooks.PicksCell"/>), a click on the map picks it and leaves: floor the
+        /// map shows, not its first row or column, with no fixture and no figure on it, dead and absent ones too. Any other beeps.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00013570, 0x000132a4")]
+        public override IEnumerable<Request> Click(GameState g, int row, int col, int buttons)
+        {
+            const int cellRows = 8, cellCols = 5;
+            var hooks = (ProphetHooks)g.Story;
+            if (!hooks.PicksCell || (buttons & Mouse.ButtonRight) != 0 || ButtonAt(g, row, col, buttons) >= 0 || row < 6 || row > 394 || col < 4 || col > 240)
+            {
+                yield return Request.Call(base.Click(g, row, col, buttons));
+                yield break;
+            }
+            var a = g.Automap;
+            int x = (row - 6) / cellRows + a.OriginX, y = (col - 4) / cellCols + a.OriginY;
+            if (x > 0 && y > 0 && x < a.Width && y < a.Height && IsFloor(a.Cells[x + a.Width * y]) && g.Levels.TryGetValue(a.Level, out var level)
+                && !level.Fixtures.Exists(f => On(f, x, y)) && !level.Monsters.Exists(m => On(m, x, y)))
+            {
+                hooks.PickedCell = (a.Level, y, x);
+                yield return Request.Call(AutomapScreen.Leave(g));
+            }
+            else g.Events.Post(GameEventKind.Beep);
+        }
+
+        static bool IsFloor(byte c) => c == ProphetAutomap.Floor || c == ProphetAutomap.HazardFloor || c == ProphetAutomap.EdgeFloor;
 
         // ==== What stands on a cell ====
 

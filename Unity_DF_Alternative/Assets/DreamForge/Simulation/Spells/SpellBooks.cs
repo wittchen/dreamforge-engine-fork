@@ -102,6 +102,7 @@ namespace DreamForge.Simulation
         /// row; for mages (mode 1) the levels from the first one the intelligence no longer reaches cleared.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_slots_for_level")]
+        [PortedFrom("prophet-code2", "0x00016bb8")]
         [OriginalBug("B1082", "the eight slot counts are one array in the original, three objects in revenloft-re's sources, and a host build cleared only two of them",
                      "one array of eight", "src/game/spells/book.c:416-430")]
         [NotOriginal(NotOriginalKind.Inferred, "abilities inside the game's tables assumed (the game's data and the original's tests have 0 to 19); one past them throws where the original read on into the next table")]
@@ -136,6 +137,7 @@ namespace DreamForge.Simulation
         /// the slots.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_fit_mage_slots")]
+        [PortedFrom("prophet-code2", "0x00014704")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's spell tables nothing is fitted (HasTables)")]
         public static void FitMageSlots(GameState g, int member, int classLevel)
         {
@@ -151,6 +153,7 @@ namespace DreamForge.Simulation
         /// turning cell 1 / 1; then the priest book's counts cut to the slots with the priest spells per level.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_fit_priest_slots")]
+        [PortedFrom("prophet-code2", "0x00014868")]
         [OriginalBug("B042", "the cut ran over the mage spells per level, so after a lost level a prayer level with more prayers than mage spells kept more memorised than slots",
                      "Thomas, 18.12.2026: fixed - the cut runs over the priest spells per level", "src/game/spells/book.c:124")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's spell tables nothing is fitted (HasTables)")]
@@ -200,6 +203,7 @@ namespace DreamForge.Simulation
         /// at the others every spell becomes unknown.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_init_cleric")]
+        [PortedFrom("prophet-code2", "0x000149cc")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's spell tables the book stays as it is (HasTables)")]
         public static void InitCleric(GameState g, int member, int classLevel)
         {
@@ -215,6 +219,7 @@ namespace DreamForge.Simulation
         /// Lay on Hands 1 / 1, from level 4 on the turning cell 1 / 1 too; then as <see cref="InitCleric"/> with the paladin table.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/book.c", "spellbook_init_paladin")]
+        [PortedFrom("prophet-code2", "0x00014acc")]
         [NotOriginal(NotOriginalKind.Addition, "without the game's spell tables the book stays as it is (HasTables)")]
         public static void InitPaladin(GameState g, int member, int paladinLevel)
         {

@@ -18,7 +18,7 @@ namespace DreamForge.Games
                 Doors = DoorStyle.SplitSideways, ObjectRules = CellObjectRules.Ported, OpenDoorsStay = true, NothingWallType = 0x3F,
                 DoorFrameOverlay = new[] { 24, 73, 44, 54, 0, 9, 74, 59, 50, 0, 74, 0, 0, 0, 0, 0 },
                 ExitsStartEnabled = true, ExitKind = 9, PitKind = 8, PushKind = 7, PictureKind = 11,
-                Decals = new DecalRule { KindNeedingFlag = 3, KindFlag = 8, PitKind = 8, PictureInLastByte = true, TextureBaseInitEntry = 11, TowardsCamera = 1f / 8f },
+                Decals = new DecalRule { KindNeedingFlag = 3, KindFlag = 8, PitKind = 8, PictureInLastByte = true, TextureBaseInitEntry = 11, TowardsCamera = 1f / 8f, Margin = 5f / 16f, ShadedAsFloor = true },
                 Regions = new RegionRule { Level = ProphetDesert.Level, CellsAcross = 64, RegionsAcross = 4, File = "LEVINFO",
                     WallSets = new[] { 4, 4, 4, 4, 7, 1, 1, 5, 1, 9, 1, 6, 9, 0, 8, 1 },
                     Records = new[] { 12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3 } },

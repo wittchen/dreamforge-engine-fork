@@ -261,7 +261,7 @@ namespace DreamForge.Simulation
             Sound(g, sound);
             if (!seen) yield break;
             var obj = g.Here.Objects.Find(x, y);
-            if (obj == null) yield break;
+            if (obj == null || g.Spells.KnockExempt?.Invoke(g, x, y) == true) yield break;
             if (obj.Kind == CellObjects.KindDoor)
             {
                 if ((obj.Flags & DoorLocked) != 0) obj.Flags = (byte)(obj.Flags & ~DoorLocked);
@@ -275,7 +275,7 @@ namespace DreamForge.Simulation
             }
             else if (obj.Kind == CellObjects.KindLock)
             {
-                if (g.Clicks.Pickable(obj.Arg6))
+                if (g.Clicks.Pickable(g.Level, obj))
                 {
                     yield return Request.Call(TriggerScripts.Run(g, obj.Trigger));
                     obj.Flags = (byte)(obj.Flags & ~Enabled);
@@ -327,7 +327,10 @@ namespace DreamForge.Simulation
             Sound(g, sound);
             SpellStrikes.DeathSpellBegin(g, ds, kills);
             while (SpellStrikes.DeathSpellNext(g, ds, hit))
+            {
+                g.Spells.DeathStrikes?.Invoke(g, hit.Monster);
                 yield return Request.Call(CombatFlow.DamageMonster(g, hit.Monster, hit.Damage, 0));
+            }
         }
 
         /// <summary>
@@ -345,14 +348,20 @@ namespace DreamForge.Simulation
         {
             var rf = new RayFan();
             var hit = new SpellHit();
+            var lit = new HashSet<PlacedObject>();
             bool savedStepMode = g.StepMovement;
             g.StepMovement = false;
             int fired;
             if (g.Spells.RaysStrikeOnce)
             {
-                var struck = SpellStrikes.RaysOnce(g, angleFirst, angleLast, range, immunityMask, markCells != 0, kind, originX, originY);
+                var struck = SpellStrikes.RaysOnce(g, angleFirst, angleLast, range, immunityMask, markCells != 0, kind, originX, originY, lit);
                 fired = struck == null ? SpellStrikes.RaysOffMap : SpellStrikes.RaysDone;
-                if (struck != null) foreach (int i in struck) yield return Request.Call(CombatFlow.DamageMonster(g, i, damage, 0));
+                if (struck != null)
+                    foreach (int i in struck)
+                    {
+                        g.Spells.RayStrikes?.Invoke(g, i, kind);
+                        yield return Request.Call(CombatFlow.DamageMonster(g, i, damage, 0));
+                    }
             }
             else
             {
@@ -366,8 +375,15 @@ namespace DreamForge.Simulation
                 if (Array.IndexOf(t.RayWorldSoundKinds, kind) >= 0) SoundQueue.Queue(g, g.WorldSoundBase + t.RayWorldSound, SoundQueue.FullVolume, 0, 1);
                 else Sound(g, sound);
                 yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));       // the first frame shown, snd_sfx_flush_queue
-                for (int frame = 1; frame < 4; frame++) yield return Request.Call(Render(g));
-                SpellStrikes.MissilesRemoveKind(g, kind);
+                yield return Request.Call(Render(g));
+                yield return Request.Call(Render(g));
+                int end = t.RayEndSound?.Invoke(sound) ?? -1;
+                yield return Request.Call(end == -1 ? Render(g) : Render(g, () =>
+                {
+                    Sound(g, end);
+                    SoundQueue.Flush(g);
+                }));
+                SpellStrikes.MissilesRemoveKind(g, kind, lit);
             }
             else SpellStrikes.MissilesRemoveKind(g, kind);         // B051: the original left them
             g.StepMovement = savedStepMode;
@@ -375,7 +391,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Flame Strike on figure <paramref name="monster"/>: the rule's explosion record and damage
-        /// (<see cref="SpellStrikes.FlameStrikeHit"/>), dealt unless the figure is immune; two sounds over four frames of the
+        /// (<see cref="SpellStrikes.FlameStrikeHit"/>), dealt unless the figure is immune; two sounds over the frames of the
         /// world; the last missile record taken away again.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "spell_flame_strike")]
@@ -387,14 +403,15 @@ namespace DreamForge.Simulation
             if (SpellStrikes.FlameStrikeHit(g, monster, hit))
                 yield return Request.Call(CombatFlow.DamageMonster(g, hit.Monster, hit.Damage, 0));
             Sound(g, sound);
-            yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));
-            yield return Request.Call(Render(g, () =>
+            for (int frame = 0; frame < g.Spells.FlameStrikeFrames; frame++)
             {
-                Sound(g, sound2);
-                SoundQueue.Flush(g);
-            }));
-            yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));
-            yield return Request.Call(Render(g, () => SoundQueue.Flush(g)));
+                bool second = frame == g.Spells.FlameStrikeSoundFrame;
+                yield return Request.Call(Render(g, () =>
+                {
+                    if (second) Sound(g, sound2);
+                    SoundQueue.Flush(g);
+                }));
+            }
             if (g.MissileCount > 0) Missiles.Remove(g, g.MissileCount - 1);
         }
 
@@ -460,7 +477,8 @@ namespace DreamForge.Simulation
                     }
                     else
                     {
-                        if ((type.Immunity & TurnHarder) != 0) roll -= 4;
+                        if (CombatRules.Proof(g, type, TurnHarder)) roll -= 4;
+                        if ((type.Immunity & g.Spells.TurnsNone) != 0) roll = 0;
                         if (table[tableIndex] <= roll)
                         {
                             Spend(ref turnBudget, remainingByHd, hitDice);

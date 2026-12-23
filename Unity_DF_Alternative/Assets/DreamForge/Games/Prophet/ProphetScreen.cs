@@ -62,6 +62,10 @@ namespace DreamForge.Games
             }
         }
 
+        /// <summary>The picture of the caster icon of the people that casts a spell of its own, whose kinds of spells (<see cref="Character.Caster"/>) name none for what is cast without a book; -1: by those.</summary>
+        [PortedFrom("prophet-code2", "0x00040ec0")]
+        static int OwnCasterIcon(DreamForge.Formats.Character c) => c.Race == Beast && c.Caster < 3 ? 2 : -1;
+
         // The tints of the hands and portraits for the states 0 to 6: 0 eight and 1 four shades darker within the ramp of 16
         // colours, 2 as it is, 3 to 6 everything in one ramp by its place in its own.
         [PortedFrom("prophet-code2", "0x0003ac70, 0x0003b9a4, 0x00040ec0")]
@@ -95,7 +99,7 @@ namespace DreamForge.Games
                 Group = 2, SetStride = SetSize,
                 EmptyEntry = Set + 8, EmptyAt = (4, 37), BackgroundEntry = -1, EmptyHandsBlack = true,
                 CasterEntry = Set + 0xa, CasterIconEntries = true, CasterIcons = MenzoScreen.Layout.Strip.CasterIcons, CasterAt = (20, 1),
-                OwnCasterIcon = c => c.Race == Beast ? 2 : -1,
+                OwnCasterIcon = OwnCasterIcon,
                 BareHandEntry = 0x44, BareHandEntries = true, BareHandMask = new[] { 0x42088000, 0x00080100 }, BareHandMaskHigh = new[] { 0x2000, 0x0400 }, OwnBareHand = OwnBareHand,
                 PortraitAt = (4, 37), PortraitWidth = 48, PortraitHeight = 80,
                 EffectsFrameColour = 0x43, ConditionFrameColour = 0x53, ConditionBits = 0x1F18,

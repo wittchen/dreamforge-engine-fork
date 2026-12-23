@@ -12,7 +12,6 @@ namespace DreamForge.Games
     {
         /// <summary>Sets the game's numbers and rules of the draw list in <paramref name="t"/>.</summary>
         [PortedFrom("prophet-code2", "0x00057a00, 0x000577d4, 0x00056e84")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the pictures over a figure (a spell's glow, what the party senses) come with the spells")]
         public static DrawTables Numbers(DrawTables t)
         {
             t.FigurePicture = FigurePicture;
@@ -24,8 +23,12 @@ namespace DreamForge.Games
             t.FlickeringMissiles = new[] { 0, 3, 4, 0xc, 0x18, 0x19 };
             t.FlickerPicture = 10;
             t.ShadeIsLight = true;
-            t.Hidden = Hidden;
+            t.Hidden = m => !m.Dead && (m.Flags & ProphetFigures.HiddenBit) != 0;
+            t.Unseen = Unseen;
             t.SeeThrough = SeeThrough;
+            t.SeenAs = (m, seesHidden) => seesHidden && !m.Dead && Animal(m.Type) && (m.Flags & ProphetFigures.InvisibleBit) != 0 ? TrueShape : 0;
+            t.FigureMark = FigureMark;
+            t.FigureGlow = FigureGlow;
             return t;
         }
 
@@ -100,16 +103,44 @@ namespace DreamForge.Games
             }
         }
 
+        /// <summary>The pictures over what the party senses: evil and undead (RES3).</summary>
+        const int EvilPicture = 1, UndeadPicture = 2;
+        /// <summary>How many pictures on an animal's true shape is; the missile type whose pictures are the glow of a held figure.</summary>
+        const int TrueShape = 3, GlowMissile = 0x12;
+
+        /// <summary>The picture over a living figure that a member's spell makes out, its foot above the figure's head.</summary>
+        [PortedFrom("prophet-code2", "0x00057a00")]
+        [NotOriginal(NotOriginalKind.Addition, "one at a time, the undead's before the evil's; the original drew both over each other")]
+        static (int Image, int Lift, int Lighter) FigureMark(GameState g, PlacedObject m)
+        {
+            const int sinks = 0x40;
+            if (m.Dead) return (-1, 0, 0);
+            var type = g.TypeNumbered(m.Type);
+            int lift = Math.Max(1, type.Height - sinks);
+            if (g.DetectUndead != 0 && (type.Abilities & ProphetFigures.UndeadAbility) != 0 && (type.Resistance & DrawList.NoLabel) == 0 && ProphetFigures.Hostile(g, m))
+                return (UndeadPicture, lift, 0);
+            return ProphetFigures.Hostile(g, m) && MemberEffects.Works(g, ProphetSpellCasts.EvilEffect) ? (EvilPicture, lift, 0) : (-1, 0, 0);
+        }
+
+        /// <summary>The glow over a held figure: a picture after the other, at the middle of the figure.</summary>
+        [PortedFrom("prophet-code2", "0x00057a00")]
+        static (int Image, int Lift) FigureGlow(GameState g, PlacedObject m)
+        {
+            if (m.Dead) return (-1, 0);
+            var glow = DrawScene.TypeIn(g.DrawTables.MissileTypes, GlowMissile);
+            int frame = glow.Frames > 1 ? (int)(g.Clock.Ticks / ProphetMainLoop.FrameTicks % (uint)glow.Frames) : 0;
+            return (g.DrawTables.SpriteBase[(int)SpriteKind.Missile] + glow.ShapeBase + frame, -(g.TypeNumbered(m.Type).Height / 2));
+        }
+
         static bool Animal(int type) => type >= 0x62 && type <= 0x6b;
 
-        /// <summary>A figure not drawn at all, or invisible to a party that does not see such things; the animals of the desert are seen as they are.</summary>
+        /// <summary>A figure invisible to a party that does not see such things; the animals of the desert are seen as they are.</summary>
         [PortedFrom("prophet-code2", "0x00057a00")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell that lets the party see the invisible comes with the spells")]
-        static bool Hidden(PlacedObject m, bool seesHidden) => !m.Dead && ((m.Flags & ProphetFigures.HiddenBit) != 0 || (m.Flags & ProphetFigures.InvisibleBit) != 0 && !seesHidden && !Animal(m.Type));
+        static bool Unseen(PlacedObject m, bool sees) => !m.Dead && (m.Flags & ProphetFigures.InvisibleBit) != 0 && !sees && !Animal(m.Type);
 
         [PortedFrom("prophet-code2", "0x00057a00")]
         static bool SeeThrough(SpriteKind kind, PlacedObject o) =>
-            kind == SpriteKind.Monster ? !o.Dead && (o.Type == 8 || o.Type == 0x17 || o.Type == 0x36)
+            kind == SpriteKind.Monster ? !o.Dead && (o.Type == 8 || o.Type == 0x17 || o.Type == 0x36 || (o.Flags & ProphetFigures.InvisibleBit) != 0 && !Animal(o.Type))
             : kind == SpriteKind.Missile && (o.Type == 5 || o.Type == 7 || o.Type == ProphetMissiles.Wisp);
     }
 }

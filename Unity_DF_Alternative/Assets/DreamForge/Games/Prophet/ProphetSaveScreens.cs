@@ -30,8 +30,7 @@ namespace DreamForge.Games
         static readonly byte[][] MenuColours = { MenzoMenu.Remap(FirstColour, 0x90), MenzoMenu.Remap(FirstColour, 0xa0), MenzoMenu.Remap(FirstColour, 0x70) };
 
         [PortedFrom("prophet-code2", "0x00019530, 0x000194d0")]
-        [NotOriginal(NotOriginalKind.Placeholder, "rest, pray and memorize say that they are not there yet")]
-        public static IEnumerable<Request> Menu(GameState g) => MenzoMenu.Run(g, MenuColours, null);
+        public static IEnumerable<Request> Menu(GameState g) => MenzoMenu.Run(g, MenuColours, ProphetRest.Refuses);
 
         /// <summary>The options screen, as in Menzoberranzan on this game's stones.</summary>
         [PortedFrom("prophet-code2", "0x00017154, 0x00017828, 0x00016f20")]

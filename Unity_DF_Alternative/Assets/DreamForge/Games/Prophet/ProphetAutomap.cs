@@ -15,7 +15,6 @@ namespace DreamForge.Games
 
         /// <summary>The original's table has two boxes more: one without a use over a part of the way out, and the window, a click on which chooses a cell for a spell.</summary>
         [PortedFrom("prophet-code2", "0x000828b6, 0x000107e0, 0x00082974, 0x00082995, 0x00082940, 0x00012f34, 0x00014378")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the choice of a cell on the map comes with the spell that asks for it (0x0001bba0, 0x000132a4)")]
         public static readonly AutomapLayout Layout = new AutomapLayout
         {
             PictureBase = 113,                      // INIT entry 1

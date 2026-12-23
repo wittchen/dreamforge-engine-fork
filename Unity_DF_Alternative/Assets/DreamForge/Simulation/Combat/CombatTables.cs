@@ -120,6 +120,8 @@ namespace DreamForge.Simulation
         public int MissSound = -1;
         /// <summary>How that of a member's miss stands against other sounds of the same moment.</summary>
         public int MissSoundRank = 1;
+        /// <summary>The same of the own sound of a spell in hand that hits.</summary>
+        public int SpellSoundRank;
         /// <summary>The missile type a figure's shot launches (<see cref="MonsterStrike.Shoot"/>).</summary>
         public int ShotMissile;
         /// <summary>The line of a member hurt by poison and by disease: {0} the member's name (g_msg_poison, g_msg_disease).</summary>
@@ -130,6 +132,10 @@ namespace DreamForge.Simulation
             (MemberEffects.EffectSeeIllusions, SpellCounter.SeeIllusions), (MemberEffects.EffectDetectUndead, SpellCounter.DetectUndead),
             (MemberEffects.EffectDetectMagic, SpellCounter.DetectMagic), (MemberEffects.EffectDetectEnemies, SpellCounter.DetectEnemies),
         };
+        /// <summary>The effect with which the party sees invisible figures, but not through walls that are illusions; -1 none.</summary>
+        public int SeesInvisibleEffect = -1;
+        /// <summary>Whether a member keeps an effect that would end now, by the member and the effect; null: never.</summary>
+        public Func<Character, int, bool> KeepsEffect;
         /// <summary>The line of an effect that ends: {0} the member's name, {1} the effect's name (g_effect_possessive_fmt, g_effect_wears_off).</summary>
         public string EffectWearsOff = "{0} {1}";
         /// <summary>The game string of effect 0's name; effect n's is this + n; -1 none.</summary>
@@ -172,6 +178,8 @@ namespace DreamForge.Simulation
         public int ReturningMissile = -1, ReturningMissileItem = -1;
         /// <summary>The effect of a member who strikes from behind: 4 better to hit until a blow lands, and that one times (thief level - 1) / 4 + 1; -1: none.</summary>
         public int BackstabEffect = -1;
+        /// <summary>That effect ends with every blow, also one that misses or finds nobody in reach (P).</summary>
+        public bool BackstabEndsWithBlow;
         /// <summary>The effect of one who listens: wandering figures are heard eight times as often; -1: none. The figures some of which do not strike while a member has the other effect.</summary>
         public int ListeningEffect = -1, SparedEffect = -1;
         /// <summary>The status bits of a member who casts nothing (DF-E438); M's petrified have a bit of their own.</summary>

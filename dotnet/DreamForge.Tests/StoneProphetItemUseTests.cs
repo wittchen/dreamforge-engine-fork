@@ -193,11 +193,11 @@ namespace DreamForge.Tests
         {
             var g = Party();
             var seen = new HashSet<(int, int, int)>();
-            void Look() { if (g.Screen.Fx.Members != 0) seen.Add((g.Screen.Fx.Members, g.Screen.Fx.Picture, g.Screen.Fx.Row)); }
+            void Look() { if (g.Screen.Fx.Members != 0 && g.Screen.Fx.FromMember) seen.Add((g.Screen.Fx.Members, g.Screen.Fx.Picture, g.Screen.Fx.Row)); }
             Use(g, Cursor, 0x2f, Look);
             Assert.That(seen, Is.Empty);
             Use(g, 0, 0x2f, Look);
-            Assert.That(seen, Is.EqualTo(new[] { (1, 44, 0x114 + 36) }));
+            Assert.That(seen, Is.EqualTo(new[] { (1, 44, 36) }));
             Assert.That(g.Screen.Fx.Members, Is.Zero);
         }
 
@@ -240,22 +240,6 @@ namespace DreamForge.Tests
             Assert.That((g.ItemCharges[slot], Left(g, 0), Busy(g), g.DetectEnemies), Is.EqualTo((1, Finder, 0x24, 1)));
             Use(g, 0, Finder);
             Assert.That((g.ItemCharges[slot], Left(g, 0), Busy(g), g.DetectEnemies), Is.EqualTo((0, -1, 0x24, 1)));
-        }
-
-        /// <summary>What comes with a later stage costs nothing until then.</summary>
-        [Test]
-        public void WhatIsNotThereYetCostsNothing()
-        {
-            var g = Party();
-            var charges = g.ItemCharges.ToArray();
-            foreach (int item in ProphetItemUse.Later.Concat(new[] { 0xdc, 0x112, 0x113, 0x13a }))
-            {
-                g.Party[0].Items[Hand0] = item;
-                var handled = new Out<int>();
-                Play(g, g.Story.UseItem(0, 0, -1, handled));
-                Assert.That((Left(g, 0), handled.Value, Busy(g)), Is.EqualTo((item, 1, 0)), item.ToString("x"));
-            }
-            Assert.That(g.ItemCharges, Is.EqualTo(charges));
         }
 
         // ------------------------------------------------------------------ stones and places

@@ -114,6 +114,10 @@ namespace DreamForge.Simulation
             return -1;
         }
 
+        /// <summary>A spell may pick or slay the figure: it is of a hostile type, or as the game has it (<see cref="SpellTables.HostileFigure"/>).</summary>
+        [PortedFrom("prophet-code2", "0x00043734")]
+        public static bool HostileFigure(GameState g, PlacedObject m) => g.Spells.HostileFigure?.Invoke(g, m) ?? g.TypeNumbered(m.Type).Hostile;
+
         /// <summary>
         /// May member <paramref name="target"/> receive <paramref name="spellOrEffect"/> (a cure's spell number or a timed
         /// effect's number)? Raise dead: any member not gone; remove paralysis: a paralysed one; neutralize and slow poison:
@@ -127,6 +131,7 @@ namespace DreamForge.Simulation
         {
             var t = g.Spells;
             int st = g.Party[target].Status & 0xffff;
+            if (t.Targetable?.Invoke(g, spellOrEffect, target) is bool own) return own;
             if (spellOrEffect == t.RaiseDead) return (st & ItemRules.StatusGone) == 0;
             if (spellOrEffect == t.RemoveParalysis) return (st & CombatRules.StatusParalysed) != 0;
             if (spellOrEffect == t.NeutralizePoison || spellOrEffect == t.SlowPoison

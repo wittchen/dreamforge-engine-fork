@@ -85,6 +85,7 @@ namespace DreamForge.Simulation
         /// (<see cref="Formats.DecalRule.ShadedAsFloor"/>): the row's distance from the horizon, counted down into the floor's half.
         /// </summary>
         [PortedFrom("menzo-code2", "0x0004c4c4")]
+        [PortedFrom("prophet-code2", "0x0005a37c, 0x00055704")]
         public int DecalRowAsFloor(int row) => Block[Math.Max(0, Math.Min(WindowRows - 1, WindowRows - row))];
 
         /// <summary>

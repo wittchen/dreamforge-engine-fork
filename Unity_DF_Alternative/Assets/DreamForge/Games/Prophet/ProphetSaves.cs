@@ -26,7 +26,7 @@ namespace DreamForge.Games
             HandReadyAt = 0x2B7, LastDamageAt = 0x2C3, ItemStrengthAt = 0x2CF, GiantStrengthAt = 0x2D7,
             ItemEffectsAt = 0x2DB, ItemTimerAt = 0x2DF, ItemEffectCount = 12,
             AbsorbAt = 0x30F, StrengthDrainAt = 0x313, StoneskinAt = 0x317, BarkSkinAt = 0x31B,
-            WaterAt = 0x327, DazedUntilAt = 0x32B, BlindHoursAt = 0x32F, TriedLockLevelAt = 0x337, TriedLockCellAt = 0x33B,
+            WaterAt = 0x327, DazedUntilAt = 0x32B, BlindHoursAt = 0x32F, DaysDeadAt = 0x333, CurseReturnsAt = 0x323, TriedLockLevelAt = 0x337, TriedLockCellAt = 0x33B,
             KeepsFront = true,
             MissileCountAt = 0x372A + SaveGame.PartySize * Character.RecordSize, MissileSize = ProphetRecords.OtherSize, SpellPanelMembers = 0,
             ContainerBonus = true, ChargesFromEnd = 0x18 + SaveGame.BuiltIns * Character.RecordSize + 0x14,

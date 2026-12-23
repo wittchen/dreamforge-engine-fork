@@ -50,7 +50,12 @@ namespace DreamForge.Simulation
             s.Level = g.Level;
             s.Frames++;
             s.MaxDepth = NoDepth;
-            bool sees = PartyInventory.SeesHidden(g);
+            bool sees = PartyInventory.SeesHidden(g), invisible = PartyInventory.SeesInvisible(g);
+            if (invisible != s.SeesInvisible)
+            {
+                s.SeesInvisible = invisible;
+                g.FiguresChanged++;
+            }
             if (sees != s.SeesHidden)
             {
                 s.SeesHidden = sees;

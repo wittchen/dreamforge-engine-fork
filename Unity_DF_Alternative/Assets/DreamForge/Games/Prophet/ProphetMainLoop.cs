@@ -78,6 +78,7 @@ namespace DreamForge.Games
                     g.Input.MouseToggleRequest = 0;
                 }
                 if (g.Here == null) continue;
+                ProphetCombat.BurningSuffer(g);
                 yield return Request.Call(StrahdMainLoop.RunTimedTriggers(g));
                 if (g.Level >= FirstHaunted && g.Level <= LastHaunted && Monsters.Below(g, 1000) == 0)
                 {

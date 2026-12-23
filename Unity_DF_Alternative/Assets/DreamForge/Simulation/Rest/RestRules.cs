@@ -43,6 +43,10 @@ namespace DreamForge.Simulation
         public int Minute;
         /// <summary>The poison and the disease prompt were shown, and that of the place's own harm.</summary>
         public int ToldPoison, ToldDisease, ToldHarm;
+        /// <summary>The minutes of the ten-minute step gone by (<see cref="RestRules.StepTime"/> stops after each for a game's <see cref="SpellTables.RestHour"/>), and the hour of the day before the last.</summary>
+        public int StepMinutes, HourBefore;
+        /// <summary>A living priest has memorised the spell of water; the question about the last of the water was asked.</summary>
+        public bool WaterPrayed, ToldWater;
         /// <summary>Spells were to be relearned when the rest began (the open spell panels are rebuilt at its end).</summary>
         public int AnyPending;
         /// <summary>The answer to the healing prompt; 0 when it was not asked (B035 (a)).</summary>
@@ -118,9 +122,10 @@ namespace DreamForge.Simulation
             {
                 var m = g.Party[k];
                 rs.Hurt[k] = false;
-                if ((m.Status & StatusGoneOrDead) == 0 && m.HitPoints != m.MaxHitPoints) CountHurt(rs, k);
+                bool recovers = (m.Status & StatusGoneOrDead) == 0 || DeadRecovers(g, k);
+                if (recovers && m.HitPoints != m.MaxHitPoints) CountHurt(rs, k);
                 if (m.HitPoints == m.MaxHitPoints && ((m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) != 0 || HarmTo(g, k) != 0)) CountHurt(rs, k);
-                if ((m.Status & StatusGoneOrDead) == 0)
+                if (recovers)
                 {
                     for (int i = 0; i < SpellTables.Levels * m.SpellsPerLevel; i++)
                     {
@@ -139,6 +144,9 @@ namespace DreamForge.Simulation
             rs.Minute = 0;
             for (int k = 0; k < GameState.PartySize; k++) rs.MageLastMinute[k] = 0;
         }
+
+        // Whether the rest goes on for member k, who lies dead.
+        static bool DeadRecovers(GameState g, int k) => (g.Party[k].Status & StatusGoneOrDead) == CombatRules.StatusDead && (g.Spells.RestCountsDead?.Invoke(g, k) ?? false);
 
         // What the place does to member k in ten minutes; nothing to the dead and the gone.
         static int HarmTo(GameState g, int k) => (g.Party[k].Status & StatusGoneOrDead) != 0 ? 0 : g.Spells.RestHarm?.Invoke(g, k) ?? 0;
@@ -236,30 +244,111 @@ namespace DreamForge.Simulation
         /// Ten minutes of rest: each minute the game clock goes on a full clock hour and the time of day a minute (the sky
         /// follows); while the time of day's hour is 0 living paladins (first class) and priest casters get their daily
         /// abilities back (the Lay on Hands and the turning cell). Then the sequence lets the timed effects expire and calls
-        /// <see cref="StepWander"/>.
+        /// <see cref="StepWander"/>. True after each minute in a game with its own hours (<see cref="SpellTables.RestHour"/>):
+        /// the sequence runs them (<see cref="RestState.HourBefore"/>) and calls again; false when the ten minutes are over.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/restrule.c", "rest_step_time")]
         [OriginalBugKept("DF-E25", "Thomas, 18.12.2026: kept (the fork's find) - each rest minute moves the game clock on a full hour (CLOCK_TICKS_PER_HOUR), so the effects' timers run out sixty times faster than the time of day: after 8 hours of rest every effect has ended",
                          "src/game/party/restrule.c:116")]
-        public static void StepTime(GameState g, RestState rs)
+        public static bool StepTime(GameState g, RestState rs)
         {
-            for (int i = 0; i < 10; i++)
+            while (rs.StepMinutes < 10)
             {
+                rs.StepMinutes++;
+                rs.HourBefore = g.Clock.TimeOfDay >> 16;
                 rs.Minute++;
                 g.Clock.GameClock += ClockState.TicksPerHour;
                 g.Clock.TimeOfDay = unchecked(g.Clock.TimeOfDay + TimeOfDayPerMinute);
                 SkyClock.HourlyUpdate(g);
                 g.Spells.RestMinute?.Invoke(g);
-                if ((g.Clock.TimeOfDay & unchecked((int)0xffff0000)) != 0) continue;
-                for (int k = 0; k < GameState.PartySize; k++)
+                for (int k = 0; (g.Clock.TimeOfDay & unchecked((int)0xffff0000)) == 0 && k < GameState.PartySize; k++)
                 {
                     var m = g.Party[k];
                     if ((m.Status & StatusGoneOrDead) != 0) continue;
                     if (m.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.LayOnHandsAgain(g, m);
                     if (g.Spells.TurnsUndead && SpellBooks.CasterSlot(g, SpellBooks.Priest, k) >= 0) m.PriestSpells[SpellBooks.At(m, 0, SpellBooks.TurnUndeadCell)] = SpellBooks.Cell(1, 1);
                 }
+                if (g.Spells.RestHour != null) return true;
             }
+            rs.StepMinutes = 0;
             if (rs.Minute >= MinutesMax) rs.TimeUp = 1;
+            return false;
+        }
+
+        /// <summary>The members alive now, a bit each, for <see cref="HourDone"/>.</summary>
+        public static int Living(GameState g)
+        {
+            int living = 0;
+            for (int k = 0; k < GameState.PartySize; k++) if ((g.Party[k].Status & StatusGoneOrDead) == 0) living |= 1 << k;
+            return living;
+        }
+
+        /// <summary>
+        /// After a game's own minute (<see cref="SpellTables.RestHour"/>): of the members <paramref name="living"/> before it
+        /// whoever it killed leaves the counts, and whoever it healed to the maximum is hurt no more.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x00055c44")]
+        public static void HourDone(GameState g, RestState rs, int living)
+        {
+            for (int k = 0; k < GameState.PartySize; k++)
+            {
+                var m = g.Party[k];
+                if ((living & 1 << k) != 0 && (m.Status & StatusGoneOrDead) != 0)
+                {
+                    int status = m.Status;
+                    m.Status = 0;               // the dead cast nothing, and so would leave nothing
+                    Healed(rs, k);
+                    Rest.CountUnlearned(g, k, rs);
+                    m.Status = status;
+                }
+                else if (m.HitPoints == m.MaxHitPoints && (m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) == 0) Healed(rs, k);
+            }
+        }
+
+        // ------------------------------------------------------------------ water
+
+        /// <summary>Whether to ask before the rest: there are living priests, and none has memorised the spell of water. Whoever has it is noted (<see cref="RestState.WaterPrayed"/>).</summary>
+        [PortedFrom("prophet-code2", "0x000154dc")]
+        public static bool WaterPrayerMissing(GameState g, RestState rs)
+        {
+            if (g.Spells.WaterSpell == SpellTables.NoSpell) return false;
+            bool priests = false;
+            for (int k = 0; k < GameState.PartySize; k++)
+            {
+                if ((g.Party[k].Status & StatusGoneOrDead) != 0 || SpellBooks.CasterSlot(g, SpellBooks.Priest, k) < 0) continue;
+                priests = true;
+                rs.WaterPrayed |= Memorised(g, g.Party[k], g.Spells.WaterSpell);
+            }
+            return priests && !rs.WaterPrayed;
+        }
+
+        /// <summary>Whether to ask, once a rest, if it goes on without water: nobody has prayed for any, and there is none to drink.</summary>
+        [PortedFrom("prophet-code2", "0x000154dc")]
+        public static bool WaterGone(GameState g, RestState rs)
+        {
+            if (g.Spells.WaterSpell == SpellTables.NoSpell || rs.WaterPrayed || rs.ToldWater || PartyInventory.HasItem(g, g.Spells.WaterItem)) return false;
+            return rs.ToldWater = true;
+        }
+
+        /// <summary>The first living priest with a cast of the spell of water left gives the party water when it lacks some; as after a cure, the prayers come back later.</summary>
+        [PortedFrom("prophet-code2", "0x00015190, 0x000154dc")]
+        [OriginalBug("DF-E665", "only the party's first priest was asked for water, so a second one's prayer was never used; and one cast went every ten minutes, whether anyone thirsted or not",
+                     "Thomas, 23.12.2026: every priest, and only when a living member has no water", "0x00015190")]
+        public static void StepWater(GameState g, RestState rs)
+        {
+            for (int k = 0; k < GameState.PartySize; k++)
+            {
+                var m = g.Party[k];
+                if ((m.Status & StatusGoneOrDead) != 0 || SpellBooks.CasterSlot(g, SpellBooks.Priest, k) < 0 || !PriestCell(g, m, g.Spells.WaterSpell, out int row, out int index)) continue;
+                int i = SpellBooks.At(m, row, index), left = SpellBooks.Left(m.PriestSpells[i]);
+                if (SpellBooks.Memorised(m.PriestSpells[i]) == SpellBooks.NotKnown || left == 0) continue;
+                if (!g.Spells.RestWater(g)) return;
+                SpellBooks.SetLeft(m.PriestSpells, i, left - 1);
+                if (rs.PriestReadyMinute[k] != 0) return;
+                rs.PriestReadyMinute[k] = rs.Minute + CureTimerMinutes;
+                rs.PriestPending++;
+                return;
+            }
         }
 
         /// <summary>
@@ -427,7 +516,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The end of the step's recovery: on a full hour paladins (first class, not gone) get Lay on Hands back; on a full
-        /// day each living hurt member gets 3 hit points back (and leaves the hurt count at the maximum).
+        /// day each living hurt member gets 3 hit points back, twice that with the game's item for it (<see cref="SpellTables.RestHealingItem"/>) (and leaves the hurt count at the maximum).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/restrule.c", "rest_step_recover")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]
@@ -447,7 +536,7 @@ namespace DreamForge.Simulation
                 {
                     var m = g.Party[k];
                     if ((m.Status & StatusGoneOrDead) != 0 || m.HitPoints == m.MaxHitPoints) continue;
-                    m.HitPoints += 3;
+                    m.HitPoints += g.Spells.RestHealingItem != -1 && PartyInventory.HasItem(g, g.Spells.RestHealingItem, k) ? 6 : 3;
                     if (m.HitPoints >= m.MaxHitPoints)
                     {
                         m.HitPoints = m.MaxHitPoints;

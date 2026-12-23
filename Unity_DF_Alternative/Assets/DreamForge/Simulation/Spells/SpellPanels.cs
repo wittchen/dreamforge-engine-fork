@@ -180,26 +180,38 @@ namespace DreamForge.Simulation
             }
             var result = new Out<int>();
             yield return Request.Call(g.CastSpell(g, spell, g.SpellPanelMember[panel], result));
-            if (result.Value == SpellCast.Cast)
-            {
-                SpellBooks.SetLeft(book, cell, SpellBooks.Left(book[cell]) - 1);
-                BuildList(g, entry.Member, entry.Level);
-                g.PostMessage(string.Format(t.Casts, who.Name) + SpellBooks.Name(g, spell));
-            }
-            else if (result.Value == SpellCast.Failed)
-            {
-                g.PostMessage(t.Fails);
-                SpellBooks.SetLeft(book, cell, SpellBooks.Left(book[cell]) - 1);
-                BuildList(g, entry.Member, entry.Level);
-            }
-            else if (result.Value == SpellCast.CastNotUsed)
-            {
-                BuildList(g, entry.Member, entry.Level);
-                g.PostMessage(string.Format(t.Casts, who.Name) + SpellBooks.Name(g, spell));
-            }
-            else g.PostMessage(t.Aborted);
+            Told(g, entry, result.Value);
             g.SpellPanelBusyUntil[panel] = unchecked((uint)g.Clock.GameClock + (uint)l.BusyTicks);
             g.SpellPanelOpen[panel] = Redraw;
+        }
+
+        /// <summary>
+        /// What the cast of line <paramref name="entry"/> came to (<paramref name="result"/>, <see cref="SpellCast"/>'s): its copy used
+        /// up unless it was given up, tried or cast for nothing, the list built again, and the message.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/spellpanel.c", "spellpanel_click")]
+        [PortedFrom("prophet-code2", "0x000417b8")]
+        public static void Told(GameState g, SpellPanelLine entry, int result)
+        {
+            var t = g.Spells;
+            var who = g.Party[entry.Member];
+            if (result != SpellCast.Cast && result != SpellCast.Failed && result != SpellCast.CastNotUsed && result != SpellCast.FailedNotUsed
+                && result != SpellCast.Attempted && result != SpellCast.Refused)
+            {
+                if (result != SpellCast.Declined) g.PostMessage(t.Aborted);
+                return;
+            }
+            if (result == SpellCast.Cast || result == SpellCast.Failed || result == SpellCast.Refused)
+            {
+                var book = SpellBooks.Book(who, entry.Kind == 0 ? SpellBooks.Mage : SpellBooks.Priest);
+                int cell = SpellBooks.At(who, entry.Level, entry.Slot);
+                SpellBooks.SetLeft(book, cell, SpellBooks.Left(book[cell]) - 1);
+            }
+            BuildList(g, entry.Member, entry.Level);
+            int spell = entry.Level * who.SpellsPerLevel + entry.Slot + entry.Kind * t.PriestBase;
+            if (result == SpellCast.Failed || result == SpellCast.FailedNotUsed) g.PostMessage(t.Fails);
+            else if (result != SpellCast.Refused)
+                g.PostMessage(string.Format(result == SpellCast.Attempted ? t.Attempts : t.Casts, who.Name) + SpellBooks.Name(g, spell) + t.CastAdds?.Invoke(g));
         }
 
         // A click in the scroll strip under a member's own panel (its left part turns on, the right one back) or on a tab; both work while the panel is busy.
@@ -258,8 +270,8 @@ namespace DreamForge.Simulation
             else Rebuild(g, Of(g, member));
         }
 
-        /// <summary>The panel over member <paramref name="member"/> is open (its portraits are hidden, a click on them goes to the panel).</summary>
-        public static bool OpenOver(GameState g, int member) => g.SpellPanelOpen[Of(g, member)] != Closed;
+        /// <summary>The panel over member <paramref name="member"/> is open (its portraits are hidden, a click on them goes to the panel); never where the game has a window of its own (<see cref="SpellTables.Window"/>).</summary>
+        public static bool OpenOver(GameState g, int member) => g.Spells.Window == null && g.SpellPanelOpen[Of(g, member)] != Closed;
 
         /// <summary>
         /// Draws open panel <paramref name="panel"/> into the play screen: the panel's picture, the tab marker of the level
@@ -278,7 +290,7 @@ namespace DreamForge.Simulation
         public static void Draw(IndexedCanvas canvas, GameState g, int panel, int set, Func<int, int, SpriteSheet> sheet, Func<int, byte[]> tint)
         {
             var l = g.Spells.Panel;
-            if (l == null) return;
+            if (l == null || g.Spells.Window != null) return;
             int row = l.RowOf(panel), col = l.Columns[panel];
             var m = g.Party[g.SpellPanelMember[panel]];
             int levelShown = (byte)m.SpellLevelShown, first = m.SpellFirstShown;

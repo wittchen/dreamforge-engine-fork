@@ -9,7 +9,6 @@ namespace DreamForge.Games
     public static class ProphetWorld
     {
         /// <summary>The game's part of the simulation.</summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the spells come with their stage")]
         public static WorldRules Rules => new WorldRules
         {
             Story = g => new ProphetHooks(g),
@@ -26,7 +25,7 @@ namespace DreamForge.Games
             Numbers = Numbers,
             DialogueEntry = 18, DialogueScriptEntry = 19, ScriptsCountAlone = true, VoiceSoundEntry = 20, DialogueMusicEntry = 44, Dialogue = ProphetDialogueLayout.Layout,
             Items = ProphetItems.Tables, SaveScreen = ProphetSaveScreens.Layout,
-            Automap = ProphetAutomap.Layout, Inventory = ProphetInventoryLayout.Layout, Spells = ProphetInventoryLayout.Scribing,
+            Automap = ProphetAutomap.Layout, Inventory = ProphetInventoryLayout.Layout, Spells = ProphetSpells.Tables,
             Combat = ProphetCombat.Tables,
             DrawNumbers = ProphetDrawList.Numbers,
         };
@@ -48,7 +47,7 @@ namespace DreamForge.Games
             WakeDistance = 0xA0000, SleepDistance = 0xD0000, RearRank = new[] { 0, 3 },
             HoldingFixtures = new[] { ProphetClicks.Egg, ProphetClicks.Chest },
             FigureStep = ProphetFigures.Step, MissileStep = ProphetMissiles.Step,
-            MissileLaunch = (g, type, angle, caster, row, col) => ProphetMissiles.Launch(g, type, angle, caster, row, col),
+            MissileLaunch = (g, type, angle, caster, row, col, life) => ProphetMissiles.Launch(g, type, angle, caster, row, col, life: life),
             PassageTouched = ProphetCells.Touched, CellEntered = ProphetCells.Entered,
             LevelMusic = ProphetHooks.LevelMusic, PlaceMusic = g => ProphetMusic.OfPlace((ProphetHooks)g.Story), ItemTrap = ProphetClicks.Trap,
             SpottedLine = 1098 + 0x8b, Records = new ProphetRecords(),

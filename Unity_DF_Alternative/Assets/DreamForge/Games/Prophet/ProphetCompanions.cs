@@ -48,9 +48,11 @@ namespace DreamForge.Games
 
         const int WaterAtFirst = 0x18, Status10 = 0x10, PlainArmour = 0x8b, JoinedFlag = 0x24;
 
-        /// <summary>Companion <paramref name="n"/> has joined in slot <paramref name="slot"/>: water for a day, for those who drink, and something to wear.</summary>
-        [PortedFrom("prophet-code2", "0x0002c6a4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spells some have by birth (0x00014b50) come with the spells")]
+        /// <summary>
+        /// Companion <paramref name="n"/> has joined in slot <paramref name="slot"/>: water for a day, for those who drink, something to wear,
+        /// no more memorised than its levels allow, and what its class and people cast without a book.
+        /// </summary>
+        [PortedFrom("prophet-code2", "0x0002c6a4, 0x00031310")]
         public static void Joined(GameState g, int slot, int n)
         {
             var c = g.Party[slot];
@@ -58,6 +60,12 @@ namespace DreamForge.Games
             if (n == Companion0) c.Status |= Status10;
             if (c.Items[PartyInventory.SlotBody] == -1 && n != 4 && n != 6) c.Items[PartyInventory.SlotBody] = PlainArmour;
             if (n == 1) g.SetQuestFlag(JoinedFlag);
+            for (int k = 0; k < Character.Classes; k++)
+            {
+                if (c.ClassIds[k] == ItemRules.ClassMage) SpellBooks.FitMageSlots(g, slot, c.Levels[k]);
+                if (c.ClassIds[k] == ItemRules.ClassCleric) SpellBooks.FitPriestSlots(g, slot, c.Levels[k]);
+            }
+            ProphetSpells.GiveInborn(g, c);
             g.OpenContainers[slot] = OpenContainer.Closed;
         }
 

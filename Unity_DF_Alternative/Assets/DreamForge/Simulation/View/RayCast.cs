@@ -50,6 +50,8 @@ namespace DreamForge.Simulation
         public int Level = -1;
         /// <summary>Whether the party sees the invisible and through illusions, asked once a cast (<see cref="PartyInventory.SeesHidden"/>).</summary>
         public bool SeesHidden;
+        /// <summary>Whether the party sees invisible figures (<see cref="PartyInventory.SeesInvisible"/>).</summary>
+        public bool SeesInvisible;
     }
 
     /// <summary>The wall under a click (view_pick_wall_point).</summary>
@@ -180,6 +182,7 @@ namespace DreamForge.Simulation
                 fracXNeg = (int)(0u - (uint)fracX);
                 s.Level = g.Level;
                 s.SeesHidden = PartyInventory.SeesHidden(g);
+                s.SeesInvisible = PartyInventory.SeesInvisible(g);
                 s.Camera = new ViewCamera(originX, originY, viewSin, viewCos, t.MiddleColumn, t.FocalColumns, t.WallScale);
                 originRow = Hi(originY);
                 originCol = Hi(originX);

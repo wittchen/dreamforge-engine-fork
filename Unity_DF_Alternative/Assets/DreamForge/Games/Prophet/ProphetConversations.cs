@@ -79,13 +79,17 @@ namespace DreamForge.Games
         }
 
         const int HeadSlot = 17, UnderstandsWriting = 0x80, WritingHelm = 0x8e;
+        /// <summary>The effects of the priest's spell and of the ranger's skill that let the party understand foreign tongues.</summary>
+        const int TonguesSpell = 0x20, TonguesSkill = 0x32;
 
         /// <summary>One flag of the jumps asks whether the party understands foreign tongues.</summary>
         [PortedFrom("prophet-code2", "0x0002df54, 0x000444ac")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the two spells that do the same come with the spells")]
+        [OriginalBug("DF-E666", "one mark stood for the spell and the skill: the end of either took it from the other, and after the spell had ended once, neither the skill nor another priest helped any more",
+                     "Thomas, 23.12.2026: who is under the spell or uses the skill is asked", "0x00019fe5")]
         public static bool ScriptFlag(GameState g, int flag, out bool set)
         {
-            set = flag == UnderstandsWriting && (DialogueRules.ItemInSlot(g, WritingHelm, HeadSlot) || g.Party[0]?.Items[HeadSlot] == WritingHelm);
+            set = flag == UnderstandsWriting
+                && (MemberEffects.Works(g, TonguesSpell) || MemberEffects.Works(g, TonguesSkill) || DialogueRules.ItemInSlot(g, WritingHelm, HeadSlot) || g.Party[0]?.Items[HeadSlot] == WritingHelm);
             return flag == UnderstandsWriting;
         }
 
@@ -170,11 +174,9 @@ namespace DreamForge.Games
         public static bool Speaks(int type) =>
             type >= 0x32 && type <= 0x6d && !(type >= 0x41 && type <= 0x43 || type == 0x5f || type == 0x60 || type == 0x6c || type == 0x6d);
 
-        /// <summary>Whether the party understands animals.</summary>
-        [PortedFrom("prophet-code2", "0x000444fc")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spells that do the same come with the spells")]
-        public static bool UnderstandsAnimals(GameState g) => PartyInventory.HasItem(g, g.Items.SeeHiddenItem)
-            || Array.Exists(g.Party, c => c != null && c.Status < 0x2000 && c.Items[HeadSlot] == g.Items.SeeHiddenHelm);
+        /// <summary>Whether the party understands animals: it does as long as it sees the invisible.</summary>
+        [PortedFrom("prophet-code2", "0x000444fc, 0x0002f50c, 0x00056a80")]
+        public static bool UnderstandsAnimals(GameState g) => PartyInventory.SeesInvisible(g);
 
         /// <summary>Whether a click on figure type <paramref name="type"/> gets an answer, as the pointer shows it.</summary>
         [PortedFrom("prophet-code2", "0x00056a80")]

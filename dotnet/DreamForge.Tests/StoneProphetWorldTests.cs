@@ -37,6 +37,20 @@ namespace DreamForge.Tests
 
         static readonly (int X, int Y)[] Ahead = { (0, 1), (-1, 0), (0, -1), (1, 0) };     // the facings 0, 90, 180, 270
 
+        /// <summary>The pictures on floors and ceilings are textures of RES4, in the middle of their cell and as dark as the floor beside them (0x5a6bc, 0x5a37c), and an open pit shows one.</summary>
+        [Test]
+        public void FloorPicturesAreTextures()
+        {
+            var levels = LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT"));
+            var res = ResFile.Open(GameData.Require(Prophet.Key, "RES4"));
+            var rule = Prophet.Levels.Decals;
+            int first = Decals.TextureBase(Read("INIT"), rule.TextureBaseInitEntry);
+            var all = Enumerable.Range(0, Prophet.LevelCount).SelectMany(n => Decals.Find(new CellObjects(levels.ReadLevel(n, Prophet.Levels)), rule, first).Select(d => (Level: n, Decal: d))).ToList();
+            Assert.That(all.Where(d => !Prophet.Textures.IsTile(res.Entries[d.Decal.Entry])), Is.Empty);
+            Assert.That((rule.Margin * 0x10000, (1 - rule.Margin) * 0x10000, rule.ShadedAsFloor), Is.EqualTo((0x5000, 0xb000, true)));
+            Assert.That((all.Count, all.Count(d => d.Decal.Ceiling), string.Join(" ", all.GroupBy(d => d.Level).OrderByDescending(l => l.Count()).Take(4).Select(l => $"{l.Key}:{l.Count()}"))), Is.EqualTo((126, 0, "30:31 20:15 2:14 0:10")));
+        }
+
         [Test]
         public void TheGameBeginsInTheDesert()
         {
