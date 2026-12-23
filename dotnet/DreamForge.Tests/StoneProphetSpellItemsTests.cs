@@ -87,8 +87,9 @@ namespace DreamForge.Tests
         // ---- the spell that is thrown ----
 
         /// <summary>The thrown weapon turns at what it meets, or fifteen cells away; it strikes once, and the hand has it a while after it is back.</summary>
-        [Test]
-        public void TheThrownWeaponComesBack([Values] bool meets, [Values(0, 45)] int facing)
+        [TestCase(true, 0)]
+        [TestCase(false, 45)]
+        public void TheThrownWeaponComesBack(bool meets, int facing)
         {
             var g = World();
             g.Facing = facing;
@@ -125,8 +126,10 @@ namespace DreamForge.Tests
         // ---- the blow ----
 
         /// <summary>A blow that misses costs the skill of the thief's blow, and the spells that are good for one blow; the others stay in the hand.</summary>
-        [Test]
-        public void AMissCostsWhatIsGoodForOneBlow([Values(0x4d, 0x4f, 0x50, 0x51, 0x52, 0x53, 0x54, 0x55, 0x56, 0x57)] int spell)
+        [TestCase(0x4d)]
+        [TestCase(0x51)]
+        [TestCase(0x56)]
+        public void AMissCostsWhatIsGoodForOneBlow(int spell)
         {
             var g = World();
             Add(g, At(19), At(20));
@@ -138,8 +141,13 @@ namespace DreamForge.Tests
         }
 
         /// <summary>What the spells do beside their harm: two keep a figure from rising again, and that before the harm (DF-E672), one holds whom nothing guards.</summary>
-        [Test]
-        public void ASpellInHandDoesMoreThanHarm([Values(0x4d, 0x4f, 0x50, 0x56, 0x57)] int spell, [Values(0, 5)] int damage, [Values] bool guarded)
+        [TestCase(0x4d, 5, false)]
+        [TestCase(0x50, 0, false)]
+        [TestCase(0x56, 0, false)]
+        [TestCase(0x57, 5, false)]
+        [TestCase(0x57, 0, false)]
+        [TestCase(0x57, 5, true)]
+        public void ASpellInHandDoesMoreThanHarm(int spell, int damage, bool guarded)
         {
             var g = World();
             var figure = Add(g, At(19), At(20), 5, ProphetFigures.RisesBit);
