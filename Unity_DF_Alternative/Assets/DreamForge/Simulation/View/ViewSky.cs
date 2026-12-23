@@ -50,19 +50,26 @@ namespace DreamForge.Simulation
         public static void Draw(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, int facing,
                                 ViewLayout v, RowShade colours = null, SkyFlash flash = default)
         {
-            void Shaded(Picture p, int x, int y, int shade, ScreenBox clip)
-            {
-                if (colours?.Colours == null) c.DrawShaded(p, x, y, shade, clip);
-                else c.DrawShaded(p, x, y, colours.Map(shade), clip);
-            }
-            var window = new ScreenBox(0, 0, ViewBackdrop.Size, Rows);
             var random = new OriginalRandom((uint)facing);
             int tileOffset = lightLevel <= 8 || v.OneRowOfSkyTiles ? 0 : lightLevel == 9 ? 8 : lightLevel == 10 ? 0x10 : -1;
             int tileShade = lightLevel <= 8 ? lightLevel : 8;
             if (tileOffset >= 0)
                 for (int i = 0; i < Tiles; i++)
-                    Shaded(picture(set.TileBase + tileOffset + (random.Next() * TileVariants >> 15)), i * TileWidth, 0, tileShade,
-                                 new ScreenBox(0, 0, ViewBackdrop.Size, ViewBackdrop.Size));   // unclipped: the floor covers what falls below
+                    Shaded(c, picture(set.TileBase + tileOffset + (random.Next() * TileVariants >> 15)), i * TileWidth, 0, tileShade,
+                           new ScreenBox(0, 0, ViewBackdrop.Size, ViewBackdrop.Size), colours);   // unclipped: the floor covers what falls below
+            DrawObjects(c, set, objects, picture, lightLevel, facing, v, colours, flash, top: 0, rows: Rows);
+        }
+
+        /// <summary>
+        /// The sky objects of <see cref="Draw"/>, over the clouds already drawn: the window's top row is row
+        /// <paramref name="top"/> of <paramref name="c"/>, and only the canvas's first <paramref name="rows"/> rows are
+        /// drawn on. The window has them at 0 and <see cref="Rows"/>; mouse look's strip above the window
+        /// (<see cref="ViewBackdrop.DrawBeyond"/>) has the window's top row just below its last.
+        /// </summary>
+        internal static void DrawObjects(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, int facing,
+                                         ViewLayout v, RowShade colours, SkyFlash flash, int top, int rows)
+        {
+            var clip = new ScreenBox(0, 0, ViewBackdrop.Size, rows);
             for (int i = 0; i < objects.Length; i++)
             {
                 var o = objects[i];
@@ -80,9 +87,15 @@ namespace DreamForge.Simulation
                     x = Column(o.Angle + 0x168, facing, o.Width);
                     if (!(x < 0x120 && o.Width + x >= 0x20)) x = Column(o.Angle - 0x168, facing, o.Width);
                 }
-                Shaded(picture(entry), x - WindowColumn, o.Row - WindowRow + (i > 0 ? v.SkyObjectsLower : 0), shade, window);
-                if (i == 0 && flash.Width > 0) Shaded(picture(flash.Entry), Column(flash.Angle, facing, flash.Width) - WindowColumn, 0, 0, window);
+                Shaded(c, picture(entry), x - WindowColumn, top + o.Row - WindowRow + (i > 0 ? v.SkyObjectsLower : 0), shade, clip, colours);
+                if (i == 0 && flash.Width > 0) Shaded(c, picture(flash.Entry), Column(flash.Angle, facing, flash.Width) - WindowColumn, top, 0, clip, colours);
             }
+        }
+
+        static void Shaded(IndexedCanvas c, Picture p, int x, int y, int shade, ScreenBox clip, RowShade colours)
+        {
+            if (colours?.Colours == null) c.DrawShaded(p, x, y, shade, clip);
+            else c.DrawShaded(p, x, y, colours.Map(shade), clip);
         }
     }
 }

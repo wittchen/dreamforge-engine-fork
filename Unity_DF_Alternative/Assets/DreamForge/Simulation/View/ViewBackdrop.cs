@@ -173,8 +173,9 @@ namespace DreamForge.Simulation
         /// (<paramref name="below"/>; strip row r is window row 256 + r), else the ceiling or the sky above its top edge
         /// (strip row r is window row r - strip height). Floor and ceiling go on with the plane rows of
         /// <see cref="TableRow"/>, each pixel its own texel and with the shade of the row at the edge (the nearest
-        /// rows are the brightest the original draws). The sky colour fills the strip; a sky set's top row, without the
-        /// sun, moon and mountains, repeats up the strip.
+        /// rows are the brightest the original draws). The sky colour fills the strip; of a sky set, the clouds' top row
+        /// repeats up the strip, and the objects are drawn over it where they stand, so the sun or moon goes on above the
+        /// window's edge.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the rows beyond the window that mouse look shows; the original never draws them")]
         public static void DrawBeyond(Scene s, IndexedCanvas strip, bool below)
@@ -199,6 +200,8 @@ namespace DreamForge.Simulation
             {
                 ViewSky.Draw(strip, s.Sky, Array.Empty<SkyObject>(), s.SkyPicture, s.Shade.Level, s.Facing, s.Layout, s.Shade);
                 for (int r = 1; r < strip.Height; r++) Array.Copy(strip.Px, 0, strip.Px, r * strip.Width, strip.Width);
+                ViewSky.DrawObjects(strip, s.Sky, s.SkyObjects ?? s.Sky.Objects, s.SkyPicture, s.Shade.Level, s.Facing, s.Layout, s.Shade,
+                                    s.Flash, top: strip.Height, rows: strip.Height);
             }
         }
 
