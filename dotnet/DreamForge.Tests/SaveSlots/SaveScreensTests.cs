@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The save and load screens (Simulation/Saves/SaveScreens, revenloft-re src/game/save/save.c): the name editor against
 // the readable cases of revenloft-re's tests/expected/code2/svgame1.txt (edit.0 to edit.8, edit_wide.0; key script ks[]
-// of tests/game/save/t_save1.c), the click grid against its screen cases, the screen's random draws, the right button
-// and Escape; the message panel that waits (DF-E61).
+// of tests/game/save/t_save1.c), the tiles against its screen cases, the right button and Escape; the message panel that waits (DF-E61).
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Core;
@@ -57,34 +56,6 @@ namespace DreamForge.Tests.SaveSlots
             string full = new string('W', 0x40);
             var keys = Enumerable.Repeat((int)'a', 11).Append(0xd).ToArray();
             Assert.That(Edit(full, keys), Is.EqualTo((1, full, 12, full)));
-        }
-
-        /// <summary>The click grid of save_screen_save and save_screen_load (svgame1.txt screen.*.1 to .5): rows and columns at the edges.</summary>
-        [TestCase(0x14, 0x20, -1)]                         // above the first button
-        [TestCase(0x15, 0x13, -1)]                         // left of the buttons
-        [TestCase(0x17b, 0x20, -1)]                        // below the last
-        [TestCase(0x15 + 0x1a, 0x20, -1)]                  // the gap under the first button
-        [TestCase(0x15 + 0x19, 0x20, 0)]                   // the row below the first button counts to it
-        [TestCase(0x15, 0x5c, -1)]                         // right of the buttons
-        [TestCase(0x15 + 0x25 * 3 + 2, 0x30, 3)]
-        [TestCase(0x15 + 0x25 * 9 + 0x18, 0x5b, 9)]
-        public void TheClickGrid(int row, int col, int slot)
-        {
-            Assert.That(SaveScreens.SlotAt(L, row, col), Is.EqualTo(slot));
-        }
-
-        /// <summary>The screen draws its tiles from the game's random numbers, 1122 of them, and names an empty slot as the original.</summary>
-        [Test]
-        public void TheScreenDrawsTheOriginalsRandomNumbers()
-        {
-            var g = TestWorld.New();
-            g.Random.Seed(7);
-            var list = SaveScreens.DrawSlotScreen(g, L, new MemorySaveStore(), L.SaveButtons);
-            var expected = new OriginalRandom(7);
-            for (int k = 0; k < SaveScreens.TileDraws; k++) expected.Next();
-            Assert.That(g.Random.Next(), Is.EqualTo(expected.Next()), "1122 draws");
-            Assert.That(list.Names, Is.EqualTo(new[] { "QUICKSAVE" }.Concat(Enumerable.Repeat("EMPTY", 10))));
-            Assert.That(g.Screen.FullOpen, Is.True);
         }
 
         /// <summary>

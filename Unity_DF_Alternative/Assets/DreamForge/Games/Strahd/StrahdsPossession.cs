@@ -21,7 +21,7 @@ namespace DreamForge.Games
         /// zones g_view_click_zones (src/engine/input/mouse_data.c, used by mouse_click_move in src/game/ui/movepanel.c;
         /// the axes in src/app/code2/main.c); the menu opens when the pointer reaches row 0 (src/engine/input/mouse.c,
         /// src/game/ui/menu.c game_menu); over something to use or talk to the cursor is picture 1 (src/engine/gfx/cursor.c).
-        /// Checked in dotnet/DreamForge.Tests/StrahdControlsTests.cs. Defined before StrahdScreen, which uses it.
+        /// Defined before StrahdScreen, which uses it.
         /// </summary>
         static readonly PlayScreenControls StrahdControls = new PlayScreenControls
         {

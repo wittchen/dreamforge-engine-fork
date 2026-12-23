@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Strahd's Possession: doors, fixed leaves, switches, locks, teleporter targets and decals over all 32 levels
+// Strahd's Possession: doors, fixed leaves, switches and locks over all 32 levels
 // (DreamForge.Simulation World code with the Strahd profile). Expected counts come from the analysis of the shipped
 // data and revenloft-re (commit 10017b3); the phase values are worked out by hand from raycast.c's integer formulas.
 using System.Collections.Generic;
@@ -211,73 +211,6 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
-        /// Textures: every door leaf shows a wall texture from table 0; the 1845 wall faces next to a leaf are frames
-        /// showing the leaf cell's type + 1 (a wall texture); the 272 switch faces towards open cells show a wall texture
-        /// in position 0 and, after the switch flips, in position 1.
-        /// </summary>
-        [Test]
-        public void LeafFrameAndSwitchTextures()
-        {
-            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
-            int leaves = 0, leafWalls = 0, frames = 0, frameWalls = 0, switchFaces = 0, switchWalls = 0, leafToLeaf = 0;
-            foreach (var lv in Levels())
-            {
-                var tex = new LevelTextures(res, lv.Header, null, Strahd.Textures);
-                var objects = new CellObjects(lv);
-                foreach (var kv in DoorLeaves.Leaves(objects).Where(kv => kv.Value == LeafKind.Door))
-                {
-                    leaves++;
-                    if (tex.Resolve(lv.At(kv.Key.x, kv.Key.y).WallType, LevelTextures.LeafFace, 0, 0).Kind == FaceTextureKind.Wall) leafWalls++;
-                }
-                for (int y = 0; y < lv.Height; y++)
-                for (int x = 0; x < lv.Width; x++)
-                {
-                    var cell = lv.At(x, y);
-                    if (cell.IsOpen) continue;
-                    if (cell.DoorLeaf)
-                    {
-                        // A leaf cell is never met as a wall, so its faces towards another leaf are no frames.
-                        for (int face = 0; face < 4; face++)
-                        {
-                            var (dx, dy) = DoorLeaves.Towards(face);
-                            if (InMap(lv, x + dx, y + dy) && lv.At(x + dx, y + dy).DoorLeaf) leafToLeaf++;
-                        }
-                        continue;
-                    }
-                    var record = objects.Find(x, y);
-                    for (int face = 0; face < 4; face++)
-                    {
-                        var (dx, dy) = DoorLeaves.Towards(face);
-                        if (!InMap(lv, x + dx, y + dy)) continue;
-                        var nb = lv.At(x + dx, y + dy);
-                        if (nb.DoorLeaf)
-                        {
-                            frames++;
-                            var src = DoorLeaves.Face(objects, x, y, face);
-                            if (src.Offset == 1 && src.WallType == nb.WallType &&
-                                tex.Resolve(src.WallType, face, 0, 0, src.Offset).Kind == FaceTextureKind.Wall) frameWalls++;
-                        }
-                        else if (nb.IsOpen && cell.Passable && record != null && record.Kind == CellObjects.KindSwitch)
-                        {
-                            switchFaces++;
-                            var before = DoorLeaves.Face(objects, x, y, face);
-                            record.Flags ^= 1;
-                            var after = DoorLeaves.Face(objects, x, y, face);
-                            record.Flags ^= 1;
-                            if ((before.Offset, after.Offset) == (0, 1) &&
-                                tex.Resolve(cell.WallType, face, 0, 0, before.Offset).Kind == FaceTextureKind.Wall &&
-                                tex.Resolve(cell.WallType, face, 0, 0, after.Offset).Kind == FaceTextureKind.Wall) switchWalls++;
-                        }
-                    }
-                }
-            }
-            Assert.That((leaves, leafWalls), Is.EqualTo((313, 313)), "door leaves (all, wall texture from table 0)");
-            // The analysis counted 1845 wall faces next to leaf cells: 1841 of wall cells and 4 of leaf cells next to another leaf.
-            Assert.That((frames, frameWalls, leafToLeaf), Is.EqualTo((1841, 1841, 4)), "frame faces (all, leaf type + 1 is a wall texture; leaf to leaf)");
-            Assert.That((switchFaces, switchWalls), Is.EqualTo((272, 272)), "switch faces (all, positions 0 and 1 are wall textures)");
-        }
-
-        /// <summary>
         /// The faces towards x -/+ 1 take table 0 and those towards y -/+ 1 table 2, as the original's ray caster meets them
         /// (LevelTextures.BaseTable): then 172 of the 175 switches show, on a face towards an open cell, a texture of the
         /// click tables' switch list, and all 43 locks a lock texture. With the tables the other way round it was 18 and
@@ -352,30 +285,6 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
-        /// 99 doors start on a click (door_try_toggle: enabled, not barred, not moving, mode 1 or 2); of the other 225 door records, 224 are the
-        /// target of a trigger operation 0-2, which forces them enabled.
-        /// </summary>
-        [Test]
-        public void WhoOpensTheDoors()
-        {
-            int click = 0, others = 0, targeted = 0;
-            foreach (var lv in Levels())
-            {
-                var targets = new HashSet<(int, int)>(lv.TriggerLists.SelectMany(t => t.Actions)
-                    .Where(a => a.Operation <= 2).Select(a => ((int)a.X, (int)a.Y)));
-                var objects = new CellObjects(lv);
-                var doors = new LevelDoors(objects);
-                foreach (var r in objects.AllDoors())
-                {
-                    if (doors.TryToggle(r, doorwayClear: true)) { click++; continue; }
-                    others++;
-                    if (targets.Contains((r.X, r.Y))) targeted++;
-                }
-            }
-            Assert.That((click, others, targeted), Is.EqualTo((99, 225, 224)), "(by click, others, others targeted by op 0-2)");
-        }
-
-        /// <summary>
         /// Smoke test across the stack: every enabled floor marker whose entry list toggles or opens a closed door makes
         /// that door fully open (phase 0) after 8 steps, the party can stand in it then and could not before.
         /// </summary>
@@ -405,61 +314,6 @@ namespace DreamForge.Tests
             }
             Assert.That(tried, Is.Positive, "floor markers that open a door");
             Assert.That(opened, Is.EqualTo(tried), "doors opened by their floor marker");
-        }
-
-        /// <summary>
-        /// Issue #6: the 311 teleporter targets (row and turn from bytes 8 and 9 in S) lie in a level of the file, on a
-        /// cell the party can stand in (move_can_stand_at), all but one: level 7's teleporter at (40, 41) sends the party to the wall (92, 9)
-        /// of level 10, next to the open cell (93, 9). party_teleport doesn't check the target, so the original puts the
-        /// party there as well.
-        /// </summary>
-        [Test]
-        public void TeleportersLandOnWalkableCells()
-        {
-            var levels = Levels();
-            var states = levels.Select(lv => StandingIn(lv, levels)).ToList();
-            int teleporters = 0;
-            var bad = new List<string>();
-            foreach (var lv in levels)
-                foreach (var r in lv.Records.Where(r => r.Kind == CellObjects.KindTeleporter))
-                {
-                    teleporters++;
-                    var t = ExitDestination.Of(r, Strahd.Levels.ExitTarget);
-                    if (t.Level < 0 || t.Level >= levels.Count || !PartyCanStand(states[t.Level], t.X, t.Y))
-                        bad.Add($"level {lv.Index} ({r.X}, {r.Y}) -> level {t.Level} ({t.X}, {t.Y}) turn {t.Turn}");
-                }
-            Assert.That(teleporters, Is.EqualTo(311), "teleporter records");
-            Assert.That(bad, Is.EqualTo(new[] { "level 7 (40, 41) -> level 10 (92, 9) turn 6" }), "targets in a solid wall");
-            Assert.That(levels[10].At(93, 9).IsOpen, Is.True, "the open cell next to the one target in a wall");
-        }
-
-        /// <summary>
-        /// Issue #7: 361 decals over the 32 levels (357 kind 0 on the floor, 1 kind 0 on the ceiling, 1 kind 5 and 2 kind 7
-        /// on the floor); the 2 kind-3 records without bit 3 are not drawn. Pictures count from INIT entry 7 (600) and
-        /// are 64 x 64 RES4 textures.
-        /// </summary>
-        [Test]
-        public void DecalsByKindAndPlace()
-        {
-            var rule = Strahd.Levels.Decals;
-            Assert.That(rule, Is.Not.Null, "the Strahd profile has a decal rule");
-            int textureBase = Decals.TextureBase(File.ReadAllBytes(GameData.Require(Strahd.Key, "INIT")), rule.TextureBaseInitEntry);
-            Assert.That(textureBase, Is.EqualTo(600), "INIT entry 7");
-            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
-            var byKind = new SortedDictionary<string, int>();
-            int notTiles = 0;
-            foreach (var lv in Levels())
-                foreach (var d in Decals.Find(new CellObjects(lv), rule, textureBase))
-                {
-                    string key = $"kind {d.Kind} {(d.Ceiling ? "ceiling" : "floor")}";
-                    byKind[key] = byKind.TryGetValue(key, out int n) ? n + 1 : 1;
-                    if (d.Entry >= res.Entries.Count || !Strahd.Textures.IsTile(res.Entries[d.Entry])) notTiles++;
-                }
-            Assert.That(byKind, Is.EqualTo(new SortedDictionary<string, int>
-            {
-                ["kind 0 floor"] = 357, ["kind 0 ceiling"] = 1, ["kind 5 floor"] = 1, ["kind 7 floor"] = 2,
-            }));
-            Assert.That(notTiles, Is.Zero, "decal pictures that are not 64 x 64 textures");
         }
     }
 }

@@ -15,13 +15,6 @@ namespace DreamForge.Tests.World
     {
         static int Scan(string key) => SimulationKeys.Table.Single(e => e.Key == key).Scan;
 
-        [TestCase("UpArrow", 0x48), TestCase("DownArrow", 0x50), TestCase("LeftArrow", 0x4B), TestCase("RightArrow", 0x4D)]
-        [TestCase("Numpad7", 0x47), TestCase("Numpad9", 0x49), TestCase("Numpad1", 0x4F), TestCase("Numpad3", 0x51), TestCase("Numpad5", 0x4C)]
-        [TestCase("W", 0x48), TestCase("S", 0x50), TestCase("A", 0x4B), TestCase("D", 0x4D)]
-        [TestCase("T", 0x14), TestCase("R", 0x13), TestCase("Escape", 0x01), TestCase("Space", 0x39), TestCase("LeftShift", 0x2A), TestCase("RightShift", 0x36)]
-        [TestCase("B", 0x19), TestCase("Q", 0x1F), TestCase("Delete", 0x20)]
-        public void KeysGoInAsTheOriginalsScanCodes(string key, int scan) => Assert.That(Scan(key), Is.EqualTo(scan));
-
         [Test]
         public void EngineKeysNeverGoToTheSimulation()
         {

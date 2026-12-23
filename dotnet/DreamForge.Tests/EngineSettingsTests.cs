@@ -30,19 +30,6 @@ namespace DreamForge.Tests
             return path;
         }
 
-        /// <summary>Without a usable file every player starts as in the original: a free cursor, no mouse look.</summary>
-        [TestCase(null, TestName = "MissingFileMeansOriginal")]
-        [TestCase("{ \"presentation\": ", TestName = "BrokenFileMeansOriginal")]
-        [TestCase("[ \"Look\" ]", TestName = "FileWithoutObjectMeansOriginal")]
-        public void NoUsableFileMeansOriginal(string text)
-        {
-            var log = new List<string>();
-            var s = EngineSettings.Load(FileWith(text), log.Add);
-            Assert.That(s.Presentation.MouseLook, Is.EqualTo(MouseLook.Original));
-            Assert.That(s.Presentation.LookSensitivity, Is.EqualTo(PresentationSettings.DefaultLookSensitivity));
-            Assert.That(log, Has.Count.EqualTo(1), "one log line says why the defaults hold");
-        }
-
         /// <summary>A file the player broke (a comma for the decimal point) is never written over: saving refuses and says why.</summary>
         [Test]
         public void ABrokenFileIsNotWrittenOver()

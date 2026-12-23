@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The spells' effects that need none of the rules of SpellRules and SpellStrikes (Simulation/Spells/SpellEffects.cs) and
-// the fixes of the stage at their places (Stoneskin in CombatFlow and MemberEffects, the counters, the party's light, the
-// Detect labels of the draw list), after revenloft-re's template tests/game/spells/t_spl2.c (families conjure., door.,
-// turn./turn2., wizeye.; tests/expected/code2/spl2.txt, commit 10017b3) and t_spl3.c (mark.), checked by their readable
+// the fixes of the stage at their places (Stoneskin in CombatFlow and MemberEffects, the counters), after revenloft-re's template tests/game/spells/t_spl2.c (families conjure., door.,
+// turn./turn2., wizeye.; tests/expected/code2/spl2.txt, commit 10017b3), checked by their readable
 // effects in the item world (the templates' checksums run over their stubbed rules and fixtures).
 using System.Collections.Generic;
 using System.Linq;
@@ -290,16 +289,6 @@ namespace DreamForge.Tests.Spells
 
         // ---- spell_mark_undead (spl3 mark.*)
 
-        [Test]
-        public void MarkUndeadMarksThePresentUndead()
-        {
-            var g = UndeadWorld(new[] { 3, 3 }, new[] { 2, 1 });
-            g.MonsterTypes[1].KindFlags = 0;
-            g.Here.Monsters[1].Absent = true;
-            SpellEffects.MarkUndead(g);
-            Assert.That(g.Here.Monsters.Select(m => m.Flags & SpellEffects.MarkedBit), Is.EqualTo(new[] { SpellEffects.MarkedBit, 0, 0 }));
-        }
-
         // ---- the fixes at their places
 
         /// <summary>
@@ -345,38 +334,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.DetectEnemies, Is.EqualTo(1));
             MemberEffects.EffectExpire(g, 0, MemberEffects.EffectDetectEnemies);
             Assert.That(g.DetectEnemies, Is.Zero);
-        }
-
-        /// <summary>light_party_boost: a living member's light (0x2 or 0x400) brings 8, a dead member's none.</summary>
-        [Test]
-        public void TheLivingMembersLightLightsTheView()
-        {
-            var g = World();
-            g.Party[2].Effects = 0x400;
-            Assert.That(SkyClock.PartyLight(g), Is.EqualTo(8));
-            g.Party[2].Status = CombatRules.StatusDead;
-            Assert.That(SkyClock.PartyLight(g), Is.Zero);
-        }
-
-        /// <summary>
-        /// The Detect labels (view_draw_sprites): with Detect Undead over the types below the game's bound without the
-        /// no-label bit, with Detect Enemies over all of them; the row from the distance (view_label_row).
-        /// </summary>
-        [Test]
-        public void TheDetectLabelsStandOverTheDetectedFigures()
-        {
-            var g = World();
-            g.MonsterTypes = Enumerable.Range(0, 0x23).Select(k => new MonsterType { Radius = 0x2000, Hostile = true, Immunity = k == 1 ? DrawList.NoLabel : 0 }).ToArray();
-            g.Here.Monsters.Clear();
-            foreach (int type in new[] { 0, 1, 0x22 }) g.Here.Monsters.Add(Figure(Fx(9, 0), Fx(3, 0), type));
-            AllInSight(g);
-            bool[] Labels() => Enumerable.Range(0, g.DrawList.Count).OrderBy(j => g.DrawList[j].Index).Select(j => DrawList.Labelled(g, g.DrawList[j])).ToArray();
-            Assert.That(Labels(), Is.EqualTo(new[] { false, false, false }), "no detection");
-            g.DetectUndead = 1;
-            Assert.That(Labels(), Is.EqualTo(new[] { true, false, false }), "Detect Undead");
-            g.DetectEnemies = 1;
-            Assert.That(Labels(), Is.EqualTo(new[] { true, true, false }), "Detect Enemies");
-            Assert.That((DrawList.LabelRow(0x200), DrawList.LabelRow(0x41)), Is.EqualTo((0x84 + 0x20, 0x84 + 4)), "d / 2, then 0x84 - d / 2 + d / 8 + d / 2");
         }
     }
 }

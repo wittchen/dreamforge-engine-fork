@@ -31,22 +31,6 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The colour drawn for a pixel of <paramref name="index"/> and <paramref name="cover"/> at shade
-        /// <paramref name="step"/>, into <paramref name="rgba"/> at <paramref name="at"/>: the palette's colour of
-        /// (index - step) as a byte, times the cover (black where transparent), and the cover as alpha.
-        /// </summary>
-        public static void Shade(Palette palette, byte index, byte cover, int step, byte[] rgba, int at)
-        {
-            if (palette == null) throw new ArgumentNullException(nameof(palette));
-            int c = ((index - step) & 0xFF) * 3;
-            bool drawn = cover != 0;
-            rgba[at] = drawn ? palette.Rgb[c] : (byte)0;
-            rgba[at + 1] = drawn ? palette.Rgb[c + 1] : (byte)0;
-            rgba[at + 2] = drawn ? palette.Rgb[c + 2] : (byte)0;
-            rgba[at + 3] = cover;
-        }
-
-        /// <summary>
         /// The colours of every shade step for the level shader, 0 to WallShade.MostSteps row by row, 256 pixels each (RGBA):
         /// the palette's colour of (index - step), or with <paramref name="colours"/> (<see cref="ShadeTables"/>) of what that table names.
         /// </summary>

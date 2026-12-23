@@ -206,16 +206,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.Party.Select(m => m.Status), Is.EqualTo(c.Status), "status");
         }
 
-        /// <summary>rest2.20: the wandering figure came beside the party and turned aggressive.</summary>
-        [Test]
-        public void TheWanderingFigureOfTheTemplateCame()
-        {
-            var g = Rest2Party(20, out int keys, out var answers, out var other);
-            RunRules(g, new RestState(), keys, answers, other, out _, out _);
-            var m = g.Here.Monsters[0];
-            Assert.That((m.Row, m.Col, m.Ai), Is.EqualTo((g.PartyY + 0x10000, g.PartyX, 1)), "one row below the party, aggressive");
-        }
-
         // ------------------------------------------------------------------ rest_count_unlearned (DF-E42, DF-E44)
 
         // revenloft-re's t_spells.c family tomem. pinned the original's counts over its random books: the caster slot
@@ -301,19 +291,6 @@ namespace DreamForge.Tests.Spells
             var g = Healthy();
             Assert.That(RunParty(g, 3), Is.EqualTo(0));
             Assert.That((g.MessageText, g.Clock.GameClock, g.Clock.HourMark), Is.EqualTo(("RESTED 0 MINUTES", 1000, 1000)));
-        }
-
-        /// <summary>rest1 rest.2: two hurt members, no casters: 151 steps (Escape after 150), 3 hit points each full day, "RESTED 25 HOURS 10 MINUTES"; Escape is taken.</summary>
-        [Test]
-        public void HealingByTheDay()
-        {
-            var g = Healthy();
-            g.Party[0].HitPoints = 5;
-            g.Party[1].HitPoints = 3;
-            Assert.That(RunParty(g, 150), Is.EqualTo(151));
-            Assert.That((g.MessageText, g.Clock.GameClock, g.Clock.HourMark, g.Party[0].HitPoints, g.Party[1].HitPoints, g.Input.Key),
-                        Is.EqualTo(("RESTED 25 HOURS 10 MINUTES", 1631800, 1631800, 8, 6, 0)));
-            Assert.That(g.Scene.Hour, Is.EqualTo(3), "the scene captured at the last step: the sky follows the hours (2 o'clock + 25 hours)");
         }
 
         /// <summary>

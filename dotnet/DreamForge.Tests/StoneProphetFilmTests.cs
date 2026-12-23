@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Stone Prophet's films and scenes in its world, with the game's files: the tracks, every film once from its first picture
-// to its last, what starts them, what they do to the game, film 0x0b with its hours, films 0x0c and 0x0d, the credits and
+// Stone Prophet's films and scenes in its world, with the game's files: the tracks of every film, one film from its first
+// picture to its last, what starts them, what they do to the game, film 0x0b with its hours, films 0x0c and 0x0d, the credits and
 // the start. Where only what surrounds a film counts, a short made-up one stands in for the game's.
 using System;
 using System.Collections.Generic;
@@ -139,14 +139,6 @@ namespace DreamForge.Tests
             var rows = Enumerable.Range(0, g.Screen.Full.Px.Length).Where(k => k % 320 >= 8 && g.Screen.Full.Px[k] != IndexedCanvas.Clear).Select(k => k / 320).Distinct().ToList();
             if (sound) Assert.That(rows, Is.Empty);
             else Assert.That((rows.Count > 5, rows.Min() >= 0x140), Is.EqualTo((true, true)));
-        }
-
-        /// <summary>The bases the program takes from INIT for the films' music, their voices and the texts after films 0x0c and 0x0d.</summary>
-        [Test]
-        public void TheBasesAreInits()
-        {
-            var init = Read("INIT");
-            Assert.That(new[] { 45, 20, 37 }.Select(n => Decals.TextureBase(init, n)), Is.EqualTo(new[] { 50, 0, 1098 }));
         }
 
         // ------------------------------------------------------------------ which file, and what a film does

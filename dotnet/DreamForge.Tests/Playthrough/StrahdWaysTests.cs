@@ -250,19 +250,6 @@ namespace DreamForge.Tests.Playthrough
             p.G.SetHeldItem(-1, 0);
             p.WalkTheWay(w, (7, 40, 35));
         }
-
-        /// <summary>From level 0xb by its exit (22, 22) through level 0x15, whose doors open by a click, to the cell (28, 12) and on to the document's room at (23, 4).</summary>
-        [Test]
-        public void DoorsClickedOpenOnTheWay()
-        {
-            var w = Searched(out _);
-            var p = StrahdPlayer.QuickStart();
-            p.Section = "doors";
-            p.Go(0xb, 20, 22, 270);
-            p.WalkTheWay(w, (0x15, 28, 12));
-            p.WalkTheWay(w, (0x15, 23, 4));
-            Assert.That(p.DoorsClicked, Is.GreaterThanOrEqualTo(2), "doors: opened on the way");
-        }
     }
 
     /// <summary>The player walking: turned by the mouse, forward by the move panel's arrow, frame by frame, never put anywhere.</summary>

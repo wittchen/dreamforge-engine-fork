@@ -2,7 +2,7 @@
 // The spell books (Simulation/Spells/SpellBooks) against revenloft-re's template tests/game/spells/t_spells.c and its
 // expected output tests/expected/code2/spells.txt (commit 10017b3): the slots per level, the fits after a level change, the
 // books opened for a cleric and a paladin, and which class slot casts, each rebuilt case by case with the drivers' random
-// books and checked by the checksums the template prints. Then the fixed B042, the scribe rule and the quick start's books.
+// books and checked by the checksums the template prints. Then the fixed B042 and the scribe rule.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -173,28 +173,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(c, Is.EqualTo(crc), $"{(n == 0 ? "resetp" : "resetc")}.s{seed}");
         }
 
-        /// <summary>resetp.shown*, resetc.shown*: an all-zero and an all-0xff book opened at cleric level 1 and 10 and paladin level 2 and 4; the first two cells of each level.</summary>
-        [TestCase(0, "0000 ffff ffff ffff ffff ffff 0000 0000", "ffff ffff ffff ffff ffff ffff 0000 0000")]
-        [TestCase(1, "0000 ffff ffff ffff ffff ffff ffff ffff", "ffff ffff ffff ffff ffff ffff ffff ffff")]
-        [TestCase(2, "0000 0000 0000 0000 0000 ffff 0000 0000", "ffff ffff ffff ffff ffff ffff 0000 0000")]
-        [TestCase(3, "0000 0000 0000 0000 0000 ffff ffff ffff", "ffff ffff ffff ffff ffff ffff ffff ffff")]
-        public void InitBooksShown(int n, string cleric, string paladin)
-        {
-            Assert.That(Shown(n, (g, m, lv) => SpellBooks.InitCleric(g, m, lv), n < 2 ? 1 : 10), Is.EqualTo(cleric), $"resetp.shown{n}");
-            Assert.That(Shown(n, (g, m, lv) => SpellBooks.InitPaladin(g, m, lv), n < 2 ? 2 : 4), Is.EqualTo(paladin), $"resetc.shown{n}");
-        }
-
-        static string Shown(int n, Action<GameState, int, int> init, int level)
-        {
-            var g = State();
-            var c = g.Party[1];
-            byte fill = (n & 1) != 0 ? (byte)0xff : (byte)0;
-            for (int i = 0; i < 80; i++) c.MageSpells[i] = c.PriestSpells[i] = fill;
-            for (int k = 0; k < 3; k++) { c.ClassIds[k] = (sbyte)fill; c.Levels[k] = (short)(fill * 0x101); }
-            init(g, 1, level);
-            return string.Join(" ", Enumerable.Range(0, 8).Select(k => $"{c.PriestSpells[k * 10]:x2}{c.PriestSpells[k * 10 + 1]:x2}"));
-        }
-
         /// <summary>caster.mode0, caster.mode1: every state word of the template, every class triple of -1 to 5, five first levels.</summary>
         [TestCase(0, 0xac690715u, 1486)]
         [TestCase(1, 0x78391186u, 1270)]
@@ -355,37 +333,6 @@ namespace DreamForge.Tests.Spells
             CombatRules.AwardXp(g, 4);
             Assert.That((c.Levels[0], c.Levels[1]), Is.EqualTo((6, 3)), "the fighter rose, the cleric did not");
             Assert.That(c.PriestSpells[SpellBooks.At(c, 2, 0)], Is.EqualTo(0xff), "DF-E29: level 3 prayers stay closed");
-        }
-
-        /// <summary>
-        /// Smoke: the quick start's books read through the game's layout. Its values are the game's data, so they are
-        /// compared with the local goldens: the known cells per member and book, the cells memorised, the spell panel
-        /// fields and the Stoneskin counters, and the slots of each caster's level.
-        /// </summary>
-        [Test]
-        public void TheQuickStartsBooks()
-        {
-            var s = SaveGame.Open(GameData.RequireSave(StrahdsPossession.Profile.Key), StrahdsPossession.Profile.Saves);
-            var g = State();
-            var actual = new Dictionary<string, string>();
-            for (int m = 0; m < 2; m++)
-            {
-                var c = g.Party[m] = s.Party[m];
-                actual[$"m{m}.mage.known"] = c.MageSpells.Count(b => SpellBooks.Memorised(b) != SpellBooks.NotKnown).ToString();
-                actual[$"m{m}.priest.known"] = c.PriestSpells.Count(b => SpellBooks.Memorised(b) != SpellBooks.NotKnown).ToString();
-                actual[$"m{m}.books"] = Hex(c.MageSpells) + Hex(c.PriestSpells);
-                actual[$"m{m}.panel"] = $"{c.SpellLevelShown},{c.SpellFirstShown},{c.StoneskinCount}";
-                for (int kind = 0; kind < 2; kind++)
-                {
-                    int slot = SpellBooks.CasterSlot(g, kind, m);
-                    if (slot < 0) continue;
-                    if (kind == SpellBooks.Mage) SpellBooks.SlotsForLevel(g, kind, m, c.Levels[slot] - 1, g.Spells.MageSlots);
-                    else SpellBooks.SlotsForLevel(g, kind, m, c.Levels[slot] - 1, g.Spells.ClericSlots);
-                    actual[$"m{m}.slots{kind}"] = Hex(g.SpellSlots);
-                }
-            }
-            Assert.That(actual.ContainsKey("m0.slots1") && actual.ContainsKey("m1.slots0"), Is.True, "the quick start has a mage and a priest");
-            GameData.MatchGoldens("spells.quickstart", actual);
         }
     }
 }

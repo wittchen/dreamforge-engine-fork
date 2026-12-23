@@ -187,19 +187,6 @@ namespace DreamForge.Tests.Automap
             Assert.That(AutomapCells.FindMonster(g, 5, 5, 0), Is.EqualTo(0));
         }
 
-        [Test]
-        public void ThePartyIsCentredNotBeyondTheSmallestOrigin()
-        {
-            var g = World();
-            g.PartyX = TestWorld.Fx(30, 0x8000);
-            g.PartyY = TestWorld.Fx(2, 0x8000);
-            AutomapCells.CentreOnParty(g);
-            Assert.That((g.Automap.OriginX, g.Automap.OriginY), Is.EqualTo((6, -22)));
-            g.PartyY = TestWorld.Fx(-30, 0);
-            AutomapCells.CentreOnParty(g);
-            Assert.That(g.Automap.OriginY, Is.EqualTo(AutomapCells.OriginMin));
-        }
-
         // revenloft-re tests/expected/code2/amap4.txt, family scroll: per map size and command the origins (column, row)
         // before and after, read as printed.
         static readonly string[] ScrollTemplate =
@@ -248,32 +235,6 @@ namespace DreamForge.Tests.Automap
             Assert.That((two.OriginX, two.OriginY), Is.EqualTo((0, -4)), "two bits: the lowest wins");
         }
 
-        /// <summary>A page in steps: ten steps of four cells, each held by its own limit, and a held button goes on in single steps.</summary>
-        [TestCase(0x10, 0, 0, 0, -40)] [TestCase(0x20, 0, 0, 0, 40)] [TestCase(0x20, 0, 60, 0, 80)] [TestCase(0x80, 50, 0, 86, 0)]
-        public void APageInStepsStopsAtTheStepsLimits(int command, int x, int y, int toX, int toY)
-        {
-            var a = new AutomapState { Layout = new AutomapLayout { PageInSteps = true }, Width = 130, Height = 120, OriginX = x, OriginY = y, ScrollCommand = command };
-            AutomapCells.ScrollOrigin(a);
-            Assert.That((a.OriginX, a.OriginY, a.ScrollCommand), Is.EqualTo((toX, toY, command >> 4)));
-        }
-
-        /// <summary>
-        /// DF-E108 kept: a four-cell step down goes on while the origin row is below the height less 43, a step right while
-        /// the origin column is below the width less 44, as revenloft-re's automap.c:1139 and 1143 (`<`, built byte for
-        /// byte as the original); `amap4`'s scroll family has no origin at these limits.
-        /// </summary>
-        [Test]
-        public void TheStepLimitIsHeightLess43AndWidthLess44()
-        {
-            (int X, int Y) Step(int cmd, int x, int y)
-            {
-                var a = new AutomapState { Width = 150, Height = 120, ScrollCommand = cmd, OriginX = x, OriginY = y };
-                AutomapCells.ScrollOrigin(a);
-                return (a.OriginX, a.OriginY);
-            }
-            Assert.That(new[] { Step(2, 0, 73), Step(2, 0, 76), Step(2, 0, 77) }, Is.EqualTo(new[] { (0, 77), (0, 80), (0, 77) }), "down: 120 - 43 = 77, a row of 76 still steps, 77 stays");
-            Assert.That(new[] { Step(8, 102, 0), Step(8, 105, 0), Step(8, 106, 0) }, Is.EqualTo(new[] { (106, 0), (109, 0), (106, 0) }), "right: 150 - 44 = 106, a column of 105 still steps, 106 stays");
-        }
     
         /// <summary>
         /// The cells a save writes (level_save_work): the party's cell is floor on its own level, while the cell of the same

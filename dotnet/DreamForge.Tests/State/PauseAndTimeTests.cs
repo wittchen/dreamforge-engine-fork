@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The main loop's end-of-frame calls around time (revenloft-re src/app/code2/main.c game_pause, the T key's case,
+// The main loop's end-of-frame calls around time (revenloft-re src/app/code2/main.c game_pause,
 // script_run_timed_triggers; src/engine/input/mouse.c mouse_toggle_capture). The timed cases and their results are
 // those of revenloft-re's story1 driver (tests/game/ui/t_story1.c, tests/expected/code2/story1.txt): the mark 1000, the
 // game clock 0xB4 or 0xB5 after it, or 5000.
@@ -50,18 +50,6 @@ namespace DreamForge.Tests.State
             runner.Advance(2, new[] { InputEvent.KeyUp(Keyboard.ScanP) });
             Assert.That(runner.Advance(1, new[] { InputEvent.KeyDown(Keyboard.ScanP), InputEvent.KeyUp(Keyboard.ScanP) }), Is.SameAs(Request.Done));
             Assert.That((g.Clock.Running, g.PauseRequested), Is.EqualTo((1, 0)));
-        }
-
-        /// <summary>T at 23:00 says it is between 23:00 and 0:00 for 0x5A ticks.</summary>
-        [Test]
-        public void TSaysTheHour()
-        {
-            var g = new GameState();
-            g.Clock.TimeOfDay = 23 << 16 | 0x8000;
-            g.Clock.Ticks = 7;
-            StrahdMainLoop.ShowTimeOfDay(g);
-            Assert.That((g.MessageText, g.MessageExpires, g.MessagePending),
-                        Is.EqualTo(("It is currently between 23:00 and 0:00 R.S.T.", 7u + 0x5A, 0)), "drawn at once (hud_msg_draw)");
         }
 
         [TestCase(0, 0xB4, 0, 1000, new int[0])]

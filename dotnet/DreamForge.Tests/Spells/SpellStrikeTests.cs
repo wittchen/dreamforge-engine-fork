@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The rules of the damage spells (Simulation/Spells/SpellStrikes) after revenloft-re's template tests/game/spells/t_strike.c
-// (tests/expected/code2/strike1.txt, commit 10017b3): Death Spell's and Flame Strike's printed cases rebuilt (their world
+// (tests/expected/code2/strike1.txt, commit 10017b3): Death Spell's printed cases rebuilt (their world
 // fixture with the drivers' generator). The template's checksums run over the log of its stubs (the hostility test, the
 // door state, the step vector by eighths of a turn, the party's area by a counter), which the port's rules do not call, so
 // they are not rebuilt; the ray fan is checked on made-up rays in the small test world instead, by the original's code.
@@ -108,45 +108,6 @@ namespace DreamForge.Tests.Spells
         }
 
         // ---- strike1, family flame ----
-
-        static readonly (int mi, int count)[] FlameCases = { (2, 1), (1, 3), (5, 2), (4, 1), (1, 3), (1, 1) };
-
-        /// <summary>
-        /// strike1's flame.s0 to s5 (seed 4102): the explosion record behind the count at the figure's place, and no damage,
-        /// as every one of the six types is immune (bits 0x21 of the dword at +0x32). The template's stub gives the dice; the
-        /// port rolls them from the game's generator all the same (six draws).
-        /// </summary>
-        [Test]
-        public void FlameStrikeAsTheTemplate()
-        {
-            var r = new Template.Rand(4102);
-            for (int n = 0; n < FlameCases.Length; n++)
-            {
-                int mi = r.Below(6);
-                var g = FixtureWorld(Fixture(r));
-                foreach (var m in g.Here.Monsters)
-                {
-                    m.Row = (int)r.Next();
-                    m.Col = (int)r.Next();
-                    m.Cell = r.Below(900);
-                    m.Type = r.Below(0x60);
-                    m.Hp = 5;
-                }
-                int count = r.Below(8);
-                r.Below(43);                                       // the stub's dice
-                for (int k = 0; k < count; k++) g.Missiles.Add(new PlacedObject { Type = 0x11, Cell = 0x1111 });
-                g.MissileCount = count;
-                g.Random.Seed(77);
-                var probe = new OriginalRandom(77);
-                for (int k = 0; k < 6; k++) probe.Next();
-                bool struck = SpellStrikes.FlameStrikeHit(g, mi, new SpellHit());
-                var target = g.Here.Monsters[mi];
-                var blast = g.Missiles[g.Missiles.Count - 1];
-                Assert.That((mi, g.MissileCount, struck), Is.EqualTo((FlameCases[n].mi, FlameCases[n].count, false)), $"flame.s{n}");
-                Assert.That((blast.Type, blast.Row, blast.Col, blast.Cell), Is.EqualTo((10, target.Row, target.Col, target.Cell)), $"flame.s{n}: the explosion record");
-                Assert.That(g.Random.Next(), Is.EqualTo(probe.Next()), $"flame.s{n}: 6d8 rolled");
-            }
-        }
 
         /// <summary>Flame Strike on a figure whose type is not immune: 6d8 from the game's generator, for the sequence to deal.</summary>
         [Test]

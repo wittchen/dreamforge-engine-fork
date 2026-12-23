@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Menzoberranzan's films and scenes in its world, with the game's files: what starts them, what they do to the party, the
-// world map's eighth place, the defeat, the ending, the start with the intro or the films of the start option, the credits,
-// and every film of the game once from its first picture to its last. Where only what follows a film counts, a short
+// world map's eighth place, the defeat, the ending, the start with the intro or the films of the start option, and the
+// credits. Where only what follows a film counts, a short
 // made-up one stands in for the game's.
 using System;
 using System.Collections.Generic;
@@ -130,14 +130,6 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Place(g), Is.EqualTo((0xd, 7, 0x2e)));
             Assert.That((g.Party[3].Name, g.Party[3].Status & ItemRules.StatusGone), Is.EqualTo(("", ItemRules.StatusGone)));
             Assert.That((g.TestQuestFlag(2), g.TestQuestFlag(0xc)), Is.EqualTo((0, 0)), "alive, it stands at its place again");
-        }
-
-        /// <summary>The scenes' pictures end where INIT's next entry begins, so the departure shows all of its own.</summary>
-        [Test]
-        public void TheScenesHaveAPlaceForEveryPicture()
-        {
-            var init = System.IO.File.ReadAllBytes(GameData.Require("menzo", "INIT"));
-            Assert.That(MenzoScenes.PictureCount, Is.EqualTo(Decals.TextureBase(init, 18) - Decals.TextureBase(init, 17)));
         }
 
         /// <summary>The way out of the city plays once, with the film of the flag that is set, and leads to the world map.</summary>

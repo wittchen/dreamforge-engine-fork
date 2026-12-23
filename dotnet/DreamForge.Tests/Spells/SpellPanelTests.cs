@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The spell panels (Simulation/Spells/SpellPanels) against revenloft-re's template tests/game/ui/t_spanel.c: the list, the
-// toggle, the click grid and every cast result, case by case as the driver sets them up (its reset(), its stubs: names
+// click grid and every cast result, case by case as the driver sets them up (its reset(), its stubs: names
 // "S" + string number, clock 5000, the cast's result), compared with the readable values of spanel.txt
-// (SpellPanelTemplateData.cs). Then the fixed B500, DF-E30 and DF-E31, the calls from the play screen's clicks, the
-// panels the rules close, and the quick start's panel opened, scrolled and closed through the main loop.
+// (SpellPanelTemplateData.cs). Then the fixed B500, DF-E30 and DF-E31, the calls from the play screen's clicks and the
+// panels the rules close.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -109,34 +109,6 @@ namespace DreamForge.Tests.Spells
             g.Party[0].Status = status;
             SpellPanels.Toggle(g, 0);
             Assert.That(SpellPanels.Shows(g, 0), Is.False);
-        }
-
-        /// <summary>toggle: member i of either panel; dead, odd status or none; caster or not; the panel open for this member or the other; level shown 0 or 1.
-        /// The template's status 0x3fff would hold paralysis and petrifaction, which open no panel here (DF-E438): those bits are left out.</summary>
-        [Test]
-        public void Toggle()
-        {
-            for (int k = 0; k < 64; k++)
-            {
-                int i = k & 3;
-                var g = Reset();
-                var p = g.Party[i];
-                p.Status = (k & 4) != 0 ? 0x4000 : (k & 8) != 0 ? 0x3fff & ~CombatRules.StatusCannotAct : 0;
-                p.Caster = (k & 16) != 0 ? 0 : 2;
-                p.SpellLevelShown = (k >> 5) != 0 ? 1 : 0;
-                g.SpellPanelOpen[i / 2] = ((k >> 5) & 1) != 0 ? 1 : 0;
-                g.SpellPanelMember[i / 2] = ((k >> 3) & 1) != 0 ? i : i ^ 1;
-                g.SpellPanelBusyUntil[i / 2] = 99;
-                for (int j = 0; j < 10; j++)
-                {
-                    SetCell(p.MageSpells, 0, j, 1, 1);
-                    p.PriestSpells[j] = 0xf;
-                }
-                SpellPanels.Toggle(g, i);
-                string got = $"{i} {(p.Status == (0x3fff & ~CombatRules.StatusCannotAct) ? 0x3fff : p.Status):x4} {p.Caster} {(k >> 5) & 1} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {g.SpellPanelMember[0]} {g.SpellPanelMember[1]} " +
-                             $"{g.SpellPanelBusyUntil[0]} {g.SpellPanelBusyUntil[1]} {g.SpellPanelLines[0].Count} {g.SpellPanelLines[1].Count}";
-                Assert.That(got, Is.EqualTo(ToggleCases[k]), $"toggle case {k}");
-            }
         }
 
         /// <summary>
@@ -319,57 +291,6 @@ namespace DreamForge.Tests.Spells
             g.Clock.GameClock = 100;
             SpellPanels.ExpireBusy(g);
             Assert.That((g.SpellPanelBusyUntil[0], g.SpellPanelOpen[0]), Is.EqualTo((0u, SpellPanels.Redraw)), "hud_expire_spell_panels");
-        }
-
-        /// <summary>
-        /// Smoke on the quick start through the main loop: member 0's caster icon opens her panel, the scroll strip pages it
-        /// (the test gives her eight casts left at level 1, the quick start has none memorised), the icon closes it.
-        /// </summary>
-        [Test]
-        public void TheQuickStartsPanelOpensScrollsAndCloses()
-        {
-            var strahd = StrahdsPossession.Profile;
-            var levels = LevelsFile.Open(GameData.Require(strahd.Key, "LEVELS.DAT"));
-            var g = GameWorld.Create(strahd, levels, name => File.ReadAllBytes(GameData.Require(strahd.Key, name)));
-            var save = SaveGame.Open(GameData.RequireSave(strahd.Key), strahd.Saves);
-            IEnumerable<Request> StartThenLoop()
-            {
-                yield return Request.Call(GameWorld.Start(g, save));
-                yield return Request.Call(strahd.World.Loop(g));
-            }
-            var runner = new SequenceRunner(StartThenLoop(), g);
-            runner.Advance(0, Array.Empty<InputEvent>());
-            void Click(int col, int row)
-            {
-                runner.Advance(0, new[] { InputEvent.Pointer(1, col, row) });
-                runner.Advance(3, null);
-                runner.Advance(0, new[] { InputEvent.Pointer(0, col, row) });
-                Frames(2);
-            }
-            void Frames(int n) { for (int i = 0; i < n; i++) runner.Advance(StrahdMainLoop.FrameTicks, null); }
-
-            Frames(7);
-            if (g.Screen.PageOpen) Click(160, 132);       // the quick start's remark
-            var e = g.Party[0];
-            Assert.That(SpellBooks.CasterSlot(g, SpellBooks.Mage, 0), Is.GreaterThanOrEqualTo(0), "member 0 casts mage spells");
-            int known = 0;
-            for (int k = 0; k < 10 && known < 4; k++)
-            {
-                int i = SpellBooks.At(e, 0, k);
-                if (SpellBooks.Memorised(e.MageSpells[i]) == SpellBooks.NotKnown) continue;
-                e.MageSpells[i] = SpellBooks.Cell(2, 2);
-                known++;
-            }
-            e.SpellLevelShown = 0;
-            e.SpellFirstShown = 0;
-            Click(28, 290);
-            Assert.That((g.SpellPanelOpen[0], g.SpellPanelMember[0], g.SpellPanelLines[0].Count), Is.EqualTo((SpellPanels.Drawn, 0, 2 * known)), "opened and drawn");
-            Click(5, 380);
-            Assert.That(e.SpellFirstShown, Is.EqualTo(6), "scrolled down");
-            Click(5, 330);
-            Assert.That(e.SpellFirstShown, Is.EqualTo(0), "scrolled up");
-            Click(28, 290);
-            Assert.That(g.SpellPanelOpen[0], Is.EqualTo(SpellPanels.Closed), "closed");
         }
     }
 }

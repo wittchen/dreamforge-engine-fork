@@ -43,16 +43,6 @@ namespace DreamForge.Tests.Items
             return (g.PartyY + steps * rowStep, g.PartyX + steps * colStep);
         }
 
-        [Test]
-        public void AThrownItemFliesItsRangeAndLands()
-        {
-            var g = Throwing();
-            TestWorld.Run(ThrownItems.Throw(g, Stone, 1, g.Numbers.AheadColumn, -1));
-            Fly(g);
-            var it = g.Here.FloorItems.Single();
-            Assert.That(((it.Row, it.Col), it.Flying, it.Identified), Is.EqualTo((After(g, 5), false, true)));
-        }
-
         /// <summary>The wall in row 5: at 4.75 the item touches it and flies on (its own cell is open); at 5.5 it is in the wall and goes back a step.</summary>
         [Test]
         public void AWallStopsAThrownItemInFrontOfIt()

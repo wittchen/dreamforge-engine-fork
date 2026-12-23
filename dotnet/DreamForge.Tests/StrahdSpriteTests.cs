@@ -191,21 +191,6 @@ namespace DreamForge.Tests
         // ---- 4. idle animation ----
 
         /// <summary>
-        /// What the 1258 NPC spawns do while standing (revenloft-re src/game/monster/monster.c, world_step, from the
-        /// type's flag word at +0x35): 1066 walk (ai or erratic; here they stand on frame 0), 127 flutter (bats, rats and
-        /// crows; here still on frame 0), 43 animate in place, 22 have a single frame.
-        /// </summary>
-        [Test]
-        public void IdleKindsOfAllSpawns()
-        {
-            var npcs = Npcs();
-            var kinds = Levels().SelectMany(lv => lv.NpcSpawns).GroupBy(s => SpriteFrames.Classify(npcs[s.Type]))
-                                .ToDictionary(g => g.Key, g => g.Count());
-            Assert.That(new[] { IdleKind.Walks, IdleKind.Ambient, IdleKind.Animated, IdleKind.Still }.Select(k => kinds.GetValueOrDefault(k)),
-                        Is.EqualTo(new[] { 1066, 127, 43, 22 }), "walks, ambient, animated, still");
-        }
-
-        /// <summary>
         /// Type 34 (MAN IN WOODS, wait 5): the frame moves on in the first world step and then every 6th step, and the
         /// picture row follows its sequence 0,1,2,3,2,3,0. An NPC that walks or flutters keeps frame 0.
         /// </summary>

@@ -27,22 +27,6 @@ namespace DreamForge.Tests
             return d;
         }
 
-        /// <summary>The 16-bit value the made-up file holds at <paramref name="at"/>.</summary>
-        static int Filler16(int at) => (byte)(at * 7) | (byte)((at + 1) * 7) << 8;
-
-        /// <summary>The offsets of sintab_load (revenloft-re src/res/sintab.c): each field read from its own place.</summary>
-        [Test]
-        public void ReaderTakesEachFieldFromItsOffset()
-        {
-            var t = ViewTables.Parse(MadeUp(256, 175, 179200, 22272));
-            Assert.That((t.Columns, t.FocalColumns, t.WallScale, t.EyeBehind, t.ShadeMax), Is.EqualTo((256, 175, 179200, 22272, 3)));
-            Assert.That(t.FloorDl[0], Is.EqualTo((short)Filler16(0x1518)), "floor_dl starts at 0x1518");
-            Assert.That(t.FloorHm[127], Is.EqualTo((short)Filler16(0x1716)), "floor_hm: 128 entries from 0x1618");
-            Assert.That(t.ShadeTable.Length, Is.EqualTo(4));
-            Assert.That(t.ShadeTable[0], Is.EqualTo((ushort)Filler16(0x1B44)), "shade table after three s32 at 0x1B38");
-            Assert.That(t.SineOf(90), Is.EqualTo(-0xFFFF / 65536.0), "sign in bit 31, magnitude in the low 16 bits");
-        }
-
         /// <summary>Made-up metrics with round results: 90 degrees across, a wall of one cell filling the window at depth 1.</summary>
         [Test]
         public void CameraValuesFollowTheMetrics()

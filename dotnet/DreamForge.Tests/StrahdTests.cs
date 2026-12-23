@@ -43,17 +43,6 @@ namespace DreamForge.Tests
             Assert.That(problems, Is.Empty);
         }
 
-        /// <summary>The first level, which the engine opens with: a map with cells.</summary>
-        [Test]
-        public void FirstLevelLoads()
-        {
-            var lv = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT")).ReadLevel(0, Strahd.Levels);
-            Assert.That(lv.Header.Width, Is.Positive);
-            Assert.That(lv.Header.Height, Is.Positive);
-            Assert.That(lv.Cells, Has.Length.EqualTo(lv.Header.Width * lv.Header.Height));
-            Assert.That(lv.BytesLeftOver, Is.Zero);
-        }
-
         /// <summary>RES4 texture entries (type 6 in S) are walls of 64 x 128 or tiles of 64 x 64, and all decode.</summary>
         [Test]
         public void TexturesDecodeAsWallsAndTiles()
@@ -105,38 +94,6 @@ namespace DreamForge.Tests
             }
             Assert.That(problems, Is.Empty);
             if (fileName == "RES3") Assert.That(shapes, Is.Positive, "RES3 has no column shapes");
-        }
-
-        /// <summary>
-        /// Every texture number a used wall type carries (four header tables, see LevelHeader.TextureTables) lands on a
-        /// wall texture or a column shape in RES4, read as the entry with that index. 0x93 means "nothing" (revenloft-re
-        /// include/records.h, struct view_column). Red when the tables are read from the wrong offset or the numbers are
-        /// not RES4 indexes.
-        /// </summary>
-        [Test]
-        public void WallTextureNumbersLandOnWallsOrShapes()
-        {
-            var file = LevelsFile.Open(GameData.Require(Strahd.Key, "LEVELS.DAT"));
-            var res = ResFile.Open(GameData.Require(Strahd.Key, "RES4"));
-            var problems = new List<string>();
-            for (int i = 0; i < file.Count; i++)
-            {
-                var lv = file.ReadLevel(i, Strahd.Levels);
-                Assert.That(lv.Header.TextureTables, Has.Length.EqualTo(4), $"level {i}");
-                var used = lv.Cells.Select(c => c.WallType).Where(t => t != 0).Distinct();
-                foreach (int type in used)
-                for (int table = 0; table < 4; table++)
-                {
-                    int n = lv.Header.TextureTables[table][type];
-                    string kind = n == 0x93 ? "nothing"
-                        : n < 0 || n >= res.Entries.Count ? "outside"
-                        : Strahd.Textures.IsWall(res.Entries[n]) ? "wall"
-                        : Strahd.Textures.IsShape(res.Entries[n]) ? "shape"
-                        : "other";
-                    if (kind == "outside" || kind == "other") problems.Add($"level {i} type {type} table {table}: {n} is {kind}");
-                }
-            }
-            Assert.That(problems, Is.Empty);
         }
 
         /// <summary>

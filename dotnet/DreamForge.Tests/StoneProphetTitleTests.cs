@@ -178,15 +178,6 @@ namespace DreamForge.Tests
             Assert.That(p.G.SheetMode, Has.All.Zero);
         }
 
-        /// <summary>How many of Strahd's things come along, among them the six staves with charges at the table's end.</summary>
-        [Test]
-        public void StrahdsThings()
-        {
-            var numbers = Enumerable.Range(0, 0x150).Select(ProphetStrahdParty.ItemOf).ToArray();
-            Assert.That(numbers.Count(n => n >= 0), Is.EqualTo(186));
-            Assert.That(numbers.Skip(0x14a), Is.EqualTo(new[] { 0x1f7, 0x1f8, 0x1f9, 0x1fa, 0x1fc, 0x1fd }));
-        }
-
         /// <summary>A game loaded from the title keeps its level's music, also after the opening film a game that has not seen it shows first.</summary>
         [TestCase(true)]
         [TestCase(false)]

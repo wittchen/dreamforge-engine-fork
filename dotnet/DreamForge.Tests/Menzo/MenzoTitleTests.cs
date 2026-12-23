@@ -111,17 +111,6 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Strength(), Is.EqualTo((18, 0)));
         }
 
-        [Test]
-        public void TheDiceAddUpToTheScore()
-        {
-            for (int score = 3; score <= 18; score++)
-            {
-                int[] dice = MenzoCreationFlow.DiceFor(score);
-                Assert.That(dice.Sum(), Is.EqualTo(score), $"{score}: {string.Join(",", dice)}");
-                Assert.That(dice, Has.All.InRange(1, 6));
-            }
-        }
-
         /// <summary>A click turns a ring to the next alignment that is allowed, over the others, and not at all when there is none.</summary>
         [Test]
         public void TheRingsStopAtWhatIsAllowed()

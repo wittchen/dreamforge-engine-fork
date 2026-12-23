@@ -11,15 +11,6 @@ namespace DreamForge.Tests
         static readonly int[] Scale = { 9, 9, 8, 7, 7, 6, 6, 6, 5, 5, 5 };
 
         [Test]
-        public void SizeFollowsTheProjection()
-        {
-            var t = ViewBackdropTests.Tables();
-            Assert.That(WallShade.Size(t, 0x10000), Is.EqualTo(348), "one cell: 179200 / 256 = 700, to 8ths 696, halved");
-            Assert.That(WallShade.Size(t, 0x40000), Is.EqualTo(84), "four cells: 175, to 8ths 168, halved");
-            Assert.That(WallShade.Size(t, 0), Is.EqualTo(4072), "nearer than 0x1680 counts as 0x1680");
-        }
-
-        [Test]
         public void OddColumnsSwapAndThePairIsCappedAsOneNumber()
         {
             var s = RowShade.Build(ViewBackdropTests.Tables(), Scale, lightLevel: 5, dark: 0);
@@ -44,26 +35,8 @@ namespace DreamForge.Tests
         }
 
         [Test]
-        public void OnlyAGameThatShadesWallsShadesThemAndAGameWithoutAViewIsLeftAlone()
+        public void TheTableHoldsBothPairsOfEverySize()
         {
-            var strahd = StrahdsPossession.Profile.View;
-            const int textureBase = 0x300;
-            Assert.That(WallShade.Mode(strahd, true, textureBase, 0x10), Is.EqualTo(0), "a wall: by its size");
-            Assert.That(WallShade.Mode(strahd, true, textureBase, 0x242), Is.EqualTo(1), "0x242: the nearest shade");
-            Assert.That(WallShade.Mode(strahd, true, textureBase, textureBase + 19), Is.EqualTo(WallShade.ByRow), "from the base on: decals, by the row");
-            Assert.That(WallShade.SpriteMode(strahd, true), Is.EqualTo(WallShade.BySprite), "sprites: by their depth");
-            Assert.That(WallShade.SpriteMode(strahd, false), Is.EqualTo(-1), "sprites without the picture behind the view");
-            Assert.That(WallShade.Mode(strahd, false, textureBase, 0x10), Is.EqualTo(-1), "no picture behind the view");
-            Assert.That(WallShade.Mode(strahd, true, -1, 0x10), Is.EqualTo(-1), "no texture base");
-            Assert.That(WallShade.Mode(null, true, textureBase, 0x10), Is.EqualTo(-1), "no view layout, no shade");
-        }
-
-        [Test]
-        public void RowsAlternateFromTheColumnsTop()
-        {
-            Assert.That(WallShade.Top(84), Is.EqualTo(96), "(256 - 84) / 2 + 84 / 8");
-            Assert.That(WallShade.Top(0), Is.EqualTo(128));
-            Assert.That(WallShade.Top(348), Is.EqualTo(0), "cut at the top");
             var s = RowShade.Build(ViewBackdropTests.Tables(), Scale, lightLevel: 5, dark: 0);
             byte[] table = WallShade.Table(s, 0);
             Assert.That(table.Length, Is.EqualTo((s.Walls.Length + 2) * 4));

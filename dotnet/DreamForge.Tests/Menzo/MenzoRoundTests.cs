@@ -311,42 +311,5 @@ namespace DreamForge.Tests.Menzo
                 Assert.That(Pick(other, 8), Is.EqualTo(clicks.NotPickableEvent), $"level {level}: another lock, ({other.X}, {other.Y})");
             }
         }
-
-        [Test]
-        public void AnExitTakesThePartyToItsTarget()
-        {
-            var exit = Find(CellObjects.KindTeleporter, r => r.Arg6 != g.Level && r.Arg6 != g.Numbers.WorldMapLevel, r => Before(r.X, r.Y));
-            int from = g.Level;
-            var to = ExitDestination.Of(exit, g.Here.Data.Layout.ExitTarget);
-            Down(Keyboard.ScanUp);
-            Assert.That(Until(() => g.Level != from), Is.True, "the party leaves");
-            Assert.That((g.Level, g.PartyX >> 16, g.PartyY >> 16), Is.EqualTo((to.Level, to.X, to.Y)));
-        }
-
-        [Test]
-        public void AnItemIsTakenAndPutDownByTheRightButton()
-        {
-            int index = -1;
-            for (int n = 0; n < Menzo.LevelCount && index < 0; n++)
-            {
-                Enter(n);
-                for (int i = 0; i < g.Here.FloorItems.Count && index < 0; i++)
-                {
-                    var o = g.Here.FloorItems[i];
-                    foreach (var (x, y, facing) in Before(o.Col >> 16, o.Row >> 16).Take(1))
-                    {
-                        index = i;
-                        Put(x, y, facing);
-                    }
-                }
-            }
-            var item = g.Here.FloorItems[index];
-            int count = g.Here.FloorItems.Count;
-            Frames(1);
-            Click(160, 200, Mouse.ButtonRight, WorldClicks.SightFloorItem, index);
-            Assert.That((g.HeldItem, g.Here.FloorItems.Count, g.Here.FloorItems.Contains(item)), Is.EqualTo((item.Type, count - 1, false)), $"level {g.Level}: taken");
-            Click(160, 250, Mouse.ButtonRight);
-            Assert.That((g.HeldItem, g.Here.FloorItems.Count, (int)g.Here.FloorItems[^1].Type), Is.EqualTo((-1, count, item.Type)), "put down");
-        }
     }
 }

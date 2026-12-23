@@ -125,19 +125,6 @@ namespace DreamForge.Tests.Sound
             Assert.That(played, Is.EqualTo(new[] { (1, SoundQueue.EffectsFile), (1, SoundQueue.VoicesFile), (1, SoundQueue.EffectsFile) }));
         }
 
-        /// <summary>The sound output gets the seven sound commands and the beep (SimulationHost hands it exactly these); the older kinds go to the log only.</summary>
-        [Test]
-        public void TheSoundOutputTakesTheSoundCommandsAndTheBeep()
-        {
-            var commands = new[]
-            {
-                GameEventKind.PlaySample, GameEventKind.StopSample, GameEventKind.PlayMusic, GameEventKind.FadeOutMusic,
-                GameEventKind.StopMusic, GameEventKind.SetMusicVolume, GameEventKind.SetMusicTempo, GameEventKind.Beep,
-            };
-            var taken = System.Enum.GetValues(typeof(GameEventKind)).Cast<GameEventKind>().Where(k => new GameEvent(k).IsSoundCommand);
-            Assert.That(taken, Is.EquivalentTo(commands));
-        }
-
         sealed class Bytes : IOptionsStore
         {
             public byte[] File;

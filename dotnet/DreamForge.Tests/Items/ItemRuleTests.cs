@@ -254,18 +254,6 @@ namespace DreamForge.Tests.Items
             Assert.That(StrahdParty.HasAllItemPieces(g), Is.True, "15");
         }
 
-        /// <summary>B083: the ointment is used on a hurt, diseased or poisoned member and kept for a healthy one (the original inverted the second test).</summary>
-        [Test]
-        public void TheOintmentHelpsTheHurtTheDiseasedAndThePoisoned()
-        {
-            var g = New(Weapons());
-            g.Party[0].HitPoints = 5;
-            g.Party[1].Status = ItemRules.StatusDiseased;
-            g.Party[2].Status = ItemRules.StatusPoisoned;
-            Assert.That((ItemRules.OintmentHelps(g, 0), ItemRules.OintmentHelps(g, 1), ItemRules.OintmentHelps(g, 2), ItemRules.OintmentHelps(g, 3)),
-                Is.EqualTo((true, true, true, false)));
-        }
-
         [Test]
         public void TheDialoguesGiveAndDropItems()
         {

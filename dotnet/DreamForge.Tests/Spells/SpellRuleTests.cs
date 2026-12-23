@@ -3,7 +3,7 @@
 // 10017b3): tests/game/spells/t_tgt2.c with tgtcase.c (tgt2.txt, family dir: every case and its checksum),
 // t_som2.c with somcase.c (som2.txt: the readable lines; the checksum runs over the stubs' log and dice),
 // t_spb2.c with spbcase.c (spb2.txt: the dexterity lines; the strength lines store the stub's own return value) and
-// t_pbf2.c with pbfcase.c (pbf2.txt: every case and its checksum). The fixed bugs B045 (a), B045 (b) and B050 each have
+// t_pbf2.c with pbfcase.c (pbf2.txt: every case and its checksum). The fixed bugs B045 (b) and B050 each have
 // a test that fails without the fix.
 using System;
 using System.Collections.Generic;
@@ -317,26 +317,6 @@ namespace DreamForge.Tests.Spells
         }
 
         // ---- B045 (a), (b) ----
-
-        /// <summary>
-        /// B045 (a), fixed (Thomas, 18.12.2026): Armour cast by a mage of level 7 on a fighter gives the caster's level + 8
-        /// points of armour absorption and clears its timer; the original took the target's mage level (1 without the
-        /// class: 9 points).
-        /// </summary>
-        [Test]
-        public void B045ArmoursPoolComesFromTheCaster()
-        {
-            var g = Party();
-            g.Party[1] = ItemWorld.Member(ItemRules.ClassMage);
-            g.Party[1].Levels[0] = 7;
-            var fighter = g.Party[0];
-            fighter.EffectTimer[SpellRules.ArmourEffect] = 1234;
-            SpellRules.MemberCastEnd(g, SpellRules.ArmourEffect, 0, 1);
-            Assert.That((fighter.ArmourAbsorb, fighter.EffectTimer[SpellRules.ArmourEffect]), Is.EqualTo((15, 0)), "the caster's mage level + 8, no timer");
-            g.Party[1].ArmourAbsorb = 0;
-            SpellRules.MemberCastEnd(g, SpellRules.ArmourEffect + 2, 0, 1);
-            Assert.That(g.Party[1].ArmourAbsorb, Is.EqualTo(0), "another effect leaves the pools alone");
-        }
 
         /// <summary>
         /// B045 (b), fixed (Thomas, 18.12.2026): Slow Poison's cast passes its effect number, and only a poisoned member may

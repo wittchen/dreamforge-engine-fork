@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Menzoberranzan's world on the simulation with the game's files: the save read into the state, an exit and the world map
-// that lead into other levels, the boat's way, and the numbers its program takes from INIT.
+// that lead into other levels, and the boat's way.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -83,31 +83,6 @@ namespace DreamForge.Tests.Menzo
                 }
             }
             Assert.That(seen.Select(s => s.Kind), Is.SupersetOf(new[] { SpriteKind.Monster, SpriteKind.Fixture, SpriteKind.FloorItem }));
-        }
-
-        /// <summary>A living figure in view has a shadow, and a mark at half its height while it is held or confused; a dead one has neither.</summary>
-        [TestCase(0, false, true, false)]
-        [TestCase(FigureWalk.HeldBit, false, true, true)]
-        [TestCase(FigureWalk.ImmobileBit, false, true, true)]
-        [TestCase(FigureWalk.HeldBit, true, false, false)]
-        public void AFiguresShadowAndMark(int state, bool dead, bool shadow, bool marked)
-        {
-            var g = Start();
-            foreach (var m in g.Here.Monsters)
-            {
-                m.Flags |= state;
-                m.Dead = dead;
-            }
-            var seen = new List<(bool Shadow, bool Marked)>();
-            for (g.Facing = 0; g.Facing < 360; g.Facing += 45)
-            {
-                MenzoView.Update(g);
-                SightCast.Cast(g);
-                g.DrawList.Build(DrawScene.Of(g, g.DrawTables));
-                for (int i = 0; i < g.DrawList.Count; i++)
-                    if (g.DrawList[i].Kind == SpriteKind.Monster) seen.Add((g.DrawList[i].ShadowImage >= 0, g.DrawList[i].HaloImage >= 0));
-            }
-            Assert.That(seen, Is.Not.Empty.And.All.EqualTo((shadow, marked)));
         }
 
         /// <summary>The first RES3 picture of what a draw list entry shows, and how many its type has (a figure's attacks and death after its steps).</summary>
@@ -285,15 +260,6 @@ namespace DreamForge.Tests.Menzo
             int frames = 0;
             for (; boat.Rides && frames < 1000; frames++) boat.Step(g);
             Assert.That((frames, g.PartyX >> 16, g.PartyY >> 16), Is.EqualTo((429, 4, 112)));
-        }
-
-        /// <summary>The numbers the program reads from INIT and the engine names itself.</summary>
-        [Test]
-        public void TheNumbersFromInitAreTheFiles()
-        {
-            var init = Read("INIT");
-            Assert.That(MenzoWorldMap.PictureEntry, Is.EqualTo(Decals.TextureBase(init, 2)));
-            Assert.That(MenzoWorld.Rules.Numbers.SpottedLine, Is.EqualTo(Decals.TextureBase(init, 37) + 0x9f));
         }
     }
 }

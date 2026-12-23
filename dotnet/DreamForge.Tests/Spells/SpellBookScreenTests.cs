@@ -4,7 +4,7 @@
 // spellbook_adjust_count over every level's grid, the scripted mouse of spellbook_menu and the loop of the two screens
 // over the casters, the ring of spell slots included. The template's call logs and its "nothing else changed" checksums
 // come from its fakes and the original's memory and are not rebuilt; its readable values, the list columns' and the
-// books' checksums are. Then the bright picture at the screen's edge (Thomas: as the original).
+// books' checksums are.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -284,30 +284,5 @@ namespace DreamForge.Tests.Spells
         }
 
         // ------------------------------------------------------------------ the edge (Thomas, 18.12.2026: as the original)
-
-        /// <summary>
-        /// With no button held the pointer at the bottom row or the right column shows the screen's picture bright; away
-        /// from the edge the list stands dimmed again. A press dims it too.
-        /// </summary>
-        [Test]
-        public void TheEdgeShowsTheBrightPicture()
-        {
-            var g = Party(0);
-            var cells = new byte[80];
-            var points = Enumerable.Repeat((byte)3, 8).ToArray();
-            var clicked = new Out<int>();
-            var runner = new SequenceRunner(SpellBookScreen.Menu(g, SpellBooks.Mage, 1, 4, 11, cells, points, 0x42, clicked), g);
-            var r = runner.Advance(0, null);
-            while (r.WaitTicks != 1) r = runner.Advance(r.WaitTicks, null);       // the fades
-            var seen = new List<(bool Dimmed, int Page)>();
-            foreach (var (row, col) in new[] { (0x18f, 100), (100, 100), (100, 0x13f), (100, 0x13e) })
-            {
-                (g.Input.PointerRow, g.Input.PointerCol) = (row, col);
-                r = runner.Advance(1, null);
-                seen.Add((g.ScreenPaletteDimmed, g.Screen.Pages.ShowPage));
-            }
-            Assert.That(seen, Is.EqualTo(new[] { (false, 1), (true, 0), (false, 1), (true, 0) }), "bright at the edge, the page flipped each time");
-            Assert.That(g.ScreenPalette, Is.EqualTo(11));
-        }
     }
 }

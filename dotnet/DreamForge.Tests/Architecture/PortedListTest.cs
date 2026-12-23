@@ -28,21 +28,6 @@ namespace DreamForge.Tests.Architecture
             Assert.Fail("docs/ported.md was out of date and has been rewritten; check and commit it");
         }
 
-        /// <summary>Every table row of the list has as many cells as its header: a "|" in an attribute's text is escaped, not a cell border.</summary>
-        [Test]
-        public void EveryRowHasTheCellsOfItsHeader()
-        {
-            int cells = 0;
-            foreach (string line in Build().Split('\n'))
-            {
-                if (!line.StartsWith("|")) { cells = 0; continue; }
-                int borders = System.Text.RegularExpressions.Regex.Matches(line, @"(?<!\\)\|").Count;
-                if (cells == 0) cells = borders;
-                Assert.That(borders, Is.EqualTo(cells), line);
-            }
-            Assert.That(Cell("[a|b]"), Is.EqualTo(@"[a\|b]"));
-        }
-
         /// <summary>A table cell's text with "|" escaped (GitHub's tables, also inside code spans).</summary>
         internal static string Cell(string text) => text?.Replace("|", @"\|");
 

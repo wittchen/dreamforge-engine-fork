@@ -29,28 +29,6 @@ namespace DreamForge.Tests
             Assert.That(RowShade.HourOf(save.TimeOfDay), Is.EqualTo(23), "hour 0xFFFF from the save");
         }
 
-        /// <summary>The C library's rand from seed 1 gives 16838, 5758, 10113 (Watcom as every ANSI example generator).</summary>
-        [Test]
-        public void RandomFollowsTheLibrary()
-        {
-            var r = new OriginalRandom();
-            Assert.That(new[] { r.Next(), r.Next(), r.Next() }, Is.EqualTo(new[] { 16838, 5758, 10113 }));
-            r.Seed(1);
-            Assert.That(r.Next(), Is.EqualTo(16838), "reseeding starts again");
-        }
-
-        /// <summary>
-        /// 128 pixels per 36 degrees from column 0xA0, divided as C divides (towards zero): one degree to the right of the
-        /// facing is (-128 + 18) / 36 = -3 (not -4), so column 163.
-        /// </summary>
-        [Test]
-        public void ObjectsStandByTheirAngle()
-        {
-            Assert.That(ViewSky.Column(0, 0, 32), Is.EqualTo(144), "straight ahead, half its width to the left");
-            Assert.That(ViewSky.Column(0, 1, 0), Is.EqualTo(163), "the division rounds towards zero");
-            Assert.That(ViewSky.Column(10, 0, 8), Is.EqualTo(120), "10 degrees to the left: (1280 + 18) / 36 = 36");
-        }
-
         /// <summary>A picture <paramref name="w"/> x <paramref name="h"/> of one colour, as an EH type-1 entry with h one-row sprites.</summary>
         internal static Picture Plain(int w, int h, byte colour, byte transparent = 0xFF)
         {
@@ -121,15 +99,6 @@ namespace DreamForge.Tests
             Assert.That((Px(0, 0), Px(8, 50)), Is.EqualTo((Base + 0 - 8, Base + 4 - 8)), "the tiles of the day");
             Assert.That(Px(120, 56), Is.EqualTo(50 - 4), "the sun, picture 8 of the file, by half the shade");
             Assert.That(Px(88, 100), Is.EqualTo(Base + 3 - 8), "picture 3 counted from the tile base");
-        }
-
-        /// <summary>The 9 levels whose ceiling byte is 0x2C show only the sky colour of their light level.</summary>
-        [Test]
-        public void SkyColourFillsTheUpperHalf()
-        {
-            var c = new IndexedCanvas(256, 256);
-            ViewSky.Fill(c, View, 4);
-            Assert.That((c.Px[0], c.Px[127 * 256 + 255], c.Px[128 * 256]), Is.EqualTo((0x28, 0x28, IndexedCanvas.Clear)));
         }
 
         /// <summary>

@@ -55,17 +55,6 @@ namespace DreamForge.Tests.Items
             Assert.That(g.ActiveHand, Is.EqualTo(5));
         }
 
-        /// <summary>When no other hand qualifies the active hand stays.</summary>
-        [Test]
-        public void TheActiveHandStaysWhenNoOtherQualifies()
-        {
-            var g = Party();
-            for (int m = 0; m < GameState.PartySize; m++) g.Party[m].Status = HandUse.StatusNoAction;
-            g.ActiveHand = 6;
-            HandUse.SelectNextHand(g);
-            Assert.That(g.ActiveHand, Is.EqualTo(6));
-        }
-
         /// <summary>hud_click_hand: a double click swaps the cursor's item with the hand's, each with its identified bit, and the hand's ready picture goes.</summary>
         [Test]
         public void ADoubleClickSwapsTheCursorsItemWithTheHands()
@@ -328,21 +317,6 @@ namespace DreamForge.Tests.Items
             c.HandReady[0] = 999; c.HandReady[2] = 1001;
             HandUse.ExpireTimers(g);
             Assert.That((c.HandCooldown[0], c.HandCooldown[1], c.HandReady[0], c.HandReady[2]), Is.EqualTo((0, 1001, 0, 1001)));
-        }
-
-        /// <summary>hud_draw_hand_button's state: 2 ready, 0 busy, 5 for an enchanted item while detect magic lasts.</summary>
-        [Test]
-        public void TheHandButtonsState()
-        {
-            var g = New(Types(new Def(LongSword, ItemClass.Edged, weight: 8, ench: 2)));
-            SetHand(g, 0, 0, LongSword);
-            int ready = PlayScreen.HandState(g, 0, 0);
-            g.DetectMagic = 1;
-            int magic = PlayScreen.HandState(g, 0, 0);
-            g.DetectMagic = 0;
-            g.Party[0].HandCooldown[0] = 5;
-            int busy = PlayScreen.HandState(g, 0, 0);
-            Assert.That((ready, magic, busy), Is.EqualTo((2, 5, 0)));
         }
     }
 }

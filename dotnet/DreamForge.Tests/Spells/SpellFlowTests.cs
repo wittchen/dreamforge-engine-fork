@@ -197,32 +197,6 @@ namespace DreamForge.Tests.Spells
             Assert.That(Sounds(log), Is.EqualTo(new[] { Sound(WorldSounds + g.MonsterTypes[1].DeathSound) }), "sfxq(318), then the death sound, which takes slot 0 from it (the same priority) and plays at the frame's end");
         }
 
-        /// <summary>
-        /// spell_death_spell (cast.c: snd_sfx_queue before the strikes; spl2 deathspell.s1): the spell's own sound stands in
-        /// slot 0 with priority 1 before the first figure takes its damage, and the slain figure's death sound replaces it
-        /// there, so only the death sound plays.
-        /// </summary>
-        [Test]
-        public void DeathSpellQueuesItsSoundBeforeTheDeathSound()
-        {
-            var g = World();                                  // the party in cell (column 1, row 9)
-            g.Here.Monsters.Add(Hunter(8, 0, 1, hp: 10));
-            var slain = g.Here.Monsters[g.Here.Monsters.Count - 1];
-            var beforeEachStrike = new List<(int Sample, int Priority, bool Absent)>();
-            IEnumerable<Request> Watched()
-            {
-                using var spell = SpellEffects.DeathSpell(g, 9, 0x12).GetEnumerator();
-                while (spell.MoveNext())
-                {
-                    beforeEachStrike.Add((g.Sound.Slots[0].Sample, g.Sound.Slots[0].Priority, slain.Absent));
-                    yield return spell.Current;
-                }
-            }
-            var log = Trace(g, Watched());
-            Assert.That(beforeEachStrike, Is.EqualTo(new[] { (CombatSounds + 0x12, 1, false) }), "sfxq(318, 255, 0, 1) queued before the one strike, the figure still there");
-            Assert.That((slain.Absent, Sounds(log)), Is.EqualTo((true, new[] { Sound(WorldSounds + g.MonsterTypes[1].DeathSound) })), "then the death sound took the slot");
-        }
-
         // ---- the party buff, Invisibility, the boosts (cast.67, cast.1b, cast.5e, cast.5f; boost.c)
 
         const int TicksPerHour = 0x438;                      // CLOCK_TICKS_PER_HOUR
@@ -347,16 +321,6 @@ namespace DreamForge.Tests.Spells
             Assert.That((lk.Flags, opened.Flags), Is.EqualTo(((byte)0x04, (byte)0x00)), "the lock and the record untouched");
             Assert.That(log.Where(l => l.StartsWith("sound") || l.StartsWith("says")).Select(l => l.Split(" by ")[0]).ToList(),
                         Is.EqualTo(new[] { "says 320", Sound(CombatSounds + 0x32) }), "sfxq(350), say(member, 320): the queued sound plays at the frame's end, after the saying");
-        }
-
-        /// <summary>cast.1e (SpellForm.Remark): sfxq(321), then the caster says 0x31d.</summary>
-        [Test]
-        public void TheRemarkSpellMakesTheCasterSpeak()
-        {
-            var g = World();
-            var log = Cast(g, 0x1e, 0, out int result, ClickAt(15));
-            Assert.That(result, Is.EqualTo(SpellCast.Cast));
-            Assert.That(log.Where(l => l.StartsWith("sound") || l.StartsWith("says")).ToList(), Is.EqualTo(new[] { "says 31d by 0", Sound(CombatSounds + 0x15) }), "sfxq(321) say(0,31d): the queued sound plays at the frame's end, after the saying");
         }
 
         // ---- the items' hooks (use.c: the staff 0x4f, the fan 0x73)

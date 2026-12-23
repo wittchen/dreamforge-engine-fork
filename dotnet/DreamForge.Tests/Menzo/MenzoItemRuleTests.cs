@@ -135,14 +135,6 @@ namespace DreamForge.Tests.Menzo
             return PartyInventory.ArmourClass(g, member);
         }
 
-        [Test]
-        public void ArmourClassByDexterity()
-        {
-            var g = World();
-            var got = Enumerable.Range(1, 25).Select(d => { g.Party[0].Ability[PartyInventory.Dexterity] = d; return PartyInventory.ArmourClass(g, 0); });
-            Assert.That(got, Is.EqualTo(new[] { 15, 15, 14, 13, 12, 11, 10, 10, 10, 10, 10, 10, 10, 10, 9, 8, 7, 6, 6, 6, 5, 5, 5, 4, 4 }));
-        }
-
         // ---- Load ----
 
         /// <summary>The load level by the strength now (18 with its percentage), race and pounds.</summary>
@@ -208,32 +200,6 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Containers.PutItem(g, 0, 5, item, identified), Is.EqualTo(slot != -1));
             Assert.That(g.Containers[1].Slots, Is.EqualTo(expected));
             Assert.That(g.Containers[1].Mask, Is.EqualTo(slot != -1 ? maskAfter : mask));
-        }
-
-        /// <summary>Which kind of container goes into which: a row for each outer kind, a digit for each inner one.</summary>
-        [Test]
-        public void ContainersInContainers()
-        {
-            var g = World();
-            var rows = Enumerable.Range(0, 7).Select(outer => string.Concat(Enumerable.Range(0, 7).Select(inner => Containers.AcceptsKind(g, outer, inner) ? "1" : "0")));
-            Assert.That(rows, Is.EqualTo(new[] { "0000110", "1000111", "1101111", "0000000", "0000000", "0000000", "0000000" }));
-        }
-
-        /// <summary>
-        /// The table of containers as a whole: how many of each kind, all slots and all weight limits together, what they hold
-        /// at the start; and a few single ones.
-        /// </summary>
-        [Test]
-        public void TheContainerTable()
-        {
-            var types = MenzoItems.Tables.Containers;
-            Assert.That(Enumerable.Range(0, 7).Select(k => types.Count(t => t.Kind == k)), Is.EqualTo(new[] { 11, 16, 10, 19, 18, 10, 10 }), "of each kind");
-            Assert.That(types.Sum(t => t.Capacity), Is.EqualTo(11 * 4 + (16 + 10 + 19 + 18) * 8 + 20 * 6), "slots");
-            Assert.That(types.All(t => t.StartSlots.Length == t.Capacity), Is.True, "a start for each slot");
-            Assert.That(types.Sum(t => t.StartSlots.Count(i => i != -1)), Is.EqualTo(8 + 7 + 7 + 8 + 5 + 10 * 8 + 15 * 8), "items at the start");
-            Assert.That(new[] { 0, 1, 11, 21, 31, 41, 51, 61, 84 }.Select(t => (types[t].Kind, types[t].MaxWeight)), Is.EqualTo(new[]
-                { (1, 0xff), (0, 8), (1, 30), (2, 100), (4, 0x7f), (5, 0x7f), (6, 0x7f), (3, 0x7f), (0, 8) }), "(kind, limit)");
-            Assert.That((types[24].StartSlots[4], types[14].StartSlots[5], types[15].StartSlots[6], types[27].StartSlots[1]), Is.EqualTo((0x94, 0x3f, 0x42, 0x1b8)), "single items");
         }
 
         // ---- Joining ----

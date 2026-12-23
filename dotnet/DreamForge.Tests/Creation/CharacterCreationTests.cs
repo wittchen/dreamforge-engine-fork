@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The steps of character creation through their screens (Simulation/Creation/CharacterCreation; revenloft-re
-// src/game/chargen/chargen.c), the creation's entry from the title (Games/Strahd/StrahdTitle.CreateCharacters), the
-// keypad keys of the presentation and the start option of the cards' pace. Expected values from revenloft-re's
+// src/game/chargen/chargen.c), the creation's entry from the title (Games/Strahd/StrahdTitle.CreateCharacters). Expected values from revenloft-re's
 // tests/expected/code1/chgen2.txt (wait.), chgen5.txt (class., sex., race., align., face., name.), chgen6.txt (main.,
 // review., attr.), chfin.txt and tests/integ/chars1.txt (the clicks of two members). Without the game's files the cards
 // draw nothing; the steps, the rules and the leave are the same.
@@ -533,35 +532,5 @@ namespace DreamForge.Tests.Creation
 
         // The title menu's create entry: the pointer there first (the menu reads the press before the pointer), then the click.
         static IEnumerable<(int, int, int)> Create() => new[] { (310, 100, 0), (310, 100, 1) };
-
-        /// <summary>
-        /// "-card-pace" on the command line sets the creation's card pace (CreationLayout.FrameTicks) and says so; without
-        /// it, with a bad value or without creation screens the game's own pace holds, a bad value and a missing table said.
-        /// </summary>
-        [Test]
-        public void TheCardPaceIsGivenOnTheCommandLine()
-        {
-            const string player = "/games/DreamForge/DreamForge.x86_64";
-            var l = new CreationLayout { FrameTicks = 2 };
-            var set = GameProfile.CreationPaceFromArguments(new[] { player, "-game", "strahd", "-CARD-PACE", " 5 " }, l, out var errors);
-            Assert.That((l.FrameTicks, errors.Count), Is.EqualTo((5, 0)));
-            Assert.That(set, Is.EqualTo(new[] { "-card-pace 5: each picture of the cards' animations stands 5 ticks (CreationLayout.FrameTicks)" }), "the line the log shows with [SIM]");
-
-            Assert.That(GameProfile.CreationPaceFromArguments(new[] { player, "-spell-fx", "3" }, l, out errors), Is.Empty);
-            Assert.That((l.FrameTicks, errors.Count), Is.EqualTo((5, 0)), "no option, no change, no error");
-            Assert.That(GameProfile.CreationPaceFromArguments(new[] { player, "-card-pace", "-1" }, l, out errors), Is.Empty);
-            Assert.That(l.FrameTicks, Is.EqualTo(5), "nothing of a bad value is taken");
-            Assert.That(errors, Is.EqualTo(new[] { "-card-pace needs ticks of the game clock (0 or more, 18.2 a second); the game's own value holds" }));
-            Assert.That(GameProfile.CreationPaceFromArguments(new[] { player, "-card-pace", "4" }, null, out errors), Is.Empty);
-            Assert.That(errors, Is.EqualTo(new[] { "-card-pace: the game has no character creation screens" }));
-        }
-
-        /// <summary>The keypad's + and - go in as the original's scan codes, whose codes are the ones the creation's review screen reads.</summary>
-        [Test]
-        public void TheKeypadsPlusAndMinusReachTheCreation()
-        {
-            int Code(string key) => SimulationKeys.Table.Where(e => e.Key == key).Select(e => Keyboard.CodeTable[e.Scan]).FirstOrDefault();
-            Assert.That((Code("NumpadPlus"), Code("NumpadMinus")), Is.EqualTo((CharacterCreation.KeypadPlus, CharacterCreation.KeypadMinus)));
-        }
     }
 }

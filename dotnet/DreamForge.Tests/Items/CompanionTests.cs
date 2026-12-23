@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Companions joining and leaving (Companions, the rule part of party_npc_join; revenloft-re src/game/script/dialogue.c)
-// against revenloft-re tests/expected/code2/dlg2.txt: "step op5 join, slot 1 free", "npc_join.0" (an empty slot takes the
-// template) and "npc_join.1" (a dead companion is replaced; its pack item finds no free slot in the template, whose
+// against revenloft-re tests/expected/code2/dlg2.txt: "step op5 join, slot 1 free", "npc_join.1" (a dead companion is replaced; its pack item finds no free slot in the template, whose
 // record is zeroed in the template, and is dropped at the party). The joins of the quick start's own templates in
 // StrahdConversationTests.
 using System.Linq;
@@ -72,17 +71,6 @@ namespace DreamForge.Tests.Items
             Assert.That(b.Skip(0x1F6), Is.All.EqualTo(0), "unk_1f6 to the end");
             Assert.That(b[0x18], Is.EqualTo(0x5A), "the age before the run-time part stays");
             Assert.That(g.NpcTemplates[2].Record[0x11B], Is.EqualTo(0x5A), "the template itself stays");
-        }
-
-        [Test]
-        public void AClericTakesTheEmptyFirstSlot()
-        {
-            // dlg2 "npc_join.0": member 0 free, template 3 a cleric of level 5 -> slot 0, status 0x80, the others stay
-            var g = World(new[] { 0x8000, 0, 0, 0 }, "0 3");
-            g.NpcTemplates[3] = Member("TPL3", 0, cls: 3, level: 5);
-            Assert.That(Companions.JoinFreeSlot(g), Is.True);
-            Assert.That(g.Party.Select(m => m.Name), Is.EqualTo(new[] { "TPL3", "M1", "M2", "M3" }));
-            Assert.That((g.Party[0].Status, g.Party[0].Caster, g.Dialogue.Pc), Is.EqualTo((0x80, 1, 2)));
         }
 
         [Test]

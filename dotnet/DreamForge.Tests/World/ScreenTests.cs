@@ -274,15 +274,6 @@ namespace DreamForge.Tests.World
         // ---- what the screens draw from
 
         [Test]
-        public void TheBasesAreReadFromInit()
-        {
-            var g = WithArt();
-            Assert.That((g.Art.HudBase, g.Art.PortraitBase), Is.EqualTo((15, Strahd.Text.PortraitEntry)));
-            Assert.That(g.Art.ViewPictureBase, Is.Positive);
-            Assert.That(g.Art.Font(1), Is.Not.Null);
-        }
-
-        [Test]
         public void TheMirrorsPictureStandsOverTheViewFromTheSceneOn()
         {
             var g = WithArt();

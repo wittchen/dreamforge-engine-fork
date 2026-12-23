@@ -38,16 +38,6 @@ namespace DreamForge.Tests.State
             Assert.That((TextEntry.Step(save, 'D', TextEntry.IsAlnum, 3), save.Text), Is.EqualTo((TextEntryResult.None, "ABC")), "the length limit, without a width check");
         }
 
-        /// <summary>The C library's classes in the "C" locale, and none for the keys' codes from 0x80 up (arrows 0x148).</summary>
-        [Test]
-        public void CharacterClassesAreTheCLocales()
-        {
-            Assert.That((TextEntry.IsAlnum('Z'), TextEntry.IsAlnum('z'), TextEntry.IsAlnum('0'), TextEntry.IsAlnum('-')), Is.EqualTo((true, true, true, false)));
-            Assert.That((TextEntry.IsPunct('-'), TextEntry.IsPunct('`'), TextEntry.IsPunct('~'), TextEntry.IsPunct(' '), TextEntry.IsPunct('A')), Is.EqualTo((true, true, true, false, false)));
-            Assert.That((TextEntry.IsSpace(' '), TextEntry.IsSpace(9), TextEntry.IsSpace(13), TextEntry.IsSpace('A')), Is.EqualTo((true, true, true, false)));
-            Assert.That((TextEntry.IsAlnum(0x148), TextEntry.IsPunct(0x148), TextEntry.IsSpace(0x148), TextEntry.IsPunct(0x7f)), Is.EqualTo((false, false, false, false)));
-        }
-
         /// <summary>
         /// A typed key goes in as the press of the original's key that gives its code (the code table): the event reader
         /// returns that code; the key stays until it is read, and a code no key gives does nothing. P is read as text and

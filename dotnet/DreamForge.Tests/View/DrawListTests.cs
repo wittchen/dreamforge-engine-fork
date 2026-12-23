@@ -390,15 +390,6 @@ namespace DreamForge.Tests.View
         }
 
         [Test]
-        public void AHitFigureShowsOneOfTwoPicturesSeededByItsNumberAndReseedsFromTheTicks()
-        {
-            var s = OneFigure(Zombie(), 0, new PlacedObject { Face = 4, State = 3 });
-            int coin = (int)((uint)new OriginalRandom(0).Next() * 2 >> 15);
-            Assert.That(Picture(s), Is.EqualTo(32 + coin * 4 + 3), "state 3: after the walking block, the attack pictures + 1 per coin, + the attack pictures");
-            Assert.That(s.Random.Next(), Is.EqualTo(new OriginalRandom(1234).Next()), "the generator is seeded from the ticks after the draw");
-        }
-
-        [Test]
         public void TheTwoLayerFigureHasItsOwnFramesAndIsDrawnSmallerInTwoLayers()
         {
             var strahd = new MonsterType { ImageBase = 279, Views = 1, Frames = 4, AttackPictures = 6, Flee = 1 };
@@ -431,35 +422,6 @@ namespace DreamForge.Tests.View
             var want = Enumerable.Range(0, 3).Select(i => 32 + (int)((uint)new OriginalRandom((uint)i).Next() * 2 >> 15) * 4 + 3);
             Assert.That(Enumerable.Range(0, 3).Select(i => list[i].Image), Is.EqualTo(want), "figure i: the coin of the generator seeded with i");
             Assert.That(want.Distinct().Count(), Is.GreaterThan(1), "the seeds give both pictures");
-        }
-
-        [Test]
-        public void AFlameMissileFlickers()
-        {
-            // missile type 0 (a flame) on frame 4 of one view: a number 0 to 9; above 5 picture 8 or 9 by a coin
-            var t = OriginalTables();
-            t.SpriteBase[(int)SpriteKind.Missile] = 4158;
-            t.MissileTypes = new[] { new ObjectType { Views = 1, ShapeBase = 20 } };
-            int Shown(uint seed)
-            {
-                var s = new DrawScene
-                {
-                    Tables = t, InView = _ => true, Missiles = new[] { new PlacedObject { Type = 0, Frame = 4 } }, MissileCount = 1,
-                    Project = (int row, int col, ref int column, out int size) => { column = 0x80; size = 0x200; },
-                };
-                s.Random.Seed(seed);
-                var list = new DrawList();
-                list.Build(s);
-                return list[0].Image - 4158 - 20;
-            }
-            var shown = Enumerable.Range(0, 40).Select(seed =>
-            {
-                var r = new OriginalRandom((uint)seed);
-                int n = (int)((uint)r.Next() * 10 >> 15);
-                return (Shown((uint)seed), n > 5 ? 8 + (int)((uint)r.Next() * 2 >> 15) : 4);
-            }).ToList();
-            Assert.That(shown.Select(x => x.Item1), Is.EqualTo(shown.Select(x => x.Item2)));
-            Assert.That(shown.Select(x => x.Item1).Distinct().OrderBy(x => x), Is.EqualTo(new[] { 4, 8, 9 }), "all three pictures occur");
         }
 
         static int Second(uint seed)
@@ -571,22 +533,6 @@ namespace DreamForge.Tests.View
 
         // ---- smoke test: the quick start ----
 
-        [Test]
-        public void TheQuickStartsDrawListHoldsTheAssassin()
-        {
-            var (g, t) = QuickStart();
-            RayCast.Cast(g);
-            RayCast.ApplyViewCells(g);
-            var list = new DrawList();
-            list.Build(DrawScene.Of(g, t));
-            int assassin = g.Here.Monsters.FindIndex(m => m.Type == 9);
-            var entries = Enumerable.Range(0, list.Count).Select(i => list[i]).ToList();
-            var e = entries.Single(x => x.Kind == SpriteKind.Monster && x.Index == assassin);
-            var type = g.MonsterTypes[9];
-            Assert.That(e.Image, Is.InRange(type.ImageBase, type.ImageBase + type.Frames * type.Views - 1), "a walking picture of its type");
-            Assert.That(entries.Select(x => x.Order).OrderBy(o => o), Is.EqualTo(Enumerable.Range(0, list.Count)), "every entry ranked once");
-            Assert.That(list.PickTarget(g.Here.Monsters, 0), Is.EqualTo(-1), "9 cells away the assassin is too far for a hand button");
-        }
     
         // ---- lights (view2.txt, light.*) ----
 

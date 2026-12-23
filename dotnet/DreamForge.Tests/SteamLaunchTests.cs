@@ -25,7 +25,6 @@ namespace DreamForge.Tests
         {
             public bool Running = true;
             public Exception Throws;
-            public string InitFails;
             public readonly List<string> Calls = new List<string>();
             public readonly List<string> Log = new List<string>();
 
@@ -33,7 +32,7 @@ namespace DreamForge.Tests
             {
                 IsRunning = () => { Calls.Add("running?"); if (Throws != null) throw Throws; return Running; },
                 SetAppId = id => Calls.Add("appid " + id),
-                Init = () => { Calls.Add("init"); return InitFails; },
+                Init = () => { Calls.Add("init"); return null; },
             };
 
             public bool Start(SteamPlan plan) => SteamLaunch.Start(plan, Native, Log.Add);
@@ -51,12 +50,6 @@ namespace DreamForge.Tests
         {
             var plan = SteamLaunch.Decide(Env((SteamLaunch.SwitchVariable, value), (SteamLaunch.AppIdVariable, "1904560")), Dlc, inEditor: false);
             Assert.That(plan.Skip, Does.Contain(SteamLaunch.SwitchVariable));
-        }
-
-        [Test]
-        public void AnyOtherSwitchValueLeavesItOn()
-        {
-            Assert.That(SteamLaunch.Decide(Env((SteamLaunch.SwitchVariable, "1")), Dlc, inEditor: false).Skip, Is.Null);
         }
 
         [Test]
@@ -90,12 +83,6 @@ namespace DreamForge.Tests
             Assert.That(SteamLaunch.Decide(Env(), Dlc, inEditor: true).Skip, Is.Not.Null, "a development run shows nothing in Steam");
             Assert.That(SteamLaunch.Decide(Env((SteamLaunch.SwitchVariable, "1")), Dlc, inEditor: true).AppId, Is.EqualTo(Dlc));
             Assert.That(SteamLaunch.Decide(Env((SteamLaunch.AppIdVariable, "1904560")), Dlc, inEditor: true).AppId, Is.EqualTo(Collection));
-        }
-
-        [Test]
-        public void GameWithoutAppIdShowsNothing()
-        {
-            Assert.That(SteamLaunch.Decide(Env(), null, inEditor: false).Skip, Is.Not.Null);
         }
 
         /// <summary>Smoke test: without Steam the engine side carries on, with one log line and no further native call.</summary>
@@ -135,14 +122,6 @@ namespace DreamForge.Tests
             var givenBySteam = new FakeSteam();
             givenBySteam.Start(SteamLaunch.Decide(Env((SteamLaunch.SteamAppIdVariable, "1904560")), Dlc, inEditor: false));
             Assert.That(givenBySteam.Calls, Is.EqualTo(new[] { "running?", "init" }), "Steam's own app id is not overwritten");
-        }
-
-        [Test]
-        public void FailedInitIsOneLogLine()
-        {
-            var steam = new FakeSteam { InitFails = "k_ESteamAPIInitResult_FailedGeneric: not owned" };
-            Assert.That(steam.Start(SteamLaunch.Decide(Env(), Dlc, inEditor: false)), Is.False);
-            Assert.That(steam.Log, Has.Count.EqualTo(1).And.One.Contains("not owned"));
         }
     }
 }

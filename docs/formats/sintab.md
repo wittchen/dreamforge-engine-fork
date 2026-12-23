@@ -78,7 +78,7 @@ Decals are shaded per row like the floor, sprites per picture like walls (revenl
 
 - **Engine.** Decals and sprites keep their palette indices and cover (two bytes a texel, `PaletteShade.Pack`) and the level's palette; the level shader draws the colour of index − step as a byte (`PaletteShade.Shade`), as the original subtracts the step from the texel. The walls keep their ten darkened copies (above). Measured on odin at level 0x17 at night: the ten copies of the 290 sprite pictures took 185 MB of graphics memory, their palette indices take 9.5 MB (the graphics driver 270 MB before, 185 MB after); the picture is the same to the pixel but for figures that walked on.
 
-`dotnet/DreamForge.Tests/View/SpriteShadeTests.cs` checks decal rows and sprite pairs at S's hours against the original's values; `PaletteShadeTests.cs` checks that S's sprites and textures from the texture base draw at every step as they did with the darkened copies.
+`dotnet/DreamForge.Tests/View/SpriteShadeTests.cs` checks decal rows at S's hours against the original's values.
 
 ## Sky
 

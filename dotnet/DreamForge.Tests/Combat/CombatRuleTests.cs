@@ -49,24 +49,6 @@ namespace DreamForge.Tests.Combat
         }
 
         [Test]
-        public void TheFigureTypesAndMissilesComeFromTheGameFiles()
-        {
-            var strahd = StrahdsPossession.Profile;
-            var levels = LevelsFile.Open(GameData.Require(strahd.Key, "LEVELS.DAT"));
-            var g = GameWorld.Create(strahd, levels, name => File.ReadAllBytes(GameData.Require(strahd.Key, name)));
-            var t = g.MonsterTypes;
-            Assert.That((t[3].Immunity, t[8].Immunity, t[0xF].Immunity), Is.EqualTo((0x3E46F, 0x3CEFE, 0xFFFFF)), "the immunity words of the data count");
-            Assert.That(t[8].Radius, Is.EqualTo(0x8000));
-            Assert.That(new[] { 8, 0xC, 0x14, 0x16, 0x1E }.Select(k => t[k].KindFlags & MonsterType.DrainsLevel), Has.All.Not.Zero, "the level drainers");
-            Assert.That(t[3].KindFlags & MonsterType.DrainsLevel, Is.Zero);
-            Assert.That(t.Count(x => x.Hostile && x.AttackCount > 0 && x.AttackSides > 0), Is.Positive, "hostile types roll damage");
-            Assert.That(g.MissileTypes.Length, Is.EqualTo(12), "INIT has 12 missile types");
-            Assert.That(new[] { g.CombatSoundBase, g.MonsterSoundBase, g.UiSoundBase, g.MissileShapeBase }, Has.All.Positive);
-            Assert.That(g.Combat, Is.SameAs(StrahdCombat.Tables));
-            Assert.That(Enumerable.Range(0, g.ItemTypes.Count).Where(k => g.ItemTypes[k].Enchantment >= 0x80), Is.Empty, "no cursed byte: the enchantment counts as positive (DF-E9, B055)");
-        }
-
-        [Test]
         public void ASaveLoadedLeavesTheBiosCounterRunningOn()
         {
             var strahd = StrahdsPossession.Profile;

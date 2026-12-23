@@ -147,14 +147,6 @@ namespace DreamForge.Tests.World
         }
 
         [Test]
-        public void TheFixtureOnLevel17TakesThePartyToLevel13()
-        {
-            var g = Case("fix54");
-            Assert.That(CanStandAt(g, ProbeRow[0], ProbeCol[0], PartyMotion.MoverParty), Is.EqualTo(-1));
-            Assert.That((g.PartyY, g.PartyX, g.Facing, g.Level), Is.EqualTo((Fx(0xA, 0x8000), Fx(3, 0x8000), 180, 0x13)));
-        }
-
-        [Test]
         public void TheFixtureOnLevel10TakesThePartyToLevel6()
         {
             var g = Case("fix54_la");

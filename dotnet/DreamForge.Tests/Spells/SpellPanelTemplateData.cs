@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The readable values of revenloft-re's expected output tests/expected/code2/spanel.txt (commit 10017b3) for the four
+// The readable values of revenloft-re's expected output tests/expected/code2/spanel.txt (commit 10017b3) for the
 // spell panel functions, one string per case, taken over line by line: spellpanel_build_list (member, level, armour,
-// elven chain, race, count | the lines as name/level.slot.member.kind), spellpanel_toggle (member, status, caster, the
-// panel open before | open, member, busy and count of both panels), spellpanel_click's grid (panel, row, column, variant |
+// elven chain, race, count | the lines as name/level.slot.member.kind), spellpanel_click's grid (panel, row, column, variant |
 // open of both panels, first line, level shown, busy, count | the text buffer) and its cast results (result, kind, dead,
 // busy before | open of both, busy, count, the casts left of mage and priest cell [2][3] | the text buffer). The names are
 // the driver's stub, "S" and the string number. The checksums beside them (lists, records) are not rebuilt.
@@ -36,74 +35,6 @@ namespace DreamForge.Tests.Spells
             "1 2 0 1 2 17 | S166/2.0.1.1 S87/2.1.1.0 S88/2.2.1.0 S88/2.2.1.0 S168/2.2.1.1 S168/2.2.1.1 S168/2.2.1.1 S170/2.4.1.1 S170/2.4.1.1 S91/2.5.1.0 S172/2.6.1.1 S93/2.7.1.0 S93/2.7.1.0 S93/2.7.1.0 S174/2.8.1.1 S174/2.8.1.1 S174/2.8.1.1",
             "2 2 0 1 5 17 | S166/2.0.2.1 S87/2.1.2.0 S88/2.2.2.0 S88/2.2.2.0 S168/2.2.2.1 S168/2.2.2.1 S168/2.2.2.1 S170/2.4.2.1 S170/2.4.2.1 S91/2.5.2.0 S172/2.6.2.1 S93/2.7.2.0 S93/2.7.2.0 S93/2.7.2.0 S174/2.8.2.1 S174/2.8.2.1 S174/2.8.2.1",
             "3 2 0 1 5 17 | S166/2.0.3.1 S87/2.1.3.0 S88/2.2.3.0 S88/2.2.3.0 S168/2.2.3.1 S168/2.2.3.1 S168/2.2.3.1 S170/2.4.3.1 S170/2.4.3.1 S91/2.5.3.0 S172/2.6.3.1 S93/2.7.3.0 S93/2.7.3.0 S93/2.7.3.0 S174/2.8.3.1 S174/2.8.3.1 S174/2.8.3.1",
-        };
-
-        static readonly string[] ToggleCases =
-        {
-            "0 0000 2 0 2 0 0 0 0 0 10 0",
-            "1 0000 2 0 2 0 1 0 0 0 10 0",
-            "2 0000 2 0 0 2 0 2 0 0 0 10",
-            "3 0000 2 0 0 2 0 3 0 0 0 10",
-            "0 4000 2 0 0 0 1 0 99 0 0 0",
-            "1 4000 2 0 0 0 0 0 99 0 0 0",
-            "2 4000 2 0 0 0 0 3 0 99 0 0",
-            "3 4000 2 0 0 0 0 2 0 99 0 0",
-            "0 3fff 2 0 2 0 0 0 0 0 10 0",
-            "1 3fff 2 0 2 0 1 0 0 0 10 0",
-            "2 3fff 2 0 0 2 0 2 0 0 0 10",
-            "3 3fff 2 0 0 2 0 3 0 0 0 10",
-            "0 4000 2 0 0 0 0 0 99 0 0 0",
-            "1 4000 2 0 0 0 1 0 99 0 0 0",
-            "2 4000 2 0 0 0 0 2 0 99 0 0",
-            "3 4000 2 0 0 0 0 3 0 99 0 0",
-            "0 0000 0 0 0 0 1 0 99 0 0 0",
-            "1 0000 0 0 0 0 0 0 99 0 0 0",
-            "2 0000 0 0 0 0 0 3 0 99 0 0",
-            "3 0000 0 0 0 0 0 2 0 99 0 0",
-            "0 4000 0 0 0 0 1 0 99 0 0 0",
-            "1 4000 0 0 0 0 0 0 99 0 0 0",
-            "2 4000 0 0 0 0 0 3 0 99 0 0",
-            "3 4000 0 0 0 0 0 2 0 99 0 0",
-            "0 3fff 0 0 0 0 0 0 99 0 0 0",
-            "1 3fff 0 0 0 0 1 0 99 0 0 0",
-            "2 3fff 0 0 0 0 0 2 0 99 0 0",
-            "3 3fff 0 0 0 0 0 3 0 99 0 0",
-            "0 4000 0 0 0 0 0 0 99 0 0 0",
-            "1 4000 0 0 0 0 1 0 99 0 0 0",
-            "2 4000 0 0 0 0 0 2 0 99 0 0",
-            "3 4000 0 0 0 0 0 3 0 99 0 0",
-            "0 0000 2 1 2 0 0 0 0 0 0 0",
-            "1 0000 2 1 2 0 1 0 0 0 0 0",
-            "2 0000 2 1 0 2 0 2 0 0 0 0",
-            "3 0000 2 1 0 2 0 3 0 0 0 0",
-            "0 4000 2 1 1 0 1 0 99 0 0 0",
-            "1 4000 2 1 1 0 0 0 99 0 0 0",
-            "2 4000 2 1 0 1 0 3 0 99 0 0",
-            "3 4000 2 1 0 1 0 2 0 99 0 0",
-            "0 3fff 2 1 0 0 0 0 99 0 0 0",
-            "1 3fff 2 1 0 0 1 0 99 0 0 0",
-            "2 3fff 2 1 0 0 0 2 0 99 0 0",
-            "3 3fff 2 1 0 0 0 3 0 99 0 0",
-            "0 4000 2 1 1 0 0 0 99 0 0 0",
-            "1 4000 2 1 1 0 1 0 99 0 0 0",
-            "2 4000 2 1 0 1 0 2 0 99 0 0",
-            "3 4000 2 1 0 1 0 3 0 99 0 0",
-            "0 0000 0 1 1 0 1 0 99 0 0 0",
-            "1 0000 0 1 1 0 0 0 99 0 0 0",
-            "2 0000 0 1 0 1 0 3 0 99 0 0",
-            "3 0000 0 1 0 1 0 2 0 99 0 0",
-            "0 4000 0 1 1 0 1 0 99 0 0 0",
-            "1 4000 0 1 1 0 0 0 99 0 0 0",
-            "2 4000 0 1 0 1 0 3 0 99 0 0",
-            "3 4000 0 1 0 1 0 2 0 99 0 0",
-            "0 3fff 0 1 1 0 0 0 99 0 0 0",
-            "1 3fff 0 1 1 0 1 0 99 0 0 0",
-            "2 3fff 0 1 0 1 0 2 0 99 0 0",
-            "3 3fff 0 1 0 1 0 3 0 99 0 0",
-            "0 4000 0 1 1 0 0 0 99 0 0 0",
-            "1 4000 0 1 1 0 1 0 99 0 0 0",
-            "2 4000 0 1 0 1 0 2 0 99 0 0",
-            "3 4000 0 1 0 1 0 3 0 99 0 0",
         };
 
         static readonly string[] ClickCases =

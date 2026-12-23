@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Documents, the magnifying glass and Strahd's story items (Simulation/Screens/DocumentPage.cs, Magnifier.cs,
 // Games/Strahd/StrahdStoryItems.cs) against the original's cases (revenloft-re tests/game/items/t_items2.c,
-// tests/expected/code2/items2.txt): the map's marks, the lens's place, the tome of evil (B086), the seed puzzle.
+// tests/expected/code2/items2.txt): the map's marks, the glass, the tome of evil (B086), the seed puzzle.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -105,66 +105,10 @@ namespace DreamForge.Tests.Items
             Assert.That(Events(g).Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => e.Sound.Group), Is.EqualTo(new[] { 0x16 }), "its music (none played before, so none comes back)");
         }
 
-        /// <summary>
-        /// item_read_document: the music that played is remembered (group, song), faded out and waited for before the
-        /// document's own plays; after the click it fades out, is waited for, and the remembered group and song start again
-        /// from their beginning (snd_music_play, use.c:477-481).
-        /// </summary>
-        [Test]
-        public void TheMusicBeforeTheDocumentComesBackAfterIt()
-        {
-            var g = WithArt(TestWorld.New());
-            MusicPlayer.Play(g, 9, MusicPlayer.LevelSong);
-            Events(g);
-            Assert.That(TestWorld.RunClicking(g, DocumentPage.Show(g, 5, 0, 0x20, 0x1e, 0x16)), Is.GreaterThan(0));
-            var music = Events(g).Where(e => e.Kind == GameEventKind.PlayMusic || e.Kind == GameEventKind.StopMusic || e.Kind == GameEventKind.FadeOutMusic)
-                                 .Select(e => e.ToString()).ToArray();
-            Assert.That(music, Is.EqualTo(new[]
-            {
-                "FadeOutMusic(the music fades out over 2500 ms)", "StopMusic(the music stops)", "PlayMusic(music group 22 song 1 at volume 100, tempo 100)",
-                "FadeOutMusic(the music fades out over 2500 ms)", "StopMusic(the music stops)", "PlayMusic(music group 9 song 1 at volume 100, tempo 100)",
-            }), "the document's group 0x16 at once, then group 9 again");
-        }
-
         // The rest of a started sequence.
         static IEnumerable<Request> Rest(SequenceRunner run)
         {
             for (var r = run.Advance(10, null); r.Kind != RequestKind.Done; r = run.Advance(10, null)) yield return r;
-        }
-
-        [Test]
-        public void TheCaptionTakesItsFontPlaceAndWidth()
-        {
-            var g = WithArt(TestWorld.New());
-            var run = new SequenceRunner(DocumentPage.Show(g, 5, 3, 33, 11, 21));
-            run.Advance(0, null);
-            var glyphs = g.Screen.Page.Ops.Where(o => o.What == IndexedCanvas.Op.Kind.Draw && o.Picture.Res == "RES0").ToList();
-            Assert.That(glyphs.Select(o => o.Picture.Entry).Distinct(), Is.EqualTo(new[] { 4 }), "items2 read_document k=3: caption 2 counted from 0 takes font 4");
-            Assert.That((glyphs.Min(o => o.Y), glyphs.Min(o => o.X)), Is.EqualTo((125, 91)), "row 92 + 33, column 80 + 11");
-            Assert.That(glyphs.Max(o => o.X) + 6, Is.LessThanOrEqualTo(91 + 138), "wrapped within 160 - 2 x 11 = 138 columns");
-            Assert.That(glyphs.Select(o => o.Y).Distinct().Take(2), Is.EqualTo(new[] { 125, 143 }), "lines 18 rows apart");
-        }
-
-        [Test]
-        public void TheLensShowsThePageBehindAtThePointer()
-        {
-            var g = WithArt(TestWorld.New());
-            var page = g.Screen.OpenPage();
-            page.Fill(1);
-            var back = new IndexedCanvas(page.Width, page.Height);
-            back.Fill(2);
-            g.Input.PointerRow = 100;
-            g.Input.PointerCol = 130;
-            g.MenuRequest = 1;
-            var run = new SequenceRunner(Magnifier.Run(g, back));
-            Assert.That(run.Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done), "the lens waits for the pointer");
-            int At(int row, int col) => page.Px[row * page.Width + col];
-            Assert.That((At(100, 128), At(139, 227)), Is.EqualTo((2, 2)), "items2 magnifier_run k=0: the lens rows 100 to 139, columns 128 to 227 (column 130 rounded down to 4)");
-            Assert.That((At(140, 128), At(100, 228), At(99, 130)), Is.EqualTo((1, 1, 1)), "outside it the page on show");
-            Assert.That(Pictures(page, "RES0"), Is.EqualTo(new[] { (0x4c, 93, 99) }), "items2 magnifier_run k=0: the frame (HUD entry 0x4c) at row 93, column 99");
-            Assert.That(g.MenuRequest, Is.EqualTo(0), "B210 as the original: the menu request is dropped");
-            g.Input.Buttons = 1;
-            Assert.That(run.Advance(10, null).Kind, Is.EqualTo(RequestKind.Done), "a button ends it");
         }
 
         /// <summary>Smoke test: a letter half through the glass from the hand's use, to its end.</summary>

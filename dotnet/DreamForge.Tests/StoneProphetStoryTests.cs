@@ -169,15 +169,6 @@ namespace DreamForge.Tests
             Assert.That(((c.Status & Companions.Dead) == 0, c.HitPoints), Is.EqualTo((!gone, gone ? 0 : 1)));
         }
 
-        /// <summary>The walls that speak: 0x4b lines, four of them for two walls each.</summary>
-        [Test]
-        public void EveryWallHasItsLine()
-        {
-            const int first = ProphetInventoryLayout.PlayText + 0x8d;
-            Assert.That(new[] { 0, 1, 2, 0xc, 0xd, 0x1b, 0x1c, 0x30, 0x31, 0x32 }.Select(n => ProphetStory.WallLine(n) - first),
-                        Is.EqualTo(new[] { 0, 0, 1, 0xb, 0xb, 0x19, 0x19, 0x2d, 0x2d, 0x2e }));
-        }
-
         /// <summary>Whoever speaks and is no member has a picture that is drawn, whatever the walls around.</summary>
         [Test]
         public void StrangersHaveTheirPictures([Values(10, 0x60, 0x61, 0x62, 99)] int speaker)

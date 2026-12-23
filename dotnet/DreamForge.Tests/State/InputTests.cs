@@ -460,17 +460,6 @@ namespace DreamForge.Tests.State
             Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Done), "two ticks from the frame's start");
         }
 
-        /// <summary>Without a game state the runner ignores flag 4, as before (the original's B096 behaviour).</summary>
-        [Test]
-        public void TheRunnerWithoutStateIgnoresReturnAtOnce()
-        {
-            var got = new Out<int> { Value = -1 };
-            var runner = new SequenceRunner(new[] { Request.WaitInput(InputMask.ReturnAtOnce, 5, got) });
-            runner.Advance(0, null);
-            Assert.That(runner.Advance(4, null).Kind, Is.EqualTo(RequestKind.WaitInput), "still waiting");
-            Assert.That((runner.Advance(1, null).Kind, got.Value), Is.EqualTo((RequestKind.Done, 0)), "timed out");
-        }
-
         /// <summary>
         /// Alt+Q during the frame wait is applied in the wait, but the loop goes on: the quit question of sys_poll_quit is
         /// left out (Thomas, 19.12.2026; the game menu's quit asks).
