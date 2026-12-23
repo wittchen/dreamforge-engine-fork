@@ -564,22 +564,26 @@ namespace DreamForge.Games
             yield return Request.Call(Missiles.Launch(g, type, 0, caster, row, col, life));
         }
 
-        /// <summary>The ray that takes everything before it: up to three cells per level or the first wall, 100 points for each figure in it.</summary>
+        /// <summary>The ray that takes everything before it: up to three eighths of a cell per level or the first wall, 100 points for each figure in it.</summary>
         [PortedFrom("prophet-code2", "0x0001dba4")]
         [OriginalBug("DF-E431", "the ray's length was measured in the direction the player picked, but it always went straight ahead",
                      "Thomas, 23.12.2026: it goes where the player pointed, as in Menzoberranzan", "0x0001dba4")]
         [OriginalBug("DF-E454", "its length was measured by letting the party step along it, so an exit within its reach took the party out of the level",
                      "Thomas, 23.12.2026: it is measured as a missile flies, as in Menzoberranzan", "0x0001dba4")]
+        [OriginalBug("DF-E704", "in step mode its length was measured in whole cells but counted as eighths, so it went only about a cell far where fewer than five were free",
+                     "it is measured in eighths in step mode too (owner, 23 December 2026)", "0x0001dba4, 0x0004fdf4")]
         static IEnumerable<Request> RayToWall(GameState g, int caster, Out<int> result)
         {
             var angle = new Out<int>();
             var fits = new Out<int>();
             yield return Request.Call(SpellTargets.PickDirection(g, 1, angle));
             CombatRules.BreakInvisibility(g, caster);
+            bool stepMode = g.StepMovement;
+            g.StepMovement = false;     // as for the ray itself (SpellEffects.RayFan)
             ClearOfParty(g, angle.Value, out int row, out int col, out int colStep, out int rowStep);
-            if (!OnMap(g, row, col)) yield break;
+            bool onMap = OnMap(g, row, col);
             int steps = 0, most = MageLevel(g, caster) * 3;
-            while (steps < most)
+            while (onMap && steps < most)
             {
                 yield return Request.Call(PartyMotion.CanStandAt(g, row, col, PartyMotion.MoverMissile, fits));
                 if (fits.Value == 0) break;
@@ -587,6 +591,8 @@ namespace DreamForge.Games
                 col += colStep;
                 steps++;
             }
+            g.StepMovement = stepMode;
+            if (!onMap) yield break;
             int ahead = angle.Value - g.Facing;
             yield return Request.Call(SpellEffects.RayFan(g, ahead, ahead, steps / 5 + 1, 100, 0x80000, 0, Ray, 0x51, g.PartyX, g.PartyY));
         }
@@ -701,6 +707,8 @@ namespace DreamForge.Games
         /// found, by one chance in three, turns the party to it and stands open for three seconds.
         /// </summary>
         [PortedFrom("prophet-code2", "0x0001e0fc")]
+        [OriginalBug("DF-E705", "in step mode the party was turned to the very degree of the wall it found, so it stood askew and its next turns and steps went askew too",
+                     "in step mode it faces the nearest quarter (owner, 23 December 2026)", "0x0001e0fc")]
         [NotOriginal(NotOriginalKind.Addition, "a look that leaves the map ends there; the original read on behind its cells")]
         static IEnumerable<Request> FindSecretDoor(GameState g, int caster, Out<int> result)
         {

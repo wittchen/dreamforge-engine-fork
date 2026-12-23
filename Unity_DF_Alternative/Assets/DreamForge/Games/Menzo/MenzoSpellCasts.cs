@@ -297,19 +297,24 @@ namespace DreamForge.Games
             }
         }
 
-        /// <summary>The ray that takes everything before it: up to three cells per level or the first wall, 100 points for each figure in it.</summary>
+        /// <summary>The ray that takes everything before it: up to three eighths of a cell per level or the first wall, 100 points for each figure in it.</summary>
         [PortedFrom("menzo-code2", "0x0001c178")]
         [OriginalBug("DF-E431", "the ray's length was measured in the direction the player picked, but it always went straight ahead",
                      "Thomas, 22.12.2026: it goes where the player pointed, as the other rays do", "0x0001c178")]
         [OriginalBug("DF-E454", "its length was measured by letting the party step along it, so an exit within its reach took the party out of the level",
                      "session, confirmed by Thomas, 23.12.2026: it is measured as a missile flies, which goes through nothing and sets off nothing", "0x0001c178, 0x00043664")]
+        [OriginalBug("DF-E681", "in step mode its length was measured in whole cells but counted as eighths, so before a wall less than five cells away it reached about one cell",
+                     "Thomas, 23.12.2026: it is measured in eighths of a cell whichever way the party moves", "0x0001c178")]
         static IEnumerable<Request> RayToWall(GameState g, int caster, Out<int> result)
         {
             var angle = new Out<int>();
             var fits = new Out<int>();
             yield return Request.Call(SpellTargets.PickDirection(g, 1, angle));
             CombatRules.BreakInvisibility(g, caster);
+            bool stepMode = g.StepMovement;
+            g.StepMovement = false;
             ClearOfParty(g, angle.Value, out int row, out int col, out int colStep, out int rowStep);
+            g.StepMovement = stepMode;
             if (!OnMap(g, row, col)) yield break;
             int steps = 0, most = MageLevel(g, caster) * 3;
             while (steps < most)
@@ -425,6 +430,8 @@ namespace DreamForge.Games
 
         /// <summary>The weapons in both hands get a plus until midnight, one more at a time, up to three.</summary>
         [PortedFrom("menzo-code2", "0x0001c69c")]
+        [OriginalBug("DF-E685", "only a weapon of exactly plus three was refused, so one with more of its own went on up to plus eight",
+                     "Thomas, 23.12.2026: a weapon of plus three or more takes no other", "0x0001c69c")]
         static IEnumerable<Request> EnchantWeapons(GameState g, int caster, Out<int> result)
         {
             const int most = 3;
@@ -438,7 +445,7 @@ namespace DreamForge.Games
             {
                 var type = c.Items[slot] < 0 ? null : g.ItemTypes?[c.Items[slot]];
                 if (type == null || type.Kind != 9 && type.Kind != 0xa && type.Kind != 0xb) continue;
-                if (c.SlotBonus[slot] == most || c.SlotBonus[slot] + type.Enchantment == most) continue;
+                if (c.SlotBonus[slot] >= most || c.SlotBonus[slot] + type.Enchantment >= most) continue;
                 c.SlotBonus[slot]++;
                 result.Value = SpellCast.Cast;
             }
@@ -451,6 +458,8 @@ namespace DreamForge.Games
         /// found, by one chance in three, turns the party to it and stands open for three seconds.
         /// </summary>
         [PortedFrom("menzo-code2", "0x0001c7a0")]
+        [OriginalBug("DF-E680", "in step mode the party was left facing the wall at a slant, and its quarter turns and steps went on from there",
+                     "Thomas, 23.12.2026: it turns to the nearest quarter", "0x0001c7a0")]
         [NotOriginal(NotOriginalKind.Addition, "a look that leaves the map ends there; the original read on behind its cells")]
         static IEnumerable<Request> FindSecretDoor(GameState g, int caster, Out<int> result)
         {
@@ -465,13 +474,15 @@ namespace DreamForge.Games
                     found = HiddenAt(g, facing);
                 }
             if (found < 0) yield break;
-            g.Facing = facing;
+            g.SetFacing(facing);
             yield return Request.Call(SpellEffects.Render(g));
             int word = lv.WordAt(found);
             lv.SetWordAt(found, word & ~wall);
+            g.WallsChanged++;
             yield return Request.Call(SpellEffects.Render(g));
             yield return Request.Frame(shownTicks);
             lv.SetWordAt(found, lv.WordAt(found) & ~wall | word & wall);
+            g.WallsChanged++;
             yield return Request.Call(SpellEffects.Render(g));
         }
 
@@ -505,11 +516,13 @@ namespace DreamForge.Games
         /// <summary>The party's heights in the twelve frames of a jump.</summary>
         static readonly int[] JumpHeights = { 242, 272, 302, 332, 362, 362, 332, 302, 272, 242, 212, 0 };
 
-        /// <summary>The party jumps: up and down again, and in the middle of it two and a third cells ahead as far as walls let it; from the floor only, and not in the levels with two rows of walls.</summary>
+        /// <summary>The party jumps: up and down again, and in the middle of it two and a third cells ahead, in step mode two, as far as walls let it; from the floor only, and only in the levels with two rows of walls.</summary>
         [PortedFrom("menzo-code2", "0x0001c3b8")]
+        [OriginalBug("DF-E679", "in step mode each of the jump's seven steps was a whole cell, so it went up to seven cells, three times as far as in free movement",
+                     "Thomas, 23.12.2026: two cells, about as far as in free movement, as in Stone Prophet (DF-E678)", "0x0001c3b8")]
         static IEnumerable<Request> Jump(GameState g, int caster, Out<int> result)
         {
-            const int firstMove = 2, lastMove = 8;
+            const int firstMove = 2, lastMove = 8, firstCell = 4, secondCell = 6;
             if (g.PartyHeight != MenzoHeight.Floor || g.Here.Data.Header.TwoRowsFlag != 0)
             {
                 result.Value = SpellCast.Failed;
@@ -520,7 +533,7 @@ namespace DreamForge.Games
             for (int k = 0; k < JumpHeights.Length; k++)
             {
                 g.PartyHeight = Math.Clamp(JumpHeights[k], MenzoHeight.Floor, MenzoHeight.Highest);
-                if (k >= firstMove && k <= lastMove)
+                if (g.StepMovement ? k == firstCell || k == secondCell : k >= firstMove && k <= lastMove)
                     foreach (var (rows, cols) in new[] { (rowStep, colStep), (rowStep, 0), (0, colStep) })     // along a wall it slides
                     {
                         yield return Request.Call(PartyMotion.CanStandAt(g, g.PartyY + rows, g.PartyX + cols, PartyMotion.MoverProbe, fits));

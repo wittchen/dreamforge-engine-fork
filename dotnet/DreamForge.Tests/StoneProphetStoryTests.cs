@@ -134,6 +134,17 @@ namespace DreamForge.Tests
             Assert.That((m.Absent, g.PendingStoryEvent), Is.EqualTo((true, 0x42)));
         }
 
+        /// <summary>DF-E699, DF-E703: a jump ends the turning, wherever it leads; within the level a figure of type 0x36 is still waited for, another level ends that.</summary>
+        [Test]
+        public void AJumpEndsTheTurningAndLeavesTheWait([Values] bool sameLevel)
+        {
+            var g = Start();
+            g.ViewSpin = 1;
+            Hooks(g).Type36Until = g.Clock.Ticks + 0x10000;
+            TestWorld.RunClicking(g, PartyMotion.Teleport(g, 0, 0, 0xa, 0x10, 0, sameLevel ? g.Level : 0x25));
+            Assert.That((g.ViewSpin, Hooks(g).Type36Until != 0), Is.EqualTo((0, sameLevel)));
+        }
+
         /// <summary>DF-E520: after its farewell companion 8's own flag is off everywhere; the others are set by the level.</summary>
         [Test]
         public void Companion8CanBeMetAgain([Values(1, 0x28)] int level)

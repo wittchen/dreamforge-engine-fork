@@ -295,6 +295,22 @@ namespace DreamForge.Tests.Menzo
             Assert.That(late.Clock.EffectMark, Is.EqualTo(late.Clock.GameClock), "the half hour's mark");
         }
 
+        /// <summary>What is left of the ward of a helm that was taken off is there after loading when the helm is put on again (DF-E684).</summary>
+        [Test]
+        public void TheWardOfAHelmTakenOffIsSaved()
+        {
+            const int Ward = 0x2e, Left = 1000;
+            var g = Started();
+            int m = Array.IndexOf(g.Party, Someone(g));
+            PartyInventory.Put(g, m, PartyInventory.SlotHead, g.Items.Helms[0], 0);
+            MemberEffects.Set(g.Party[m], Ward);
+            g.Party[m].EffectTimer[Ward] = g.Clock.GameClock + Left;
+            PartyInventory.Put(g, m, PartyInventory.SlotHead, -1, 0);
+            var h = Loaded(Saved(new MemorySaveStore(), g, 3), 3);
+            PartyInventory.Put(h, m, PartyInventory.SlotHead, h.Items.Helms[0], 0);
+            Assert.That((h.Party[m].HasEffect(Ward), h.Party[m].EffectTimer[Ward] - h.Clock.GameClock), Is.EqualTo((true, Left)));
+        }
+
         /// <summary>The point of strength of the helm: one the original gave is taken with it, one refused at the limit is not.</summary>
         [TestCase(0, 1)] [TestCase(1, 1)] [TestCase(-1, 0)]
         public void TheHelmTakesWhatItGave(int kept, int taken)

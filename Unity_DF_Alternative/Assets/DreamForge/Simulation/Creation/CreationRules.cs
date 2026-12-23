@@ -363,11 +363,22 @@ namespace DreamForge.Simulation
             return any;
         }
 
-        /// <summary>Clears the three class slots of the member being made (the class screen on entry and when its back card starts the choice over).</summary>
+        /// <summary>
+        /// Clears the three class slots of the member being made with their levels and experience, all as in a new record (-1;
+        /// a level of 0 would count as drained away): the class screen on entry and when its back card starts the choice over.
+        /// </summary>
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_step_class")]
+        [OriginalBug("DF-E732", "going back to the class screen cleared only the classes, so a member rolled with several classes and then made with fewer kept the levels and the experience of the classes given up, " +
+                                "and its sheet and its saves showed them (the fork's find, in all three games)",
+                     "Thomas, 23.12.2026: fixed - the levels and the experience go with the classes", "src/game/chargen/chargen.c:1113-1126, 0x000128d0, 0x00010c24, prophet-code1 0x00014730")]
         public static void ClearClasses(CreationState s)
         {
-            for (int i = 0; i < 3; i++) s.Current.SetClass(i, ClassNone);
+            for (int i = 0; i < 3; i++)
+            {
+                s.Current.SetClass(i, ClassNone);
+                s.Current.SetLevel(i, -1);
+                s.Current.SetExperience(i, -1);
+            }
         }
 
         /// <summary>

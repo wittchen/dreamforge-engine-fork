@@ -73,7 +73,7 @@ namespace DreamForge.Games
         const int Oil = 8;
 
         // The figure types the rules name.
-        const int Crawler = 0xd, Type1B = 0x1b, Type1C = 0x1c, Type19 = 0x19, PoisonType = 0xa, HalvedType = 0x13;
+        const int Type1B = 0x1b, Type1C = 0x1c, Type19 = 0x19, PoisonType = 0xa, HalvedType = 0x13;
         /// <summary>The first of the types that see no member hidden from them, and the last; <see cref="Type1B"/> between them does.</summary>
         const int FirstBlind = 0x1a, LastBlind = 0x1f;
 
@@ -222,15 +222,14 @@ namespace DreamForge.Games
         }
 
         /// <summary>
-        /// What follows when a dead figure has fallen: the crawlers' pictures change; types 0x0b, 0x1b and 0x1c have
-        /// rules of their own (a line; four new figures on free cells and a flag; what follows with that flag set).
+        /// What follows when a dead figure has fallen: types 0x0b, 0x1b and 0x1c have rules of their
+        /// own (a line; four new figures on free cells and a flag; what follows with that flag set).
         /// </summary>
         [PortedFrom("menzo-code2", "0x00030120")]
         [NotOriginal(NotOriginalKind.Addition, "after 1000 cells that are not free a figure is left out; the original goes on trying for ever")]
         public static IEnumerable<Request> FigureFell(GameState g, ITriggerHooks figures, int type)
         {
-            if (type == Crawler) g.TypeNumbered(Crawler).ImageBase = CrawlerPictures;
-            else if (type == Type0B) yield return Request.Call(MenzoEvents.LineAfterType0B(g));
+            if (type == Type0B) yield return Request.Call(MenzoEvents.LineAfterType0B(g));
             else if (type == Type1B && g.TestQuestFlag(Type1CFell) != 0) yield return Request.Call(MenzoStory.Ending(g));
             else if (type == Type1C)
             {
@@ -250,8 +249,8 @@ namespace DreamForge.Games
             }
         }
 
-        /// <summary>The pictures (RES3) the type has once one of it has died; a quest flag; a story event.</summary>
-        const int CrawlerPictures = 0x184, Type0B = 0xb, Type1CFell = 0x57, Type1CEvent = 0x18;
+        /// <summary>A figure type; a quest flag; a story event.</summary>
+        const int Type0B = 0xb, Type1CFell = 0x57, Type1CEvent = 0x18;
 
         static bool Free(GameState g, int col, int row) =>
             FloorItems.MissileFits(g, row << 16 | PartyMotion.CellCentre, col << 16 | PartyMotion.CellCentre);

@@ -11,6 +11,7 @@ using DreamForge.Games;
 using DreamForge.Simulation;
 using DreamForge.Tests.Creation;
 using DreamForge.Tests.Films;
+using DreamForge.Tests.World;
 using NUnit.Framework;
 
 namespace DreamForge.Tests.Menzo
@@ -207,6 +208,28 @@ namespace DreamForge.Tests.Menzo
             Assert.That(g.Party.Select(c => (c.Status & Character.StatusEmpty) != 0), Is.EqualTo(new[] { true, false, false, true }));
             Assert.That((g.Party[1].Name, g.Party[1].Race, g.Party[2].Name, g.Party[2].Race, g.Party[2].Sex), Is.EqualTo(("ANNA", 0, "BERT", 1, 0)));
             Assert.That(g.Party[1].Items.Count(i => i != -1), Is.GreaterThan(4));
+        }
+
+        /// <summary>A new game begins where the program does, with nothing done and nothing open, also when somebody has saved over the copy's own save.</summary>
+        [Test]
+        public void ANewGameFromASaveSomebodyWrote()
+        {
+            var (clean, used) = (Start(), Start());
+            foreach (int at in new[] { 0x5a, 0x62, 0x66, 0x7a, 0x2f12, 0x2f1a, 0x2f22, 0x2f3e, 0x2f40, 0x2f44, 0x2f4a, 0x2f4c, 0x2f4d, 0x2f55, 0x2f56, 0x2f57, 0x2f58, 0x2f5a, 0x2f5d, 0x2f6c }) used.Front[at] = 7;
+            (used.Level, used.X, used.Y, used.Angle, used.HeldItem) = (18, 2.5, 3.5, 90, 0x6b);
+            for (int k = 0; k < used.ItemCharges.Length; k++) used.ItemCharges[k] = 1;
+            Array.Fill(used.ContainerBlock, (byte)0xff);
+            Array.Clear(used.OpenContainers, 4, 4);
+            used.Party[1].Effects2 |= 1 << MenzoHeight.LevitateEffect - Character.FirstWordEffects;
+            (string, string) Begun(SaveGame save)
+            {
+                var g = GameWorld.Create(Menzo, LevelsFile.Open(GameData.Require(Menzo.Key, "LEVELS.DAT")), Read);
+                TestWorld.RunClicking(g, MenzoTitle.NewGame(g, save, new[] { save.BuiltIn[0], save.BuiltIn[1] }));
+                g.Party[1].Effects2 |= 1 << MenzoHeight.LevitateEffect - Character.FirstWordEffects;
+                return (string.Join(",", g.OpenContainers.Select(o => o.Kind)), Convert.ToHexString(SaveGames.Files(g, "")[SaveGames.SaveFile]));
+            }
+            Assert.That(Begun(used), Is.EqualTo(Begun(clean)));
+            Assert.That((clean.Level, clean.X, clean.Y, clean.Angle, Convert.ToBase64String(clean.Front)), Is.EqualTo((Start().Level, Start().X, Start().Y, Start().Angle, Convert.ToBase64String(Start().Front))));
         }
 
         /// <summary>A mage and a priest begin with spells ready to cast, no more than their level has places for; a gnome casts its own.</summary>

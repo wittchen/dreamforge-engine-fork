@@ -89,10 +89,12 @@ namespace DreamForge.Simulation
                      "owner, 22 December 2026: fixed - the rear rank's own rule decides, as for an empty hand", "0x00039d80")]
         [OriginalBug("DF-E271", "Menzoberranzan showed the hands with the two blades as usable though the member was dead, held or paralysed; the click then did nothing",
                      "session, confirmed by the owner, 22 December 2026: the status blocks them as it blocks every hand", "0x00039d80")]
+        [OriginalBug("DF-E719", "with two empty hands or two spell items the status was not asked, and a single spell item set its hand to usable after it was: a paralysed member of the front rank still struck (the fork's find, in all three games)",
+                     "Thomas, 23.12.2026: fixed - the status blocks both hands whatever they hold", "src/game/items/use.c:220-234, 0x00039d80, prophet-code2 0x00045164")]
         public static bool Usable(GameState g, int who, int hand)
         {
             var c = g.Party[who];
-            if ((c.Status & g.Items.StatusUsesNothing) != 0) return false;
+            if ((c.Status & (g.Items.StatusUsesNothing | g.Items.StatusNoHands)) != 0) return false;     // DF-E719
             int item0 = c.Items[PartyInventory.SlotHand0], item1 = c.Items[PartyInventory.SlotHand1];
             bool usable0 = ItemRules.CanUseItem(g, who, item0, out int weapon0);
             bool usable1 = ItemRules.CanUseItem(g, who, item1, out int weapon1);
@@ -107,7 +109,6 @@ namespace DreamForge.Simulation
             }
             else
             {
-                if ((c.Status & g.Items.StatusNoHands) != 0) { usable0 = false; usable1 = false; }
                 if (item0 == -1 && !ItemRules.MemberCanAct(g, who)) usable0 = false;
                 if (item1 == -1 && !ItemRules.MemberCanAct(g, who)) usable1 = false;
                 if (RankDecides(g, item0)) usable0 = ItemRules.MemberCanAct(g, who);
@@ -140,7 +141,7 @@ namespace DreamForge.Simulation
                         }
                         else if (it0.Weight == it1.Weight) usable0 = false;
                     }
-                    if (it0.Grip == it1.Grip && HoldsPairedBlades(g, c)) usable0 = usable1 = (c.Status & g.Items.StatusNoHands) == 0 && ItemRules.MemberCanAct(g, who);
+                    if (it0.Grip == it1.Grip && HoldsPairedBlades(g, c)) usable0 = usable1 = ItemRules.MemberCanAct(g, who);
                 }
                 else if (weapon0 != 0)
                 {

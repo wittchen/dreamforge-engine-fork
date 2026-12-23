@@ -213,7 +213,9 @@ namespace DreamForge.Games
             return g;
         }
 
-        // RES9 entry n as a script's words (res_script_load), RES9 read when first needed; null when the file or entry is missing.
+        // RES9 entry n as a script's words (res_script_load), RES9 read when first needed; null when the file or entry is
+        // missing or the entry has no room for more than one word (P keeps such places). A damaged one throws: as an
+        // empty script the conversation would count as held, and what follows on it would be saved.
         static Func<int, ushort[]> DialogueScripts(Func<string, byte[]> read)
         {
             ResFile res9 = null;
@@ -222,9 +224,10 @@ namespace DreamForge.Games
                 try
                 {
                     res9 ??= ResFile.Parse(read("RES9"), "RES9");
-                    return n >= 0 && n < res9.Entries.Count ? DialogueScript.Read(res9.ReadEntry(res9.Entries[n])) : null;
+                    var entry = n >= 0 && n < res9.Entries.Count ? res9.ReadEntry(res9.Entries[n]) : null;
+                    return entry == null || entry.Length <= 4 ? null : DialogueScript.Read(entry);
                 }
-                catch (Exception) { return null; }
+                catch (System.IO.IOException) { return null; }
             };
         }
 

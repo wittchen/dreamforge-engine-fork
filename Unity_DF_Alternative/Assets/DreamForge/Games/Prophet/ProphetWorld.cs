@@ -14,7 +14,7 @@ namespace DreamForge.Games
             Story = g => new ProphetHooks(g),
             Loop = ProphetMainLoop.Loop, Main = ProphetFilmsRun.Main,
             FilmNames = ProphetFilms.Files, FilmTracks = ProphetFilms.Tracks, FilmTextEntry = 38, CreditsTextEntry = 42,
-            Title = ProphetTitle.Layout, Options = ProphetSaveScreens.Options, OptionsTail = new byte[] { 0, 1, 0 },
+            Title = ProphetTitle.Layout, Creation = ProphetCreation.Layout, Options = ProphetSaveScreens.Options, OptionsTail = new byte[] { 0, 1, 0 },
             IsHostileType = type => type >= 1 && type <= 0x20,
             IsAllyType = (g, type) => false,
             FrameTicks = ProphetMainLoop.FrameTicks,

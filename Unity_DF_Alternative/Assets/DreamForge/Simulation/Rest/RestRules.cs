@@ -246,10 +246,13 @@ namespace DreamForge.Simulation
         /// abilities back (the Lay on Hands and the turning cell). Then the sequence lets the timed effects expire and calls
         /// <see cref="StepWander"/>. True after each minute in a game with its own hours (<see cref="SpellTables.RestHour"/>):
         /// the sequence runs them (<see cref="RestState.HourBefore"/>) and calls again; false when the ten minutes are over.
+        /// At midnight what a spell added to a weapon ends.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/restrule.c", "rest_step_time")]
         [OriginalBugKept("DF-E25", "Thomas, 18.12.2026: kept (the fork's find) - each rest minute moves the game clock on a full hour (CLOCK_TICKS_PER_HOUR), so the effects' timers run out sixty times faster than the time of day: after 8 hours of rest every effect has ended",
                          "src/game/party/restrule.c:116")]
+        [OriginalBug("DF-E722", "what a spell had added to a weapon ends at midnight, but only the clock's step ended it, not the rest, so a party that slept over midnight kept it until the next (the fork's find; Menzoberranzan and Stone Prophet)",
+                     "Thomas, 23.12.2026: fixed - it ends at midnight of a rest too", "menzo-code2 0x00014d88, prophet-code2 0x00015470")]
         public static bool StepTime(GameState g, RestState rs)
         {
             while (rs.StepMinutes < 10)
@@ -260,6 +263,7 @@ namespace DreamForge.Simulation
                 g.Clock.GameClock += ClockState.TicksPerHour;
                 g.Clock.TimeOfDay = unchecked(g.Clock.TimeOfDay + TimeOfDayPerMinute);
                 SkyClock.HourlyUpdate(g);
+                if (rs.HourBefore != 0 && g.Clock.TimeOfDay >> 16 == 0) GameClock.EndBonuses(g);     // DF-E722
                 g.Spells.RestMinute?.Invoke(g);
                 for (int k = 0; (g.Clock.TimeOfDay & unchecked((int)0xffff0000)) == 0 && k < GameState.PartySize; k++)
                 {
@@ -295,14 +299,21 @@ namespace DreamForge.Simulation
                 var m = g.Party[k];
                 if ((living & 1 << k) != 0 && (m.Status & StatusGoneOrDead) != 0)
                 {
-                    int status = m.Status;
-                    m.Status = 0;               // the dead cast nothing, and so would leave nothing
-                    Healed(rs, k);
-                    Rest.CountUnlearned(g, k, rs);
-                    m.Status = status;
+                    DeadLeaves(g, rs, k);
                 }
                 else if (m.HitPoints == m.MaxHitPoints && (m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) == 0) Healed(rs, k);
             }
+        }
+
+        // Member k, who died in this rest, leaves the counts.
+        static void DeadLeaves(GameState g, RestState rs, int k)
+        {
+            var m = g.Party[k];
+            int status = m.Status;
+            m.Status = 0;               // the dead cast nothing, and so would leave nothing
+            Healed(rs, k);
+            Rest.CountUnlearned(g, k, rs);
+            m.Status = status;
         }
 
         // ------------------------------------------------------------------ water
@@ -368,13 +379,16 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Poison and disease of the step, member by member: a poisoned member loses 1 hit point, a diseased one 3; a member
-        /// who would die of it leaves the counts (<see cref="Rest.CountUnlearned"/>). Returns <see cref="Damage"/> with the
+        /// who died of it leaves the counts (<see cref="Rest.CountUnlearned"/>) at the call after the damage. Returns <see cref="Damage"/> with the
         /// damage of member <see cref="RestState.Member"/> in <see cref="RestState.Damage"/> (the sequence deals it),
         /// <see cref="AskPoison"/> or <see cref="AskDisease"/> at the first poisoning or disease of the rest (the sequence
         /// asks whether to go on), <see cref="NoPrompt"/> when every member is done; each next call goes on behind the last.
         /// Whether a member is alive is decided once, before its poison.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/restrule.c", "rest_step_affliction")]
+        [OriginalBug("DF-E721", "a member whose hit points the harm reached left the counts before the harm was dealt; one whom temporary hit points saved lived on and left them again each step, so the rest ended too early or not by itself " +
+                                "(the fork's find; Menzoberranzan and Stone Prophet look after the damage)",
+                     "Thomas, 23.12.2026: fixed - only a member who died leaves the counts", "src/game/party/restrule.c:168-171, :188-191")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing (pnl->portrait_dirty) are the presentation's: it draws the party strip from the state")]
         public static int StepAffliction(GameState g, RestState rs)
         {
@@ -387,16 +401,12 @@ namespace DreamForge.Simulation
                     rs.Stage = AfflictHarm;
                     if ((m.Status & CombatRules.StatusPoisoned) != 0 && !System.Array.Exists(g.Combat.PoisonWards, m.HasEffect))
                     {
-                        if (m.HitPoints == 1)
-                        {
-                            Healed(rs, rs.Member);
-                            Rest.CountUnlearned(g, rs.Member, rs);
-                        }
                         rs.Damage = MemberEffects.PoisonDamage;
                         rs.Stage = AfflictPoisonDealt;
                         return Damage;
                     }
                 }
+                if ((rs.Stage == AfflictPoisonDealt || rs.Stage == AfflictHarmDealt || rs.Stage == AfflictDiseaseDealt) && (m.Status & StatusGoneOrDead) != 0) DeadLeaves(g, rs, rs.Member);     // DF-E721
                 if (rs.Stage == AfflictPoisonDealt)
                 {
                     rs.Stage = AfflictHarm;
@@ -412,11 +422,6 @@ namespace DreamForge.Simulation
                     int harm = HarmTo(g, rs.Member);
                     if (harm != 0)
                     {
-                        if (m.HitPoints <= harm)
-                        {
-                            Healed(rs, rs.Member);
-                            Rest.CountUnlearned(g, rs.Member, rs);
-                        }
                         rs.Damage = harm;
                         rs.Stage = AfflictHarmDealt;
                         return Damage;
@@ -436,11 +441,6 @@ namespace DreamForge.Simulation
                     rs.Stage = AfflictDone;
                     if ((m.Status & CombatRules.StatusDiseased) != 0)
                     {
-                        if (m.HitPoints <= MemberEffects.DiseaseDamage)
-                        {
-                            Healed(rs, rs.Member);
-                            Rest.CountUnlearned(g, rs.Member, rs);
-                        }
                         rs.Damage = MemberEffects.DiseaseDamage;
                         rs.Stage = AfflictDiseaseDealt;
                         return Damage;

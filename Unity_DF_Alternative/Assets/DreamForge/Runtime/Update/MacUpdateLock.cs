@@ -11,7 +11,7 @@ namespace DreamForge.Update
     /// <summary>
     /// Velopack 1.2.161 locks the file ".velopack_lock" there itself, but gives its path to the system without the zero
     /// byte at the end (Util/LockFile.cs). Under Unity's Mono that goes wrong whenever the path's length is a multiple of 8,
-    /// as with /Users/thomas (72 bytes): the download failed with "creat failed, errno: 92" (21.12.2026). This takes the
+    /// as with the home folder /Users/player (72 bytes): the download failed with "creat failed, errno: 92" (21.12.2026). This takes the
     /// same lock on the same file, so Velopack's updater still sees it, with the path passed as a string.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "updates of the engine itself; the original was sold on a disc")]

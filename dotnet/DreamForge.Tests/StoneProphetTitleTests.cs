@@ -206,14 +206,15 @@ namespace DreamForge.Tests
         public void ANewGameFromASaveSomebodyWrote()
         {
             var (clean, used) = (Start(), Start());
-            foreach (int at in new[] { 0x66, 0x3622, 0x364e, 0x3666, 0x366e, 0x367a, 0x3682, 0x368a, 0x368e, 0x3692, 0x369e, 0x36a2, 0x36a6, 0x36c6, 0x5a, 0x3656 }) used.Front[at] = 7;
+            foreach (int at in new[] { 0x66, 0x3622, 0x364e, 0x3666, 0x366e, 0x367a, 0x3682, 0x368a, 0x368e, 0x3692, 0x369e, 0x36a2, 0x36a6, 0x36c6, 0x36c7, 0x36c8, 0x5a, 0x3656 }) used.Front[at] = 7;
             (used.Level, used.X, used.Y, used.Angle, used.HeldItem) = (3, 9.5, 9.5, 180, 0x6b);
             for (int k = 0; k < used.ItemCharges.Length; k++) used.ItemCharges[k] = 1;
+            Array.Fill(used.OpenContainers, 1);
             object Begun(SaveGame save)
             {
                 var g = State();
                 foreach (var _ in ProphetTitle.NewGame(g, save, () => { }, 1).Take(1)) { }
-                return (g.PartyX, g.PartyY, g.Facing, g.HeldItem, save.Level, string.Join(",", g.ItemCharges), Convert.ToBase64String(save.Front, 0x52, save.Front.Length - 0x52));
+                return (g.PartyX, g.PartyY, g.Facing, g.HeldItem, save.Level, string.Join(",", g.ItemCharges), string.Join(",", g.OpenContainers.Select(c => c.Kind)), Convert.ToBase64String(save.Front, 0x52, save.Front.Length - 0x52));
             }
             Assert.That(Begun(used), Is.EqualTo(Begun(clean)));
             Assert.That((clean.Level, clean.X, clean.Y, clean.Angle), Is.EqualTo((Start().Level, Start().X, Start().Y, Start().Angle)));
@@ -242,6 +243,37 @@ namespace DreamForge.Tests
             p.Wait(200, InputEvent.KeyUp(1));
             Assert.That(p.Events.Where(e => e.Kind == GameEventKind.Scene).Select(e => e.Value), Is.EqualTo(new[] { 0xf }));
             Assert.That((p.Done, p.G.Level), Is.EqualTo((true, start.Level)));
+        }
+
+        /// <summary>With the music off in the options no song plays in a new game, though the creation before it has the music on.</summary>
+        [Test]
+        public void TheMusicStaysOffAfterTheCreation()
+        {
+            var start = Start();
+            var t = ProphetCreation.Tables;
+            var p = new TitlePlayer(Prophet, Read, g =>
+            {
+                g.Options.Music = 0;
+                return ProphetTitle.Run(g, start, new ProgramConfig { IntroDone = true });
+            });
+            void Card(int card)
+            {
+                p.Click(t.CardRow[card] + 5, t.CardColumn[card] + 5);
+                p.Wait(300);        // the cards turn
+            }
+            p.Wait(20);
+            p.Click(316, 100);
+            p.Wait(300);
+            foreach (int member in new[] { 0, 1 })
+            {
+                foreach (int card in new[] { 2 + member, 2, 0, 0, 0, member, 7, 2 }) Card(card);        // male, human, fighter, lawful good, a face, accepted, kept
+                p.Type("MEMBER" + member);
+                p.Wait(300);
+            }
+            p.Escape();
+            p.Wait(4000);
+            Assert.That((p.Done, p.G.Party[1].Name, p.G.Party[2].Name), Is.EqualTo((true, "MEMBER0", "MEMBER1")), "a new game with the two made");
+            Assert.That((p.G.Music.Enabled, p.G.Music.Playing), Is.EqualTo((false, false)));
         }
 
         /// <summary>The creation opens after its film, and Escape leads back to the title; quit ends the program.</summary>

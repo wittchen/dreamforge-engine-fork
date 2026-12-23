@@ -112,14 +112,17 @@ namespace DreamForge.Simulation
             return -1;
         }
 
-        /// <summary>The template of the next script word joins in the first empty party slot; false (nothing read) when the party is full.</summary>
+        /// <summary>The template of the next script word joins in the first empty party slot, with no container window open; false (nothing read) when the party is full.</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "party_npc_join_free_slot")]
+        [OriginalBug("DF-E724", "the container window of a member who had gone stayed open in its slot, so whoever joined there put items into and took them from a container it did not have (the rest of DF-E54, the fork's find)",
+                     "Thomas, 23.12.2026: fixed - the slot's container window closes when the newcomer takes it", "src/game/script/dialogue.c:1065-1074")]
         public static bool JoinFreeSlot(GameState g)
         {
             for (int slot = 0; slot < GameState.PartySize; slot++)
             {
                 if (g.Party[slot] != null && (g.Party[slot].Status & Gone) == 0) continue;
                 LoadTemplate(g, slot);
+                g.OpenContainers[slot] = OpenContainer.Closed;     // DF-E724
                 return true;
             }
             return false;

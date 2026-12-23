@@ -414,7 +414,8 @@ namespace DreamForge.Formats
         public static SaveGame Open(string path, SaveLayout layout = null) => Parse(File.ReadAllBytes(path), layout);
 
         /// <summary>
-        /// Reads the name, position, party and built-in characters. The parts in between (effects or missiles,
+        /// Reads the name, position, party and built-in characters. The facing stays as stored, also outside 0 to 359, which
+        /// the original can write (B108); GameState.SetFacing wraps it. The parts in between (effects or missiles,
         /// containers) are skipped: the built-in characters are found from the end of the file.
         /// </summary>
         [PortedFrom("revenloft-re", "src/res/save_fmt.c", "save_fmt_read, block_code")]
@@ -559,8 +560,8 @@ namespace DreamForge.Formats
         public const int TitleChars = TitleSize - 1;
 
         /// <summary>
-        /// The file as save_fmt_write writes it, block by block: the name (at most <see cref="TitleChars"/> characters, zeros
-        /// behind it), the quest flags, level, position, facing, effect counters, ticks, time of day and held item at the
+        /// The file as save_fmt_write writes it, block by block: the name (at most <see cref="TitleChars"/> characters, one less
+        /// when <see cref="CellPending"/> puts its mark behind the name's zero; zeros behind it), the quest flags, level, position, facing, effect counters, ticks, time of day and held item at the
         /// layout's places, the party, the missile count and missiles, the spell panel members, the game clock, the
         /// containers (each type's slots and mask when split, else <see cref="ContainerBlock"/> as read), ambient light,
         /// boost, the item charges, the built-in characters and the open containers (each value's low byte). Needs a layout
@@ -589,8 +590,8 @@ namespace DreamForge.Formats
                 Array.Copy(Front, TitleSize, front, TitleSize, front.Length - TitleSize);
             }
             var name = Encoding.GetEncoding(28591).GetBytes(Title ?? "");
-            Array.Copy(name, front, Math.Min(name.Length, TitleChars));
-            if (CellPending && name.Length < TitleChars) front[TitleChars] = ArrivedMark;
+            Array.Copy(name, front, Math.Min(name.Length, CellPending ? TitleChars - 1 : TitleChars));
+            if (CellPending) front[TitleChars] = ArrivedMark;
             Array.Copy(QuestFlags ?? new byte[layout.QuestFlagBytes], 0, front, layout.QuestFlagsAt, layout.QuestFlagBytes);
             Put(front, layout.LevelAt, Level, 4);
             Put(front, layout.XAt, checked((int)Math.Round(X * 65536.0)), 4);

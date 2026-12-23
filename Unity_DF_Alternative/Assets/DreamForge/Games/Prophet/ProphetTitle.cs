@@ -85,6 +85,7 @@ namespace DreamForge.Games
                 }
                 yield return Request.Call(ProphetCreation.Run(g, party));
                 if (party.Value == null) continue;
+                MusicAnew(g);       // the creation had the music on, whatever the option says
                 yield return Request.Call(ToWhite(g));
                 yield return Request.Call(NewGame(g, startSave, () => Begin(g, party.Value), ProphetFilms.Card, ProphetFilms.Opening));
                 yield break;
@@ -313,13 +314,14 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("prophet-code2", "0x0003d45c, 0x0003dd04, 0x000316a0")]
         [NotOriginal(NotOriginalKind.Addition, "a new game starts from the game copy's own save with the party replaced, as in Strahd's Possession (Thomas, 19.12.2026): its people and charges are the program's; " +
-                                               "the quest flags, the containers and the clock, which had run a moment, are set back")]
+                                               "the quest flags, the containers, which of them are open, and the clock, which had run a moment, are set back")]
         [NotOriginal(NotOriginalKind.Addition, "one Esc ends all the films before a new game, as in Menzoberranzan's creation (Thomas, 23 December 2026); the original's ended the film that played")]
         [NotOriginal(NotOriginalKind.Addition, "the game's music begins at full volume; after the creation the original kept the films' until the first film in the game (as decided for the films, 22 December 2026)")]
         public static IEnumerable<Request> NewGame(GameState g, SaveGame startSave, Action begin, params int[] films)
         {
             ProphetSaves.Begin(g, startSave);
             var enter = g.ReadSave(startSave);
+            Array.Fill(g.OpenContainers, OpenContainer.Closed);
             Array.Clear(g.QuestFlags, 0, g.QuestFlags.Length);
             g.FillContainers();
             WorldClicks.Flush(g);

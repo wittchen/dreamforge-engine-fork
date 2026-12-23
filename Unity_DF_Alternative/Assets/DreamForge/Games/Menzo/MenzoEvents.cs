@@ -110,7 +110,14 @@ namespace DreamForge.Games
         }
 
         internal static IEnumerable<Request> RemarkOfScene1E(GameState g) => Remark(g, 0x19, 0x27);
-        internal static IEnumerable<Request> ItemLeft(GameState g) => Remark(g, 0x28, 0x38);
+
+        /// <summary>The number of the remark on an item left behind, the next after those the game counts (flag 0xaa): neither the program nor a script or trigger of the game names it.</summary>
+        const int SaidItemLeft = 0x2a;
+
+        [PortedFrom("menzo-code2", "0x00026e68")]
+        [OriginalBug("DF-E686", "this remark and the one on item 0x156 shared a flag, so whoever had heard one never heard the other",
+                     "Thomas, 23.12.2026: it has a flag of its own; the original, given such a save, may say this one again", "0x00026e68, 0x00034bf0")]
+        public static IEnumerable<Request> ItemLeft(GameState g) => Remark(g, SaidItemLeft, 0x38);
 
         /// <summary>The halfling feels the stone when the party comes near it, once.</summary>
         [PortedFrom("menzo-code2", "0x00043af8")]

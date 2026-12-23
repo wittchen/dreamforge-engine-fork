@@ -43,7 +43,7 @@ namespace DreamForge.Tests.Items
 
         // The bar's six pieces in RES2 entry 3, font 1 with 6 columns a character (the original test's text_width
         // gives 6 a character and 1 more; for the three cases below that changes no column).
-        static GameState WithMadeUpArt(GameState g)
+        internal static GameState WithMadeUpArt(GameState g)
         {
             var empty = Array.Empty<byte>();
             var files = new Dictionary<string, byte[]>
@@ -80,6 +80,24 @@ namespace DreamForge.Tests.Items
 
         // Opens the screen: its loop up to its first frame.
         internal static void Open(GameState g) => Assert.That(new SequenceRunner(InventoryScreen.Run(g)).Advance(0, null).Kind, Is.Not.EqualTo(RequestKind.Done));
+
+        /// <summary>The drop key pressed and let go within the tick between two peeks lays the item on the cursor down, and only that one.</summary>
+        [Test]
+        public void AQuickDropKeyDropsOnce()
+        {
+            var g = ClickWorld();
+            (g.HeldItem, g.HeldFlag) = (Dagger, 0);
+            var runner = new SequenceRunner(InventoryScreen.Run(g), g);
+            runner.Advance(0, null);
+            runner.Advance(0, new[] { InputEvent.KeyDown(ScanD), InputEvent.KeyUp(ScanD) });
+            runner.Advance(1, null);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((-1, 1)), "the dagger lies on the floor");
+            (g.HeldItem, g.HeldFlag) = (Sword, 0);
+            runner.Advance(3, null);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((Sword, 1)), "the sword stays on the cursor");
+        }
+
+        const int ScanD = 0x20;
 
         internal static void Click(GameState g, int row, int col, int mode) => TestWorld.RunClicking(g, InventoryScreen.Click(g, row, col, mode));
 

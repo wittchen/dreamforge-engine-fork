@@ -51,6 +51,7 @@ namespace DreamForge.Simulation
             {
                 if (takeA) { FloorItems.Drop(g, g.Numbers.AheadColumn, itemA, identA, g.PartyX, g.PartyY, true, false); result = 0; }
                 else { FloorItems.Drop(g, g.Numbers.AheadColumn, itemB, identB, g.PartyX, g.PartyY, true, false); result = 1; }
+                FloorItems.DroppedAtOnce(g, takeA ? itemA : itemB);
             }
             return result;
         }

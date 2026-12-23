@@ -212,8 +212,8 @@ namespace DreamForge.Formats
 
         // S only (TextureTables); Sky, CeilingColour, FloorColour and Music are shared with M, P.
         /// <summary>
-        /// Four tables of 64 RES4 texture numbers, indexed by wall type: 2 the wall and 3 its second layer on the
-        /// faces towards x - 1 and x + 1, 0 and 1 the same on the faces towards y - 1 and y + 1.
+        /// Four tables of 64 RES4 texture numbers, indexed by wall type: 0 the wall and 1 its second layer on the
+        /// faces towards x - 1 and x + 1, 2 and 3 the same on the faces towards y - 1 and y + 1.
         /// </summary>
         public short[][] TextureTables = Array.Empty<short[]>();
         /// <summary>Wall height class (header byte 0x009).</summary>

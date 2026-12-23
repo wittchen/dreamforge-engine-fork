@@ -170,7 +170,7 @@ namespace DreamForge.Simulation
         // ------------------------------------------------------------------ the counts
 
         /// <summary>
-        /// A member is about to die of poison or disease during a rest: what it would still have recovered leaves the
+        /// A member died of poison or disease during a rest: what it would still have recovered leaves the
         /// counts. For a mage caster every missing use of a known spell is taken off <see cref="RestState.MagePending"/>; a
         /// priest whose prayers are pending (its ready minute set) leaves <see cref="RestState.PriestPending"/> once.
         /// </summary>

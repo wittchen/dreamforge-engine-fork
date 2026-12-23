@@ -3,6 +3,7 @@
 // over a frame, and a flush plays one sample of them. The simulation keeps both, since only it knows where the game
 // flushes (once per main loop frame and in the middle of some sequences); a sample played becomes an event
 // (GameEventKind.PlaySample), which the presentation plays on its one channel, a new sample cutting the one before.
+using System.Collections.Generic;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -184,6 +185,13 @@ namespace DreamForge.Simulation
         {
             var s = g.Sound;
             return s.Playing && (s.LengthUnknown || unchecked(g.Clock.Ticks - s.SampleStart) < (uint)s.SampleLength);
+        }
+
+        /// <summary>Waits for the end of the sample that plays, a frame at a time. A sample whose length nobody knows (its file is missing or damaged) has no end: nobody waits for it.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "a sample of unknown length is not waited for; the original always has its sound files")]
+        public static IEnumerable<Request> WaitEnd(GameState g)
+        {
+            while (IsPlaying(g) && !g.Sound.LengthUnknown) yield return Request.Frame(1);
         }
 
         /// <summary>The clock ticks (1193182 / 65536 per second, the PC timer's) a sample of <paramref name="seconds"/> plays, rounded up.</summary>

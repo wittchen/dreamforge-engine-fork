@@ -93,6 +93,9 @@ namespace DreamForge.Formats
                 if (notes > r.Remaining) throw new InvalidDataException($"work file of level {index}: {notes} bytes of notes, {r.Remaining} left");
                 lv.Notes = r.Take((int)notes);
                 lv.NotesLength = (int)notes;
+                int end = 0;        // the chain of notes (AutomapNotes): a head of six bytes with the text's length in its last two, then the text
+                while (end + 6 <= notes && BitConverter.ToInt16(lv.Notes, end + 4) > 0) end += 6 + BitConverter.ToInt16(lv.Notes, end + 4);
+                if (end > notes) throw new InvalidDataException($"work file of level {index}: a note runs past the {notes} bytes of notes: the file is damaged");
             }
             lv.BytesLeftOver = r.Remaining;
             return w;

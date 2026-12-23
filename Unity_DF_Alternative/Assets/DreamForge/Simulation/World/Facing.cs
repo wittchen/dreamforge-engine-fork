@@ -42,6 +42,7 @@ namespace DreamForge.Simulation
             return y < 0 ? y + 360f : y;
         }
 
-        static int Wrap(int a) => (a % 360 + 360) % 360;
+        /// <summary>The angle <paramref name="a"/> brought into 0 to 359.</summary>
+        internal static int Wrap(int a) => (a % 360 + 360) % 360;
     }
 }

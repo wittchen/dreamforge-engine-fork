@@ -187,6 +187,7 @@ namespace DreamForge.Games
                 var item = new PlacedObject { Type = draught, Col = col << 16 | at, Row = row << 16 | at, Cell = row * g.Here.Data.Width + col, Direction = i < 5 ? 0 : turned };
                 var under = g.Here.Fixtures.Find(f => f.Row == item.Row && f.Col == item.Col);
                 if (under != null && under.Type >= 0 && under.Type < g.FixtureHeight.Length) item.Raise = g.FixtureHeight[under.Type];
+                if (g.Here.FloorItems.Count >= FloorItems.Max) g.Here.FloorItems.RemoveAt(0);
                 g.Here.FloorItems.Add(item);
             }
             g.FiguresChanged++;

@@ -88,6 +88,21 @@ namespace DreamForge.Tests.Menzo
             Assert.That((kept[open], kept[second]), Is.EqualTo(((byte)1, (byte)1)), "the first game's cell kept, the second's added by saving");
         }
 
+        /// <summary>A memory that cannot be written keeps what it held.</summary>
+        [Test]
+        public void AFailedWriteLosesNothingRemembered()
+        {
+            var g = Started();
+            MenzoAutomap.Remember(g, g.Here);
+            string file = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Single();
+            var was = File.ReadAllBytes(file);
+            Directory.CreateDirectory(file + ".part");      // in the way of the new file
+            int open = Unseen(g.Here.Data).Open;
+            g.Here.Data.SetWordAt(open, g.Here.Data.Cells[open].Word | Seen);
+            MenzoAutomap.Remember(g, g.Here);
+            Assert.That((was.Contains((byte)1), File.ReadAllBytes(file)), Is.EqualTo((true, was)));
+        }
+
         /// <summary>DF-E482: the area reached over the world map is noted, and a save keeps the areas.</summary>
         [Test]
         public void AnAreaReachedOverTheWorldMapStaysInTheSave()

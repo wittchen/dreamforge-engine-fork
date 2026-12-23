@@ -125,9 +125,9 @@ namespace DreamForge.Tests.Menzo
             Hours(7);
             Assert.That((c.MageSpells[lightning], c.MageSpells[gust]), Is.EqualTo(((byte)0x01, (byte)0x01)), "seven hours");
             var save = SaveGame.Open(GameData.RequireSave("menzo"), Menzoberranzan.Profile.Saves);
-            MenzoSaves.PutHelm(save, hooks);
+            MenzoSaves.PutHelm(g, save, hooks);
             hooks.HelmWait[0] = hooks.HelmWait[1] = 0;
-            MenzoSaves.TakeHelm(save, hooks);
+            MenzoSaves.TakeHelm(g, save, hooks);
             MenzoHelm.ClockWentOn(g);
             Assert.That(hooks.HelmWait, Is.EqualTo(new[] { 17, 1 }));
             Hours(1);
@@ -312,6 +312,86 @@ namespace DreamForge.Tests.Menzo
                     Assert.That((g.Here == here, g.PartyTeleported), Is.EqualTo((true, false)), $"exit {exit.Y}, {exit.X}, facing {facing}");
                 }
             Assert.That(cast, Is.GreaterThan(0));
+        }
+
+        /// <summary>In step mode the ray that takes everything before it reaches a figure two cells away before a wall four cells away (DF-E681).</summary>
+        [Test]
+        public void TheRayReachesPastTheFirstCellInStepMode()
+        {
+            const int hunting = 0x10000000;     // a ray strikes only figures that have noticed the party
+            var g = Start();
+            int cast = 0;
+            for (int y = 0; y < g.Here.Data.Height; y++)
+                for (int x = 0; x < g.Here.Data.Width; x++)
+                    for (int facing = 0; facing < 360; facing += 90)
+                    {
+                        g.StepMovement = true;
+                        PartyMotion.StepVector(g, 0x10000, facing, out int dx, out int dy);
+                        bool Free(int cells) => TestWorld.CanStandAt(g, (y << 16 | 0x8000) + cells * dy, (x << 16 | 0x8000) + cells * dx, PartyMotion.MoverProbe) != 0;
+                        g.Here.Monsters.Clear();
+                        if (!Enumerable.Range(0, 4).All(Free) || Free(4)) continue;
+                        (g.PartyY, g.PartyX, g.Facing) = (y << 16 | 0x8000, x << 16 | 0x8000, facing);
+                        var m = Foe(g, facing);
+                        (m.Row, m.Col) = (g.PartyY + 2 * dy, g.PartyX + 2 * dx);
+                        m.Cell = (ushort)((m.Row >> 16) * g.Here.Data.Width + (m.Col >> 16));
+                        m.Flags |= hunting;
+                        cast++;
+                        var view = g.Controls.Areas.First(a => a.Action == ScreenAction.View).Box;
+                        ClickEverywhere(g, g.CastSpell(g, 0x60, Mage, new Out<int>()), (view.Y + view.H / 2, view.X + view.W / 2));
+                        Assert.That((m.Hp, g.StepMovement), Is.EqualTo((0, true)), $"cell {x}, {y}, facing {facing}");
+                    }
+            Assert.That(cast, Is.GreaterThan(0));
+        }
+
+        /// <summary>The look for hidden walls shows the one it opens, and that it is shut again; in step mode it leaves the party facing a quarter (DF-E680).</summary>
+        [Test]
+        public void AFoundWallIsShownOpen()
+        {
+            const int hides = 0x800, open = 0x200, wall = 0x3f, find = 0x78;
+            var g = Start();
+            var file = LevelsFile.Open(GameData.Require("menzo", "LEVELS.DAT"));
+            int found = 0;
+            for (int n = 0; n < Menzoberranzan.Profile.LevelCount && found == 0; n++)
+            {
+                var data = file.ReadLevel(n, Menzoberranzan.Profile.Levels);
+                int w = data.Width;
+                for (int c = w; c < data.Cells.Length - w && found == 0; c++)
+                {
+                    if ((data.WordAt(c) & (hides | open)) != hides || (data.WordAt(c) & wall) == 0) continue;
+                    int from = new[] { c - 1, c + 1, c - w, c + w }.FirstOrDefault(k => (data.WordAt(k) & wall) == 0, -1);
+                    if (from < 0) continue;
+                    TestWorld.RunClicking(g, GameWorld.Start(g, null, n, from % w, from / w, 0));
+                    g.StepMovement = true;
+                    for (int t = 0; t < 40 && found == 0; t++)
+                    {
+                        g.Facing = 0;
+                        int before = g.WallsChanged, facing = 0;
+                        TestWorld.RunClicking(g, g.CastSpell(g, find, Mage, new Out<int>()));
+                        found = g.WallsChanged - before;
+                        facing = g.Facing;
+                        Assert.That(facing % 90, Is.Zero);
+                    }
+                }
+            }
+            Assert.That(found, Is.EqualTo(2), "open, and shut again");
+        }
+
+        /// <summary>The hours that pass in a rest do to the figures what they do in play: at the fourth the night's vanish under the open sky.</summary>
+        [Test]
+        public void TheNightEndsInARestToo()
+        {
+            var g = Start();
+            TestWorld.RunClicking(g, LevelEntry.Enter(g, 0));
+            var night = TestWorld.Figure(2, 2, 0x19);
+            (night.Hp, night.Absent) = (10, false);
+            g.Here.Monsters.Add(night);
+            foreach (int hour in new[] { 3, 4 })
+            {
+                Assert.That(night.Absent, Is.False);
+                g.Clock.TimeOfDay = hour << 16;
+                g.Spells.RestMinute(g);
+            }
+            Assert.That(night.Absent, Is.True);
         }
 
         /// <summary>Who is petrified casts nothing (DF-E438), and a line without a copy left casts nothing either (DF-E452).</summary>

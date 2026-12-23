@@ -116,6 +116,29 @@ namespace DreamForge.Games
             for (int i = 0; i < Counters.Length; i++) Set(f, Counters[i].At, Value(g, kept, i), Counters[i].Bytes);
         }
 
+        /// <summary>
+        /// Makes <paramref name="save"/> the start of a new game: the place the program begins at, nothing done yet, and the
+        /// things' charges of <paramref name="g"/>. A clean copy's save holds these values already.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00033aec")]
+        [NotOriginal(NotOriginalKind.Addition, "the original keeps the player's first slot where the game copy's own save lies, so somebody may have saved over it; only the companions' records, " +
+                                               "which are in no other file, are still taken from it")]
+        internal static void Begin(GameState g, SaveGame save)
+        {
+            (save.Level, save.X, save.Y, save.Angle) = (1, 6.5, 4.5, 180);
+            (save.HeldItem, save.HeldFlag, save.MissileCount) = (-1, 0, 0);
+            save.DetectUndead = save.DetectEnemies = save.SeeIllusions = save.DetectMagic = 0;
+            if (save.ItemCharges != null) System.Array.Copy(g.ItemCharges, save.ItemCharges, System.Math.Min(g.ItemCharges.Length, save.ItemCharges.Length));
+            foreach (int at in new[] { SpinAt, HelmKeptAt, WorldMapAt, BoatRidesAt, FigurineAt, HelmWaitAt }) Set(save.Front, at, 0, 4);
+            foreach (var counter in Counters) Set(save.Front, counter.At, 0, counter.Bytes);
+            Set(save.Front, BoatFrameAt, 0, 2);
+            Set(save.Front, HeightAt, MenzoHeight.Floor, 4);
+            Set(save.Front, AreasAt, 1, 2);
+            System.Array.Clear(save.Front, BurntAt, g.SwitchedBurn.Length);
+            save.Front[SwitchedAt] = save.Front[DayShotAt] = save.Front[HeldBonusAt] = 0;
+            foreach (var c in save.Party) c.Status |= Character.StatusEmpty;       // else the counters keep their distance from the old party's effects (Take)
+        }
+
         /// <summary>Takes this game's own fields from <paramref name="save"/>, before its level is entered.</summary>
         [PortedFrom("menzo-code2", "0x00017664")]
         internal static void Take(GameState g, SaveGame save, Kept kept, MenzoBoat boat, out int figurineSleepsAt, out int areas)
@@ -130,31 +153,36 @@ namespace DreamForge.Games
             for (int i = 0; i < Counters.Length; i++) kept.Off[i] = Int(f, Counters[i].At, Counters[i].Bytes) - Count(g, i);
         }
 
-        // The helm's hours and the item that shoots once a day.
-        const int DayShotAt = 0x2F57, HelmWaitAt = 0x2F58;
+        /// <summary>The item that shoots once a day and the helm's hours; four bytes no part of the original's program reads or writes, but which it keeps with the save: the ticks left of the two effects put away with the helm.</summary>
+        const int DayShotAt = 0x2F57, HelmWaitAt = 0x2F58, HelmKeptAt = 0x7A;
 
         [PortedFrom("menzo-code2", "0x0001710c")]
-        public static void PutHelm(SaveGame save, MenzoHooks h)
+        [OriginalBug("DF-E684", "what was left of the two effects that go with the helm when it is taken off was in no save: loaded without the helm on, they were gone",
+                     "Thomas, 23.12.2026: it is kept in bytes of the state block the original saves and never uses; a save without them has nothing left", "0x0001710c, 0x00017664")]
+        public static void PutHelm(GameState g, SaveGame save, MenzoHooks h)
         {
             if (save.Front[DayShotAt] != 0 != h.DayShotUsed) save.Front[DayShotAt] = (byte)(h.DayShotUsed ? 1 : 0);
             for (int k = 0; k < h.HelmWait.Length; k++) Set(save.Front, HelmWaitAt + 2 * k, h.HelmWait[k], 2);
+            for (int k = 0; k < h.HelmKept.Length; k++) Set(save.Front, HelmKeptAt + 2 * k, System.Math.Clamp(h.HelmKept[k] - g.Clock.GameClock, 0, 0xFFFF), 2);
         }
 
         [PortedFrom("menzo-code2", "0x00017664")]
-        public static void TakeHelm(SaveGame save, MenzoHooks h)
+        public static void TakeHelm(GameState g, SaveGame save, MenzoHooks h)
         {
             h.DayShotUsed = save.Front[DayShotAt] != 0;
             for (int k = 0; k < h.HelmWait.Length; k++)
             {
                 h.HelmWait[k] = Int(save.Front, HelmWaitAt + 2 * k, 2);
-                h.HelmKept[k] = 0;
+                int left = Int(save.Front, HelmKeptAt + 2 * k, 2);
+                h.HelmKept[k] = left == 0 ? 0 : g.Clock.GameClock + left;
             }
             h.Hour = -1;
         }
 
-        /// <summary>The height the party had, once its level is entered: the entry puts it on the floor.</summary>
+        /// <summary>The height the party had, once its level is entered: the entry puts it on the floor. One the game cannot give, from a damaged file, becomes the nearest it can.</summary>
         [PortedFrom("menzo-code2", "0x00017664, 0x0002d6ec")]
-        internal static void TakeHeight(GameState g, SaveGame save) => g.PartyHeight = Int(save.Front, HeightAt, 4);
+        internal static void TakeHeight(GameState g, SaveGame save) =>
+            g.PartyHeight = System.Math.Clamp(Int(save.Front, HeightAt, 4), MenzoHeight.Floor, MenzoHeight.Highest);
 
         internal static int Int(byte[] b, int at, int bytes)
         {

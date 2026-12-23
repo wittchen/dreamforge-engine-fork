@@ -101,6 +101,8 @@ namespace DreamForge.Simulation
         public bool BetweenPolls, PolledSinceWait;
         /// <summary>The key pressed in such a wait, for the peeks after it until the next wait (<see cref="Keyboard.Peek"/>).</summary>
         public int KeyBetweenPolls;
+        /// <summary>Whether a peek at the key ran since the last wait began; whether the wait now running lies between two polls or peeks, so that a key pressed in it is kept.</summary>
+        public bool PeekedSinceWait, KeepsKey;
         /// <summary>Where the last button went down (the host's pointer event), for a loop that polls once a tick: the conversation's answer menu.</summary>
         public int PressRow, PressCol;
 

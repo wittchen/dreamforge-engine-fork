@@ -180,6 +180,7 @@ namespace DreamForge.Games
                 for (int i = 0; f.Holds != null && i < f.Holds.Length; i++)
                 {
                     if (f.Holds[i] == -1) continue;
+                    if (g.Here.FloorItems.Count >= FloorItems.Max) g.Here.FloorItems.RemoveAt(0);
                     g.Here.FloorItems.Add(new PlacedObject { Row = f.Row, Col = f.Col, Cell = f.Cell, Type = f.Holds[i] });
                     f.Holds[i] = -1;
                 }
@@ -197,13 +198,8 @@ namespace DreamForge.Games
         {
             SoundQueue.Queue(g, g.WorldSoundBase + KeySound, SoundQueue.FullVolume, 0, 1);
             SoundQueue.Flush(g);
-            yield return Request.Call(SoundEnds(g));
+            yield return Request.Call(SoundQueue.WaitEnd(g));
             yield return Request.Call(ProphetFilmsRun.Play(g, 0x17));
-        }
-
-        internal static IEnumerable<Request> SoundEnds(GameState g)
-        {
-            while (SoundQueue.IsPlaying(g)) yield return Request.Frame(1);
         }
 
         [PortedFrom("prophet-code2", "0x000400f4, 0x0001014c")]

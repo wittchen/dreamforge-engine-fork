@@ -64,7 +64,8 @@ namespace DreamForge.Tests.Spells
         // paladins are paladins. The time of day is the template's with its hour kept to 0 to 23, as the real sky update
         // keeps it (the template's fake does not). Cases 3, 5, 23 and 28 follow the fixed DF-E42, DF-E43 and DF-E44
         // (Thomas, 18.12.2026), derived by hand from the template's run: the template's damage fake leaves its poisoned or
-        // diseased member at 1 hit point, so the original took that member off the hurt count again each step (3 and 5
+        // diseased member at 1 hit point (here it marks it dead as well, since only the dead leave the counts, DF-E721, which
+        // is the 0x4000 in the status of 3, 5, 6, 23 and 28), so the original took that member off the hurt count again each step (3 and 5
         // ended at once when the count reached 0 while another member was still hurt, 23 and 28 ended with -12 and -119);
         // now each member leaves it once, so 3 and 5 rest until Escape after the sixth step. In 23 the dying mage (first
         // class slot) leaves its 2 missing uses and the dying cleric the priest count once, so every count is 0 after the
@@ -73,10 +74,10 @@ namespace DreamForge.Tests.Spells
         {
             new Rest2(0, 0, 0, 1000, 0x20064, 0, 0, new[] { 0, 0, 0, 0 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(2, 0, 1510, 1631800, 0x32f62, 151, 0, new[] { 2, 0, 0, 0 }, new[] { 8, 6, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(3, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 9, 1, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
+            new Rest2(3, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 9, 1, 22, 23 }, new[] { 0x0, 0x4800, 0x0, 0x0 }),
             new Rest2(4, 2, 10, 11800, 0x22b16, 0, 1, new[] { 2, 0, 0, 0 }, new[] { 9, 2, 22, 23 }, new[] { 0x0, 0x800, 0x0, 0x0 }),
-            new Rest2(5, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x400, 0x0 }),
-            new Rest2(6, 2, 10, 11800, 0x22b16, 0, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x400, 0x0 }),
+            new Rest2(5, 0, 60, 65800, 0x30090, 6, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x4400, 0x0 }),
+            new Rest2(6, 2, 10, 11800, 0x22b16, 0, 1, new[] { 1, 0, 0, 0 }, new[] { 20, 21, 1, 9 }, new[] { 0x0, 0x0, 0x4400, 0x0 }),
             new Rest2(8, 0, 40, 44200, 0x2ab2c, 4, 1, new[] { 2, 0, 0, 0 }, new[] { 20, 6, 22, 8 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(13, 0, 90, 98200, 0x380a6, 9, 1, new[] { 1, 0, 0, 0 }, new[] { 11, 4, 22, 23 }, new[] { 0x800, 0x8000, 0x0, 0x0 }),
             new Rest2(14, 0, 20, 22600, 0x255c8, 2, 1, new[] { 1, 0, 1, 1 }, new[] { 20, 5, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
@@ -85,10 +86,10 @@ namespace DreamForge.Tests.Spells
             new Rest2(20, 1, 350, 379000, 0x7d6ba, 34, 0, new[] { 1, 0, 0, 0 }, new[] { 20, 3, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
             new Rest2(21, 0, 1210, 1307800, 0x162e86, 121, 0, new[] { 1, 0, 0, 12 }, new[] { 20, 7, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x4000 }),
             new Rest2(22, 0, 730, 789400, 0xe2d26, 73, 0, new[] { 0, 0, 0, 2 }, new[] { 20, 21, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x4000 }),
-            new Rest2(23, 0, 10, 11800, 0x22b16, 1, 2, new[] { 0, 0, 0, 3 }, new[] { 1, 1, 22, 23 }, new[] { 0x800, 0x400, 0x0, 0x0 }),
+            new Rest2(23, 0, 10, 11800, 0x22b16, 1, 2, new[] { 0, 0, 0, 3 }, new[] { 1, 1, 22, 23 }, new[] { 0x4800, 0x4400, 0x0, 0x0 }),
             new Rest2(24, 0, 5010, 5411800, 0xd8ebe, 501, 0, new[] { 1, 0, 0, 0 }, new[] { 11, 21, 3, 23 }, new[] { 0x0, 0x0, 0x4000, 0x0 }),
             new Rest2(26, 0, 110, 119800, 0x3d60a, 11, 0, new[] { 2, 0, 0, 0 }, new[] { 5, 3, 22, 23 }, new[] { 0x0, 0x0, 0x0, 0x0 }),
-            new Rest2(28, 0, 1210, 1307800, 0x162e86, 121, 1, new[] { 1, 0, 0, 2 }, new[] { 1, 3, 22, 23 }, new[] { 0x800, 0x0, 0x0, 0x0 }),
+            new Rest2(28, 0, 1210, 1307800, 0x162e86, 121, 1, new[] { 1, 0, 0, 2 }, new[] { 1, 3, 22, 23 }, new[] { 0x4800, 0x0, 0x0, 0x0 }),
         };
 
         // The template's case set-ups (t_rest2.c:106-161): the party, the keys before Escape, the answers, the other keys.
@@ -151,7 +152,7 @@ namespace DreamForge.Tests.Spells
         }
 
         // The template's driver (t_rest2.c rest): what the rest's sequence does around the steps, with its fakes on that
-        // side: the effects' expiry does nothing, the damage leaves at least 1 hit point, the prompts are answered from
+        // side: the effects' expiry does nothing, the damage leaves at least 1 hit point (a member it would kill is marked dead), the prompts are answered from
         // the case (1 when its answers are used up), Escape comes at the peek after the case's number of keys.
         static int RunRules(GameState g, RestState rs, int keys, List<int> answers, (int From, int To) other, out int peeks, out int used)
         {
@@ -173,6 +174,7 @@ namespace DreamForge.Tests.Spells
                     if (a == RestRules.Damage)
                     {
                         var m = g.Party[rs.Member];
+                        if (m.HitPoints <= rs.Damage) m.Status |= Dead;
                         m.HitPoints = Math.Max(1, m.HitPoints - rs.Damage);
                         continue;
                     }
@@ -237,6 +239,50 @@ namespace DreamForge.Tests.Spells
             p.HitPoints = 3;
             RunParty(g, 100);
             Assert.That((g.MessageText, p.Status & Dead), Is.EqualTo(("RESTED 10 MINUTES", Dead)));
+        }
+
+        /// <summary>DF-E721: a poisoned mage at 1 hit point whom temporary ones save stays in the counts, step after step.</summary>
+        [Test]
+        public void AMemberSavedByTemporaryHitPointsStaysInTheCounts()
+        {
+            var g = Healthy();
+            var p = g.Party[0];
+            (p.ClassIds[0], p.Caster, p.Status, p.HitPoints, p.TempHitPoints) = (Mage, CasterMage, Poisoned, 1, 40);
+            Cell(p.MageSpells, p, 0, 0, 2, 0);
+            var rs = new RestState();
+            RestRules.Begin(g, rs);
+            for (int step = 0; step < 3; step++)
+                for (int ask; (ask = RestRules.StepAffliction(g, rs)) != RestRules.NoPrompt; )
+                    if (ask == RestRules.Damage) TestWorld.Run(CombatFlow.DamageMember(g, rs.Member, rs.Damage));
+            Assert.That((p.TempHitPoints, rs.HurtCount, rs.MagePending), Is.EqualTo((37, 1, 2)));
+        }
+
+        /// <summary>DF-E721: a member whose death takes it from the party for good (M's owner of the figurine) leaves the counts as a dead one does.</summary>
+        [Test]
+        public void AMemberGoneForGoodLeavesTheCounts()
+        {
+            var g = Healthy();
+            var p = g.Party[0];
+            (p.ClassIds[0], p.Caster, p.Status, p.HitPoints) = (Mage, CasterMage, Poisoned, 1);
+            Cell(p.MageSpells, p, 0, 0, 2, 0);
+            var rs = new RestState();
+            RestRules.Begin(g, rs);
+            Assert.That(RestRules.StepAffliction(g, rs), Is.EqualTo(RestRules.Damage));
+            (p.Status, p.HitPoints) = (ItemRules.StatusGone, 0);
+            while (RestRules.StepAffliction(g, rs) != RestRules.NoPrompt) { }
+            Assert.That((rs.HurtCount, rs.MagePending), Is.EqualTo((0, 0)));
+        }
+
+        /// <summary>DF-E722: what a spell added to a weapon ends at midnight of a rest, not in the hour after it.</summary>
+        [TestCase(0x17FF00, 0)]
+        [TestCase(0x000100, 2)]
+        public void AWeaponsBonusEndsAtMidnight(int timeOfDay, int left)
+        {
+            var g = Healthy();
+            g.Clock.TimeOfDay = timeOfDay;
+            g.Party[0].SlotBonus[PartyInventory.SlotHand0] = 2;
+            RestRules.StepTime(g, new RestState());
+            Assert.That(g.Party[0].SlotBonus[PartyInventory.SlotHand0], Is.EqualTo(left));
         }
 
         // ------------------------------------------------------------------ the sequence (t_rest1.c)

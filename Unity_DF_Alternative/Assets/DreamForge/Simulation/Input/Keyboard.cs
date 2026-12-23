@@ -123,22 +123,23 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The code of the current key, which stays (0: none), or else of the key pressed in the one-tick wait right after
-        /// a poll (<see cref="Mouse.WaitStarts"/>); then the handler's requests are applied.
+        /// a poll or a peek (<see cref="Mouse.WaitStarts"/>); then the handler's requests are applied.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/keyread.c", "pf_key_peek")]
         [NotOriginal(NotOriginalKind.Addition, "the original's wait loops peek at the key without pause (ui_show_picture, the documents), the " +
-                                               "simulation's once a tick; so a key pressed in the one-tick wait right after a poll and let go within it " +
+                                               "simulation's once a tick; so a key pressed in the one-tick wait right after a poll or a peek and let go within it " +
                                                "counts for the peeks after it until the next wait (Mouse.WaitStarts), as a quick click does. " +
                                                "A key pressed before the wait began does not count")]
         public static int Peek(GameState g)
         {
             int code = Code(g.Input.Key != 0 ? g.Input.Key : g.Input.KeyBetweenPolls);
+            g.Input.PeekedSinceWait = true;
             Drain(g);
             return code;
         }
 
         /// <summary>
-        /// Takes the current key and returns its code; then the handler's requests are applied. The original waits for a
+        /// Takes the current key and returns its code, so no peek after it sees that key again; then the handler's requests are applied. The original waits for a
         /// key here; the caller asks <see cref="Pending"/> first (the runner's wait does).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/keyread.c", "pf_key_wait")]
@@ -146,6 +147,7 @@ namespace DreamForge.Simulation
         {
             int code = Code(g.Input.Key);
             g.Input.Key = 0;
+            g.Input.KeyBetweenPolls = 0;
             Drain(g);
             return code;
         }
@@ -226,7 +228,7 @@ namespace DreamForge.Simulation
             else if (s.Key == ScanF9) s.Key = 0;
             else if (s.Key == ScanSpace) s.QueueFlags |= QueueSpace;    // input_post_space
             else if (s.Key == ScanP) s.QueueFlags |= QueueKey;          // kbd_hot_key: input_post_pause
-            if (keySet && s.BetweenPolls && s.Key != 0) s.KeyBetweenPolls = s.Key;     // for the peeks after it (Peek)
+            if (keySet && s.KeepsKey && s.Key != 0) s.KeyBetweenPolls = s.Key;     // for the peeks after it (Peek)
         }
 
         /// <summary>

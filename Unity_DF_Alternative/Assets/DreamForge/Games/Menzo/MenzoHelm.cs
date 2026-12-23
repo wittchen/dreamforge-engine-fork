@@ -122,14 +122,15 @@ namespace DreamForge.Games
             else h.HelmWait[1] = GustHours;
         }
 
-        /// <summary>The clock has gone on: with each full hour the powers' hours go down, at midnight the item that shoots once a day may shoot again.</summary>
-        [PortedFrom("menzo-code2", "0x00047ea4, 0x0003102c")]
+        /// <summary>The clock has gone on, in play or in a rest: with each full hour the figures' rules run (<see cref="MenzoPresence.HourPassed"/>) and the powers' hours go down, at midnight the item that shoots once a day may shoot again.</summary>
+        [PortedFrom("menzo-code2", "0x00047ea4, 0x0003102c, 0x00014df8")]
         public static void ClockWentOn(GameState g)
         {
             if (!(g.Story is MenzoHooks h)) return;
             int hour = g.Clock.TimeOfDay >> 16, before = h.Hour;
             h.Hour = hour;
             if (before < 0 || before == hour) return;
+            MenzoPresence.HourPassed(g, before);
             for (int k = 0; k < h.HelmWait.Length; k++) if (h.HelmWait[k] > 0) h.HelmWait[k]--;
             if (hour == 0) h.DayShotUsed = false;
             Refresh(g);

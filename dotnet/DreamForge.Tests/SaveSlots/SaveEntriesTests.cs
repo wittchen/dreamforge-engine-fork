@@ -174,6 +174,23 @@ namespace DreamForge.Tests.SaveSlots
             Assert.That((loaded.Value, g.Levels[level].Monsters.First().Hp), Is.EqualTo((true, 7)), $"the change survives (was {hp})");
         }
 
+        /// <summary>
+        /// A slot without its own level, whose level file throws while it is read, is not loaded and leaves the game as it
+        /// was: nothing comes out of the load, which would end the running game (SimulationHost.BrokeOff).
+        /// </summary>
+        [Test, Category(NeedsArea1)]
+        public void AReaderThatThrowsLeavesTheGame()
+        {
+            var g = QuickStart();
+            Assert.That(SaveGames.Save(g, g.SaveStore, 3, "THIRD"), Is.True);
+            g.SaveStore.ReplaceSlot(3, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = g.SaveStore.ReadSlot(3)[SaveGames.SaveFile] });
+            g.LevelSource = _ => throw new System.IndexOutOfRangeException();
+            var here = g.Here;
+            var loaded = new Out<bool> { Value = true };
+            TestWorld.RunClicking(g, SaveGames.Load(g, g.SaveStore, 3, loaded));
+            Assert.That((loaded.Value, g.Here, g.Levels.Count), Is.EqualTo((false, here, 1)));
+        }
+
         /// <summary>The slot list names a saved slot by its name and an empty one EMPTY.</summary>
         [Test, Category(NeedsArea1)]
         public void TheSlotListNamesTheSlots()

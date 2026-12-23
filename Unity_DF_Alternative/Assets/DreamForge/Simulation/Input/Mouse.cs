@@ -197,15 +197,16 @@ namespace DreamForge.Simulation
         /// <summary>
         /// A wait of <paramref name="ticks"/> begins (the runner's StartWait): it lies between two polls of a wait loop when
         /// it is one tick long and a poll ran since the last wait began; only then does a press of a button or a key in it
-        /// count for the polls and peeks after it (<see cref="PollButtons"/>, <see cref="Keyboard.Peek"/>). The presses
-        /// kept from before are dropped.
+        /// count for the polls and peeks after it (<see cref="PollButtons"/>, <see cref="Keyboard.Peek"/>). For a key a peek
+        /// is enough, for the loops that ask only the keyboard. The presses kept from before are dropped.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the press of a button or a key kept between two polls (PollButtons, Keyboard.Peek); the original polls without pause")]
         public static void WaitStarts(GameState g, int ticks)
         {
             var s = g.Input;
             s.BetweenPolls = s.PolledSinceWait && ticks == 1;
-            s.PolledSinceWait = false;
+            s.KeepsKey = (s.PolledSinceWait || s.PeekedSinceWait) && ticks == 1;
+            s.PolledSinceWait = s.PeekedSinceWait = false;
             s.PressedBetweenPolls = 0;
             s.KeyBetweenPolls = 0;
         }

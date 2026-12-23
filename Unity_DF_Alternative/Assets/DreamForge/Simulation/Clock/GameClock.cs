@@ -86,7 +86,7 @@ namespace DreamForge.Simulation
         // At midnight the bonus a spell gave a weapon ends, on the party and on the cursor; in a container it stays (M, as the original).
         [PortedFrom("menzo-code2", "0x00014d88")]
         [NotOriginal(NotOriginalKind.Addition, "session, 22.12.2026: a weapon laid on the floor or thrown loses at once what a spell had added to it; the original keeps it on the floor until midnight")]
-        static void EndBonuses(GameState g)
+        internal static void EndBonuses(GameState g)
         {
             foreach (var p in g.Party)
                 if (p != null && (p.Status & Character.StatusEmpty) == 0) Array.Clear(p.SlotBonus, 0, p.SlotBonus.Length);

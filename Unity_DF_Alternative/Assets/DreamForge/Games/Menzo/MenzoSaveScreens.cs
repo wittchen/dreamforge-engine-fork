@@ -119,6 +119,8 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("menzo-code2", "0x00018bc4")]
         [NotOriginal(NotOriginalKind.Addition, "the panel is drawn on the page over the play screen; the buttons are polled once a tick")]
+        [OriginalBug("DF-E682", "after an entry the game took the play screen for the one that shows while the menu stood again: a right click low on the screen that left it could then count in the play screen",
+                     "Thomas, 23.12.2026: the menu is the screen that shows until it is left", "0x00018bc4, 0x00032a30")]
         public static IEnumerable<Request> Run(GameState g) => Run(g, Remaps, MenzoEvents.Rest);
 
         /// <summary>The same menu in the colours <paramref name="remaps"/> (<see cref="GameMenu"/>'s states) of a game; <paramref name="refusesRest"/> says whether the place forbids to rest; null: a game without its rest and its books yet. Without options of its own (<see cref="GameState.OwnOptions"/>) a game leaves the menu there and asks for the engine's.</summary>
@@ -159,10 +161,7 @@ namespace DreamForge.Games
                 {
                     case GameMenu.Load: yield return Request.Call(SaveScreens.LoadEntry(g)); break;
                     case GameMenu.Save: yield return Request.Call(SaveScreens.SaveEntry(g)); break;
-                    case GameMenu.Automap when g.Automap.Layout != null:
-                        yield return Request.Call(AutomapScreen.Screen(g));
-                        g.UiScreen = GameMenu.Screen;
-                        break;
+                    case GameMenu.Automap when g.Automap.Layout != null: yield return Request.Call(AutomapScreen.Screen(g)); break;
                     case GameMenu.Quit: yield return Request.Call(GameMenu.QuitEntry(g, "Leave the game?")); break;
                     case GameMenu.Options when g.OwnOptions != null: yield return Request.Call(g.OwnOptions(g)); break;
                     case GameMenu.Options: engines = true; break;
@@ -183,6 +182,7 @@ namespace DreamForge.Games
                         MessageLine.Draw(g);
                         break;
                 }
+                g.UiScreen = GameMenu.Screen;
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
                 redraw = true;
             }

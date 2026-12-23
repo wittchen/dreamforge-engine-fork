@@ -93,6 +93,8 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Addition, "without a current level (no level source) the party's motion is skipped; the original always has a level")]
         [OriginalBugKept("B761", "Thomas, 10.12.2026: first as the original, check later; going back while turning starts from the axis' own speed, which is 0 when it starts, not from the forward speed as going forward while turning does",
                          "src/app/code2/main.c:283")]
+        [OriginalBug("DF-E731", "clicks made while the game was paused were kept and acted when it went on: a door, a blow, an item taken (the fork's find; Stone Prophet drops them itself)",
+                     "Thomas, 23.12.2026: fixed - the pause's clicks are dropped", "src/app/code2/main.c:181")]
         public static IEnumerable<Request> Loop(GameState g)
         {
             var m = g.Motion;
@@ -154,7 +156,11 @@ namespace DreamForge.Games
                         break;
                 }
                 Keyboard.Drain(g);
-                if (g.PauseRequested != 0) yield return Request.Call(GamePause.Run(g));
+                if (g.PauseRequested != 0)
+                {
+                    yield return Request.Call(GamePause.Run(g));
+                    WorldClicks.Flush(g);       // DF-E731
+                }
                 Keyboard.Drain(g);
                 PartyDrive.Accelerate(g);
                 Keyboard.Drain(g);
@@ -177,6 +183,7 @@ namespace DreamForge.Games
                 if (g.MenuRequest != 0) yield return Request.Call(GameMenu(g));
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
+                if (g.DropToCheck != -1) yield return Request.Call(FloorItems.CheckDropped(g));
                 MessageLine.Draw(g);
                 MessageLine.Expire(g);
                 yield return Request.Call(GameClock.AdvanceTime(g));

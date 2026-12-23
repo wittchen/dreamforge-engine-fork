@@ -260,7 +260,7 @@ namespace DreamForge.Games
             ViewPicture.Black(g);
             yield return Request.Call(MenzoEvents.RemarkOfScene1E(g));
             SoundQueue.PlayVoice(g, g.Dialogue.VoiceSoundBase + 0x2c);
-            while (SoundQueue.IsPlaying(g)) yield return Request.Frame(1);
+            yield return Request.Call(SoundQueue.WaitEnd(g));
             yield return Request.Frame(0x36);
             int member = MenzoStory.MemberNamed(g, MenzoStory.FigurineOwner);
             if (member >= 0) yield return Request.Call(MenzoStory.Leaves(g, member, 0x15, 0x16, MenzoStory.Figurine, MenzoStory.FigurineAwake));

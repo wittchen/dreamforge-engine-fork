@@ -222,16 +222,19 @@ namespace DreamForge.Games
 
         /// <summary>
         /// A new game with <paramref name="members"/>: the game copy's own save <paramref name="startSave"/>, which holds the program's start
-        /// values, with nothing done yet, the two in the party's middle places, 21:00, and its level entered.
+        /// values, with nothing done yet, the containers as the program fills them and none open, the two in the party's middle places, 21:00, and its level entered.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00033934, 0x00033aec, 0x0002b534")]
-        [NotOriginal(NotOriginalKind.Addition, "a new game starts from the game copy's own save with the party replaced, as in Strahd's Possession (Thomas, 19.12.2026): its people, charges and containers are the program's; " +
-                                               "the quest flags and the clock, which had run a moment, are set back")]
+        [NotOriginal(NotOriginalKind.Addition, "a new game starts from the game copy's own save with the party replaced, as in Strahd's Possession (Thomas, 19.12.2026): its people and charges are the program's; " +
+                                               "the place, the quest flags, the containers and the clock, which had run a moment, are set back")]
         public static IEnumerable<Request> NewGame(GameState g, SaveGame startSave, IReadOnlyList<Character> members)
         {
             if (members == null || members.Count != NewParty.Members) throw new ArgumentException($"a new party has {NewParty.Members} members", nameof(members));
+            MenzoSaves.Begin(g, startSave);
             var enter = g.ReadSave(startSave);
             Array.Clear(g.QuestFlags, 0, g.QuestFlags.Length);
+            g.FillContainers();
+            Array.Fill(g.OpenContainers, OpenContainer.Closed);
             WorldClicks.Flush(g);
             g.MenuRequest = 0;
             for (int k = 0; k < GameState.PartySize; k++)

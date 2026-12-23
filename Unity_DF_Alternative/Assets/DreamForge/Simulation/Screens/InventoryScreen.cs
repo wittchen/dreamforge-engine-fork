@@ -161,11 +161,12 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_panel_click")]
         [NotOriginal(NotOriginalKind.Addition, "the simulation closes the whole-screen layer before the redraw, so its frame shows the play screen")]
+        [OriginalBug("DF-E723", "Strahd's Possession did not build an open spell panel again: a mage who had put armour on still cast from the old list, one who had taken it off found it empty (the fork's find)",
+                     "Thomas, 23.12.2026: fixed - the open panels get their lists anew, as in Menzoberranzan", "src/game/ui/spellpanel.c:184, :225, :237, :245, :247")]
         static IEnumerable<Request> Leave(GameState g)
         {
             g.Screen.CloseFull();
-            if (g.Spells.Panel?.PerMember == true)          // M: 0x000257d8, armour or a ring may have changed what stands in them
-                for (int member = 0; member < GameState.PartySize; member++) SpellPanels.Changed(g, member);
+            for (int member = 0; member < GameState.PartySize; member++) SpellPanels.Changed(g, member);     // M: 0x000257d8, armour or a ring may have changed what stands in them; DF-E723
             yield return Request.Call(ViewRedraw.Redraw(g));
             MovePanel.PollMoveInput(g);
         }
@@ -901,6 +902,7 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Inferred, "the original changes font 1 in memory for the current scores and back for the rolled ones; here the colour change goes with each drawing, which is the same while the font's glyphs hold no pixel of the current scores' colour")]
         [OriginalBug("DF-E263", "the current scores' colour was given to font 1 in place of a colour neither font has, but they are written with font 0, so current and rolled scores looked the same",
                      "the current scores have their own colour (owner, 22 December 2026: fix)", "0x00022364")]
+        [NotOriginal(NotOriginalKind.Addition, "the second and third level are shown only for a class the member has: older saves can hold levels of classes given up in the creation (DF-E732)")]
         static void DrawSheet(GameState g, int member)
         {
             var l = L(g);
@@ -917,8 +919,8 @@ namespace DreamForge.Simulation
             if (c.ClassIds[2] >= 0) classes += "/" + g.Art.Text(c.ClassIds[2] + l.ClassNames);
             TextCentred(g, font, l.ClassRow, panel, w, classes);
             string levels = g.Art.Text(l.LevelString) + "  " + (ownSheet ? 0 : c.Levels[0]);
-            if (c.Levels[1] > 0) levels += "/" + c.Levels[1];
-            if (c.Levels[2] > 0) levels += "/" + c.Levels[2];
+            if (c.ClassIds[1] >= 0 && c.Levels[1] > 0) levels += "/" + c.Levels[1];
+            if (c.ClassIds[2] >= 0 && c.Levels[2] > 0) levels += "/" + c.Levels[2];
             TextCentred(g, font, l.LevelRow, panel, w, levels);
             TextCentred(g, font, l.AlignmentRow, panel, w, g.Art.Text(c.Alignment + l.AlignmentNames));
             TextCentred(g, font, l.RaceRow, panel, w, g.Art.Text((ownSheet ? l.OwnSheetName : c.Race) + l.RaceNames) + " " + g.Art.Text(c.Sex + l.SexNames));

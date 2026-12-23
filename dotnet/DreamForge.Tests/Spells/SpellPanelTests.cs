@@ -261,6 +261,24 @@ namespace DreamForge.Tests.Spells
             Assert.That(g.SpellPanelOpen[0], Is.EqualTo(SpellPanels.Closed), "case 2 again: closed");
         }
 
+        /// <summary>DF-E723: a mage who put armour on in the inventory finds no spell in the open panel any more.</summary>
+        [Test]
+        public void LeavingTheInventoryBuildsTheOpenPanelAgain()
+        {
+            const int armour = 0x40;
+            var g = InventoryScreenTests.WithMadeUpArt(ItemWorld.New(ItemWorld.Types(new ItemWorld.Def(armour, ItemClass.Armour))));
+            g.Spells = StrahdSpells.Tables;
+            var p = g.Party[0] = ItemWorld.Member(ItemRules.ClassMage);
+            p.Caster = 2;
+            SetCell(p.MageSpells, 0, 0, 1, 1);
+            SpellPanels.Toggle(g, 0);
+            int before = g.SpellPanelLines[0].Count;
+            InventoryScreenTests.Open(g);
+            p.Items[PartyInventory.SlotBody] = armour;
+            InventoryScreenTests.Click(g, 297, 5, InventoryScreen.ClickRight);
+            Assert.That((g.UiScreen, before, g.SpellPanelLines[0].Count), Is.EqualTo((WorldClicks.ScreenView, 1, 0)));
+        }
+
         /// <summary>A death and a level drain that kills close the member's open panel; a lost level marks it to be drawn again; the busy time runs out in the main loop's step.</summary>
         [Test]
         public void TheRulesCloseAndRefreshThePanel()

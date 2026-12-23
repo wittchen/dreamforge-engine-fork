@@ -200,7 +200,10 @@ namespace DreamForge.Tests.Audio
             Assert.That((p.MusicSong, p.MusicState), Is.EqualTo((1, SequenceStatus.Playing)));
         }
 
-        /// <summary>After another output device made a new engine, the song that sounded starts again there; a stopped one doesn't.</summary>
+        /// <summary>
+        /// After another output device made a new engine, the song that sounded starts again there, one that fades out goes on
+        /// silently, a stopped one doesn't; the song the simulation resumes, which never ran there, is heard as well.
+        /// </summary>
         [Test]
         public void ANewEngineContinuesTheSongThatSounded()
         {
@@ -215,6 +218,18 @@ namespace DreamForge.Tests.Audio
             Assert.That((now.MusicSong, now.MusicState, now.MusicTempo), Is.EqualTo((2, SequenceStatus.Playing, 100)), "song 2 started anew (the start rewinds the tempo)");
             Assert.That(log[log.Count - 2], Is.EqualTo("[SOUND] music group 4 song 2 at volume 90, tempo 105; group 4 loaded, 3 songs"));
             Assert.That(now.MusicVolume, Is.EqualTo(90), "as loud as it sounded");
+
+            now.PlayMusic(Group, 1, 0, 80, 100, true);
+            Seconds(now, 0.2);
+            Assert.That((now.MusicSong, now.MusicState, now.MusicVolume), Is.EqualTo((1, SequenceStatus.Playing, 80)), "back to song 1");
+            now.FadeOutMusic(2500);
+            var faded = Make(log);
+            faded.ContinueMusicFrom(now);
+            Seconds(faded, 0.2);
+            Assert.That((faded.MusicSong, faded.MusicState, faded.MusicVolume), Is.EqualTo((1, SequenceStatus.Playing, 0)), "the fading song silent");
+            faded.SetMusicVolume(70, always: true);
+            Seconds(faded, 0.2);
+            Assert.That(faded.MusicVolume, Is.EqualTo(70), "and heard again");
 
             now.StopMusic();
             var third = Make(log);

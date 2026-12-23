@@ -37,7 +37,7 @@ namespace DreamForge.Simulation
             if (g.SaveLayout == null) return false;
             Dictionary<string, byte[]> files;
             try { files = Files(g, name); }
-            catch (InvalidOperationException) { return false; }
+            catch (Exception) { return false; }   // the state is as it was: a save that fails doesn't end the game that runs
             return store.ReplaceSlot(slot, files);
         }
 
@@ -184,7 +184,8 @@ namespace DreamForge.Simulation
             int row = (short)(g.PartyY >> 16), col = (short)(g.PartyX >> 16);
             if (g.Here == null || g.Motion.LastRow == row && g.Motion.LastCol == col) return false;
             var there = g.Here.Objects.Find(col, row);
-            return there != null && (there.Kind == CellObjects.KindMarker || g.Here.Objects.IsExit(there) || there.Kind == CellObjects.KindSpinner);
+            return there != null && (there.Kind == CellObjects.KindMarker || g.Here.Objects.IsExit(there) || there.Kind == CellObjects.KindSpinner
+                                     || there.Kind == g.LevelLayout?.PushKind || there.Kind == g.LevelLayout?.PitKind);
         }
 
         /// <summary>
@@ -215,7 +216,7 @@ namespace DreamForge.Simulation
         public static bool Readable(GameState g, ISaveStore store, int slot) => Read(g, store, slot, out _, out _);
 
         // The slot read whole: SAVE.DAT with the game's layout and every LEVnnn.DAT as a level; false when there is no
-        // SAVE.DAT, a file does not read, the containers do not split by the game's capacities or the saved level is
+        // SAVE.DAT, a file (LEVELS.DAT too) does not read, the containers do not split by the game's capacities or the saved level is
         // neither in the slot nor in the game.
         [NotOriginal(NotOriginalKind.Addition, "a slot whose container block does not split by the game's capacities or whose level the game does not have is not loaded " +
                                                "(the original read such a file over the game's values and entered a level outside LEVELS.DAT's table)")]
@@ -240,14 +241,13 @@ namespace DreamForge.Simulation
                         levels.Add(LevelState.FromWork(n, work, g.Numbers));
                     }
                 }
+                if (save == null || !save.HasGameState) return false;
+                var capacities = Array.ConvertAll(g.Items.Containers, c => c.Capacity);
+                if (capacities.Length > 0 && !save.ReadContainers(capacities)) return false;
+                int saved = save.Level;
+                return levels.Exists(l => l.Number == saved) || g.LevelSource?.Invoke(saved) != null;
             }
-            catch (InvalidDataException) { return false; }
-            catch (ArgumentException) { return false; }
-            if (save == null || !save.HasGameState) return false;
-            var capacities = Array.ConvertAll(g.Items.Containers, c => c.Capacity);
-            if (capacities.Length > 0 && !save.ReadContainers(capacities)) return false;
-            int saved = save.Level;
-            return levels.Exists(l => l.Number == saved) || g.LevelSource?.Invoke(saved) != null;
+            catch (Exception) { return false; }   // whatever a damaged file makes the readers throw
         }
 
         // The level number of a work file's name, LEV000.DAT to LEV999.DAT (any case); null for another file.

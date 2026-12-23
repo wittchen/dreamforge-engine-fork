@@ -89,12 +89,23 @@ namespace DreamForge.Launcher
 #endif
         }
 
+        /// <summary>How long the way back to the list waits for macOS's "open" at most.</summary>
+        const int OpenMilliseconds = 3000;
+
         static bool StartAnew()
         {
             try
             {
                 bool mac = Application.platform == RuntimePlatform.OSXPlayer;
-                using (Process.Start(ProgramRestart.Command(mac, Application.dataPath, Environment.GetCommandLineArgs(), environment))) { }
+                using (var started = Process.Start(ProgramRestart.Command(mac, Application.dataPath, Environment.GetCommandLineArgs(), environment)))
+                {
+                    // macOS: "open" starts the program and ends at once, with an error when the system refuses; one that takes longer counts as started
+                    if (mac && started.WaitForExit(OpenMilliseconds) && started.ExitCode != 0)
+                    {
+                        Debug.LogWarning($"[Launcher] the program can't start anew: open ended with {started.ExitCode}");
+                        return false;
+                    }
+                }
                 Debug.Log("[Launcher] back to the game list: the program starts anew");
                 return true;
             }

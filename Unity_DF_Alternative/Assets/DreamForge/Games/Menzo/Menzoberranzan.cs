@@ -21,6 +21,7 @@ namespace DreamForge.Games
             SteamAppId = 1904550,
             Title = "Menzoberranzan",
             LevelCount = 56,
+            HasCharacterScreenArt = false,
             Saves = MenzoSaves.Layout,
             View = MenzoView.Layout,
             Sprites = MenzoDrawList.Sprites,

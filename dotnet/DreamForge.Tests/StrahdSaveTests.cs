@@ -80,6 +80,23 @@ namespace DreamForge.Tests
             Assert.That((g.ViewSpin, g.Clock.HourMark), Is.EqualTo((0, 1735)), "no level read, no spin; the hour counts from the clock");
         }
 
+        /// <summary>A facing outside the circle, which the original can write (B108), stays in the file and is wrapped as the game takes it over, also in step movement.</summary>
+        [TestCase(-5, 355, 0)]
+        [TestCase(360, 0, 0)]
+        [TestCase(int.MaxValue, 127, 90)]
+        public void AFacingOutsideTheCircleLoads(int stored, int facing, int stepping)
+        {
+            foreach (bool steps in new[] { false, true })
+            {
+                var save = QuickStart();
+                save.Angle = stored;
+                save = SaveGame.Parse(save.ToBytes(), save.Layout);
+                var g = new GameState { StepMovement = steps };
+                DreamForge.Tests.World.TestWorld.RunClicking(g, g.ReadSave(save));
+                Assert.That((save.Angle, g.Facing), Is.EqualTo((stored, steps ? stepping : facing)));
+            }
+        }
+
         /// <summary>
         /// A changed copy of the quick start: step movement puts the party in the middle of its cell and snaps 100 degrees
         /// to 90; the caster bits are recomputed, not taken; ambient and boost come from the end, kept within 0..10 and 0..8.

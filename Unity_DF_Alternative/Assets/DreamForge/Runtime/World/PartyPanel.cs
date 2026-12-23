@@ -15,9 +15,9 @@ namespace DreamForge.World
     /// <summary>
     /// The party from a save (with the simulation its party, which joins and replacements change, as the frame's
     /// strip): portraits, names and hit points along the bottom, and a character sheet (C toggles it, 1-4 pick the
-    /// character). With the simulation (S) C and 1-4 click the first member's or that member's
+    /// character). With the simulation (all three games) C and 1-4 click the first member's or that member's
     /// portrait instead, which opens the game's inventory (SimulationHost.OpenInventory); a game without an inventory
-    /// screen gets this sheet on the simulation's party (<see cref="SheetOnState"/>).
+    /// screen (none of the three) would get this sheet on the simulation's party (<see cref="SheetOnState"/>).
     ///
     /// Data: SAVE.DAT (docs/formats/saves.md), names and labels from T, portraits from RES1 (in the palette of
     /// the level's palette set; 0 in M), item names from OBJECTS.DAT; where they are comes from the profile's
@@ -169,7 +169,7 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The simulation when it runs a game without an inventory screen of its own (InventoryLayout) yet: the character
+        /// The simulation when it runs a game without an inventory screen of its own (InventoryLayout; none of the three): the character
         /// sheet stands in for it, shows the simulation's party and moves items by its pointer; else null.
         /// </summary>
         public GameState SheetOnState
@@ -407,7 +407,7 @@ namespace DreamForge.World
 
         void MoveHeld(ItemPlace to)
         {
-            if (loader.Inventory == null) return;   // the engine's sheet opens only in M and P; S has the game's inventory
+            if (loader.Inventory == null) return;   // the engine's sheet belongs to the old walker; the games have their own inventory
             if (HeldSharedStale)
             {
                 held = null;

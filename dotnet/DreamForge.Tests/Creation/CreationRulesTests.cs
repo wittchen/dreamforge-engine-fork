@@ -513,6 +513,25 @@ namespace DreamForge.Tests.Creation
             Assert.That(m.Status, Is.EqualTo(CreationRules.StatusGone));
         }
 
+        /// <summary>DF-E732: a member rolled with three classes and made with one after going back keeps no level and no experience of the others; -1, since 0 is a level drained away.</summary>
+        [Test]
+        public void GoingBackToOneClassLeavesNothingOfThree()
+        {
+            var s = NewState();
+            CreationRules.Init(s);
+            CreationRules.StartMember(s, 0);
+            s.Current.Race = 1;
+            foreach (var classes in new[] { new[] { 0, 4, 5 }, new[] { 0, -1, -1 } })
+            {
+                CreationRules.ClearClasses(s);
+                SetClasses(s.Current, classes);
+                CreationRules.RollCharacter(s);
+                Assert.That(s.Current.Level(2) > 0, Is.EqualTo(classes[2] >= 0), "the third class's level");
+            }
+            var c = s.Current.ToCharacter();
+            Assert.That(c.Levels.Skip(1).Concat(c.Experience.Skip(1).Select(x => unchecked((int)x))), Is.All.EqualTo(-1));
+        }
+
         // ---- smoke test: two members made the way the screens call the rules, read back with Character.Parse ------------
 
         // The steps of one member: sex, race, classes (taken as the screens take them), alignment, portrait, the review,

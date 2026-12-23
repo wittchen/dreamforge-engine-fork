@@ -167,7 +167,7 @@ namespace DreamForge.Games
             if (g.TestQuestFlag(Companion5) == 0 || ProphetCompanions.Find(g, Companion5) < 0) yield break;
             Deed(g, hooks, 1);
             Deed(g, hooks, 2);
-            yield return Request.Call(ProphetClicks.SoundEnds(g));
+            yield return Request.Call(SoundQueue.WaitEnd(g));
             if (Array.Exists(g.Party, c => c != null && (c.Status & down) == 0 && c.Race != ProphetItems.DeadRace))
             {
                 yield return Request.Call(ProphetCompanions.Says(g, Companion5, 0x2ed, 0xf1, 9));

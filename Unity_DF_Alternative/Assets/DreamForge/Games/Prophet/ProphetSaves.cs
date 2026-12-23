@@ -39,10 +39,13 @@ namespace DreamForge.Games
                   UsedAtPlaceAt = 0x3672, Type36UntilAt = 0x369A, Companion5DueAt = 0x36A2;
 
         /// <summary>
-        /// Bytes no part of the original's program reads or writes, but which it keeps with the save: how many charges follow
-        /// that the file has no other room for, those, then whether the warding scroll was read.
+        /// Bytes no part of the original's program reads or writes, but which it keeps with the save, 0 in every save it began:
+        /// how many charges follow that the file has no other room for, those, then whether the warding scroll was read,
+        /// whether the rule of item 0x94 is still to come, and the locks (<see cref="PutLocks"/>).
         /// </summary>
-        const int FreeAt = 0x36A6, WardingAt = FreeAt + 0x20;
+        const int FreeAt = 0x36A6, FreeBytes = 0x78, WardingAt = FreeAt + 0x20, Item94At = WardingAt + 1, LocksAt = Item94At + 1;
+        /// <summary>The locks' list behind the two bytes for each member, how many it holds, and the bits of a lock that are its cell.</summary>
+        const int LockListAt = LocksAt + 2 * GameState.PartySize, MostLocks = (FreeAt + FreeBytes - LockListAt) / 2, CellBits = 11;
 
         /// <summary>
         /// The counters of what works for the whole party: where each lies, the effects a member adds to it (-1: none), and
@@ -134,6 +137,42 @@ namespace DreamForge.Games
             f[FreeAt] = (byte)more;
             for (int i = 0; i < more; i++) f[FreeAt + 1 + i] = (byte)g.ItemCharges[Layout.Charges + i];
             f[WardingAt] = (byte)(hooks.WardingRead ? 1 : 0);
+            f[Item94At] = (byte)(hooks.Item94Taken ? 1 : 0);
+            PutLocks(g, f, hooks);
+        }
+
+        /// <summary>
+        /// The locks each member failed at as the thief it is now, the latest <see cref="MostLocks"/> of all: for each member how
+        /// many and its level as a thief, then two bytes for each lock, its level over the <see cref="CellBits"/> of its cell.
+        /// </summary>
+        [OriginalBug("DF-E701", "a save held only the last lock each thief had failed at, so after loading he could try all the others again",
+                     "they are kept in bytes of the state block the original saves and never uses (owner, 23 December 2026); a save without them has the last one", "0x0003e4c4, 0x00017a78")]
+        static void PutLocks(GameState g, byte[] f, ProphetHooks hooks)
+        {
+            Array.Clear(f, LocksAt, FreeAt + FreeBytes - LocksAt);
+            var locks = hooks.FailedLocks.FindAll(k => Array.IndexOf(g.Party, k.Thief) >= 0 && k.ThiefLevel == ProphetHooks.ThiefLevel(k.Thief) && k.Level < 0x10000 >> CellBits && k.Cell < 1 << CellBits);
+            locks.RemoveRange(0, Math.Max(0, locks.Count - MostLocks));
+            int at = LockListAt;
+            for (int m = 0; m < GameState.PartySize; m++)
+                foreach (var k in locks)
+                {
+                    if (k.Thief != g.Party[m]) continue;
+                    f[LocksAt + 2 * m]++;
+                    f[LocksAt + 2 * m + 1] = (byte)k.ThiefLevel;
+                    MenzoSaves.Set(f, at, k.Level << CellBits | k.Cell, 2);
+                    at += 2;
+                }
+        }
+
+        static void TakeLocks(GameState g, byte[] f, ProphetHooks hooks)
+        {
+            int at = LockListAt;
+            for (int m = 0; m < GameState.PartySize; m++)
+                for (int n = f[LocksAt + 2 * m]; n > 0 && at < FreeAt + FreeBytes; n--, at += 2)
+                {
+                    int k = MenzoSaves.Int(f, at, 2);
+                    hooks.Remember(g.Party[m], f[LocksAt + 2 * m + 1], k >> CellBits, k & (1 << CellBits) - 1);
+                }
         }
 
         /// <summary>
@@ -154,7 +193,8 @@ namespace DreamForge.Games
                 MenzoSaves.Set(save.Front, at, 0, 4);
             foreach (var counter in Counters) MenzoSaves.Set(save.Front, counter.At, 0, 4);
             MenzoSaves.Set(save.Front, HeightAt, g.Numbers.HeightOnFloor, 4);
-            save.Front[HeldBonusAt] = save.Front[FreeAt] = save.Front[WardingAt] = 0;
+            save.Front[HeldBonusAt] = 0;
+            Array.Clear(save.Front, FreeAt, FreeBytes);
         }
 
         /// <summary>Takes this game's own fields from <paramref name="save"/>, before its level is entered.</summary>
@@ -179,6 +219,8 @@ namespace DreamForge.Games
             hooks.Type36Until = unchecked((uint)Int(Type36UntilAt));
             hooks.Companion5Due = Int(Companion5DueAt);
             hooks.WardingRead = f[WardingAt] != 0;
+            hooks.Item94Taken = f[Item94At] != 0;
+            TakeLocks(g, f, hooks);
             g.HeldBonus = f[HeldBonusAt];
             for (int i = 0; i < Counters.Length; i++) kept.Off[i] = Int(Counters[i].At) - Count(g, i);
             for (int i = Layout.Charges; i < g.ItemCharges.Length; i++)
@@ -192,7 +234,7 @@ namespace DreamForge.Games
         internal static void TakePlace(GameState g, SaveGame save, ProphetHooks hooks)
         {
             int Int(int at) => MenzoSaves.Int(save.Front, at, 4);
-            g.PartyHeight = g.Here == null || ProphetDesert.OneRow(g) ? g.Numbers.HeightOnFloor : Int(HeightAt);
+            g.PartyHeight = g.Here == null || ProphetDesert.OneRow(g) ? g.Numbers.HeightOnFloor : Math.Clamp(Int(HeightAt), MenzoHeight.Floor, MenzoHeight.Highest);
             hooks.PushAngle = Int(PushAngleAt);
             hooks.PushLeft = Int(PushesAt) != 0 ? Int(PushLeftAt) : 0;
         }

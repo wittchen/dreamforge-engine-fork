@@ -406,6 +406,26 @@ namespace DreamForge.Tests.State
                         "the key counts as held for the tick after it; then the picture goes");
         }
 
+        /// <summary>A key taken by the wait right after a peek is not seen by the peek after it.</summary>
+        [Test]
+        public void ATakenKeyIsNotPeekedAgain()
+        {
+            var g = new GameState();
+            var taken = new Out<int>();
+            var peeked = new Out<int>();
+            var runner = new SequenceRunner(PeekTakePeek(g, taken, peeked), g);
+            runner.Advance(0, null);
+            runner.Advance(0, QuickKey);
+            Assert.That((taken.Value, peeked.Value), Is.EqualTo((Keyboard.CodeTable[0x1e], 0)));
+        }
+
+        static System.Collections.Generic.IEnumerable<Request> PeekTakePeek(GameState g, Out<int> taken, Out<int> peeked)
+        {
+            Keyboard.Peek(g);
+            yield return Request.WaitInput(InputMask.Key, 1, taken);
+            peeked.Value = Keyboard.Peek(g);
+        }
+
         /// <summary>A quick key in the frame before a picture does not close it; the next quick key does.</summary>
         [Test]
         public void AKeyBeforeThePictureDoesNotCloseIt()

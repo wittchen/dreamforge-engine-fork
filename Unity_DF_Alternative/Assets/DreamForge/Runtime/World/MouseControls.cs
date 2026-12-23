@@ -118,7 +118,7 @@ namespace DreamForge.World
         readonly MouseLookPointer pointer = new MouseLookPointer();
         Texture2D crosshair;
         bool atMenuEdge;
-        /// <summary>The engine's menu (M, P); with the simulation the game's menu strip is the menu and this stays closed.</summary>
+        /// <summary>The engine's menu; all three games have their own, so it stays closed.</summary>
         bool menuOpen;
         int engineMenuRequests;     // those of the game (GameState.EngineMenuRequests) already answered
         string menuMessage;
@@ -387,7 +387,7 @@ namespace DreamForge.World
 
             var mouse = Mouse.current;
             bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
-            // The menu, the sheet (M, P), the game's inventory (S) and the view from above (Tab) have the mouse.
+            // The engine's menu and sheet, the game's own screens and the view from above (Tab) have the mouse.
             bool captured = loader.Host != null && loader.Host.Captured;   // the game's captured mouse locks the pointer as mouse look does
             bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, Busy || !player.InputEnabled || SimScreenOpen,
                                                kb != null && kb.leftAltKey.isPressed, kb != null && kb.escapeKey.wasPressedThisFrame, clicked);
@@ -501,7 +501,7 @@ namespace DreamForge.World
                 DreamForge.Simulation.Mouse.OutsideWindow(host.State, buttons, ref col, ref row);
                 s = new Vector2Int(col, row);
             }
-            // A game without its inventory screen yet (M): a left click on a portrait opens the engine's sheet instead of reaching the game.
+            // A game without an inventory screen of its own (none of the three): a left click on a portrait opens the engine's sheet instead of reaching the game.
             if (((buttons | taps) & 1) != 0 && mouse.leftButton.wasPressedThisFrame && area.Action == ScreenAction.Portrait && party != null && party.OpenOnState(area.Member))
             {
                 simPressHeld = false;

@@ -18,7 +18,9 @@ namespace DreamForge.Games
         internal const int Returning = 0xd;
         /// <summary>The fire that goes on burning in the figure it strikes.</summary>
         const int Clinging = 0x16;
-        const int SlowBolt = 5, Hold = 7, Bite = 0x18;
+        const int SlowBolt = 5, Hold = 7;
+        /// <summary>A figure's bite sent from afar, which keeps its sender (<see cref="PlacedObject.Sender"/>).</summary>
+        internal const int Bite = 0x18;
 
         /// <summary>The dice of each type; the ones without do harm by a rule of their own or none.</summary>
         [PortedFrom("prophet-code2", "0x0008316c")]

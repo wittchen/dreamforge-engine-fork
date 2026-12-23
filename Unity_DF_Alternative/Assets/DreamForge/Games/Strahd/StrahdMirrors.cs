@@ -18,7 +18,7 @@ namespace DreamForge.Games
 
         /// <summary>
         /// What touching wall type <paramref name="slot"/> does: a wall of a mirror texture (0x242-0x247 on the faces
-        /// towards y) is <see cref="Hurt"/> without quest flag 0x3e; with it a <see cref="Flight"/> in levels 8, 0x12,
+        /// towards x) is <see cref="Hurt"/> without quest flag 0x3e; with it a <see cref="Flight"/> in levels 8, 0x12,
         /// 0x17-0x1a and 0x1f, a <see cref="Gate"/> in levels 0x10 and 0x11, else <see cref="None"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/mirror.c", "story_mirror_kind")]

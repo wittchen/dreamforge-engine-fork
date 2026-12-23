@@ -178,7 +178,17 @@ namespace DreamForge.World
         /// <summary>On macOS, a command key of <paramref name="kb"/> is held.</summary>
         public static bool CommandHeld(Keyboard kb) => Mac && kb != null && (kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed);
 
-        /// <summary>The keyboard for the engine's keys (Tab, M, H, C and the like): none while the command key is held.</summary>
+        /// <summary>The keyboard for the engine's keys (M, H, C and the like): none while the command key is held.</summary>
         public static Keyboard EngineKeyboard => CommandHeld(Keyboard.current) ? null : Keyboard.current;
+
+        /// <summary>
+        /// The developer's helps are on: in the editor only. Off, the lines of the on-screen log don't show (OnScreenLog; its
+        /// notice does) and their keys do nothing (<see cref="DeveloperKeyboard"/>).
+        /// </summary>
+        [DreamForge.Core.NotOriginal(DreamForge.Core.NotOriginalKind.Addition, "a key pressed by mistake changed a player's picture; the helps are off in every player build (owner, 23.12.2026)")]
+        public static bool DeveloperHelps => Application.isEditor;
+
+        /// <summary>The keyboard for the developer's keys, Tab (view from above), - and = (texel aspect) and L (on-screen log): <see cref="EngineKeyboard"/> in the editor, none in a player build.</summary>
+        public static Keyboard DeveloperKeyboard => DeveloperHelps ? EngineKeyboard : null;
     }
 }

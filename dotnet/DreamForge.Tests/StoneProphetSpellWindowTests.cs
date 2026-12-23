@@ -126,6 +126,21 @@ namespace DreamForge.Tests
             Assert.That(SpellBooks.Left(p.G.Party[3].PriestSpells[3]), Is.EqualTo(1), "given up: the copy stays");
         }
 
+        /// <summary>DF-E700: opened before the member may cast again, the window lets it cast once the time is over.</summary>
+        [Test]
+        public void TheWaitRunsOutInTheOpenWindow()
+        {
+            var p = new Play();
+            p.Click(Icon[0]);
+            p.Click(Line(0));
+            p.Click(Icon[0]);
+            p.Click(Line(0));
+            Assert.That((p.Shown, p.Cast.Count), Is.EqualTo((0, 1)), "too soon");
+            p.Frames(p.G.Spells.Panel.BusyTicks);
+            p.Click(Line(0));
+            Assert.That((p.Shown, p.Cast.Count), Is.EqualTo((-1, 2)));
+        }
+
         /// <summary>DF-E438: the paralysed and the petrified cast nothing; the stunned do.</summary>
         [TestCase(0x1000, false)]
         [TestCase(0x100, true)]

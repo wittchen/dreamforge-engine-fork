@@ -265,6 +265,19 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Play(g, g.Story.CellEntered()), Is.Empty);
         }
 
+        /// <summary>Whoever has heard the remark on an item left behind still hears the one on item 0x156, and the other way round (DF-E686).</summary>
+        [Test]
+        public void TwoRemarksDoNotShutEachOtherOut([Values] bool leftFirst)
+        {
+            var g = Started();
+            int Said(bool left)
+            {
+                g.PendingStoryEvent = 0x28;
+                return Play(g, left ? MenzoEvents.ItemLeft(g) : g.Story.DispatchEvent()).Count;
+            }
+            Assert.That((Said(leftFirst), Said(!leftFirst), Said(leftFirst), Said(!leftFirst)), Is.EqualTo((1, 1, 0, 0)));
+        }
+
         /// <summary>A figure that can be talked to or fought goes after the talk and attacks after the other answer.</summary>
         [TestCase(0x60, true)]
         [TestCase(0x90, false)]

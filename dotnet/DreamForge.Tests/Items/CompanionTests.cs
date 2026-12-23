@@ -45,11 +45,13 @@ namespace DreamForge.Tests.Items
             g.NpcTemplates[2].Effects = 0x20;
             g.NpcTemplates[2].Identified = 0x7;
             g.NpcTemplates[2].HandCooldown[0] = 500;
+            g.OpenContainers[1] = new OpenContainer { Kind = 1 };
             Assert.That(Companions.JoinFreeSlot(g), Is.True);
             var m = g.Party[1];
             Assert.That((m.Name, m.Status, m.Caster, g.Dialogue.Pc), Is.EqualTo(("TEMPLATE2", 0x80, 4, 2)));
             Assert.That(m.Thac0, Is.Not.EqualTo(99).And.EqualTo(Advancement.Thac0(g, 1)), "THAC0 computed again");
             Assert.That((m.Effects, m.Identified, m.HandCooldown[0]), Is.EqualTo((0, 0, 0)), "the run-time part cleared");
+            Assert.That(g.OpenContainers[1].Kind, Is.EqualTo(-1), "DF-E724: the window of the one who had the slot before");
             Assert.That(g.NpcTemplates[2].Effects, Is.EqualTo(0x20), "the template itself stays");
             Assert.That(g.Party[3].Status, Is.EqualTo(0x8000), "only the first empty slot");
         }
