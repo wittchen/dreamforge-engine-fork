@@ -16,6 +16,7 @@ namespace DreamForge.Simulation
         public virtual IEnumerable<Request> FixtureTouched(int fixture, Out<int> result) { yield break; }
         public virtual void LevelEntryFlags(int level) { }
         public virtual IEnumerable<Request> SetPresence() { yield break; }
+        public virtual IEnumerable<Request> BeforeColours() { yield break; }
         public virtual IEnumerable<Request> Arrive(int level, int oldLevel) { yield break; }
         public virtual IEnumerable<Request> Teleported(int oldLevel) { yield break; }
         public virtual bool StoryState(int argument, out bool closeObject) { closeObject = false; return false; }

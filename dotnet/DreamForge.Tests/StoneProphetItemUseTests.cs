@@ -78,6 +78,21 @@ namespace DreamForge.Tests
             Assert.That(g.MessageText, Is.Not.Empty);
         }
 
+        /// <summary>Clicks made while something is used are dropped, but not those made while a scroll is read.</summary>
+        [TestCase(Healing, false)]
+        [TestCase(0xdc, true)]
+        public void ClicksDuringTheUseAreDropped(int item, bool kept)
+        {
+            var g = Party();
+            g.Party[0].HitPoints = 5;
+            g.Party[0].Items[Hand0] = item;
+            var use = g.Story.UseItem(0, 0, -1, new Out<int>()).GetEnumerator();
+            g.Input.ClickHead = 3;
+            g.Input.ClickTail = 1;
+            while (use.MoveNext()) { }
+            Assert.That(WorldClicks.Pending(g), Is.EqualTo(kept));
+        }
+
         /// <summary>One is gone, not the same thing in the other hand; only healing from a hand keeps the hand busy.</summary>
         [TestCase(Healing, 10)]
         [TestCase(Ointment, 0)]

@@ -161,6 +161,7 @@ namespace DreamForge.Games
                 case ProphetFilms.Tenth:
                     const int floor = 0x22;
                     g.Here.Data.SetFloorTile(floor);
+                    g.WallsChanged++;   // the floor is built with the walls
                     ProphetFilmsScenes.Change(g, 0x8a, 0x8b);
                     ProphetFilmsScenes.Change(g, 0x8c, 0x8d);
                     g.SetQuestFlag(0x75);

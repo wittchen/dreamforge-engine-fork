@@ -56,6 +56,8 @@ namespace DreamForge.World
         public bool ScreenPaletteDimmed { get; set; }
         /// <summary>The option "Palette Intensity" every palette here is brightened by (GameOptions.PaletteIntensity; ScreenPalettes.Brightened).</summary>
         public int PaletteIntensity { get; set; }
+        /// <summary>The view rolls out of its window (<see cref="RolledView"/>): no Detect labels over it.</summary>
+        public bool ViewRolls { get; set; }
         /// <summary>How many palette fades out and in the game ran (GameState.PaletteFadesOut, PaletteFadesIn).</summary>
         public int FadesOut { get; set; }
         public int FadesIn { get; set; }
@@ -292,7 +294,7 @@ namespace DreamForge.World
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;
             }
-            DrawDetectLabels();   // part of the 3D view: under the view picture, the message line and the page
+            if (!ViewRolls) DrawDetectLabels();   // part of the 3D view: under the view picture, the message line and the page
             // The pictures of the game's sequences (the view picture, the defeat's wipe, the page) show also when the frame
             // is hidden (H), in the screen's place: the game waits for a click on them. Not in the view from above: there
             // the eye is off, nothing is pumped and no click could close them; they show again when the view comes back.

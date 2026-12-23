@@ -40,7 +40,11 @@ namespace DreamForge.Games
                 Keyboard.Drain(g);
                 PartyDrive.Accelerate(g);
                 m.IntentA = -1;
-                if (g.PauseRequested != 0) yield return Request.Call(GamePause.Run(g));
+                if (g.PauseRequested != 0)
+                {
+                    yield return Request.Call(GamePause.Run(g));
+                    WorldClicks.Flush(g);
+                }
                 Keyboard.Drain(g);
                 Ticks.FrameMark(g);
                 HandUse.ExpireTimers(g);

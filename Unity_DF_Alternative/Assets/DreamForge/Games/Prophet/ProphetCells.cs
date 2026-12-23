@@ -96,7 +96,7 @@ namespace DreamForge.Games
         }
 
         /// <summary>The time of a fall: a view of 0x100 rows rolls up by 0x20 a tick.</summary>
-        const int FallTicks = 0x100 / 0x20;
+        const int ViewRows = 0x100, RollStep = 0x20;
 
         static bool IsOpen(CellRecord pit) => (pit.Flags & 3) != 0;
 
@@ -109,7 +109,6 @@ namespace DreamForge.Games
 
         [PortedFrom("prophet-code2", "0x0004f038, 0x00019d28")]
         [OriginalBug("DF-E342", "through a pit, a party still held up by a spell came out a hair below the floor, where it could neither walk nor fall", "it comes out on the floor (owner, 22 December 2026)", "0x0004f038")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the picture that rolls upwards during the fall (0x0003413c); its time passes")]
         static IEnumerable<Request> FallThrough(GameState g, int col, int row, CellRecord pit)
         {
             pit.Flags = (byte)(pit.Flags & ~3 | 1);
@@ -122,14 +121,21 @@ namespace DreamForge.Games
             yield return Request.Call(ProphetHeight.Fall(g));
         }
 
-        /// <summary>The cry of a party that fell, where it comes out: before anything happens there, and over the sound of the way.</summary>
+        /// <summary>
+        /// The cry of a party that fell, where it comes out: before anything happens there, and over the sound of the way.
+        /// Meanwhile the view from above the pit rolls upwards, a step a tick, until all is black; so it stays up to the next scene.
+        /// </summary>
         [PortedFrom("prophet-code2", "0x0003413c")]
         internal static IEnumerable<Request> Fallen(GameState g, ProphetHooks hooks)
         {
             if (!hooks.Falls) yield break;
             hooks.Falls = false;
             Cry(g, true);
-            yield return Request.Frame(FallTicks);
+            for (int rows = RollStep; rows <= ViewRows; rows += RollStep)
+            {
+                g.Scene.RolledUp = rows;
+                yield return Request.Frame(1);
+            }
         }
 
         /// <summary>The ways the story opens: each needs its quest flags.</summary>

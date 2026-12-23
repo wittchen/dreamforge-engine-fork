@@ -67,8 +67,9 @@ namespace DreamForge.Games
                     else if ((m.Flags & SmallBit) != 0) changed = Run(g, m, index);
                     else if (type.Frames != 0)
                     {
+                        if (m.Type == Type36) changed = Walk(g, m, type, index);      // it has none of the bits, yet its rule near the party
                         w.Frame = (w.Frame + 1) % type.Frames;
-                        changed = type.Frames > 1;
+                        changed |= type.Frames > 1;
                     }
                     break;
                 case 1:
@@ -221,7 +222,7 @@ namespace DreamForge.Games
         }
 
         /// <summary>Type 0x36 has a rule of its own near the party, by a song group and a tick; <see cref="ProphetFilmsEnd.Step"/> ends it.</summary>
-        internal const int Type36 = 0x36;
+        public const int Type36 = 0x36;
         const uint Type36Ticks = 0x438;
 
         [PortedFrom("prophet-code2", "0x00036f74")]

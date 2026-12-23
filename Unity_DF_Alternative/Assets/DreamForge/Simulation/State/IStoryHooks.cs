@@ -46,6 +46,9 @@ namespace DreamForge.Simulation
         /// </summary>
         IEnumerable<Request> SetPresence();
 
+        /// <summary>What is still shown in the colours of the level left, when the new one is read.</summary>
+        IEnumerable<Request> BeforeColours();
+
         /// <summary>
         /// What arriving in level <paramref name="level"/> from <paramref name="oldLevel"/> starts: the pending story
         /// event and the game's rules on arriving (level_arrival_events, the story part of level_enter,

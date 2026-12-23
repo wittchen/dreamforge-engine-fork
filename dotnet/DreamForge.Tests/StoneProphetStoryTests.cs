@@ -122,6 +122,18 @@ namespace DreamForge.Tests
             Assert.That((m.Dead, m.Absent, Flag(g, 0x4f)), Is.EqualTo((false, true, level != 0xc)));
         }
 
+        /// <summary>A figure of type 0x36 has none of the bits that let a figure act; near the party it is gone all the same, and its event comes.</summary>
+        [Test]
+        public void Type36GoesWhenThePartyIsNear()
+        {
+            var g = Start();
+            var type = g.TypeNumbered(ProphetFigures.Type36);
+            var m = new PlacedObject { Type = ProphetFigures.Type36, Flags = type.Flags, Walk = FigureWalkState.Facing(0), Row = g.PartyY + 0x10000, Col = g.PartyX };
+            g.Here.Monsters.Add(m);
+            ProphetFigures.Step(g, g.Here.Monsters.Count - 1, out _);
+            Assert.That((m.Absent, g.PendingStoryEvent), Is.EqualTo((true, 0x42)));
+        }
+
         /// <summary>DF-E520: after its farewell companion 8's own flag is off everywhere; the others are set by the level.</summary>
         [Test]
         public void Companion8CanBeMetAgain([Values(1, 0x28)] int level)

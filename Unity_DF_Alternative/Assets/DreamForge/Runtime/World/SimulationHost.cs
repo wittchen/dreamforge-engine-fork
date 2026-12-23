@@ -47,6 +47,7 @@ namespace DreamForge.World
         LevelLoader loader;
         OnScreenLog screenLog;
         ScreenOverlay screens;
+        RolledView rolled;
         GameState g;
         SequenceRunner runner;
         SimulationInput input;
@@ -171,6 +172,8 @@ namespace DreamForge.World
             screenLog = GetComponent<OnScreenLog>();
             screens = GetComponent<ScreenOverlay>();
             if (screens == null) screens = gameObject.AddComponent<ScreenOverlay>();
+            rolled = GetComponent<RolledView>();
+            if (rolled == null) rolled = gameObject.AddComponent<RolledView>();
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[SIM] " + line));
             if (settings.Presentation.InBetweenFrames) between = new SceneInBetween();
         }
@@ -359,6 +362,8 @@ namespace DreamForge.World
                 loader.PlaceParty(x, y, yaw);
                 loader.PlaceFigures(between);
             }
+            rolled.Show(s.RolledUp);
+            screens.ViewRolls = s.RolledUp != 0;
             screens.PaletteSet = g.PaletteSet;
             screens.PaletteIntensity = g.Options.PaletteIntensity;
             screens.ScreenPalette = g.ScreenPalette;

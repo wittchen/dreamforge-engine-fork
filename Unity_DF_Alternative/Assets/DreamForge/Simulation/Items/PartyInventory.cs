@@ -316,11 +316,13 @@ namespace DreamForge.Simulation
 
         static bool CarriesDouble(GameState g, int member) => Array.IndexOf(g.Items.DoubleLoadRaces, g.Party[member].Race) >= 0;
 
+        [OriginalBug("DF-E620", "the rows of the exceptional strengths are those of 19 to 23 as well, so a member whom a spell, a potion or an item raised from 18/51 or more to 19 could carry less",
+                     "above 18 the row of 18/00, in all three games (Thomas, 23.12.2026)", "src/game/ui/inventory.c:473-475")]
         static int CurrentRow(GameState g, int member)
         {
             var c = g.Party[member];
             int strength = c.Ability[Strength];
-            return Bounded(g, strength == 18 ? Row(strength, c.ExceptionalStrength) : strength - 2);
+            return Bounded(g, strength > 18 ? Row(18, 100) : strength == 18 ? Row(strength, c.ExceptionalStrength) : strength - 2);
         }
 
         /// <summary>The pounds the encumbrance band counts for member <paramref name="member"/>: what it carries, half of it for <see cref="ItemTables.HalfWeightRace"/>.</summary>

@@ -152,7 +152,7 @@ namespace DreamForge.Tests.Menzo
         [TestCase(18, 1, 0, 111, 0)]
         [TestCase(18, 100, 0, 160, 0)]
         [TestCase(10, 100, 0, 41, 1)]
-        [TestCase(19, 0, 0, 136, 1)]
+        [TestCase(19, 0, 0, 335, 0)]
         public void LoadLevel(int strength, int exceptional, int race, int pounds, int level)
         {
             var g = World(defs: new[] { new Def(Load, 0, weight: 200), new Def(Plain, 0, weight: pounds % 100 * 2) });
