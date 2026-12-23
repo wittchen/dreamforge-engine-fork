@@ -104,10 +104,11 @@ namespace DreamForge.Simulation
         /// (<see cref="PartyInventory.MemberGive"/>). One without a thrower stays where it is (B1102).
         /// </summary>
         [PortedFrom("menzo-code2", "0x0002d5c8")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the spell item that comes back to its hand like a weapon comes with the spells")]
         public static void ReturnToThrowers(GameState g)
         {
             if (!g.Items.ReturnBeforeLeaving || g.Here == null) return;
+            foreach (var m in g.Missiles)
+                if (m.Type == g.Combat.ReturningMissile) Missiles.BackInHand(g, m.Owner);
             foreach (var item in g.Here.FloorItems.ToArray())
             {
                 if (!item.Flying || item.Owner >= GameState.PartySize || Array.IndexOf(g.Items.ReturningWeapons, item.Type) < 0) continue;

@@ -4,6 +4,7 @@
 // bases, the speaker, the flags of the run, and the INIT entries the conversations count from. The interpreter, the
 // conversation screen and the companions read and write it as the original did its globals.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 
@@ -32,8 +33,28 @@ namespace DreamForge.Simulation
         public Func<int, bool> OverView = _ => false;
         /// <summary>The conversations after whose end the screen stays dark, because what started them goes on with a screen of its own.</summary>
         public Func<int, bool> StaysDark = _ => false;
+        /// <summary>The conversations a right click leaves at the answers; elsewhere it counts as a left one.</summary>
+        public Func<int, bool> RightClickLeaves = _ => true;
+        /// <summary>Whether a member meets a condition of the scripts.</summary>
+        public Func<GameState, Character, int, bool> Holds = (g, c, condition) => DialogueRules.Holds(c, condition);
+        /// <summary>
+        /// A picture field that opens before the first picture and closes at the end, as large as the first picture is
+        /// (<see cref="DialogueState.Field"/>); <see cref="OpenField"/>'s second argument is true when the answers are on the page already. Null: the layout's field.
+        /// </summary>
+        public Func<GameState, bool, IEnumerable<Request>> OpenField;
+        public Func<GameState, IEnumerable<Request>> CloseField;
+        /// <summary>"Anyone" is first a member of the player's own who is able, and never one of this people, but for an answer nobody else can give (-1: as in Menzoberranzan).</summary>
+        public int SilentRace = -1;
+        /// <summary>The pointer shows no held item while a conversation has the screen.</summary>
+        public bool HidesHeldItem;
+        /// <summary>The companions who will not leave when they are asked (<see cref="IStoryHooks.CompanionAsked"/>).</summary>
+        public Func<GameState, int, bool> Refuses = (g, slot) => false;
+        /// <summary>The song of a group that op 29 plays.</summary>
+        public int MusicSong = MusicPlayer.LevelSong;
         /// <summary>The COLORS entry of the conversation screen, which then comes out of the dark and goes back into it; -1: it shows in the view's palette, without fades.</summary>
         public int Palette = -1;
+        /// <summary>The entry of each conversation, where they have their own (<see cref="Palette"/> then only says that there are any).</summary>
+        public Func<GameState, int, int> PaletteOf;
         /// <summary>The conversation's text as it goes on, for the game's print button; null: the game has none.</summary>
         public ConversationPrint Print;
     }
@@ -66,6 +87,8 @@ namespace DreamForge.Simulation
         public int VoiceSoundBase = -1;
         /// <summary>The sound effect script op 28 counts from (gd->snd_base_script, INIT entry 13); -1 none.</summary>
         public int ScriptSoundBase = -1;
+        /// <summary>The song group script op 29 counts from.</summary>
+        public int MusicBase;
 
         // The conversation running (or the last one).
         /// <summary>How the game's conversations differ; its hooks set it.</summary>
@@ -110,6 +133,13 @@ namespace DreamForge.Simulation
         public uint FrameMark;
         /// <summary>The conversation's local flags, flag n in bit n (g_dialogue_local_flags, ops 30 to 34).</summary>
         public int LocalFlags;
+        /// <summary>How many conversations have run before this one on the same screen (<see cref="IStoryHooks.NextConversation"/>).</summary>
+        public int ChainPlace;
+        /// <summary>The pictures op 45 has forbidden, and the one op 35 drew last.</summary>
+        public readonly HashSet<int> LeftOut = new HashSet<int>();
+        public int LastVariant = -1;
+        /// <summary>The picture field of this conversation, where the first picture sets it; empty before that.</summary>
+        public ScreenBox Field;
         /// <summary>The five timers (g_dialogue_timers, op 15).</summary>
         public readonly DialogueTimer[] Timers = new DialogueTimer[TimerCount];
         /// <summary>Party members the party panel draws greyed out, 1 each (g_dialogue_member_greyed): the members who do not speak, the members who cannot be dropped.</summary>

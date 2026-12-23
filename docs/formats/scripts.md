@@ -61,13 +61,13 @@ Five repeating timers (opcode 15) run while the script waits for a click (the NP
 | 42 | flag, pairs | party remark, once unless the flag is `0xFFFF`. M: works in the first answer's place, whose pairs it overwrites | M, P |
 | 43 | speech, speaker, text | a line on a speech page: speaker below 10 a member, otherwise the portrait of that number | M, P |
 | 44 | – | marks "inside a call", so that op 17 waits. M's timers put the mark back after their script | M, P |
-| 45 | n, n words | fill a table of pictures | P |
+| 45 | n, n pictures | pictures this conversation does not draw: ops 16, 35, 37 and 38 pass them over | P |
 | 46 | item, slot, target | jump if an item is in a slot | P |
 | 47 | item, count, target | jump if the party has exactly that many | P |
-| 48, 49 | number | set a numbered flag once and lower, raise a counter | P |
-| 50 | character | a built-in character leaves | P |
-| 51, 52, 53 | target | jump if the counter is above 4, if any of a block of flags is set, on five flag pairs | P |
-| 54 | number, target | jump if a variable has that value | P |
+| 48, 49 | number | break promise n, do deed n: its flag once, and the count of deeds down or up | P |
+| 50 | character | a companion leaves without a word; what it carries falls to the floor | P |
+| 51, 52, 53 | target | jump if the count is above 4, if any deed is done, if a promise is broken that no deed made up for | P |
+| 54 | number, target | jump if this is the place in the row of conversations (see below) | P |
 | 55 | n, n words | preload pictures | P |
 
 ### Menzoberranzan's rules
@@ -82,6 +82,21 @@ Read from its own program (`menzo-code2`, 0x29b18) and built in `Simulation/Scri
 - Op 17 shows the whole screen the first time, then the picture field only.
 - Conversations 1, 10, 14, 19–21, 30, 32, 35, 36 and 50 run over the view: lines and remarks on speech pages, no screen, no answers.
 - Conversations are held by the figure types 0x31 and up (number = type − 0x31), by a wall picture (0x17), by items (0x21, 0x32) and by the story's events.
+
+### Stone Prophet's rules
+
+Read from its own program (`prophet-code2`, 0x2e1e4) and built in `Games/Prophet/ProphetConversations` and, behind `ScriptForm.StoryOps`, in the shared interpreter. All 48 scripts read whole and end (`StoneProphetConversationTests`). No script uses ops 45, 48 and 54. As Menzoberranzan's, but for:
+
+- **Tests of the speaker.** 0 to 0x18 are the other games'. 0x19 to 0x1c: people 6 to 9. 0x1e to 0x23: fighter, ranger, paladin, mage, cleric, thief. 0x24, 0x25: male, female. 0x26: anyone, and the end of a list (0x21 in the other games). 0x27: companion 0.
+- **Anyone** is a member who can act and is no companion, else one who can act; people 9 speaks only an answer, and only when nobody else can (DF-E525).
+- Ops 9 and 13 with flag 0x80 ask whether the party understands foreign writing (one helm; the spells follow), not a flag.
+- Op 28's sounds have no base; op 29 plays song 0 of group INIT 44 + number. Scripts are counted from INIT 19 alone.
+- **The picture field** is as large as the first picture drawn. It is a scroll: op 17 unrolls it the first time, and it rolls up at the end of each conversation.
+- Op 35 never draws the same picture twice in a row. The original tested one by lot and drew another (DF-E524).
+- **A row of conversations.** Four figures who stand together speak by turns: 7, 0x1d, 7, 0xe, 0x16, 0x1d, 0x16, 0xe, 0x1d, 0x16, 7, without those who are not there. Local flag 15 + place is on in each. After that, and after any other conversation, one that a flag asks for follows (0x2d: 0x1f, 0x33: 0xe). Text base and op 45's list last through the row, all else begins anew. Each shows in its own colours (DF-E523).
+- Colours: `COLORS` entry 0x12 + number; 5, 0xb, 0xc and 0x15 have others by night (0x36 to 0x39).
+- Conversations 0x24 to 0x2d and 0x31 to 0x3a run over the view. 0x1c has a narrower answer field and is not left by the right button.
+- Conversations 3, 4, 0x18 and 0x1e are started by scenes and items, all others by a click on a figure of type 0x31 + number. 0x31 to 0x3a need a party that understands animals.
 
 ## Speech, sound and music (S)
 

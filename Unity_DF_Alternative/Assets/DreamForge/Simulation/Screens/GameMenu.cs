@@ -101,22 +101,9 @@ namespace DreamForge.Simulation
                     case Pray:
                     case Memorize:
                     {
-                        g.SpellBook.Bright = false;
-                        int heldItem = g.HeldItem, heldFlag = g.HeldFlag;
-                        g.SetHeldItem(-1, 0);
                         var shown = new Out<int>();
-                        if (highlighted == Pray) yield return Request.Call(SpellBookScreen.ScreenPriest(g, shown));
-                        else yield return Request.Call(SpellBookScreen.ScreenMage(g, shown));
-                        if (shown.Value != 0)
-                        {
-                            yield return Request.Call(ViewRedraw.Redraw(g));
-                            g.ScreenPalette = SpellBookScreen.NoPalette;    // pal_load(g_palette_set)
-                            g.PaletteFadesIn++;
-                            redraw = true;
-                            yield return Request.Frame(SpellBookScreen.FadeTicks);
-                        }
-                        else yield return Request.Frame(1);
-                        g.SetHeldItem(heldItem, heldFlag);
+                        yield return Request.Call(BookEntry(g, highlighted == Pray, shown));
+                        if (shown.Value != 0) redraw = true;
                         break;
                     }
                     case Load:
@@ -150,6 +137,27 @@ namespace DreamForge.Simulation
             g.MenuOpen = false;
         }
 
+        /// <summary>A menu's pray and memorize entries: the book screen, the item on the pointer put aside meanwhile; <paramref name="shown"/> gets 0 when nobody has such a book.</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
+        public static IEnumerable<Request> BookEntry(GameState g, bool pray, Out<int> shown)
+        {
+            g.SpellBook.Bright = false;
+            int heldItem = g.HeldItem, heldFlag = g.HeldFlag, heldBonus = g.HeldBonus;
+            g.SetHeldItem(-1, 0);
+            if (pray) yield return Request.Call(SpellBookScreen.ScreenPriest(g, shown));
+            else yield return Request.Call(SpellBookScreen.ScreenMage(g, shown));
+            if (shown.Value != 0)
+            {
+                yield return Request.Call(ViewRedraw.Redraw(g));
+                g.ScreenPalette = SpellBookScreen.NoPalette;    // pal_load(g_palette_set)
+                g.PaletteFadesIn++;
+                yield return Request.Frame(SpellBookScreen.FadeTicks);
+            }
+            else yield return Request.Frame(1);
+            g.SetHeldItem(heldItem, heldFlag);
+            g.HeldBonus = heldBonus;
+        }
+
         // The automap entry: the automap screen, which draws the view again itself when it is left.
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
         static IEnumerable<Request> AutomapEntry(GameState g, GameMenuLayout l)
@@ -161,7 +169,7 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> QuitEntry(GameState g, string prompt)
         {
             var answer = new Out<int>();
-            yield return Request.Call(ConfirmDialog.Ask(g, prompt, answer));
+            yield return Request.Call(ConfirmDialog.Ask(g, prompt, answer, textFont: g.SaveScreen?.QuestionFont ?? ConfirmDialog.Font));
             if (answer.Value != 0)
             {
                 yield return Request.Call(GameExit.Run(g, -1));

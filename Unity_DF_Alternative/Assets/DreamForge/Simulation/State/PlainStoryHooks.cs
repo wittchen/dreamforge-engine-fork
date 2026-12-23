@@ -23,6 +23,8 @@ namespace DreamForge.Simulation
         public virtual IEnumerable<Request> DispatchEvent() { yield break; }
         public virtual int PointerTarget(int kind, int index) => 0;
         public virtual IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled) { yield break; }
+        public virtual IEnumerable<Request> WallSpoken(int picture) { yield break; }
+        public virtual (int File, int Entry, int Turns)? SpeakerPicture(int speaker) => null;
         public virtual IEnumerable<Request> ItemPickedUp(int type) { yield break; }
         public virtual void ItemTaken(int type) { }
         public virtual IEnumerable<Request> UseItem(int member, int hand, int target, Out<int> handled) { yield break; }
@@ -74,6 +76,10 @@ namespace DreamForge.Simulation
         public virtual IEnumerable<Request> CompanionFarewell(int slot) { yield break; }
         public virtual bool ConversationKeepsMusic(int conversation) => false;
         public virtual bool ConversationSkipsMusic(int conversation) => false;
+        public virtual IEnumerable<Request> CompanionAsked(int slot, Out<int> stays) { yield break; }
+        public virtual IEnumerable<Request> ScriptOp(int op, Out<int> handled) { yield break; }
+        public virtual bool ScriptFlag(int flag, out bool set) => set = false;
+        public virtual int NextConversation(int conversation) => -1;
         public virtual bool StaysInConversation(int conversation, int member) => false;
         public virtual IEnumerable<Request> ConversationPlayed(int conversation) { yield break; }
         public virtual IEnumerable<Request> ConversationEnded(int conversation, uint[] flagsAtStart, Out<int> musicBack) { musicBack.Value = 1; yield break; }

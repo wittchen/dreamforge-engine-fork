@@ -44,6 +44,8 @@ namespace DreamForge.Formats
         public bool OpenDoorsStay;
         /// <summary>A life record's bytes in a work file (<see cref="LevelWork"/>): a figure's, a fixture's and a floor item's; S's three are one struct.</summary>
         public int WorkFigureSize = LevelWork.LifeRecordSize, WorkFixtureSize = LevelWork.LifeRecordSize, WorkItemSize = LevelWork.LifeRecordSize;
+        /// <summary>The most figures a level can hold, and its widest row and highest column, in a work file.</summary>
+        public int MaxFigures = LevelWork.MaxMonsters, MaxWidth = LevelWork.MaxWidth;
         /// <summary>A work file holds first this many bytes of every record of a kind (the places), then the rest of every record (M: 0x10); 0: the records whole, one after the other (S).</summary>
         public int WorkPlaceSize;
         /// <summary>The level that is made of regions with walls of their own (P: the desert); null none.</summary>
@@ -371,6 +373,15 @@ namespace DreamForge.Formats
 
         /// <summary>Sets the map word of cell index <paramref name="cell"/> (its low 16 bits).</summary>
         public void SetWordAt(int cell, int word) => Cells[cell] = new Cell((byte)word, (byte)(word >> 8));
+
+        /// <summary>Changes the floor's tile at run time, in the header and in the bytes a work file is written from (M, P).</summary>
+        public void SetFloorTile(short tile)
+        {
+            Header.FloorTile = tile;
+            if (Layout.HeaderFormat == LevelHeaderFormat.TextureTables || HeaderBytes == null || HeaderBytes.Length < 9) return;
+            HeaderBytes[7] = (byte)tile;
+            HeaderBytes[8] = (byte)(tile >> 8);
+        }
 
         /// <summary>Changes a cell's wall type (byte 0, bits 0x3F) at run time, keeping its other bits.</summary>
         public void SetWallType(int x, int y, int wallType)

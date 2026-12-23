@@ -46,15 +46,16 @@ namespace DreamForge.Games
 
         /// <summary>Where the desert has one row of walls, a party in the air sinks to the floor, a third of its height at a time, unharmed.</summary>
         [PortedFrom("prophet-code2", "0x00019c80, 0x000342b0")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the line the party says then comes with the story")]
         public static IEnumerable<Request> Sink(GameState g)
         {
+            bool sinks = g.PartyHeight != Floor;
             while (g.PartyHeight > Floor)
             {
                 g.PartyHeight = Math.Max(Floor, g.PartyHeight - g.PartyHeight / 3);
                 yield return Request.Call(ProphetMainLoop.Render(g));
                 yield return Request.Frame(3);
             }
+            if (sinks) g.PendingStoryEvent = 0x69;
         }
 
         /// <summary>This frame's clicks on the bar, and the pointer while a button pressed there is held. For the main loop, before the clicks are run.</summary>

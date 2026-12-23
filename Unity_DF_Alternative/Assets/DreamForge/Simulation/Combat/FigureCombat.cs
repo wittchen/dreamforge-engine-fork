@@ -49,7 +49,6 @@ namespace DreamForge.Simulation
         [PortedFrom("menzo-code2", "0x0001f8b4")]
         [OriginalBug("DF-E372", "the blow landed when the party was in reach on one of the two axes only, and that of an attack with a special effect at any distance",
                      "Thomas, 22.12.2026: a blow lands only in reach on both axes", "0x0001f8b4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "a figure whose own missile or blow falls back on it comes with the spells")]
         [NotOriginal(NotOriginalKind.Addition, "session, 22.12.2026: the type's own bits for a drain of strength, paralysis, poison and disease are not read: no figure type of the game has any")]
         public static IEnumerable<Request> Blow(GameState g, int index)
         {
@@ -60,8 +59,11 @@ namespace DreamForge.Simulation
             if (!PartyMotion.SharesHeight(g, figure.Raise, type.Height)) yield break;
             if ((attack.Flags & NpcAttack.Ranged) != 0)
             {
-                if (Monsters.Below(g, 100) > HoldsFire)
-                    yield return Request.Call(Missiles.Launch(g, (attack.Flags & NpcAttack.Lightning) != 0 ? LightningMissile : FireMissile,
+                int missile = (attack.Flags & NpcAttack.Lightning) != 0 ? LightningMissile : FireMissile;
+                if (Monsters.Below(g, 100) <= HoldsFire) yield break;
+                if ((figure.Flags & BacklashBit) != 0) yield return Request.Call(StruckByOwn(g, index, missile));
+                else
+                    yield return Request.Call(Missiles.Launch(g, missile,
                                                               FigureWalk.Bearing(figure.Row, figure.Col, g.PartyY, g.PartyX) % 360, Missiles.CasterFigure, figure.Row, figure.Col));
                 yield break;
             }
@@ -84,6 +86,18 @@ namespace DreamForge.Simulation
                 if (g.Story != null) yield return Request.Call(g.Story.BlowLanded(figure, target));
             }
             yield return Request.Call(CombatFlow.CheckAllDown(g));
+        }
+
+        /// <summary>A figure with this bit is struck by the next missile it launches itself, which takes the bit.</summary>
+        public const int BacklashBit = 2;
+
+        // The missile's dice, times nobody's multiplier.
+        [PortedFrom("menzo-code2", "0x0001f850")]
+        static IEnumerable<Request> StruckByOwn(GameState g, int index, int missile)
+        {
+            var dice = g.Combat.MissileDice[missile];
+            g.Here.Monsters[index].Flags &= ~BacklashBit;
+            yield return Request.Call(CombatFlow.DamageMonster(g, index, Dice.Roll(g.Random, dice.Count, dice.Sides, dice.Add, 0) * g.Combat.NobodyMultiplier, 0));
         }
 
         /// <summary>

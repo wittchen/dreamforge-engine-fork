@@ -14,7 +14,6 @@ namespace DreamForge.Games
         /// that has taken a fixture's shape, and the types whose quest flags say so.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00032608, 0x00033e24")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the two fixtures the story puts beside a figure (types 0x32 and 0x4e) and their events come with the story")]
         public static void Set(GameState g, bool loading)
         {
             var figures = g.Here.Monsters;
@@ -33,9 +32,25 @@ namespace DreamForge.Games
                     }
                 }
                 m.Absent = away;
+                if (m.Type == 0x32) Leave(g, m, 0x70, 0xc, 7, 0x41);
+                else if (m.Type == 0x4e) Leave(g, m, 0x71, 0x1c, 0x2a, 0x4c);
             }
         }
 
+        // With the flag on and the party within four cells by four from there on, a fixture stands in the figure's place, once.
+        [PortedFrom("prophet-code2", "0x00032608, 0x00032440")]
+        static void Leave(GameState g, PlacedObject m, int flag, int firstCol, int firstRow, int story)
+        {
+            const int left = 0x50, face = 2, cells = 4;
+            int col = (g.PartyX >> 16) - firstCol, row = (g.PartyY >> 16) - firstRow;
+            if (g.TestQuestFlag(flag) == 0 || col < 0 || col >= cells || row < 0 || row >= cells) return;
+            g.Here.Fixtures.Add(new PlacedObject { Row = m.Row, Col = m.Col, Cell = m.Cell, Type = left, Face = face });
+            g.FiguresChanged++;
+            g.ClearQuestFlag(flag);
+            g.PendingStoryEvent = story;
+        }
+
+        [NotOriginal(NotOriginalKind.Placeholder, "flag 0x57 comes on with the first harm done to a figure of type 0x15 (0x00023880), with the fight")]
         static bool KeptAway(GameState g, PlacedObject m)
         {
             bool Flag(int i) => g.TestQuestFlag(i) != 0;

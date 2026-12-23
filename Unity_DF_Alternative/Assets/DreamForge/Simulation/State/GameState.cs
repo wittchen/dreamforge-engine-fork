@@ -31,7 +31,7 @@ namespace DreamForge.Simulation
         public int DetectUndead, DetectEnemies, SeeIllusions, DetectMagic;
         /// <summary>The item held by the cursor (-1: none) and its identified flag (pnt->cursor.held_item, held_identified).</summary>
         public int HeldItem = -1, HeldFlag;
-        /// <summary>The magic bonus a weapon taken onto the cursor brought with it, in a game whose saves hold it (M); no rule reads it yet.</summary>
+        /// <summary>The magic bonus a weapon taken onto the cursor brought with it, in a game whose saves hold it (M, P); no rule reads it yet.</summary>
         public int HeldBonus;
         /// <summary>The cursor's picture: the held item's icon (OBJECTS.DAT +0x2d, a RES1 entry), -1 for the arrow (pnt->cursor.sprite).</summary>
         public int CursorSprite = -1;
@@ -57,6 +57,8 @@ namespace DreamForge.Simulation
         public ContainerContents[] Containers = Array.Empty<ContainerContents>();
         /// <summary>The charges left per kind of charged item, the item type's sub picks one (cmbt->item_charges); saved.</summary>
         public int[] ItemCharges = Array.Empty<int>();
+        /// <summary>The file with the walls of the level made of regions (<see cref="RegionRule"/>), for that level read back from a save; null: the game has none.</summary>
+        public byte[] RegionData;
         /// <summary>The half hours each switched item has burnt so far, by its place in <see cref="ItemTables.Switched"/>; whether one is on is asked of what the party carries (<see cref="SwitchedItems.GroupOn"/>).</summary>
         public int[] SwitchedBurn = Array.Empty<int>();
         /// <summary>The container window open on each member's off hand (g_open_container); saved.</summary>
@@ -79,14 +81,15 @@ namespace DreamForge.Simulation
         /// <summary>Flying missiles (gw->missiles, gvr->missile_count).</summary>
         public readonly List<PlacedObject> Missiles = new List<PlacedObject>();
         public int MissileCount;
-        /// <summary>The member shown in each spell panel (pnl->spellpanel_member); saved.</summary>
-        public readonly int[] SpellPanelMember = new int[2];
+        /// <summary>The member shown in each spell panel (pnl->spellpanel_member); saved. A game has two, one for a pair of members, or one for each (<see cref="SpellPanelLayout.PerMember"/>).</summary>
+        public readonly int[] SpellPanelMember = new int[PartySize];
         /// <summary>Each spell panel: 0 closed, 1 open and drawn, 2 open and to be drawn again (pnl->spellpanel_open).</summary>
-        public readonly int[] SpellPanelOpen = new int[2];
+        public readonly int[] SpellPanelOpen = new int[PartySize];
         /// <summary>The game clock tick until which each spell panel stays greyed after a cast, 0: not busy (pnl->spellpanel_busy_until).</summary>
-        public readonly uint[] SpellPanelBusyUntil = new uint[2];
+        public readonly uint[] SpellPanelBusyUntil = new uint[PartySize];
         /// <summary>Each spell panel's lines: one per cast left of the shown member's spells of the shown level (spls->line, g_spellpanel_count).</summary>
-        public readonly List<SpellPanelLine>[] SpellPanelLines = { new List<SpellPanelLine>(), new List<SpellPanelLine>() };
+        public readonly List<SpellPanelLine>[] SpellPanelLines =
+            { new List<SpellPanelLine>(), new List<SpellPanelLine>(), new List<SpellPanelLine>(), new List<SpellPanelLine>() };
         /// <summary>The slots per spell level the spell book rules last computed (g_spell_slots, eight counts, B1082).</summary>
         public readonly byte[] SpellSlots = new byte[SpellTables.Levels];
         /// <summary>The game's spell tables and texts (slots, ability tables, names, the spell panels' layout); empty without a game.</summary>
@@ -135,6 +138,8 @@ namespace DreamForge.Simulation
         /// null returned: no film, the placard stands in (Thomas, 21.12.2026: "Tafel wie heute"). The game sets it.
         /// </summary>
         public Func<int, Stream> FilmSource;
+        /// <summary>Opens the track of events beside film n's file, for a game whose films have one (<see cref="ActTrack"/>); null as with <see cref="FilmSource"/>.</summary>
+        public Func<int, Stream> FilmTrackSource;
         /// <summary>
         /// The palette the whole screen is shown in while a film runs: <see cref="AnmFile.PaletteBytes"/> bytes with 6 bits
         /// per component, without the option "Palette Intensity" (Thomas, 21.12.2026: "Nein, wie im Original"); null: no
@@ -142,6 +147,8 @@ namespace DreamForge.Simulation
         /// a film begins and anew with each frame whose palette changed, and lets it go (null) when the film ends.
         /// </summary>
         public byte[] FilmPalette;
+        /// <summary>The columns of the original's 256 the picture of the view stands to the right, while the ground shakes (P); else 0. Only for the presentation.</summary>
+        public int ViewSlide;
         /// <summary>Counts every change of <see cref="FilmPalette"/> (and of its bytes), so the presentation loads it once per change.</summary>
         public int FilmPaletteVersion;
         /// <summary>The pointer is hidden while a film runs (cine_begin's mouse_hide, cine_end's mouse_show). Only for the presentation.</summary>
@@ -470,7 +477,8 @@ namespace DreamForge.Simulation
             }
             SpellPanelMember[0] = save.SpellPanelMember[0];
             SpellPanelMember[1] = save.SpellPanelMember[1];
-            SpellPanelOpen[0] = SpellPanelOpen[1] = 0;
+            Array.Clear(SpellPanelOpen, 0, SpellPanelOpen.Length);
+            Array.Clear(SpellPanelBusyUntil, 0, SpellPanelBusyUntil.Length);      // by the clock before the load
             GameClock.Set(this, save.GameClock);
             Clock.EffectMark = save.GameClock;
             SkyClock.SetAmbient(this, save.Ambient);
@@ -498,7 +506,7 @@ namespace DreamForge.Simulation
                     into.Mask = save.ContainerMasks[t];
                     into.Bonus = save.ContainerBonus?[t];
                 }
-            if (save.ItemCharges != null) Array.Copy(save.ItemCharges, ItemCharges, Math.Min(save.ItemCharges.Length, ItemCharges.Length));     // Stone Prophet saves 20 of its 33
+            if (save.ItemCharges != null) Array.Copy(save.ItemCharges, ItemCharges, Math.Min(save.ItemCharges.Length, ItemCharges.Length));     // Stone Prophet's file has room for 20 of its 33 (ProphetSaves)
             if (save.OpenContainers != null && save.OpenContainers.Length == 4 * OpenContainers.Length)
                 for (int m = 0; m < OpenContainers.Length; m++)
                     OpenContainers[m] = new OpenContainer { Kind = save.OpenContainers[4 * m], Type = save.OpenContainers[4 * m + 1],

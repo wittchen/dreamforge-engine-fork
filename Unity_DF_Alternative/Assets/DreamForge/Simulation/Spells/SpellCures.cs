@@ -77,7 +77,7 @@ namespace DreamForge.Simulation
                 }
             }
             else if (spell == t.CureLight) Wounds(g, pm, g.Party[caster], Dice.Roll(g.Random, 1, 8, 0, 0), 8);
-            else if (spell == t.CureSerious) Wounds(g, pm, g.Party[caster], Dice.Roll(g.Random, 2, 8, 0, 1), 0x10);
+            else if (spell == t.CureSerious) Wounds(g, pm, g.Party[caster], Dice.Roll(g.Random, 2, 8, 0, 1), t.CureSeriousMost);
             else if (spell == t.CureCritical) Wounds(g, pm, g.Party[caster], Dice.Roll(g.Random, 3, 8, 0, 3), 0x1b);
             else if (spell == t.Heal)
             {
@@ -86,7 +86,11 @@ namespace DreamForge.Simulation
             }
             else if (spell == t.NeutralizePoison) pm.Status &= ~CombatRules.StatusPoisoned;
             else if (spell == t.CureDisease) pm.Status &= ~CombatRules.StatusDiseased;
-            else if (spell == t.RemoveParalysis) pm.Status &= ~CombatRules.StatusParalysed;
+            else if (spell == t.RemoveParalysis)
+            {
+                pm.Status &= ~CombatRules.StatusParalysed;
+                pm.ParalysedUntil = 0;
+            }
             else if (spell == t.LayOnHands)
             {
                 pm.HitPoints += CombatRules.ClassLevel(g, ItemRules.ClassPaladin, caster) * 2;

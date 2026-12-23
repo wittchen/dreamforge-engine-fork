@@ -92,6 +92,7 @@ namespace DreamForge.Simulation
         public static bool Usable(GameState g, int who, int hand)
         {
             var c = g.Party[who];
+            if ((c.Status & g.Items.StatusUsesNothing) != 0) return false;
             int item0 = c.Items[PartyInventory.SlotHand0], item1 = c.Items[PartyInventory.SlotHand1];
             bool usable0 = ItemRules.CanUseItem(g, who, item0, out int weapon0);
             bool usable1 = ItemRules.CanUseItem(g, who, item1, out int weapon1);

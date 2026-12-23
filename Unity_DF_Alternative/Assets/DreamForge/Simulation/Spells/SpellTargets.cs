@@ -4,6 +4,7 @@
 // click, as WorldClicks.Sprites takes it, with the original's rules for the figure), the member whose portrait is clicked,
 // and the spell panels hidden meanwhile. Sequences: they wait for the player's clicks while clock and world stand.
 // Coordinates are the original's: the row (its x), then the column (its y).
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 
@@ -132,29 +133,22 @@ namespace DreamForge.Simulation
             index = e.SightIndex;
         }
 
-        /// <summary>
-        /// The two spell panels close for a while (their state kept in <paramref name="left"/> and <paramref name="right"/>,
-        /// the original's g_ui_saved_panel_left and _right): the portraits show under them.
-        /// </summary>
+        /// <summary>The spell panels close for a while (the answer is their state, the original's g_ui_saved_panel_left and _right): the portraits show under them.</summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "ui_hide_side_panels")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing and hud_draw_party_panels are the presentation's: it draws the party strip from the state")]
-        public static void HidePanels(GameState g, out int left, out int right)
+        public static int[] HidePanels(GameState g)
         {
-            left = g.SpellPanelOpen[0];
-            g.SpellPanelOpen[0] = SpellPanels.Closed;
-            right = g.SpellPanelOpen[1];
-            g.SpellPanelOpen[1] = SpellPanels.Closed;
+            var open = (int[])g.SpellPanelOpen.Clone();
+            Array.Clear(g.SpellPanelOpen, 0, open.Length);
+            return open;
         }
 
         /// <summary>The panels hidden by <see cref="HidePanels"/> open again, drawn anew.</summary>
         [PortedFrom("revenloft-re", "src/game/spells/cast.c", "ui_restore_side_panels")]
         [NotOriginal(NotOriginalKind.Placeholder, "the portraits marked for redrawing and hud_draw_party_panels are the presentation's: it draws the party strip from the state")]
-        public static void RestorePanels(GameState g, int left, int right)
+        public static void RestorePanels(GameState g, int[] open)
         {
-            g.SpellPanelOpen[0] = left;
-            g.SpellPanelOpen[1] = right;
-            if (g.SpellPanelOpen[0] != SpellPanels.Closed) g.SpellPanelOpen[0] = SpellPanels.Redraw;
-            if (g.SpellPanelOpen[1] != SpellPanels.Closed) g.SpellPanelOpen[1] = SpellPanels.Redraw;
+            for (int k = 0; k < open.Length; k++) g.SpellPanelOpen[k] = open[k] != SpellPanels.Closed ? SpellPanels.Redraw : SpellPanels.Closed;
         }
 
         /// <summary>
@@ -172,10 +166,7 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> CastOnMember(GameState g, int effectMask, int spellOrEffect, int anim, int duration, int sound, int caster, bool isCure, int tickUnit,
                                                         Out<int> result)
         {
-            int savedPanel0 = g.SpellPanelOpen[0];
-            g.SpellPanelOpen[0] = SpellPanels.Closed;
-            int savedPanel1 = g.SpellPanelOpen[1];
-            g.SpellPanelOpen[1] = SpellPanels.Closed;
+            int[] panels = HidePanels(g);
             g.PostMessage(g.Spells.PickMember);
             MessageLine.Draw(g);
             bool done = false;
@@ -209,10 +200,7 @@ namespace DreamForge.Simulation
                 }
             }
             MessageLine.Expire(g);
-            g.SpellPanelOpen[0] = savedPanel0;
-            g.SpellPanelOpen[1] = savedPanel1;
-            if (g.SpellPanelOpen[0] != SpellPanels.Closed) g.SpellPanelOpen[0] = SpellPanels.Redraw;
-            if (g.SpellPanelOpen[1] != SpellPanels.Closed) g.SpellPanelOpen[1] = SpellPanels.Redraw;
+            RestorePanels(g, panels);
             WorldClicks.Flush(g);
         }
     }

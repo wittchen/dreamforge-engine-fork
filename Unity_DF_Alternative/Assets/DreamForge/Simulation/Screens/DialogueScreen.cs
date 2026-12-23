@@ -75,14 +75,31 @@ namespace DreamForge.Simulation
 
         /// <summary>Picture <paramref name="picture"/> of the script (the picture base added) at (<paramref name="row"/>, <paramref name="col"/>) on the draw page (script op 16, and op 35 with its picture chosen).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
-        public static void DrawPicture(GameState g, int picture, int row, int col) =>
-            DrawWhole(g, g.Dialogue.PictureBase + picture, L(g).PictureRow + row, L(g).PictureCol + col);
+        public static void DrawPicture(GameState g, int picture, int row, int col)
+        {
+            if (Placed(g, picture, row, col)) DrawWhole(g, g.Dialogue.PictureBase + picture, L(g).PictureRow + row, L(g).PictureCol + col);
+        }
+
+        // Whether the script may draw this picture; the first one of a conversation is as large as its field.
+        [PortedFrom("prophet-code2", "0x0002dd3c")]
+        static bool Placed(GameState g, int picture, int row, int col)
+        {
+            var d = g.Dialogue;
+            if (d.Rules.OpenField != null && d.Field.H == 0 && g.Art != null)
+            {
+                var sheet = g.Art.Sheet(L(g).Group, d.ResBase + d.PictureBase + picture);
+                if (sheet != null) d.Field = new ScreenBox(col, row, (sheet.Width + 7) & ~7, sheet.Height * sheet.Count);
+            }
+            return !d.LeftOut.Contains(picture);
+        }
 
         /// <summary>As <see cref="DrawPicture"/>, each of its images flipped left to right (script op 37, gfx_mirror_picture before and after).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
         [PortedFrom("revenloft-re", "src/engine/gfx/picture.c", "gfx_mirror_picture")]
-        public static void DrawPictureMirrored(GameState g, int picture, int row, int col) =>
-            DrawWhole(g, g.Dialogue.PictureBase + picture, L(g).PictureRow + row, L(g).PictureCol + col, mirror: true);
+        public static void DrawPictureMirrored(GameState g, int picture, int row, int col)
+        {
+            if (Placed(g, picture, row, col)) DrawWhole(g, g.Dialogue.PictureBase + picture, L(g).PictureRow + row, L(g).PictureCol + col, mirror: true);
+        }
 
         /// <summary>As <see cref="DrawPicture"/>, kept inside the picture field's clip window (script op 38, gfx_set_clip and gfx_draw_res_strips).</summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "script_step")]
@@ -90,7 +107,10 @@ namespace DreamForge.Simulation
         public static void DrawPictureClipped(GameState g, int picture, int row, int col)
         {
             var l = L(g);
-            var clip = new ScreenBox(l.ClipCol0, l.ClipRow0, l.ClipCol1 - l.ClipCol0 + 1, l.ClipRow1 - l.ClipRow0 + 1);
+            if (!Placed(g, picture, row, col)) return;
+            var f = g.Dialogue.Field;
+            var clip = f.H > 0 ? new ScreenBox(f.X & ~7, f.Y, ((f.X + f.W + 7) & ~7) - (f.X & ~7), f.H)
+                : new ScreenBox(l.ClipCol0, l.ClipRow0, l.ClipCol1 - l.ClipCol0 + 1, l.ClipRow1 - l.ClipRow0 + 1);
             DrawWhole(g, g.Dialogue.PictureBase + picture, l.PictureRow + row, l.PictureCol + col, clip: clip);
         }
 
@@ -113,6 +133,7 @@ namespace DreamForge.Simulation
                 if (g.Dialogue.Rules.PageShownOnce) g.Dialogue.MenuActive = true;
                 FadeIn(g);
             }
+            else if (g.Dialogue.Field.H > 0) p.CopyRegion(p.DrawPage, g.Dialogue.Field.Y, g.Dialogue.Field.X, g.Dialogue.Field.H, g.Dialogue.Field.W);
             else p.CopyRegion(p.DrawPage, l.FieldRow, l.FieldCol, l.FieldRows, l.FieldCols);
         }
 
@@ -186,6 +207,13 @@ namespace DreamForge.Simulation
             {
                 var m = g.Party[k];
                 if (m == null || m.Status >= l.Gone) continue;
+                if (l.BlackFrom > 0)
+                {
+                    if (m.Status >= l.BlackFrom || g.Dialogue.Greyed[k] != 0) page.Rect(l.ColOf(k), l.PortraitRow, PortraitCols, PortraitRows, 0);
+                    else if (art != null && art.PortraitBase >= 0)
+                        page.Draw(art.Sprite(l.PortraitGroup, PartySay.Portrait(art, m), 0), l.ColOf(k), l.PortraitRow, remap: art.Layout?.Strip?.HandTint(InventoryScreen.StatusTint(g, m)));
+                    continue;
+                }
                 int tint = InventoryScreen.StatusTint(g, m);
                 if (g.Dialogue.Greyed[k] != 0) tint = 0;
                 int col = l.ColOf(k);
@@ -201,7 +229,7 @@ namespace DreamForge.Simulation
                 else if (bar > l.BarLow) page.Rect(col, l.BarLength - bar + l.PortraitRow, l.BarWidth, bar, l.BarColour);
                 else page.Rect(col, l.BarLength - bar + l.PortraitRow, l.BarWidth, bar, l.BarLowColour);
             }
-            if (l.FramePictures != null) return;
+            if (l.FramePictures != null || l.BlackFrom > 0) return;
             DrawSprite(g, 0, l.MiddleRow, l.MiddleCol, l.MiddlePicture);
             for (int k = 0; k < GameState.PartySize; k++)
             {
@@ -222,7 +250,7 @@ namespace DreamForge.Simulation
         }
 
         // The screen comes out of the dark with the first page shown, when the conversation began in it (Conversation.Start).
-        static void FadeIn(GameState g)
+        public static void FadeIn(GameState g)
         {
             if (g.PaletteFadesOut > g.PaletteFadesIn) g.PaletteFadesIn = g.PaletteFadesOut;
         }
@@ -290,7 +318,7 @@ namespace DreamForge.Simulation
         // then the voice stops (dialogue.c:221-223).
         static IEnumerable<Request> WaitForVoice(GameState g, DialogueCalls calls)
         {
-            while (Mouse.PollButtons(g) != 0)
+            while (Mouse.PollButtons(g) != 0 && (!g.Numbers.VoiceEndsPage || SoundQueue.IsPlaying(g)))
             {
                 foreach (var r in Timers(g, calls)) yield return r;
                 yield return Request.Frame(1);
@@ -322,8 +350,12 @@ namespace DreamForge.Simulation
             DialogueRules.LoadAnswers(g);
             int hover = -1;
             DrawAnswers(g, hover, true);
-            p.ShowWithItem(p.DrawPage);
-            p.DrawPage ^= 1;
+            if (d.Rules.OpenField != null && !d.MenuActive) yield return Request.Call(d.Rules.OpenField(g, true));
+            else
+            {
+                p.ShowWithItem(p.DrawPage);
+                p.DrawPage ^= 1;
+            }
             d.MenuActive = true;
             FadeIn(g);
             for (;;)
@@ -346,7 +378,7 @@ namespace DreamForge.Simulation
                     }
                     yield return Request.Frame(1);
                 }
-                if ((buttons & 2) != 0) break;
+                if ((buttons & 2) != 0 && d.Rules.RightClickLeaves(d.Id)) break;
                 var print = d.Rules.Print;
                 if (print != null && l.PrintPicture >= 0 && l.PrintBox.Contains(g.Input.PressCol, g.Input.PressRow))
                 {
@@ -476,7 +508,7 @@ namespace DreamForge.Simulation
                 if ((status & (l.Possessed | l.State40)) != 0) d.Greyed[k] = 1;
                 else if ((status & l.Guest) == 0 && (status & l.Dead) == 0) d.Greyed[k] = 1;
                 if (g.Story != null && g.Story.StaysInConversation(d.Id, k)) d.Greyed[k] = 1;
-                any |= d.Greyed[k] == 0;
+                any |= d.Greyed[k] == 0 && !d.Rules.Refuses(g, k);
             }
             if (!any)
             {
@@ -507,6 +539,10 @@ namespace DreamForge.Simulation
                         break;
                     }
                 }
+                if (pick < 0 || g.Story == null) continue;
+                var stays = new Out<int>();
+                yield return Request.Call(g.Story.CompanionAsked(pick, stays));
+                if (stays.Value != 0) pick = -1;
             }
             bool guest = (g.Party[pick].Status & l.Guest) != 0;
             if (guest && g.Story != null) yield return Request.Call(g.Story.CompanionFarewell(pick));

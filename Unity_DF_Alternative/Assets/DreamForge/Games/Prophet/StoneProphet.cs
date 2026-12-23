@@ -10,6 +10,8 @@ namespace DreamForge.Games
         {
             Key = "prophet",
             Levels = new LevelLayout { HeaderSize = 0x824, RecordSize = 16, CountsOffset = 0x80A, HeaderFormat = LevelHeaderFormat.WallSetFaces,
+                WorkFigureSize = ProphetRecords.FigureSize, WorkFixtureSize = ProphetRecords.OtherSize, WorkItemSize = ProphetRecords.OtherSize, WorkPlaceSize = ProphetRecords.PlaceSize,
+                MaxFigures = ProphetHooks.MaxFigures, MaxWidth = 0x100,
                 // Doors, switches and the empty wall type as in M; the pictures beside doors by its own table (0x97628).
                 // The desert's sixteen regions have wall sets by the program and wall types by a file of their own.
                 Doors = DoorStyle.SplitSideways, ObjectRules = CellObjectRules.Ported, OpenDoorsStay = true, NothingWallType = 0x3F,

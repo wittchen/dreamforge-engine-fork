@@ -7,6 +7,8 @@ namespace DreamForge.Simulation
 {
     public static class SpellRules
     {
+        /// <summary>What an item without a caster (M's stone) adds to the blows Stoneskin stops.</summary>
+        const int NobodysBlows = 3;
         /// <summary>The effect number of Armour, whose end clears its timer and sets the armour pool (effect 0, CombatRules.EffectArmour's bit).</summary>
         public const int ArmourEffect = 0;
         /// <summary>The armour pool Armour gives on top of the caster's mage level.</summary>
@@ -29,6 +31,7 @@ namespace DreamForge.Simulation
         /// edge). The view is the game's click area of the 3D view (<see cref="PlayScreenControls"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/spells/target.c", "spell_direction_of_click")]
+        [PortedFrom("menzo-code2", "0x0001a100")]
         [NotOriginal(NotOriginalKind.Addition, "a game without the view's click area (no controls) has no direction: -1")]
         public static int DirectionOfClick(GameState g, int mode, int row, int col)
         {
@@ -36,7 +39,9 @@ namespace DreamForge.Simulation
             int bearing;
             if (mode != 0)
             {
-                bearing = g.Facing - (col - (view.X + view.W / 2)) / ColumnsPerDegree;
+                bearing = g.Clicks.ByRecord && g.View.ColumnAngles.Length > 0          // M: along the column's ray
+                    ? (g.Facing * 10 + g.View.ColumnAngles[System.Math.Min(col - view.X, g.View.ColumnAngles.Length - 1)]) / 10
+                    : g.Facing - (col - (view.X + view.W / 2)) / ColumnsPerDegree;
                 if (bearing < 0) bearing += 360;
                 if (bearing >= 360) bearing -= 360;
             }
@@ -140,9 +145,11 @@ namespace DreamForge.Simulation
         public static void MemberEffectApply(GameState g, int effectMask, int spellOrEffect, int duration, int caster, int tickUnit, int target)
         {
             var p = g.Party[target];
-            p.Effects |= effectMask;
+            if (effectMask != 0) p.Effects |= effectMask;
+            else MemberEffects.Set(p, spellOrEffect);   // without a mask the number is an effect's, in either word
             if (duration != 0) p.EffectTimer[spellOrEffect] = unchecked(g.Clock.GameClock + duration * tickUnit);
-            if (effectMask == CombatRules.EffectStoneskin) p.StoneskinCount += Dice.Roll(g.Random, 1, 4, 0, CombatRules.ClassLevel(g, ItemRules.ClassMage, caster) / 2);
+            g.Spells.EffectGiven?.Invoke(g, spellOrEffect, target, caster);
+            if (effectMask == CombatRules.EffectStoneskin) p.StoneskinCount += Dice.Roll(g.Random, 1, 4, 0, caster < 0 ? NobodysBlows : CombatRules.ClassLevel(g, ItemRules.ClassMage, caster) / 2);
             if (effectMask == 1 << MemberEffects.EffectAbsorb) p.AbsorbExtra += Dice.Roll(g.Random, 1, 8, 0, 0);
         }
 

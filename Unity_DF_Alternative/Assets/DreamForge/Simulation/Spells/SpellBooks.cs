@@ -44,6 +44,22 @@ namespace DreamForge.Simulation
         /// <summary>Sets the casts left of a cell, its memorised count kept.</summary>
         public static void SetLeft(byte[] book, int i, int left) => book[i] = Cell(Memorised(book[i]), left);
 
+        /// <summary>The cell of spell <paramref name="spell"/> in <paramref name="c"/>'s books: a mage's number, or a priest's from <see cref="SpellTables.PriestBase"/>; false: the books have none.</summary>
+        public static bool CellOf(GameState g, Character c, int spell, out byte[] book, out int i)
+        {
+            bool priest = spell >= g.Spells.PriestBase;
+            book = priest ? c.PriestSpells : c.MageSpells;
+            i = priest ? spell - g.Spells.PriestBase : spell;
+            return i >= 0 && i < SpellTables.Levels * c.SpellsPerLevel;
+        }
+
+        /// <summary>The paladin's Lay on Hands is there again: at its number's cell (<see cref="SpellTables.LayOnHands"/>), without one at the priest book's eighth.</summary>
+        public static void LayOnHandsAgain(GameState g, Character c)
+        {
+            if (g.Spells.LayOnHands == SpellTables.NoSpell) c.PriestSpells[At(c, 0, LayOnHandsCell)] = Cell(1, 1);
+            else if (CellOf(g, c, g.Spells.LayOnHands, out var book, out int i)) book[i] = Cell(1, 1);
+        }
+
         /// <summary>Whether the game brought spell tables; without them (a bare state, a game whose spells are not connected) the books stay as they are.</summary>
         public static bool HasTables(GameState g) => g.Spells.MageSlots.Length > 0;
 
@@ -149,10 +165,10 @@ namespace DreamForge.Simulation
             var book = m.PriestSpells;
             if (paladin)
             {
-                book[At(m, 0, LayOnHandsCell)] = Cell(1, 1);
-                book[At(m, 0, TurnUndeadCell)] = classLevel < 3 ? Cell(NotKnown, NotKnown) : Cell(1, 1);
+                LayOnHandsAgain(g, m);
+                if (t.TurnsUndead) book[At(m, 0, TurnUndeadCell)] = classLevel < 3 ? Cell(NotKnown, NotKnown) : Cell(1, 1);
             }
-            else book[At(m, 0, TurnUndeadCell)] = Cell(1, 1);
+            else if (t.TurnsUndead) book[At(m, 0, TurnUndeadCell)] = Cell(1, 1);
             Clamp(g, m, book, t.PriestSpellsPerLevel);
         }
 
@@ -190,7 +206,7 @@ namespace DreamForge.Simulation
             if (!HasTables(g)) return;
             var m = g.Party[member];
             classLevel--;
-            m.PriestSpells[At(m, 0, TurnUndeadCell)] = Cell(1, 1);
+            if (g.Spells.TurnsUndead) m.PriestSpells[At(m, 0, TurnUndeadCell)] = Cell(1, 1);
             Open(g, m, g.Spells.ClericSlots, classLevel);
         }
 
@@ -205,8 +221,8 @@ namespace DreamForge.Simulation
             if (!HasTables(g)) return;
             var m = g.Party[member];
             paladinLevel--;
-            m.PriestSpells[At(m, 0, LayOnHandsCell)] = Cell(1, 1);
-            if (paladinLevel >= 3) m.PriestSpells[At(m, 0, TurnUndeadCell)] = Cell(1, 1);
+            LayOnHandsAgain(g, m);
+            if (paladinLevel >= 3 && g.Spells.TurnsUndead) m.PriestSpells[At(m, 0, TurnUndeadCell)] = Cell(1, 1);
             Open(g, m, g.Spells.PaladinSlots, paladinLevel);
         }
 

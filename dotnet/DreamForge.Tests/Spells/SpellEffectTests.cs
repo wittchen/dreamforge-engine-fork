@@ -35,15 +35,17 @@ namespace DreamForge.Tests.Spells
             g.Party[member].Items[PartyInventory.SlotHand1] = hand1;
         }
 
-        /// <summary>conjure.s0: the item effect on already: 0, nothing changes, no sound.</summary>
+        /// <summary>conjure.s0: the item effect on already and the item in a hand: 0, nothing changes, no sound. DF-E436: with the item gone the spell gives a new one.</summary>
         [Test]
         public void AConjuredItemWhoseEffectIsOnDoesNothing()
         {
             var g = World();
             g.Party[2].ItemEffects = 0x45;
-            Hands(g, 2, -1, 0xc0);
-            Assert.That(Conjure(g, 0x7f, 2, bit: 1, slot: 0), Is.EqualTo((0, -1, 0xc0)));
+            Hands(g, 2, 0x7f, 0xc0);
+            Assert.That(Conjure(g, 0x7f, 2, bit: 1, slot: 0), Is.EqualTo((0, 0x7f, 0xc0)));
             Assert.That(SpellCastTests.Events(g), Is.Empty);
+            Hands(g, 2, -1, 0xc0);
+            Assert.That(Conjure(g, 0x7f, 2, bit: 1, slot: 0), Is.EqualTo((1, 0x7f, 0xc0)));
         }
 
         /// <summary>conjure.s2, s5: spell items in the hands are never replaced; the both-hands item needs both free.</summary>

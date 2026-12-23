@@ -3,7 +3,7 @@
 // many u16 words (revenloft-re src/res/gamefile.c res_script_load). The words are opcodes followed by their operands
 // (include/story.h OP_*); this reader knows the opcodes 0 to 41, their operand counts and their jump targets, so a
 // script can be walked instruction by instruction without running it. That is the first of the three opcode sets of
-// docs/formats/scripts.md; ScriptForm names what the second one has otherwise. The third will need its own.
+// docs/formats/scripts.md; ScriptForm names what the other two have otherwise.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,6 +22,10 @@ namespace DreamForge.Formats
         /// text. Ops 0, 1 and 4 are gone, 42 to 44 are there.
         /// </summary>
         public bool AnswersByCondition;
+        /// <summary>The condition that ends a list of (condition, text) pairs and holds for anyone; its pair has the default text.</summary>
+        public int ConditionEnd = DialogueScript.ConditionEnd;
+        /// <summary>The third set's opcodes, 45 to 55, are there (P).</summary>
+        public bool StoryOps;
     }
 
     public static class DialogueScript
@@ -36,9 +40,13 @@ namespace DreamForge.Formats
                          DrawPictureMirror = 37, DrawPictureStrips = 38, SetVoiceBase = 39, RemoveItem = 40, DropItem = 41;
         // Those of the second set (menzo-code2 0x00029b18): a remark once per flag, a line of anyone's, the mark of a sub-script.
         public const int Remark = 42, SayAs = 43, MarkCall = 44;
-        /// <summary>The highest opcode this reader knows.</summary>
+        // Those of the third set (prophet-code2 0x0002e1e4): pictures left out, jumps on an item's place and count, a promise broken, a deed
+        // done, a companion leaves, jumps on the deeds, on any deed, on a broken promise and on the place in a chain, pictures read ahead.
+        public const int LeaveOutPictures = 45, IfItemInSlot = 46, IfItemCount = 47, BreakPromise = 48, DoDeed = 49, CompanionLeaves = 50,
+                         IfDeeds = 51, IfAnyDeed = 52, IfPromiseBroken = 53, IfChainPlace = 54, PreloadPictures = 55;
+        /// <summary>The highest opcode of the first set.</summary>
         public const int LastOpcode = 41;
-        /// <summary>The condition that ends op 2's condition list; its pair holds the default text.</summary>
+        /// <summary>The condition that ends op 2's condition list; its pair holds the default text (P has another, <see cref="ScriptForm.ConditionEnd"/>).</summary>
         public const int ConditionEnd = 0x21;
         /// <summary>A jump target or timer script meaning none.</summary>
         public const int NoTarget = 0xffff;
@@ -77,11 +85,25 @@ namespace DreamForge.Formats
                 {
                     case SetAnswerTexts: case SetAnswerTargets: case SetAnswerText: return -1;
                     case SayLine: return pc + 3 <= s.Length ? 3 : -1;
-                    case AddAnswer: case AddAnswerFirst: return WithPairs(s, pc, 3);
-                    case Remark: return WithPairs(s, pc, 2);
+                    case AddAnswer: case AddAnswerFirst: return WithPairs(s, pc, 3, form.ConditionEnd);
+                    case Remark: return WithPairs(s, pc, 2, form.ConditionEnd);
                     case SayAs: return pc + 4 <= s.Length ? 4 : -1;
                     case MarkCall: return 1;
                 }
+            if (form != null && form.StoryOps && op >= LeaveOutPictures && op <= PreloadPictures)
+            {
+                switch (op)
+                {
+                    case LeaveOutPictures: case PreloadPictures:
+                        if (pc + 1 >= s.Length) return -1;
+                        n = 2 + s[pc + 1];
+                        break;
+                    case IfItemInSlot: case IfItemCount: n = 4; break;
+                    case IfChainPlace: n = 3; break;
+                    default: n = 2; break;
+                }
+                return pc + n <= s.Length ? n : -1;
+            }
             switch (op)
             {
                 case SetAnswerTexts:
@@ -121,12 +143,12 @@ namespace DreamForge.Formats
         }
 
         // An instruction of <paramref name="n"/> words and the pairs behind them.
-        static int WithPairs(ushort[] s, int pc, int n)
+        static int WithPairs(ushort[] s, int pc, int n, int end)
         {
             for (int k = 0; k < MaxPairs; k++, n += 2)
             {
                 if (pc + n + 1 >= s.Length) return -1;
-                if (s[pc + n] == ConditionEnd) return n + 2;
+                if (s[pc + n] == end) return n + 2;
             }
             return n;
         }
@@ -134,13 +156,20 @@ namespace DreamForge.Formats
         /// <summary>
         /// The script positions the instruction at <paramref name="pc"/> may continue at besides the next instruction: the
         /// answer targets of ops 1 and 3, the targets of ops 8, 9, 13, 33, 34, 19 and 26, the timer script of op 15 and the
-        /// targets of ops 18 and 24; <see cref="NoTarget"/> is left out.
+        /// targets of ops 18 and 24, and those of the third set's jumps; <see cref="NoTarget"/> is left out.
         /// </summary>
         public static IEnumerable<int> Targets(ushort[] s, int pc, ScriptForm form = null)
         {
             if (form != null && form.AnswersByCondition && (s[pc] == AddAnswer || s[pc] == AddAnswerFirst))
             {
                 yield return s[pc + 1];
+                yield break;
+            }
+            if (form != null && form.StoryOps && s[pc] >= LeaveOutPictures && s[pc] <= PreloadPictures)
+            {
+                int at = s[pc] == IfItemInSlot || s[pc] == IfItemCount ? 3 : s[pc] == IfChainPlace ? 2
+                       : s[pc] == IfDeeds || s[pc] == IfAnyDeed || s[pc] == IfPromiseBroken ? 1 : 0;
+                if (at > 0 && s[pc + at] != NoTarget) yield return s[pc + at];
                 yield break;
             }
             switch (s[pc])

@@ -148,6 +148,8 @@ namespace DreamForge.Simulation
         static IEnumerable<Request> Leave(GameState g)
         {
             g.Screen.CloseFull();
+            if (g.Spells.Panel?.PerMember == true)          // M: 0x000257d8, armour or a ring may have changed what stands in them
+                for (int member = 0; member < GameState.PartySize; member++) SpellPanels.Changed(g, member);
             yield return Request.Call(ViewRedraw.Redraw(g));
             MovePanel.PollMoveInput(g);
         }
@@ -226,7 +228,6 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "inventory_click_doll")]
         [PortedFrom("menzo-code2", "0x00024ac0, 0x00024918")]
         [PortedFrom("prophet-code2", "0x00028c28")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what Stone Prophet's wrapped companion says to a skin of water held to its head (event 0x3f) comes with the conversations")]
         [OriginalBug("B061", "with an empty hand the container test after a swap read the item table at -1, and so did the test of an empty off hand before it",
                      "-1 is no item: no container (PartyInventory.IsContainer)", "src/game/ui/inventory.c:1172-1175")]
         [OriginalBug("DF-E4", "the open container kept the container item as a signed byte", "the full item number (OpenContainer.StoredItem)", "src/game/ui/inventory.c:1175")]
@@ -239,7 +240,7 @@ namespace DreamForge.Simulation
             var spots = PartyInventory.RaceIsMedium(g, member) ? g.Items.DollMedium : g.Items.DollSmall;
             if (held != -1)
             {
-                if (Array.IndexOf(g.Items.DrunkAtHead, held) >= 0 && Array.IndexOf(g.Items.NotDrunkBy, (held, c.Race)) < 0 && (c.Status & CombatRules.StatusCannotAct) == 0
+                if (Array.IndexOf(g.Items.DrunkAtHead, held) >= 0 && Array.IndexOf(g.Items.NotDrunkBy, (held, c.Race)) < 0 && (c.Status & (CombatRules.StatusCannotAct | g.Items.StatusUsesNothing)) == 0
                     && Array.Exists(spots, s => s.Slot == PartyInventory.SlotHead && Under(s, x, y)))
                 {
                     yield return Request.Call(g.Story.UseItem(member, -1, -1, new Out<int>()));
@@ -463,7 +464,7 @@ namespace DreamForge.Simulation
             if (other == member) RedrawMember(g, member);
             else
             {
-                g.SpellPanelOpen[0] = g.SpellPanelOpen[1] = SpellPanels.Closed;
+                Array.Clear(g.SpellPanelOpen, 0, g.SpellPanelOpen.Length);
                 PartyInventory.SwapMembers(g, member, other);
                 (g.SheetMode[member], g.SheetMode[other]) = (g.SheetMode[other], g.SheetMode[member]);
                 (g.OpenContainers[member], g.OpenContainers[other]) = (g.OpenContainers[other], g.OpenContainers[member]);

@@ -26,7 +26,7 @@ namespace DreamForge.Simulation
         public int[] Slots;
         /// <summary>Bit n: the item in slot n is identified.</summary>
         public int Mask;
-        /// <summary>The bonus of the item in each slot, in a game whose saves hold it (M); null: none was read.</summary>
+        /// <summary>The bonus of the item in each slot, in a game whose saves hold it (M, P); null: none was read.</summary>
         public byte[] Bonus;
 
         public ContainerContents(int[] slots, int mask) { Slots = slots; Mask = mask; }
@@ -276,6 +276,8 @@ namespace DreamForge.Simulation
         public int ReachesFromBehindRace = -1;
         /// <summary>The status bits that make both hands unusable.</summary>
         public int StatusNoHands = HandRules.StatusNoHands;
+        /// <summary>The status bits under which a member uses nothing at all, neither the bare hands nor what it drinks; 0: a game without.</summary>
+        public int StatusUsesNothing;
         /// <summary>Items a race cannot use from a hand, and those it does not drink at the doll's head.</summary>
         public (int Item, int Race)[] NotUsedBy = Array.Empty<(int, int)>(), NotDrunkBy = Array.Empty<(int, int)>();
         /// <summary>Rings of protection of which only the first one worn counts, with what it takes from the armour class; none of them beside enchanted armour.</summary>

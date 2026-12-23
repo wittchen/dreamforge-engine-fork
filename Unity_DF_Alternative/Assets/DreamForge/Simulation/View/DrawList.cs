@@ -47,6 +47,8 @@ namespace DreamForge.Simulation
         public int Raise, UpperLift;
         /// <summary>The shade steps the lights around it take off its shade (M, <see cref="DrawTables.LightByDistance"/>), else 0.</summary>
         public int Light;
+        /// <summary>Its upper layer is a mark (<see cref="DrawTables.FigureMark"/>), which has a light of its own: <see cref="DrawList.MarkLight"/>.</summary>
+        public bool Marked;
         /// <summary>It is drawn see-through (<see cref="DrawTables.SeeThrough"/>, P).</summary>
         public bool SeeThrough;
     }
@@ -431,12 +433,24 @@ namespace DreamForge.Simulation
                     e.Cut = SpriteFrames.FlyingItemCut;
                 else if (e.Kind == SpriteKind.Missile && e.Index < s.Missiles.Count)
                     e.UpperImage = UpperMissile(t, s.Missiles[e.Index].Type, s.TwoRows, ref e.Image, out e.UpperLift);
+                e.Marked = false;
+                if (monster != null && s.FigureMark != null)
+                {
+                    int lighter;
+                    (e.UpperImage, e.UpperLift, lighter) = s.FigureMark(monster);
+                    e.Marked = e.UpperImage >= 0;
+                    e.Light += lighter;
+                }
                 if (monster != null && (monster.Flags & PlacedObject.GlowBit) != 0 && t.GlowPicture >= 0)
                     e.HaloImage = t.SpriteBase[(int)SpriteKind.Missile] + t.GlowPicture;
                 e.Order = rank;
                 drawn[at] = true;
             }
         }
+
+        /// <summary>The shade steps a figure's mark is lighter than its distance makes it.</summary>
+        [PortedFrom("menzo-code2", "0x0004b000")]
+        public const int MarkLight = 8;
 
         /// <summary>The upper layer's picture, counted from the lower one: the two-layer figure's and a two-layer fixture's.</summary>
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
@@ -519,9 +533,10 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/view/sprites.c", "view_draw_sprites")]
         public static bool Labelled(GameState g, in DrawEntry e)
         {
-            if (g.DetectUndead == 0 && g.DetectEnemies == 0) return false;
+            if (g.DetectUndead == 0 && g.DetectEnemies == 0 || g.Spells.DetectLabelPicture < 0) return false;
             if (e.Kind != SpriteKind.Monster || g.Here == null || e.Index < 0 || e.Index >= g.Here.Monsters.Count) return false;
             var m = g.Here.Monsters[e.Index];
+            if (g.Spells.DetectLabelTypesBelow == 0) return !m.Dead && g.TypeNumbered(m.Type).Hostile;
             if (m.Type >= g.Spells.DetectLabelTypesBelow) return false;
             return g.DetectEnemies != 0 || (g.TypeNumbered(m.Type).Immunity & NoLabel) == 0;
         }

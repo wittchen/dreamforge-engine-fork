@@ -43,6 +43,9 @@ namespace DreamForge.Games
         /// pictures (g_dialogue_script_base); -1 none.
         /// </summary>
         public int ScriptSoundEntry = -1, DialogueEntry = -1, VoiceSoundEntry = -1, DialogueScriptEntry = -1;
+        /// <summary>The INIT entry of the first song group of the conversations; the entry of the first script is one of RES9 itself, not counted from the pictures'.</summary>
+        public int DialogueMusicEntry = -1;
+        public bool ScriptsCountAlone;
         /// <summary>The combat rules' tables and texts of the program; null: none.</summary>
         public CombatTables Combat;
         /// <summary>Sets the game's own numbers in the draw list's tables (the figures with frames of their own, the flickering missiles, the glow); null: none.</summary>
@@ -92,6 +95,8 @@ namespace DreamForge.Games
         public string FilmFile;
         /// <summary>The path of film n's file below a folder of the game, for a game whose films have names of their own (null entries: none); instead of <see cref="FilmFile"/>.</summary>
         public string[] FilmNames;
+        /// <summary>The path of the track of events beside film n's file, for a game whose films have one.</summary>
+        public string[] FilmTracks;
         /// <summary>The INIT entries the films' captions and the credits' lines count from in the game's strings; -1 none.</summary>
         public int FilmTextEntry = -1, CreditsTextEntry = -1;
         // ==== Stage "films and credits", area 4: the films and the credits (end) ====
@@ -110,7 +115,7 @@ namespace DreamForge.Games
         {
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));
             var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls, Numbers = w.Numbers ?? new WorldNumbers() };
-            if (profile.Levels.Regions != null) levels.RegionData ??= read(profile.Levels.Regions.File);
+            if (profile.Levels.Regions != null) g.RegionData = levels.RegionData ??= read(profile.Levels.Regions.File);
             g.LevelSource = n => n >= 0 && n < levels.Count ? levels.ReadLevel(n, profile.Levels) : null;
             g.SaveLayout = profile.Saves;
             g.LevelLayout = profile.Levels;
@@ -155,6 +160,8 @@ namespace DreamForge.Games
             g.Dialogue.ResBase = Decals.TextureBase(init, w.DialogueEntry);
             g.Dialogue.VoiceSoundBase = Decals.TextureBase(init, w.VoiceSoundEntry);
             g.Dialogue.ScriptBase = Math.Max(0, Decals.TextureBase(init, w.DialogueScriptEntry));    // B700: 16 bits, as the original reads it
+            if (w.ScriptsCountAlone) g.Dialogue.ScriptBase -= g.Dialogue.ResBase;
+            g.Dialogue.MusicBase = Math.Max(0, Decals.TextureBase(init, w.DialogueMusicEntry));
             g.DialogueSource = DialogueScripts(read);
             g.Sound.SampleTicks = SampleTicks(read);       // stage "sound", area "effects and voices in the simulation"
             g.Combat = w.Combat ?? new CombatTables();
@@ -180,6 +187,8 @@ namespace DreamForge.Games
                 g.FilmSource = n => new System.IO.MemoryStream(read(string.Format(System.Globalization.CultureInfo.InvariantCulture, w.FilmFile, n)), false);
             if (w.FilmNames != null)
                 g.FilmSource = n => n < 0 || n >= w.FilmNames.Length || w.FilmNames[n] == null ? null : new System.IO.MemoryStream(read(w.FilmNames[n]), false);
+            if (w.FilmTracks != null)
+                g.FilmTrackSource = n => n < 0 || n >= w.FilmTracks.Length ? null : new System.IO.MemoryStream(read(w.FilmTracks[n]), false);
             g.Art.FilmTextBase = Decals.TextureBase(init, w.FilmTextEntry);
             g.Art.CreditsTextBase = Decals.TextureBase(init, w.CreditsTextEntry);
             // ==== Stage "films and credits", area 4: the films and the credits (end) ====

@@ -642,9 +642,9 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// Loads the save at <paramref name="path"/> (the engine's menu of M and P): the party, then its level, position
+        /// Loads the save at <paramref name="path"/> (the engine's menu): the party, then its level, position
         /// and facing; a game on the simulation starts anew from it, so nothing of the running game is left. A game
-        /// with load screens of its own (S and M, Simulation.SaveScreens) has no way here.
+        /// with load screens of its own (Simulation.SaveScreens) has no way here.
         /// </summary>
         public bool LoadSave(string path)
         {
@@ -851,7 +851,7 @@ namespace DreamForge.World
         void DrawHeldItem(Vector2 p)
         {
             int entry = HeldPicture;
-            if (entry < 0) return;
+            if (entry < 0 || loader.Host.State.UiScreen == Conversation.ScreenConversation && loader.Host.State.Dialogue.Rules.HidesHeldItem) return;
             var (t, size) = ItemPicture(entry, loader.Host.State.PaletteSet);
             if (t == null) return;
             var s = GameFrame.ScreenRect();

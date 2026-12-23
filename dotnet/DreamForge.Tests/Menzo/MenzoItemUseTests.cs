@@ -31,8 +31,17 @@ namespace DreamForge.Tests.Menzo
             }
             var g = ItemWorld.New(ItemTypes.Parse(b), MenzoItems.Tables, dungeon: true);
             g.Story = new MenzoHooks(g);
-            foreach (var c in g.Party) c.EffectTimer = new int[MenzoSaves.Layout.EffectCount];
+            foreach (var c in g.Party) GiveBooks(c);
             return g;
+        }
+
+        /// <summary>The game's sizes: timers for its effects and eighteen places in a level of a book, nothing known.</summary>
+        internal static void GiveBooks(Character c)
+        {
+            c.EffectTimer = new int[MenzoSaves.Layout.EffectCount];
+            c.SpellsPerLevel = MenzoSaves.Layout.SpellsPerLevel;
+            c.MageSpells = Enumerable.Repeat((byte)0xff, Character.SpellLevels * c.SpellsPerLevel).ToArray();
+            c.PriestSpells = (byte[])c.MageSpells.Clone();
         }
 
         static int Use(GameState g, int hand)
@@ -188,16 +197,12 @@ namespace DreamForge.Tests.Menzo
             Assert.That((other.HasEffect(MenzoHeight.FlyEffect), other.HasEffect(SamePlace)), Is.EqualTo((false, true)), "the other word's effect");
         }
 
-        /// <summary>An item whose use comes with a later stage is taken as used and stays, with its charges.</summary>
-        [TestCase(0x0a, 0)]
-        [TestCase(0x4c, 0)]
-        [TestCase(0x7d, 0)]
-        [TestCase(0x147, 0)]
-        [TestCase(0x108, ItemClass.Scroll)]
-        [TestCase(0x110, ItemClass.Scroll)]
-        public void AnItemOfALaterStageStays(int item, int kind)
+        /// <summary>The scroll whose spell always fails, and the one for a single place, stay in the hand.</summary>
+        [TestCase(0x108)]
+        [TestCase(0x13e)]
+        public void AScrollThatFailsStays(int item)
         {
-            var g = Party((item, kind, 0));
+            var g = Party((item, ItemClass.Scroll, 0));
             g.Party[0].Items[Hand0] = item;
             var charges = (int[])g.ItemCharges.Clone();
             Assert.That(Use(g, 0), Is.EqualTo(1));

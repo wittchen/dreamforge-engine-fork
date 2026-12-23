@@ -21,8 +21,8 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Addition, "the wording is the engine's own")]
         const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
 
-        [PortedFrom("prophet-code2", "0x0003c534")]
-        [NotOriginal(NotOriginalKind.Placeholder, "not there yet: the story events (dropped), the choice between the level's and the fight's music")]
+        [PortedFrom("prophet-code2", "0x0003d010, 0x0003c534")]
+        [NotOriginal(NotOriginalKind.Placeholder, "not there yet: the choice between the level's and the fight's music")]
         public static IEnumerable<Request> Loop(GameState g)
         {
             var m = g.Motion;
@@ -50,18 +50,21 @@ namespace DreamForge.Games
                 SpellPanels.ExpireBusy(g);
                 Mouse.TakeTurn(g);
                 if (!MenzoHeight.CanWalk(g)) m.Forward = m.Strafe = 0;      // who only levitates turns, but does not walk
+                int col = g.PartyX, row = g.PartyY;
                 if (g.Here != null) yield return Request.Call(PartyMotion.MotionUpdate(g));
+                if (g.Here != null && (g.PartyX != col || g.PartyY != row)) yield return Request.Call(ProphetMissiles.Met(g));
+                if (g.Here != null) yield return Request.Call(ProphetFilmsEnd.Step(g, hooks));
                 g.Here?.Doors.Step();
                 yield return Request.Call(WorldStepAndRender(g));
+                yield return Request.Call(ProphetStory.WardingScrollRead(g, hooks));
                 SoundQueue.Flush(g);
                 yield return Request.Frame(FrameTicks);
                 Keyboard.Drain(g);
-                g.PendingStoryEvent = 0;
+                if (g.PendingStoryEvent != 0) yield return Request.Call(g.Story.DispatchEvent());
                 ProphetHeight.TakeBar(g, hooks);
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);
                 MenzoHeight.FollowBar(g);
-                g.PendingStoryEvent = 0;
                 MessageLine.Draw(g);
                 MessageLine.Expire(g);
                 int hour = g.Clock.TimeOfDay >> 16;
@@ -82,9 +85,8 @@ namespace DreamForge.Games
             }
         }
 
-        /// <summary>This frame's key: the movement keys set the axis to drive, F1 to F4 give the item on the cursor to a member, T tells the time.</summary>
-        [PortedFrom("prophet-code2", "0x0003bf08")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the quick save and the quick load come with the saves")]
+        /// <summary>This frame's key: the movement keys set the axis to drive, F1 to F4 give the item on the cursor to a member, S saves and Shift+R loads quickly, T tells the time.</summary>
+        [PortedFrom("prophet-code2", "0x0003c9ac")]
         static IEnumerable<Request> Keys(GameState g)
         {
             var m = g.Motion;
@@ -118,13 +120,18 @@ namespace DreamForge.Games
                 case 0x13c:
                 case 0x13d:
                 case 0x13e: PartyInventory.StowHeld(g, key - 0x13b); break;
+                case 0x53:
+                    yield return Request.Call(SaveScreens.QuickSave(g));
+                    break;
+                case 0x52:
+                    if (Keyboard.ShiftState(g, Keyboard.ShiftLeft | Keyboard.ShiftRight) != 0) yield return Request.Call(SaveScreens.QuickLoad(g));
+                    break;
                 case 0x54:
                     int hour = g.Clock.TimeOfDay >> 16;
                     g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
                     MessageLine.Draw(g);
                     break;
             }
-            yield break;
         }
 
         /// <summary>One frame of the world: the light and the changing walls, what is seen, the world step, the draw list, then the scene frame.</summary>

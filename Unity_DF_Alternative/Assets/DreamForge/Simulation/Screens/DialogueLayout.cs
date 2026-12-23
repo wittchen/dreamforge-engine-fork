@@ -72,6 +72,8 @@ namespace DreamForge.Simulation
         /// <summary>A frame of its own round each portrait (RES file <see cref="ScreenGroup"/>): its row and its column from the portrait's; null: none. The middle piece and the empty slots are then part of the background.</summary>
         public int[] FramePictures;
         public int FrameRow, FrameOffset;
+        /// <summary>The panel is the portraits alone: black for who does not speak now and for every status from this one on; 0: with bars and frames.</summary>
+        public int BlackFrom;
         /// <summary>A dead member's portrait is black.</summary>
         public bool DeadIsBlack;
         /// <summary>The button that writes the conversation into a file (<see cref="ConversationPrint"/>), its frames off and on: its picture (RES file <see cref="ScreenGroup"/>), its place, its click box; -1: none.</summary>

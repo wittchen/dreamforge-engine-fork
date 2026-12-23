@@ -3,6 +3,7 @@
 // src/game/spells/cast_data.c): the slots per class level, the ability tables, the spells per level, the names' base in T,
 // the scribing items and the spell panel's layout. The game fills them (WorldRules.Spells); the bare state has empty ones.
 using System;
+using System.Collections.Generic;
 
 namespace DreamForge.Simulation
 {
@@ -50,9 +51,13 @@ namespace DreamForge.Simulation
         /// </summary>
         public int RaiseDead = NoSpell, CureLight = NoSpell, CureSerious = NoSpell, CureCritical = NoSpell, Heal = NoSpell,
                    NeutralizePoison = NoSpell, CureDisease = NoSpell, RemoveParalysis = NoSpell, LayOnHands = NoSpell;
+        /// <summary>The most points the cure of serious wounds gives (its dice reach one more than S lets through, B044).</summary>
+        public int CureSeriousMost = 0x10;
         /// <summary>A spell number no spell has.</summary>
         public const int NoSpell = int.MinValue;
 
+        /// <summary>The people armour never keeps from a mage's spells (M); -1: none.</summary>
+        public int ArmourFreeRace = -1;
         /// <summary>The spell panels' layout; null: the game has none (no panel opens).</summary>
         public SpellPanelLayout Panel;
 
@@ -80,6 +85,10 @@ namespace DreamForge.Simulation
         public SpellFxAnim[] FxAnims = Array.Empty<SpellFxAnim>();
         /// <summary>The animation drawn twice, the second copy this many columns to the right (over the second hand button); -1: none.</summary>
         public int FxDrawnTwice = -1, FxSecondColumn;
+        /// <summary>The animations' rows count from the top of the member's part of the strip, not from the screen's.</summary>
+        public bool FxFromMember;
+        /// <summary>What a conjured item drives out of a hand keeps its identified mark and its plus in the pack.</summary>
+        public bool DrivenOutKeepsMarks;
 
         /// <summary>Turn Undead's table by 12 - hit dice + level: a negative entry destroys (-2 lets 2d4 more of the same hit dice be affected), else the roll it needs (g_turn_undead_table).</summary>
         public sbyte[] TurnUndeadTable = Array.Empty<sbyte>();
@@ -98,8 +107,22 @@ namespace DreamForge.Simulation
 
         /// <summary>The picture over a detected figure (Detect Undead, Detect Enemies), counted from the play screen's pictures; -1: none.</summary>
         public int DetectLabelPicture = -1;
-        /// <summary>The figure types below this number get the label (MON_TYPE_HOSTILE_BELOW); 0: none.</summary>
+        /// <summary>The figure types below this number get the label (MON_TYPE_HOSTILE_BELOW); 0: the hostile ones that live.</summary>
         public int DetectLabelTypesBelow;
+        /// <summary>The label's group of pictures, where it is an entry of its own there (M); -1: S's, among the play screen's pictures.</summary>
+        public int DetectLabelGroup = -1;
+        /// <summary>The label's column from the figure's, and its row at a distance where it is not S's (<see cref="DrawList.LabelRow"/>).</summary>
+        public int DetectLabelColumn = DrawList.LabelColumnOffset;
+        public Func<GameState, int, int> DetectLabelRow;
+        /// <summary>M's rays (<see cref="SpellStrikes.RaysOnce"/>): one every five degrees, and a figure in them is struck once.</summary>
+        public bool RaysStrikeOnce;
+        /// <summary>The effects (by number) of the spells that darken the view.</summary>
+        public int[] DarkeningEffects = Array.Empty<int>();
+        /// <summary>What a game adds when a spell gives a member an effect: the state, the effect's number, the member, the caster.</summary>
+        public Action<GameState, int, int, int> EffectGiven;
+        /// <summary>The priests of the game turn the undead, by the ninth cell of their first level.</summary>
+        public bool TurnsUndead = true;
+
         // ==== Stage "spells and rest", area 2: casting (fields end) ====
 
         // ==== Stage "spells and rest", area 3: rest (fields begin) ====
@@ -114,6 +137,13 @@ namespace DreamForge.Simulation
                       RestHours = "{0} {1}", RestMinutes = "{0}";
         /// <summary>The ticks each 10-minute step of a rest stands (one frame), and each spell relearned (Thomas, 18.12.2026: not in the original; to be set at the acceptance).</summary>
         public int RestStepTicks, RestLearnedTicks;
+        /// <summary>A hostile figure nearer than this many cells on both axes refuses the rest, seen or not; 0: no such rule.</summary>
+        public int RestNearCells;
+        /// <summary>What the place itself does to a member in each ten minutes of a rest (M's deep levels); null: nothing. With its question whether to go on.</summary>
+        public Func<GameState, int, int> RestHarm;
+        public string RestHarmed = "";
+        /// <summary>What a game does in each minute of a rest, after the clock went on.</summary>
+        public Action<GameState> RestMinute;
 
         // ==== Stage "spells and rest", area 3: rest (fields end) ====
 
@@ -183,6 +213,10 @@ namespace DreamForge.Simulation
         Remark,
         /// <summary>Turn Undead (spell_turn_undead); cast without a copy used.</summary>
         TurnUndead,
+        /// <summary>The game's own work on the figure the player picks (<see cref="SpellCastForm.Strikes"/>), unless its type is proof against it.</summary>
+        OnFigure,
+        /// <summary>The game's own spell (<see cref="SpellCastForm.Casts"/>).</summary>
+        Own,
     }
 
     /// <summary>
@@ -228,11 +262,16 @@ namespace DreamForge.Simulation
         /// <summary>The duration in <see cref="TickUnit"/> game ticks (0: no timer).</summary>
         public SpellAmount Duration;
         public int TickUnit;
-        /// <summary>Which party counter a self effect raises (<see cref="SpellCounter"/>) and whether only when the effect was not on yet.</summary>
-        public SpellCounter Counter;
-        public bool CountOnce;
         /// <summary>A self effect that lights the view (shade_set_boost).</summary>
         public bool Light;
+        /// <summary>A self effect or a game's own spell that takes no copy off the book.</summary>
+        public bool NotUsedUp;
+        /// <summary>Giving up the choice of the figure the rays start from keeps the spell (M); else it fails.</summary>
+        public bool GivenUpAborts;
+        /// <summary>What <see cref="SpellForm.OnFigure"/> does to a figure: the state, the caster, the figure's index.</summary>
+        public Func<GameState, int, int, IEnumerable<Request>> Strikes;
+        /// <summary>What <see cref="SpellForm.Own"/> does: the state, the caster, and how it went (<see cref="SpellCast"/>), set to cast before.</summary>
+        public Func<GameState, int, Out<int>, IEnumerable<Request>> Casts;
         /// <summary>The conjured item, its item effect bit (-1 none) and timer slot.</summary>
         public int Item = -1, ItemEffectBit = -1, ItemTimerSlot = -1;
         /// <summary>The missile type (Missile), the rays' missile kind (ray forms).</summary>
@@ -248,14 +287,26 @@ namespace DreamForge.Simulation
     }
 
     /// <summary>The party-wide counters a self effect can raise.</summary>
-    public enum SpellCounter { None, DetectUndead, SeeIllusions, DetectMagic }
+    public enum SpellCounter { None, DetectUndead, SeeIllusions, DetectMagic, DetectEnemies }
 
     // ==== Stage "spells and rest", area 2: casting (types end) ====
 
-    /// <summary>The two spell panels over the party strip, in the original's pixels (revenloft-re src/game/ui/spellpanel.c).</summary>
+    /// <summary>The spell panels over the party strip, in the original's pixels (revenloft-re src/game/ui/spellpanel.c).</summary>
     public sealed class SpellPanelLayout
     {
-        /// <summary>RES0 entries, each plus the palette set: the panel's picture and the level tabs' marker (one picture per level).</summary>
+        /// <summary>
+        /// Every member has a panel of their own (M), over the portrait: the tabs in the first rows, the scroll strip
+        /// <see cref="ScrollRow"/> rows under the top (its columns up to <see cref="ScrollCols"/> turn on, the others back), the names in
+        /// their order; the first tab shows <see cref="UnreadLevel"/>, what is cast without a book.
+        /// </summary>
+        public bool PerMember, Sorted;
+        public int UnreadLevel = -1, ScrollRow, ScrollRows, NameWidth;
+        /// <summary>The top of each panel, where they differ (null: <see cref="Row"/> for all).</summary>
+        public int[] Rows;
+        public int RowOf(int panel) => Rows?[panel] ?? Row;
+        /// <summary>The RES file of the pictures, and how many entries one palette set has.</summary>
+        public int Group, SetStride = 1;
+        /// <summary>Entries of that file, each plus the palette set: the panel's picture and the level tabs' marker (one picture per level).</summary>
         public int PanelEntry, TabEntry;
         /// <summary>The left column of each panel (members 0 and 1, members 2 and 3) and the row of the panel's top.</summary>
         public int[] Columns = { 0, 0 };

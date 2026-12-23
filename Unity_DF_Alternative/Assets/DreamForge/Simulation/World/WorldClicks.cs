@@ -175,7 +175,7 @@ namespace DreamForge.Simulation
             else if (area.Action == ScreenAction.StepToggle) ToggleStepMode(g);
             else if (area.Action == ScreenAction.MovePanel) MovePanel.ClickMove(g, x, y);
             else if (area.Action == ScreenAction.QuickSave) yield return Request.Call(SaveScreens.QuickSave(g));
-            else if (area.Action == ScreenAction.QuickLoad) yield return Request.Call(SaveScreens.QuickLoad(g));
+            else if (area.Action == ScreenAction.QuickLoad) yield return Request.Call(SaveScreens.QuickLoadClicked(g));
             else if (area.Action == ScreenAction.GameMenu && g.OwnMenu != null) yield return Request.Call(g.OwnMenu(g));
         }
 
@@ -219,6 +219,7 @@ namespace DreamForge.Simulation
                     int picture = obj.Overlay >> 8 & 0xff;
                     if (picture == g.Clicks.StoryPicture) yield return Request.Call(Conversation.Start(g, g.Clicks.StoryConversation));
                     else if (g.Clicks.SpokenFrom < 0 || picture < g.Clicks.SpokenFrom) yield return Request.Call(PicturePage.Show(g, picture));
+                    else yield return Request.Call(g.Story.WallSpoken(picture));
                 }
             }
             if (used.Value != 0) yield break;

@@ -34,11 +34,12 @@ namespace DreamForge.Games
         /// </summary>
         [PortedFrom("prophet-code2", "0x0004ea7c")]
         [OriginalBug("DF-E341", "arriving in the edge harmed twice, once for entering the level and once for the cell", "once (session, 22 December 2026)", "0x00034304")]
-        [NotOriginal(NotOriginalKind.Placeholder, "what the party says there comes with the story")]
         public static IEnumerable<Request> Edge(GameState g, ProphetHooks hooks)
         {
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
-            if (!StandIn(g, hooks) || !hooks.EdgeHarms) yield break;
+            if (!StandIn(g, hooks)) yield break;
+            g.PendingStoryEvent = hooks.EdgeHarms ? 3 : 2;
+            if (!hooks.EdgeHarms) yield break;
             yield return Request.Call(Harm(g, hooks));
             if (row > 5 && row < 0xfa && col < 0xfa) yield break;
             for (int i = 0; i < GameState.PartySize; i++)

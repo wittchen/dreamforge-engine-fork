@@ -174,8 +174,15 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/inventory.c", "party_race_is_medium")]
         [PortedFrom("menzo-code2", "0x00021448")]
         [PortedFrom("prophet-code2", "0x00025018")]
-        [NotOriginal(NotOriginalKind.Placeholder, "Stone Prophet's one small companion of another race, known by an age of -1, comes with the companions")]
-        public static bool RaceIsMedium(GameState g, int member) => Array.IndexOf(g.Items.SmallRaces, g.Party[member].Race) < 0;
+        public static bool RaceIsMedium(GameState g, int member)
+        {
+            const int age = 0x18;
+            var r = Array.IndexOf(g.Items.SmallRaces, Ageless) < 0 ? null : g.Party[member].Record;
+            return Array.IndexOf(g.Items.SmallRaces, g.Party[member].Race) < 0 && !(r != null && r[age] == 0xff && r[age + 1] == 0xff);
+        }
+
+        /// <summary>Among <see cref="ItemTables.SmallRaces"/>: whoever has an age of -1 is small, whatever the race (P: one companion).</summary>
+        public const int Ageless = -1;
 
         /// <summary>
         /// Does the party hold <paramref name="item"/>: on the cursor or in a slot of a member who is not gone, also inside

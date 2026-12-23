@@ -199,9 +199,8 @@ namespace DreamForge.Games
         static SpellCastForm Hold(int sound, int immunity, SpellAmount duration) =>
             new SpellCastForm { Form = SpellForm.Hold, Sound = sound, MonsterImmunity = immunity, MonsterFlag = PlacedObject.GlowBit, Duration = duration, TickUnit = Hour };
 
-        static SpellCastForm Self(int mask, int effect, SpellAmount duration, int unit, int sound, SpellCounter counter = SpellCounter.None, bool light = false) =>
-            new SpellCastForm { Form = SpellForm.SelfEffect, EffectMask = mask, EffectIndex = effect, Duration = duration, TickUnit = unit, Sound = sound, Counter = counter,
-                                CountOnce = counter != SpellCounter.None, Light = light };
+        static SpellCastForm Self(int mask, int effect, SpellAmount duration, int unit, int sound, bool light = false) =>
+            new SpellCastForm { Form = SpellForm.SelfEffect, EffectMask = mask, EffectIndex = effect, Duration = duration, TickUnit = unit, Sound = sound, Light = light };
 
         static SpellCastForm Of(SpellForm form, int sound = -1, int anim = -1) => new SpellCastForm { Form = form, Sound = sound, Anim = anim };
 
@@ -224,7 +223,7 @@ namespace DreamForge.Games
             [0] = OnMember(0x1, 0, 0, SpellAmount.Fixed(0), 3, Hour),
             [4] = Self(0x2, 1, SpellAmount.Level(Mage), TenHours, 0x34, light: true),
             [0x55] = Self(0x400, 10, SpellAmount.Level(Cleric, add: 10), TenHours, 0x35, light: true),
-            [3] = Self(0x40000, 18, SpellAmount.Fixed(1), Hour, 0x14, SpellCounter.DetectUndead),
+            [3] = Self(0x40000, 18, SpellAmount.Fixed(1), Hour, 0x14),
             [0x70] = Self(0x8000, 0, SpellAmount.Fixed(0), 0, 0x22),
             [6] = OnMember(0x4, 2, 0, SpellAmount.Level(Mage, mul: 5), 0x42, Hour),
             [0xb] = OnMember(0x8, 3, 1, SpellAmount.Level(Mage, add: 3), 6, Hour),
@@ -273,11 +272,11 @@ namespace DreamForge.Games
             [0x14] = Of(SpellForm.DispelMagic, 0x16),
             [0x65] = Of(SpellForm.DispelMagic, 0x17),
             [0x57] = Cure(0x57, 3, 0x10),
-            [0x36] = Self(0x20000, 17, SpellAmount.Level(Cleric), Hour, 0x46, SpellCounter.SeeIllusions),
+            [0x36] = Self(0x20000, 17, SpellAmount.Level(Cleric), Hour, 0x46),
             [0x21] = Of(SpellForm.WizardEye, 0x48),
             [0x33] = new SpellCastForm { Form = SpellForm.DeathSpell, Damage = SpellAmount.Dice(4, 20), Sound = 0x12 },
             [0x1e] = new SpellCastForm { Form = SpellForm.Remark, Sound = 0x15, Line = 0x31d },
-            [0x53] = Self(0x100000, 20, SpellAmount.Fixed(1), TenHours, 0x13, SpellCounter.DetectMagic),
+            [0x53] = Self(0x100000, 20, SpellAmount.Fixed(1), TenHours, 0x13),
             [0x58] = Of(SpellForm.TurnUndead),
             [0x5e] = new SpellCastForm { Form = SpellForm.Strength, EffectMask = 0x1000, Sound = 0x1a, Anim = 2 },
             [0x5f] = new SpellCastForm { Form = SpellForm.Dexterity, EffectMask = 0x2000, Sound = 0x19, Anim = 2 },

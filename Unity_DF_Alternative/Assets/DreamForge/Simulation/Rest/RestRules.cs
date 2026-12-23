@@ -41,8 +41,8 @@ namespace DreamForge.Simulation
         public readonly int[] MageLastMinute = new int[GameState.PartySize];
         /// <summary>Minutes rested.</summary>
         public int Minute;
-        /// <summary>The poison and the disease prompt were shown.</summary>
-        public int ToldPoison, ToldDisease;
+        /// <summary>The poison and the disease prompt were shown, and that of the place's own harm.</summary>
+        public int ToldPoison, ToldDisease, ToldHarm;
         /// <summary>Spells were to be relearned when the rest began (the open spell panels are rebuilt at its end).</summary>
         public int AnyPending;
         /// <summary>The answer to the healing prompt; 0 when it was not asked (B035 (a)).</summary>
@@ -81,12 +81,12 @@ namespace DreamForge.Simulation
         /// <summary><see cref="StepWander"/>'s answers (REST_GO_ON, REST_MONSTER).</summary>
         public const int GoOn = 0, Monster = 1;
         /// <summary><see cref="StepAffliction"/>'s answers (REST_NO_PROMPT, REST_ASK_POISON, REST_ASK_DISEASE, REST_DAMAGE).</summary>
-        public const int NoPrompt = 0, AskPoison = 1, AskDisease = 2, Damage = 3;
+        public const int NoPrompt = 0, AskPoison = 1, AskDisease = 2, Damage = 3, AskHarm = 4;
 
         // struct rest_state.learn_phase
         const int LearnStart = 0, LearnPriests = 1, LearnMageTest = 2, LearnMages = 3, LearnDone = 4;
         // struct rest_state.stage in StepAffliction: is the member alive (then its poison), its disease, done, its poison or disease damage dealt
-        const int AfflictAlive = 0, AfflictDisease = 1, AfflictDone = 2, AfflictPoisonDealt = 3, AfflictDiseaseDealt = 4;
+        const int AfflictAlive = 0, AfflictDisease = 1, AfflictDone = 2, AfflictPoisonDealt = 3, AfflictDiseaseDealt = 4, AfflictHarm = 5, AfflictHarmDealt = 6;
         // The caster bits of a member's record (revenloft-re include/codes.h CASTER_*).
         const int CasterPriest = 1, CasterMage = 2, CasterPaladin = 4;
         // The status bits (MEMBER_*).
@@ -108,19 +108,23 @@ namespace DreamForge.Simulation
             rs.PriestPending = rs.MagePending = rs.HurtCount = 0;
             for (int k = 0; k < GameState.PartySize; k++) rs.PriestReadyMinute[k] = 0;
             for (int k = 0; k < GameState.PartySize; k++)
-                if ((g.Party[k].Status & CombatRules.StatusParalysed) != 0) g.Party[k].Status &= ~CombatRules.StatusParalysed;
-            rs.ToldPoison = rs.ToldDisease = 0;
+                if ((g.Party[k].Status & CombatRules.StatusParalysed) != 0)
+                {
+                    g.Party[k].Status &= ~CombatRules.StatusParalysed;
+                    g.Party[k].ParalysedUntil = 0;
+                }
+            rs.ToldPoison = rs.ToldDisease = rs.ToldHarm = 0;
             for (int k = 0; k < GameState.PartySize; k++)
             {
                 var m = g.Party[k];
                 rs.Hurt[k] = false;
                 if ((m.Status & StatusGoneOrDead) == 0 && m.HitPoints != m.MaxHitPoints) CountHurt(rs, k);
-                if (m.HitPoints == m.MaxHitPoints && (m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) != 0) CountHurt(rs, k);
+                if (m.HitPoints == m.MaxHitPoints && ((m.Status & (CombatRules.StatusPoisoned | CombatRules.StatusDiseased)) != 0 || HarmTo(g, k) != 0)) CountHurt(rs, k);
                 if ((m.Status & StatusGoneOrDead) == 0)
                 {
                     for (int i = 0; i < SpellTables.Levels * m.SpellsPerLevel; i++)
                     {
-                        if ((m.Caster & CasterMage) != 0) CutOrCount(m.MageSpells, i, ref rs.MagePending, false);
+                        if ((m.Caster & CasterMage) != 0 && Relearned(g, i / m.SpellsPerLevel)) CutOrCount(m.MageSpells, i, ref rs.MagePending, false);
                         if ((m.Caster & (CasterPriest | CasterPaladin)) != 0)
                         {
                             int used = 0;
@@ -135,6 +139,14 @@ namespace DreamForge.Simulation
             rs.Minute = 0;
             for (int k = 0; k < GameState.PartySize; k++) rs.MageLastMinute[k] = 0;
         }
+
+        // What the place does to member k in ten minutes; nothing to the dead and the gone.
+        static int HarmTo(GameState g, int k) => (g.Party[k].Status & StatusGoneOrDead) != 0 ? 0 : g.Spells.RestHarm?.Invoke(g, k) ?? 0;
+
+        /// <summary>Whether the spells of <paramref name="level"/> (from 0) come back by the mage's relearning.</summary>
+        [OriginalBug("DF-E433", "a mage's cells of the seventh level, which are cast without the book, counted among the spells to relearn; the helm's come back by their own clocks, so the count never went " +
+                                "back to 0 and the rest did not end by itself", "session, 22.12.2026: only the levels of the book count and are relearned", "0x00014df8")]
+        internal static bool Relearned(GameState g, int level) => level != (g.Spells.Panel?.UnreadLevel ?? -1);
 
         // Member k joins the hurt count, marked (the two tests of Begin exclude each other by the hit points).
         static void CountHurt(RestState rs, int k)
@@ -207,6 +219,7 @@ namespace DreamForge.Simulation
             row = index = 0;
             if (spell == SpellTables.NoSpell) return false;
             int n = spell - g.Spells.PriestBase;
+            if (n < 0) n = spell;                       // cast without a book: the mage's seventh level
             if (n < 0 || n >= SpellTables.Levels * m.SpellsPerLevel) return false;
             row = n / m.SpellsPerLevel;
             index = n % m.SpellsPerLevel;
@@ -236,13 +249,14 @@ namespace DreamForge.Simulation
                 g.Clock.GameClock += ClockState.TicksPerHour;
                 g.Clock.TimeOfDay = unchecked(g.Clock.TimeOfDay + TimeOfDayPerMinute);
                 SkyClock.HourlyUpdate(g);
+                g.Spells.RestMinute?.Invoke(g);
                 if ((g.Clock.TimeOfDay & unchecked((int)0xffff0000)) != 0) continue;
                 for (int k = 0; k < GameState.PartySize; k++)
                 {
                     var m = g.Party[k];
                     if ((m.Status & StatusGoneOrDead) != 0) continue;
-                    if (m.ClassIds[0] == ItemRules.ClassPaladin) m.PriestSpells[SpellBooks.At(m, 0, SpellBooks.LayOnHandsCell)] = SpellBooks.Cell(1, 1);
-                    if (SpellBooks.CasterSlot(g, SpellBooks.Priest, k) >= 0) m.PriestSpells[SpellBooks.At(m, 0, SpellBooks.TurnUndeadCell)] = SpellBooks.Cell(1, 1);
+                    if (m.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.LayOnHandsAgain(g, m);
+                    if (g.Spells.TurnsUndead && SpellBooks.CasterSlot(g, SpellBooks.Priest, k) >= 0) m.PriestSpells[SpellBooks.At(m, 0, SpellBooks.TurnUndeadCell)] = SpellBooks.Cell(1, 1);
                 }
             }
             if (rs.Minute >= MinutesMax) rs.TimeUp = 1;
@@ -281,8 +295,8 @@ namespace DreamForge.Simulation
                 if (rs.Stage == AfflictAlive)
                 {
                     if (m.Status >= CombatRules.StatusDead) continue;
-                    rs.Stage = AfflictDisease;
-                    if ((m.Status & CombatRules.StatusPoisoned) != 0)
+                    rs.Stage = AfflictHarm;
+                    if ((m.Status & CombatRules.StatusPoisoned) != 0 && !System.Array.Exists(g.Combat.PoisonWards, m.HasEffect))
                     {
                         if (m.HitPoints == 1)
                         {
@@ -296,11 +310,36 @@ namespace DreamForge.Simulation
                 }
                 if (rs.Stage == AfflictPoisonDealt)
                 {
-                    rs.Stage = AfflictDisease;
+                    rs.Stage = AfflictHarm;
                     if (rs.ToldPoison == 0)
                     {
                         rs.ToldPoison = 1;
                         return AskPoison;
+                    }
+                }
+                if (rs.Stage == AfflictHarm)
+                {
+                    rs.Stage = AfflictDisease;
+                    int harm = HarmTo(g, rs.Member);
+                    if (harm != 0)
+                    {
+                        if (m.HitPoints <= harm)
+                        {
+                            Healed(rs, rs.Member);
+                            Rest.CountUnlearned(g, rs.Member, rs);
+                        }
+                        rs.Damage = harm;
+                        rs.Stage = AfflictHarmDealt;
+                        return Damage;
+                    }
+                }
+                if (rs.Stage == AfflictHarmDealt)
+                {
+                    rs.Stage = AfflictDisease;
+                    if (rs.ToldHarm == 0)
+                    {
+                        rs.ToldHarm = 1;
+                        return AskHarm;
                     }
                 }
                 if (rs.Stage == AfflictDisease)
@@ -399,7 +438,7 @@ namespace DreamForge.Simulation
                 for (int k = 0; k < GameState.PartySize; k++)
                 {
                     var m = g.Party[k];
-                    if ((m.Status & ItemRules.StatusGone) == 0 && m.ClassIds[0] == ItemRules.ClassPaladin) m.PriestSpells[SpellBooks.At(m, 0, SpellBooks.LayOnHandsCell)] = SpellBooks.Cell(1, 1);
+                    if ((m.Status & ItemRules.StatusGone) == 0 && m.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.LayOnHandsAgain(g, m);
                 }
             }
             if (rs.HurtCount != 0 && rs.Minute % MinutesPerDay == 0)
@@ -477,6 +516,7 @@ namespace DreamForge.Simulation
                     int levelsReady = (rs.Minute - rs.MageLastMinute[rs.Member]) / 10;
                     for (int level = 0; level < levelsReady && level < SpellTables.Levels; level++)
                     {
+                        if (!Relearned(g, level)) continue;
                         for (int k = 0; k < m.SpellsPerLevel; k++)
                         {
                             int i = SpellBooks.At(m, level, k);
@@ -507,7 +547,7 @@ namespace DreamForge.Simulation
         public static bool CureBegin(GameState g, RestCure c, RestState rs, int caster, int row, int index, int spell, int timerSlot)
         {
             var m = g.Party[caster];
-            c.Book = m.PriestSpells;
+            c.Book = spell >= g.Spells.PriestBase ? m.PriestSpells : m.MageSpells;
             c.Cell = SpellBooks.At(m, row, index);
             if (SpellBooks.Memorised(c.Book[c.Cell]) == SpellBooks.NotKnown) return false;
             if (SpellBooks.Left(c.Book[c.Cell]) == 0) return false;

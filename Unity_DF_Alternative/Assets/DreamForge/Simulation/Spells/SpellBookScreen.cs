@@ -5,6 +5,7 @@
 // and [-] [+]; a click there changes the count within the level's slots. The screen stands dimmed in its own palette
 // (GameState.ScreenPalette); with no button held, the pointer at the right or the bottom edge shows the bare picture
 // bright. The palette, its fades and the pointer's colours are the presentation's: it reads them from the state.
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
@@ -53,6 +54,19 @@ namespace DreamForge.Simulation
         public string Done = "", LevelFormat = "{0}", MaxFormat = "{0}";
         /// <summary>The font of every text.</summary>
         public int Font;
+        /// <summary>The row under a list's top at which its clicks end.</summary>
+        public int ClickEnd = 0xa5;
+        /// <summary>The colours of the texts on the screen, each with the bright one the dimmed palette keeps for it.</summary>
+        public (int From, int To)[] TextColours = { (0x1b, 0xf1), (0, 0xf0) };
+        /// <summary>
+        /// The colours once the screen stands: the pointer's pictures were remapped through them, and a changed line is
+        /// written again in them. A game without such pictures keeps <see cref="TextColours"/>.
+        /// </summary>
+        public (int From, int To)[] PointerColours =
+        {
+            (8, 0xf0), (0x1b, 0xf1), (0x16, 0xf2), (0x1a, 0xf3), (0x12, 0xf4), (9, 0xf5), (0x10, 0xf6), (0xb, 0xf7), (0xa, 0xf8), (0x5c, 0xf9),
+            (0x58, 0xfa), (0x55, 0xfb), (0x53, 0xfc), (0x57, 0xfd), (0x54, 0xfe), (0x56, 0xff), (0x59, 0xed), (0xd, 0xee), (0xc, 0xef),
+        };
     }
 
     public static class SpellBookScreen
@@ -216,8 +230,7 @@ namespace DreamForge.Simulation
             var page = pages.Draw;
             int perLevel = cells.Length / SpellTables.Levels;
             SetIdentity(b.ColourMap);
-            b.ColourMap[0x1b] = 0xf1;
-            b.ColourMap[0] = 0xf0;
+            foreach (var (from, to) in l?.TextColours ?? Array.Empty<(int, int)>()) b.ColourMap[from] = (byte)to;
             b.TextColoured = true;
             DrawPicture(page, art, picture, 0);
             DrawPicture(page, art, picture + 1, LowerHalf);
@@ -258,25 +271,7 @@ namespace DreamForge.Simulation
             g.ScreenPalette = palette;                          // pal_load, pal_blend_toward
             g.ScreenPaletteDimmed = true;
             SetIdentity(b.ColourMap);                           // the map the pointer's pictures were remapped through
-            b.ColourMap[8] = 0xf0;
-            b.ColourMap[0x1b] = 0xf1;
-            b.ColourMap[0x16] = 0xf2;
-            b.ColourMap[0x1a] = 0xf3;
-            b.ColourMap[0x12] = 0xf4;
-            b.ColourMap[9] = 0xf5;
-            b.ColourMap[0x10] = 0xf6;
-            b.ColourMap[0xb] = 0xf7;
-            b.ColourMap[0xa] = 0xf8;
-            b.ColourMap[0x5c] = 0xf9;
-            b.ColourMap[0x58] = 0xfa;
-            b.ColourMap[0x55] = 0xfb;
-            b.ColourMap[0x53] = 0xfc;
-            b.ColourMap[0x57] = 0xfd;
-            b.ColourMap[0x54] = 0xfe;
-            b.ColourMap[0x56] = 0xff;
-            b.ColourMap[0x59] = 0xed;
-            b.ColourMap[0xd] = 0xee;
-            b.ColourMap[0xc] = 0xef;
+            foreach (var (from, to) in l?.PointerColours ?? Array.Empty<(int, int)>()) b.ColourMap[from] = (byte)to;
             g.Screen.ClosePage();                               // the page over the play screen (the menu's strip) faded out with it and would lie over the list
             pages.ShowWithItem(pages.DrawPage);
             pages.DrawPage ^= 1;
@@ -352,7 +347,7 @@ namespace DreamForge.Simulation
             for (int level = 0; level < Levels; level++)
             {
                 int top = l.ListRows[level], left = l.ListCols[level];
-                if (row <= top + FirstSpell || row >= top + ClickEnd) continue;
+                if (row <= top + FirstSpell || row >= top + (g.Spells.Book?.ClickEnd ?? ClickEnd)) continue;
                 int delta = 0;
                 if (col >= left + MinusFirst && col <= left + MinusLast) delta = -1;
                 if (col >= left + PlusFirst && col <= left + PlusLast) delta = 1;

@@ -130,7 +130,7 @@ namespace DreamForge.Simulation
             if (who == null) yield break;
             if (SpellPanels.OpenOver(g, member))
             {
-                yield return Request.Call(SpellPanels.Click(g, member / 2, x, y));
+                yield return Request.Call(SpellPanels.Click(g, SpellPanels.Of(g, member), x, y));
                 yield break;
             }
             if ((fl & DoubleClick) != 0)

@@ -104,12 +104,12 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// The darkness the party brings: 8 while it carries something switched on that darkens (<see cref="SwitchGroup.Darkness"/>), else 0. It
+        /// The darkness the party brings: 8 while it carries something switched on that darkens (<see cref="SwitchGroup.Darkness"/>) or a living member is under a spell that does (<see cref="SpellTables.DarkeningEffects"/>), else 0. It
         /// takes from the walls near the party as many shade steps as a light spell gives them, so the two cancel each other out.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00047c1c")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the two spells that darken as well come with the spells")]
-        public static int PartyDarkness(GameState g) => SwitchedItems.GroupOn(g, SwitchGroup.Darkness) ? PartyLightBoost : 0;
+        public static int PartyDarkness(GameState g) =>
+            SwitchedItems.GroupOn(g, SwitchGroup.Darkness) || Array.Exists(g.Party, c => c != null && c.Status < LivingBelow && Array.Exists(g.Spells.DarkeningEffects, c.HasEffect)) ? PartyLightBoost : 0;
 
         // Whether member c has one of items in a slot, or only in a hand (not looking into containers).
         static bool CarriesOneOf(Character c, int[] items, bool inHands)

@@ -21,6 +21,7 @@ namespace DreamForge.Games
         public static readonly ItemTables Tables = new ItemTables
         {
             // Who uses what.
+            StatusUsesNothing = MenzoCombat.StatusPetrified,
             Bows = new[] { 0x30, 0x19 }, Slings = new[] { 0x31, 0x1a }, AimingSlings = new[] { 0x1a }, AttackItems = new[] { 0x31, 0x1a },
             Ammunition = new[] { new BowAmmunition { Bow = 0x30, Never = new[] { 0x17 } }, new BowAmmunition { Bow = 0x19, Only = new[] { 0x17 } } },
             Daggers = new[] { 0x2b, 0x1c, 0x2f, 0x14, 0x1be, 0x1bf },

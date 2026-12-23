@@ -78,7 +78,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// What the pointer is over in the 3D view: figure (<paramref name="kind"/> 1) or fixture (2) number
         /// <paramref name="index"/> of the current level. 2 = something to click or talk to, 1 = a hostile figure,
-        /// 0 = nothing (the rules after the hit of view_target_at_cursor, src/game/monster/kinds.c:79).
+        /// 0 = nothing (the rules after the hit of view_target_at_cursor, src/game/monster/kinds.c:79), 3 = something to take.
         /// </summary>
         int PointerTarget(int kind, int index);
 
@@ -88,6 +88,15 @@ namespace DreamForge.Simulation
         /// hit of interact_click_sprites for figures and fixtures, src/game/world/interact.c:865).
         /// </summary>
         IEnumerable<Request> SpriteClicked(int kind, int index, int fl, Out<int> handled);
+
+        /// <summary>Picture <paramref name="picture"/> on a wall was clicked, one of those that are said instead of shown (<see cref="ClickTables.SpokenFrom"/>).</summary>
+        IEnumerable<Request> WallSpoken(int picture);
+
+        /// <summary>
+        /// The picture over a line of <see cref="PartySay"/> for a speaker's number that is no member of the party: its RES file
+        /// and entry, and how many entries from there on take turns by chance (1: it stands); null: the general one.
+        /// </summary>
+        (int File, int Entry, int Turns)? SpeakerPicture(int speaker);
 
         /// <summary>
         /// Item type <paramref name="type"/> was picked up from the floor with a click: what the game starts with it (the
@@ -330,6 +339,18 @@ namespace DreamForge.Simulation
 
         /// <summary>Member <paramref name="member"/> cannot be chosen to leave in conversation <paramref name="conversation"/>, besides the general rules (dialogue_choose_member_to_drop).</summary>
         bool StaysInConversation(int conversation, int member);
+
+        /// <summary>The player has chosen the companion of slot <paramref name="slot"/> to leave; <paramref name="stays"/> 1: it says why not, and the choice goes on.</summary>
+        IEnumerable<Request> CompanionAsked(int slot, Out<int> stays);
+
+        /// <summary>Script op <paramref name="op"/> of the third set (<see cref="DreamForge.Formats.ScriptForm.StoryOps"/>) that is the game's own, its operands still to read; <paramref name="handled"/> 1 when it was.</summary>
+        IEnumerable<Request> ScriptOp(int op, Out<int> handled);
+
+        /// <summary>Quest flag <paramref name="flag"/> as a script's jumps ask for it, when it stands for something else there.</summary>
+        bool ScriptFlag(int flag, out bool set);
+
+        /// <summary>The conversation that follows <paramref name="conversation"/> on the same screen, -1 none.</summary>
+        int NextConversation(int conversation);
 
         /// <summary>What conversation <paramref name="conversation"/> does when its script has run, before its consequences (the end of dialogue_play).</summary>
         IEnumerable<Request> ConversationPlayed(int conversation);

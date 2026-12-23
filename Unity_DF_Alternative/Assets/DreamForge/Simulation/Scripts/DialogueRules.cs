@@ -164,14 +164,14 @@ namespace DreamForge.Simulation
         {
             foreach (var (condition, text) in pairs)
             {
-                if (condition == DialogueScript.ConditionEnd)
+                if (condition == g.Dialogue.Rules.Script.ConditionEnd)
                 {
-                    int speaker = PartySay.RandomSpeaker(g);
+                    int speaker = PartySay.RandomSpeaker(g, answer: true);
                     if (speaker != -1) return (speaker, text);
                     continue;
                 }
                 for (int m = 0; m < GameState.PartySize; m++)
-                    if (PartySay.CanSpeak(g, m) && Holds(g.Party[m], condition)) return (m, text);
+                    if (PartySay.CanSpeak(g, m) && g.Dialogue.Rules.Holds(g, g.Party[m], condition)) return (m, text);
             }
             return (-1, pairs.Length > 0 ? pairs[pairs.Length - 1].Text : 0);
         }
@@ -185,7 +185,7 @@ namespace DreamForge.Simulation
             {
                 int condition = Next(g);
                 pairs.Add((condition, Next(g)));
-                if (condition == DialogueScript.ConditionEnd) break;
+                if (condition == g.Dialogue.Rules.Script.ConditionEnd) break;
             }
             return pairs.ToArray();
         }
@@ -334,8 +334,8 @@ namespace DreamForge.Simulation
                     JumpIf(g, has);
                     break;
                 case DialogueScript.Jump: d.Pc = Word(g, d.Pc); break;
-                case DialogueScript.IfFlag: JumpIf(g, g.TestQuestFlag(Next(g)) != 0); break;
-                case DialogueScript.IfNotFlag: JumpIf(g, g.TestQuestFlag(Next(g)) == 0); break;
+                case DialogueScript.IfFlag: JumpIf(g, Flag(g, Next(g))); break;
+                case DialogueScript.IfNotFlag: JumpIf(g, !Flag(g, Next(g))); break;
                 case DialogueScript.IfLocal: JumpIf(g, (d.LocalFlags & LocalBit(Next(g))) != 0); break;
                 case DialogueScript.IfNotLocal: JumpIf(g, (d.LocalFlags & LocalBit(Next(g))) == 0); break;
                 case DialogueScript.SetFlag: g.SetQuestFlag(Next(g)); break;
@@ -353,9 +353,37 @@ namespace DreamForge.Simulation
                     d.Timers[k].Due = unchecked((int)g.Clock.Ticks + period);
                     break;
                 case DialogueScript.Finish: d.Done = true; break;
+                case DialogueScript.LeaveOutPictures when d.Rules.Script.StoryOps:
+                    d.LeftOut.Clear();
+                    for (k = Next(g); k > 0; k--) d.LeftOut.Add(Next(g));
+                    break;
+                case DialogueScript.PreloadPictures when d.Rules.Script.StoryOps: d.Pc += 1 + Word(g, d.Pc); break;
+                case DialogueScript.IfItemInSlot when d.Rules.Script.StoryOps:
+                    word = Next(g);
+                    JumpIf(g, ItemInSlot(g, word, Next(g)));
+                    break;
+                case DialogueScript.IfItemCount when d.Rules.Script.StoryOps:
+                    word = Next(g);
+                    JumpIf(g, PartyInventory.CountItem(g, word) == Next(g));
+                    break;
+                case DialogueScript.IfChainPlace when d.Rules.Script.StoryOps: JumpIf(g, d.ChainPlace == Next(g)); break;
                 default: step.Value = DialogueState.ScriptOpUi; break;
             }
         }
+
+        /// <summary>Whether a member who can act has <paramref name="item"/> in <paramref name="slot"/>, or the pointer holds it; the item 999 is none.</summary>
+        [PortedFrom("prophet-code2", "0x0002d594")]
+        public static bool ItemInSlot(GameState g, int item, int slot)
+        {
+            const int pointer = 0x15, none = 999;
+            if (item == none) item = -1;
+            if (slot == pointer) return g.HeldItem == item;
+            for (int m = 0; m < GameState.PartySize; m++)
+                if (PartySay.CanSpeak(g, m) && slot < g.Party[m].Items.Length && g.Party[m].Items[slot] == item) return true;
+            return false;
+        }
+
+        static bool Flag(GameState g, int flag) => g.Story != null && g.Story.ScriptFlag(flag, out bool set) ? set : g.TestQuestFlag(flag) != 0;
 
         // A conditional jump: to the target word at the program counter, else past it.
         static void JumpIf(GameState g, bool taken)

@@ -30,7 +30,7 @@ namespace DreamForge.Tests
 
         static GameState Start()
         {
-            var g = GameWorld.Create(Prophet, LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT")), Read);
+            var g = StoneProphetFilmTests.Short(GameWorld.Create(Prophet, LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT")), Read));
             TestWorld.RunClicking(g, GameWorld.Start(g, SaveGame.Open(StartSave(), Prophet.Saves)));
             return g;
         }
@@ -53,6 +53,7 @@ namespace DreamForge.Tests
         {
             var g = Start();
             if (companion) { g.Party[3] = g.Party[1].Copy(); g.Party[3].Race = 9; g.Party[3].HitPoints = 30000; g.Party[3].Status = 0; }
+            foreach (int said in new[] { 0x99, 0x9a }) g.SetQuestFlag(said);        // what is said of the desert on the way, which waits for a click
             g.PartyY = (7 << 16) + 0x8000;
             g.SetFacing(180);
             PartyMotion.ForgetCell(g);

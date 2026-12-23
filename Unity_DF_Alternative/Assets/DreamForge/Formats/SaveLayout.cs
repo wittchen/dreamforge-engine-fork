@@ -10,8 +10,10 @@ namespace DreamForge.Formats
         public int RecordSize = Character.RecordSize;
         /// <summary>Where the four party records start.</summary>
         public int PartyOffset = SaveGame.PartyOffset;
-        /// <summary>Built-in characters, found from the end of the file: <see cref="BuiltIns"/> records, then <see cref="Tail"/> bytes.</summary>
+        /// <summary>Built-in characters, found from the end of the file: <see cref="BuiltIns"/> records, then <see cref="Tail"/> bytes of open containers and the <see cref="Version"/>.</summary>
         public int BuiltIns = SaveGame.BuiltIns, Tail = SaveGame.Tail;
+        /// <summary>The program's version as the file's last bytes, behind the open containers (P); empty: none. A save read keeps its own (<see cref="SaveGame.Version"/>), which says nothing about its form.</summary>
+        public string Version = "";
         /// <summary>Where the s32 level, x and y (16.16, grid units) and angle (degrees) are.</summary>
         public int LevelAt = SaveGame.PositionOffset, XAt = SaveGame.PositionOffset + 8, YAt = SaveGame.PositionOffset + 4,
                    AngleAt = SaveGame.PositionOffset + 12;
@@ -58,7 +60,7 @@ namespace DreamForge.Formats
         public int QuestFlagsAt = -1, QuestFlagBytes = 0x20;
         /// <summary>Where the spell effect counters are: s16 detect undead, s16 detect enemies, s32 see illusions, s16 detect magic.</summary>
         public int DetectUndeadAt = -1, DetectEnemiesAt = -1, SeeIllusionsAt = -1, DetectMagicAt = -1;
-        /// <summary>The bytes of the counters of detected enemies and magic: 2 in S, 4 in M.</summary>
+        /// <summary>The bytes of the counters of detected undead, enemies and magic: 2 in S, 4 in M and P.</summary>
         public int DetectBytes = 2;
         /// <summary>Where the u32 raw timer tick count is.</summary>
         public int TicksAt = -1;
@@ -83,6 +85,10 @@ namespace DreamForge.Formats
         /// field this engine does not know yet goes back unchanged (M); false: they are written from zeros (S, whose every field is named).
         /// </summary>
         public bool KeepsFront = false;
+        /// <summary>The bytes behind the built-in characters.</summary>
+        public int BehindBuiltIns => Tail + Version.Length;
+        /// <summary>The item charges a save holds: what lies between the start of the end blocks (behind the light, where that is there) and the built-in characters.</summary>
+        public int Charges => EndBlocksFromEnd < 0 ? 0 : System.Math.Max(0, EndBlocksFromEnd - (AmbientFromEnd >= 0 ? 8 : 0) - BehindBuiltIns - BuiltIns * RecordSize);
         /// <summary>Where the end blocks start, counted back from the end of the file: the light or the charges; -1 = neither.</summary>
         public int EndBlocksFromEnd => AmbientFromEnd >= 0 ? AmbientFromEnd : ChargesFromEnd;
     }

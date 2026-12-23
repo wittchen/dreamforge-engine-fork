@@ -140,7 +140,7 @@ namespace DreamForge.Tests
             Assert.That((c.MageSpells[JumpCell], c.Caster & 0x10, c.Status & 4), Is.EqualTo(((byte)0xff, 0, 0)));
         }
 
-        /// <summary>DF-E352: the ointment takes the creeping poison away, but not from the companion who has it for good.</summary>
+        /// <summary>DF-E352: the ointment takes the creeping poison away, but not where the companion mark and face 0x2e meet.</summary>
         [Test]
         public void TheOintmentEndsCreepingPoison()
         {
@@ -169,25 +169,22 @@ namespace DreamForge.Tests
             Assert.That((c.Water, c.Items[Hand0], c.Items[1]), Is.EqualTo((hours, drunk ? -1 : ProphetItems.Water, ProphetItems.Water)));
         }
 
-        /// <summary>The party hears of its last skin, and of what thirst takes, not of a skin when there are more.</summary>
+        /// <summary>Whoever drinks from a skin of the party's says so, and whoever has none left to drink from.</summary>
         [Test]
         public void ThirstIsTold()
         {
             var g = Party();
             var hooks = (ProphetHooks)g.Story;
             foreach (var c in g.Party.Skip(1)) c.Status = ItemRules.StatusGone;
-            string Hour(int hour)
+            int Hour(int hour)
             {
-                (g.MessageText, g.Party[0].Water) = ("", 0);
+                (g.PendingStoryEvent, g.Party[0].Water) = (0, 0);
                 g.Clock.TimeOfDay = hour + 1 << 16;
                 Play(g, hooks.HourPassed(hour));
-                return g.MessageText;
+                return g.PendingStoryEvent;
             }
             g.Party[0].Items[0] = g.Party[0].Items[1] = ProphetItems.Water;
-            Assert.That(Hour(5), Is.Empty);
-            Assert.That(Hour(5), Is.Not.Empty);
-            Assert.That(Hour(5), Is.Empty);
-            Assert.That(Hour(12), Is.Not.Empty);
+            Assert.That(new[] { Hour(5), Hour(5), Hour(5), Hour(12) }, Is.EqualTo(new[] { 5, 5, 6, 6 }));
         }
 
         /// <summary>From a hand the pictures run over the drinker's portrait and are gone after them, from the cursor there are none.</summary>
@@ -354,7 +351,7 @@ namespace DreamForge.Tests
             Assert.That(changed, Is.GreaterThanOrEqualTo(8), "the story counts eight");
         }
 
-        /// <summary>The box's song ends by itself, then the music from before plays again; the music of the end takes no box.</summary>
+        /// <summary>The box's song ends by itself, then the music from before plays again; music group 0x3d takes no box.</summary>
         [Test]
         public void TheMusicBeforeTheBoxComesBack()
         {

@@ -360,8 +360,8 @@ namespace DreamForge.World
                 if (!DrawList.Labelled(g, e) || !loader.FigurePoint(e.Index, cam, out var world)) continue;
                 var at = cam.WorldToScreenPoint(world);
                 if (at.z <= 0) continue;   // behind the camera
-                float x = at.x - pr.x + DrawList.LabelColumnOffset * kx;
-                float y = pr.yMax - at.y + (DrawList.LabelRow(e.Distance) - HorizonRow) * ky;
+                float x = at.x - pr.x + g.Spells.DetectLabelColumn * kx;
+                float y = pr.yMax - at.y + ((g.Spells.DetectLabelRow?.Invoke(g, e.Distance) ?? DrawList.LabelRow(e.Distance)) - HorizonRow) * ky;
                 GUI.DrawTexture(new Rect(x, y, labelSize.x * kx, labelSize.y * ky), picture);
             }
             GUI.EndGroup();
@@ -370,12 +370,12 @@ namespace DreamForge.World
         /// <summary>The label's picture in the current palette set, made once per set; null when it can't be read.</summary>
         Texture2D LabelPicture(GameState g)
         {
-            int entry = g.Art.HudBase + g.Spells.DetectLabelPicture;
-            if (g.Art.HudBase < 0 || g.Spells.DetectLabelPicture < 0 || colors == null || labelFailedFor == (entry, PaletteSet)) return null;
+            int own = g.Spells.DetectLabelGroup, entry = (own < 0 ? g.Art.HudBase : 0) + g.Spells.DetectLabelPicture;
+            if (own < 0 && g.Art.HudBase < 0 || g.Spells.DetectLabelPicture < 0 || colors == null || labelFailedFor == (entry, PaletteSet)) return null;
             if (label != null && entry == labelEntry && PaletteSet == labelSet && PaletteIntensity == labelIntensity) return label;
             try
             {
-                var p = g.Art.Sprite(ViewPicture.HudGroup, entry, 0);
+                var p = g.Art.Sprite(own < 0 ? ViewPicture.HudGroup : own, entry, 0);
                 if (p.IsEmpty) throw new System.InvalidOperationException("no picture 0");
                 var c = new IndexedCanvas(p.Width, p.Height);
                 c.Draw(p, 0, 0);

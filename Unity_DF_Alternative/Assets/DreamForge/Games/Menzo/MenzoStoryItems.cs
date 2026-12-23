@@ -76,15 +76,20 @@ namespace DreamForge.Games
 
         /// <summary>The scroll read: with its cell in sight it is used up, with a sound, and its film starts; elsewhere it stays.</summary>
         [PortedFrom("menzo-code2", "0x0001bbc0")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the same spell cast from the book comes with the spells")]
-        internal static IEnumerable<Request> ReadFilmScroll(GameState g, int member, int hand)
+        internal static IEnumerable<Request> ReadFilmScroll(GameState g, int member, int hand) => CastFilmSpell(g, member, new Out<int>());
+
+        /// <summary>The same spell from the book; <paramref name="result"/> as <see cref="SpellCast"/>'s.</summary>
+        [PortedFrom("menzo-code2", "0x0001bbc0")]
+        internal static IEnumerable<Request> CastFilmSpell(GameState g, int caster, Out<int> result)
         {
+            result.Value = SpellCast.Failed;
             int cell = g.Here.Data.Width * ScrollRow + ScrollCol;
             if (g.Level != ScrollLevel || g.Rays.Level != g.Level || !Array.Exists(g.Rays.Columns, c => c.Cell == cell))
             {
                 g.PendingStoryEvent = 10;
                 yield break;
             }
+            result.Value = SpellCast.Cast;
             PartyInventory.RemoveItem(g, FilmScroll);
             SoundQueue.Play(g, g.CombatSoundBase + 0x62);
             yield return Request.Call(MenzoStory.Play(g, ScrollFilm));

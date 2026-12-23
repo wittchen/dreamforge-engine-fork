@@ -211,7 +211,7 @@ namespace DreamForge.Games
 
         // A voice plays: the effects are on, and the game's data have it (without a measure of the data, it is taken to be there).
         [PortedFrom("menzo-code2", "0x000452f8")]
-        static bool Heard(GameState g, int entry) => g.Sound.Enabled && (g.Sound.SampleTicks == null || g.Sound.SampleTicks(SoundQueue.VoicesFile, entry) > 0);
+        internal static bool Heard(GameState g, int entry) => g.Sound.Enabled && (g.Sound.SampleTicks == null || g.Sound.SampleTicks(SoundQueue.VoicesFile, entry) > 0);
 
         /// <summary>The film's next picture; a file that is damaged there ends the film.</summary>
         static bool Next(DfaFile file)

@@ -230,6 +230,12 @@ namespace DreamForge.Games
 
         public bool ConversationSkipsMusic(int conversation) => conversation == StrahdConversations.SkipsMusic;
 
+        public IEnumerable<Request> CompanionAsked(int slot, Out<int> stays) { yield break; }
+        public IEnumerable<Request> ScriptOp(int op, Out<int> handled) { yield break; }
+        public bool ScriptFlag(int flag, out bool set) => set = false;
+        public int NextConversation(int conversation) => -1;
+        public IEnumerable<Request> WallSpoken(int picture) { yield break; }
+        public (int File, int Entry, int Turns)? SpeakerPicture(int speaker) => null;
         public bool StaysInConversation(int conversation, int member) => StrahdConversations.Stays(g, conversation, member);
 
         public IEnumerable<Request> ConversationPlayed(int conversation) => StrahdConversations.Played(g, conversation);

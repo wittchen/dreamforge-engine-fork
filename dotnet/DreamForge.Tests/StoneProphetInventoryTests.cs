@@ -400,11 +400,11 @@ namespace DreamForge.Tests
             var before = Everything(g);
             Assert.That(before.Count(i => i == ProphetItems.Water), Is.EqualTo(1 + g.Here.FloorItems.Count(f => f.Type == ProphetItems.Water)), "the cursor's and the level's own");
             Click(g, OnDoll(g, 0, PartyInventory.SlotHead));
-            Assert.That(hooks.Used, Is.EqualTo(1), "no water for this one");
+            Assert.That(hooks.Used, Is.EqualTo(race == ProphetItems.WrappedRace ? 2 : 1), "no water for this one, but one of the two is heard on it");
             Assert.That(Everything(g), Is.EqualTo(before), "the skin is still there, once");
             g.SetHeldItem(g.Items.DrunkAtHead[0], 0);
             Click(g, OnDoll(g, 0, PartyInventory.SlotHead));
-            Assert.That(hooks.Used, Is.EqualTo(2), "but something else");
+            Assert.That(hooks.Used, Is.EqualTo(race == ProphetItems.WrappedRace ? 3 : 2), "but something else");
         }
 
         /// <summary>A mage writes a scroll into the book: level and place by the game's own ranges, the scroll is used up; a second one of it stays.</summary>

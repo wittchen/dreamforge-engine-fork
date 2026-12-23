@@ -2,6 +2,7 @@
 // Stone Prophet: its missiles' own ways: which fly and which burn on their place for a time, the fire that sets webs alight,
 // and the will-o'-the-wisp that never stops. Their harm comes with the combat. The addresses are the original program's.
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;
 
@@ -85,6 +86,23 @@ namespace DreamForge.Games
             m.Col = col;
             m.Cell = CellOf(g, row, col);
             return false;
+        }
+
+        /// <summary>The party has moved into a wisp: it is heard and gone, and the first time a companion has a word for it.</summary>
+        [PortedFrom("prophet-code2", "0x0004e51c")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the harm it does (0x0001ac34), and all the other missiles the party meets, come with the combat")]
+        public static IEnumerable<Request> Met(GameState g)
+        {
+            const int sound = 0x58, met = 0x79, margin = 1000;
+            int reach = (Wisp < g.MissileTypes.Length ? g.MissileTypes[Wisp].BlockRadius : 0) + margin;
+            if (g.Missiles.RemoveAll(m => m.Type == Wisp && Math.Abs(m.Col - g.PartyX) <= reach && Math.Abs(m.Row - g.PartyY) <= reach) == 0) yield break;
+            g.MissileCount = g.Missiles.Count;
+            g.FiguresChanged++;
+            SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 0, 1);
+            SoundQueue.Flush(g);
+            if (g.TestQuestFlag(met) != 0) yield break;
+            yield return Request.Call(ProphetCompanions.Says(g, 3, 0x2ba, 0xd7, 0x10));
+            g.SetQuestFlag(met);
         }
 
         static void Turn(PlacedObject m, int angle)

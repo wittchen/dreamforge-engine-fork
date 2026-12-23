@@ -176,11 +176,11 @@ namespace DreamForge.World
         /// Starts the game anew: the state from the game's files, then <paramref name="save"/> or, for a developer's start
         /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>;
         /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
-        /// <paramref name="save"/> or a load). False when the files can't be read (the old state stays).
+        /// <paramref name="save"/> or a load), or with <paramref name="quickSave"/> the quick save of <paramref name="saves"/>. False when the files can't be read (the old state stays).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a save chosen in the editor) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
         public bool Begin(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, SaveGame save, int level, Vector2Int cell, int facing = 0, bool title = false,
-                          ISaveStore saves = null)
+                          ISaveStore saves = null, bool quickSave = false)
         {
             GameState next;
             SequenceRunner nextRunner;
@@ -188,6 +188,7 @@ namespace DreamForge.World
             {
                 next = GameWorld.Create(profile, levels, read);
                 next.SaveStore = saves;
+                if (quickSave && g != null) next.StepMovement = g.StepMovement;     // no save holds it, and a load leaves it as it is
                 // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
                 next.Automap.FileFolder = UnityDataPaths.GameFolder(profile.Key);
                 var store = OptionsStore(profile);   // the title's start reads it in game_init (StrahdMainLoop.GameInit)
@@ -198,7 +199,7 @@ namespace DreamForge.World
                     next.Options.Store = store;
                     OptionsFile.Load(next);
                 }
-                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title), next);
+                nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title, quickSave), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
             }
             catch (Exception ex)
@@ -225,19 +226,35 @@ namespace DreamForge.World
 
         // With the title: the game's program entry (intro, title, a new game from the save or a load, the main loop). Else
         // the game taken over from the save or the developer's start (entering the level may say something), then its main loop.
-        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing, bool title)
+        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing, bool title, bool quickSave)
         {
             if (title && profile.World.Main != null)
             {
                 yield return Request.Call(profile.World.Main(g, save, program));
                 yield break;
             }
-            yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y, facing));
+            if (quickSave)
+            {
+                var loaded = new Out<bool>();
+                yield return Request.Call(SaveGames.Load(g, g.SaveStore, SaveGames.QuickSlot, loaded));
+                if (!loaded.Value) throw new System.IO.InvalidDataException("no quick save that loads");
+            }
+            else yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y, facing));
             yield return Request.Call(profile.World.Loop(g));
         }
 
+        // The player goes on from the quick save after a defeat: the game starts anew from it with the next frame.
+        bool fromQuickSave;
+
         void Update()
         {
+            if (fromQuickSave)
+            {
+                fromQuickSave = false;
+                Log("defeated: on from the quick save");
+                if (!loader.StartFromQuickSave()) BackToTitle("the quick save does not load");
+                return;
+            }
             var player = loader.Player;
             if (runner == null || player == null) return;
             bool on = player.InputEnabled;
@@ -367,6 +384,10 @@ namespace DreamForge.World
                     break;
                 case GameEventKind.Defeat:
                     BackToTitle("defeated");
+                    break;
+                case GameEventKind.DefeatUndone:
+                    runner = null;                  // the defeat's sequence stands for good
+                    fromQuickSave = true;
                     break;
                 case GameEventKind.Exit:
                     EndProgram(e.Value);

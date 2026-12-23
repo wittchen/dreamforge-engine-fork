@@ -527,6 +527,25 @@ namespace DreamForge.Tests.Spells
             Assert.That(Rest.AreaEnclosed(g), Is.False);
         }
 
+        /// <summary>While a living figure is about, unseen and far, one beside the party forbids the rest as long as it lives; its body (M leaves the dead lying) does not.</summary>
+        [Test]
+        public void ABodyBesideThePartyDoesNotForbidTheRest()
+        {
+            var g = TestWorld.New();
+            g.Spells = StrahdSpells.Tables;
+            g.MonsterTypes[0].Radius = 0x8000;
+            foreach (var m in g.Here.Monsters) m.Absent = true;
+            var far = g.Here.Monsters[0];
+            (far.Row, far.Col, far.Type, far.Absent, far.Cell) = (TestWorld.Fx(6, 0x8000), TestWorld.Fx(3, 0x8000), 0, false, ushort.MaxValue);      // a cell nobody has seen
+            var near = g.Here.Monsters[1];
+            (near.Row, near.Col, near.Type, near.Absent) = (g.PartyY, g.PartyX, 0, false);
+            near.Cell = (ushort)((near.Row >> 16) * g.Here.Data.Width + (near.Col >> 16));
+            g.Here.Data.SetWordAt(near.Cell, g.Here.Data.WordAt(near.Cell) | 0x40);
+            bool living = Rest.Blocked(g);
+            near.Dead = true;
+            Assert.That((living, Rest.Blocked(g), Rest.AreaEnclosed(g)), Is.EqualTo((true, false, false)));
+        }
+
         /// <summary>A figure that fits nowhere goes back; one in view or too near does not come.</summary>
         [Test]
         public void AWanderingFigureThatDoesNotFitStays()

@@ -131,6 +131,8 @@ namespace DreamForge.Tests.Menzo
             var seen = new HashSet<int>();
             for (int n = 0; n < Menzo.LevelCount; n++)
             {
+                // Whole again before each: the depths and the figures of forty levels in a row kill any party, and its end needs a film.
+                foreach (var c in g.Party) if (c.Status < CombatRules.StatusDead) c.HitPoints = c.MaxHitPoints;
                 Enter(n);
                 var lv = g.Here.Data;
                 if (lv.Cells.All(c => c.IsOpen) || lv.Cells.All(c => !c.IsOpen)) continue;
@@ -148,6 +150,7 @@ namespace DreamForge.Tests.Menzo
                 Up(Keyboard.ScanUp, Keyboard.ScanPageUp);
                 for (int i = 0; i < 20 && g.Screen.PageOpen; i++) Frames(1);
                 Assert.That((g.Screen.PageOpen, g.WorldMapPending), Is.EqualTo((false, false)), $"level {n}: back in the view");
+                Assert.That(g.Party.Any(c => c.Status < CombatRules.StatusDead), Is.True, $"level {n}: somebody lives");
                 if ((g.PartyX, g.PartyY) != (Middle(px), Middle(py))) moved++;
             }
             TestContext.WriteLine($"{levels} levels, moved in {moved}, something seen in {seen.Count}");

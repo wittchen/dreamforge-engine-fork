@@ -57,7 +57,13 @@ namespace DreamForge.Games
             int id = HandUse.ItemIn(g, member, hand);
             var type = id == -1 ? null : g.ItemTypes?[id];
             if (id == MenzoStoryItems.FilmScroll) { yield return Request.Call(MenzoStoryItems.ReadFilmScroll(g, member, hand)); yield break; }
-            if (type?.Kind == ItemClass.Scroll) { Scroll(g, member, hand, id); yield break; }
+            if (type?.Kind == ItemClass.Scroll)
+            {
+                int spell = SpellOf(id);
+                if (spell < 0) Scroll(g, member, hand, id);
+                else if (hand != -1) yield return Request.Call(SpellCast.FromScroll(g, spell, member, hand));
+                yield break;
+            }
             if (Array.IndexOf(t.Bows, id) >= 0 || Array.IndexOf(t.Slings, id) >= 0)
             {
                 yield return Request.Call(Array.IndexOf(t.Bows, id) >= 0 ? HandUse.ShootBow(g, member, id) : HandUse.FireSling(g, member, id, hand ^ 1, SlingAimsAt));
@@ -123,6 +129,54 @@ namespace DreamForge.Games
                     }
                     if (hand != -1) HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
                     break;
+                case 0x4c: case 0x1a8: case 0x1a9: case 0x4d: case 0x1aa: case 0x1ab: case 0x4e: case 0x1ac: case 0x1ad:   // the wands
+                    if (ItemRules.ChargeLeft(g, id))
+                    {
+                        yield return Request.Call(Shoot(g, member, id == 0x4c || id == 0x1a8 || id == 0x1a9 ? 0 : id == 0x4e || id >= 0x1ac ? 6 : DayShot));
+                        if (ItemRules.SpendCharge(g, id)) HandUse.UseUp(g, member, hand);
+                    }
+                    if (hand != -1) HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
+                    break;
+                case 0x4f: case 0x1ae: case 0x1af:      // the staff holds a figure the player picks
+                    if (ItemRules.ChargeLeft(g, id))
+                    {
+                        var picked = new Out<int>();
+                        yield return Request.Call(SpellTargets.PickMonster(g, picked));
+                        if (picked.Value != -1)
+                        {
+                            var figure = g.Here.Monsters[picked.Value];
+                            figure.Flags |= FigureWalk.HeldBit;
+                            if (figure.Walk != null) figure.Walk.HeldUntil = g.Clock.Ticks + (uint)(Monsters.Below(g, 5) * 0xb4);
+                            if (ItemRules.SpendCharge(g, id)) HandUse.UseUp(g, member, hand);
+                        }
+                    }
+                    if (hand != -1) HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
+                    break;
+                case 0x0a:      // shoots once a day
+                    if (hand == -1 || !(g.Story is MenzoHooks day) || day.DayShotUsed) break;
+                    yield return Request.Call(Shoot(g, member, DayShot));
+                    HandUse.SetHandCooldown(g, member, hand, HandUse.ChargedCooldown);
+                    day.DayShotUsed = true;
+                    break;
+                case 0x0b:      // Stoneskin on whom the player picks
+                    yield return Request.Call(SpellTargets.CastOnMember(g, CombatRules.EffectStoneskin, MemberEffects.EffectStoneskin, 0, 0, 0x45, -1, false, ClockState.TicksPerHour, new Out<int>()));
+                    break;
+                case 0x64: case 0x66: case 0x68: case 0x6a: case 0x6c: case 0x6e:   // one shot each, and it is the next lesser item
+                    if (hand == -1) break;
+                    HandUse.BecomesItem(g, member, hand, id + 1);
+                    yield return Request.Call(Shoot(g, member, id < 0x6a ? 0 : MenzoSpellCasts.LightningBolt));
+                    HandUse.BecomesItem(g, member, hand, id == 0x68 || id == 0x6e ? -1 : id + 2);
+                    break;
+                case 0x7b: case 0x7d:   // the hand's hammer, and the hand that flies and comes back
+                    if (hand == -1) break;
+                    yield return Request.Call(Missiles.Launch(g, id == 0x7b ? 0x10 : g.Combat.ReturningMissile, Aim(g, member, target), member, g.PartyY, g.PartyX));
+                    if (id == 0x7b) HandUse.SetHandCooldown(g, member, hand, 0x51);
+                    else if (g.Missiles.Exists(m => m.Type == g.Combat.ReturningMissile && m.Owner == member)) c.HandCooldown[hand] = int.MaxValue;
+                    break;
+                case MenzoHooks.LevelItem:   // every member can jump
+                    MenzoSpells.JumpBegins(g);
+                    HandUse.UseUp(g, member, hand);
+                    break;
                 case 0x142:
                     yield return Request.Call(PicturePage.Show(g, 4));
                     break;
@@ -136,9 +190,48 @@ namespace DreamForge.Games
                 default:
                     handled.Value = 0;
                     yield return Request.Call(MenzoStoryItems.Use(g, member, hand, id, handled));
-                    if (handled.Value == 0 && Array.IndexOf(Later, id) >= 0) UsedLater(handled);
                     break;
             }
+        }
+
+        /// <summary>The missile of the second kind of wand and of the item that shoots once a day.</summary>
+        const int DayShot = 3;
+
+        // A missile in the direction the player picks.
+        static IEnumerable<Request> Shoot(GameState g, int member, int missile)
+        {
+            var angle = new Out<int>();
+            yield return Request.Call(SpellTargets.PickDirection(g, 1, angle));
+            yield return Request.Call(Missiles.Launch(g, missile, angle.Value, member, g.PartyY, g.PartyX));
+        }
+
+        // The way to the figure clicked, else to the one a blow would meet, else ahead.
+        [PortedFrom("menzo-code2", "0x0003ad98")]
+        static int Aim(GameState g, int member, int target)
+        {
+            int at = target >= 0 && target < g.Here.Monsters.Count ? target : FigureCombat.PickTarget(g, member);
+            if (at < 0) return g.Facing;
+            var figure = g.Here.Monsters[at];
+            return (FigureWalk.Bearing(g.PartyY, g.PartyX, figure.Row, figure.Col) % 360 + 360) % 360;
+        }
+
+        /// <summary>The first scroll of each level, the mage's six and the priest's six, and the one past the last.</summary>
+        [PortedFrom("menzo-code2", "0x0003af04")]
+        static readonly int[] FirstScroll = { 0xe1, 0xed, 0xf7, 0x103, 0x10b, 0x110, 0x117, 0x120, 0x128, 0x12e, 0x135, 0x139, 0x13d };
+
+        /// <summary>The spell scroll <paramref name="id"/> casts, -1 for the two with a rule of their own.</summary>
+        [PortedFrom("menzo-code2", "0x0003af64")]
+        [OriginalBug("DF-E450", "the scroll of a spell the game does not have cast one spell and taught another", "session, 22.12.2026: it casts what it teaches", "0x0003af64")]
+        public static int SpellOf(int id)
+        {
+            const int lastPrayer = 0x13d, itsSpell = 0xdc, priestLevels = 6;
+            if (id == lastPrayer) return itsSpell;
+            if (id < FirstScroll[0] || id >= lastPrayer) return -1;
+            int level = 0;
+            while (id >= FirstScroll[level + 1]) level++;
+            int place = id - FirstScroll[level];
+            if (level == 0 && place >= 5) place--;
+            return level < priestLevels ? level * 18 + place : MenzoSpells.PriestBase + (level - priestLevels) * 18 + place;
         }
 
         static int Bit(int effect) => 1 << effect - Formats.Character.FirstWordEffects;
@@ -169,7 +262,6 @@ namespace DreamForge.Games
 
         /// <summary>The scroll that fails, which stays, and the one that lets its reader read the old writing until it has been used.</summary>
         [PortedFrom("menzo-code2", "0x0003af64")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the scrolls that cast a spell come with the spells: they do nothing and stay")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the message is the engine's own")]
         static void Scroll(GameState g, int member, int hand, int id)
         {
@@ -183,18 +275,5 @@ namespace DreamForge.Games
                 HandUse.UseUp(g, member, hand);
             }
         }
-
-        /// <summary>
-        /// The items whose use comes with a later stage. The spells': the missile and the wands, the stone of Stoneskin, the
-        /// charms, the spell items that cast, the book. The staff that holds and the masks.
-        /// </summary>
-        static readonly int[] Later =
-        {
-            0x0a, 0x0b, 0x4c, 0x4d, 0x4e, 0x1a8, 0x1a9, 0x1aa, 0x1ab, 0x1ac, 0x1ad, 0x64, 0x66, 0x68, 0x6a, 0x6c, 0x6e, 0x7b, 0x7d, 0x147,
-            0x4f, 0x1ae, 0x1af,
-        };
-
-        [NotOriginal(NotOriginalKind.Placeholder, "these items do nothing yet and are not used up: they come with the spells")]
-        static void UsedLater(Out<int> handled) => handled.Value = 1;
     }
 }

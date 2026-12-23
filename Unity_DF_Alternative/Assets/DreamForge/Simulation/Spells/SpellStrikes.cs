@@ -3,6 +3,7 @@
 // hit and Death Spell as steps; the sequences in SpellCast play the sounds and frames between them. The rules deal no
 // damage: each returns the figure it struck (SpellHit), and the sequence deals it (CombatFlow.DamageMonster), so every
 // call keeps its place between the game's random numbers.
+using System;
 using System.Collections.Generic;
 using DreamForge.Core;
 
@@ -74,6 +75,59 @@ namespace DreamForge.Simulation
             rf.OriginY = originY;
             rf.Stage = StageNextRay;
             rf.CellsPastTable.Clear();
+        }
+
+        /// <summary>
+        /// M's fan: a ray every five degrees from <paramref name="first"/> to <paramref name="last"/> against the facing, from
+        /// (<paramref name="originX"/>, <paramref name="originY"/>) on, quarters of a cell apart (halves when
+        /// <paramref name="wide"/>), up to a wall, a shut door or three times <paramref name="range"/>; each step leaves a record
+        /// of missile type <paramref name="kind"/>. Returns the hunting figures any record of the type touches whose type is not
+        /// proof (<paramref name="immunityMask"/>), each once; null when a ray starts beyond the map.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x0001b5c8, 0x00043178")]
+        [OriginalBug("DF-E430", "a ray leaving the map upwards or to the left read cells before the level's, the last figure's follower was struck too, and a ray that started beyond the map left the records of the rays before it",
+                     "as decided for Strahd (B204, B201, B051): a step off the map ends the ray, the loop ends at the last figure, the records go", "0x0001b5c8")]
+        public static List<int> RaysOnce(GameState g, int first, int last, int range, int immunityMask, bool wide, int kind, int originX, int originY)
+        {
+            const int step = 0x4000;
+            var lv = g.Here.Data;
+            var points = new List<PlacedObject>();
+            for (int angle = first; angle <= last; angle += 5)
+            {
+                int face = (int)((uint)g.Random.Next() * 3u >> 15);
+                int heading = ((g.Facing + angle) % 360 + 360) % 360;
+                PartyMotion.StepVector(g, step, heading, out int dx, out int dy);
+                int y = originY, x = originX;
+                while (Math.Abs(y - g.PartyY) <= 1 && Math.Abs(x - g.PartyX) <= 1) { y += dy; x += dx; }
+                if (y >> 16 > lv.Height || x >> 16 > lv.Width) return null;
+                for (int k = 0; k <= range * 3; k++)
+                {
+                    int row = y >> 16, col = x >> 16;
+                    if (row < 0 || col < 0 || row >= lv.Height || col >= lv.Width) break;
+                    int cell = row * lv.Width + col, word = lv.WordAt(cell);
+                    if ((word & CellDoor) != 0 ? g.Here.Objects.DoorState(col, row) != 0 : (word & CellWall) != 0) break;
+                    var point = new PlacedObject
+                    {
+                        Row = y, Col = x, Cell = cell, Type = kind, Raise = g.PartyHeight - g.Numbers.HeightOnFloor - g.Combat.MissileSinks,
+                        Frame = kind == g.Combat.TimedMissile ? (int)((uint)g.Random.Next() * 3u >> 15) : face,
+                    };
+                    points.Add(point);
+                    if (g.Missiles.Count < Missiles.Max) g.Missiles.Add(point);
+                    y += wide ? 2 * dy : dy;
+                    x += wide ? 2 * dx : dx;
+                }
+            }
+            g.MissileCount = g.Missiles.Count;
+            var struck = new List<int>();
+            uint half = kind < g.MissileTypes.Length ? (uint)g.MissileTypes[kind].BlockRadius : 0;
+            if (half == 1) half = 0x8000;
+            bool Touched(PlacedObject m) => points.Exists(r => Math.Abs((long)r.Row - m.Row) <= half && Math.Abs((long)r.Col - m.Col) <= half);
+            for (int i = 0; i < g.Here.Monsters.Count; i++)
+            {
+                var m = g.Here.Monsters[i];
+                if (!m.Absent && !m.Dead && (m.Flags & Hunting) != 0 && m.Hp != 0 && Touched(m) && !CombatRules.Proof(g, g.TypeNumbered(m.Type), immunityMask)) struck.Add(i);
+            }
+            return struck;
         }
 
         /// <summary>
@@ -202,7 +256,7 @@ namespace DreamForge.Simulation
                                         return RaysHit;
                                     }
                                 }
-                                else if ((g.TypeNumbered(m.Type).Immunity & rf.ImmunityMask) == 0)
+                                else if (!CombatRules.Proof(g, g.TypeNumbered(m.Type), rf.ImmunityMask))
                                 {
                                     hit.Monster = rf.Monster++;
                                     hit.Damage = rf.Damage;
@@ -269,7 +323,7 @@ namespace DreamForge.Simulation
             g.Missiles.Add(blast);                      // DF-E32: also as the 151st record
             g.MissileCount = g.Missiles.Count;
             int damage = Dice.Roll(g.Random, 6, 8, 0, 0);
-            if ((g.TypeNumbered(m.Type).Immunity & FlameStrikeImmune) != 0) return false;
+            if (CombatRules.Proof(g, g.TypeNumbered(m.Type), FlameStrikeImmune)) return false;
             hit.Monster = monster;
             hit.Damage = damage;
             return true;
@@ -322,7 +376,7 @@ namespace DreamForge.Simulation
                                 ds.RowOff = 2;                  // the kills are used up: nothing more
                                 return false;
                             }
-                            if ((g.TypeNumbered(m.Type).Immunity & DeathSpellProof) == 0)
+                            if (!CombatRules.Proof(g, g.TypeNumbered(m.Type), DeathSpellProof))
                             {
                                 ds.KillsLeft--;
                                 hit.Monster = ds.Monster++;

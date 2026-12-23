@@ -92,7 +92,27 @@ namespace DreamForge.Tests.Spells
             }
         }
 
-        /// <summary>toggle: member i of either panel; dead, odd status or none; caster or not; the panel open for this member or the other; level shown 0 or 1.</summary>
+        /// <summary>DF-E438: the panel of a member who cannot act stays shut; an open one can still be closed.</summary>
+        [TestCase(0x1000)] [TestCase(0x2000)]
+        public void WhoCannotActOpensNoPanel(int status)
+        {
+            var g = Reset();
+            g.Party[0].Caster = 2;
+            SetCell(g.Party[0].MageSpells, 0, 0, 1, 1);
+            g.Party[0].Status = status;
+            bool open = SpellPanels.Shows(g, 0);
+            SpellPanels.Toggle(g, 0);
+            Assert.That((open, SpellPanels.Shows(g, 0)), Is.EqualTo((false, false)));
+            g.Party[0].Status = 0;
+            SpellPanels.Toggle(g, 0);
+            Assert.That(SpellPanels.Shows(g, 0), Is.True);
+            g.Party[0].Status = status;
+            SpellPanels.Toggle(g, 0);
+            Assert.That(SpellPanels.Shows(g, 0), Is.False);
+        }
+
+        /// <summary>toggle: member i of either panel; dead, odd status or none; caster or not; the panel open for this member or the other; level shown 0 or 1.
+        /// The template's status 0x3fff would hold paralysis and petrifaction, which open no panel here (DF-E438): those bits are left out.</summary>
         [Test]
         public void Toggle()
         {
@@ -101,7 +121,7 @@ namespace DreamForge.Tests.Spells
                 int i = k & 3;
                 var g = Reset();
                 var p = g.Party[i];
-                p.Status = (k & 4) != 0 ? 0x4000 : (k & 8) != 0 ? 0x3fff : 0;
+                p.Status = (k & 4) != 0 ? 0x4000 : (k & 8) != 0 ? 0x3fff & ~CombatRules.StatusCannotAct : 0;
                 p.Caster = (k & 16) != 0 ? 0 : 2;
                 p.SpellLevelShown = (k >> 5) != 0 ? 1 : 0;
                 g.SpellPanelOpen[i / 2] = ((k >> 5) & 1) != 0 ? 1 : 0;
@@ -113,7 +133,7 @@ namespace DreamForge.Tests.Spells
                     p.PriestSpells[j] = 0xf;
                 }
                 SpellPanels.Toggle(g, i);
-                string got = $"{i} {p.Status:x4} {p.Caster} {(k >> 5) & 1} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {g.SpellPanelMember[0]} {g.SpellPanelMember[1]} " +
+                string got = $"{i} {(p.Status == (0x3fff & ~CombatRules.StatusCannotAct) ? 0x3fff : p.Status):x4} {p.Caster} {(k >> 5) & 1} {g.SpellPanelOpen[0]} {g.SpellPanelOpen[1]} {g.SpellPanelMember[0]} {g.SpellPanelMember[1]} " +
                              $"{g.SpellPanelBusyUntil[0]} {g.SpellPanelBusyUntil[1]} {g.SpellPanelLines[0].Count} {g.SpellPanelLines[1].Count}";
                 Assert.That(got, Is.EqualTo(ToggleCases[k]), $"toggle case {k}");
             }
