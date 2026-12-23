@@ -146,6 +146,19 @@ namespace DreamForge.Tests.Menzo
             Assert.That(g.Party[MenzoConversations.Find(g, "BALDASSAR")].DisguisePortrait, Is.EqualTo(face));
         }
 
+        /// <summary>A conversation that begins in silence leaves the level its own music at the usual volume.</summary>
+        [Test]
+        public void TheLevelsMusicComesAfterAConversationInSilence()
+        {
+            var g = Started();
+            Enter(g, 0);
+            MusicPlayer.Stop(g);
+            int heard = MusicState.None;
+            Play(g, Conversation.Start(g, 2), new Random(1), () => { if (heard == MusicState.None && g.Dialogue.MenuActive) heard = g.Music.Group; return (0xe0, 0x40); });
+            Assert.That(heard, Is.Not.EqualTo((int)g.Here.Data.Header.Music), "the conversation has music of its own");
+            Assert.That((g.Music.Group, g.Music.Song, g.Music.Volume), Is.EqualTo(((int)g.Here.Data.Header.Music, MusicPlayer.LevelSong, MenzoMusic.StartVolume)));
+        }
+
         /// <summary>The first conversation after the credits, which leave the fades in one ahead, comes out of the dark.</summary>
         [Test]
         public void AConversationIsSeenAfterTheCredits()

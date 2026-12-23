@@ -267,13 +267,14 @@ namespace DreamForge.Games
         /// them); null without the option, for a bad value and for a game whose films have no names of their own
         /// (<see cref="WorldRules.FilmNames"/>), with a line in <paramref name="error"/> for the last two.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "any film and the credits by a start option until the game's title is there (Thomas, 22 December 2026)")]
+        [NotOriginal(NotOriginalKind.Addition, "any film and the credits by a start option (Thomas, 22 December 2026)")]
         public static int[] FilmsFromArguments(string[] args, WorldRules world, out string error)
         {
             error = null;
             int at = args == null ? -1 : Array.FindIndex(args, a => string.Equals(a, FilmOption, StringComparison.OrdinalIgnoreCase));
             if (at < 0) return null;
             var names = world?.FilmNames;
+            int choose = names == null ? 0 : Math.Min(names.Length, world.FilmsToChoose);
             if (names == null)
             {
                 error = $"{FilmOption}: this game has no films to choose";
@@ -284,10 +285,10 @@ namespace DreamForge.Games
             {
                 string word = part.Trim();
                 if (string.Equals(word, FilmCredits, StringComparison.OrdinalIgnoreCase)) films.Add(ProgramConfig.Credits);
-                else if (int.TryParse(word, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n < names.Length && names[n] != null) films.Add(n);
+                else if (int.TryParse(word, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) && n < choose && names[n] != null) films.Add(n);
                 else
                 {
-                    error = $"{FilmOption} needs film numbers (0 to {names.Length - 1}, those the game has) or \"{FilmCredits}\", with commas between them; the intro plays";
+                    error = $"{FilmOption} needs film numbers (0 to {choose - 1}, those the game has) or \"{FilmCredits}\", with commas between them; the intro plays";
                     return null;
                 }
             }

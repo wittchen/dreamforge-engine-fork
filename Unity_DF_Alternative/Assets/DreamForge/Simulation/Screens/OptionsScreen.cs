@@ -3,7 +3,7 @@
 // stone tiles with ten lines, one per option, each with its label and a control: a slider for the double-click speed,
 // the distancing and the palette's intensity, a check box for the others. A click on a check box switches its option, a
 // slider follows the pointer while the button is held, the right button leaves. The game brings the places, pictures
-// and words (OptionsLayout, in GameMenuLayout.Options).
+// and words (OptionsLayout, in GameMenuLayout.Options); another game may add a volume slider to the sound's and the music's lines.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -31,7 +31,7 @@ namespace DreamForge.Simulation
         public int FrameRows;
         public byte FrameColour;
         public int[] FrameCols = Array.Empty<int>();
-        /// <summary>The words at a slider's ends: the low word's column, the high word's right edge per slider; both on the slider's label row.</summary>
+        /// <summary>The words at a slider's ends: the low word's column, the high word's right edge per slider; both on the slider's label row. Of <see cref="EndPictures"/> the columns of both.</summary>
         public int MinCol;
         public int[] MaxRightCols = Array.Empty<int>();
         /// <summary>The low and high words (g_min, g_max), the ten labels (g_option_labels), the font, the message when the options cannot be written (g_options_save_failed).</summary>
@@ -40,6 +40,21 @@ namespace DreamForge.Simulation
         public string FileName = "";
         public string[] Labels = Array.Empty<string>();
         public int Font;
+        /// <summary>A game's own stone tiles over the whole screen; null: <see cref="Tiles"/>, laid as Strahd's.</summary>
+        public StoneTiles Stones;
+        /// <summary>The entry past the HUD base whose two pictures stand at a slider's ends in place of the words, on its control's row; -1: the words.</summary>
+        public int EndPictures = -1;
+        /// <summary>The sound's and the music's lines have a slider for the volume beside the check box, and the options file holds both volumes; null: neither.</summary>
+        public VolumeSliders Volumes;
+    }
+
+    /// <summary>The volume sliders of the options screen (Menzoberranzan): one column per value, 0 to 100.</summary>
+    public sealed class VolumeSliders
+    {
+        /// <summary>The handle's column at 0, the pointer's column that means 0, the frame's columns, the columns of the pictures at its ends.</summary>
+        public int Col, ZeroCol, FrameCols, MinCol, MaxCol;
+        /// <summary>The sample each new sound volume plays.</summary>
+        public int Sample;
     }
 
     /// <summary>The view's fog limit from the level's fog range and the Distancing option (view_fog_limit_for).</summary>
@@ -85,12 +100,14 @@ namespace DreamForge.Simulation
                                                "the original drew on its two video pages and left the screen standing until the view was drawn again")]
         [NotOriginal(NotOriginalKind.Addition, "the original polls the buttons without pause; here once a tick")]
         [NotOriginal(NotOriginalKind.Addition, "a level's music fades in only when there is a level")]
+        [PortedFrom("menzo-code2", "0x00016ed0")]
         [OriginalBug("B034", "only nine of the ten saved strips were freed on leaving", "no strips are grabbed (a slider's strip is drawn again from the background), so none is left", "src/game/ui/menu.c:317")]
         public static IEnumerable<Request> Run(GameState g, OptionsLayout l)
         {
             g.Screen.ClosePage();
             var page = g.Screen.OpenFull();
-            var tiles = DrawBackground(g, l, page);
+            var kept = l.Stones == null ? null : StoneBackground(g, l, page);
+            var tiles = kept == null ? DrawBackground(g, l, page) : null;
             for (;;)
             {
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
@@ -104,28 +121,30 @@ namespace DreamForge.Simulation
                 bool box = col < l.CheckBoxCols;
                 switch (row / l.RowStep)
                 {
-                    case ClickSpeed: yield return Request.Call(DragClickSpeed(g, l, tiles)); break;
+                    case ClickSpeed: yield return Request.Call(DragClickSpeed(g, l, tiles, kept)); break;
                     case Floors: if (box) { g.Options.Floors ^= 1; g.Options.Version++; } break;
                     case Ceiling: if (box) { g.Options.Ceiling ^= 1; g.Options.Version++; } break;
                     case Sky: if (box) { g.SkyOption = !g.SkyOption; g.Options.Version++; } break;
                     case SpriteDither: if (box) { g.Options.SpriteDither ^= 1; g.Options.Version++; } break;
-                    case Distancing: yield return Request.Call(DragDistancing(g, l, tiles)); break;
+                    case Distancing: yield return Request.Call(DragDistancing(g, l, tiles, kept)); break;
                     case Sound:
-                        if (box)
+                        if (l.Volumes != null && col >= l.Volumes.Col) yield return Request.Call(DragVolume(g, l, kept, Sound));
+                        else if (box || l.Volumes != null)
                         {
                             g.Options.Sound ^= 1;
                             SoundQueue.SetEnabled(g, g.Options.Sound != 0);
                         }
                         break;
                     case Music:
-                        if (box)
+                        if (l.Volumes != null && col >= l.Volumes.Col) yield return Request.Call(DragVolume(g, l, kept, Music));
+                        else if (box || l.Volumes != null)
                         {
                             g.Options.Music ^= 1;
                             MusicPlayer.SetEnabled(g, g.Options.Music != 0);
                             if (g.Options.Music != 0 && g.Here != null) MusicPlayer.PlayFade(g, g.Here.Data.Header.Music, MusicPlayer.LevelSong, g.Music.FadeTime);
                         }
                         break;
-                    case Palette: yield return Request.Call(DragPalette(g, l, tiles)); break;
+                    case Palette: yield return Request.Call(DragPalette(g, l, tiles, kept)); break;
                     case StepMovement: if (box) WorldClicks.ToggleStepMode(g); break;
                 }
                 Draw(g, l, page);
@@ -194,8 +213,14 @@ namespace DreamForge.Simulation
                     case Sky: Control(page, art, l, (g.SkyOption ? 1 : 0) + Off, row, l.ControlCol); break;
                     case SpriteDither: Control(page, art, l, o.SpriteDither + Off, row, l.ControlCol); break;
                     case Distancing: Control(page, art, l, Handle, row, l.ControlCol + g.Distancing); break;
-                    case Sound: Control(page, art, l, o.Sound + Off, row, l.ControlCol); break;
-                    case Music: Control(page, art, l, o.Music + Off, row, l.ControlCol); break;
+                    case Sound:
+                        Control(page, art, l, o.Sound + Off, row, l.ControlCol);
+                        if (l.Volumes != null) Control(page, art, l, Handle, row, l.Volumes.Col + g.Sound.PlayerVolume);
+                        break;
+                    case Music:
+                        Control(page, art, l, o.Music + Off, row, l.ControlCol);
+                        if (l.Volumes != null) Control(page, art, l, Handle, row, l.Volumes.Col + g.Music.PlayerVolume);
+                        break;
                     case Palette: Control(page, art, l, Handle, row, l.ControlCol + o.PaletteIntensity * l.SliderStep); break;
                     case StepMovement: Control(page, art, l, (g.StepMovement ? 1 : 0) + Off, row, l.ControlCol); break;
                 }
@@ -209,7 +234,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_drag_click_speed")]
         [NotOriginal(NotOriginalKind.Addition, "the strip is drawn again from the background's tiles, frame and words instead of the grabbed strip being put back")]
-        public static IEnumerable<Request> DragClickSpeed(GameState g, OptionsLayout l, int[] tiles)
+        public static IEnumerable<Request> DragClickSpeed(GameState g, OptionsLayout l, int[] tiles, IndexedCanvas kept = null)
         {
             while (Mouse.PollButtons(g) != 0)
             {
@@ -217,7 +242,7 @@ namespace DreamForge.Simulation
                 if (value != g.Input.DoubleClickSpeed)
                 {
                     g.Input.DoubleClickSpeed = value;
-                    Dragged(g, l, tiles, ClickSpeed, value * l.SliderStep);
+                    Dragged(g, l, tiles, kept, ClickSpeed, value * l.SliderStep);
                 }
                 yield return Request.Frame(1);
             }
@@ -230,7 +255,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_drag_palette")]
         [NotOriginal(NotOriginalKind.Addition, "the strip is drawn again from the background's tiles, frame and words instead of the grabbed strip being put back; " +
                                                "the palette loaded and set (pal_load, gfx_set_palette) is the presentation's, which takes the intensity per change of GameOptions.Version")]
-        public static IEnumerable<Request> DragPalette(GameState g, OptionsLayout l, int[] tiles)
+        public static IEnumerable<Request> DragPalette(GameState g, OptionsLayout l, int[] tiles, IndexedCanvas kept = null)
         {
             while (Mouse.PollButtons(g) != 0)
             {
@@ -238,7 +263,7 @@ namespace DreamForge.Simulation
                 if (value != g.Options.PaletteIntensity)
                 {
                     g.Options.PaletteIntensity = value;
-                    Dragged(g, l, tiles, Palette, value * l.SliderStep);
+                    Dragged(g, l, tiles, kept, Palette, value * l.SliderStep);
                     g.Options.Version++;
                 }
                 yield return Request.Frame(1);
@@ -253,7 +278,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_drag_distancing")]
         [NotOriginal(NotOriginalKind.Addition, "the strip is drawn again from the background's tiles, frame and words instead of the grabbed strip being put back")]
         [NotOriginal(NotOriginalKind.Addition, "without a level the fog limit stays; the original always has one")]
-        public static IEnumerable<Request> DragDistancing(GameState g, OptionsLayout l, int[] tiles)
+        public static IEnumerable<Request> DragDistancing(GameState g, OptionsLayout l, int[] tiles, IndexedCanvas kept = null)
         {
             while (Mouse.PollButtons(g) != 0)
             {
@@ -261,21 +286,48 @@ namespace DreamForge.Simulation
                 if (value != g.Distancing)
                 {
                     g.Distancing = value;
-                    Dragged(g, l, tiles, Distancing, value);
+                    Dragged(g, l, tiles, kept, Distancing, value);
                 }
                 yield return Request.Frame(1);
             }
             if (g.Here != null) g.FogLimit = ViewFog.LimitFor(g.Here.Data.Header.FogRange, g.Distancing);
         }
 
+        /// <summary>
+        /// Drags the volume of <paramref name="line"/> (<see cref="Sound"/> or <see cref="Music"/>) while a button is held, one
+        /// column per value: each new value counts at once, and the sound's plays a sample.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00016bcc, 0x00016cc8")]
+        static IEnumerable<Request> DragVolume(GameState g, OptionsLayout l, IndexedCanvas kept, int line)
+        {
+            bool sound = line == Sound;
+            while (Mouse.PollButtons(g) != 0)
+            {
+                int value = Clamp(g.Input.PointerCol - l.Volumes.ZeroCol, 100);
+                if (value != (sound ? g.Sound.PlayerVolume : g.Music.PlayerVolume))
+                {
+                    Dragged(g, l, null, kept, line, l.Volumes.Col - l.ControlCol + value);
+                    if (sound)
+                    {
+                        SoundQueue.SetPlayerVolume(g, value);
+                        SoundQueue.Play(g, l.Volumes.Sample);
+                    }
+                    else MusicPlayer.SetPlayerVolume(g, value);
+                }
+                yield return Request.Frame(1);
+            }
+        }
+
         static int Clamp(int value, int max) => value < 0 ? 0 : value > max ? max : value;
 
         // A slider's strip drawn again and its dragged handle at `offset` columns past the controls' column.
-        static void Dragged(GameState g, OptionsLayout l, int[] tiles, int line, int offset)
+        static void Dragged(GameState g, OptionsLayout l, int[] tiles, IndexedCanvas kept, int line, int offset)
         {
             if (!g.Screen.FullOpen) return;
             var page = g.Screen.Full;
-            Strip(g, l, page, tiles, line);
+            if (kept == null) Strip(g, l, page, tiles, line);
+            else page.CopyRegion(kept, new ScreenBox(l.ControlCol, l.FirstRow + line * l.RowStep, l.StripCols, l.StripRows));
+            if (line == Sound || line == Music) Control(page, g.Art, l, (line == Sound ? g.Options.Sound : g.Options.Music) + Off, l.FirstRow + line * l.RowStep, l.ControlCol);
             Control(page, g.Art, l, HandleDragged, l.FirstRow + line * l.RowStep, l.ControlCol + offset);
             g.Screen.Version++;
         }
@@ -304,19 +356,55 @@ namespace DreamForge.Simulation
             if (slider >= 0) SliderFrame(g, l, page, slider);
         }
 
+        // Another game's background: its stone tiles over the whole screen, the sliders' frames, the pictures at their ends; the
+        // page as it is before the lines come, from which a slider's strip is put back (the original grabs the strips).
+        [PortedFrom("menzo-code2", "0x00016800")]
+        static IndexedCanvas StoneBackground(GameState g, OptionsLayout l, IndexedCanvas page)
+        {
+            l.Stones.Cover(page, g.Art, g.Random, 0, 0, ScreenLayers.Height - TileRows, ScreenLayers.Width - TileCols, TileCols);
+            for (int k = 0; k < SliderLines.Length; k++) SliderFrame(g, l, page, k);
+            if (l.Volumes != null)
+                foreach (int line in new[] { Sound, Music })
+                {
+                    Frame(page, l, l.FirstRow + line * l.RowStep, l.Volumes.Col, l.Volumes.FrameCols);
+                    Ends(g, l, page, line, l.Volumes.MinCol, l.Volumes.MaxCol);
+                }
+            var kept = new IndexedCanvas(page.Width, page.Height);
+            kept.CopyFrom(page);
+            Draw(g, l, page);
+            return kept;
+        }
+
+        // The pictures at the ends of `line`'s slider.
+        static void Ends(GameState g, OptionsLayout l, IndexedCanvas page, int line, int minCol, int maxCol)
+        {
+            const int down = 5;
+            if (g.Art == null || g.Art.HudBase < 0) return;
+            int row = l.FirstRow + line * l.RowStep + down;
+            page.Draw(g.Art.Sprite(0, g.Art.HudBase + l.EndPictures, 0), minCol, row);
+            page.Draw(g.Art.Sprite(0, g.Art.HudBase + l.EndPictures, 1), maxCol, row);
+        }
+
+        static void Frame(IndexedCanvas page, OptionsLayout l, int row, int col, int cols)
+        {
+            int rows = l.FrameRows;
+            if (cols <= 0 || rows <= 0) return;
+            page.Rect(col, row, cols, 1, l.FrameColour);
+            page.Rect(col, row + rows - 1, cols, 1, l.FrameColour);
+            page.Rect(col, row, 1, rows, l.FrameColour);
+            page.Rect(col + cols - 1, row, 1, rows, l.FrameColour);
+        }
+
         // Slider `slider`'s frame round its track (gfx_draw_frame: two rows and two columns of the colour) and its low and
         // high words on its label row (text_draw_at, text_draw_right).
         static void SliderFrame(GameState g, OptionsLayout l, IndexedCanvas page, int slider)
         {
             int line = SliderLines[slider];
-            int row = l.FirstRow + line * l.RowStep, col = l.ControlCol;
-            int cols = slider < l.FrameCols.Length ? l.FrameCols[slider] : 0, rows = l.FrameRows;
-            if (cols > 0 && rows > 0)
+            Frame(page, l, l.FirstRow + line * l.RowStep, l.ControlCol, slider < l.FrameCols.Length ? l.FrameCols[slider] : 0);
+            if (l.EndPictures >= 0)
             {
-                page.Rect(col, row, cols, 1, l.FrameColour);
-                page.Rect(col, row + rows - 1, cols, 1, l.FrameColour);
-                page.Rect(col, row, 1, rows, l.FrameColour);
-                page.Rect(col + cols - 1, row, 1, rows, l.FrameColour);
+                Ends(g, l, page, line, l.MinCol, l.MaxRightCols[slider]);
+                return;
             }
             var font = g.Art?.Font(l.Font);
             if (font == null) return;

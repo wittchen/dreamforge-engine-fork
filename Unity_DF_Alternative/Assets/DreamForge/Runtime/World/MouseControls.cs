@@ -29,8 +29,8 @@ namespace DreamForge.World
     /// the pointer reaches the screen's top row instead of a button. Over something in reach to use, the cursor is
     /// the layout's use cursor (S: 1); while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
     /// With the simulation (S) the game takes the pointer and opens its own menu strip at the screen's top row
-    /// (Simulation.GameMenu). M has no menu of its own there yet: its play screen's areas for the options, the main menu
-    /// and the load open the engine's.
+    /// (Simulation.GameMenu). M's play screen has areas for its options, its main menu and the load instead; a game without
+    /// options of its own (P) opens the engine's menu there.
     /// Everything below describes the engine's own controls, used when the layout has none (P).
     ///
     /// Mouse look, a player's option for every game (settings.json, presentation.mouseLook, switched in the game list;
@@ -507,14 +507,14 @@ namespace DreamForge.World
                 simPressHeld = false;
                 buttons = taps = repressed = 0;
             }
-            // The game asked for the engine's menu (M's menu entry "options").
+            // The game asked for the engine's menu (the menu entry "options" of a game without its own yet, P).
             if (host.State != null && host.State.EngineMenuRequests != engineMenuRequests)
             {
                 engineMenuRequests = host.State.EngineMenuRequests;
                 if (engineMenuRequests != 0) OpenMenu();
             }
-            // A game without its own options yet (M) or its own menu: a left click on their areas opens the engine's.
-            if (((buttons | taps) & 1) != 0 && mouse.leftButton.wasPressedThisFrame && area.Action is ScreenAction.Menu or ScreenAction.Load
+            // A game without its own options or its own menu: a left click on their areas opens the engine's.
+            if (((buttons | taps) & 1) != 0 && mouse.leftButton.wasPressedThisFrame && (area.Action is ScreenAction.Menu or ScreenAction.Load || area.Action == ScreenAction.Options && host.State?.OwnOptions == null)
                 && host.State != null && PartyPanel.PlayScreenUp(host.State))
             {
                 OpenMenu();

@@ -26,6 +26,9 @@ namespace DreamForge.Simulation
         /// </summary>
         public bool Enabled = true;
 
+        /// <summary>The player's own setting of the effects' and voices' volume, 0 to 100 (the options' slider of Menzoberranzan; S has none).</summary>
+        public int PlayerVolume = 100;
+
         /// <summary>The queue's two slots; an empty one holds sample <see cref="None"/> (sfx_data.c: -1, the volume bytes 0xff).</summary>
         public readonly SoundRequest[] Slots =
         {
@@ -124,6 +127,7 @@ namespace DreamForge.Simulation
         {
             var s = g.Sound;
             if (!s.Enabled) return;
+            volume = (volume * s.PlayerVolume + 50) / 100;
             g.Events.Post(GameEventKind.PlaySample, SoundCommand.ForSample(sample, file, volume));
             int ticks = s.SampleTicks?.Invoke(file, sample) ?? -1;      // stage "sound", area "effects and voices in the simulation"
             s.Playing = true;
@@ -131,6 +135,11 @@ namespace DreamForge.Simulation
             s.SampleStart = g.Clock.Ticks;
             s.SampleLength = System.Math.Max(0, ticks);
         }
+
+        /// <summary>Sets the player's own setting of the effects' and voices' volume (0 to 100), for the samples from here on.</summary>
+        [PortedFrom("menzo-code2", "0x00040218")]
+        [NotOriginal(NotOriginalKind.Addition, "the original set the driver's volume, which the sample that plays took at once; here the next one has it")]
+        public static void SetPlayerVolume(GameState g, int volume) => g.Sound.PlayerVolume = volume;
 
         /// <summary>Stops the sample that plays, if one does.</summary>
         [PortedFrom("revenloft-re", "src/engine/audio/sfx.c", "snd_sfx_stop")]

@@ -19,8 +19,7 @@ namespace DreamForge.Games
         const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
 
         [PortedFrom("menzo-code2", "0x00033500")]
-        [NotOriginal(NotOriginalKind.Placeholder, "not there yet: the choice between the level's, the night's and the fight's music; " +
-                                                  "the side blinds with their keys, comma and period, are left out (the lead, 22.12.2026)")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the side blinds with their keys, comma and period, are left out (the lead, 22.12.2026)")]
         public static IEnumerable<Request> Loop(GameState g)
         {
             var m = g.Motion;
@@ -60,6 +59,7 @@ namespace DreamForge.Games
                 g.Here?.Doors.Step();
                 yield return Request.Call(WorldStepAndRender(g));
                 SoundQueue.Flush(g);
+                MenzoMusic.Follow(g);
                 yield return Request.Frame(FrameTicks);
                 Keyboard.Drain(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(g.Story.DispatchEvent());

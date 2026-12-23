@@ -16,8 +16,10 @@ namespace DreamForge.Games
             Loop = MenzoMainLoop.Loop,
             SaveScreen = MenzoSaveScreens.Layout,
             Main = MenzoStory.Main,
-            FilmNames = MenzoFilms.Files, FilmTextEntry = 38, CreditsTextEntry = 42,
+            Title = MenzoTitle.Layout, Options = MenzoMenu.Options, OptionsTail = new byte[] { 0, 1, 0 }, MusicStartVolume = MenzoMusic.StartVolume, MusicVolumeHolds = true,
+            FilmNames = AllFilms(), FilmsToChoose = MenzoFilms.Files.Length, FilmTextEntry = 38, CreditsTextEntry = 42, CreationTextEntry = 39,
             IsHostileType = type => type < 0x20,
+            Automap = MenzoAutomap.Layout,
             IsAllyType = (g, type) => type == 0x41 || type >= 0x5a && type <= 0x62,
             FrameTicks = MenzoMainLoop.FrameTicks,
             WorldSoundEntry = 15, UiSoundEntry = 13, MonsterSoundEntry = 14, CombatSoundEntry = 16,
@@ -32,6 +34,15 @@ namespace DreamForge.Games
             Combat = MenzoCombat.Tables,
             DrawNumbers = MenzoDrawList.Numbers,
         };
+
+        // The story's films and, from MenzoCreationFlow.FilmBase on, the character creation's.
+        static string[] AllFilms()
+        {
+            var names = new string[MenzoCreationFlow.FilmBase + MenzoCreationFlow.FilmCount];
+            MenzoFilms.Files.CopyTo(names, 0);
+            for (int n = 0; n < MenzoCreationFlow.FilmCount; n++) names[MenzoCreationFlow.FilmBase + n] = MenzoCreationFlow.FilmFile(n);
+            return names;
+        }
 
         [PortedFrom("menzo-code2", "0x00039d80, 0x00039988, 0x000304dc")]
         static readonly WorldNumbers Numbers = new WorldNumbers

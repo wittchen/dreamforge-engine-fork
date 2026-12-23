@@ -25,6 +25,8 @@ namespace DreamForge.Simulation
         public ScriptForm Script = ScriptForm.Default;
         /// <summary>The volume of a conversation's own music (script op 29).</summary>
         public int MusicVolume = 0x37;
+        /// <summary>After a conversation that began in silence and had music of its own the level's music comes (DF-E583); false: that music plays on.</summary>
+        public bool LevelMusicAfterSilence;
         /// <summary>A film or scene of script op 36 does not end the conversation.</summary>
         public bool SceneGoesOn;
         /// <summary>Script op 17 shows the whole page once and then only the picture field, not until the menu came up.</summary>

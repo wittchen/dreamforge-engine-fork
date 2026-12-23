@@ -89,16 +89,26 @@ namespace DreamForge.Games
         /// state, the developer's start included; 0: the music module's own 100.
         /// </summary>
         public int MusicStartVolume;
+        /// <summary>The music's volume reaches every song (<see cref="MusicState.VolumeHolds"/>).</summary>
+        public bool MusicVolumeHolds;
         // ==== Stage "sound", area "music in the simulation": the fades' time (end) ====
         // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
         /// <summary>The file name of film n as a format string (S: "CINE{0:D2}.ANM", in the CD folder); null: the game has no films (placards).</summary>
         public string FilmFile;
         /// <summary>The path of film n's file below a folder of the game, for a game whose films have names of their own (null entries: none); instead of <see cref="FilmFile"/>.</summary>
         public string[] FilmNames;
+        /// <summary>The options screen of a game whose menu is not S's (S: Spells.Menu.Options); null: that one's.</summary>
+        public OptionsLayout Options;
+        /// <summary>The bytes after the options in a new options file (<see cref="GameOptions.Tail"/>).</summary>
+        public byte[] OptionsTail;
+        /// <summary>How many of <see cref="FilmNames"/> from the first the start option -film may name.</summary>
+        public int FilmsToChoose = int.MaxValue;
         /// <summary>The path of the track of events beside film n's file, for a game whose films have one.</summary>
         public string[] FilmTracks;
         /// <summary>The INIT entries the films' captions and the credits' lines count from in the game's strings; -1 none.</summary>
         public int FilmTextEntry = -1, CreditsTextEntry = -1;
+        /// <summary>The INIT entry the captions of the character creation's voices count from; -1 none.</summary>
+        public int CreationTextEntry = -1;
         // ==== Stage "films and credits", area 4: the films and the credits (end) ====
     }
 
@@ -168,8 +178,11 @@ namespace DreamForge.Games
             g.FrameTicks = w.FrameTicks;
             g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
             g.HandPace = w.HandPace > 0 ? w.HandPace : 100;
+            g.Options.Volumes = w.Options?.Volumes != null;
+            if (w.OptionsTail != null) g.Options.Tail = (byte[])w.OptionsTail.Clone();
             g.Music.FadeTime = w.MusicFade >= 0 ? w.MusicFade : MusicState.OriginalFadeTime;    // stage "sound", area "music in the simulation"
             g.Music.SongIntervals = SongIntervals(read);      // stage "sound", area "music in the simulation": the songs that end
+            g.Music.VolumeHolds = w.MusicVolumeHolds;
             if (w.MusicStartVolume > 0) MusicPlayer.SetVolume(g, w.MusicStartVolume);          // the program's start (game_init), before anything plays
             g.DrawTables = (w.DrawNumbers ?? (t => t))(DrawTables.From(types, profile.Sprites, g.ItemTypes, g.MissileTypes, g.MissileShapeBase));
             g.DrawTables.Groups = g.Numbers.Groups;
@@ -191,6 +204,7 @@ namespace DreamForge.Games
                 g.FilmTrackSource = n => n < 0 || n >= w.FilmTracks.Length ? null : new System.IO.MemoryStream(read(w.FilmTracks[n]), false);
             g.Art.FilmTextBase = Decals.TextureBase(init, w.FilmTextEntry);
             g.Art.CreditsTextBase = Decals.TextureBase(init, w.CreditsTextEntry);
+            g.Art.CreationTextBase = Decals.TextureBase(init, w.CreationTextEntry);
             // ==== Stage "films and credits", area 4: the films and the credits (end) ====
             g.Story = w.Story?.Invoke(g) ?? new PlainStoryHooks();
             return g;

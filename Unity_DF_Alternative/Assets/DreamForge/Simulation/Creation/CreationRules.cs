@@ -57,6 +57,15 @@ namespace DreamForge.Simulation
         /// <summary>The starting equipment by class combination (<see cref="CreationRules.ClassCombo"/>, 15) and race (g_start_equipment).</summary>
         public StartEquipment[,] StartEquipment = new StartEquipment[15, 0];
 
+        /// <summary>These tables with another starting equipment and other second classes, for a game whose creation differs in nothing else; the other tables are shared.</summary>
+        public CreationTables With(StartEquipment[,] equipment, bool[,,] raceClass2Allowed)
+        {
+            var t = (CreationTables)MemberwiseClone();
+            t.StartEquipment = equipment;
+            t.RaceClass2Allowed = raceClass2Allowed;
+            return t;
+        }
+
         // The cards (g_card_pos): the nine cards of a screen, then the six panels of the sheet column. The original names
         // the screen row x and the column y; here they are named by what they are.
         /// <summary>The screen row and column of each card's corner.</summary>

@@ -240,8 +240,8 @@ namespace DreamForge.Simulation
         public int DropKey = -1, DropColumn;
         /// <summary>The story event a mage scroll on the cursor raises (0: none).</summary>
         public int MageScrollEvent;
-        /// <summary>The song of the screen, the song it takes the place of while that one plays, and the fade's ticks; -1: the music goes on.</summary>
-        public int Song = -1, SongOver = -1, SongFade;
+        /// <summary>The song of the screen and the song it takes the place of while that one plays; -1: the music goes on.</summary>
+        public int Song = -1, SongOver = -1;
 
         // ---- documents read from the hand and the magnifying glass ----
         /// <summary>The documents' RES file and the entry of document 0; the point a document is centred on (row, column).</summary>

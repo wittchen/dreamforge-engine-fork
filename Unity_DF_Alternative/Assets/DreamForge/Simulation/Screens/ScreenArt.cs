@@ -27,6 +27,8 @@ namespace DreamForge.Simulation
         public int ItemPictureBase = -1;
         /// <summary>The first of the films' captions and of the credits' lines among the game's strings; -1: the game has none.</summary>
         public int FilmTextBase = -1, CreditsTextBase = -1;
+        /// <summary>The first of the captions of the character creation's voices among the game's strings; -1: the game has none.</summary>
+        public int CreationTextBase = -1;
         /// <summary>How a member's portrait is picked: entries per sex and the possessed portraits' offset.</summary>
         public CharacterTextLayout Portraits = new CharacterTextLayout();
         /// <summary>The play screen: the pieces drawn over the 3D view's edges (hud_draw_view_frame).</summary>

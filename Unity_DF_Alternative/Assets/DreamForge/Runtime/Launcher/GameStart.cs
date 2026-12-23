@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using DreamForge.Audio;
 using DreamForge.Core;
+using DreamForge.World;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
@@ -77,6 +78,7 @@ namespace DreamForge.Launcher
                 fromList = false;
                 Key = null;
                 SoundOutput.End();
+                SimulationHost.ForgetProgram();
                 SceneManager.LoadScene(ListSceneIndex);
                 return;
             }

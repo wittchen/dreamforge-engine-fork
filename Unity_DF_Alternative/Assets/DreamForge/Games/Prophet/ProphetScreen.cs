@@ -39,7 +39,7 @@ namespace DreamForge.Games
 
         static ClickArea[] Areas(ClickArea[] menzo)
         {
-            var kept = Array.FindAll(menzo, a => a.Action != ScreenAction.GameMenu && a.Action != ScreenAction.MovePanel);
+            var kept = Array.FindAll(menzo, a => a.Action != ScreenAction.GameMenu && a.Action != ScreenAction.MovePanel && a.Action != ScreenAction.Automap);
             var areas = new ClickArea[kept.Length + 2];
             kept.CopyTo(areas, 0);
             areas[kept.Length] = new ClickArea(Box(136, 285, 184, 358), ScreenAction.MovePanel);

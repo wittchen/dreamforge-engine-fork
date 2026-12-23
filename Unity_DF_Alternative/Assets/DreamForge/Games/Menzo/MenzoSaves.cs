@@ -31,7 +31,7 @@ namespace DreamForge.Games
         };
 
         // What only this game keeps, by its place in the file.
-        const int SpinAt = 0x66, WorldMapAt = 0x2F12, HeightAt = 0x2F1A, BoatFrameAt = 0x2F3E, BoatRidesAt = 0x2F40, FigurineAt = 0x2F44, SwitchedAt = 0x2F4C, BurntAt = 0x2F4D, HeldBonusAt = 0x2F6C;
+        const int SpinAt = 0x66, WorldMapAt = 0x2F12, HeightAt = 0x2F1A, BoatFrameAt = 0x2F3E, BoatRidesAt = 0x2F40, FigurineAt = 0x2F44, AreasAt = 0x2F4A, SwitchedAt = 0x2F4C, BurntAt = 0x2F4D, HeldBonusAt = 0x2F6C;
 
         /// <summary>
         /// The counters of what works for the whole party: where each lies, its bytes, the two effects a member adds to it
@@ -94,7 +94,7 @@ namespace DreamForge.Games
         /// or less makes it one more or less.
         /// </summary>
         [PortedFrom("menzo-code2", "0x0001710c")]
-        internal static void Put(GameState g, SaveGame save, Kept kept, MenzoBoat boat, int figurineSleepsAt)
+        internal static void Put(GameState g, SaveGame save, Kept kept, MenzoBoat boat, int figurineSleepsAt, int areas)
         {
             var f = save.Front = kept.Front != null ? (byte[])kept.Front.Clone() : new byte[Layout.PartyOffset];
             if (Int(f, SpinAt, 4) != 0 != (g.ViewSpin != 0)) Set(f, SpinAt, g.ViewSpin, 4);
@@ -103,6 +103,7 @@ namespace DreamForge.Games
             if (boat.Rides) Set(f, BoatFrameAt, boat.At, 2);
             if (f[BoatRidesAt] != 0 != boat.Rides) f[BoatRidesAt] = (byte)(boat.Rides ? 1 : 0);
             Set(f, FigurineAt, figurineSleepsAt, 4);
+            Set(f, AreasAt, areas, 2);
             var switched = g.Items.Switched;
             int on = 0;
             for (int n = 0; n < switched.Length; n++)
@@ -117,12 +118,13 @@ namespace DreamForge.Games
 
         /// <summary>Takes this game's own fields from <paramref name="save"/>, before its level is entered.</summary>
         [PortedFrom("menzo-code2", "0x00017664")]
-        internal static void Take(GameState g, SaveGame save, Kept kept, MenzoBoat boat, out int figurineSleepsAt)
+        internal static void Take(GameState g, SaveGame save, Kept kept, MenzoBoat boat, out int figurineSleepsAt, out int areas)
         {
             var f = kept.Front = (byte[])save.Front.Clone();
             g.WorldMapPending = f[WorldMapAt] != 0;
             boat.Restore(f[BoatRidesAt] != 0 ? Int(f, BoatFrameAt, 2) : -1);
             figurineSleepsAt = Int(f, FigurineAt, 4);
+            areas = Int(f, AreasAt, 2);
             for (int n = 0; n < g.SwitchedBurn.Length; n++) g.SwitchedBurn[n] = f[BurntAt + n];
             g.HeldBonus = f[HeldBonusAt];
             for (int i = 0; i < Counters.Length; i++) kept.Off[i] = Int(f, Counters[i].At, Counters[i].Bytes) - Count(g, i);

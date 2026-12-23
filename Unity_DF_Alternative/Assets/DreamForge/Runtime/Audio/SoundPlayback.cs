@@ -41,7 +41,7 @@ namespace DreamForge.Audio
             public byte[] Data;                 // a sample's voice file, a group's XMIDI file
             public int Offset, Count, Volume;
             public int Song, Fade, Tempo;
-            public bool Resume, SameGroup;
+            public bool Resume, SameGroup, Always;
             public TimbreLibrary Timbres;
         }
 
@@ -72,7 +72,8 @@ namespace DreamForge.Audio
 
         // the main thread's: the group last queued, to load a group only when it changes; the song that sounds, for another device
         byte[] sentGroup;
-        (int group, int song, int volume, int tempo)? sounding;
+        (int group, int song, int volume, int tempo)? sounding, fading;       // fading: the one on its way to silence
+        int heard = 100;                                                        // the volume the sequence was last sent to
 
         /// <summary>
         /// Sound at <paramref name="rate"/> frames per second. <paramref name="readEntry"/> gives the whole entry
@@ -194,6 +195,8 @@ namespace DreamForge.Audio
             });
             if (!Mute) sentGroup = xmidi;
             sounding = (group, song, volume, tempo >= 0 ? tempo : sounding?.tempo ?? -1);
+            heard = fade != 0 || resume ? volume : 100;       // a start rewinds the sequence to 100
+            fading = null;
             log(what + Muted);
         }
 
@@ -205,13 +208,18 @@ namespace DreamForge.Audio
         [NotOriginal(NotOriginalKind.Addition, "the music across a change of output device, which the original never met; the song starts again, its place is lost")]
         public void ContinueMusicFrom(SoundPlayback old)
         {
-            if (old?.sounding is (int group, int song, int volume, int tempo)) PlayMusic(group, song, 0, volume, tempo, false);
+            if (old?.sounding is (int group, int song, int volume, int tempo)) 
+            {
+                PlayMusic(group, song, 0, volume, tempo, false);
+                if (old.heard != 100) SetMusicVolume(old.heard, always: true);
+            }
         }
 
         /// <summary>The song fades out to silence over <paramref name="fade"/> ms and plays on silently (snd_music_fade_out).</summary>
         public void FadeOutMusic(int fade)
         {
             Queue(new Command { Kind = Kind.MusicFadeOut, Fade = fade });
+            fading = sounding ?? fading;
             sounding = null;
             log($"[SOUND] music fades out over {fade} ms{Muted}");
         }
@@ -220,14 +228,16 @@ namespace DreamForge.Audio
         public void StopMusic()
         {
             Queue(new Command { Kind = Kind.MusicStop });
-            sounding = null;
+            sounding = fading = null;
             log($"[SOUND] music stops{Muted}");
         }
 
-        /// <summary>The music's volume, 0 to 100, at once, when the song plays at full sequence volume (snd_music_set_volume).</summary>
-        public void SetMusicVolume(int volume)
+        /// <summary>The music's volume, 0 to 100, at once, when the song plays at full sequence volume (snd_music_set_volume) or <paramref name="always"/>.</summary>
+        public void SetMusicVolume(int volume, bool always = false)
         {
-            Queue(new Command { Kind = Kind.MusicVolume, Volume = volume });
+            Queue(new Command { Kind = Kind.MusicVolume, Volume = volume, Always = always });
+            if (always) sounding = sounding ?? fading;       // a song on its way to silence is heard again
+            if (always || heard == 100) heard = volume;
             log($"[SOUND] music volume {volume}{Muted}");
         }
 
@@ -277,7 +287,7 @@ namespace DreamForge.Audio
                     FadeOut(c.Fade);
                     break;
                 case Kind.MusicVolume:
-                    if (curSong != -1 && music.Volume(curSong) == 100) music.SetVolume(curSong, c.Volume, 0);
+                    if (curSong != -1 && (c.Always || music.Volume(curSong) == 100)) music.SetVolume(curSong, c.Volume, 0);
                     break;
                 case Kind.MusicTempo:
                     musicTempo = c.Tempo;

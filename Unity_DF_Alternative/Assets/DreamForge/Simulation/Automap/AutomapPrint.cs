@@ -52,7 +52,7 @@ namespace DreamForge.Simulation
                 {
                     int index = cols * row + col;
                     int cls = a.Cells[index];
-                    if (cls != AutomapCells.None)
+                    if (cls < AutomapCells.Remembered)
                     {
                         if (cls < AutomapCells.WallLimit)
                         {
@@ -69,7 +69,7 @@ namespace DreamForge.Simulation
                     glyphs[row] = (byte)' ';
                 }
                 for (int row = 0; row < rows; row++)
-                    if (a.Cells[col + cols * row] != AutomapCells.None)
+                    if (a.Cells[col + cols * row] < AutomapCells.Remembered)
                         for (int f = AutomapCells.FindFixture(shown.Fixtures, col, row, 0); f != -1; f = AutomapCells.FindFixture(shown.Fixtures, col, row, f + 1))
                             marks[row] = shown.Fixtures[f].Type >= layout.TreeFirst && shown.Fixtures[f].Type <= layout.StarLast ? (byte)'*' : (byte)0xFE;
                 // DF-E115: the cursor runs ahead of the row by two after each label; DF-E116: nothing past the line's end
@@ -88,7 +88,7 @@ namespace DreamForge.Simulation
                 output.AddRange(glyphs);
                 output.AddRange(CrLf);
             }
-            NoteList(shown.Notes, output);
+            NoteList(shown.Notes, output, layout.NoteEndsInCrLf);
             return output.ToArray();
         }
 
@@ -96,13 +96,14 @@ namespace DreamForge.Simulation
         /// Adds the list of the notes in <paramref name="notes"/> to <paramref name="output"/> in the original's file form:
         /// per note a line of <see cref="LineLength"/> characters, its label (as <see cref="AutomapNotes.LabelAt"/> counts),
         /// ':' and its text from column 4, a carriage return in the text starting a new line at column 4; each line ends in
-        /// CR LF, each note in a bare LF, the list in CR LF.
+        /// CR LF, each note in a bare LF, the list in CR LF. With <paramref name="endsInCrLf"/> a note has no bare LF, but one
+        /// whose text ends in a carriage return has an empty line there (M).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_print_note_list")]
         [NotOriginal(NotOriginalKind.Addition, "the file form only (the owner's choice W1 B, 19.12.2026): the printer's empty line (CR LF) after each note is left out, a note ends in the file's bare LF")]
         [OriginalBug("DF-E112", "the list walks the chain past the buffer as automap_notes_tail does (the fork's find)", "a record whose head would lie past the buffer, or whose length is negative, ends the chain, and a text ends at the buffer's end", "src/game/ui/automap.c:808-848")]
         [NotOriginal(NotOriginalKind.Addition, "a text line longer than the line's 79 characters ran past the original's line buffer (the note input keeps lines far shorter); here the characters past it are left out")]
-        public static void NoteList(byte[] notes, List<byte> output)
+        public static void NoteList(byte[] notes, List<byte> output, bool endsInCrLf = false)
         {
             var line = new byte[LineLength];
             char first = 'A', second = ' ';
@@ -145,7 +146,8 @@ namespace DreamForge.Simulation
                     output.AddRange(line);
                     output.AddRange(CrLf);
                 }
-                output.Add((byte)'\n');
+                if (!endsInCrLf) output.Add((byte)'\n');
+                else if (!hasText) output.AddRange(CrLf);
                 note += AutomapNotes.HeadSize + length;
             }
             output.AddRange(CrLf);

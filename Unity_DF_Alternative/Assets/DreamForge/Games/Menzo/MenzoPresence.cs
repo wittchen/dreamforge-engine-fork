@@ -9,7 +9,7 @@ namespace DreamForge.Games
     public static class MenzoPresence
     {
         /// <summary>The figure types below this one are hostile.</summary>
-        const int FirstPeacefulType = 0x20;
+        internal const int FirstPeacefulType = 0x20;
         /// <summary>The type that is under the open sky only at night: gone at the hours 4 to 14.</summary>
         const int NightType = 0x19;
         /// <summary>The hour at which the night's figures vanish under the open sky, and the last one <see cref="NightType"/> stays away.</summary>

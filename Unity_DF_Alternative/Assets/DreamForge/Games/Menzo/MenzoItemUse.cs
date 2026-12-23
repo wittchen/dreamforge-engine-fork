@@ -25,6 +25,9 @@ namespace DreamForge.Games
             { Picture = picture; Caption = caption; Font = font; Row = row; Col = col; Music = music; OldWriting = oldWriting; }
         }
 
+        /// <summary>The captions a voice reads out, the first with this voice line, the next with the one after it.</summary>
+        const int FirstReadOut = 7, LastReadOut = 8, ReadingVoice = 0x28;
+
         /// <summary>The columns of every document's writing, and the font of the old writing in plain letters.</summary>
         const int WritingWidth = 0xeb, PlainFont = 4;
 
@@ -74,7 +77,8 @@ namespace DreamForge.Games
             if (Documents.TryGetValue(id, out var d))
             {
                 bool plain = d.OldWriting && (c.HasEffect(ReadsWriting) || c.HasEffect(ReadsWritingScroll));
-                yield return Request.Call(DocumentPage.Show(g, d.Picture, d.Caption, d.Row, d.Col, d.Music, WritingWidth, d.Font, plain ? PlainFont : -1));
+                yield return Request.Call(DocumentPage.Show(g, d.Picture, d.Caption, d.Row, d.Col, d.Music, WritingWidth, d.Font, plain ? PlainFont : -1,
+                    d.Caption >= FirstReadOut && d.Caption <= LastReadOut ? g.Dialogue.VoiceSoundBase + ReadingVoice + d.Caption - FirstReadOut : -1));
                 if (plain) c.Effects2 &= ~(Bit(ReadsWriting) | Bit(ReadsWritingScroll));
                 yield break;
             }
@@ -269,7 +273,7 @@ namespace DreamForge.Games
             else if (id == 0x13f)
             {
                 var c = g.Party[member];
-                SoundQueue.Queue(g, g.CombatSoundBase + 0x10, SoundQueue.FullVolume, 1, 1);
+                SoundQueue.Queue(g, g.CombatSoundBase + 0x10, SoundQueue.FullVolume, 0, 1);
                 c.Effects2 |= Bit(ReadsWritingScroll);
                 c.EffectTimer[ReadsWritingScroll] = 0;   // no end of its own
                 HandUse.UseUp(g, member, hand);

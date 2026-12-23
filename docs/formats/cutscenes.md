@@ -53,6 +53,26 @@ Read from the game's own program (`CODE.2`, December 2026) and played by `MenzoF
 - **After a film** the music of before comes back (not after 4, 5, 6, 8, 10 and 11), then its effect on the game (`MenzoStory`).
 - **The credits** (`MenzoCredits`) belong to the title's menu, not to the ending: 94 strings over the title's picture, two rows a tick, until a key or a click.
 
+### *Menzoberranzan*'s character creation
+
+Read from the game's first program (`CODE.1`, December 2026) and played by `MenzoCreationFlow`. 46 films in the folder `CGEN`, `CGEN00` to `CGEN41` and `CGEN50` to `CGEN53`, all 320 × 400 at six pictures a second. Only `CGEN50` brings colours; all others show in them.
+
+| Films | Page |
+|---|---|
+| 50, 51, 53, 53, 51, 53, 53, 53, 52 | the introduction |
+| 0, then 1 | the sex |
+| 2, then 3 | the race |
+| 4, then 5 | the class, up to three times |
+| 6, then 7 to 12 and 13 to 18 | the alignment: a turn of the inner ring, a turn of the outer one |
+| 19, then 20 to 26 (men) or 27 to 33 (women) | the face: the first page comes, then for each of the three pages the page itself and the turn to the next |
+| 34, 35, 36 | the way to the scores, which stand on the last picture |
+| 37, 38 | the name |
+| 39, then 40 | keep or delete |
+| 41 | the end |
+
+- **A page's film repeats** until something is chosen, runs on to its last picture and gives way to the next. Words and frames are drawn over each picture. From row 0x140 on stands the panel (`RES7` 1) with what the figure has so far.
+- **The voices** are the samples from `RES10` 0xe2 on, each bound to a picture of the films that follow; their captions, entry 39 of the texts, show only when the effects are off.
+
 ### *Stone Prophet*'s films
 
 Read from the game's own program (`CODE.2`, December 2026) and played by `ProphetFilms`. All 36 files lie in the game's folder `CINE`; the program names them by 19 numbers and writes the version into the name. The number of the start option `-film` is the file's place in this list, from 0.

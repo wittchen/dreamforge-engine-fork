@@ -251,6 +251,8 @@ namespace DreamForge.Games
 
         /// <summary>Scene 0x1e: a remark and a voice over a dark view, the rule for one companion, and two flags.</summary>
         [PortedFrom("menzo-code2", "0x0002687c")]
+        [OriginalBug("DF-E585", "the scene's voice was asked for by its bare number, without the place where the voices begin, which can be another line",
+                     "it is counted from there as every other voice (Thomas, 23 December 2026)", "0x0002687c")]
         static IEnumerable<Request> Scene1E(GameState g)
         {
             if (g.TestQuestFlag(1) == 0) yield break;

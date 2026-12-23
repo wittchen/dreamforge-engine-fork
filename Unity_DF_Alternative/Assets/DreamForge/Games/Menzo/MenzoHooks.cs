@@ -26,9 +26,13 @@ namespace DreamForge.Games
         public int Hour = -1;
         public bool DayShotUsed;
 
+        /// <summary>The automap's memory switch and areas.</summary>
+        public readonly MenzoMap Map = new MenzoMap();
+
         public override void Saving(SaveGame save)
         {
-            MenzoSaves.Put(g, save, kept, Boat, FigurineSleepsAt);
+            MenzoAutomap.Remember(g, g.Here);
+            MenzoSaves.Put(g, save, kept, Boat, FigurineSleepsAt, Map.Areas);
             MenzoSaves.PutHelm(save, this);
         }
 
@@ -36,7 +40,7 @@ namespace DreamForge.Games
         public override void Loading(SaveGame save)
         {
             loading = true;
-            MenzoSaves.Take(g, save, kept, Boat, out FigurineSleepsAt);
+            MenzoSaves.Take(g, save, kept, Boat, out FigurineSleepsAt, out Map.Areas);
             MenzoSaves.TakeHelm(save, this);
         }
 
@@ -71,6 +75,7 @@ namespace DreamForge.Games
             g.PartyHeight = g.Numbers.HeightOnFloor;
             g.BuildAutomapCells = MenzoAutomap.ForWork;
             g.OwnMenu = MenzoMenu.Run;
+            g.OwnOptions = MenzoMenu.RunOptions;
             g.Dialogue.Rules = MenzoConversations.Rules();
         }
 
@@ -179,10 +184,11 @@ namespace DreamForge.Games
 
         /// <summary>The party has arrived in a level: the story's item there, a level that has changed, and the flags that hold for one way only.</summary>
         [PortedFrom("menzo-code2", "0x0002d4c8, 0x0002d3a4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the automap's area bits come with the automap")]
         public override IEnumerable<Request> Arrive(int level, int oldLevel)
         {
-            if (FromWorldMap || loading) yield break;
+            if (loading) yield break;
+            MenzoAutomap.Visit(Map, level);
+            if (FromWorldMap) yield break;
             if (level == 4) g.PendingStoryEvent = 6;
             if (level == ItemLevel)
             {
@@ -270,11 +276,13 @@ namespace DreamForge.Games
         /// <summary>A button pressed on the height bar is still held (<see cref="MenzoHeight.TakeBar"/>).</summary>
         public bool HeightBarHeld;
 
-        /// <summary>Every way into another level puts the party on its floor; an exit may lift it again (<see cref="PartyMotion.Teleport"/>).</summary>
+        /// <summary>Every way into another level puts the party on its floor; an exit may lift it again (<see cref="PartyMotion.Teleport"/>). What it saw of the level it leaves goes into the automap's memory.</summary>
         [PortedFrom("menzo-code2", "0x0002d6ec")]
         public override void LevelEntryFlags(int level)
         {
-            if (level != g.Level) g.PartyHeight = MenzoHeight.Floor;
+            if (level == g.Level) return;
+            g.PartyHeight = MenzoHeight.Floor;
+            if (!loading) MenzoAutomap.Remember(g, g.Here);
         }
 
         /// <summary>Through an exit: a party that arrives above the floor falls.</summary>
@@ -362,6 +370,10 @@ namespace DreamForge.Games
         }
 
         public override IEnumerable<Request> WorldStepAndRender() => MenzoMainLoop.WorldStepAndRender(g);
+
+        /// <summary>The music after the play screen is drawn again (<see cref="MenzoMusic.Follow"/>).</summary>
+        [PortedFrom("menzo-code2", "0x00032a30")]
+        public override void UpdateAmbient() => MenzoMusic.Follow(g);
 
         /// <summary>Types 0 to 2 and 3 to 5 stand for the missiles 0, 1 and 6; a missile above 2 flies at the party instead of the way the trap faces.</summary>
         [PortedFrom("menzo-code2", "0x00010200, 0x00010690")]

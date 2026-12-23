@@ -14,7 +14,6 @@ namespace DreamForge.Games
         /// <summary>The game's inventory screen layout.</summary>
         [PortedFrom("menzo-code2", "0x00021090, 0x00022134, 0x00022364, 0x00022d38, 0x00022eac, 0x0002361c, 0x000257d8")]
         [NotOriginal(NotOriginalKind.Addition, "the wording before an item's charges is the engine's own")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the screen's own song in place of song 2 (Song, SongOver, SongFade) comes with the sound and music")]
         [OriginalBugKept("DF-E266", "session, confirmed by the owner, 22 December 2026: kept, it only looks odd - over an overlay the button of the pack's side stands while the column shows the sheet, " +
                                     "and the sheet's while it shows the pack", "0x0002510c, 0x00025310, 0x00025550")]
         [OriginalBugKept("DF-E267", "session, confirmed by the owner, 22 December 2026: kept - the colours of the sheet's hit points replace colour 0x18, which the font does not have, so they are white; " +
@@ -22,6 +21,7 @@ namespace DreamForge.Games
         public static readonly InventoryLayout Layout = new InventoryLayout
         {
             MemberWidth = 0x50, ScreenRows = 0x190,
+            Song = MusicPlayer.LevelSong, SongOver = MusicPlayer.NearSong,
             Group = 2, ItemGroup = 1,
             ItemPictureEntry = 4,
             SlotColour = 0, SelectedColour = 0x17,

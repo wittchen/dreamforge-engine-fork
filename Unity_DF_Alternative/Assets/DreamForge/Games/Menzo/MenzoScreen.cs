@@ -18,11 +18,9 @@ namespace DreamForge.Games
         static MoveZone Zone(int x0, int y0, int x1, int y1, Move m, int intent, int sense) => new MoveZone(Box(x0, y0, x1, y1), m, intent, sense);
 
         /// <summary>
-        /// The click areas in the original's order, and the movement zones. The area of the automap
-        /// is not built yet: a click there does nothing.
+        /// The click areas in the original's order, and the movement zones.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00037800, 0x00038928")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the options open the engine's menu until the game's own screen is there")]
         static readonly PlayScreenControls Controls = new PlayScreenControls
         {
             Areas = new[]
@@ -34,8 +32,8 @@ namespace DreamForge.Games
                 Hand(268, 276, 3, 0), Caster(284, 276, 3), Hand(300, 276, 3, 1), Portrait(268, 312, 3),
                 new ClickArea(Box(140, 266, 181, 279), ScreenAction.StepToggle),    // the compass
                 new ClickArea(Box(136, 292, 183, 365), ScreenAction.MovePanel),
-                new ClickArea(Box(112, 268, 127, 291), ScreenAction.Menu),          // the options
-                new ClickArea(Box(112, 297, 127, 320), ScreenAction.QuickSave), new ClickArea(Box(112, 355, 127, 378), ScreenAction.QuickLoad),
+                new ClickArea(Box(112, 268, 127, 291), ScreenAction.Options),
+                new ClickArea(Box(112, 297, 127, 320), ScreenAction.QuickSave), new ClickArea(Box(112, 326, 127, 349), ScreenAction.Automap), new ClickArea(Box(112, 355, 127, 378), ScreenAction.QuickLoad),
                 new ClickArea(Box(5, 6, 24, 15), ScreenAction.GameMenu), new ClickArea(Box(295, 6, 314, 15), ScreenAction.GameMenu)
             },
             PanelZones = new[]

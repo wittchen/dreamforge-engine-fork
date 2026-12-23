@@ -315,7 +315,7 @@ namespace DreamForge.Tests.Menzo
         {
             public readonly GameState G;
             readonly SequenceRunner runner;
-            public Player(GameState g) { G = g; runner = new SequenceRunner(Menzo.World.Loop(g), g); runner.Advance(0, null); }
+            public Player(GameState g, IEnumerable<Request> sequence = null) { G = g; runner = new SequenceRunner(sequence ?? Menzo.World.Loop(g), g); runner.Advance(0, null); }
             public void Frames(int n) { for (int i = 0; i < n; i++) runner.Advance(MenzoMainLoop.FrameTicks, null); }
             public void Click(int col, int row, int button = Mouse.ButtonLeft)
             {
@@ -398,14 +398,85 @@ namespace DreamForge.Tests.Menzo
             return n;
         }
 
-        /// <summary>The options of the menu ask for the engine's own menu.</summary>
+        /// <summary>
+        /// The options from the menu: a switch, both volume sliders at their ends and past them, the brightness; the right
+        /// button leaves to the menu, and the file holds them in its sixteen bytes, the bytes behind the options as they were.
+        /// </summary>
         [Test]
-        public void TheOptionsLeadToTheEnginesMenu()
+        public void TheOptionsAndTheirFile()
         {
-            var p = new Player(Started());
+            var g = Started();
+            var store = new Screens.OptionsScreenTests.MemoryStore();
+            g.Options.Store = store;
+            var p = new Player(g);
+            int Row(int line) => 0xf + line * 0x1e + 4;
             p.Click(300, 10);
             p.Entry(GameMenu.Options);
-            Assert.That((p.G.MenuOpen, p.G.EngineMenuRequests), Is.EqualTo((false, 1)));
+            Assert.That(g.Screen.FullOpen, Is.True, "the options");
+            p.Click(110, Row(OptionsScreen.Floors));
+            p.Click(0xb0 + 37, Row(OptionsScreen.Music));
+            p.Click(319, Row(OptionsScreen.Sound));
+            p.Click(0xb0 + 60, Row(OptionsScreen.Sound));
+            p.Click(120, Row(OptionsScreen.Music));
+            p.Click(0x7c + 30, Row(OptionsScreen.Palette));
+            p.Click(110, Row(10));                      // the window's size is no line here
+            Assert.That((g.Options.Floors, g.Options.Music, g.Options.Sound, g.Music.PlayerVolume, g.Sound.PlayerVolume, g.Options.PaletteIntensity), Is.EqualTo((0, 0, 1, 37, 60, 3)));
+            p.Click(110, 100, Mouse.ButtonRight);
+            Assert.That((g.Screen.FullOpen, g.MenuOpen), Is.EqualTo((false, true)), "back in the menu");
+            Assert.That(store.File, Is.EqualTo(new byte[] { 9, 0, 1, 1, 1, 0x80, 1, 0, (byte)g.FogLimit, 3, 0, 37, 60, 0, 1, 0 }));
+
+            var next = Game();
+            next.Options.Store = store;
+            Assert.That(OptionsFile.Load(next), Is.True);
+            Assert.That((next.Options.Floors, next.Options.Music, next.Music.PlayerVolume, next.Sound.PlayerVolume), Is.EqualTo((0, 0, 37, 60)));
+            Assert.That(next.Options.Tail, Is.EqualTo(new byte[] { 0, 1, 0 }));
+        }
+
+        /// <summary>The options from the play screen's area: the right click that leaves them does nothing in the play screen below, whose quick save lies there.</summary>
+        [Test]
+        public void TheClickThatLeavesTheOptionsEndsThere()
+        {
+            var g = Started();
+            var store = new MemorySaveStore();
+            g.SaveStore = store;
+            var p = new Player(g);
+            p.Click(118, 280);
+            Assert.That(g.Screen.FullOpen, Is.True, "the options");
+            p.Click(118, 300, Mouse.ButtonRight);
+            p.Frames(20);                               // longer than a double click may take
+            Assert.That((g.Screen.FullOpen, g.UiScreen, store.Exists(0)), Is.EqualTo((false, 0, false)));
+        }
+
+        /// <summary>From the title a saved game is chosen on the load screen, and the game goes on with it.</summary>
+        [Test]
+        public void TheTitleLoadsASavedGame()
+        {
+            var g = Started();
+            var store = new MemorySaveStore();
+            g.SaveStore = store;
+            var l = g.SaveScreen;
+            var p = new Player(g);
+            g.PartyX += 0x2000;
+            int x = g.PartyX;
+            p.Click(300, 10);
+            p.Entry(GameMenu.Save);
+            p.Click(l.ButtonCol + 4, l.FirstRow + 2 * l.SlotRows + 4);
+            p.Key(0x1e);
+            p.Key(0x1c);
+            p.Frames(5);
+            Assert.That(store.Exists(3), Is.True);
+
+            var next = Game();
+            next.SaveStore = store;
+            p = new Player(next, MenzoStory.Main(next, SaveGame.Open(GameData.RequireSave(Menzo.Key), Menzo.Saves), new ProgramConfig { IntroDone = true }));
+            p.Frames(20);
+            p.Click(100, 317);
+            p.Frames(30);
+            p.Click(l.ButtonCol + 4, l.FirstRow + 2 * l.SlotRows + 4);
+            p.Frames(40);
+            Assert.That((next.Level, next.PartyX, next.Screen.FullOpen), Is.EqualTo((g.Level, x, false)), "loaded");
+            for (int k = 0; k < 3 && !next.MenuOpen; k++) p.Click(300, 10);     // a remark may stand first
+            Assert.That(next.MenuOpen, Is.True, "the game runs");
         }
     }
 }

@@ -13,6 +13,8 @@ namespace DreamForge.Simulation
     {
         /// <summary>A cell not shown (AUTOMAP_CLASS_NONE).</summary>
         public const byte None = 0xFF;
+        /// <summary>The bit of a class byte for a cell only remembered from earlier, not seen in this game (M); <see cref="None"/> has it too.</summary>
+        public const int Remembered = 0x40;
         /// <summary>Class bytes below this are wall-like (AUTOMAP_CLASS_WALL_LIMIT).</summary>
         public const int WallLimit = 0x20;
         /// <summary>The wall-like classes: a plain wall, a door with a cell record, a door without one, a door whose open state is 0x8000 (closed, or a record that is no door), a wall with the mark bit (an illusion).</summary>
@@ -60,7 +62,9 @@ namespace DreamForge.Simulation
             var a = g.Automap;
             a.Width = level.Data.Width;
             a.Height = level.Data.Height;
-            Classes(g, level, live, a.Cells);
+            var own = a.Layout?.Own;
+            if (own != null) own.Cells(g, level).CopyTo(a.Cells, 0);
+            else Classes(g, level, live, a.Cells);
         }
 
         /// <summary>
@@ -135,7 +139,8 @@ namespace DreamForge.Simulation
                 }
         }
 
-        static bool IsFloor(byte c) => c == FloorIndoor || c == FloorOutdoor;
+        static bool IsFloor(byte c) => (c & ~Remembered) == FloorIndoor || (c & ~Remembered) == FloorOutdoor;
+        static bool IsWall(byte c) => (c & ~Remembered) < WallLimit;
 
         /// <summary>
         /// The tile of the wall-like cell (<paramref name="x"/>, <paramref name="y"/>) at class index <paramref name="index"/>:
@@ -149,25 +154,25 @@ namespace DreamForge.Simulation
             int wallMask = 0, openMask = 0;
             if (x != 0)
             {
-                if (cells[index - 1] < WallLimit) wallMask = 1;
+                if (IsWall(cells[index - 1])) wallMask = 1;
                 if (IsFloor(cells[index - 1])) openMask++;
             }
             if (x < a.Width - 1)
             {
-                if (cells[index + 1] < WallLimit) wallMask += 8;
+                if (IsWall(cells[index + 1])) wallMask += 8;
                 if (IsFloor(cells[index + 1])) openMask += 8;
             }
             if (y != 0)
             {
-                if (cells[index - a.Width] < WallLimit) wallMask += 2;
+                if (IsWall(cells[index - a.Width])) wallMask += 2;
                 if (IsFloor(cells[index - a.Width])) openMask += 2;
             }
             if (y < a.Height - 1)
             {
-                if (cells[index + a.Width] < WallLimit) wallMask += 4;
+                if (IsWall(cells[index + a.Width])) wallMask += 4;
                 if (IsFloor(cells[index + a.Width])) openMask += 4;
             }
-            int cls = cells[index];
+            int cls = cells[index] & ~Remembered;
             if (cls == Wall) return a.Layout.WallTiles[wallMask];
             if (cls == Door)
             {
@@ -270,12 +275,18 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Moves the scroll origin by the pending scroll command, the lowest bit first: four cells, not below -40, and up
         /// (right and down on the screen) only while the origin is below the level's size less 43 (rows) or 44 (columns), or
-        /// below -4; a page of 40 cells, kept within -40 and the size less 47 or 48.
+        /// below -4; a page of 40 cells, kept within -40 and the size less 47 or 48, or ten steps (<see cref="AutomapLayout.PageInSteps"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_scroll")]
         [OriginalBugKept("DF-E108", "kept, the fork's find: four-cell steps right and down stop at the size less 43 and 44 (or go on below -4), a page at the size less 47 and 48, so steps show more empty margin than pages", "src/game/ui/automap.c:1139, 1143, 1149, 1155")]
         public static void ScrollOrigin(AutomapState a)
         {
+            if (a.ScrollCommand >= 0x10 && a.Layout != null && a.Layout.PageInSteps)
+            {
+                a.ScrollCommand >>= 4;
+                for (int k = 0; k < 10; k++) ScrollOrigin(a);
+                return;
+            }
             int cmd = a.ScrollCommand;
             if ((cmd & 1) != 0) { if (a.OriginY > OriginMin) a.OriginY -= 4; }
             else if ((cmd & 2) != 0) { if (a.OriginY < a.Height - 0x2B || a.OriginY < -4) a.OriginY += 4; }

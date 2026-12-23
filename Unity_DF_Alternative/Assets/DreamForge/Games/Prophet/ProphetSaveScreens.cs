@@ -30,7 +30,7 @@ namespace DreamForge.Games
         static readonly byte[][] MenuColours = { MenzoMenu.Remap(FirstColour, 0x90), MenzoMenu.Remap(FirstColour, 0xa0), MenzoMenu.Remap(FirstColour, 0x70) };
 
         [PortedFrom("prophet-code2", "0x00019530, 0x000194d0")]
-        [NotOriginal(NotOriginalKind.Placeholder, "rest, pray, memorize and automap say that they are not there yet, as in Menzoberranzan")]
+        [NotOriginal(NotOriginalKind.Placeholder, "rest, pray, memorize and automap say that they are not there yet; the options leave the menu and open the engine's")]
         public static IEnumerable<Request> Menu(GameState g) => MenzoMenu.Run(g, MenuColours, null);
     }
 }

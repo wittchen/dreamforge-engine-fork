@@ -114,7 +114,7 @@ Two bytes per cell, row by row: cell (x, y) starts at byte 2 × (y × width + x)
 | 1 | 0x01 | S: door frame, a wall beside a leaf |
 | 1 | 0x02 | S: upper band |
 | 1 | 0x04 | seen, mapped. S: set by `level_apply_view_cells` in every 3D frame (`world_step_and_render`, also each step of Wizard Eye) and never cleared; read by the automap, the spotting of secret doors (a marked neighbour counts only while the cell beyond it is unseen, `party_spot_secret_door`) and the rest (a hostile figure on a seen cell less than 15 cells away on both axes forbids it, `rest_blocked`) |
-| 1 | 0x08 | M: wall that vanishes while you stand in it. S: illusion (rays pass while the party sees illusions; the party walks through); revenloft-re calls it `mark`, the automap draws such a wall as the illusion between two floors |
+| 1 | 0x08 | M: wall that vanishes while you stand in it, an illusion on the automap until bit 0x02 says that it was seen through. S: illusion (rays pass while the party sees illusions; the party walks through); revenloft-re calls it `mark`, the automap draws such a wall as the illusion between two floors |
 | 1 | 0x10 | S: passable wall (doors, teleporters); its faces add the record's position to their texture |
 | 1 | 0x20 | P: hazard |
 | 1 | 0xC0 | S: shade class |
@@ -255,7 +255,13 @@ As in S (below), with these differences, read from the program and checked again
 - The header and the map words are M's, and a wall object has M's 16 bytes.
 - **Figures, fixtures and floor items** stand in two parts each: first the places of all of the kind, 0x10 bytes each (`s32` x, `s32` y, two pointers of the program that mean nothing in a file), then their states, 0x2E bytes for a figure and 0x24 for the others.
 - **A state,** from its start: `s16` angle, `s16` cell, `s16` type, `s16` picture, at 0x08 the `u32` tick a figure acts at, at 0x0C a byte of bits, at 0x12 the `s16` height (0xD4 on the floor, 0x114 for an item, smaller is higher). A figure: flags at 0x0E, the ticks until which it stays turned, slowed, held and paralysed at 0x14, 0x18, 0x1C and 0x20, its state at 0x24, hit points at 0x26, three carried items from 0x28. A fixture: its height offset at 0x20. An item: its range at 0x0E; the bits are flying (1), identified (2), found a way out (4) and the thrower (from 0x20 on).
-- **Automap cells** are classed by M's own rule (`MenzoAutomap.ForWork`).
+- **Automap cells** are classed by M's own rule (`MenzoAutomap.ForWork`): 0x80 not shown; an unseen wall of type 0x3F is floor; walls of type 0xF in level 0x21, and doors of type 0xD without a record in level 0x1E, are closed doors.
+
+### The automap's memory (M)
+
+`GSR\AUTOnnn.MAP`, one byte per map cell, row by row: 1 where the cell was ever seen, in whatever game. The original adds to the level's file when the automap opens, when one of its two buttons is pressed and whenever it writes the level's work file; no new game and no save empties it. The automap shows a cell known only from there with bit 0x40 in its class byte, while the other button is down. The engine keeps the files in the game's own folder beside `settings.json` (`<key>/GSR/`), never in the original's (`MenzoAutomap.Remember`, `Memory`).
+
+M's text file (`AUTOMAPS\AUTOnnn.MAP`) is S's but for three things: only the fixture types 0x5C to 0x5E are '*', a remembered cell is a space, and each note ends in one CR LF without the bare LF.
 
 ### The work file (P)
 
