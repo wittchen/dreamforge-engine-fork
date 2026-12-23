@@ -115,6 +115,18 @@ namespace DreamForge.Tests.Automap
             Assert.That(Encoding.ASCII.GetString(wrapped, 26 * (AutomapPrint.LineLength + 3), 4), Is.EqualTo("AA: "), "notelist.7: the 27th note is labelled AA");
         }
 
+        /// <summary>The other games' form: one CR LF after each note, an empty line only behind a text that ends in a line break.</summary>
+        [Test]
+        public void ANoteMayEndInOneLineEnd()
+        {
+            var buffer = new byte[AutomapNotes.BufferSize];
+            Note(buffer, 10, 10, "one");
+            Note(buffer, 20, 20, "two\r");
+            var output = new List<byte>();
+            AutomapPrint.NoteList(buffer, output, true);
+            Assert.That(output, Is.EqualTo(Bytes(Line("A : one") + Line("B : two") + "\r\n\r\n")));
+        }
+
         [Test]
         public void TheFileNamesDigitsAreHundredsTensUnits()
         {

@@ -213,13 +213,36 @@ namespace DreamForge.Tests.Audio
             now.ContinueMusicFrom(old);
             Seconds(now, 0.2);
             Assert.That((now.MusicSong, now.MusicState, now.MusicTempo), Is.EqualTo((2, SequenceStatus.Playing, 100)), "song 2 started anew (the start rewinds the tempo)");
-            Assert.That(log.Last(), Is.EqualTo("[SOUND] music group 4 song 2 at volume 90, tempo 105; group 4 loaded, 3 songs"));
+            Assert.That(log[log.Count - 2], Is.EqualTo("[SOUND] music group 4 song 2 at volume 90, tempo 105; group 4 loaded, 3 songs"));
+            Assert.That(now.MusicVolume, Is.EqualTo(90), "as loud as it sounded");
 
             now.StopMusic();
             var third = Make(log);
             third.ContinueMusicFrom(now);
             Seconds(third, 0.1);
             Assert.That(third.MusicSong, Is.EqualTo(-1), "nothing sounded");
+        }
+
+        /// <summary>A volume that always reaches the song (Menzoberranzan's) ends a fade out; the song counts as sounding again.</summary>
+        [Test]
+        public void AVolumeSentAlwaysEndsAFade()
+        {
+            var log = new List<string>();
+            var p = Make(log);
+            p.PlayMusic(Group, 2, 0, 90, 100, false);
+            p.SetMusicVolume(90, always: true);
+            Seconds(p, 0.1);
+            Assert.That(p.MusicVolume, Is.EqualTo(90));
+            p.FadeOutMusic(2500);
+            Seconds(p, 1);
+            Assert.That(p.MusicVolume, Is.LessThan(80));
+            p.SetMusicVolume(75, always: true);
+            Seconds(p, 1);
+            Assert.That(p.MusicVolume, Is.EqualTo(75));
+            var now = Make(log);
+            now.ContinueMusicFrom(p);
+            Seconds(now, 0.2);
+            Assert.That((now.MusicSong, now.MusicVolume), Is.EqualTo((2, 75)));
         }
 
         /// <summary>Muted, every music command is logged and nothing is queued.</summary>

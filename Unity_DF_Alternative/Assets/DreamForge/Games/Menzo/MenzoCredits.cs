@@ -44,7 +44,6 @@ namespace DreamForge.Games
         /// let go; then the music fades.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00020cc0, 0x00020edc")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the title's menu, which shows them, comes with the title: a start option does till then")]
         public static IEnumerable<Request> Run(GameState g)
         {
             var pages = g.Screen.Pages;

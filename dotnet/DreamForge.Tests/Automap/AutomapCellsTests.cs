@@ -248,6 +248,15 @@ namespace DreamForge.Tests.Automap
             Assert.That((two.OriginX, two.OriginY), Is.EqualTo((0, -4)), "two bits: the lowest wins");
         }
 
+        /// <summary>A page in steps: ten steps of four cells, each held by its own limit, and a held button goes on in single steps.</summary>
+        [TestCase(0x10, 0, 0, 0, -40)] [TestCase(0x20, 0, 0, 0, 40)] [TestCase(0x20, 0, 60, 0, 80)] [TestCase(0x80, 50, 0, 86, 0)]
+        public void APageInStepsStopsAtTheStepsLimits(int command, int x, int y, int toX, int toY)
+        {
+            var a = new AutomapState { Layout = new AutomapLayout { PageInSteps = true }, Width = 130, Height = 120, OriginX = x, OriginY = y, ScrollCommand = command };
+            AutomapCells.ScrollOrigin(a);
+            Assert.That((a.OriginX, a.OriginY, a.ScrollCommand), Is.EqualTo((toX, toY, command >> 4)));
+        }
+
         /// <summary>
         /// DF-E108 kept: a four-cell step down goes on while the origin row is below the height less 43, a step right while
         /// the origin column is below the width less 44, as revenloft-re's automap.c:1139 and 1143 (`<`, built byte for

@@ -11,7 +11,8 @@ namespace DreamForge.Games
     public static class MenzoStoryItems
     {
         /// <summary>The music box, silent and playing, and its music group.</summary>
-        const int MusicBox = 0x70, MusicBoxPlays = 0x71, BoxMusic = 0x30;
+        const int MusicBox = 0x70, MusicBoxPlays = 0x71;
+        internal const int BoxMusic = 0x30;
 
         /// <summary>The tool that takes a stone out of the wall: its level, the kind a wall record becomes, and what it holds by its number.</summary>
         const int StoneLevel = 0x1b, EmptiedKind = 0x0b;

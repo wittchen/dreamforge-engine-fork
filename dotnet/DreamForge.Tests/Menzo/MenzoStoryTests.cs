@@ -371,7 +371,7 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Scenes(Run(g, MenzoStory.Intro(g))), Is.EqualTo(new[] { 0, 1, 0x10, 0x11 }));
         }
 
-        /// <summary>The start plays the intro once in a start of the program, or the chosen films, and then stands in the save's level.</summary>
+        /// <summary>The start plays the intro once in a start of the program, or the chosen films, and then the title stands.</summary>
         [Test]
         public void TheStartPlaysTheIntroOnceOrTheChosenFilms()
         {
@@ -385,7 +385,7 @@ namespace DreamForge.Tests.Menzo
                 g.FilmSource = n => { played.Add(n); return source(n); };
                 var runner = new SequenceRunner(MenzoStory.Main(g, Save(), config), g);
                 for (int t = 0; t < ticks; t += 2) runner.Advance(2, null);
-                Assert.That((g.Level, g.Screen.FullOpen), Is.EqualTo((1, false)), "in the game");
+                Assert.That((g.Level, g.Screen.FullOpen, g.ScreenPalette), Is.EqualTo((-1, true, MenzoTitle.Layout.TitlePalette)), "the title");
                 return played;
             }
             Assert.That(Begin(600), Is.EqualTo(new[] { 0, 1, 0x10, 0x11 }));
@@ -398,6 +398,7 @@ namespace DreamForge.Tests.Menzo
         [TestCase("14, credits", new[] { 14, ProgramConfig.Credits })]
         [TestCase("7", null)]
         [TestCase("99", null)]
+        [TestCase("33", null)]          // the character creation's own films
         [TestCase("", null)]
         public void TheStartOptionTakesFilmNumbersAndTheCredits(string value, int[] films)
         {

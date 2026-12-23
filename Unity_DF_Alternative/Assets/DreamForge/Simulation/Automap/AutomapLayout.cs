@@ -27,6 +27,27 @@ namespace DreamForge.Simulation
         /// </summary>
         public int CellPictures, Stones, Arrows, Rails, Buttons, Key, Book, Quill, Arches, SideArches, Backdrop, Eraser;
 
+        /// <summary>The RES0 entry the pictures count from; -1: the HUD base.</summary>
+        public int PictureBase = -1;
+
+        /// <summary>The game's own part of the screen; null: the screen is S's.</summary>
+        public OwnAutomap Own;
+
+        /// <summary>The buttons of <see cref="ButtonBoxes"/> that add and delete a note.</summary>
+        public int AddNoteButton = AutomapScreen.ButtonAddNote, DeleteNoteButton = AutomapScreen.ButtonDeleteNote;
+
+        /// <summary>The title stays while a note is added.</summary>
+        public bool TitleStays;
+
+        /// <summary>A page of scrolling is ten steps of four cells, each with its own limit, and a held button goes on in single steps; else one jump of 40 cells.</summary>
+        public bool PageInSteps;
+
+        /// <summary>The colours floor is drawn in that is only remembered (<see cref="AutomapCells.Remembered"/>), one per palette index; null: as other floor.</summary>
+        public byte[] RememberedColours;
+
+        /// <summary>A note ends in CR LF in the text file; else its last line does, and the note in one more LF.</summary>
+        public bool NoteEndsInCrLf;
+
         /// <summary>The twelve click rectangles in the original's order (AUTOMAP_BTN_*: 0-3 the scroll arrows west, east, north, south, 4 add a note, 5 delete a note, 6 and 7 the next and the previous level, 8 notes on or off, 9 print, 10 save, 11 exit).</summary>
         public AutomapButton[] ButtonBoxes = System.Array.Empty<AutomapButton>();
 

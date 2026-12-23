@@ -129,7 +129,6 @@ namespace DreamForge.Games
         [OriginalBug("DF-E320", "a film's new colours were set as soon as they were read, while the picture before was still shown, which flashed in the wrong colours until its time was up",
                      "the new colours come with their picture (Thomas, 22 December 2026)", "0x0003d764")]
         [NotOriginal(NotOriginalKind.Addition, "the last picture stands one tick, so it is seen at all; every picture stands at least that long")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the music plays at its full volume: the player's own setting of it comes with the options")]
         public static IEnumerable<Request> Play(GameState g, int number, Out<FilmResult> result)
         {
             result.Value = FilmResult.None;
@@ -195,6 +194,8 @@ namespace DreamForge.Games
         }
 
         [PortedFrom("menzo-code2", "0x00025ebc")]
+        [OriginalBug("DF-E580", "the music of the ending's second film was to fade in, but the volume set right after it ended the fade at once",
+                     "it fades in (Thomas, 23 December 2026)", "0x00025ebc")]
         static void Music(GameState g, int number, Film film, int frame)
         {
             if (number == EndingSecond)

@@ -9,9 +9,9 @@ namespace DreamForge.Simulation
 {
     /// <summary>
     /// What a click area does. <see cref="Menu"/> and <see cref="Load"/> open the engine's menu and its list of saves (the
-    /// presentation's); <see cref="GameMenu"/> opens the game's own (<see cref="GameState.OwnMenu"/>).
+    /// presentation's); <see cref="GameMenu"/> opens the game's own (<see cref="GameState.OwnMenu"/>), <see cref="Options"/> its options (<see cref="GameState.OwnOptions"/>; a game without: the presentation's).
     /// </summary>
-    public enum ScreenAction { None, View, Hand, Caster, Portrait, SpellBar, StepToggle, MovePanel, Menu, Load, GameMenu, QuickSave, QuickLoad }
+    public enum ScreenAction { None, View, Hand, Caster, Portrait, SpellBar, StepToggle, MovePanel, Menu, Load, GameMenu, QuickSave, QuickLoad, Automap, Options }
 
     /// <summary>How a movement zone moves the party.</summary>
     public enum Move { None, Forward, Back, TurnLeft, TurnRight, StrafeLeft, StrafeRight, ForwardTurnLeft, ForwardTurnRight }

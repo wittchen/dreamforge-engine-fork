@@ -25,7 +25,7 @@ namespace DreamForge.Games
         public static ConversationRules Rules() => new ConversationRules
         {
             Script = new ScriptForm { AnswersByCondition = true },
-            MusicVolume = 0x4b, SceneGoesOn = true, PageShownOnce = true, Palette = 3,
+            MusicVolume = 0x4b, LevelMusicAfterSilence = true, SceneGoesOn = true, PageShownOnce = true, Palette = 3,
             OverView = OverView.Contains, StaysDark = id => id == OnTheMap,
             Print = new ConversationPrint { FileName = "Conversation.txt" },
         };

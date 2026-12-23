@@ -32,6 +32,7 @@ The game's own fields in the state block, read from the program (22 December 202
 | 0x2F22, 0x2F2A, 0x2F2E, 0x2F32, 0x2F36 | `s32` | the counters of darkness (effects 0x2D, 0x30 and the items switched on), light (1, 0x0A, the items, and light 0x33 in a hand), and of the effects 0x20 and 0x2A, 0x1E and 0x31, 0x1F |
 | 0x2F3E, 0x2F40 | `s16`, flag | the boat ride's picture, and whether it runs |
 | 0x2F44, 0x2F48 | `s32`, `u8` | the game clock at which the woken item 0x79 sleeps again, and the step of its blow, which goes back as read until the blow is built |
+| 0x2F4A | `u16` | a bit for each area of the automap's map of the areas the party has been in |
 | 0x2F4C | `u8` | a bit for each of the first eight items switched on |
 | 0x2F4D | 9 × `u8` | the burnt time of the nine items that switch on |
 | 0x2F56 | `u8` | the counter of the switched protection |

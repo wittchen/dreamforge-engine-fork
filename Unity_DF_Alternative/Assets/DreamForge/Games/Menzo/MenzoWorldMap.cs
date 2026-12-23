@@ -17,12 +17,14 @@ namespace DreamForge.Games
         /// <summary>A place on the map: its rectangle (ends excluded), where a click on it leads, and what it takes to go there.</summary>
         readonly struct Place
         {
+            public readonly string Name;
             public readonly ScreenBox Box;
             public readonly int Level, Col, Row, Angle, Flag, Item, Items;
 
             /// <summary>Open once quest flag <paramref name="flag"/> is set (-1: always) and while the party has <paramref name="items"/> of <paramref name="item"/>.</summary>
-            public Place(ScreenBox box, int level, int col, int row, int angle, int flag = -1, int item = -1, int items = 0)
+            public Place(string name, ScreenBox box, int level, int col, int row, int angle, int flag = -1, int item = -1, int items = 0)
             {
+                Name = name;
                 Box = box;
                 Level = level;
                 Col = col;
@@ -39,35 +41,29 @@ namespace DreamForge.Games
         /// <summary>The item that opens the eighth place, which starts a film instead of a journey, and the film.</summary>
         const int StoryItem = 0x13e, StoryFilm = 8;
 
-        // In the order they are tried.
+        // In the order they are tried; the names are the program's.
         [PortedFrom("menzo-code2", "0x00067044, 0x0001e780, 0x00029970")]
         static readonly Place[] Places =
         {
-            new Place(new ScreenBox(131, 0, 26, 70), 44, 21, 23, 90),
-            new Place(new ScreenBox(244, 31, 55, 60), 53, 1, 28, 270, flag: 0x46),
-            new Place(new ScreenBox(20, 52, 53, 44), 54, 1, 1, 270, flag: 0x46),
-            new Place(new ScreenBox(16, 136, 33, 47), 45, 12, 2, 90),
-            new Place(new ScreenBox(0, 198, 29, 86), 49, 20, 50, 180, item: 0x5a, items: 4),
-            new Place(new ScreenBox(161, 138, 56, 62), 43, 22, 6, 90),
-            new Place(new ScreenBox(95, 263, 41, 68), 46, 3, 10, 270),
-            new Place(new ScreenBox(232, 210, 59, 85), 47, 2, 1, 270, item: StoryItem, items: 1),
-            new Place(new ScreenBox(278, 355, 41, 44), 40, 13, 1, 270),
-            new Place(new ScreenBox(162, 229, 41, 87), 47, 2, 1, 270),
+            new Place("TOWER SORCERE", new ScreenBox(131, 0, 26, 70), 44, 21, 23, 90),
+            new Place("MANTLE CAVERN", new ScreenBox(244, 31, 55, 60), 53, 1, 28, 270, flag: 0x46),
+            new Place("MANTLE CAVERN", new ScreenBox(20, 52, 53, 44), 54, 1, 1, 270, flag: 0x46),
+            new Place("CARPATHIAN'S TAVERN", new ScreenBox(16, 136, 33, 47), 45, 12, 2, 90),
+            new Place("HOUSE DO'URDEN", new ScreenBox(0, 198, 29, 86), 49, 20, 50, 180, item: 0x5a, items: 4),
+            new Place("MERCHANT'S BAZAAR", new ScreenBox(161, 138, 56, 62), 43, 22, 6, 90),
+            new Place("GOLLVELIUS' TAVERN", new ScreenBox(95, 263, 41, 68), 46, 3, 10, 270),
+            new Place("HOUSE BAENRE", new ScreenBox(232, 210, 59, 85), 47, 2, 1, 270, item: StoryItem, items: 1),
+            new Place("APPROACH TO CITY", new ScreenBox(278, 355, 41, 44), 40, 13, 1, 270),
+            new Place("HOUSE FEY BRANCHE", new ScreenBox(162, 229, 41, 87), 47, 2, 1, 270),
         };
 
-        static bool PlaceAt(GameState g, int screenCol, int screenRow, out Place place)
-        {
-            foreach (var p in Places)
-                if (p.Box.Contains(screenCol, screenRow) && p.Open(g)) { place = p; return true; }
-            place = default;
-            return false;
-        }
+        /// <summary>The open place under the pointer, -1 for none.</summary>
+        static int PlaceAt(GameState g) => System.Array.FindIndex(Places, p => p.Box.Contains(g.Input.PointerCol, g.Input.PointerRow) && p.Open(g));
 
         /// <summary>Shows the map until the player clicks a place that is open, then takes the party there. There is no other way out, as in the original.</summary>
         [PortedFrom("menzo-code2", "0x0001eb90, 0x0001e7dc")]
         [NotOriginal(NotOriginalKind.Addition, "the fades are the presentation's (GameState.PaletteFadesOut, PaletteFadesIn), each waiting SpellBookScreen.FadeTicks; " +
                                                "a click counts as the button goes down, as on the other whole screens")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the name of the place under the pointer is not shown")]
         public static IEnumerable<Request> Run(GameState g)
         {
             WorldClicks.Flush(g);
@@ -76,28 +72,53 @@ namespace DreamForge.Games
             yield return Request.Frame(SpellBookScreen.FadeTicks);
             g.ScreenPalette = Palette;
             g.ScreenPaletteDimmed = false;
-            Draw(g);
+            int named = PlaceAt(g);
+            Draw(g, named);
             g.PaletteFadesIn++;
             yield return Request.Frame(SpellBookScreen.FadeTicks);
+            bool held = true;       // a button held since before does not count
             for (;;)
             {
-                while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                while ((Mouse.PollButtons(g) & Mouse.ButtonLeft) == 0) yield return Request.Frame(1);
-                if (!PlaceAt(g, g.Input.PointerCol, g.Input.PointerRow, out var place)) continue;
+                int buttons = Mouse.PollButtons(g), at = PlaceAt(g);
+                if (at != named) Draw(g, named = at);
+                bool clicked = !held && (buttons & Mouse.ButtonLeft) != 0;
+                held = held ? buttons != 0 : clicked;
+                if (!clicked || at < 0)
+                {
+                    yield return Request.Frame(1);
+                    continue;
+                }
+                var place = Places[at];
                 if (place.Item != StoryItem)
                 {
                     yield return Request.Call(Travel(g, place));
                     yield break;
                 }
                 yield return Request.Call(StoryPlace(g));
+                named = -1;
             }
         }
 
-        static void Draw(GameState g)
+        /// <summary>The colour of the letters that changes, and the map's own colour for it.</summary>
+        const int LetterColour = 0x17, NameColour = 0xFD;
+
+        /// <summary>The map, with the name of place <paramref name="named"/> (-1: none) under its rectangle, or above its lower edge at the right of the screen where there is no room below.</summary>
+        [PortedFrom("menzo-code2", "0x0001e7dc")]
+        static void Draw(GameState g, int named = -1)
         {
             var sheet = g.Art?.Sheet(0, PictureEntry);
             var page = g.Screen.OpenFull();
             if (sheet != null) page.Draw(Picture.Of(sheet, 0, "RES0", PictureEntry), 0, 0);
+            var font = g.Art?.Font(0);
+            if (named >= 0 && font != null)
+            {
+                var (name, box) = (Places[named].Name, Places[named].Box);
+                var colours = new byte[256];
+                for (int i = 0; i < colours.Length; i++) colours[i] = (byte)(i == LetterColour ? NameColour : i);
+                int row = box.Y + box.H + 2, width = font.Measure(name), col = System.Math.Max(0, box.X + box.W / 2 - width / 2);
+                if (row >= ScreenLayers.Height) (row, col) = (row - 26, ScreenLayers.Width - 1 - width);
+                page.Text(font, name, col, row, colours);
+            }
             g.Screen.Version++;
         }
 

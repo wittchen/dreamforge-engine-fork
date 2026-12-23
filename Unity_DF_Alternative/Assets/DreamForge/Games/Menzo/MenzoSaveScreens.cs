@@ -17,7 +17,7 @@ namespace DreamForge.Games
             TopLeft = 0x1a, TopRight = 0x34, BottomLeft = 0xd, BottomRight = 0x27,
         };
 
-        static readonly StoneTiles Stones = StonesOf(0x14);
+        internal static readonly StoneTiles Stones = StonesOf(0x14);
 
         [PortedFrom("menzo-code2", "0x00014060, 0x00017d1c, 0x000184a0, 0x00018694, 0x00018110, 0x00018b0c")]
         public static readonly SaveScreenLayout Layout = new SaveScreenLayout
@@ -78,6 +78,23 @@ namespace DreamForge.Games
         static readonly string[] Words = { "rest", "pray", "memorize", "automap", "load", "save", "quit", "options" };
         static readonly byte[][] Remaps = { Remap(FirstColour, 0x50), Remap(FirstColour, 0x68), Remap(FirstColour, 0x80) };
 
+        /// <summary>The options screen: the stone tiles of the save screens, and a volume slider beside the sound's and the music's switch.</summary>
+        [PortedFrom("menzo-code2", "0x00016ed0, 0x00016800, 0x000165cc, 0x00068e40")]
+        [NotOriginal(NotOriginalKind.Addition, "the original's eleventh line, the size of the view's window, is left out: the view fills the window (Thomas, 23 December 2026)")]
+        public static readonly OptionsLayout Options = new OptionsLayout
+        {
+            Stones = MenzoSaveScreens.Stones, Controls = 0x40, EndPictures = 0x3e,
+            FirstRow = 0xf, RowStep = 0x1e, ClickRows = 0x19, LabelRow = 0x17, LabelCol = 0xf,
+            ControlCol = 100, CheckBoxCols = 0x94, SliderZeroCol = 0x7c, SliderStep = 10,
+            ClickSpeedMax = 9, DistancingMax = 0x80, PaletteMax = 14,
+            StripRows = 0x19, StripCols = 200,
+            FrameRows = 0x18, FrameColour = 0xa1, FrameCols = new[] { 0x89, 0xaf, 0xbb },
+            MinCol = 0x67, MaxRightCols = new[] { 0xdc, 0x102, 0x10d },
+            Volumes = new VolumeSliders { Col = 0x98, ZeroCol = 0xb0, FrameCols = 0x93, MinCol = 0x9b, MaxCol = 0x11a, Sample = 0x16b },
+            SaveFailed = "The options could not be saved.", FileName = "GAME.OPT", Font = 0,
+            Labels = new[] { "Double Click", "Floors", "Ceilings", "Sky", "Dithering", "Distance", "Sound", "Music", "Brightness", "Step Movement" },
+        };
+
         /// <summary>The colours of an entry in one of its states: the picture's, from <paramref name="first"/> on, become those from <paramref name="shown"/> on.</summary>
         [PortedFrom("menzo-code2", "0x00018b74")]
         internal static byte[] Remap(int first, int shown)
@@ -98,21 +115,20 @@ namespace DreamForge.Games
         /// again after it. The right button leaves the menu, and the clicks queued meanwhile are dropped.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00018bc4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the automap says that it is not there yet; the options leave the menu and open the engine's (owner, 22 December 2026)")]
         [NotOriginal(NotOriginalKind.Addition, "the panel is drawn on the page over the play screen; the buttons are polled once a tick")]
         public static IEnumerable<Request> Run(GameState g) => Run(g, Remaps, MenzoEvents.Rest);
 
-        /// <summary>The same menu in the colours <paramref name="remaps"/> (<see cref="GameMenu"/>'s states) of a game; <paramref name="refusesRest"/> says whether the place forbids to rest; null: a game without its rest and its books yet.</summary>
+        /// <summary>The same menu in the colours <paramref name="remaps"/> (<see cref="GameMenu"/>'s states) of a game; <paramref name="refusesRest"/> says whether the place forbids to rest; null: a game without its rest and its books yet. Without options of its own (<see cref="GameState.OwnOptions"/>) a game leaves the menu there and asks for the engine's.</summary>
         internal static IEnumerable<Request> Run(GameState g, byte[][] remaps, System.Func<GameState, Out<int>, IEnumerable<Request>> refusesRest)
         {
             Ticks.Push(g, 0);
             int savedScreen = g.UiScreen;
             g.UiScreen = GameMenu.Screen;
             g.MenuOpen = true;
-            bool redraw = true, options = false;
+            bool redraw = true, engines = false;
             int lit = -1;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);        // the click that opened it
-            while (!options)
+            while (!engines)
             {
                 int at = EntryAt(g.Input.PointerRow, g.Input.PointerCol);
                 if (redraw)
@@ -140,8 +156,13 @@ namespace DreamForge.Games
                 {
                     case GameMenu.Load: yield return Request.Call(SaveScreens.LoadEntry(g)); break;
                     case GameMenu.Save: yield return Request.Call(SaveScreens.SaveEntry(g)); break;
+                    case GameMenu.Automap when g.Automap.Layout != null:
+                        yield return Request.Call(AutomapScreen.Screen(g));
+                        g.UiScreen = GameMenu.Screen;
+                        break;
                     case GameMenu.Quit: yield return Request.Call(GameMenu.QuitEntry(g, "Leave the game?")); break;
-                    case GameMenu.Options: options = true; break;
+                    case GameMenu.Options when g.OwnOptions != null: yield return Request.Call(g.OwnOptions(g)); break;
+                    case GameMenu.Options: engines = true; break;
                     default:
                         if (at == Rest && refusesRest != null)
                         {
@@ -168,7 +189,18 @@ namespace DreamForge.Games
             g.UiScreen = savedScreen;
             Ticks.Pop(g);
             g.MenuOpen = false;
-            if (options) g.EngineMenuRequests++;
+            if (engines) g.EngineMenuRequests++;
+        }
+
+        /// <summary>The options screen, the options written to the file, the view drawn again: from the menu and from the play screen's area below the compass.</summary>
+        [PortedFrom("menzo-code2", "0x00016ed0, 0x000164a0, 0x00037328")]
+        [NotOriginal(NotOriginalKind.Addition, "a message tells when the options cannot be written")]
+        public static IEnumerable<Request> RunOptions(GameState g)
+        {
+            g.UiScreen = GameMenu.Screen;       // else a right click low on the screen waits for a second one and then counts in the play screen
+            yield return Request.Call(OptionsScreen.Run(g, Options));
+            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(Options.SaveFailed);
+            yield return Request.Call(ViewRedraw.Redraw(g));
         }
 
         [PortedFrom("menzo-code2", "0x00018bc4, 0x00046810")]

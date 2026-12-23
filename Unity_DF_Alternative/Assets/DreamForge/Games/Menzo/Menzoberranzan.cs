@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Menzoberranzan (1994). Sizes from docs/formats/levels.md and images.md.
 using DreamForge.Formats;
+using DreamForge.Simulation;
 
 namespace DreamForge.Games
 {
@@ -30,8 +31,7 @@ namespace DreamForge.Games
             World = MenzoWorld.Rules,
             // The original's program in the installed folder (Steam: GAME/MENZO/M.EXE).
             ProgramFile = "M.EXE",
-            // No title picture yet: RES0 11 is the 320 x 400 title screen (docs/formats/images.md), but the COLORS palette
-            // it is shown with is not known, so the game list shows a grey tile.
+            TitlePicture = new ScreenPicture { Group = 0, Entry = 11, Palette = MenzoCredits.Palette },
         };
     }
 }

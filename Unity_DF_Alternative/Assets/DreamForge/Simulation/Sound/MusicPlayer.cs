@@ -29,6 +29,19 @@ namespace DreamForge.Simulation
         public int Song = None;
         /// <summary>g_snd_music_volume (0 to 100) and g_snd_music_tempo (percent): what the next song starts with.</summary>
         public int Volume = StartVolume, Tempo = StartTempo;
+        /// <summary>
+        /// The player's own setting of the music's volume, 0 to 100, on top of <see cref="Volume"/> (the options' slider of
+        /// Menzoberranzan; S has none and stays at 100).
+        /// </summary>
+        public int PlayerVolume = 100;
+        /// <summary>What the driver gets: <see cref="PlayerVolume"/> percent of <see cref="Volume"/>, rounded.</summary>
+        [PortedFrom("menzo-code2", "0x00040ad8, 0x00040bd4, 0x00041168")]
+        public int DriverVolume => (Volume * PlayerVolume + 50) / 100;
+        /// <summary>
+        /// Every song plays at <see cref="DriverVolume"/> from its start, and a change always reaches it (Menzoberranzan, which
+        /// sets the volume again after each start); false: as S, whose songs start at the driver's full volume.
+        /// </summary>
+        public bool VolumeHolds;
         /// <summary>g_snd_song_loaded: the songs of the group registered with the driver since the group was loaded or the music last played anew (snd_music_release_all).</summary>
         public readonly bool[] Loaded = new bool[Songs];
         /// <summary>g_snd_song_handle[k] != -1: the slots that got a driver handle since the program started; a released song keeps its handle.</summary>
@@ -152,7 +165,7 @@ namespace DreamForge.Simulation
         /// Nothing without a group (an empty sequence buffer registers nothing).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_load_song")]
-        [NotOriginal(NotOriginalKind.Inferred, "every song slot a caller names is in its group and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, docs/formats/sound.md, XMIDI); " +
+        [NotOriginal(NotOriginalKind.Inferred, "every song slot S names is in its group (M's groups 0x12 and 0x14 have no song 2, and their levels no enemies) and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, docs/formats/sound.md, XMIDI); " +
                                                "loading the group and its timbres is the presentation's")]
         static void LoadSong(GameState g, int k)
         {
@@ -174,7 +187,7 @@ namespace DreamForge.Simulation
         /// Starts song <paramref name="k"/> of the loaded group, unless the music is off or the song already plays; the song that
         /// plays is stopped first (<see cref="Stop"/>). The music's volume and tempo are sent, but the driver's start rewinds the
         /// sequence to volume and tempo 100, so the song plays at the driver's full volume (and a later <see cref="SetVolume"/>
-        /// reaches it), as in the original.
+        /// reaches it), as in the original; where <see cref="MusicState.VolumeHolds"/> the volume is sent again after the start.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_start")]
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_volume_scaled")]
@@ -191,7 +204,27 @@ namespace DreamForge.Simulation
             m.Playing = true;
             MeasureSong(g, k);
             Ramp(g, StartedVolume, 0);         // set_sequence_volume(v), set_sequence_tempo(t), start_sequence: the start sets 100 (pfa_seq.c rewind_seq)
-            g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, 0, m.Volume, m.Tempo));
+            g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, 0, m.DriverVolume, m.Tempo));
+            if (m.VolumeHolds) SendVolume(g);
+        }
+
+        /// <summary>The playing song takes the music's volume at once, whatever it plays at; a fade ends.</summary>
+        [PortedFrom("menzo-code2", "0x000412bc")]
+        public static void SendVolume(GameState g)
+        {
+            var m = g.Music;
+            if (m.Song == MusicState.None || !m.Playing) return;
+            Ramp(g, m.DriverVolume, 0);
+            g.Events.Post(GameEventKind.SetMusicVolume, SoundCommand.ForVolume(m.DriverVolume, always: true));
+        }
+
+        /// <summary>Sets the player's own setting of the music's volume (0 to 100); the playing song takes it at once.</summary>
+        [PortedFrom("menzo-code2", "0x00041210")]
+        public static void SetPlayerVolume(GameState g, int volume)
+        {
+            if (g.Music.PlayerVolume == volume) return;
+            g.Music.PlayerVolume = volume;
+            SendVolume(g);
         }
 
         /// <summary>
@@ -211,11 +244,11 @@ namespace DreamForge.Simulation
             m.Playing = true;
             MeasureSong(g, k);
             Ramp(g, 0, 0);
-            Ramp(g, m.Volume, ms);
-            g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, ms, m.Volume, m.Tempo));
+            Ramp(g, m.DriverVolume, ms);
+            g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, ms, m.DriverVolume, m.Tempo));
             // Without a fade (the start option -music-fade 0) the command reads as a plain start, which rewinds to 100; the
             // original then set the volume at once (set_sequence_volume(v, 0)), and the presentation takes it at 100.
-            if (ms <= 0 && m.Volume != StartedVolume) g.Events.Post(GameEventKind.SetMusicVolume, SoundCommand.ForVolume(m.Volume));
+            if (ms <= 0 && m.DriverVolume != StartedVolume) g.Events.Post(GameEventKind.SetMusicVolume, SoundCommand.ForVolume(m.DriverVolume));
         }
 
         /// <summary>
@@ -245,14 +278,14 @@ namespace DreamForge.Simulation
             }
             m.Playing = true;
             m.SongLength = -1;                 // goes on from where it was halted: plays until it is stopped
-            Ramp(g, m.Volume, 0);
+            Ramp(g, m.DriverVolume, 0);
             if (ms != 0)
             {
                 Ramp(g, 0, 0);
-                Ramp(g, m.Volume, ms);
-                g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, ms, m.Volume, SoundCommand.KeepTempo, resume: true));
+                Ramp(g, m.DriverVolume, ms);
+                g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, ms, m.DriverVolume, SoundCommand.KeepTempo, resume: true));
             }
-            else g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, 0, m.Volume, m.Tempo, resume: true));
+            else g.Events.Post(GameEventKind.PlayMusic, SoundCommand.ForMusic(m.Group, k, 0, m.DriverVolume, m.Tempo, resume: true));
         }
 
         /// <summary>
@@ -288,7 +321,7 @@ namespace DreamForge.Simulation
         /// and waited for its end to quieten the driver.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_stop")]
-        [NotOriginal(NotOriginalKind.Addition, "the silent song's wait is not waited: song 0 is empty in every group of Strahd's (Menzoberranzan's program does not start it) and ends after one driver service (1/120 s), less than a clock tick; " +
+        [NotOriginal(NotOriginalKind.Addition, "the silent song's wait is not waited: song 0 is empty in every group of Strahd's (Menzoberranzan's stop does not start it) and ends after one driver service (1/120 s), less than a clock tick; " +
                                                "the stop is a command to the presentation, which halts the song and keeps its place")]
         public static void Stop(GameState g)
         {
@@ -318,6 +351,20 @@ namespace DreamForge.Simulation
             }
             Ramp(g, 0, ms);
             g.Events.Post(GameEventKind.FadeOutMusic, SoundCommand.ForFade(ms));
+        }
+
+        /// <summary>
+        /// Whether the playing song is still on its way to silence (<see cref="FadeOut"/>); one that has got there is stopped,
+        /// so the game can go on meanwhile and start the next song once this gives false.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original always stood until the fade was over (DF-E582)")]
+        public static bool FadingOut(GameState g)
+        {
+            var m = g.Music;
+            if (m.Song == MusicState.None || !m.Playing || m.RampTo != 0 || m.RampTicks <= 0) return false;
+            if (unchecked(g.Clock.Ticks - m.RampStart) < (uint)m.RampTicks) return true;
+            Stop(g);
+            return false;
         }
 
         /// <summary>
@@ -358,14 +405,17 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Sets the music's volume (0 to 100); the playing song takes it at once only when it plays at the driver's full volume
         /// (100), so not in the middle of a fade nor after a fade in to less than 100 (Thomas, 20.12.2026: as the original's).
+        /// Where <see cref="MusicState.VolumeHolds"/> it always takes it.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/audio/music.c", "snd_music_set_volume")]
+        [PortedFrom("menzo-code2", "0x00041168")]
         public static void SetVolume(GameState g, int volume)
         {
             var m = g.Music;
             if (m.Volume == volume) return;
             m.Volume = volume;
-            if (m.Song != MusicState.None && m.Playing && SequenceVolume(g) == 100)
+            if (m.VolumeHolds) SendVolume(g);
+            else if (m.Song != MusicState.None && m.Playing && SequenceVolume(g) == 100)
             {
                 Ramp(g, volume, 0);
                 g.Events.Post(GameEventKind.SetMusicVolume, SoundCommand.ForVolume(volume));

@@ -8,6 +8,23 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
+    /// <summary>What differs from game to game in a new party (<see cref="NewParty.Init(GameState, NewPartyRules)"/>).</summary>
+    public sealed class NewPartyRules
+    {
+        /// <summary>The place of the first of the two members the creation made; the second stands behind it, the other places are empty.</summary>
+        public int FirstPlace;
+        /// <summary>The starting spells of a mage: per spell level from the first the spell indices, -1 none.</summary>
+        public int[][] MageStartSpells = Array.Empty<int[]>();
+        /// <summary>The spells a cleric starts with memorised, as <see cref="MageStartSpells"/>; none in Strahd's Possession.</summary>
+        public int[][] PriestStartSpells = Array.Empty<int[]>();
+        /// <summary>The book cell of a starting spell: 0 known only, 0x11 memorised once with one cast left.</summary>
+        public byte StartSpellCell;
+        /// <summary>A mage's memorised spells are cut to the slots of its level afterwards (<see cref="SpellBooks.FitMageSlots"/>).</summary>
+        public bool FitMageSlots;
+        /// <summary>What a game gives a present member last; null = nothing.</summary>
+        public Action<Character> Also;
+    }
+
     public static class NewParty
     {
         // Status bits, class and caster codes (revenloft-re include/codes.h MEMBER_*, CLASS_*, CASTER_*).
@@ -22,16 +39,21 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Member <paramref name="member"/>'s mage book gets its starting spells: each spell index of
         /// <paramref name="startSpells"/> (one row per spell level from the first; -1 none) is put in the book with nothing
-        /// memorised and no cast left (both halves of its cell 0).
+        /// memorised and no cast left (both halves of its cell 0), or with another <paramref name="cell"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/newparty.c", "party_clear_start_spells")]
-        public static void ClearStartSpells(GameState g, int member, int[][] startSpells)
+        public static void ClearStartSpells(GameState g, int member, int[][] startSpells, byte cell = 0) =>
+            Put(g.Party[member], g.Party[member].MageSpells, startSpells, cell);
+
+        static void Put(Character c, byte[] book, int[][] startSpells, byte cell)
         {
-            var c = g.Party[member];
             for (int level = 0; level < startSpells.Length; level++)
                 foreach (int spell in startSpells[level])
-                    if (spell != -1) c.MageSpells[level * c.SpellsPerLevel + spell] = 0;
+                    if (spell != -1) book[level * c.SpellsPerLevel + spell] = cell;
         }
+
+        /// <summary>Strahd's Possession's new party: the members stand first and a mage only knows its starting spells.</summary>
+        public static void Init(GameState g, int[][] mageStartSpells) => Init(g, new NewPartyRules { MageStartSpells = mageStartSpells });
 
         /// <summary>
         /// The party after the creation's records were put in: members 0 and 1 present, 2 and 3 empty; members 0 and 1's
@@ -39,15 +61,18 @@ namespace DreamForge.Simulation
         /// times and identified marks cleared; each present member's base armour class 10 and THAC0 set, the caster bits
         /// from its classes with a paladin's and each cleric class's priest book opened for its level, and a mage given the
         /// game's mage item (<see cref="ItemTables.MageItem"/>) in pack slot 0 and its starting spells
-        /// (<paramref name="mageStartSpells"/>, <see cref="ClearStartSpells"/>).
+        /// (<see cref="ClearStartSpells"/>). Another game's <paramref name="rules"/> put the two at other places, memorise the
+        /// starting spells and give a cleric some too.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/newparty.c", "party_init_new")]
+        [PortedFrom("menzo-code2", "0x0002b534, 0x0002b378, 0x0002b2f0, 0x0002b334")]
         [NotOriginal(NotOriginalKind.Addition, "a game without a mage item (ItemTables.MageItem -1) leaves pack slot 0, as the companions' join does")]
-        public static void Init(GameState g, int[][] mageStartSpells)
+        public static void Init(GameState g, NewPartyRules rules)
         {
+            int first = rules.FirstPlace;
             for (int member = 0; member < GameState.PartySize; member++)
-                g.Party[member].Status = member < Members ? 0 : Gone;
-            for (int member = 0; member < Members; member++) Companions.ClearRunTime(g.Party[member], g.SaveLayout);
+                g.Party[member].Status = member >= first && member < first + Members ? 0 : Gone;
+            for (int member = first; member < first + Members; member++) Companions.ClearRunTime(g.Party[member], g.SaveLayout);
             for (int member = 0; member < GameState.PartySize; member++)
             {
                 var m = g.Party[member];
@@ -70,14 +95,19 @@ namespace DreamForge.Simulation
                 {
                     if (g.Items.MageItem != -1) m.Items[0] = g.Items.MageItem;
                     m.Caster |= CasterMage;
-                    ClearStartSpells(g, member, mageStartSpells);
+                    ClearStartSpells(g, member, rules.MageStartSpells, rules.StartSpellCell);
+                    if (rules.FitMageSlots)
+                        for (int k = 0; k < Character.Classes; k++)
+                            if (m.ClassIds[k] == ClassMage) SpellBooks.FitMageSlots(g, member, m.Levels[k]);
                 }
                 for (int k = 0; k < Character.Classes; k++)
                     if (m.ClassIds[k] == ClassCleric)
                     {
                         m.Caster |= CasterPriest;
                         SpellBooks.InitCleric(g, member, m.Levels[k]);
+                        Put(m, m.PriestSpells, rules.PriestStartSpells, rules.StartSpellCell);
                     }
+                rules.Also?.Invoke(m);
             }
         }
     }

@@ -25,8 +25,8 @@ namespace DreamForge.Games
         /// Film or scene <paramref name="number"/>: the film's file, or, for 2, 12, 13 and those from 20 on, a scene in the
         /// view. Then the music of before comes back when the film changed it (not after those that go on into something
         /// with music of its own), the film's effect (<see cref="Effect"/>), and the play screen again. The game's clock runs on
-        /// meanwhile, as in the original, but stands for a film that an item in the hand starts. Film 5 has a rule for one companion (<see cref="Film5Companion"/>); the film of the defeat starts
-        /// the game anew and never returns. <paramref name="result"/> says how the film went.
+        /// meanwhile, as in the original, but stands for a film that an item in the hand starts. Film 5 has a rule for one companion (<see cref="Film5Companion"/>); the film of the defeat leads
+        /// to the title and never returns. <paramref name="result"/> says how the film went.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00027ac8, 0x00028bc4")]
         [NotOriginal(NotOriginalKind.Addition, "a scene event for the log; without its file (no CD folder) a placard stands in for a film, as in Strahd's Possession (DF-E147), and what follows it goes on")]
@@ -204,11 +204,10 @@ namespace DreamForge.Games
         }
 
         /// <summary>
-        /// The game's ending: its two films, the second also when Esc ended the first; then the game starts anew. No credits
+        /// The game's ending: its two films, the second also when Esc ended the first; then the title. No credits
         /// follow: the original shows them from the title's menu only.
         /// </summary>
         [PortedFrom("menzo-code2", "0x0001f3d4")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original's starter shows the title then, which comes with the title")]
         public static IEnumerable<Request> Ending(GameState g)
         {
             yield return Request.Call(Play(g, MenzoFilms.Ending));
@@ -226,10 +225,9 @@ namespace DreamForge.Games
 
         const int DefeatLineTicks = 0x36;
 
-        /// <summary>Nobody of the party can act any more: the line about it, its film, and the game starts anew.</summary>
+        /// <summary>Nobody of the party can act any more: the line about it, its film, and the title.</summary>
         [PortedFrom("menzo-code2", "0x0001f3f8, 0x0001f438")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the line is the engine's own")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the original's starter shows the title then, which comes with the title")]
         public static IEnumerable<Request> Defeat(GameState g)
         {
             Ticks.FrameMark(g);
@@ -239,33 +237,13 @@ namespace DreamForge.Games
             yield return Request.Call(Play(g, MenzoFilms.Defeat));
         }
 
-        /// <summary>
-        /// The game's start from the game list: its intro once in a start of the program, or in its place the films the start
-        /// option names, without what they do to the game; then the game from <paramref name="save"/>.
-        /// </summary>
-        [PortedFrom("menzo-code2", "0x0002df34")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the title and its menu, which start the game, load one, make a party or show the credits, come with a later stage: the game goes on from its start save")]
-        [NotOriginal(NotOriginalKind.Addition, "films and credits chosen with a start option (Thomas, 22 December 2026)")]
+        /// <summary>The program's start: the title, until a game was loaded or a new one began, and then the game.</summary>
+        [PortedFrom("menzo-code2", "0x00033934, 0x00033aec")]
         public static IEnumerable<Request> Main(GameState g, SaveGame save, ProgramConfig config)
         {
             g.Options.Store = config.Options;
             OptionsFile.Load(g);
-            if (!config.IntroDone)
-            {
-                if (config.Films == null) yield return Request.Call(Intro(g));
-                else
-                    foreach (int number in config.Films)
-                    {
-                        yield return Request.Call(number == ProgramConfig.Credits ? MenzoCredits.Run(g) : Film(g, number));
-                        yield return Request.Call(EscapeReleased(g));
-                    }
-                config.IntroDone = true;
-                yield return Request.Call(MusicBack(g, MusicState.None, 0));
-            }
-            g.Screen.CloseFull();
-            g.ScreenPalette = SpellBookScreen.NoPalette;
-            if (g.PaletteFadesOut > g.PaletteFadesIn) g.PaletteFadesIn = g.PaletteFadesOut;
-            yield return Request.Call(GameWorld.Start(g, save));
+            yield return Request.Call(MenzoTitle.Run(g, save, config));
             g.PendingStoryEvent = 1;      // the first remark, said once
             yield return Request.Call(MenzoMainLoop.Loop(g));
         }

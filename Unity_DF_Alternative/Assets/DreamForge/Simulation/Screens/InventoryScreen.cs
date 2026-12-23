@@ -39,6 +39,8 @@ namespace DreamForge.Simulation
             g.DescMessageUntil = 0;
             g.DescMessage = 0;
             Ticks.Push(g, 0);
+            int group = g.Music.Group;
+            bool quieter = QuieterSong(g, l);
             Enter(g);
             while (g.UiScreen == WorldClicks.ScreenInventory)
             {
@@ -56,9 +58,23 @@ namespace DreamForge.Simulation
                     g.Screen.Version++;
                 }
                 yield return Request.Call(WorldClicks.Dispatch(g));
+                if (quieter && g.UiScreen == WorldClicks.ScreenInventory && g.Music.Group == group && !MusicPlayer.FadingOut(g)) MusicPlayer.Start(g, l.Song);
                 if (g.UiScreen == WorldClicks.ScreenInventory) yield return Request.Frame(1);
             }
             Ticks.Pop(g);
+            if (quieter && g.Music.Group == group && g.Music.Song == l.SongOver) MusicPlayer.SendVolume(g);     // left before the fade was over: at its volume again
+        }
+
+        // The song the screen takes the place of fades out, if it plays; the screen's own starts when it is silent. The play
+        // screen drawn again as the screen closes chooses the song that follows.
+        [PortedFrom("menzo-code2", "0x00025aa8")]
+        [OriginalBug("DF-E582", "the game stood until the song had faded out, up to 2.5 s as the inventory opened in a fight and again as it closed, where the fight's song started, faded out and started again",
+                     "the game goes on while the song fades, and as the inventory closes the fight's song plays at once (Thomas, 23 December 2026)", "0x00025aa8")]
+        static bool QuieterSong(GameState g, InventoryLayout l)
+        {
+            if (l.Song == -1 || g.Music.Song != l.SongOver) return false;
+            MusicPlayer.FadeOut(g, g.Music.FadeTime);
+            return true;
         }
 
         /// <summary>Draws the four member columns, keeps the description bar's rows, describes the held item and takes the screen.</summary>

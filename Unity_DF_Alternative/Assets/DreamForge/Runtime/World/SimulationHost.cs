@@ -73,6 +73,9 @@ namespace DreamForge.World
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetProgram() => program = new ProgramConfig();
 
+        /// <summary>Back in the game list without a new start of the program: the next game begins as one, with its intro.</summary>
+        internal static void ForgetProgram() => ResetProgram();
+
         /// <summary>The films the program shows instead of the game's intro (<see cref="ProgramConfig.Films"/>); null: the intro.</summary>
         public static void ShowFilms(int[] films) => program.Films = films;
 
@@ -88,7 +91,7 @@ namespace DreamForge.World
         [NotOriginal(NotOriginalKind.Addition, "the options file is kept in the user's folder of the game (persistentDataPath/<game>/), not in the game's folder")]
         public static string OptionsPath(GameProfile profile)
         {
-            string name = profile.World?.Spells?.Menu?.Options?.FileName;
+            string name = (profile.World?.Options ?? profile.World?.Spells?.Menu?.Options)?.FileName;
             return string.IsNullOrEmpty(name) ? null : System.IO.Path.Combine(UnityDataPaths.GameFolder(profile.Key), name);
         }
 
@@ -130,7 +133,7 @@ namespace DreamForge.World
                 case GameEventKind.PlayMusic: soundOutput.PlayMusic(c.Group, c.Song, c.Fade, c.Volume, c.Tempo, c.Resume); break;
                 case GameEventKind.FadeOutMusic: soundOutput.FadeOutMusic(c.Fade); break;
                 case GameEventKind.StopMusic: soundOutput.StopMusic(); break;
-                case GameEventKind.SetMusicVolume: soundOutput.SetMusicVolume(c.Volume); break;
+                case GameEventKind.SetMusicVolume: soundOutput.SetMusicVolume(c.Volume, c.Always); break;
                 case GameEventKind.SetMusicTempo: soundOutput.SetMusicTempo(c.Tempo); break;
                 default: Debug.LogError($"[SIM] the sound command {e.Kind} has no call to the sound output"); break;
             }

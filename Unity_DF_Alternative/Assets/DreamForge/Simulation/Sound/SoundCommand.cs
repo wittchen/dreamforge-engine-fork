@@ -52,8 +52,10 @@ namespace DreamForge.Simulation
         /// still loaded: resume_sequence) instead of from its start.
         /// </summary>
         public bool Resume { get; }
+        /// <summary><see cref="GameEventKind.SetMusicVolume"/>: the song takes the volume whatever it plays at (<see cref="MusicState.VolumeHolds"/>), not only at the driver's full volume.</summary>
+        public bool Always { get; }
 
-        SoundCommand(int sample, int file, int volume, int group, int song, int fade, int tempo, bool resume)
+        SoundCommand(int sample, int file, int volume, int group, int song, int fade, int tempo, bool resume, bool always = false)
         {
             Sample = sample;
             File = file;
@@ -63,6 +65,7 @@ namespace DreamForge.Simulation
             Fade = fade;
             Tempo = tempo;
             Resume = resume;
+            Always = always;
         }
 
         /// <summary>For <see cref="GameEventKind.PlaySample"/>: sample <paramref name="sample"/> of RES file <paramref name="file"/> at <paramref name="volume"/> (0 to 255).</summary>
@@ -79,8 +82,8 @@ namespace DreamForge.Simulation
         /// <summary>For <see cref="GameEventKind.FadeOutMusic"/>: the song fades out over <paramref name="fade"/> milliseconds.</summary>
         public static SoundCommand ForFade(int fade) => new SoundCommand(0, 0, 0, 0, 0, fade, 0, false);
 
-        /// <summary>For <see cref="GameEventKind.SetMusicVolume"/>: the music's volume <paramref name="volume"/> (0 to 100).</summary>
-        public static SoundCommand ForVolume(int volume) => new SoundCommand(0, 0, volume, 0, 0, 0, 0, false);
+        /// <summary>For <see cref="GameEventKind.SetMusicVolume"/>: the music's volume <paramref name="volume"/> (0 to 100), <paramref name="always"/> or only for a song at the driver's full volume.</summary>
+        public static SoundCommand ForVolume(int volume, bool always = false) => new SoundCommand(0, 0, volume, 0, 0, 0, 0, false, always);
 
         /// <summary>For <see cref="GameEventKind.SetMusicTempo"/>: the music's tempo <paramref name="tempo"/> percent.</summary>
         public static SoundCommand ForTempo(int tempo) => new SoundCommand(0, 0, 0, 0, 0, 0, tempo, false);

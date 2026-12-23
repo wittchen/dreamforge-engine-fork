@@ -19,13 +19,13 @@ namespace DreamForge.Simulation
         /// the queued clicks are dropped, and the music fades out, the fade is waited for, and the group and song that played
         /// before start again from their beginning. A game whose documents differ gives the caption's <paramref name="width"/>
         /// (0: from the picture) and <paramref name="font"/> (-1: the layout's); with a <paramref name="secondFont"/> the first
-        /// click only changes the writing to that font.
+        /// click only changes the writing to that font, and one that a <paramref name="voice"/> reads out (-1: none) closes on a
+        /// mouse button alone.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/items/use.c", "item_read_document")]
         [PortedFrom("menzo-code2", "0x0003a478")]
-        [NotOriginal(NotOriginalKind.Placeholder, "the second writing stands there at once; the original lets it run down over the first column by column (0x0001f2b4). " +
-                                                  "The voice that reads two of the documents out comes with the sound")]
-        public static IEnumerable<Request> Show(GameState g, int picture, int caption, int textDx, int textDy, int music, int width = 0, int font = -1, int secondFont = -1)
+        [NotOriginal(NotOriginalKind.Placeholder, "the second writing stands there at once; the original lets it run down over the first column by column (0x0001f2b4)")]
+        public static IEnumerable<Request> Show(GameState g, int picture, int caption, int textDx, int textDy, int music, int width = 0, int font = -1, int secondFont = -1, int voice = -1)
         {
             var l = g.InventoryLayout;
             if (l == null || l.DocumentGroup < 0) yield break;
@@ -45,7 +45,7 @@ namespace DreamForge.Simulation
                 for (int k = 0; k < l.MapMarkFlags.Length; k++)
                     if (g.TestQuestFlag(l.MapMarkFlags[k]) != 0) DrawWhole(page, g.Art?.Sheet(l.DocumentGroup, l.MapMarkEntries[k]), l.DocumentGroup, l.MapMarkEntries[k], l.MapMarkRows[k], l.MapMarkCols[k]);
             g.Screen.Version++;
-            yield return Request.Call(PicturePage.Clicked(g));
+            yield return Request.Call(voice == -1 ? PicturePage.Clicked(g) : ReadOut(g, voice));
             if (secondFont != -1)
             {
                 DrawPicture(g, page, picture);
@@ -76,16 +76,22 @@ namespace DreamForge.Simulation
                 var (top, left) = PicturePage.DrawCentred(g, page, picture);
                 TextWrap.Draw(page, g.Art?.Font(font), false, top + row, left + WritingColumn, step, WritingWidth, g.Art?.Text(text) ?? "");
             }));
-            if (voice == -1) yield return Request.Call(PicturePage.Clicked(g));
-            else
-            {
-                SoundQueue.PlayVoice(g, voice);
-                while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
-                while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                SoundQueue.Stop(g);
-            }
+            yield return Request.Call(voice == -1 ? PicturePage.Clicked(g) : ReadOut(g, voice));
             yield return Request.Call(PicturePage.FadeBack(g));
+        }
+
+        // The voice reads until a mouse button is pressed and released; it stops with the document.
+        [PortedFrom("prophet-code2", "0x00045dc4")]
+        [PortedFrom("menzo-code2", "0x0003a478")]
+        [OriginalBug("DF-E584", "in Menzoberranzan the voice went on over the play screen after the document had closed",
+                     "it stops with the document, as in Stone Prophet (Thomas, 23 December 2026)", "0x0003a478")]
+        static IEnumerable<Request> ReadOut(GameState g, int voice)
+        {
+            SoundQueue.PlayVoice(g, voice);
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            SoundQueue.Stop(g);
         }
 
         // The music before the document: faded out, waited for, then the group and song that played before from their start

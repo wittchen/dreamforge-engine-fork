@@ -190,6 +190,17 @@ namespace DreamForge.Tests
             public void Answer(bool yes) => Click((yes ? ConfirmDialog.YesCol : ConfirmDialog.NoCol) + 8, ConfirmDialog.ButtonRow + 8);
         }
 
+        /// <summary>The menu's options ask for the engine's own menu, as long as the game's are not there.</summary>
+        [Test]
+        public void TheOptionsLeadToTheEnginesMenu()
+        {
+            var g = Started();
+            var p = new Player(g);
+            p.Click(160, 373);
+            p.Entry(GameMenu.Options);
+            Assert.That((g.MenuOpen, g.EngineMenuRequests), Is.EqualTo((false, 1)));
+        }
+
         /// <summary>The player's way: menu, save under a name and load; the key loads the quick save at once, a click on its picture asks before.</summary>
         [Test]
         public void SavingAndLoadingThroughTheScreens()

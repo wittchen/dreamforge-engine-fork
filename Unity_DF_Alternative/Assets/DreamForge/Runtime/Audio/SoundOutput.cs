@@ -138,7 +138,7 @@ namespace DreamForge.Audio
         public void StopMusic() => playback.StopMusic();
 
         /// <summary>The music's volume (0 to 100).</summary>
-        public void SetMusicVolume(int volume) => playback.SetMusicVolume(volume);
+        public void SetMusicVolume(int volume, bool always) => playback.SetMusicVolume(volume, always);
 
         /// <summary>The music's tempo in percent.</summary>
         public void SetMusicTempo(int tempo) => playback.SetMusicTempo(tempo);

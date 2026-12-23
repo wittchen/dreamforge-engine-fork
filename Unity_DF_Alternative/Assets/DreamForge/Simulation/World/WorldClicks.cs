@@ -172,11 +172,17 @@ namespace DreamForge.Simulation
             {
                 if (g.SpellPanelOpen[area.Index] != SpellPanels.Closed) yield return Request.Call(SpellPanels.Click(g, area.Index, x, y));
             }
-            else if (area.Action == ScreenAction.StepToggle) ToggleStepMode(g);
+            else if (area.Action == ScreenAction.StepToggle)
+            {
+                ToggleStepMode(g);
+                if (g.OwnOptions != null) OptionsFile.Save(g);      // M: 0x35718, 0x164a0
+            }
             else if (area.Action == ScreenAction.MovePanel) MovePanel.ClickMove(g, x, y);
             else if (area.Action == ScreenAction.QuickSave) yield return Request.Call(SaveScreens.QuickSave(g));
             else if (area.Action == ScreenAction.QuickLoad) yield return Request.Call(SaveScreens.QuickLoadClicked(g));
+            else if (area.Action == ScreenAction.Automap) yield return Request.Call(AutomapScreen.Screen(g));
             else if (area.Action == ScreenAction.GameMenu && g.OwnMenu != null) yield return Request.Call(g.OwnMenu(g));
+            else if (area.Action == ScreenAction.Options && g.OwnOptions != null) yield return Request.Call(g.OwnOptions(g));
         }
 
         /// <summary>

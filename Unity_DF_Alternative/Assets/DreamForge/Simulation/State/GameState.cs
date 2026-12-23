@@ -253,6 +253,8 @@ namespace DreamForge.Simulation
         public Func<GameState, IEnumerable<Request>> OwnMenu;
         /// <summary>Counts how often the game asked for the engine's own menu, which the presentation opens.</summary>
         public int EngineMenuRequests;
+        /// <summary>The options a click area opens (<see cref="ScreenAction.Options"/>); the step switch there writes them too. Null: none.</summary>
+        public Func<GameState, IEnumerable<Request>> OwnOptions;
         /// <summary>
         /// Builds a level's automap cells when it is written (automap_build_cells, <see cref="AutomapCells.ForWork"/>): the
         /// state, the level, the cells. Null: a level keeps the cells it was read with.

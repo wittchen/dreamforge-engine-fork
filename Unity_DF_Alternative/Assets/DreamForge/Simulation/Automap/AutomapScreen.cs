@@ -26,12 +26,14 @@ namespace DreamForge.Simulation
         public const byte LineColour = 0xFF;
         public const int LineSteps = 8;
 
-        // gfx_draw_res(sprite, row, col, HUD base + picture, 0): one picture past the HUD base; nothing without the art.
-        static void Res(GameState g, int picture, int sprite, int row, int col, ScreenBox clip = default)
+        // The RES0 entry the pictures count from; -1 without the art.
+        static int PictureBase(GameState g) => g.Art == null ? -1 : g.Automap.Layout.PictureBase >= 0 ? g.Automap.Layout.PictureBase : g.Art.HudBase;
+
+        /// <summary>Draws one picture of the automap at (<paramref name="col"/>, <paramref name="row"/>) on the draw page (gfx_draw_res(sprite, row, col, base + picture, 0)); nothing without the art.</summary>
+        public static void Res(GameState g, int picture, int sprite, int row, int col, ScreenBox clip = default, byte[] remap = null)
         {
-            var art = g.Art;
-            if (art == null || art.HudBase < 0) return;
-            g.Screen.Pages.Draw.Draw(art.Sprite(0, art.HudBase + picture, sprite), col, row, clip: clip);
+            int at = PictureBase(g);
+            if (at >= 0) g.Screen.Pages.Draw.Draw(g.Art.Sprite(0, at + picture, sprite), col, row, clip: clip, remap: remap);
         }
 
         static int Two(GameState g) => (int)((uint)g.Random.Next() * 2 >> 15);
@@ -59,6 +61,7 @@ namespace DreamForge.Simulation
             var a = g.Automap;
             var l = a.Layout;
             if (l == null) return;
+            if (l.Own != null) { l.Own.DrawFrame(g); return; }
             for (int col = 0; col != 0x120; col += 0x60)
             {
                 Res(g, l.Backdrop, 0, 0, col);
@@ -128,8 +131,11 @@ namespace DreamForge.Simulation
             int index = x + a.Width * y;
             int tile = a.Cells[index];
             if (tile == AutomapCells.None) return;
-            if (tile < AutomapCells.WallLimit) tile = AutomapCells.PickWallTile(a, index, x, y);
-            Res(g, a.Layout.CellPictures, tile, row, col);
+            bool remembered = (tile & AutomapCells.Remembered) != 0;
+            tile &= ~AutomapCells.Remembered;
+            bool wall = tile < AutomapCells.WallLimit;
+            if (wall) tile = AutomapCells.PickWallTile(a, index, x, y);
+            Res(g, a.Layout.CellPictures, tile, row, col, remap: remembered && !wall ? a.Layout.RememberedColours : null);
         }
 
         /// <summary>
@@ -157,7 +163,7 @@ namespace DreamForge.Simulation
         }
 
         // A symbol at its place inside the cell: the column fraction / 0x2000 gives 0 to 7 rows down, the row fraction / 0x3333 0 to 4 columns across.
-        static void Symbol(GameState g, int icon, PlacedObject o, int row, int col) =>
+        public static void Symbol(GameState g, int icon, PlacedObject o, int row, int col) =>
             Res(g, g.Automap.Layout.CellPictures, icon, row - 1 + (o.Col & 0xFFFF) / 0x2000, (o.Row & 0xFFFF) / 0x3333 + col);
 
         /// <summary>
@@ -174,6 +180,7 @@ namespace DreamForge.Simulation
         {
             var a = g.Automap;
             var l = a.Layout;
+            if (l.Own != null) { l.Own.DrawCellObjects(g, x, y, row, col); return; }
             if (a.Cells[x + a.Width * y] != AutomapCells.None)
             {
                 var fixtures = AutomapCells.Shown(g).Fixtures;
@@ -205,6 +212,7 @@ namespace DreamForge.Simulation
         public static void DrawOverlayFrame(GameState g)
         {
             var l = g.Automap.Layout;
+            if (l.Own != null) { l.Own.DrawOverlay(g); return; }
             Res(g, l.Arches, 0, 0, 0x67);
             Res(g, l.Arches, 1, 0x170, 0x67);
             Res(g, l.SideArches, 0, 0xA4, 0);
@@ -284,7 +292,7 @@ namespace DreamForge.Simulation
         public static void RedrawWindow(GameState g, int x0, int y0, int cols, int rows, bool withTitle)
         {
             var a = g.Automap;
-            if (a.Layout == null) return;
+            if (a.Layout == null || a.Layout.Own != null && a.Layout.Own.HidesWindow(g)) return;
             DrawBackdrop(g);
             for (int x = x0; x < x0 + cols; x++)
             {
@@ -305,14 +313,14 @@ namespace DreamForge.Simulation
                 }
             }
             if (a.ShowNotes) DrawNotes(g, x0, y0);
-            if (withTitle)
+            if (withTitle || a.Layout.TitleStays)
             {
                 if (a.Title.Length == 0 && g.Art != null) a.Title = g.Art.Text(a.Layout.TitleText + a.Level);
                 string title = NoticeShows(g) ? a.Notice : a.Title;
                 var font = g.Art?.Font(a.Layout.Font);
                 if (font != null) g.Screen.Pages.Draw.Text(font, title, Window.X + ((Window.W - font.Measure(title)) >> 1), 0x26);
-                DrawOverlayFrame(g);
             }
+            if (withTitle) DrawOverlayFrame(g);
         }
 
         /// <summary>The ticks the notice after writing the map's file stands in the title's place: about a second.</summary>
@@ -327,7 +335,7 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>Shows the draw page and makes the other one the draw page (gfx_page_show(g_draw_page); g_draw_page ^= 1).</summary>
-        static void ShowAndFlip(GameState g)
+        public static void ShowAndFlip(GameState g)
         {
             var pages = g.Screen.Pages;
             pages.Show(pages.DrawPage);
@@ -345,16 +353,20 @@ namespace DreamForge.Simulation
             var a = g.Automap;
             var l = a.Layout;
             if (l == null) return;
-            SeedFromTicks(g, a.BorderSeed);
-            for (int col = 8; col < 0xB8; col += 8)
+            if (l.Own != null) l.Own.DrawBorder(g);
+            else
             {
-                Res(g, l.Stones, Two(g) + 9, 0, col);
-                Res(g, l.Stones, Two(g) + 5, 0x180, col);
-            }
-            for (int row = 0x10; row < 0x180; row += 0x10)
-            {
-                Res(g, l.Stones, Two(g) + 12, row, 0);
-                Res(g, l.Stones, Two(g) + 18, row, 0xF0);
+                SeedFromTicks(g, a.BorderSeed);
+                for (int col = 8; col < 0xB8; col += 8)
+                {
+                    Res(g, l.Stones, Two(g) + 9, 0, col);
+                    Res(g, l.Stones, Two(g) + 5, 0x180, col);
+                }
+                for (int row = 0x10; row < 0x180; row += 0x10)
+                {
+                    Res(g, l.Stones, Two(g) + 12, row, 0);
+                    Res(g, l.Stones, Two(g) + 18, row, 0xF0);
+                }
             }
             RedrawWindow(g, a.OriginX, a.OriginY, AutomapCells.WindowCols, AutomapCells.WindowRows, withTitle);
             ShowAndFlip(g);
@@ -426,13 +438,11 @@ namespace DreamForge.Simulation
         // gfx_draw_res_remap(sprite, row, col, HUD base + picture, 0, tint): one picture past the HUD base in tint `tint`.
         static void ResTinted(GameState g, int picture, int sprite, int row, int col, int tint)
         {
-            var art = g.Art;
-            if (art == null || art.HudBase < 0) return;
-            g.Screen.Pages.Draw.Draw(art.Sprite(0, art.HudBase + picture, sprite), col, row, remap: art.Layout?.Strip?.HandTint(tint));
+            Res(g, picture, sprite, row, col, remap: g.Art?.Layout?.Strip?.HandTint(tint));
         }
 
-        // gfx_page_copy_region(g_draw_page, row, col, rows, cols): a part of the draw page onto the page shown.
-        static void CopyToShown(GameState g, int row, int col, int rows, int cols)
+        /// <summary>Copies a part of the draw page onto the page shown (gfx_page_copy_region(g_draw_page, row, col, rows, cols)).</summary>
+        public static void CopyToShown(GameState g, int row, int col, int rows, int cols)
         {
             var pages = g.Screen.Pages;
             pages.CopyRegion(pages.DrawPage, row, col, rows, cols);
@@ -462,6 +472,7 @@ namespace DreamForge.Simulation
             var pages = g.Screen.Pages;
             pages.Open();
             pages.ShowBack();
+            a.Layout.Own?.Opening(g);
             AutomapCells.CentreOnParty(g);
             a.Level = g.Level;
             a.Live = true;
@@ -486,6 +497,7 @@ namespace DreamForge.Simulation
                     scrolled = true;
                 }
                 if (g.Input.Buttons == 0) a.ScrollCommand = 0;
+                a.Layout.Own?.Pass(g);
                 yield return Request.Call(WorldClicks.Dispatch(g));
                 if (g.UiScreen == WorldClicks.ScreenAutomap) yield return Request.Frame(scrolled ? Math.Max(1, g.FrameTicks) : 1);
             }
@@ -512,6 +524,11 @@ namespace DreamForge.Simulation
             var a = g.Automap;
             var l = a.Layout;
             if (l == null) yield break;
+            if (l.Own != null)
+            {
+                yield return Request.Call(l.Own.Click(g, x, y, buttons));
+                yield break;
+            }
             var boxes = l.ButtonBoxes;
             int button;
             for (button = 0; button < boxes.Length; button++)
@@ -557,14 +574,7 @@ namespace DreamForge.Simulation
                     break;
                 case ButtonNextLevel:
                 case ButtonPreviousLevel:
-                    do
-                    {
-                        if (button == ButtonNextLevel) { if (++a.Level > l.LastLevel) a.Level = 0; }
-                        else if (--a.Level < 0) a.Level = l.LastLevel;
-                        a.Live = a.Level == g.Level;
-                        if (a.Live) AutomapCells.CentreOnParty(g);
-                        else a.OriginX = a.OriginY = -4;
-                    } while (!AutomapCells.Load(g, a.Level));
+                    ShowLevel(g, a.Level, button == ButtonNextLevel ? 1 : -1);
                     ShowWindow(g);
                     break;
                 case ButtonToggleNotes:
@@ -583,23 +593,55 @@ namespace DreamForge.Simulation
                         bool written = AutomapPrint.SaveFile(g, g.Level);
                         Res(g, l.Buttons, up, box.Row0, box.Col0);
                         CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
-                        if (written && l.SavedNotice.Length != 0)
-                        {
-                            a.Notice = l.SavedNotice;
-                            a.NoticeSince = g.Clock.Ticks;
-                            ShowWindow(g);
-                        }
+                        if (written) ShowSaved(g);
                     }
                     break;
                 case ButtonExit:
                     Res(g, l.Buttons, 7, box.Row0, box.Col0);
                     CopyToShown(g, box.Row0, box.Col0, 0x20, 0x30);
-                    a.ScrollCommand = 0;
-                    g.Screen.Pages.Close();
-                    yield return Request.Call(ViewRedraw.Redraw(g));
-                    MovePanel.PollMoveInput(g);
+                    yield return Request.Call(Leave(g));
                     break;
             }
+        }
+
+        /// <summary>
+        /// Goes from level <paramref name="from"/> on by <paramref name="step"/>, round levels 0 to the last, to the next one
+        /// that can be shown, and loads it: the party's level around the party, any other from its corner.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_click")]
+        public static void ShowLevel(GameState g, int from, int step)
+        {
+            var a = g.Automap;
+            int levels = a.Layout.LastLevel + 1;
+            a.Level = from;
+            do
+            {
+                a.Level = (a.Level + step + levels) % levels;
+                a.Live = a.Level == g.Level;
+                if (a.Live) AutomapCells.CentreOnParty(g);
+                else a.OriginX = a.OriginY = -4;
+            } while (!AutomapCells.Load(g, a.Level));
+        }
+
+        /// <summary>The map's file is written: the game's notice in the title's place, for <see cref="NoticeTicks"/>.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner's decision, 20.12.2026: the original showed nothing")]
+        public static void ShowSaved(GameState g)
+        {
+            var a = g.Automap;
+            if (a.Layout.SavedNotice.Length == 0) return;
+            a.Notice = a.Layout.SavedNotice;
+            a.NoticeSince = g.Clock.Ticks;
+            ShowWindow(g);
+        }
+
+        /// <summary>Leaves the screen: the view is drawn again, which ends the screen's loop.</summary>
+        [PortedFrom("revenloft-re", "src/game/ui/automap.c", "automap_click")]
+        public static IEnumerable<Request> Leave(GameState g)
+        {
+            g.Automap.ScrollCommand = 0;
+            g.Screen.Pages.Close();
+            yield return Request.Call(ViewRedraw.Redraw(g));
+            MovePanel.PollMoveInput(g);
         }
 
         // The click inside a button's box as the note modes test it: the right and bottom edges left out.
@@ -621,7 +663,7 @@ namespace DreamForge.Simulation
         {
             var a = g.Automap;
             var pages = g.Screen.Pages;
-            var button = a.Layout.ButtonBoxes[ButtonAddNote];
+            var button = a.Layout.ButtonBoxes[a.Layout.AddNoteButton];
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             RedrawPage(g, false);
             for (;;)
@@ -763,7 +805,7 @@ namespace DreamForge.Simulation
         public static IEnumerable<Request> DeleteNoteMode(GameState g)
         {
             var a = g.Automap;
-            var button = a.Layout.ButtonBoxes[ButtonDeleteNote];
+            var button = a.Layout.ButtonBoxes[a.Layout.DeleteNoteButton];
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             for (;;)
             {

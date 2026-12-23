@@ -281,6 +281,8 @@ namespace DreamForge.Simulation
         [PortedFrom("prophet-code2", "0x0002f50c")]
         [OriginalBug("DF-E523", "in a row of figures who speak by turns each one's colours were loaded, but only the first one's shown",
                      "each figure shows in its own (owner, 22 December 2026)", "0x0002f43c, 0x0002f50c")]
+        [OriginalBug("DF-E583", "in Menzoberranzan the music of a conversation that began in silence played on in the level afterwards, and all music stayed at the conversation's lower volume",
+                     "the level's music comes at its own volume (Thomas, 23 December 2026)", "0x0002ab28")]
         [NotOriginal(NotOriginalKind.Addition, "the conversation screen closes when its script has run, before the consequences, so a level entry's redraw and the redraw at the end show the play screen; " +
                                                "the Conversation event for the log")]
         public static IEnumerable<Request> Start(GameState g, int encounter, int chainPlace = 0)
@@ -346,6 +348,11 @@ namespace DreamForge.Simulation
             if (ownScreen) g.Screen.Pages.Close();       // what follows draws the play screen over the pages (a level entry's redraw, the redraw below)
             var musicBack = new Out<int> { Value = 1 };
             if (g.Story != null) yield return Request.Call(g.Story.ConversationEnded(encounter, flagsAtStart, musicBack));
+            if (d.Rules.LevelMusicAfterSilence && musicSong == MusicState.None && music.Song != MusicState.None && g.Here != null)
+            {
+                musicGroup = g.Here.Data.Header.Music;
+                musicSong = MusicPlayer.LevelSong;
+            }
             if (!keepsMusic && musicBack.Value != 0 && musicGroup != MusicState.None && musicSong != MusicState.None)
             {
                 MusicPlayer.FadeOut(g, music.FadeTime);
@@ -353,6 +360,11 @@ namespace DreamForge.Simulation
                 MusicPlayer.SetVolume(g, musicVolume);
                 MusicPlayer.SetTempo(g, musicTempo);
                 MusicPlayer.PlayFade(g, musicGroup, musicSong, music.FadeTime);
+            }
+            else if (d.Rules.LevelMusicAfterSilence && !keepsMusic && music.Song == MusicState.None)       // the music is switched off
+            {
+                MusicPlayer.SetVolume(g, musicVolume);
+                MusicPlayer.SetTempo(g, musicTempo);
             }
             if (!d.Rules.StaysDark(encounter))
             {
