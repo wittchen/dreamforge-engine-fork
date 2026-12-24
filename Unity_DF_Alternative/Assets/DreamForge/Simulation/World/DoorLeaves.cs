@@ -17,7 +17,7 @@ namespace DreamForge.Simulation
         Door,
         /// <summary>A fixed leaf that always stands closed and blocks.</summary>
         Fixed,
-        /// <summary>A fixed leaf on a passable cell (0x1000) without a record: drawn closed, but the party walks through.</summary>
+        /// <summary>A fixed leaf on a passable cell (0x1000) without a record: it blocks as well (DF-E736; the original let the party through).</summary>
         FixedPassable,
         /// <summary>A fixed leaf with a teleporter record (kind 8): walking into it sends the party away.</summary>
         Teleporter,
