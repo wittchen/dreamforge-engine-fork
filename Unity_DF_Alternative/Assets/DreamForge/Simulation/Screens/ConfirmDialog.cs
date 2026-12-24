@@ -37,6 +37,7 @@ namespace DreamForge.Simulation
             Button(page, art, buttons, 0, NoCol);
             Button(page, art, buttons, 2, YesCol);
             g.Screen.Version++;
+            g.Input.Asked = PointerQuestion.Place;
             for (;;)
             {
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
@@ -50,6 +51,7 @@ namespace DreamForge.Simulation
                 answer.Value = picked;
                 yield return Request.Frame(g.FrameTicks);
                 g.Screen.ClosePage();
+                g.Input.Asked = PointerQuestion.None;
                 yield break;
             }
         }

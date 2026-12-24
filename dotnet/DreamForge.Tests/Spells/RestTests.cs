@@ -401,9 +401,11 @@ namespace DreamForge.Tests.Spells
                 {
                     if (r.WaitTicks != 1 || g.Input.Buttons != 0) { g.Input.Buttons = 0; continue; }
                     presses++;
+                    Assert.That(g.Input.Asked, Is.EqualTo(PointerQuestion.Place), "mouse look frees the pointer for it");
                     (g.Input.PointerRow, g.Input.PointerCol) = presses == 1 ? (0x90, col) : presses == 2 ? (row, 0xa0) : (row, col);    // above the buttons, between them, then on one
                     g.Input.Buttons = 1;
                 }
+                Assert.That(g.Input.Asked, Is.EqualTo(PointerQuestion.None));
                 var after = new Core.OriginalRandom(84);
                 for (int i = 0; i < 228; i++) after.Next();
                 Assert.That((answer.Value, presses, g.Screen.PageOpen, g.Random.Next()), Is.EqualTo((expected, 3, false, after.Next())), "answer, clicks, closed, the numbers drawn");

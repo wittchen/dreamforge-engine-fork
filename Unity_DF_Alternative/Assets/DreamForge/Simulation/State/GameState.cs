@@ -504,6 +504,9 @@ namespace DreamForge.Simulation
             Clock.EffectPhase = 0;                           // DF-E725
             Array.Clear(Motion.Velocity, 0, MotionState.Axes);      // DF-E726
             Motion.TurnAccum = Motion.MouseTurnAccum = Input.TurnHundredths = 0;
+            Motion.BothAxes = false;
+            Motion.Slant = 0;
+            Input.Asked = PointerQuestion.None;
             Input.ClickDeferPending = false;
             WorldClicks.Flush(this);
             DropToCheck = -1;
@@ -599,6 +602,13 @@ namespace DreamForge.Simulation
                     break;
                 case InputKind.Turn:
                     Input.TurnHundredths += e.Code;
+                    break;
+                case InputKind.Look:
+                    Input.MouseLook = (e.Code & 1) != 0;
+                    Input.Crosshair = (e.Code & 2) != 0;
+                    break;
+                case InputKind.NextHand:
+                    if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen && !MenuOpen) Mouse.ClickPush(this, 0, 0, Mouse.ClickNextHand);
                     break;
                 case InputKind.Key:
                     TextEntry.Typed(this, e.Code);      // a typed key while text entry is on

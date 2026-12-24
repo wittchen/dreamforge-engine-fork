@@ -469,7 +469,8 @@ namespace DreamForge.Games
                 else yield return Request.Call(ProphetConversations.With(g, this, m));
                 yield break;
             }
-            if (kind == WorldClicks.SightFixture && (fl & Mouse.ButtonRight) != 0 && index >= 0 && index < g.Here.Fixtures.Count)
+            bool takes = g.Input.MouseLook ? (fl & Mouse.ButtonLeft) != 0 && g.HeldItem == -1 : (fl & Mouse.ButtonRight) != 0;
+            if (kind == WorldClicks.SightFixture && takes && index >= 0 && index < g.Here.Fixtures.Count)
                 yield return Request.Call(ProphetClicks.Fixture(g, this, index, handled));
         }
 

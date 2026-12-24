@@ -731,9 +731,12 @@ namespace DreamForge.World
         /// others hidden); each one's key, place (16.16) and the scenes its glide there takes for the in-between frames
         /// (a figure's until its next step, <see cref="SceneInBetween.ScenesToStep(GameState, PlacedObject)"/>).
         /// </summary>
-        public IReadOnlyList<(long Key, int X, int Y, int Scenes)> TakeFigures() =>
-            Simulated && root != null ? figures.Take(host.State, root.transform, FigureMeasures(), spriteCache, spriteQuad)
-                                      : Array.Empty<(long, int, int, int)>();
+        public IReadOnlyList<(long Key, int X, int Y, int Scenes)> TakeFigures()
+        {
+            if (!Simulated || root == null) return Array.Empty<(long, int, int, int)>();
+            SpriteFacing.Of(host.State, cellSize);
+            return figures.Take(host.State, root.transform, FigureMeasures(), spriteCache, spriteQuad);
+        }
 
         /// <summary>With the simulation: puts the figures' and missiles' cards where they stand now (gliding with <paramref name="between"/>).</summary>
         public void PlaceFigures(SceneInBetween between) => figures.Place(between);
@@ -848,6 +851,40 @@ namespace DreamForge.World
             foreach (var it in items) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
             kind = found;
             return index;
+        }
+
+        readonly List<GameObject> wantedCards = new List<GameObject>();
+
+        /// <summary>
+        /// Mouse look's crosshair forgives a near miss: the first sprite <paramref name="wanted"/> (by kind and number) that
+        /// <see cref="SightAt"/> meets beside the crosshair, the place nearest to its middle first
+        /// (CrosshairReach.Offsets, whose rays <paramref name="rayAt"/> gives); so a wall or a sprite before it hides it as ever.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: a click just beside an item or a figure takes it; the original's pointer has to hit it")]
+        public int SightBeside(Func<int, int, Ray> rayAt, Func<int, int, bool> wanted, out int kind)
+        {
+            kind = 0;
+            if (!Simulated || player == null) return -1;
+            wantedCards.Clear();   // only their pictures are looked at in every place
+            foreach (var (card, what, i) in figures.Clickable())
+                if (card != null && i >= 0 && wanted(what == SpriteKind.Monster ? WorldClicks.SightFigure : what == SpriteKind.Fixture ? WorldClicks.SightFixture : WorldClicks.SightFloorItem, i)) wantedCards.Add(card);
+            foreach (var o in fixtures)
+                if (o.Sprite != null && wanted(WorldClicks.SightFixture, o.Index)) wantedCards.Add(o.Sprite);
+            foreach (var it in items)
+                if (it.Sprite != null && wanted(WorldClicks.SightFloorItem, it.Index)) wantedCards.Add(it.Sprite);
+            if (wantedCards.Count == 0) return -1;
+            foreach (var (x, y) in CrosshairReach.Offsets)
+            {
+                var ray = rayAt(x, y);
+                bool hit = false;
+                foreach (var card in wantedCards) hit |= SpriteHit(card.transform, ray, out _);
+                if (!hit) continue;
+                int index = SightAt(ray, out int found);
+                if (index < 0 || !wanted(found, index)) continue;
+                kind = found;
+                return index;
+            }
+            return -1;
         }
 
         /// <summary>RES4 + COLORS + INIT. If any is missing the level still loads, in debug colours.</summary>
@@ -1101,6 +1138,17 @@ namespace DreamForge.World
             UpdateBackdrop();
             ShowWallFrames();
             MoveDecalsTowardsCamera();
+            ShowGroundShadows();
+        }
+
+        GroundShadowView groundShadows;
+
+        /// <summary>The soft shadows on the ground under what stands on it, while the eye sees the floor in the picture behind the view.</summary>
+        void ShowGroundShadows()
+        {
+            if (player == null || !Simulated || backdrop == null || !backdrop.Visible) { groundShadows?.Hide(); return; }
+            groundShadows ??= new GroundShadowView(transform);
+            groundShadows.Show(player.Eye, host.State, spriteCache, Sprites, FigureMeasures(), WallTexels);
         }
 
         // ==== Stage "missing functions", area E: wall texture frames (begin) ====
@@ -1323,7 +1371,7 @@ namespace DreamForge.World
             backdrop.SetVisible(true);
             ApplyViewOptions();
             var p = player.transform.position / cellSize;
-            int facing = Facing.FromYaw(player.transform.eulerAngles.y, Profile.AnglesClockwise);
+            double yaw = player.transform.eulerAngles.y, facing = Profile.AnglesClockwise ? yaw : 360 - yaw;     // the camera's, also between whole degrees
             int light = frame.Ambient, dark = frame.LightBoost + frame.PartyLight;     // shade_build_table(ambient, party light + boost)
             if (Profile.View.ShadeWalls)
             {
@@ -1341,7 +1389,7 @@ namespace DreamForge.World
             }
             backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, frame.PartyDarkness, Profile.View.LightLevelScale, OriginalView.Value, eye,
                              System.Math.Sign(player.Pitch), frame.Fog);
-            ShowHdFloor(p.x, p.z);
+            ShowHdFloor();
         }
 
         HdFloorView hdFloor;
@@ -1350,10 +1398,9 @@ namespace DreamForge.World
         [NonSerialized] (LevelTextureCache Cache, int Floor, int Ceiling) hdFloorOf;
 
         /// <summary>
-        /// Lays the HD pictures of the floor's and the ceiling's tile, where there are files, over the picture behind the view,
-        /// for the party at (<paramref name="x"/>, <paramref name="y"/>) in cells and the camera's yaw, also between whole degrees.
+        /// Lays the HD pictures of the floor's and the ceiling's tile, where there are files, over the picture behind the view.
         /// </summary>
-        void ShowHdFloor(double x, double y)
+        void ShowHdFloor()
         {
             int floor = backdropTextureBase + (animatedFloor.Count > 0 ? Profile.View.AnimatedFloorFirst + floorFrame : backdropFloorNumber);
             int ceiling = backdropCeiling != null ? backdropTextureBase + BackdropNumbers(parsedLevel.Header).Ceiling : -1;
@@ -1368,8 +1415,7 @@ namespace DreamForge.World
                 if (hdFloorFile == null && hdCeilingFile == null) return;
                 hdFloor = new HdFloorView(backdrop.Picture);
             }
-            double yaw = player.transform.eulerAngles.y;
-            hdFloor.Show(backdrop.Scene, textureCache, floor, ceiling, hdFloorFile, hdCeilingFile, x, y, Profile.AnglesClockwise ? yaw : 360 - yaw);
+            hdFloor.Show(backdrop.Scene, textureCache, floor, ceiling, hdFloorFile, hdCeilingFile);
         }
 
         /// <summary>The header the picture behind was set up with: the party's region's.</summary>
@@ -1383,7 +1429,7 @@ namespace DreamForge.World
             var now = Simulated ? shownLevelState?.Fixtures : null;
             if (now == null) return;
             foreach (var sv in animatedSprites)
-                if (sv != null && sv.Fixture >= 0 && sv.Fixture < now.Count) sv.ShowFrame(now[sv.Fixture].Frame);
+                if (sv != null && sv.Shows.Index < now.Count) sv.ShowFrame(now[sv.Shows.Index].Frame);
         }
 
         void OnDestroy()
@@ -1395,9 +1441,11 @@ namespace DreamForge.World
             spriteCache?.Dispose();
             if (spriteQuad != null) Destroy(spriteQuad);
             hdFloor?.Destroy();
+            groundShadows?.Destroy();
             backdrop?.Destroy();
             wallShade?.Destroy();
             hdArt?.Dispose();
+            SpriteFacing.Of(null, 1);
             if (ownMaterial != null) Destroy(ownMaterial);
         }
 
@@ -1526,10 +1574,11 @@ namespace DreamForge.World
         /// picture the RES3 entry <paramref name="picture"/>(frame, picture), one sprite pixel = PixelTexels wall texels,
         /// the canvas' bottom FootTexels above the floor (raised by <paramref name="liftPixels"/> sprite pixels), centred
         /// on <paramref name="pos"/>. The view is measured from <paramref name="viewFrom"/> against
-        /// <paramref name="facing"/>. Null when frame 0 has no drawn picture.
+        /// <paramref name="facing"/>. Null when frame 0 has no drawn picture. <paramref name="layer"/> 1 is drawn over the
+        /// card of layer 0 on the same spot (FigureCards.LayerStep).
         /// </summary>
         SpriteViews PlaceOriginal(string name, Func<int, int, int> picture, int frames, int views, int facing, bool twoLayer,
-                                  Vector2 pos, Vector2 viewFrom, int liftPixels)
+                                  Vector2 pos, Vector2 viewFrom, int liftPixels, int layer = 0)
         {
             var sl = Sprites;
             float texW = cellSize / WallFaceTexels, texH = rowHeight / WallTexels;
@@ -1564,7 +1613,7 @@ namespace DreamForge.World
             go.AddComponent<MeshRenderer>().sharedMaterial = first;
             var sv = go.AddComponent<SpriteViews>();
             sv.Init(mats, scales, facing, views, twoLayer, go.transform.localPosition, new Vector3(from.x, top, from.z),
-                            sl.TowardsCamera * cellSize, sl.EmptyViewShowsNothing);
+                            (sl.TowardsCamera + layer * FigureCards.LayerStep) * cellSize, sl.EmptyViewShowsNothing);
             return sv;
         }
 
@@ -1584,6 +1633,7 @@ namespace DreamForge.World
             var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
                                                          1, type.Views, facing, false, it.Position, it.Position, lift);
             if (sv == null) return false;
+            sv.Shows = (SpriteKind.FloorItem, it.Index);
             it.Sprite = sv.gameObject;
             return true;
         }
@@ -1650,7 +1700,7 @@ namespace DreamForge.World
                 int facing = fixtures[facingFrom[i]].Facing;
                 var viewFrom = fixtures[positionFrom[i]].Position;
                 var sv = PlaceOriginal($"Object {o.Type}", (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p),
-                                       frames, type.Views, facing, twoLayer, o.Position, viewFrom, 0);
+                                       frames, type.Views, facing, twoLayer, o.Position, viewFrom, 0, twoLayer ? 1 : 0);   // over its upper layer (view_draw_sprites)
                 if (sv == null) { missing.Add($"object {o.Type}"); continue; }
                 o.Sprite = sv.gameObject;
                 Follow(sv, o, frames);
@@ -1669,7 +1719,7 @@ namespace DreamForge.World
             // whose frame no rebuild looks at.
             void Follow(SpriteViews sv, FixtureSpot o, int frames)
             {
-                sv.Fixture = o.Index;
+                sv.Shows = (SpriteKind.Fixture, o.Index);
                 sv.ShowFrame(o.Frame);
                 if (frames > 1) animatedSprites.Add(sv);
             }
@@ -2084,7 +2134,7 @@ namespace DreamForge.World
             sb.Append("  controls: the original's clicks: hold the left button in the view to move or turn (zones), click an item to take it and the view to throw it, " +
                           "a portrait for the inventory (a right click leaves it, Delete drops the held item); the top right button for the menu; " +
                           "arrow keys, W/A/S/D and the keypad move, T, R, B, Q, Space and Shift go to the game as its keys; C and 1-4 click a portrait; " +
-                          "M free mouse look, P party panel, H game screen frame, Esc release" +
+                          "M mouse look, left Alt frees its pointer, X its next hand, P party panel, H game screen frame, Esc release" +
                           (SystemKeys.DeveloperHelps ? "; in the editor only: L on-screen log, - = texel aspect, Tab top-down view\n" : "\n"));
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
             foreach (var kv in meshes.WallTypeCells)

@@ -16,7 +16,8 @@ namespace DreamForge.World
         /// <summary>
         /// Unity Input System key names and the scan code each goes in as, while the key is held (the original's keyboard
         /// byte; arrows and keypad share theirs, revenloft-re src/engine/input/keystate_data.c, src/app/code2/main.c).
-        /// The arrows walk and strafe and keypad 7 and 9 turn, as in the original. W, S, A, D walk as the arrows do. T
+        /// The arrows walk and strafe and keypad 7 and 9 turn, as in the original. W, S, A, D walk as the arrows do, and
+        /// two held together at a slant (PartyDrive.Accelerate). T
         /// (the time of day), R (quick load with Shift), Esc, Space and both Shifts are the original's own; B pauses and Q
         /// quick saves, going in as the original's P and S, which the engine keeps (P the party strip) or walks with (S).
         /// Delete drops the held item in the inventory, going in as the original's D (scan 0x20, code 0x44, the
@@ -39,12 +40,13 @@ namespace DreamForge.World
         /// <summary>
         /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), L (log),
         /// H (frame), C and 1 to 4 (a click on the portrait of the first member or of member 1 to 4: <see cref="PortraitPoint"/>,
-        /// PartyPanel), - and = (texel aspect), left Alt (free pointer), P (party strip). Tab, L, - and = are the developer's
+        /// PartyPanel), - and = (texel aspect), left Alt (mouse look's pointer free or locked), X (mouse look's next hand),
+        /// P (party strip). Tab, L, - and = are the developer's
         /// and do nothing in a player build (SystemKeys.DeveloperKeyboard); no game uses them.
         /// </summary>
         public static readonly string[] EngineKeys =
         {
-            "Tab", "M", "L", "H", "C", "Digit1", "Digit2", "Digit3", "Digit4", "Minus", "Equals", "LeftAlt", "P",
+            "Tab", "M", "L", "H", "C", "Digit1", "Digit2", "Digit3", "Digit4", "Minus", "Equals", "LeftAlt", "X", "P",
         };
 
         /// <summary>

@@ -62,8 +62,9 @@ namespace DreamForge.World
             meshRenderer = GetComponent<MeshRenderer>();
         }
 
-        /// <summary>The number in the state's list of the fixture whose frame this sprite shows; -1 none.</summary>
-        public int Fixture { get; set; } = -1;
+        /// <summary>The fixture or floor item this sprite shows.</summary>
+        public (SpriteKind Kind, int Index) Shows { get; set; }
+        public Vector3 Place => transform.parent != null ? transform.parent.TransformPoint(anchor) : anchor;
 
         /// <summary>Shows frame <paramref name="f"/> (the state's); a frame this sprite has no pictures for keeps the one shown.</summary>
         public void ShowFrame(int f)
@@ -77,7 +78,7 @@ namespace DreamForge.World
         void OnDisable() => SpriteFacing.Remove(this);
 
         /// <summary>Billboards the card to <paramref name="cam"/> and shows the view for the camera's angle.</summary>
-        public void FaceCamera(Camera cam)
+        public void FaceCamera(Camera cam, float nearer)
         {
             if (this == null || materials == null) return;
             bool faced = SpriteFacing.Facing(cam, out var r);
@@ -85,7 +86,7 @@ namespace DreamForge.World
             // The original projects a sprite as if it stood 1/8 cell nearer (view_project_point): the card moves
             // towards the camera along its view, which gives the same column, size and hiding by walls.
             var parent = transform.parent;
-            Vector3 at = parent != null ? parent.TransformPoint(anchor) : anchor;
+            Vector3 at = Place;
             Vector3 f = cam.transform.forward;
             f.y = 0;
             transform.position = faced ? at - f.normalized * towardsCamera : at;
@@ -94,6 +95,7 @@ namespace DreamForge.World
             double toCamera = System.Math.Atan2(d.x, d.z) * (180.0 / System.Math.PI);
             if (WallShadeView.Beyond(cam, at)) { meshRenderer.enabled = false; return; }
             ShowPicture(SpriteFrames.PictureOffset(SpriteFrames.ViewAngle(facing, toCamera), dirFrames, twoLayer));
+            if (faced) SpriteFacing.Nearer(transform, cam, nearer);
         }
 
         /// <summary>Shows picture <paramref name="p"/> of the current frame.</summary>
@@ -111,10 +113,10 @@ namespace DreamForge.World
                 return;
             }
             meshRenderer.enabled = true;
+            transform.localScale = frameScales[frame][shown];
             if (CurrentView == shown && meshRenderer.sharedMaterial == mats[shown]) return;
             CurrentView = shown;
             meshRenderer.sharedMaterial = mats[shown];
-            transform.localScale = frameScales[frame][shown];
         }
     }
 }

@@ -406,6 +406,96 @@ namespace DreamForge.Tests.World
             Assert.That(Motion(turn, acc, step, facing, strafe, fwd, calls), Is.EqualTo(expected));
         }
 
+        static GameState Slanting(bool strafeAndForward)
+        {
+            var g = At55();
+            g.Numbers = new WorldNumbers { StrafeAndForward = strafeAndForward };
+            g.Facing = 0;
+            return g;
+        }
+
+        // One frame with the keys held, the newest last, from the same place: the step towards the key along and towards the key across.
+        static (int Along, int Across) SlantStep(GameState g, int along, int across, params int[] keys)
+        {
+            int rows = along == Keyboard.ScanUp ? 1 : -1, cols = across == Keyboard.ScanLeft ? -1 : 1;
+            var (startRow, startCol) = (g.PartyY, g.PartyX);
+            g.Input.HeldCount = 0;
+            foreach (int k in keys) g.Input.Held[g.Input.HeldCount++] = (byte)k;
+            (g.Motion.IntentA, g.Motion.IntentB) = keys[keys.Length - 1] == along ? (0, -rows) : (2, cols);
+            g.Motion.Forward = g.Motion.Turn = g.Motion.Strafe = 0;
+            PartyDrive.Accelerate(g);
+            Run(PartyMotion.MotionUpdate(g));
+            var step = ((g.PartyY - startRow) * rows, (g.PartyX - startCol) * cols);
+            (g.PartyY, g.PartyX) = (startRow, startCol);
+            return step;
+        }
+
+        /// <summary>
+        /// A key only tapped beside the other: in no frame does the party walk further than the longer of the two steps its
+        /// speeds give alone, also while the key for forward is let go before full speed; and the sidestep ends without a jump.
+        /// </summary>
+        [Test]
+        public void AShortSlantRunsOutWithoutASpurtOrAJump([Values] bool strafeAndForward, [Values(3, 5, 8, 10)] int held)
+        {
+            var g = Slanting(strafeAndForward);
+            void Frame(string when, params int[] keys)
+            {
+                var step = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, keys);
+                double alone = System.Math.Max(System.Math.Min(0x96 * -g.Motion.Forward, 0xAFFF), 0x64 * System.Math.Abs(g.Motion.Strafe));
+                Assert.That(System.Math.Sqrt((double)step.Along * step.Along + (double)step.Across * step.Across), Is.LessThanOrEqualTo(alone + 4), when);
+            }
+            for (int i = 0; i < held; i++) Frame($"frame {i}", Keyboard.ScanUp, Keyboard.ScanLeft);
+            for (int i = 0; i < 12; i++) Frame($"{i} frames after forward was let go", Keyboard.ScanLeft);
+
+            g = Slanting(strafeAndForward);
+            for (int i = 0; i < 20; i++) SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp);
+            int last = 0;
+            for (int i = 0; i < held; i++) last = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp, Keyboard.ScanLeft).Across;
+            for (int i = 0; i < 12; i++)
+            {
+                int now = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Across;
+                Assert.That(last - now, Is.InRange(0, 0x3400), $"{i} frames after the sidestep was let go");
+                last = now;
+            }
+            Assert.That(last, Is.Zero);
+        }
+
+        /// <summary>
+        /// Two keys held together lead 45 degrees off the facing from the first frame on and no further a frame than the
+        /// longer step alone, forward and back, in every game; the first key already at full speed, the slant comes in within
+        /// ten frames without a jump. The key for forward or back let go, the sidestep is never longer than it is alone or than
+        /// the step that runs out beside it, and at the end it is the sidestep alone.
+        /// </summary>
+        [Test]
+        public void TwoKeysTogetherWalkAt45Degrees([Values] bool strafeAndForward, [Values(Keyboard.ScanUp, Keyboard.ScanDown)] int along,
+                                                   [Values(Keyboard.ScanLeft, Keyboard.ScanRight)] int across, [Values] bool fromFullSpeed)
+        {
+            const int own = 0x64 * 0xa0, full = 0xAFFF, back = 0x64 * 0xa0 * 20 / 8;
+            var g = Slanting(strafeAndForward);
+            (int Along, int Across) Step(params int[] keys) => SlantStep(g, along, across, keys);
+            int top = System.Math.Min(back, full);
+            var last = (Along: 0, Across: 0);
+            if (fromFullSpeed)
+                for (int i = 0; i < 20; i++) last = Step(along);
+            for (int i = 0; i < 30; i++)
+            {
+                var now = Step(along, across);
+                Assert.That(System.Math.Sqrt((double)now.Along * now.Along + (double)now.Across * now.Across), Is.LessThanOrEqualTo(full + 4), $"frame {i}: no faster than straight on");
+                Assert.That(now.Across - last.Across, Is.InRange(-16, 0x2800), $"frame {i}: no jump");
+                if (!fromFullSpeed || i >= 10) Assert.That(now.Across, Is.EqualTo(now.Along).Within(4), $"frame {i}: 45 degrees");
+                last = now;
+            }
+            Assert.That(System.Math.Sqrt(2) * last.Along, Is.EqualTo(along == Keyboard.ScanUp ? full : top).Within(6), "as fast as straight on");
+            for (int i = 0; i < 20; i++)
+            {
+                var now = Step(across);
+                Assert.That(now.Across, Is.InRange(0, System.Math.Max(own, last.Across) + 4), $"{i} frames after: not faster aside");
+                last = now;
+            }
+            Assert.That(last.Across, Is.EqualTo(own).Within(2), "the sidestep alone");
+            Assert.That(last.Along, Is.Zero);
+        }
+
         /// <summary>
         /// Walking at a slant into a tree (fixture type 62, block radius 0xD9D8, the trees of level 22) with the contact
         /// 0.65 cells beside its middle, facing 264 at Forward -0x40: the full step is blocked, the row part alone passes,

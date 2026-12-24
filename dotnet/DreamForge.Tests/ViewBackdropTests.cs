@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The picture behind the 3D view (#9): the row shading (shade_build_table) and the floor and ceiling rows
-// (view_build_plane_table, view_draw_textured_plane), first on made-up tables with values worked out by hand from the
+// (view_draw_textured_plane; where a row's texels lie: FloorPlaneTests), first on made-up tables with values worked out by hand from the
 // formulas of revenloft-re (src/engine/view/sky.c, floor.c; commit 10017b3), then on Strahd's data.
 using System;
 using System.Collections.Generic;
@@ -15,14 +15,12 @@ namespace DreamForge.Tests
 {
     public class ViewBackdropTests
     {
-        /// <summary>A SINTAB with the given sizes, a sine per degree (0xFFFF = 1) and constant floor tables.</summary>
-        internal static ViewTables Tables(int tileCount = 127, int shadeMax = 508, short hm = 0x100, short dl = 0x200)
+        /// <summary>A SINTAB with the given sizes, S's window and walls and a sine per degree (0xFFFF = 1).</summary>
+        internal static ViewTables Tables(int tileCount = 127, int shadeMax = 508)
         {
             var d = new byte[ViewTables.ShadeTableAt + (shadeMax + 1) * 2];
             void S32(int at, int v) { d[at] = (byte)v; d[at + 1] = (byte)(v >> 8); d[at + 2] = (byte)(v >> 16); d[at + 3] = (byte)(v >> 24); }
-            void S16(int at, short v) { d[at] = (byte)v; d[at + 1] = (byte)(v >> 8); }
             for (int a = 0; a <= 90; a++) S32(ViewTables.SineAt + 4 * a, (int)Math.Round(Math.Sin(a * Math.PI / 180) * 0xFFFF));
-            for (int i = 0; i < ViewTables.PlaneRows; i++) { S16(ViewTables.FloorHmAt + 2 * i, hm); S16(ViewTables.FloorDlAt + 2 * i, dl); }
             S32(ViewTables.MetricsAt, 256);
             S32(ViewTables.MetricsAt + 24, 175);
             S32(ViewTables.MetricsAt + 28, 179200);
@@ -52,66 +50,7 @@ namespace DreamForge.Tests
             Assert.That(s.Far, Is.EqualTo(0), "size 508: 0, darkened by 8 and held at 0");
         }
 
-        /// <summary>A texture whose texel (row r, column c) is unique enough to tell rows and columns apart.</summary>
-        static IndexedImage Texture()
-        {
-            var px = new byte[64 * 64];
-            for (int r = 0; r < 64; r++)
-                for (int c = 0; c < 64; c++)
-                    px[r * 64 + c] = (byte)(3 * r + 5 * c + 7);
-            return new IndexedImage(64, 64, px);
-        }
-
-        static int Texel(IndexedImage t, int row, int col) => t.Pixels[row * 64 + col];
-
-        /// <summary>
-        /// Facing 0 with floor_hm 0x100 and floor_dl 0x200: the start is u byte 178 (sin 58 = 13894 x 256 >> 13 = 434),
-        /// v byte 240 (-sin 32 = -8682 x 256 >> 13 = -272), the step 0x4000 x 0x200 >> 13 = 1024 on v only: one texel
-        /// per pixel, starting 4 pixels on. So pixel x shows texture row 44, column (60 + x + 4) mod 64 = x mod 64; after
-        /// row 0x50 two pixels share the even pixel's texel; a half-cell fraction moves the columns by 32.
-        /// </summary>
-        [Test]
-        public void FloorRowsFollowThePlaneTable()
-        {
-            var tab = Tables();
-            var table = ViewBackdrop.BuildPlaneTable(tab, facing: 0);
-            Assert.That((table[0].U, table[0].V, table[0].DU, table[0].DV), Is.EqualTo(((byte)178, (byte)240, (ushort)0, (ushort)1024)));
-
-            var tex = Texture();
-            var shade = RowShade.Build(tab, Scale, 0, 0);   // 1 everywhere
-            var c = new IndexedCanvas(256, 256);
-            ViewBackdrop.DrawPlane(c, table, tex, shade, ceiling: false, partyX: 3 << 16, partyY: 5 << 16);
-            int Px(int x, int y) => c.Px[y * 256 + x];
-            Assert.That(Px(0, 255), Is.EqualTo(Texel(tex, 44, 0) - 1), "bottom row, left");
-            Assert.That(Px(1, 255), Is.EqualTo(Texel(tex, 44, 1) - 1), "full detail: each pixel its own texel");
-            Assert.That(Px(255, 255), Is.EqualTo(Texel(tex, 44, 63) - 1), "bottom row, right");
-            Assert.That(Px(1, 255 - 0x4F), Is.EqualTo(Texel(tex, 44, 1) - 1), "row 0x4F still full detail");
-            Assert.That(Px(1, 255 - 0x50), Is.EqualTo(Texel(tex, 44, 0) - 1), "row 0x50: pixel 1 shares pixel 0's texel");
-            Assert.That(Px(3, 128), Is.EqualTo(Texel(tex, 44, 2) - 1), "the horizon's row is low detail too");
-            Assert.That(Px(0, 127), Is.EqualTo(IndexedCanvas.Clear), "the floor stops at the horizon");
-
-            ViewBackdrop.DrawPlane(c, table, tex, shade, ceiling: false, partyX: (3 << 16) + 0x8000, partyY: 5 << 16);
-            Assert.That(Px(0, 255), Is.EqualTo(Texel(tex, 44, 32) - 1), "half a cell across moves the columns by 32");
-        }
-
-        /// <summary>
-        /// Facing 90 (towards column - 1): the step runs along u, the start is u byte 240 and v byte 77
-        /// (-sin 58 = -13894 x 256 >> 13 = -435): pixel x shows row x mod 64, column 19. The ceiling uses the same rows
-        /// from the top.
-        /// </summary>
-        [Test]
-        public void TurningAQuarterStepsAlongTheRows()
-        {
-            var tab = Tables();
-            var table = ViewBackdrop.BuildPlaneTable(tab, facing: 90);
-            Assert.That((table[0].U, table[0].V, table[0].DU, table[0].DV), Is.EqualTo(((byte)240, (byte)77, (ushort)1024, (ushort)0)));
-            var tex = Texture();
-            var c = new IndexedCanvas(256, 256);
-            ViewBackdrop.DrawPlane(c, table, tex, RowShade.Build(tab, Scale, 0, 0), ceiling: true, partyX: 0, partyY: 0);
-            Assert.That(c.Px[0 * 256 + 5], Is.EqualTo(Texel(tex, 5, 19) - 1), "top row, pixel 5");
-            Assert.That(c.Px[127 * 256 + 5], Is.EqualTo(Texel(tex, 4, 19) - 1), "the ceiling's last row is low detail");
-            Assert.That(c.Px[128 * 256 + 5], Is.EqualTo(IndexedCanvas.Clear), "the ceiling stops at the horizon");
-        }
+        static readonly IndexedImage Plain = new IndexedImage(64, 64, Enumerable.Repeat((byte)100, 64 * 64).ToArray());
 
         /// <summary>
         /// The two halves of the block are not mirror images: floor row i takes byte 1 + i, ceiling row i byte 255 - i
@@ -126,49 +65,13 @@ namespace DreamForge.Tests
             int i = Enumerable.Range(0, 127).First(r => s.Block[1 + r] != s.Block[255 - r]);
             Assert.That((s.FloorRow(i), s.CeilingRow(i)), Is.EqualTo((s.Block[1 + i], s.Block[255 - i])), $"row {i}");
 
-            var tex = Texture();
-            var table = ViewBackdrop.BuildPlaneTable(tab, facing: 0);
-            var c = new IndexedCanvas(256, 256);
-            ViewBackdrop.DrawPlane(c, table, tex, s, ceiling: false, partyX: 3 << 16, partyY: 5 << 16);
-            ViewBackdrop.DrawPlane(c, table, tex, s, ceiling: true, partyX: 3 << 16, partyY: 5 << 16);
-            var plain = new IndexedCanvas(256, 256);
-            var none = RowShade.Build(tab, Scale, 0, 0);   // 1 everywhere: the texel minus 1
-            ViewBackdrop.DrawPlane(plain, table, tex, none, ceiling: false, partyX: 3 << 16, partyY: 5 << 16);
-            ViewBackdrop.DrawPlane(plain, table, tex, none, ceiling: true, partyX: 3 << 16, partyY: 5 << 16);
-            int Shade(int row) => (byte)(plain.Px[row * 256] + 1 - c.Px[row * 256]);
+            var c = ViewBackdrop.Draw(new ViewBackdrop.Scene { Tables = tab, Header = new LevelHeader { Sky = ViewLayout.NoSky }, Floor = Plain, Ceiling = Plain, Shade = s });
+            int Shade(int row) => 100 - c.Px[row * 256];
             Assert.That(Shade(255 - i), Is.EqualTo(s.Block[1 + i]), "floor row i");
             Assert.That(Shade(i), Is.EqualTo(s.Block[255 - i]), "ceiling row i");
         }
 
         // ---- mouse look: the rows beyond the window ----
-
-        /// <summary>A floor table as S's follow it: K / (133 - i), with K of S's floor_hm (fitted, 38 971).</summary>
-        static short[] DepthLawTable() =>
-            Enumerable.Range(0, ViewTables.PlaneRows).Select(i => (short)Math.Round(38971.0 / (133 - i))).ToArray();
-
-        /// <summary>
-        /// The rows beyond the edge go on with the table's own law: the first continues the edge row with the table's own
-        /// step (no jump at the seam), they come nearer row by row down to the largest tilt, and the window's rows stay
-        /// the table's. A table that doesn't grow towards the horizon keeps its edge row.
-        /// </summary>
-        [Test]
-        public void RowsBeyondTheEdgeContinueTheTable()
-        {
-            var t = DepthLawTable();
-            Assert.That(Enumerable.Range(0, ViewTables.PlaneRows).Select(i => ViewBackdrop.TableRow(t, i)), Is.EqualTo(t), "the window's rows");
-            AssertContinues(t, "made-up");
-            Assert.That(ViewBackdrop.TableRow(t, -ViewShift.MaxRows), Is.EqualTo((short)Math.Round(38971.0 / (133 + 127))), "the law at the largest tilt");
-            Assert.That(ViewBackdrop.TableRow(Enumerable.Repeat((short)0x100, ViewTables.PlaneRows).ToArray(), -5), Is.EqualTo((short)0x100),
-                        "a constant table");
-        }
-
-        static void AssertContinues(short[] t, string what)
-        {
-            int seam = t[0] - ViewBackdrop.TableRow(t, -1), first = t[1] - t[0];
-            Assert.That(seam, Is.InRange(first - 1, first + 1), $"{what}: the step at the seam is the table's own ({first})");
-            for (int i = -1; i > -ViewShift.MaxRows; i--)
-                Assert.That(ViewBackdrop.TableRow(t, i - 1), Is.InRange((short)1, ViewBackdrop.TableRow(t, i)), $"{what}: row {i - 1} is nearer");
-        }
 
         /// <summary>
         /// At the largest tilt every pixel of the rows beyond the window is drawn: the floor below and the ceiling above,
@@ -179,11 +82,10 @@ namespace DreamForge.Tests
         public void TheRowsBeyondTheWindowAreDrawnAtTheLargestTilt()
         {
             var tab = Tables();
-            var plain = new IndexedImage(64, 64, Enumerable.Repeat((byte)100, 64 * 64).ToArray());
             var shade = RowShade.Build(tab, Scale, lightLevel: 10, dark: 3);
             var indoor = new ViewBackdrop.Scene
             {
-                Tables = tab, Header = new LevelHeader { Sky = ViewLayout.NoSky }, Floor = plain, Ceiling = plain, Shade = shade,
+                Tables = tab, Header = new LevelHeader { Sky = ViewLayout.NoSky }, Floor = Plain, Ceiling = Plain, Shade = shade,
             };
             var strip = new IndexedCanvas(ViewBackdrop.Size, ViewShift.MaxRows);
             ViewBackdrop.DrawBeyond(indoor, strip, below: true);
@@ -194,7 +96,7 @@ namespace DreamForge.Tests
             var view = StrahdsPossession.Profile.View;
             var colour = new ViewBackdrop.Scene
             {
-                Tables = tab, Header = new LevelHeader { Sky = 0, CeilingColour = (byte)view.SkyColourCeiling }, Floor = plain, Shade = shade,
+                Tables = tab, Header = new LevelHeader { Sky = 0, CeilingColour = (byte)view.SkyColourCeiling }, Floor = Plain, Shade = shade,
                 Layout = view,
             };
             ViewBackdrop.DrawBeyond(colour, strip, below: false);
@@ -205,7 +107,7 @@ namespace DreamForge.Tests
             Picture Res(int e) => e >= Base && e < Base + 0x18 ? ViewSkyTests.Plain(8, 128, (byte)e) : e == Base + 0x18 ? ViewSkyTests.Plain(16, 40, 50) : default;
             var clouds = new ViewBackdrop.Scene
             {
-                Tables = tab, Header = new LevelHeader { Sky = 0 }, Floor = plain, Shade = RowShade.Build(tab, Scale, 3, 0), Layout = view,
+                Tables = tab, Header = new LevelHeader { Sky = 0 }, Floor = Plain, Shade = RowShade.Build(tab, Scale, 3, 0), Layout = view,
                 Sky = set, SkyPicture = Res,
                 SkyObjects = new[] { new SkyObject(0x18, (short)view.HourSunAngle[12], 16, (short)view.HourSunRow[12]), new SkyObject(0, 0, 0, 0) },   // 12:00
             };
@@ -260,7 +162,7 @@ namespace DreamForge.Tests
                 {
                     Tables = tables, Header = h, Shade = RowShade.Build(tables, Strahd.View.LightLevelScale, g.Ambient, g.LightBoost + SkyClock.PartyLight(g)),
                     Floor = Tile(h.FloorTexture), Ceiling = h.Sky == ViewLayout.NoSky ? Tile(h.CeilingTexture) : null,
-                    PartyX = x, PartyY = y, Facing = facing,
+                    PartyX = x, PartyY = y, Facing = facing, EyeBehind = ViewProjection.FromTables(tables, 1, 1).EyeBehind,
                     Layout = Strahd.View, Sky = h.Sky < skySets.Length ? skySets[h.Sky] : null, SkyPicture = Res8,
                     SkyObjects = h.Sky < g.SkyObjects.Length ? g.SkyObjects[h.Sky] : null,
                 });

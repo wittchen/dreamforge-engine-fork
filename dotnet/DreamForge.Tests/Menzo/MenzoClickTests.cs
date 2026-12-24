@@ -130,6 +130,37 @@ namespace DreamForge.Tests.Menzo
             return s;
         }
 
+        /// <summary>With mouse look on the left button takes the item and never puts it down, the right one puts it down and never takes; the crosshair's click into nothing does not walk.</summary>
+        [Test]
+        public void MouseLookTakesWithTheLeftAndPutsDownWithTheRightButton()
+        {
+            var g = World();
+            g.Input.MouseLook = g.Input.Crosshair = true;
+            TestWorld.Run(FloorItems.DropChecked(g, 160, Other, 0, g.PartyX, g.PartyY, true, true));
+            TestWorld.AllInSight(g);
+            void Click(int button) => TestWorld.Run(WorldClicks.Click(g, MenzoScreen.Clicks.DropRow + 1, 160, button, WorldClicks.SightFloorItem, 0));
+            Click(Mouse.ButtonRight);
+            Assert.That(g.HeldItem, Is.EqualTo(-1), "right takes nothing");
+            Click(Mouse.ButtonLeft);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((Other, 0)), "left takes it");
+            Click(Mouse.ButtonLeft);
+            Assert.That((g.HeldItem, g.Input.ViewZoneActive), Is.EqualTo((Other, 0)), "left keeps it, no walk");
+            Click(Mouse.ButtonRight);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((-1, 1)), "right puts it down");
+        }
+
+        /// <summary>What the crosshair points at exactly goes before a sprite beside it: a lock's own area does, the wall around it and a lock put out of use do not.</summary>
+        [Test]
+        public void TheLocksAreaIsUsableAndTheWallBesideItIsNot()
+        {
+            var g = World();
+            var lk = Lock(g, 6, Centre);
+            var (row, col) = PointOn(g, lk);
+            Assert.That((WorldClicks.WallUsableAt(g, row, col), WorldClicks.WallUsableAt(g, row - 1, col)), Is.EqualTo((true, false)));
+            lk.Flags &= unchecked((byte)~0x04);
+            Assert.That((lk.Enabled, WorldClicks.WallUsableAt(g, row, col)), Is.EqualTo((false, false)));
+        }
+
         /// <summary>The right button takes an item from the floor to the pointer and puts it down again low in the view, the left one does neither; the identified flag goes with it.</summary>
         [Test]
         public void TheRightButtonTakesAndPutsDown()

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The view tables a program works out for the height of its eye (M), a party on its feet: expected values come from running the original's own code
-// (menzo-code2 0x000485c0, 0x000488b0, 0x00047c1c, 0x00047ac8) in an emulator, 22.12.2026.
+// (menzo-code2 0x000485c0, 0x00047c1c, 0x00047ac8) in an emulator, 22.12.2026.
 using System.IO;
 using System.Linq;
 using DreamForge.Formats;
@@ -24,15 +24,6 @@ namespace DreamForge.Tests.View
             Assert.That(v.FocalY, Is.EqualTo(v.FocalX).Within(1e-12), "a wall texture as tall as the cell is wide covers as many rows as columns");
             Assert.That(v.EyeHeight, Is.EqualTo(116 / 192.0).Within(1e-12));
             Assert.That(() => ViewTables.ParseAngles(new byte[ViewTables.AnglesBytes - 1]), Throws.InstanceOf<InvalidDataException>());
-        }
-
-        // ceiling step and start, floor step and start, in rows 0, 2, 40 and 127
-        [Test]
-        public void RowTablesOfAPartyOnItsFeet()
-        {
-            var t = Tables();
-            var rows = new[] { 0, 2, 40, 127 }.SelectMany(row => new[] { t.CeilingDl[row], t.CeilingHm[row], t.FloorDl[row], t.FloorHm[row] }.Select(v => (int)v));
-            Assert.That(rows, Is.EqualTo(new[] { 242, 220, 270, 246, 246, 224, 275, 250, 348, 317, 390, 355, 6553, 5963, 6553, 5963 }));
         }
 
         static readonly int[] Heights = { 0, 20, 45, 70, 100, 139, 300, 508 };

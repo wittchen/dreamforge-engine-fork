@@ -51,6 +51,35 @@ namespace DreamForge.Tests
             Assert.That((all.Count, all.Count(d => d.Decal.Ceiling), string.Join(" ", all.GroupBy(d => d.Level).OrderByDescending(l => l.Count()).Take(4).Select(l => $"{l.Key}:{l.Count()}"))), Is.EqualTo((126, 0, "30:31 20:15 2:14 0:10")));
         }
 
+        /// <summary>
+        /// The desert's sixteen obelisks stand on the sand from every side (DF-E735): the widest row of the picture, the foot of
+        /// the face seen straight on or the two side corners behind the near one, lies on the floor.
+        /// </summary>
+        [Test]
+        public void TheObelisksStandOnTheSand()
+        {
+            const int storey = 192;     // rows of the canvas
+            var g = Start();
+            var res = ResFile.Open(GameData.Require(Prophet.Key, "RES3"));
+            var over = new List<int>();
+            for (int i = 0; i < g.Here.Fixtures.Count; i++)
+            {
+                var o = g.Here.Fixtures[i];
+                if (o.Type < 0xcb || o.Type > 0xd1 && o.Type != 0xd4) continue;
+                foreach (var (x, y) in Ahead.Concat(new[] { (1, 1), (-1, 1), (-1, -1), (1, -1) }))
+                {
+                    var p = SightPictures.Placed(g, SpriteKind.Fixture, i, o.Col + x * 0x20000, o.Row + y * 0x20000);
+                    var e = res.Entries[p.Image];
+                    Assert.That(ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out var data).Ok, Is.True);
+                    var shape = ColumnShape.Decode(data, storey);
+                    int Wide(int row) => Enumerable.Range(0, shape.Width).Count(column => shape.Opaque[row * shape.Width + column]);
+                    over.Add(p.Raise + storey - 1 - Enumerable.Range(0, shape.Height).OrderBy(Wide).ThenBy(row => row).Last());
+                }
+            }
+            Assert.That(over.Count, Is.EqualTo(16 * 8));
+            Assert.That(over, Is.All.InRange(0, 1));
+        }
+
         [Test]
         public void TheGameBeginsInTheDesert()
         {

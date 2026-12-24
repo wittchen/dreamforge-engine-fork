@@ -14,6 +14,9 @@ namespace DreamForge.Simulation
         public const int EventMoved = 1, EventLeftDown = 2, EventLeftUp = 4, EventRightDown = 8, EventRightUp = 16;
         /// <summary>The flags of a double click in the click ring.</summary>
         public const int ClickDouble = 8;
+        /// <summary>The flags of mouse look's key for the next hand in the click ring.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "with mouse look on the right button puts down, so the next hand has a key")]
+        public const int ClickNextHand = 16;
         /// <summary>A right click below this screen row (the party panels) waits for a second one.</summary>
         public const int DeferBelowRow = 0x113;
 

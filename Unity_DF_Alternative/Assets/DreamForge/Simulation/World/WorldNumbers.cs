@@ -56,7 +56,7 @@ namespace DreamForge.Simulation
         public bool SeeThroughMarksArePlain;
         /// <summary>An exit works only while its record is enabled (M).</summary>
         public bool ExitsNeedEnabled;
-        /// <summary>A sidestep is a step of its own before the step forward (M); in S it takes the forward step's place (B107).</summary>
+        /// <summary>A sidestep is a step of its own before the step forward (M); in S it takes the forward step's place (B107), unless two keys walk (<see cref="MotionState.BothAxes"/>).</summary>
         public bool StrafeAndForward;
         /// <summary>
         /// A step into another level leaves the old one clean: the marked cell the party stood on gets its wall back

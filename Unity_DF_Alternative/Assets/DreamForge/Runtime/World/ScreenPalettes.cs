@@ -27,6 +27,15 @@ namespace DreamForge.World
         }
 
         /// <summary>
+        /// The colours the HD files of the whole-screen layer are taken from to the palette it is shown in
+        /// (<see cref="ForFull(int, Func{int, Palette}, Palette, int, bool, int)"/>): that palette neither brightened nor dimmed,
+        /// <paramref name="paletteSet"/> being the level's palette set as COLORS holds it. Null when the screen is shown so
+        /// anyway: the files keep their colours.
+        /// </summary>
+        public static Palette OfFiles(int count, Func<int, Palette> get, Palette paletteSet, int screenPalette, bool dimmed, int intensity) =>
+            dimmed || intensity > 0 ? ForFull(count, get, paletteSet, screenPalette, false) : null;
+
+        /// <summary>
         /// The palette of the whole-screen layer while a film runs: <paramref name="filmSix"/> (<see cref="AnmFile.PaletteBytes"/>
         /// bytes, 6 bits per component, GameState.FilmPalette) made 8 bits, without the palette's intensity and without
         /// dimming (Thomas, 21.12.2026: "Palette Intensity" in a film "Nein, wie im Original"); without one (null) the
@@ -52,7 +61,7 @@ namespace DreamForge.World
         /// the palette's intensity <paramref name="level"/> (GameOptions.PaletteIntensity) on its 6-bit values
         /// (ColorsFile.ApplyBrightness, pal_apply_brightness), made 8 bits again; the same palette when the level leaves it
         /// alone. Every palette load of the original applies it (pal_load), so every palette the game is shown in goes
-        /// through here; HD pictures follow it when they are drawn, those of the other screens (ScreenOverlay) don't.
+        /// through here; HD pictures follow it when they are drawn.
         /// </summary>
         public static Palette Brightened(Palette palette, int level)
         {

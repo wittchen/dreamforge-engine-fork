@@ -178,6 +178,11 @@ namespace DreamForge.World
         /// </summary>
         public int SightKind { get; set; }
         public int SightIndex { get; set; } = -1;
+        /// <summary>Mouse look is on, and its crosshair stands for the pointer (set by MouseControls each frame): the view's clicks go by it (WorldClicks.Click).</summary>
+        public bool MouseLook { get; set; }
+        public bool Crosshair { get; set; }
+        /// <summary>Mouse look's key for the next hand was pressed (set by MouseControls, taken with the next frame).</summary>
+        public bool NextHand { get; set; }
 
         void Awake()
         {
@@ -304,6 +309,9 @@ namespace DreamForge.World
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
             var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
                                        g.Input.TextEntry, g.Input.Key != 0);
+            if (g.Input.MouseLook != MouseLook || g.Input.Crosshair != Crosshair) events.Insert(0, InputEvent.Look(MouseLook, Crosshair));   // before the clicks it is about; a new game's state gets it anew
+            if (NextHand) events.Add(InputEvent.NextHand());
+            NextHand = false;
             clickNext = null;
             Taps = 0;
             Repressed = 0;

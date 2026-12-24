@@ -18,6 +18,16 @@ namespace DreamForge.Simulation
         }
     }
 
+    /// <summary>What a question of the game waits for from the pointer (<see cref="InputState.Asked"/>).</summary>
+    public enum PointerQuestion
+    {
+        None,
+        /// <summary>A place on the screen: a button of a question, a member's portrait. Mouse look frees the pointer for it.</summary>
+        Place,
+        /// <summary>A hostile figure in the view, at any distance: the crosshair can point at it.</summary>
+        Figure,
+    }
+
     public sealed class InputState
     {
         /// <summary>Room in the list of held keys (g_kbd_held_keys).</summary>
@@ -116,5 +126,17 @@ namespace DreamForge.Simulation
         public int SightKind, SightIndex = -1;
         /// <summary>Mouse look's turn not taken over yet, in hundredths of a degree (the facing grows).</summary>
         public int TurnHundredths;
+        /// <summary>
+        /// Mouse look is on: in the 3D view the left button takes and uses and the right one puts down or throws, in every
+        /// game (<see cref="WorldClicks.Click"/>); without it the game's own buttons.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "mouse look; the original has one set of buttons in each game")]
+        public bool MouseLook;
+        /// <summary>Mouse look's crosshair stands for the pointer: its clicks never walk the party.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "mouse look; the original's pointer is always free")]
+        public bool Crosshair;
+        /// <summary>The question the game waits with, for mouse look (MouseControls); set and cleared by the question itself.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "mouse look; the original's pointer is always free")]
+        public PointerQuestion Asked;
     }
 }

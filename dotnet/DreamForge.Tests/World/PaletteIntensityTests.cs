@@ -85,5 +85,21 @@ namespace DreamForge.Tests.World
             Assert.That(ScreenPalettes.ForFull(13, get, null, 11, dimmed: false, intensity: 14).Rgb[..3], Is.EqualTo(new byte[] { 121, 60, 0 }), "bright");
             Assert.That(SpellBookScreen.DimMul, Is.EqualTo(6), "6/8, as worked out above");
         }
+
+        /// <summary>
+        /// An HD file has the screen's colours as COLORS holds them: on a brightened screen, dimmed or not, with a palette of
+        /// its own or the level's, it is taken from those to the shown ones; on one shown as it is the file stays.
+        /// </summary>
+        [Test]
+        public void TheHdFilesOfAScreenFollowTheIntensity()
+        {
+            Palette own = Eight(Six(20, 10, 0)), level = Eight(Six(40, 0, 10));
+            Palette Files(int screen, bool dimmed, int intensity) => ScreenPalettes.OfFiles(13, k => own, level, screen, dimmed, intensity);
+            Assert.That(Files(11, false, 14), Is.SameAs(own), "a screen's own palette");
+            Assert.That(Files(11, true, 14), Is.SameAs(own), "dimmed as well");
+            Assert.That(Files(SpellBookScreen.NoPalette, false, 14), Is.SameAs(level), "the level's palette");
+            Assert.That(Files(11, true, 0), Is.SameAs(own), "dimmed alone");
+            Assert.That(Files(11, false, 0), Is.Null, "shown as it is");
+        }
     }
 }
