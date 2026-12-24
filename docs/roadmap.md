@@ -307,6 +307,13 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Checked in Unity** (23 December 2026, a scripted click test with the sound off): the title, two members created by clicks, a new game; the fall through a pit; both endings with their films, texts and credits, and the title after them; quit to the game list and M from there with its intro; a defeat by a figure's blow with its film; the floor after its film; the character sheet with the frame hidden.
     - **Not seen in Unity:** the illusory walls, the films before a fight, the window spells are cast from with the frame hidden, the fall out of the desert, where the picture that rolls has other colours than the level below, and a run in the player build. Nobody has played the story by hand yet.
     - **Accepted by the owner** (23 December 2026) with the pictures of the click test.
+64. HD pictures in the 3D view and on the play screens of all three games (24 December 2026, the look accepted by the owner that day; hd-textures.md):
+    - **New places:** the tiles of floor and ceiling in perspective, the sky, and the frame, portraits, hands and items of the play screen take HD files.
+    - **Light:** walls, the pictures on them, figures, floor and ceiling get darker with the distance as their originals do, by the original's own colours for each step; so do the sight in the dark and the dimmed spell books.
+    - **Sharp pixels:** a file keeps the hard edges of its pixels at any size of the window.
+    - **Export and tool:** each picture is exported once for every palette the game shows it in, with a list of which walls meet; tools/hd_upscale.py enlarges each kind of picture its own way and goes back to pixels in the original's colours. No HD pictures are part of this repository.
+    - **Also without HD files:** P's mouse pointers have the colours of the play screen.
+    - **Not checked:** HD files in a player build, and there the frame time in a window as large as the display.
 
 ## Next
 

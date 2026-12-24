@@ -22,7 +22,7 @@ namespace DreamForge.Games
             LightLevelScale = MenzoView.Layout.LightLevelScale, HourDarkness = MenzoView.Layout.HourDarkness,
             HourSunRow = MenzoView.Layout.HourSunRow, HourSunAngle = MenzoView.Layout.HourSunAngle,
             SunPicture = 8, NightFrom = 20, NightUntil = 4, OneRowOfSkyTiles = true, SkyObjectsLower = 1,
-            SkyPictures = "RES8",
+            SkyPictures = "RES8", SkyFlashFirst = FlashFirst, SkyFlashLast = FlashFirst + FlashPictures - 1,
             AmbientByLevel = Enumerable.Range(0, 64).Select(level => level == 0x28 ? 2 : 10).ToArray(),
             FogLevels = Enumerable.Range(0, 64).Select(level => level <= 0x24 && level != 0xc).ToArray(),
             RayCells = 16, IllusionsHalfSeen = true,
@@ -42,6 +42,8 @@ namespace DreamForge.Games
             AnimateWalls(g);
         }
 
+        const int FlashFirst = 0x1b, FlashPictures = 4;
+
         /// <summary>
         /// Lightning on a dark night: every 15 to 20 seconds one stands somewhere before the party for four drawn frames,
         /// each its own picture, with the thunder at the third.
@@ -49,7 +51,7 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x0005534c")]
         static void Lightning(GameState g, ProphetHooks hooks)
         {
-            const int first = 0x1b, pictures = 4, thunder = 0x5c, wide = 0x1d;
+            const int first = FlashFirst, pictures = FlashPictures, thunder = 0x5c, wide = 0x1d;
             g.Flash = default;
             if (g.Ambient != 10 || g.Here == null || g.Here.Data.Header.Sky == ViewLayout.NoSky || g.ShadeZone == EdgeZone) return;
             if (hooks.FlashFrames == 0)

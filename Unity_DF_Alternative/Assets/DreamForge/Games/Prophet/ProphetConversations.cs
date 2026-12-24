@@ -38,6 +38,10 @@ namespace DreamForge.Games
 
         internal static bool IsAnimalType(int type) => IsAnimal(type - FirstType);
 
+        /// <summary>The palette the conversations' count from; all but two have the same colours for the screen's picture, those of conversation 1.</summary>
+        const int FirstPalette = 0x12;
+        internal static readonly ScreenPictures Pictures = new ScreenPictures { Group = ProphetDialogueLayout.Layout.ScreenGroup, First = ProphetDialogueLayout.Layout.BackgroundPicture, Palette = FirstPalette + 1 };
+
         [PortedFrom("prophet-code2", "0x0002f43c")]
         static int Palette(GameState g, int id)
         {
@@ -49,7 +53,7 @@ namespace DreamForge.Games
                     case 5: return 0x38;
                     case 0x15: return 0x39;
                 }
-            return id + 0x12;
+            return id + FirstPalette;
         }
 
         // ------------------------------------------------------------------ what a script's words mean

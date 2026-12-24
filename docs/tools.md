@@ -38,7 +38,7 @@ Tools for analysing the original games, checking the engine against them and pre
 | | [ScummVM Miles drivers](https://github.com/scummvm/scummvm/blob/master/audio/miles_adlib.cpp), [XMI format](https://moddingwiki.shikadi.net/wiki/XMI_Format) | How others play Miles music |
 | | [Munt](https://github.com/munt/munt), [MeltySynth](https://github.com/sinshu/meltysynth) | MT-32 emulation; SoundFont synth in C# |
 | Upscale sprites and textures | [chaiNNer](https://github.com/chaiNNer-org/chaiNNer) + [OpenModelDB](https://openmodeldb.info/) | Batch upscaling with alpha-aware models, Apple Silicon (MPS) and AMD (ROCm, NCNN). On AMD, NCNN runs but gives some non-NVIDIA users black pictures; PyTorch with ROCm only by manual setup |
-| | `tools/hd_upscale.py` with PyTorch's ROCm build | AMD route for the repository's own upscaler: PyTorch for ROCm keeps the `torch.cuda` interface; written and run on CUDA, not measured on AMD yet. See [hd-textures.md](hd-textures.md#amd-gpus-rocm) |
+| | `tools/hd_upscale.py` with PyTorch's ROCm build | AMD route for the repository's own upscaler: PyTorch for ROCm keeps the `torch.cuda` interface, so the tool runs on both; measured on a Radeon RX 7900 XTX. See [hd-textures.md](hd-textures.md#amd-gpus-rocm) |
 | | [Upscayl](https://github.com/upscayl/upscayl), [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) | Simpler alternatives; Upscayl and Real-ESRGAN-ncnn-vulkan have four built-in models, others need an NCNN conversion |
 | Redraw with an image model | [ComfyUI](https://github.com/Comfy-Org/ComfyUI) on ROCm | SDXL + Tile ControlNet, SeedVR2; batches over HTTP. See [hd-textures.md](hd-textures.md#redrawing-with-an-image-model-comfyui) |
 | | xBRZ (in DOSBox-X) | Non-AI baseline |

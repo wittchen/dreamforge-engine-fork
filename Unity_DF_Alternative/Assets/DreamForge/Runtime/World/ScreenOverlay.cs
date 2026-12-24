@@ -235,7 +235,9 @@ namespace DreamForge.World
                          || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
             fullResets = c.Resets;
             fullFilm = false;
-            fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps);
+            // The files have the screen's own colours and don't follow the palette's intensity: only the dimming moves them.
+            Palette Files(bool dimmed) => ScreenPaletteDimmed ? ScreenPalettes.ForFull(colors.Count, colors.Get, palette, ScreenPalette, dimmed) : null;
+            fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps, Files(false), Files(true));
             fullOps = c.Ops.Count;
             fullLast = c.Ops[fullOps - 1];
             fullSet = paletteNow;
@@ -290,7 +292,7 @@ namespace DreamForge.World
                     Black(new Rect(s.x, 0, s.width, s.y));
                     Black(new Rect(s.x, s.yMax, s.width, Screen.height - s.yMax));
                 }
-                GUI.DrawTexture(s, full);
+                HdArt.Draw(s, full);
                 if (pageShown && page != null) GUI.DrawTexture(s, page);
                 return;
             }

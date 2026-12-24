@@ -39,6 +39,9 @@ namespace DreamForge.Games
             StartTimeOfDay = 0xe0000,
         };
 
+        /// <summary>The makers' name in the colours of the first cards, before which it lies; the game doesn't show it.</summary>
+        internal static readonly ScreenPictures MakersCard = new ScreenPictures { First = Layout.Card - 1, Palette = Layout.CardPalette[0], PastHudBase = true };
+
         /// <summary>The starting spells of a new mage: the spell indices of the first five spell levels, -1 none (g_newparty_mage_clear_spells).</summary>
         public static readonly int[][] MageStartSpells =
         {

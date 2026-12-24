@@ -59,7 +59,7 @@ namespace DreamForge.Simulation
         /// <summary>One drawing call, recorded so the same screen can be composed again with HD pictures.</summary>
         public struct Op
         {
-            public enum Kind { Fill, Rect, Draw }
+            public enum Kind { Fill, Rect, Draw, RepeatTop }
             public Kind What;
             public Picture Picture;
             public int X, Y, W, H, Rows;
@@ -119,6 +119,13 @@ namespace DreamForge.Simulation
             Ops.Add(new Op { What = Op.Kind.Rect, X = x, Y = y, W = w, H = h, Colour = Clear });
             for (int yy = Math.Max(0, y); yy < Math.Min(Height, y + h); yy++)
                 for (int xx = Math.Max(0, x); xx < Math.Min(Width, x + w); xx++) Px[yy * Width + xx] = Clear;
+        }
+
+        /// <summary>Gives every row the top row's colours (the clouds above the 3D window, <see cref="ViewBackdrop.DrawBeyond"/>).</summary>
+        public void RepeatTopRow()
+        {
+            Ops.Add(new Op { What = Op.Kind.RepeatTop });
+            for (int row = 1; row < Height; row++) Array.Copy(Px, 0, Px, row * Width, Width);
         }
 
         // ==== Stage "automap", area 1: the line (begin) ====
@@ -297,7 +304,8 @@ namespace DreamForge.Simulation
             var all = new ScreenBox(0, 0, Width, Height);
             switch (o.What)
             {
-                case Op.Kind.Fill: return all;
+                case Op.Kind.Fill:
+                case Op.Kind.RepeatTop: return all;
                 case Op.Kind.Rect: return Intersect(new ScreenBox(o.X, o.Y, o.W, o.H), all);
                 default:
                     var b = Intersect(new ScreenBox(o.X, o.Y, o.Picture.Width, Math.Min(o.Picture.Height, o.Rows)), all);

@@ -1,6 +1,6 @@
 # HD texture overrides
 
-The engine can draw your own upscaled art in place of the originals: walls, doors and the pictures on walls, floor and ceiling, sprites (figures, furniture and objects, items, missiles), and the 2D art of the screens (portraits, item icons, the paperdoll, the character and play screens, cursors). This is for personal use. **The HD folder holds game art: it lives outside this repository and must never be committed.** Don't upload it to third-party services either (see [Third-party services and your data](#third-party-services-and-your-data)).
+The engine can draw your own upscaled art in place of the originals: walls, doors and the pictures on walls, floor and ceiling, sprites (figures, furniture and objects, items, missiles), the sky, and the 2D art of the screens (portraits, item icons, the paperdoll, the character and play screens, cursors). This is for personal use. **The HD folder holds game art: it lives outside this repository and must never be committed.** Don't upload it to third-party services either (see [Third-party services and your data](#third-party-services-and-your-data)).
 
 ## Where the folder is
 
@@ -29,14 +29,16 @@ The Unity console shows the folder in use on the `[HD]` line when overrides load
 ```
 
 - **One file per `RES4` entry,** named `<entry number>.png` with no leading zeros, e.g. `19.png` or `996.png`.
-- **Any size works.** Keep the original's shape: walls are 64 × 192 (one half of a face), tiles 64 × 64. The engine maps the file onto the same face with the same coordinates, using smooth filtering.
+- **A second file where the colours change from level to level:** `<entry number>_p<palette set>.png`, e.g. `1008_p15.png`, is drawn instead of `1008.png` in the levels shown in that palette set of `COLORS`. The export writes these files where they are needed, and its lists say for which levels. Without one, `<entry number>.png` is drawn in every level, so an HD folder that has only those works as before. See [Exporting the levels](#exporting-the-levels), "Palette".
+- **Any size works.** Keep the original's shape: walls are 64 × 192 (one half of a face), tiles 64 × 64. The engine maps the file onto the same face with the same coordinates.
+- **Pixels stay sharp:** drawn larger than it is, every override, 2D art and sky included, shows its own pixels with hard edges, smoothed over one screen pixel only (`Shaders/SharpPixels.hlsl`). So a file two or three times the original's size looks like finer pixel art. Drawn smaller, as walls, sprites and floors in the distance are, it is smoothed with mipmaps and doesn't flicker.
 - **Keep transparency** in masked walls and overlays (dartboard, banners), which are drawn with cut-out transparency.
 - **Partial sets work.** Only entries with a file in `RES4\` change; everything else stays original.
 - **Changes need a restart:** new files are picked up when Play starts.
 
 ## Sprites (`RES3`)
 
-- **One file per `RES3` entry,** named `<entry number>.png` in `RES3\`. Keep the transparency.
+- **One file per `RES3` entry,** named `<entry number>.png` in `RES3\`, and for some a further one per palette set, `<entry number>_p<palette set>.png`, as for `RES4` (*Menzoberranzan*'s `2203.png` is a chair as levels 21, 24 and 27 show it, brown; `2203_p20.png` the red one of level 44, `2203_p22.png` the violet one of levels 45 and 46). Keep the transparency.
 - **Multi-view sprites:** every view of a sprite is its own entry. An NPC has 6 views, chairs and tables 8, the bar pieces 16, and each view is a separate picture. The export's list says which thing and view each file is ("NPC 50 INNKEEPER, view 0 of 6"). View 0 is the front, and views go clockwise seen from above.
 - **Shared entries:** one entry can serve several things, so replacing it changes all of them. The list shows every user.
 - **Size:** any. A sprite keeps its original size in the world, collision and click area, all worked out from the original picture. The HD file only adds detail.
@@ -58,9 +60,9 @@ Everything the interface draws from game art can be overridden the same way, one
 
 ```
 <HD folder>\
-  RES0\   cursors, portrait effects (fonts only if switched on, see below)
+  RES0\   cursors, portrait effects, S's play screen (fonts only if switched on, see below)
   RES1\   item icons, pictures worn on the paperdoll, portraits
-  RES2\   character screen parts, mannequins, play screen
+  RES2\   character screen parts, mannequins, M's and P's play screen
 ```
 
 **Names:**
@@ -77,16 +79,26 @@ The export's manifests use the same names.
 | Paperdoll | worn picture = `RES1` *icon* + 360. Armour, cloaks and robes have a second picture (*icon* + 361) for short figures |
 | Portraits | `RES1` 720–767 (men), 768–802 (women) |
 | Cursors | `RES0` 58, frames 0–11 (*Strahd's Possession*: `RES0` 62, frames 0–10) |
-| Compass (*Strahd's Possession*) | `RES0` 59, the band of 232 × 14 that scrolls under the compass window |
-| Portrait effects | `RES0` 54–57, 77–81; exported, but no game shows them |
+| Play screen (*Strahd's Possession*), *s* = palette set 0–4 | `RES0` 16 + 3 *s* and 17 + 3 *s* (the frame's upper and lower half), 18 + 3 *s* (twelve pieces over the 3D view's edges, `18_0` … `18_11`), 31 + *s* (empty place), 51 + *s* (member's background), 46 + *s* (caster icons), 60 (bare hands), 107 (hand that has hit), 106 (hurt member), 36 + *s* and 41 + *s* (spell panel, its level tabs) |
+| Play screen (*Menzoberranzan*), *s* = palette set | `RES2` 95 + 31 *s* (the frame) and the other pictures of that group of 31; `RES2` 68 and up (bare hands), `RES0` 51–53 (hurt member), 103 (hand that has hit) |
+| Play screen (*Stone Prophet*), *s* = palette set | `RES2` 100 + 32 *s* (the frame) and the other pictures of that group of 32; `RES2` 68 and up (bare hands), `RES0` 52–54 (hurt member), 104 (hand that has hit) |
+| Play screen, all games | `RES1` portraits and the icons of the items in the hands |
+| Compass | the band of 232 × 14 that scrolls under the compass window: `RES0` 59 (S), `RES2` 94 + 31 *s* (M), 99 + 32 *s* (P) |
+| Spell effects over the portraits | `RES0` 81–86 (*Strahd's Possession*), 57 and 77–82 (*Menzoberranzan*), 55–58 and 78–83 (*Stone Prophet*), one file per frame |
 
 **How overrides are drawn:**
 - **Any size works.** Each picture keeps its original place and size on screen, and its click area comes from the original. The HD file only adds detail.
 - **Partial sets work.** Only pictures that have a file change.
 - **Keep the transparency** for icons, worn pictures, mannequin parts and cursors.
 - **The character screen** is composed at 4 × 320 × 400 once any of its art has an override (**ScreenOverlay → Hd Scale**). Pictures without a file are drawn as blocks of their original pixels, so they look exactly as before.
-- **The play screen** of all three games is composed from the game's pictures, frame and portraits, and takes no overrides (the compass band below is the exception).
-- **The compass band** (`RES0\59.png`, *Strahd's Possession*) replaces the whole band. Keep its shape: 232 wide to 14 high at any scale, with the first 40 columns repeated at the right end as in the original (columns c and c + 192 are the same). The window shows the band's middle part for the facing, placed by its share of the band's width, so a larger band moves in finer steps than the original's 192 positions. The edges are darkened by one factor per window column, the same darkening the original's palette shading gives on average; the original's fixed corner colours are not applied. The window is drawn at its place in the 320 × 400 screen and scales with it. Without the file the compass is the original, pixel for pixel.
+- **At these 4 ×** files 1, 2 or 4 times the original's size keep their pixels as even blocks. With a file 3 times the size, of every four drawn pixels the two in the middle lie over two of the file's and get a mix of both.
+- **The play screen** of all three games is composed at 4 × 320 × 400 from the moment it shows a picture that has an override (`Simulation/Screens/HdFrame.cs`). Bars, areas, frames around a member, numbers and texts stay original pixels, and so do the pictures without a file. Without any file nothing changes.
+  - **States of portraits and hands** (dead, busy, poisoned, paralysed …) are colour maps from one palette number to another. On an override each pixel gets the mapped colours of the original's pixels at its place and around it, weighted by how near they are to its own colour, and keeps its own light and dark. A file in the original's very colours gets exactly the original's mapped ones.
+  - **The window of the 3D view** comes from the original, pixel for pixel, whatever the file has there; the click areas don't move. Only *Strahd's Possession*'s twelve pieces over the window's edges have the file's own outline, so keep their transparency.
+  - **While a picture stands over the 3D view** (*Strahd's Possession*), the pieces of the frame over its edges are original pixels.
+  - **Sight in the dark** (*Menzoberranzan*) and the option Brightness change overrides as they change the originals: each pixel moves as the original's pixels at its place and around it. The sight in the dark changes only black there, to a very dark red (8, 0, 0).
+- **Under a dimmed list** (the spell books of *Strahd's Possession* and *Menzoberranzan*) overrides are dimmed as their originals are, each pixel as the original's pixels at its place and around it (`HdComposer`). *Stone Prophet* doesn't dim its lists.
+- **The compass band** (one picture, entries in the table above) replaces the whole band. Keep its shape: 232 wide to 14 high at any scale, with the first 40 columns repeated at the right end as in the original (columns c and c + 192 are the same). The window shows the band's middle part for the facing, placed by its share of the band's width, so a larger band moves in finer steps than the original's 192 positions. The edges are darkened by one factor for red, green and blue each per window column, the same darkening and hue the original's palette shading gives on average; the original's fixed corner colours are not applied. *Stone Prophet*'s compass has no dark edges, with a file neither. The window is drawn at its place in the 320 × 400 screen and scales with it. Without the file the compass is the original, pixel for pixel.
 - **Films have no overrides.** While a film runs (*Strahd's Possession*'s `CINEnn.ANM`), the whole screen shows its pictures at 320 × 400 in the film's own palette, also when other whole-screen art has overrides.
 - **New files are picked up when Play starts.**
 
@@ -98,7 +110,21 @@ The export's manifests use the same names.
 
 ### Exporting all of it
 
-In Play mode, right-click **LevelLoader** and choose **Export ALL remaining art for HD (RES0, RES1, RES2, RES7, RES8)**. Every picture goes to `originals\<RES>\` as PNG with transparency, in palette 0, the one the engine draws them with. Each folder gets a `manifest.txt` listing, for each file: size, transparency, whether the engine draws it, and what it is (item names, portrait numbers, cursor names, character-screen parts). Blank pictures (empty font cells, empty frames) are skipped.
+In Play mode, right-click **LevelLoader** and choose **Export ALL remaining art for HD (RES0, RES1, RES2, RES7, RES8)**. Every picture goes to `originals\<RES>\` as PNG with transparency, in the colours the game shows it in: *Strahd's Possession*'s play-screen pictures in the palette of their own set (*s* above), *Menzoberranzan*'s and *Stone Prophet*'s `RES1`, `RES2` and play-screen entries of `RES0` in the first palette of the walls (9 and 4), the screens with colours of their own in theirs (table below), the sky (`RES8`) in the colours of its levels (see [Sky](#sky-res8)). Everything else lies over the play screen and has its colours: palette 0 in *Strahd's Possession*, 9 and 4 in the other two. **Pictures exported before 24 December 2026 can have other colours and have to be exported again:** the entries of the table below, *Stone Prophet*'s `RES0`, `RES1` and `RES2`, *Menzoberranzan*'s `RES2\95.png` and *Strahd's Possession*'s play-screen pictures of the sets 1–4. A few item icons (three in *Strahd's Possession*, three in *Stone Prophet*) have 1 to 8 pixels that differ between a game's sets; the file has the first set's. The frame of *Strahd's Possession* is see-through where the 3D view shows. Each folder gets a `manifest.txt` listing, for each file: size, transparency, whether the engine draws it, and what it is (item names, portrait numbers, cursor names, character-screen parts). Blank pictures (empty font cells, empty frames) are skipped.
+
+Screens with colours of their own (`Games/HdScreenArt.cs`), with the palette of `COLORS`:
+
+| Screen | *Strahd's Possession* | *Menzoberranzan* | *Stone Prophet* |
+|---|---|---|---|
+| Title | `RES0` 97–105: 12; the cards before it 93–95: 14, 96: 9 | `RES0` 11–14: 24 | `RES0` 12–14: 3 |
+| Credits | `RES0` 116, 117: 13 | the title's | the title's |
+| Priest's spell book | `RES0` 63, 64, 89: 10 | `RES0` 59, 60, 85: 5 | `RES0` 60, 61, 86: 0 |
+| Mage's spell book | `RES0` 65, 66, 90: 11 | `RES0` 61, 62, 86: 6 | `RES0` 62, 63 (and 86, the same colours): 1 |
+| Character creation | `RES7`: 8 | `RES7`: the colours of its first film (`CGEN50.DFA`) | `RES7`: 2 |
+| World map | – | `RES0` 174: 25 | – |
+| Conversation | the level's | 3, the same colours as 9 | `RES2` 40: 19 |
+
+A screen's picture has one file, whatever palettes it is shown in: `<entry>_p<palette set>.png` works for the levels' pictures and the sky only. It matters in two places. *Stone Prophet* has a palette for each conversation; the background's colours are the same in all but one (27, conversation 9), where they are hardly to be told apart. And *Strahd's Possession* shows its closing pictures (`RES0` 118–139) in the level's palette set, in which six colours of single sparks are others than in the file.
 
 *Menzoberranzan*:
 
@@ -107,8 +133,8 @@ In Play mode, right-click **LevelLoader** and choose **Export ALL remaining art 
 | `RES0` | 109 | 1,231 | 1.1 MB | 896 of them are font glyphs (flagged); 560 blank pictures skipped |
 | `RES1` | 629 | 629 | 1.1 MB | 8 entries are header-only and have no picture |
 | `RES2` | 207 | 415 | 0.8 MB | 24 blank pictures skipped |
-| `RES7` | 3 | 10 | 20 KB | not drawn by the engine yet |
-| `RES8` | 27 | 27 | 60 KB | the sky; takes no overrides yet (see [Notes](#notes)) |
+| `RES7` | 3 | 10 | 20 KB | the character creation's dice and panel; shown in a film's colours, so an override isn't drawn |
+| `RES8` | 27 | 27 | 60 KB | the sky (see [Sky](#sky-res8)) |
 
 All three games, entries / pictures, and how many of the pictures are font glyphs:
 
@@ -120,23 +146,48 @@ All three games, entries / pictures, and how many of the pictures are font glyph
 
 `RES3` and `RES4` have their own export (below).
 
+## Sky (`RES8`)
+
+The clouds, sun, moon and mountains of all three games, one file per `RES8` entry in `RES8\`: `<entry number>.png`, or `<entry number>_p<palette set>.png` for one palette set only, as for `RES4`.
+
+- **Export:** with the remaining art (above). The entries a level shows are written in that level's colours, with a file for each palette set in which they differ; `manifest.txt` says what each is and which levels show it. In all three games one file per entry is enough: *Strahd's Possession* shows 65 entries, *Menzoberranzan* 26, *Stone Prophet* 29. **Exports of *Stone Prophet*'s `RES8` made with release 0.3.0 or older have the wrong colours** (palette 0, which no level with a sky uses): export again.
+- **What it is:**
+
+| | *Strahd's Possession* | *Menzoberranzan* | *Stone Prophet* |
+|---|---|---|---|
+| Moon | 0–7 | 0–7 | 0–7 |
+| Sun | 32 (level 11), 69 (level 22) | 8 | 8 |
+| Cloud tiles, by day | 8–14, 45–51 | 9–15 | 9–16 (13 has no picture, its place shows 14) |
+| at dusk, by night | 16–22 and 24–30, 53–59 and 61–67 | the same, darkened | the same, darkened |
+| Mountains and clouds | the others | the others | the others |
+| Lightning | – | – | 27–30 |
+
+- **Any size works;** the engine draws the sky at 4 × the original's pixels, where files 1, 2 or 4 times the size keep their pixels as even blocks. Keep the shape and the transparency. Of a cloud tile only the first 128 rows show.
+- **Cloud tiles go side by side in any order:** 32 of them, 8 pixels wide, each one of seven at random. Enlarged one by one, their edges show as upright lines. Lay all seven beside each other several times in changing order, enlarge that picture and cut the tiles out of it; the left and right edges have to fit every other tile.
+- **Give the colours of full daylight.** The engine darkens the files by the hour as the original darkens its pictures: every colour of the original picture leads to the colour the shade makes of it, and a colour between them goes where its neighbours go (`Simulation.HdSky`). Sun, moon and lightning keep to the original's rules too: the sun takes half the shade, the others none.
+- **What follows the original:** place, order, the edge of the window, clouds that change as the party turns, and the rows above the window that mouse look shows.
+- **Partial sets work.** What has no file stays the original's own pixels.
+- **Draw them at brightness 0.** The option Brightness and *Menzoberranzan*'s sight in the dark change the sky's overrides as they change its originals, in the same step as the hour's shade.
+- **Levels without these pictures:** 9 of the 11 levels with a sky in *Strahd's Possession* show one flat colour, no picture; so does the desert's edge in *Stone Prophet*.
+
 ## Exporting the levels
 
-`RES4` and `RES3` are exported level by level: in Play mode, on the level, right-click **LevelLoader** and choose **Export this level's textures for HD** and **Export this level's sprites for HD**. Textures and sprites already exported are kept, so the folders fill up as you go; each level adds its own two lists. The texture export takes the level as it is at the moment, a switch in the position it has. The sprite export leaves out the figures and missiles, in *Menzoberranzan* and *Stone Prophet* the objects and items too, so there it writes nothing: they show whatever picture the game gives at the moment. The export of every level below has all of them.
+`RES4` and `RES3` are exported level by level: in Play mode, on the level, right-click **LevelLoader** and choose **Export this level's textures for HD** and **Export this level's sprites for HD**. Textures and sprites already exported are kept, so the folders fill up as you go; each level adds its own two lists. The first export after the start reads all levels, as the export of every level does: only then is it known which colours a file is to have, and both exports write the same picture under the same name. The texture export takes the level as it is at the moment, a switch in the position it has. The sprite export leaves out the figures and missiles, in *Menzoberranzan* and *Stone Prophet* the objects and items too, so there it writes nothing: they show whatever picture the game gives at the moment. The export of every level below has all of them.
 
-**Export ALL HD originals (every level)** in the same menu writes them for every level at once, the figures, objects, items and missiles included, each picture once, to the same two folders. `all textures.txt` and `all sprites.txt` say for each file in which levels it is used and as what. It reads the game's files anew, so the running game, its level and its saves stay as they are. That gives:
+**Export ALL HD originals (every level)** in the same menu writes them for every level at once, the figures, objects, items and missiles included, to the same two folders, each picture once, or once for each of its colours ("Palette" below). `all textures.txt` and `all sprites.txt` say for each file in which levels it is used and as what; `neighbours.txt` beside the textures says which of them meet in a wall (see [Upscaling the exports](#upscaling-the-exports)). It reads the game's files anew, so the running game, its level and its saves stay as they are. That gives:
 
-| Game | Levels | `RES4` textures | `RES3` sprite pictures |
-|---|---|---|---|
-| *Strahd's Possession* | 32 | 574 | 3,703 |
-| *Menzoberranzan* | 35 | 693 | 2,230 |
-| *Stone Prophet* | 30 | 891 | 1,720 |
+| Game | Levels | `RES4` textures | `RES3` sprite pictures | Further files in other colours, `RES4` / `RES3` |
+|---|---|---|---|---|
+| *Strahd's Possession* | 32 | 574 | 3,703 | none |
+| *Menzoberranzan* | 35 | 693 | 2,230 | 1 / 297 (of 1 / 113 entries) |
+| *Stone Prophet* | 30 | 891 | 1,720 | 0 / 40 (of 24 entries) |
 
 - **Textures:** walls, floor and ceiling tiles, pictures on walls, floor and ceiling, door frames and leaves, every picture of an animated wall, the walls a level's own triggers set and those that show once a trigger opens the wall before them. Switches are there in both positions, if the game lets anyone use them; many pictures of switches only decorate a wall and never change. Two items of the story change walls, and those pictures are there too: the embers of the fires put out (*Menzoberranzan*) and the walls that take an item (*Stone Prophet*).
 - **Sprites:** every figure, object and item a level is stored with, from all sides, in all frames, attacking, hit and dying, the figures a level's own triggers create, what the story turns a level's figures and objects into, and all missiles. A missile has no level in the list, since it flies in any.
-- **Palette:** both exports write the level's own colours, also while the party sees in the dark (*Menzoberranzan*). A picture that levels with different palettes use is written in the palette of the first one, and an override shows the same colours everywhere. That matters only in *Menzoberranzan*: 113 of the 1,401 sprite pictures its levels share across palettes have other colours from level to level, 95 of them clearly (chairs that are violet in level 45 come out brown), and one texture slightly. In *Stone Prophet* 16 of 998 differ, hardly to be seen; in *Strahd's Possession* none.
-- **Set the option Brightness to 0 before exporting** (*Palette Intensity* in *Strahd's Possession*). Both exports write the pictures as bright as the option has them now, and an override keeps the brightness it was made with: the option doesn't change it any more. The export of the remaining art always writes brightness 0.
-- **Left out**, since no level's data names it: figures and walls that only the story brings (in *Menzoberranzan* the gate that opens, in *Stone Prophet* walls of the desert), items that only a conversation, a scene or the party leaves on the floor, and the marks spells put over figures (unless a level uses the same picture otherwise). Their overrides work all the same: a file named after the entry is enough.
+- **Palette:** both exports write the level's own colours, also while the party sees in the dark (*Menzoberranzan*). `<entry>.png` has the colours of the first level that uses the picture. For every other palette set the picture is used in, there is a `<entry>_p<palette set>.png` if a pixel drawn has another colour there; transparent pixels don't count. In *Menzoberranzan* that is furniture for the most part (chairs that are brown, red or violet), two pictures of a figure and one on the floor; in *Stone Prophet* the differences are hardly to be seen. Two of these files can hold the same colours, since each is named after its palette set: 130 of the 297 in *Menzoberranzan* look like another one of the same entry.
+- **Which file is drawn** follows the level, in *Stone Prophet*'s level of regions (41) the region the party stands in; its figures, objects and items therefore count as used in the colours of all its regions, and missiles, which fly in any level, in those of all levels. A party that sees in the dark has no files of its own: the engine takes the level's to its deep red colours (see [Notes](#notes)).
+- **Brightness:** both exports write the pictures at brightness 0, whatever the option Brightness (*Palette Intensity* in *Strahd's Possession*) is set to, as the export of the remaining art does. The play view, its frame and the compass take the overrides to the brightness chosen when they draw them; the character screen and the other whole-screen pictures show theirs as they are.
+- **Left out**, since no level's data names it: figures and walls that only the story brings (in *Menzoberranzan* the gate that opens, in *Stone Prophet* walls of the desert), items that only a conversation, a scene or the party leaves on the floor, and the marks spells put over figures (unless a level uses the same picture otherwise). Their overrides work all the same: a file named after the entry alone is enough.
 
 ## Upscaling the exports
 
@@ -146,28 +197,62 @@ All three games, entries / pictures, and how many of the pictures are font glyph
 python tools/hd_upscale.py <HD folder> --models <folder with the model files>
 ```
 
-- **What it reads and writes:** every `originals\RES<n>\*.png` in the HD folder, to `RES<n>\` with the same name, so the engine picks them up. Each output is exactly 4× the original, RGBA.
-- **Fonts are skipped:** every file a `manifest.txt` flags (the glyphs of the fonts in `RES0`, counted above) is left alone and listed in `upscale_skipped_fonts.txt`.
-- **Resumable:** files whose output already exists are skipped; `--force` redoes them. A file that fails is reported at the end and the run goes on.
-- **Needs** a GPU with PyTorch, plus `spandrel`, `numpy` and `Pillow`. It was written and run with the CUDA build on an NVIDIA GPU; for AMD cards, the PyTorch build for ROCm is the documented route, not measured yet (see [AMD GPUs (ROCm)](#amd-gpus-rocm)). This is the only tool that is not standard library only.
-- **Models are not included.** Download them from [OpenModelDB](https://openmodeldb.info/) and check each one's licence. By default the tool uses `1x-DitherDeleterV3-Smooth.pth` (removes the ordered dither first) and `4x-Fatal-Pixels.pth` (made for pixel art); `--pre`, `--model` and `--no-pre` pick others. Any 4× model that spandrel can load works.
-- **Speed:** about 0.3–0.5 s per 64 × 192 picture on a mid-range GPU once the models are loaded. Everything the exports write, without the fonts, is about 5,650 pictures for *Strahd's Possession*, 4,350 for *Menzoberranzan* and 4,200 for *Stone Prophet*: roughly 20–50 minutes a game *(worked out from that speed, not measured)*.
+It enlarges each picture with an AI model and then goes back to a pixel grid finer than the original's, in the original's own colours. The pictures stay pixel art: hard edges, no colour the original doesn't have.
 
-How it keeps transparency clean:
-1. Under transparent pixels it copies in the nearest visible colour, so the model does not pull the black background into the edges (no dark halo).
-2. Colour: the clean-up model, then the 4× model.
-3. Transparency: the 4× model run on the mask alone, faint fringes cut off, and the result kept within half an original pixel of the original outline. Without that last step the model fills narrow gaps, such as between a stool's legs, with a semi-transparent haze.
+- **What it reads and writes:** every `originals\RES<n>\*.png` in the HD folder, to `RES<n>\` with the same name, so the engine picks them up. `RES4` comes out at exactly 3 × the original (speckled surfaces at 2 ×, see below), everything else at 2 ×. Alpha is 0 or 255.
+- **What is left out:** fonts (every file a `manifest.txt` flags, and entries of `RES0` whose first picture has number 33 or more: letters, not all of them flagged) and pictures with no visible pixel. `upscale_skipped.txt` lists them.
+- **Resumable:** files whose output already exists are skipped; `--force` redoes them. A file that fails is reported at the end and the run goes on.
+- **The game** is read from the folder's name (`menzo_hd`) or given with `--game`; it only decides which `RES2` entries are paperdolls.
+- **Needs** a GPU with PyTorch, plus `spandrel`, `numpy` and `Pillow`. This is the only tool that is not standard library only.
+- **Models are not included.** Download these three from [OpenModelDB](https://openmodeldb.info/) and check each one's licence: `1x-DitherDeleterV3-Smooth.pth`, `4x-Fatal-Pixels.pth`, `4x-PBRify_UpscalerV4.pth`.
+- **Speed:** measured on a Radeon RX 7900 XTX with ten worker processes: *Strahd's Possession* 5,223 pictures in 13 minutes, *Menzoberranzan* 4,604 in 21, *Stone Prophet* 3,843 in 20 (54 minutes in all). The results take 85 to 106 MB per game.
+- **`--smooth`** writes the models' smooth 4 × pictures instead, without the way back to pixels.
+
+What it does with each kind of picture:
+
+| Pictures | 4 × model | Result | Tied to the original |
+|---|---|---|---|
+| walls, floors, ceilings, doors, pictures on walls (`RES4`) | PBRify | 3 × | by half |
+| speckled floors, ceilings and walls (`RES4`: grass, sand, earth) | none, EPX alone | 2 × | only original pixels |
+| sky (`RES8`) | PBRify | 2 × | by half |
+| portraits (`RES1`, 48 × 80), frames, panels, screens (`RES0`, `RES2`), the character creation (`RES7`) | PBRify | 2 × | wholly, EPX where the model strays |
+| figures and objects (`RES3`), item icons and items as worn (`RES1`), paperdolls (`RES2`), cursors (`RES0`) | Fatal Pixels | 2 × | wholly, EPX where the model strays |
+
+How it goes, per picture:
+1. **Surroundings.** Enlarged alone, a wall gets edges that don't meet the next wall. So `RES4` pictures are enlarged with 16 pixels of what lies beside them in the game: a tile beside itself on all sides, a wall between the pictures it meets most often (see "Which walls meet" below). The compass band is enlarged as the ring it is, the 8 pixels wide cloud tiles in rows of changing order (each tile is the mean of four such rows). Only the picture itself is kept.
+2. **Colour under transparent pixels** := the nearest visible colour, so the model does not pull black into the edges.
+3. **Models:** the clean-up model takes the dither away, then the 4 × model. The mask goes through the 4 × model on its own and is kept within half an original pixel of the original outline.
+4. **Back to pixels:** averaged to 2 × or 3 ×; each original pixel's block is shifted towards that pixel's colour (the "tie"); then every pixel takes the nearest colour the original picture has, measured in Oklab. An original pixel of which nothing is left, such as a spark, comes back as it was.
+5. **EPX:** where the enlarged picture strays too far from the original (small faces above all), the place is drawn by EPX (Scale2x) instead, a rule that only copies original pixels.
+6. **Colour under transparent pixels** is filled in again, so that smaller mip levels get no seams.
+
+**Speckled surfaces:** a model makes worms and scratches of a surface that is nothing but dots. The tool measures every `RES4` picture without transparent pixels: how much of its dots' contrast is left when they are averaged over 3 × 3 pixels and along stretches of 7 pixels in four directions (light and dark patches taken out first, 1 = pure noise). At most 2.75 and 2.12, it is speckled; so is one of short strokes that all run one way, such as blades of grass (2.2, 2.7, and 1.2 in the second strongest direction). Anything with joints, cracks or a pattern lies above that and goes through the model. A picture that meets one that isn't speckled goes through the model too, so a wall never changes its look half way. In the three games 46 pictures are speckled (29, 10 and 7), all of them floors or ceilings.
+
+**Heads:** a face of six pixels gives a model too little to go by, and it may come out distorted. `--heads <file>` has such places drawn by EPX instead. One line per picture, in the original's pixels, or the whole picture:
+
+```
+RES3/12.png 10 0 28 19
+RES3/13.png whole
+```
+
+The numbers are left, top, right and bottom; the box ends before the last two. The cut leaves the box by up to 3 pixels where the two versions differ less there, so it doesn't show at the neck. Give all of a figure's pictures, or its head changes its look as it moves. The option is for the pictures of 2 ×, not for `RES4` and `RES8`; the repository holds no such list.
+
+With `--smooth` neither applies.
+
+**Which walls meet:** the export of every level writes `originals\RES4\neighbours.txt` (`Games/HdNeighbours.cs`): for every picture that stands in a wall the one most often left, right, above and below it, as the party sees them in the levels. The tool takes that file by itself; `--neighbours <file>` names another. One line per entry, `entry left right above below`, tab-separated, `-` for none; pictures that aren't in it (tiles, pictures on walls) are enlarged beside themselves. Without either file the tool pairs the halves of a wall face as `all textures.txt` lists them. That list is shortened, so for some pictures no partner is found.
+
+**Exports made before 24 December 2026** have no such list, and their title, credits, spell book, world map, conversation and character creation pictures are in the wrong colours (see [Exporting all of it](#exporting-all-of-it)). An override shows its own colours, so export again and enlarge those anew.
 
 ### Tools and options (research as of 10 December 2026)
 
-What follows is a desk research of tools for upscaling and redrawing the art, without an NVIDIA card and with costs known in advance. Nothing in it was installed or run; versions and prices are as of 10 December 2026 and change. It applies to the HD folders of all three games alike. Where it counts pictures, it assumes **3,000 pictures per game, 9,000 for all three** (an assumption from before every level could be exported at once; it is about 14,200 for all three now, see above, so times and costs come to about half as much again).
+What follows is a desk research of tools for upscaling and redrawing the art, without an NVIDIA card and with costs known in advance. Nothing in it was installed or run; versions and prices are as of 10 December 2026 and change. It applies to the HD folders of all three games alike. Where it counts pictures, it assumes **3,000 pictures per game, 9,000 for all three** (an assumption from before every level could be exported at once; it is about 14,500 for all three now, see above, so times and costs come to about half as much again).
 
 ### AMD GPUs (ROCm)
 
-- **`hd_upscale.py` should not need an NVIDIA card.** PyTorch's ROCm build keeps the `torch.cuda` interface unchanged ([PyTorch HIP notes](https://docs.pytorch.org/docs/2.15/notes/hip.html)), and the tool only calls `torch.cuda.is_available()` and `.cuda()`; only its error text names NVIDIA. **Not measured on an AMD card yet**: the first trial run (below) settles it.
+- **`hd_upscale.py` runs on an AMD card.** Measured on a Radeon RX 7900 XTX under Fedora with PyTorch's ROCm build: the exports of all three games (13,670 pictures) in 54 minutes. The ROCm build compiles for some seconds whenever a picture size comes up for the first time; the tool rounds sizes up to multiples of 32 to keep those few.
 - **Install:** PyTorch 2.14.1 is on the [rocm7.2 wheel index](https://download.pytorch.org/whl/rocm7.2/torch/); ComfyUI's install guide uses the same command. AMD's own guide names 2.9.1 for ROCm 7.2.1 ([AMD PyTorch install](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/install/installrad/native_linux/install-pytorch.html)). `spandrel` 0.4.2 needs Python ≥ 3.10 ([PyPI](https://pypi.org/project/spandrel/)).
 - **Fedora:** AMD lists the Radeon RX 7900 XTX as supported, but only for Ubuntu and RHEL ([AMD compatibility matrix](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/native_linux/native_linux_compatibility.html)). Fedora packages ROCm itself and lists gfx1100, the 7900 XTX's chip ([Fedora HC SIG](https://fedoraproject.org/wiki/SIGs/HC)). See also the [Framework forum, January 2026](https://community.frame.work/t/linux-rocm-january-2026-stable-configurations-update/79876).
-- **On an AMD Radeon RX 7900 XTX (24 GB) under Fedora**, the own machine costs only power. Redrawing at an assumed 15–30 s per picture takes 12.5–25 h for 3,000 pictures and 37–75 h for 9,000 (own assumption; the only figure for SDXL on that card, 8–12 s without ControlNet, comes from a weak source, see below). For upscaling alone, the 0.3–0.5 s per picture above come from a mid-range GPU, not from this card.
+- **On an AMD Radeon RX 7900 XTX (24 GB) under Fedora**, the own machine costs only power. Redrawing at an assumed 15–30 s per picture takes 12.5–25 h for 3,000 pictures and 37–75 h for 9,000 (own assumption; the only figure for SDXL on that card, 8–12 s without ControlNet, comes from a weak source, see below). Upscaling alone was measured on this card (above).
 - **Other upscalers on AMD:**
   - [chaiNNer](https://github.com/chaiNNer-org/chaiNNer) 0.26.1 (27 October 2026): NCNN (Vulkan) runs on AMD per its README; PyTorch with ROCm only by manual setup, per a [maintainer in 2023](https://github.com/chaiNNer-org/chaiNNer/issues/1788), no recent report. The README warns that some non-NVIDIA users get black pictures with NCNN (memory or driver). 0.26.0 was the last release with the Python backend; a Rust rewrite is announced.
   - [Upscayl](https://github.com/upscayl/upscayl) 2.15 and [Real-ESRGAN-ncnn-vulkan](https://github.com/xinntao/Real-ESRGAN-ncnn-vulkan) (NCNN/Vulkan; AGPL-3.0 and MIT): need a Vulkan GPU, no AMD list read, unverified for the card. Only four built-in models; other models need an NCNN conversion whose guide is unfinished. How they treat transparency is not documented.
@@ -180,15 +265,15 @@ All of these load through spandrel unless noted (ESRGAN, DAT, RGT) and allow pri
 
 | Model | Architecture, licence, year | Notes |
 |---|---|---|
-| [4x-Fatal-Pixels](https://openmodeldb.info/models/4x-Fatal-Pixels) (the tool's default) | ESRGAN, CC BY-NC-SA 4.0, 2020, "Pixel Art/Sprites" | Trained on anime and manga per its page; no example pictures there |
-| [1x-DitherDeleterV3-Smooth](https://openmodeldb.info/models/1x-DitherDeleterV3-Smooth) (the tool's default clean-up) | ESRGAN 1×, WTFPL, 2021, removes dither | Trained on Riemersma dither, not the ordered dither of the DOS games; whether it helps, the trial run shows |
+| [4x-Fatal-Pixels](https://openmodeldb.info/models/4x-Fatal-Pixels) (the tool's model for figures, items, paperdolls and cursors) | ESRGAN, CC BY-NC-SA 4.0, 2020, "Pixel Art/Sprites" | Trained on anime and manga per its page; no example pictures there |
+| [1x-DitherDeleterV3-Smooth](https://openmodeldb.info/models/1x-DitherDeleterV3-Smooth) (the tool's default clean-up) | ESRGAN 1×, WTFPL, 2021, removes dither | Trained on Riemersma dither, not the ordered dither of the DOS games; in the trial run it removed the original's ordered dither, which the upscalers otherwise keep as crumbs or a maze pattern |
 | [4x-PixelPerfectV4](https://openmodeldb.info/models/4x-PixelPerfectV4) | ESRGAN, WTFPL, 2020, "Sprite Upscaler" | Candidate for sprites; its example comparison is only an external link (not opened) |
-| [4x-PBRify-UpscalerV4](https://openmodeldb.info/models/4x-PBRify-UpscalerV4) | DAT2, CC0, 2025, game textures of the 2000s | Newest texture model, slower; not trained on 64 × 64 pixel art with dither (unverified) |
+| [4x-PBRify-UpscalerV4](https://openmodeldb.info/models/4x-PBRify-UpscalerV4) (the tool's model for surfaces, portraits, screens and sky) | DAT2, CC0, 2025, game textures of the 2000s | Newest texture model, slower; closest to the originals in the trial run |
 | [4x-PBRify-RPLKSRd-V3](https://openmodeldb.info/models/4x-PBRify-RPLKSRd-V3) | RealPLKSR-dysample, CC0, 2024, about 8× faster than DAT2 | Its author says "only with ComfyUI" (chaiNNer not updated); whether spandrel loads it is not checked |
 | [4x-Textures-GTAV-rgt-s-dither](https://openmodeldb.info/models/4x-Textures-GTAV-rgt-s-dither) | RGT-S, CC BY 4.0, 2024, game textures plus dither removal; `.pth`, `.safetensors`, `.onnx` | The only newer model found tagged both "dedither" and "game-textures" |
 
 - **OpenModelDB has no pixel-art or dither model newer than 2021.** Newer architectures (DAT, RGT, SPAN, RealPLKSR) exist there only for game textures and photos or anime (from the 672 model files in its [data repository](https://github.com/OpenModelDB/open-model-database)). How any model does on 1994 pixel art with ordered dither is unverified.
-- **Compare them:** run 4x-PixelPerfectV4, 4x-Fatal-Pixels, 4x-PBRify-UpscalerV4 and 4x-Textures-GTAV-rgt-s-dither each with and without DitherDeleterV3 (`--no-pre`) on the trial set below. The PBRify models are in [Kim2091's releases](https://github.com/Kim2091/Kim2091-Models/releases).
+- **Compare them:** run 4x-PixelPerfectV4, 4x-Fatal-Pixels, 4x-PBRify-UpscalerV4 and 4x-Textures-GTAV-rgt-s-dither each with and without DitherDeleterV3 on the trial set below. `hd_upscale.py` has its models fixed; others need a change in its code. The PBRify models are in [Kim2091's releases](https://github.com/Kim2091/Kim2091-Models/releases).
 
 ### Redrawing with an image model (ComfyUI)
 
@@ -323,12 +408,27 @@ Level 1 of *Menzoberranzan* (the inn, wall set 0) uses 14 entries:
 ## Notes
 
 - **Overridden:**
-  - walls, doors, and the pictures on walls, floor and ceiling (`RES4`)
+  - walls, doors, floor and ceiling, and the pictures on all of them (`RES4`)
   - sprites (`RES3`)
-  - all 2D art the interface draws (`RES0`, `RES1`, `RES2`), except fonts unless switched on
-- **Not overridable yet:** `RES7` is exported but not drawn by the engine yet. `RES8` (the sky of all three games: cloud tiles, sun, moon, mountains) is drawn into the picture behind the 3D view in the original's pixels; its draw calls are recorded with their entries (`IndexedCanvas.Ops`, with shade and clip), ready for an HD composer, but no override is applied yet. The floor and ceiling themselves are drawn the same way in all three games, so an override of their `RES4` tiles is loaded (`HdOverridden` lists it) but shows only from above; HD for them needs a shader on the same row tables (formats/sintab.md). The engine's own sheet (V) and its text labels use Unity's font, not game art.
+  - the sky (`RES8`)
+  - all 2D art the interface draws (`RES0`, `RES1`, `RES2`), the play screen included, except fonts unless switched on
+- **Floor and ceiling** are drawn where the original draws its rows, not on the 3D faces (formats/sintab.md, "Floor and ceiling rows"). An HD tile (`RES4`, 64 × 64 in the original, any size here) covers its half of the picture behind the 3D view; the walls, the pictures on the floor and everything else are drawn over it.
+  - **It must repeat:** the tile meets itself on all four sides, so a file whose edges don't match shows a grid.
+  - **Place:** at the middle of each original pixel the file shows the texel the original reads there, to within the original's own rounding. The original rounds every row's distance and the view's angle to whole numbers, which makes straight lines on the tile jagged; the HD tile leaves that out. As in the original, the floor slides a little against the walls while the party walks.
+  - **Shade:** each row takes the original's shade step, blended into the next row's, and the file is darkened as on the walls, from the original tile's palette indices beneath each of its pixels (`ShadedPicture.hlsl`; see "Distance darkens an override" below). So a dark room keeps the grain of its floor and ceiling, also where the party sees in the dark (*Menzoberranzan*), and *Stone Prophet*'s colours of the desert's edge and of foul air show, down to one colour where the fog ends. Like the walls, the tile is taken from the file's palette to the one shown, so it follows the option Brightness.
+  - **In the distance** the file is averaged over two texels of the original at most. The original reads single texels there; a mean over more of them would leave one colour. Walking, the floor flickers no more than the original's: the share of pixels that jump back and forth by more than 20 of 255 was the same or lower in every view measured (24 December 2026).
+  - **Only the tile:** with the option Floors or Ceiling off, under a sky or where the game shows one colour, the file isn't drawn. A floor of several pictures (*Menzoberranzan*, tiles 0x1A to 0x1D) needs a file for each, else it changes between HD and original as it moves.
+- **Character creation (`RES7`):** *Strahd's Possession* and *Stone Prophet* draw overrides of it once the HD folder has any file for `RES0`, `RES1` or `RES2`; cards that turn, fade or slide are drawn from the original meanwhile. *Menzoberranzan*'s creation is made of films, which have no overrides.
+- **Not overridable:** the engine's own sheet (V) and its text labels use Unity's font, not game art.
 - **Checked:** with a blue-tinted 4× `RES2\6.png` (the AC shield), the character screen differed from the original only inside the two shields: 6,192 pixels at 4×, none elsewhere. The digits on the shield stayed the original font. With a recoloured `RES0\58_0.png`, cursor 0 came from the file and the other cursors stayed original.
-- **Distance darkens only the original's pixels.** The eye darkens walls, the pictures on them and sprites by distance through palette-index steps (formats/sintab.md, "Walls"), in *Stone Prophet* through its colour tables; an override is drawn unshaded in all three games, as bright far away as near.
+- **Checked, the play screen:** in all three games the originals as files, as they are and blown up two, four and eight times, with members at ease, hurt, poisoned and dead, give the original screen again, every pixel and the window of the 3D view (`HdFrameTests`).
+- **Distance darkens an override as it darkens the original.** The eye darkens walls, the pictures on them and sprites by distance through palette-index steps (formats/sintab.md, "Walls"), in *Stone Prophet* through its colour tables, which also tint (the red haze at the desert's edge, the green of foul air). An override has no palette indices, so the level shader takes the original's beneath it (`ShadedPicture`): it looks at the 3 × 3 original texels around the pixel, weighs them by how near they are and how much their colour is like the pixel's own, and moves the pixel by what the step does to them. Finer detail of the file fades as the palette's own contrast does at that step (`PaletteShade.PictureSteps`), down to nothing at the end of a fog.
+  - **Steps:** the same as the original's at that place, lights and wall classes included; textures the original does not darken stay as they are. Where the original alternates two steps from pixel to pixel, an override takes their mean, so no coarse pattern lies over it.
+  - **Colours:** the file has those of its palette set; the engine shows them in the palette of the moment, with the brightness option and with the deep red of a party that sees in the dark (*Menzoberranzan*). A pixel moves from the original's colour beneath it in the file's palette to that colour in the shown one at the step, also where nothing is darkened. Files work best in the original's colours; a picture redrawn in quite different ones is moved by what its place in the original is moved by.
+  - **Pictures on floor and ceiling** with an override now lie where the original's lie in the eye's view: behind walls and sprites, cut at the horizon, and in *Strahd's Possession* 4 rows higher.
+  - **From above** overrides are shown undarkened, as the originals are.
+  - Checked by calculation on the pictures of all three games (24 December 2026): against the darkened original enlarged the same way, the mean error was 0 to 3 of 255 (one factor for each picture: up to 49; the ratio of the texel's two colours: up to 42), without the bright fringes such a ratio leaves at black outlines in *Stone Prophet*'s haze.
+  - Checked in Unity (24 December 2026) with the originals at twice their size, in blocks, as files for everything, 31 views of the three games: the 3D view differs from the original's by 0.4 to 7.6 of 255 per pixel, by 0.1 to 2.3 over 4 × 4 pixels, most of it the smoother floor in the distance; also where the party sees in the dark in *Menzoberranzan* (0.8 to 5.8 and 0.3 to 2.2) and at the highest brightness.
 - **S's inventory: a band of original pixels.** The inventory screen keeps rows 98–113 across the screen when it opens and puts them back before each item description, the first right after opening and one each time a description runs out (`ScreenLayers.GetBlock`, `PutBlock`, as the original's `gfx_get_block`). The kept rows are original pixels, so with overrides for the inventory's `RES2` pieces that reach those rows (from the top of a column: the portrait box `RES2` 0, an empty member's column `RES2` 2) that band shows coarse original pixels in an otherwise detailed screen from the moment it opens; the description bar covers it while it shows. Without overrides nothing changes.
 - **S's inventory reopened within one frame keeps the old picture (overrides only).** `ScreenOverlay` draws only the calls added since the last frame; it starts over when the layer opens, when the list got shorter or when its last call changed. Closing and reopening within one Unity frame could pass all three. No input does that today; a new way to do it needs a counter that `ScreenLayers.OpenFull` raises.
 - **The face check will fail for overridden faces.** It compares rendered walls with the decoded originals (`[CHECK]` at the start of Play).

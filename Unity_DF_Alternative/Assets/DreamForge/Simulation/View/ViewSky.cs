@@ -23,8 +23,8 @@ namespace DreamForge.Simulation
         public const int Tiles = 0x20, TileWidth = 8;
         /// <summary>Rows of the sky: the window's upper half.</summary>
         public const int Rows = 0x80;
-        /// <summary>The variants of a cloud tile.</summary>
-        public const int TileVariants = 7;
+        /// <summary>The variants of a cloud tile, and the entries from one row of tiles to the next darker one.</summary>
+        public const int TileVariants = 7, TileStep = 8;
 
         /// <summary>The upper half of the window in the sky colour for <paramref name="lightLevel"/> (a level whose ceiling byte is the layout's sky colour).</summary>
         [PortedFrom("revenloft-re", "src/engine/view/frame.c", "view_render_scene")]
@@ -51,7 +51,7 @@ namespace DreamForge.Simulation
                                 ViewLayout v, RowShade colours = null, SkyFlash flash = default)
         {
             var random = new OriginalRandom((uint)facing);
-            int tileOffset = lightLevel <= 8 || v.OneRowOfSkyTiles ? 0 : lightLevel == 9 ? 8 : lightLevel == 10 ? 0x10 : -1;
+            int tileOffset = lightLevel <= 8 || v.OneRowOfSkyTiles ? 0 : lightLevel == 9 ? TileStep : lightLevel == 10 ? 2 * TileStep : -1;
             int tileShade = lightLevel <= 8 ? lightLevel : 8;
             if (tileOffset >= 0)
                 for (int i = 0; i < Tiles; i++)
@@ -80,7 +80,7 @@ namespace DreamForge.Simulation
                     shade /= 2;
                     if (o.Picture != v.SunPicture) shade = 0;
                 }
-                int entry = (v.OneRowOfSkyTiles ? i > 0 : o.Picture >= 8) ? o.Picture + set.TileBase : o.Picture;
+                int entry = Entry(v, set, i, o.Picture);
                 int x = Column(o.Angle, facing, o.Width);
                 if (!(x < 0x120 && o.Width + x >= 0x20))
                 {
@@ -90,6 +90,22 @@ namespace DreamForge.Simulation
                 Shaded(c, picture(entry), x - WindowColumn, top + o.Row - WindowRow + (i > 0 ? v.SkyObjectsLower : 0), shade, clip, colours);
                 if (i == 0 && flash.Width > 0) Shaded(c, picture(flash.Entry), Column(flash.Angle, facing, flash.Width) - WindowColumn, top, 0, clip, colours);
             }
+        }
+
+        /// <summary>The entry of the sky pictures' file that picture <paramref name="picture"/> of sky object <paramref name="i"/> is (<see cref="ViewLayout.OneRowOfSkyTiles"/>).</summary>
+        public static int Entry(ViewLayout v, SkySet set, int i, int picture) =>
+            (v.OneRowOfSkyTiles ? i > 0 : picture >= 8) ? picture + set.TileBase : picture;
+
+        /// <summary>
+        /// Entry <paramref name="entry"/> of <paramref name="file"/>, the game's sky pictures (<paramref name="name"/>), or
+        /// empty. An entry of no length stands where the next one does, and the original reads from there without asking for
+        /// its length (0x00050ca0): P's fifth cloud tile shows as its sixth, and is that entry's picture for an HD file too.
+        /// </summary>
+        public static Picture Read(ResFile file, string name, int entry)
+        {
+            if (entry < 0 || entry >= file.Entries.Count) return default;
+            while (entry + 1 < file.Entries.Count && file.Entries[entry].Size == 0) entry++;
+            return Picture.Of(SpriteSheet.Decode(file.ReadEntry(file.Entries[entry])), 0, name, entry);
         }
 
         static void Shaded(IndexedCanvas c, Picture p, int x, int y, int shade, ScreenBox clip, RowShade colours)

@@ -52,7 +52,7 @@ namespace DreamForge.World
         /// the palette's intensity <paramref name="level"/> (GameOptions.PaletteIntensity) on its 6-bit values
         /// (ColorsFile.ApplyBrightness, pal_apply_brightness), made 8 bits again; the same palette when the level leaves it
         /// alone. Every palette load of the original applies it (pal_load), so every palette the game is shown in goes
-        /// through here; the HD pictures are not brightened.
+        /// through here; HD pictures follow it when they are drawn, those of the other screens (ScreenOverlay) don't.
         /// </summary>
         public static Palette Brightened(Palette palette, int level)
         {

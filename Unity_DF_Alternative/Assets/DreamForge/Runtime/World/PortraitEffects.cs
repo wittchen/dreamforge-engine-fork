@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Games;
 using UnityEngine;
 
 namespace DreamForge.World
@@ -20,11 +21,10 @@ namespace DreamForge.World
     {
         /// <summary>The RES0 entries that hold 48 x 80 effect sets in M.</summary>
         public static readonly int[] Sets = { 54, 55, 56, 57, 77, 78, 79, 80, 81 };
-        public const int Palette = 0;
 
         LevelLoader loader;
         ResFile res0;
-        Palette palette, colours0;
+        HdScreenArt screens;
         /// <summary>The option "Palette Intensity" the frames were made with (LevelLoader.PaletteIntensity).</summary>
         int paletteIntensity;
         readonly Dictionary<int, Texture2D[]> sets = new Dictionary<int, Texture2D[]>();
@@ -39,7 +39,8 @@ namespace DreamForge.World
         public Vector2Int OriginalSize(int entry) => Frames(entry) != null && sizes.TryGetValue(entry, out var s) ? s : Vector2Int.zero;
 
         /// <summary>The frames of RES0 entry <paramref name="entry"/> as textures, decoded once per palette intensity
-        /// (LevelLoader.PaletteIntensity; another one makes them again). A frame with an HD
+        /// (LevelLoader.PaletteIntensity; another one makes them again), in the colours of the screen that shows them, for the
+        /// cursors the play screen's (<see cref="HdScreenArt"/>). A frame with an HD
         /// override file (HD folder\RES0\&lt;entry&gt;_&lt;frame&gt;.png) uses it instead (docs/hd-textures.md).</summary>
         public Texture2D[] Frames(int entry)
         {
@@ -48,7 +49,6 @@ namespace DreamForge.World
             {
                 ForgetFrames();
                 paletteIntensity = intensity;
-                palette = ScreenPalettes.Brightened(colours0, intensity);
             }
             if (sets.TryGetValue(entry, out var cached)) return cached;
             Texture2D[] frames = null;
@@ -59,12 +59,12 @@ namespace DreamForge.World
                     string resPath = DataPaths.Resolve(loader.Game, "RES0", loader.DataFolderOverride, out string e1);
                     string colorsPath = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string e2);
                     if (resPath == null || colorsPath == null) throw new InvalidOperationException(e1 ?? e2);
+                    screens = new HdScreenArt(loader.Profile, ColorsFile.Open(colorsPath), loader.ReadGameFile);
                     res0 = ResFile.Open(resPath);
-                    colours0 = ColorsFile.Open(colorsPath).Get(Palette);
-                    paletteIntensity = loader.PaletteIntensity;
-                    palette = ScreenPalettes.Brightened(colours0, paletteIntensity);
+                    paletteIntensity = intensity;
                 }
                 var sheet = SpriteSheet.Decode(res0.ReadEntry(res0.Entries[entry]));
+                var palette = ScreenPalettes.Brightened(screens.Colours(0, entry), intensity);
                 frames = new Texture2D[sheet.Count];
                 int w = sheet.Width, h = sheet.Height, row = w * 4;
                 sizes[entry] = new Vector2Int(w, h);
