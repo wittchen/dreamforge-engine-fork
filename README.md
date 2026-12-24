@@ -1,73 +1,119 @@
+<img src="tools/release_icon.svg" width="96" align="right" alt="">
+
 # DreamForge engine
 
-An open-source reimplementation of the engine behind three DreamForge role-playing games, built in Unity 6 (6000.7.1f1), with documentation of their file formats.
+Three role-playing games by DreamForge from the nineties, playable again on today's computers: an open-source reimplementation of their engine in Unity 6, with sharper pictures and mouse look if you want them, and the original's own look and rules if you don't.
 
-**You need your own copy of the games.** This repository holds no game files, artwork, sound, text or level data, and never will; the engine reads the files of your own installation. The HD packages of a release of their own are made from the games' art and open only with your own copy of the game ([docs/hd-textures.md](docs/hd-textures.md#ready-made-pictures)). Code ported from the original programs is marked as such ([Working rules](#working-rules)).
+![The game list with the three games](docs/images/game-list.png)
 
-## Download and install
+**You need your own copy of the games.** This repository and the program hold no game files, sound, text or level data; the engine reads the files of your own installation. The only pictures of the games here are the screenshots on this page. The optional HD pictures are a download of their own and open only beside your copy of the game ([details](docs/hd-textures.md#ready-made-pictures)).
 
-Releases: [github.com/wittchen/dreamforge-engine-fork/releases/latest](https://github.com/wittchen/dreamforge-engine-fork/releases/latest)
+**[Download the latest version](https://github.com/wittchen/dreamforge-engine-fork/releases/latest)** · [Install](#install) · [The games](#the-games) · [Controls](#controls) · [HD pictures](#hd-pictures) · [For developers](#for-developers)
 
-- **Windows 10 or 11:** `DreamForge-win-Setup.exe`, installs for your user with shortcuts on the desktop and in the start menu. Not signed, so Edge and Windows SmartScreen warn, and Smart App Control blocks it while switched on; what to do: [docs/distribution.md](docs/distribution.md).
-- **Linux:** `DreamForge.AppImage` from [v0.1.1](https://github.com/wittchen/dreamforge-engine-fork/releases/tag/v0.1.1), made executable; the versions after it have no Linux package.
-- **macOS 12 or later:** `DreamForge-osx-Setup.pkg` (not in v0.1.0 and v0.1.1), installs into Applications; choose *Install for me only*, then no update needs a password. Not notarized by Apple, so macOS opens it only after *Open Anyway* in *System Settings > Privacy & Security*: [docs/distribution.md](docs/distribution.md#macos-installing-and-the-first-start).
+## The games
 
-- **First start:** DreamForge finds the games in Steam and sets them up on a click ([docs/first-time-setup.md](docs/first-time-setup.md)). For a copy outside Steam, *Choose folder* sets it up from the folder you pick (not in v0.1.0 and v0.1.1); so it goes on macOS too, where the Steam client presumably doesn't install these Windows games.
-- **Updates:** at every start it looks for a new version and updates itself on a click; saves and settings stay.
+All three run from the title to the ending, with fights, conversations, spells, rest, automap, saving and loading, films, music, sounds and voices.
 
-## State of the games
+In the tests each story runs from a new game to an ending. Save often all the same, and expect a slip here and there. What is built, item by item: [docs/roadmap.md](docs/roadmap.md).
 
-Details: [docs/roadmap.md](docs/roadmap.md).
+All pictures below are taken in the engine with [HD pictures](#hd-pictures).
 
-### Ravenloft: Strahd's Possession (1994)
+**Ravenloft: Strahd's Possession** (1994)
 
-The whole game is built, on a port of the original program's logic:
+<p>
+<img src="docs/images/strahd-play.png" width="32%" alt="Strahd's Possession: a tavern in the original's play screen">
+<img src="docs/images/strahd-village.png" width="32%" alt="Strahd's Possession: a village in the whole window">
+<img src="docs/images/strahd-spellbook.png" width="32%" alt="Strahd's Possession: a mage's spell book">
+</p>
 
-- walking the levels, doors, switches, secret walls
-- items and inventory
-- combat
-- dialogue and story
-- spells and rest
-- saving and loading
-- title, menus and character creation
-- automap
-- sound effects, voices and music
-- films and credits
+**Menzoberranzan** (1994)
 
-The story runs from the quick start to both endings in the tests, and every place of it can be walked to. Not yet: checked against the original in play.
+<p>
+<img src="docs/images/menzoberranzan-play.png" width="32%" alt="Menzoberranzan: the village in the original's play screen">
+<img src="docs/images/menzoberranzan-tavern.png" width="32%" alt="Menzoberranzan: inside a tavern">
+<img src="docs/images/menzoberranzan-foe.png" width="32%" alt="Menzoberranzan: an attacker at night">
+</p>
 
-### Menzoberranzan (1994)
+**Ravenloft: Stone Prophet** (1995): a new game can start with the party of your own save of *Strahd's Possession* made here.
 
-- Runs: textured, walkable levels with doors, switches, secret walls and exits; items, inventory, keys and locks; the figures walking, following the party and fighting; the conversations, the companions and the story's scenes; the world map; saving and loading with the original's menu and screens, quick save and quick load; the play screen and the character screen; mouse and keyboard as in the original; the films with their music, sounds and voices, the intro and the credits; the music of the places and of a fight, sound effects and voices with their volumes; the spells of mages and priests, scrolls and wands, and the rest; the title, a party of one's own from the character creation, and the options; the automap with notes, memory and the map of the areas.
+<p>
+<img src="docs/images/stone-prophet-play.png" width="32%" alt="Stone Prophet: a chamber in the original's play screen">
+<img src="docs/images/stone-prophet-desert.png" width="32%" alt="Stone Prophet: a well in the desert">
+<img src="docs/images/stone-prophet-tent.png" width="32%" alt="Stone Prophet: a tent">
+</p>
 
-The story runs from a new game to the ending in the tests, and a way leads to every place it needs. Not yet: played through by hand, and checked against the original in play.
+## Install
 
-### Ravenloft: Stone Prophet (1995)
+| System | File | Good to know |
+|---|---|---|
+| **Windows 10 or 11** | `DreamForge-win-Setup.exe` | Installs for your user. It isn't signed, so Edge and Windows warn: *More info*, then *Run anyway*. Smart App Control blocks it while switched on. |
+| **macOS 12 or later** | `DreamForge-osx-Setup.pkg` | Choose *Install for me only*, then no update needs a password. It isn't notarized by Apple: allow it with *Open Anyway* in *System Settings > Privacy & Security*. |
+| **Linux** | `DreamForge.AppImage` from [v0.1.1](https://github.com/wittchen/dreamforge-engine-fork/releases/tag/v0.1.1) | Make it executable. The versions after it have no Linux package. |
 
-- Runs: textured, walkable levels with doors, locks, chests, pits and moving floors, the desert, water and thirst; the fight against its figures with weapons, thrown things and missiles, experience and levels, the defeat; items, the inventory, potions, documents and the stones that take the party elsewhere; the conversations, the companions, the party's remarks and the story's scenes; saving and loading with the original's menu and screens, quick save and quick load; the films with their music, sounds and voices; the title with its menu, the creation of two characters on the cards, a new game with them or with the party of one of your own saves of the rebuilt *Strahd's Possession*, the options and the credits; the music of the places and of an enemy near, sound effects and voices; the automap with notes and memory; the spells of mages and priests with their books and the window they are cast from, what a class or a people can do without a book, scrolls, wands and staffs, and the rest.
+1. Start **DreamForge**. The game list looks for the games in Steam; **Set up** unpacks what it needs ([how it works](docs/first-time-setup.md)).
+2. A copy from elsewhere, or a Mac, where the Steam client presumably doesn't install these Windows games: **Choose folder** and pick the game's folder.
+3. **Play**.
 
-The story runs from a new game to one of its two endings in the tests, and a way leads to every place it needs. Not yet: played through by hand, and checked against the original in play.
+At every start DreamForge looks for a new version and updates itself on a click; saves and settings stay. More on the warnings, updates and what goes over the network: [docs/distribution.md](docs/distribution.md).
 
-## Playing
+## Controls
 
-- Start **DreamForge** (start menu or desktop), or a player build of your own. The game list opens in a window: a tile per game with its title picture from your own files, whether it is ready, and **Play**, which starts the game in the same window.
-- A game that isn't set up stays grey and says why; the line at the bottom finds it in Steam, and **Set up** unpacks what it needs and writes `data-path.txt`. **Saves folder** opens the folder of the saves and settings.
-- **Get HD pictures** on a game's tile loads finer pixel art for that game from this fork's GitHub (23 to 37 MB per game) and makes it with your own copy of the game, without which it can't be opened; the game then shows it in place of the original's. Free, not for commercial use ([docs/hd-textures.md](docs/hd-textures.md#ready-made-pictures)).
-- **Walking:** W and S or the up and down arrows go forward and back, A and D or the left and right arrows step sideways. Two of them held together walk at a slant of 45 degrees, in all three games, no faster than straight on; in the originals the key pressed last walks alone. With **step mode** on, the party still takes one cell at a time in one direction.
-- **Mouse look** (settings row): off by default, so a game plays with the original's controls. On, the mouse turns and tilts the view and a click acts at the small crosshair in the middle; M switches it during play. In all three games the left button then takes and uses what the crosshair is at, or just beside it, the crosshair shows what is in reach, and the right button puts down what you hold (looking down) or throws it; X selects the next hand. A click at the crosshair never walks. The left Alt (Option) key frees the pointer for the party strip and the menu and catches it again, a question of the game frees it by itself, and Esc frees it until the next click.
-- **H** hides the original's frame and shows the view in the whole window with a party strip, **P** hides that strip; the same keys bring them back.
-- **Quit** in a game goes back to the game list: DreamForge closes its window and starts again. What you haven't saved is lost. Close the list's window to end the program.
-- `-game strahd` (or `menzo`, `prophet`) on the command line skips the list; quitting then ends the program.
-- `-game menzo -film credits` shows *Menzoberranzan*'s credits before the title instead of the intro, `-film 11,18` films by their numbers ([docs/formats/cutscenes.md](docs/formats/cutscenes.md#menzoberranzans-films)); `-game prophet` takes both as well ([its numbers](docs/formats/cutscenes.md#stone-prophets-films)).
-- **Steam** shows you as playing the original game only in a build of your own for macOS or Linux, and in the editor when switched on; the release packages hold nothing of Steam, and Windows builds leave the Steam module out ([docs/data-setup.md](docs/data-setup.md#4-steam-presence)).
+The games play with the original's mouse and keyboard. What this engine adds:
+
+| Key | What it does |
+|---|---|
+| **W A S D** or arrows | walk and step sideways; two together walk at a slant |
+| **M** | mouse look on or off (off by default; the game list has the same switch) |
+| **H** | the original's frame away, the view in the whole window with a party strip |
+| **P** | the party strip away or back |
+
+With **mouse look** on, the mouse turns and tilts the view and clicks act at the crosshair:
+
+| Input | What it does |
+|---|---|
+| left button | takes and uses what the crosshair is at, or just beside it |
+| right button | puts down what you hold (looking down) or throws it |
+| **X** | the next hand |
+| left **Alt** (Option) | frees the pointer for the party strip and the menu, and catches it again |
+| **Esc** | frees the pointer until the next click |
+
+A question of the game frees the pointer by itself, and a click at the crosshair never walks.
+
+- **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
+- **Saves folder** in the list opens the folder of the saves and settings.
+- From the command line, `-game strahd` (or `menzo`, `prophet`) skips the list. *Menzoberranzan* and *Stone Prophet* also take `-film` ([numbers](docs/formats/cutscenes.md)).
+
+## HD pictures
+
+The original on the left, HD on the right:
+
+<p>
+<img src="docs/images/strahd-compare-original.png" width="49%" alt="Strahd's Possession with the original's pictures">
+<img src="docs/images/strahd-compare-hd.png" width="49%" alt="Strahd's Possession with HD pictures">
+</p>
+
+<p>
+<img src="docs/images/menzoberranzan-compare-original.png" width="49%" alt="Menzoberranzan with the original's pictures">
+<img src="docs/images/menzoberranzan-compare-hd.png" width="49%" alt="Menzoberranzan with HD pictures">
+</p>
+
+<p>
+<img src="docs/images/stone-prophet-compare-original.png" width="49%" alt="Stone Prophet with the original's pictures">
+<img src="docs/images/stone-prophet-compare-hd.png" width="49%" alt="Stone Prophet with HD pictures">
+</p>
+
+**Get HD pictures** on a game's tile loads walls, floors, sky, figures, items and the play screen at two to three times the original's detail, in the original's own colours and light (23 to 37 MB per game). They are locked with the game's own files and open only with your copy; HD files you already have are never overwritten.
+
+Free, not for commercial use. Whose models made them, how to make your own, and the file names: [docs/hd-textures.md](docs/hd-textures.md).
 
 ## For developers
 
-- [Unity_DF_Alternative/](Unity_DF_Alternative/): the Unity project. The engine is in `Assets/DreamForge/`: Core, Formats, Simulation and Games without Unity, Presentation with it. Building a player: [docs/data-setup.md](docs/data-setup.md#5-player-builds).
+- [Unity_DF_Alternative/](Unity_DF_Alternative/): the Unity project (6000.7.1f1). The engine is in `Assets/DreamForge/`: Core, Formats, Simulation and Games without Unity, Presentation with it. Building a player: [docs/data-setup.md](docs/data-setup.md#5-player-builds).
 - In the Unity editor, press Play in `Assets/DreamForge/Scenes/Launcher.unity` for the game list, or in a game scene such as `LevelWalkStrahd.unity` for that scene's game.
 - [dotnet/](dotnet/): plain .NET projects over the same sources, for tests without Unity: `dotnet test dotnet/DreamForge.Tests` ([docs/architecture.md](docs/architecture.md#testing)).
 - [docs/](docs/): findings and file formats, checked against the shipped data and, where noted, against the original running in DOSBox.
 - [tools/](tools/): Python programs that read your own game files.
+- **Steam** shows you as playing the original game only in a build of your own for macOS or Linux, and in the editor when switched on; the release packages hold nothing of Steam, and Windows builds leave the Steam module out ([docs/data-setup.md](docs/data-setup.md#4-steam-presence)).
 
 ### Working rules
 
@@ -79,7 +125,7 @@ The story runs from a new game to one of its two endings in the tests, and a way
 
 ### What never goes in
 
-- Game files and anything extracted or converted from them (pictures, sound, text, levels, scripts), raw decompiler output and analysis databases (Ghidra projects), saved games, story spoilers.
+- Game files and anything extracted or converted from them (pictures, sound, text, levels, scripts), raw decompiler output and analysis databases (Ghidra projects), saved games, story spoilers. The one exception: the screenshots in [docs/images/](docs/images/), chosen by the owner for this page; `.gitignore` names each of them.
 - [.gitignore](.gitignore) blocks the usual cases, but `git add -f` gets past it: look at what you stage.
 - On Windows and macOS its rules ignore case: don't name source folders `Game`, `Story`, `Saves` or `Decomp`, they would be left out without a warning.
 

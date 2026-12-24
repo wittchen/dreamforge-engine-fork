@@ -452,3 +452,21 @@ gog.game
 
 # --- The Windows start program of the Velopack packages (tools/velopack/): written for the fork, not decompiled ---
 !/tools/velopack/launcher.c
+
+# --- The screenshots of the README, chosen by the owner (24 December 2026); no other picture of a game goes in ---
+!/docs/images/game-list.png
+!/docs/images/menzoberranzan-compare-hd.png
+!/docs/images/menzoberranzan-compare-original.png
+!/docs/images/menzoberranzan-foe.png
+!/docs/images/menzoberranzan-play.png
+!/docs/images/menzoberranzan-tavern.png
+!/docs/images/stone-prophet-compare-hd.png
+!/docs/images/stone-prophet-compare-original.png
+!/docs/images/stone-prophet-desert.png
+!/docs/images/stone-prophet-play.png
+!/docs/images/stone-prophet-tent.png
+!/docs/images/strahd-compare-hd.png
+!/docs/images/strahd-compare-original.png
+!/docs/images/strahd-play.png
+!/docs/images/strahd-spellbook.png
+!/docs/images/strahd-village.png
