@@ -112,13 +112,18 @@ namespace DreamForge.World
         /// </summary>
         [ContextMenu("Export ALL remaining art for HD (RES0, RES1, RES2, RES7, RES8)")]
         public string ExportAllUiArt() => HdArtExport.Run(this);
+
+        /// <summary>The sky pictures every level shows, by palette set (Games.HdSkyArt), read anew from the game's files.</summary>
+        internal ArtUses SkyUses() => levelsFile != null ? HdSkyArt.Uses(Profile, LevelsFile.Open(levelsFile.Path), ReadGameFile) : new ArtUses();
+
         /// <summary>RES4 entries drawn from HD override files so far this session.</summary>
         public IReadOnlyCollection<int> HdOverridden => textureCache != null ? (IReadOnlyCollection<int>)textureCache.Overridden : Array.Empty<int>();
 
         /// <summary>
         /// Writes the ORIGINAL RES4 textures the current level uses as PNGs to "HD folder\originals\RES4\&lt;entry&gt;.png",
         /// with a list (level NN textures.txt) saying where each is used. For upscaling: put the results in
-        /// "HD folder\RES4\". The colours are the level's own, whatever the party sees in the dark.
+        /// "HD folder\RES4\". The colours are the level's own, also while the party sees in the dark; one that has others in
+        /// the level first using it goes to a file of its own (<see cref="ArtUses.Files"/>).
         /// The folder is outside the repository: never commit it. Returns the list's path.
         /// </summary>
         [ContextMenu("Export this level's textures for HD")]
@@ -128,7 +133,8 @@ namespace DreamForge.World
             var uses = new ArtUses();
             uses.BeginLevel(LevelArt.PaletteSet(host.State, parsedLevel.Header, currentLevel));
             CollectTextureUses(uses);
-            return WriteOriginals(res4, "RES4", uses, $"level {currentLevel:00} textures.txt", $"Level {currentLevel}: RES4 entries it uses", 6, false);
+            var art = EveryLevel();
+            return art == null ? null : WriteOriginals(res4, "RES4", uses, art.Textures, $"level {currentLevel:00} textures.txt", $"Level {currentLevel}: RES4 entries it uses", 6, false, out _);
         }
 
         /// <summary>RES3 entries drawn from HD override files so far this session.</summary>
@@ -148,29 +154,45 @@ namespace DreamForge.World
             var uses = new ArtUses();
             uses.BeginLevel(LevelArt.PaletteSet(host.State, parsedLevel.Header, currentLevel));
             CollectSpriteUses(uses);
-            return WriteOriginals(res3, "RES3", uses, $"level {currentLevel:00} sprites.txt", $"Level {currentLevel}: RES3 sprite entries it draws", 4, true);
+            var art = EveryLevel();
+            return art == null ? null : WriteOriginals(res3, "RES3", uses, art.Sprites, $"level {currentLevel:00} sprites.txt", $"Level {currentLevel}: RES3 sprite entries it draws", 4, true, out _);
         }
 
+        [NonSerialized] LevelArt everyLevel;
+
         /// <summary>
-        /// Writes the ORIGINAL of every RES4 texture and RES3 sprite picture any level uses (Games.LevelArt), once each, to
-        /// "HD folder\originals\RES4" and "...\RES3", with a list of where each is used (all textures.txt, all sprites.txt).
-        /// Reads the game's files anew: the running game, its level and its saves stay as they are. A picture used by levels
-        /// of different palettes is written in the first one's. Returns a summary.
+        /// What every level uses, read anew from the game's files by the first export: which palette set comes first for an
+        /// entry, and so the names of the files, one level alone doesn't tell. Null when the levels can't be read.
         /// </summary>
-        [ContextMenu("Export ALL HD originals (every level)")]
-        public string ExportAllHdOriginals()
+        LevelArt EveryLevel()
         {
-            if (hdFolder == null || levelsFile == null || res4 == null || res3 == null || colors == null) { Debug.LogWarning("[HD] nothing to export"); return null; }
-            LevelArt art;
-            try { art = LevelArt.Of(Profile, LevelsFile.Open(levelsFile.Path), ReadGameFile); }
+            if (everyLevel != null) return everyLevel;
+            try { return everyLevel = LevelArt.Of(Profile, LevelsFile.Open(levelsFile.Path), ReadGameFile); }
             catch (Exception ex)
             {
                 Debug.LogError($"[HD] the levels could not be read: {ex.GetType().Name}: {ex.Message}");
                 return null;
             }
-            WriteOriginals(res4, "RES4", art.Textures, "all textures.txt", $"All {art.Levels} levels: RES4 entries used", 4, false);
-            WriteOriginals(res3, "RES3", art.Sprites, "all sprites.txt", $"All {art.Levels} levels: RES3 sprite entries drawn", 3, true);
-            string summary = $"{art.Levels} levels: {art.Textures.Count} RES4 textures, {art.Sprites.Count} RES3 sprite pictures -> {System.IO.Path.Combine(hdFolder, "originals")}";
+        }
+
+        /// <summary>
+        /// Writes the ORIGINAL of every RES4 texture and RES3 sprite picture any level uses (Games.LevelArt) to
+        /// "HD folder\originals\RES4" and "...\RES3", with a list of where each is used (all textures.txt, all sprites.txt),
+        /// and for tools/hd_upscale.py which wall textures meet (neighbours.txt, Games.HdNeighbours). Reads the
+        /// game's files anew: the running game, its level and its saves stay as they are. A picture that has other colours in
+        /// levels of different palettes is written once for each (<see cref="ArtUses.Files"/>). Returns a summary.
+        /// </summary>
+        [ContextMenu("Export ALL HD originals (every level)")]
+        public string ExportAllHdOriginals()
+        {
+            if (hdFolder == null || levelsFile == null || res4 == null || res3 == null || colors == null) { Debug.LogWarning("[HD] nothing to export"); return null; }
+            var art = EveryLevel();
+            if (art == null) return null;
+            WriteOriginals(res4, "RES4", art.Textures, art.Textures, "all textures.txt", $"All {art.Levels} levels: RES4 entries used", 4, false, out int textures);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(hdFolder, "originals", "RES4", "neighbours.txt"),
+                                        HdNeighbours.List(HdNeighbours.Of(Profile, LevelsFile.Open(levelsFile.Path), ReadGameFile, art.Textures)));
+            WriteOriginals(res3, "RES3", art.Sprites, art.Sprites, "all sprites.txt", $"All {art.Levels} levels: RES3 sprite entries drawn", 3, true, out int sprites);
+            string summary = $"{art.Levels} levels: {art.Textures.Count} RES4 textures in {textures} files, {art.Sprites.Count} RES3 sprite pictures in {sprites} files -> {System.IO.Path.Combine(hdFolder, "originals")}";
             Debug.Log($"[HD] {summary}");
             return summary;
         }
@@ -218,34 +240,35 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// Writes the original PNG (alpha kept) of each entry of <paramref name="res"/> and a list; returns the list's path.
-        /// The pictures come from caches of its own, one per palette set (<see cref="ArtUses.PaletteSets"/>) and freed when
-        /// it is done: the shown level's stay as they are, and theirs may have other colours (LevelTextureCache.Recolour).
+        /// Writes the original PNGs (alpha kept) of <paramref name="uses"/>, entries of <paramref name="res"/>, and a list;
+        /// returns the list's path. <paramref name="all"/>, every level's uses, gives the files their names (<see cref="ArtUses.Files"/>).
+        /// The pictures come from caches of its own, one per palette set and freed when it is done: the shown level's stay as
+        /// they are, and theirs may have other colours (LevelTextureCache.Recolour). They have COLORS' own brightness, not the
+        /// option's, which an HD file would keep for good.
         /// </summary>
-        string WriteOriginals(ResFile res, string sub, ArtUses uses, string listName, string title, int perLine, bool sprites)
+        string WriteOriginals(ResFile res, string sub, ArtUses uses, ArtUses all, string listName, string title, int perLine, bool sprites, out int written)
         {
             string outDir = System.IO.Path.Combine(hdFolder, "originals", sub);
             System.IO.Directory.CreateDirectory(outDir);
             var sb = new StringBuilder();
             sb.AppendLine($"# {title}. Original PNGs (transparency kept) are in this folder;");
             sb.AppendLine($"# upscaled files go in {System.IO.Path.Combine(hdFolder, sub)} with the same name. Never commit any of it.");
-            int written = 0;
+            sb.AppendLine("# <entry>_p<set>.png: the entry in the colours of palette set <set> (COLORS), where they are others than those of <entry>.png.");
+            written = 0;
             var caches = new Dictionary<int, LevelTextureCache>();
             try
             {
-                foreach (var kv in uses)
+                foreach (var file in uses.Files(all, new ArtColours(res, Profile.Textures, colors, sprites)))
                 {
-                    if (kv.Key == LevelTextures.Placeholder) continue;
-                    int set = uses.PaletteSets[kv.Key];
-                    if (!caches.TryGetValue(set, out var cache))
-                        caches[set] = cache = new LevelTextureCache(res, Profile.Textures, ScreenPalettes.Brightened(colors.Get(set), paletteIntensity), material,
-                                                                    spriteCanvas: sprites, spriteCanvasHeight: Sprites.CanvasHeight);
-                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, kv.Key + ".png"), cache.OriginalPng(kv.Key, out var size));
+                    if (!caches.TryGetValue(file.PaletteSet, out var cache))
+                        caches[file.PaletteSet] = cache = new LevelTextureCache(res, Profile.Textures, colors.Get(file.PaletteSet), material,
+                                                                                spriteCanvas: sprites, spriteCanvasHeight: Sprites.CanvasHeight);
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, file.Name + ".png"), cache.OriginalPng(file.Entry, out var size));
                     written++;
-                    var levels = kv.Value.Where(u => u.StartsWith("L") && u.Contains(": ")).Select(u => int.Parse(u.Substring(1, u.IndexOf(':') - 1))).Distinct().OrderBy(x => x).ToList();
+                    var levels = file.Uses.Where(u => u.StartsWith("L") && u.Contains(": ")).Select(u => int.Parse(u.Substring(1, u.IndexOf(':') - 1))).Distinct().OrderBy(x => x).ToList();
                     string where = levels.Count > 0 ? $"levels {string.Join(",", levels)}; " : "";
-                    sb.AppendLine($"{kv.Key}.png ({size.x}x{size.y}{(cache.IsMasked(kv.Key) ? ", with transparency" : "")}): {where}" +
-                                  $"{string.Join("; ", kv.Value.Take(perLine))}{(kv.Value.Count > perLine ? $" (+{kv.Value.Count - perLine} more)" : "")}");
+                    sb.AppendLine($"{file.Name}.png ({size.x}x{size.y}{(cache.IsMasked(file.Entry) ? ", with transparency" : "")}): {where}" +
+                                  $"{string.Join("; ", file.Uses.Take(perLine))}{(file.Uses.Count > perLine ? $" (+{file.Uses.Count - perLine} more)" : "")}");
                 }
             }
             finally { foreach (var cache in caches.Values) cache.Dispose(); }
@@ -607,7 +630,7 @@ namespace DreamForge.World
             return false;
         }
 
-        byte[] ReadGameFile(string name)
+        internal byte[] ReadGameFile(string name)
         {
             string path = FilmFiles.Resolve(game, name, localFolderOverride, out string error);     // a film's name may have a folder before it
             if (path == null) throw new System.IO.FileNotFoundException(error);
@@ -674,6 +697,7 @@ namespace DreamForge.World
             parsedLevel = here.Data;
             currentLevel = here.Number;
             UsePaletteSet(paletteSet);
+            ShowOverridesOfPlace();
             levelTextures = res4 != null && init != null ? LevelTextures.Of(res4, parsedLevel, init, Profile.Textures) : null;
             doorCells = SimulationDoorCells();
             Build();
@@ -832,6 +856,7 @@ namespace DreamForge.World
             res4 = null;
             palette = null;
             init = null;
+            everyLevel = null;
             try
             {
                 string resPath = DataPaths.Resolve(game, "RES4", localFolderOverride, out string e1);
@@ -895,6 +920,22 @@ namespace DreamForge.World
             if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
             shadeColours = null;
             shadeColoursOf = (-1, -1, null);
+            ShowOverridesOfPlace();
+        }
+
+        /// <summary>
+        /// The HD files are those of the level's palette set, in a level of regions of the one the scene frame's party stands
+        /// in (<see cref="LevelArt.PaletteSet"/>), also while the party sees in the dark; the colours it sees then come when they are drawn.
+        /// </summary>
+        void ShowOverridesOfPlace()
+        {
+            if (!Simulated || parsedLevel == null || textureCache == null) return;
+            var frame = host.State.Scene;
+            int set = LevelArt.PaletteSet(host.State, parsedLevel.HeaderAt(frame.PartyX >> 16, frame.PartyY >> 16), currentLevel);
+            textureCache.ShowOverridesOf(set, PaletteOf);
+            hdFloorOf = default;     // the set may have other files
+            spriteCache?.ShowOverridesOf(set, PaletteOf);
+            Palette PaletteOf(int n) => colors != null && n >= 0 && n < colors.Count ? colors.Get(n) : null;
         }
 
         /// <summary>The game's shade tables (ViewLayout.ShadeTables, P); null: a shade step takes one off the colour's number.</summary>
@@ -934,6 +975,7 @@ namespace DreamForge.World
         {
             int before = paletteSet;
             UsePaletteSet(set);
+            ShowOverridesOfPlace();
             if (paletteSet == before || root == null || shadeTables != null) return false;
             RebuildWalls();
             return true;
@@ -1185,15 +1227,9 @@ namespace DreamForge.World
         {
             if (skyPictures.TryGetValue(entry, out var p)) return p;
             p = default;
-            if (res8 != null && entry >= 0 && entry < res8.Entries.Count)
-            {
-                // An entry of no length stands where the next one does, and the original reads from there without asking for
-                // its length (0x00050ca0): P's fifth cloud tile shows as its sixth.
-                int read = entry;
-                while (read + 1 < res8.Entries.Count && res8.Entries[read].Size == 0) read++;
-                try { p = Picture.Of(SpriteSheet.Decode(res8.ReadEntry(res8.Entries[read])), 0, Profile.View.SkyPictures, entry); }
+            if (res8 != null)
+                try { p = ViewSky.Read(res8, Profile.View.SkyPictures, entry); }
                 catch (Exception ex) { Debug.LogWarning($"[WALK] sky picture {entry}: {ex.Message}"); }
-            }
             skyPictures[entry] = p;
             return p;
         }
@@ -1275,6 +1311,7 @@ namespace DreamForge.World
                 var sky = h.Sky < sets.Length && res8 != null ? sets[h.Sky] : null;
                 var objects = sky != null && h.Sky < state.SkyObjects.Length ? (SkyObject[])state.SkyObjects[h.Sky].Clone() : null;
                 backdrop.SetLevel(viewTables, h, backdropFloor, backdropCeiling, palette, Profile.View, sky, objects, SkyPicture);
+                backdrop.SetHdSky(HdArt, colors, LevelArt.PaletteSet(state, h, currentLevel));
                 backdropHour = frame.Hour;
                 backdropChanged = false;
             }
@@ -1304,6 +1341,35 @@ namespace DreamForge.World
             }
             backdrop.Refresh(currentLevel, p.x, p.z, facing, light, dark, frame.PartyDarkness, Profile.View.LightLevelScale, OriginalView.Value, eye,
                              System.Math.Sign(player.Pitch), frame.Fog);
+            ShowHdFloor(p.x, p.z);
+        }
+
+        HdFloorView hdFloor;
+        /// <summary>The HD files of the floor's and the ceiling's tile (null: none), and the cache and the entries they were looked up for.</summary>
+        string hdFloorFile, hdCeilingFile;
+        [NonSerialized] (LevelTextureCache Cache, int Floor, int Ceiling) hdFloorOf;
+
+        /// <summary>
+        /// Lays the HD pictures of the floor's and the ceiling's tile, where there are files, over the picture behind the view,
+        /// for the party at (<paramref name="x"/>, <paramref name="y"/>) in cells and the camera's yaw, also between whole degrees.
+        /// </summary>
+        void ShowHdFloor(double x, double y)
+        {
+            int floor = backdropTextureBase + (animatedFloor.Count > 0 ? Profile.View.AnimatedFloorFirst + floorFrame : backdropFloorNumber);
+            int ceiling = backdropCeiling != null ? backdropTextureBase + BackdropNumbers(parsedLevel.Header).Ceiling : -1;
+            if (hdFloorOf != (textureCache, floor, ceiling))
+            {
+                hdFloorOf = (textureCache, floor, ceiling);
+                hdFloorFile = textureCache.OverridePath(floor);
+                hdCeilingFile = textureCache.OverridePath(ceiling);
+            }
+            if (hdFloor == null)
+            {
+                if (hdFloorFile == null && hdCeilingFile == null) return;
+                hdFloor = new HdFloorView(backdrop.Picture);
+            }
+            double yaw = player.transform.eulerAngles.y;
+            hdFloor.Show(backdrop.Scene, textureCache, floor, ceiling, hdFloorFile, hdCeilingFile, x, y, Profile.AnglesClockwise ? yaw : 360 - yaw);
         }
 
         /// <summary>The header the picture behind was set up with: the party's region's.</summary>
@@ -1328,6 +1394,7 @@ namespace DreamForge.World
             textureCache?.Dispose();
             spriteCache?.Dispose();
             if (spriteQuad != null) Destroy(spriteQuad);
+            hdFloor?.Destroy();
             backdrop?.Destroy();
             wallShade?.Destroy();
             hdArt?.Dispose();

@@ -52,10 +52,60 @@ namespace DreamForge.World
 
         /// <summary>
         /// HD override folder for these entries (docs/hd-textures.md), e.g. "...\menzo_hd\RES4", or null. When a
-        /// file "&lt;entry&gt;.png" is there, it is used instead of the decoded original, with bilinear filtering and
-        /// mipmaps. Its size is free; the same UVs map it onto the same face. Entries without a file stay original.
+        /// file "&lt;entry&gt;.png" is there, or one for the palette set shown (<see cref="ShowOverridesOf"/>), it is used
+        /// instead of the decoded original, with sharp pixels up close and mipmaps in the distance. Its size is free; the same UVs map it onto
+        /// the same face. Entries without a file stay original.
         /// </summary>
         public string OverrideFolder { get; set; }
+
+        int overrideSet = -1;
+        Palette overridePalette;    // the set's; null: none shown yet, the cache's
+        readonly Dictionary<int, string> overridePaths = new Dictionary<int, string>();     // the files loaded, by key
+
+        /// <summary>The palette the HD files are drawn in, whatever the option Brightness and what the party sees in the dark.</summary>
+        Palette OverridePalette => overridePalette ?? palette;
+
+        /// <summary>
+        /// The HD files are those for palette set <paramref name="set"/> from now on (Games.LevelArt.Override): the level's or
+        /// the region's, not that of a party that sees in the dark, which has no files of its own. What is drawn already
+        /// changes its file where that set has another one (P, whose cache stays while the colours change from cell to cell).
+        /// <paramref name="paletteOf"/> gives the set's palette as COLORS has it, which the HD files are drawn in: from it they
+        /// are taken to the colours shown and darkened with the distance (Simulation.PaletteShade.PictureSteps).
+        /// </summary>
+        public void ShowOverridesOf(int set, Func<int, Palette> paletteOf)
+        {
+            if (set == overrideSet) return;
+            overrideSet = set;
+            overridePalette = paletteOf(set);
+            FillPalette(overridePaletteTexture, forOverrides: true);
+            if (string.IsNullOrEmpty(OverrideFolder) || !System.IO.Directory.Exists(OverrideFolder)) return;
+            foreach (int key in new List<int>(textures.Keys))
+            {
+                overridePaths.TryGetValue(key, out string loaded);
+                if (OverridePath(key) == loaded) continue;
+                if (originals.TryGetValue(key, out var original))
+                {
+                    UnityEngine.Object.Destroy(textures[key]);
+                    originals.Remove(key);
+                    textures[key] = original;
+                    Overridden.Remove(key);
+                    overridePaths.Remove(key);
+                    plain.Remove(key);
+                    stale.Add(key);     // the original's colours may be an earlier palette's
+                }
+                LoadOverride(key);
+                foreach (var m in new List<Material>(dressed.Keys))
+                {
+                    var (shown, shading) = dressed[m];
+                    if (shown != key) continue;
+                    int queue = m.renderQueue;      // a see-through picture and a shadow have their own
+                    Dress(m, key, shading);
+                    m.renderQueue = queue;
+                }
+            }
+        }
+
+        readonly Dictionary<Material, (int Key, int Shading)> dressed = new Dictionary<Material, (int, int)>();     // what each material draws
 
         /// <summary>
         /// Which entries the original darkens and how (Simulation.WallShade.Mode, SpriteMode): -1 not, 0 by the wall's
@@ -63,7 +113,8 @@ namespace DreamForge.World
         /// 3 by the sprite card's depth. Null: none. A wall's material (0, 1) gets its shade steps 0 to WallShade.MostSteps
         /// as a texture array (_ShadeTex); a decal's or sprite's (2, 3) its palette indices and the palette (_IndexTex,
         /// _PaletteTex, Simulation.PaletteShade), from which the shader draws any step. Keyword _WALLSHADE_ON; the shader
-        /// picks the step (WallShadeView). HD overrides are not shaded.
+        /// picks the step (WallShadeView). An HD override gets the original's palette indices too, whatever it is on and also
+        /// when nothing is darkened (-1), and takes the colours and the shade of those beneath each of its pixels (_ShadePicture).
         /// </summary>
         public Func<int, int> WallShading { get; set; }
 
@@ -82,11 +133,8 @@ namespace DreamForge.World
             bool other = newPalette != palette;
             palette = newPalette;
             colours = newColours;
-            if (paletteTexture != null)
-            {
-                paletteTexture.SetPixelData(DreamForge.Simulation.PaletteShade.Steps(palette, colours), 0);
-                paletteTexture.Apply(false, false);
-            }
+            FillPalette(paletteTexture, forOverrides: false);
+            FillPalette(overridePaletteTexture, forOverrides: true);
             if (!other) return;
             foreach (int key in textures.Keys)
             {
@@ -103,22 +151,28 @@ namespace DreamForge.World
         }
 
         readonly Dictionary<int, Texture2DArray> shadeSteps = new Dictionary<int, Texture2DArray>();
-        readonly Dictionary<int, Texture2D> indexTextures = new Dictionary<int, Texture2D>();
-        Texture2D paletteTexture;
+        readonly Dictionary<(int Key, bool Filled), Texture2D> indexTextures = new Dictionary<(int, bool), Texture2D>();
+        Texture2D paletteTexture, overridePaletteTexture;
         readonly HashSet<int> plain = new HashSet<int>();     // the keys a material draws as decoded, not from indices
         readonly HashSet<int> stale = new HashSet<int>();     // the keys whose decoded texture is in an earlier palette; nothing draws them
 
         /// <summary>Entries loaded from the override folder so far.</summary>
         public System.Collections.Generic.HashSet<int> Overridden { get; } = new System.Collections.Generic.HashSet<int>();
 
-        /// <summary>Path of the override file for <paramref name="key"/> (whether or not it exists), or null.</summary>
-        public string OverridePath(int key) =>
-            string.IsNullOrEmpty(OverrideFolder) || key < 0 ? null : System.IO.Path.Combine(OverrideFolder, key + ".png");
+        /// <summary>Path of the override file for <paramref name="key"/> in the palette set shown, or null when there is none.</summary>
+        public string OverridePath(int key)
+        {
+            if (string.IsNullOrEmpty(OverrideFolder) || key < 0) return null;
+            string PathOf(string name) => System.IO.Path.Combine(OverrideFolder, name + ".png");
+            string found = DreamForge.Games.LevelArt.Override(key, overrideSet, name => System.IO.File.Exists(PathOf(name)));
+            return found != null ? PathOf(found) : null;
+        }
 
-        Texture2D LoadOverride(int key)
+        /// <summary>Puts the override file of <paramref name="key"/>, if there is one, in the place of its decoded texture, which stays for its size.</summary>
+        void LoadOverride(int key)
         {
             string path = OverridePath(key);
-            if (path == null || !System.IO.File.Exists(path)) return null;
+            if (path == null) return;
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true, linear: false)
             {
                 name = $"{(spriteCanvas ? "RES3" : "RES4")} entry {key} (HD override)", filterMode = FilterMode.Trilinear,
@@ -128,11 +182,13 @@ namespace DreamForge.World
             {
                 Warnings.Add($"HD override {path} could not be read; using the original");
                 UnityEngine.Object.Destroy(t);
-                return null;
+                return;
             }
             t.wrapMode = TextureWrapMode.Clamp;
             Overridden.Add(key);
-            return t;
+            overridePaths[key] = path;
+            originals[key] = textures[key];
+            textures[key] = t;
         }
 
         /// <summary>
@@ -210,20 +266,24 @@ namespace DreamForge.World
         }
 
         // Gives a material everything that depends on the picture it draws: the texture (an HD file's when there is one), the
-        // shade steps or palette indices (an HD picture is not shaded) and the cut-out of a masked wall.
+        // shade steps or palette indices (an HD picture always the indices) and the cut-out of a masked wall.
         void Dress(Material m, int key, int shading)
         {
+            dressed[m] = (key, shading);
             m.mainTexture = key < 0 ? Texture2D.whiteTexture : Texture(key);
-            if (shading >= 0 && key != LevelTextures.Placeholder && !originals.ContainsKey(key) && res != null && palette != null)
+            bool hd = originals.ContainsKey(key);
+            m.SetFloat("_ShadePicture", hd ? 1f : 0f);
+            if ((shading >= 0 || hd) && key != LevelTextures.Placeholder && res != null && palette != null)
             {
-                if (shading >= DreamForge.Simulation.WallShade.ByRow || WallsByIndex)
+                bool indexed = hd || shading >= DreamForge.Simulation.WallShade.ByRow || WallsByIndex;
+                if (indexed)
                 {
-                    m.SetFloat("_ShadeIndexed", 1f);
-                    m.SetTexture("_IndexTex", IndexTexture(key));
-                    m.SetTexture("_PaletteTex", PaletteTexture());
+                    m.SetTexture("_IndexTex", IndexTexture(key, filled: hd));
+                    m.SetTexture("_PaletteTex", PaletteTexture(forOverrides: hd));
                 }
                 else
                     m.SetTexture("_ShadeTex", ShadeSteps(key));
+                m.SetFloat("_ShadeIndexed", indexed ? 1f : 0f);
                 m.SetFloat("_ShadeFixed", shading);
                 m.EnableKeyword("_WALLSHADE_ON");
                 if (spriteCanvas && IsMasked(key))
@@ -236,7 +296,7 @@ namespace DreamForge.World
             else
             {
                 m.DisableKeyword("_WALLSHADE_ON");
-                if (key >= 0 && plain.Add(key) && stale.Remove(key)) DecodeAgain(key);
+                if (key >= 0 && !hd && plain.Add(key) && stale.Remove(key)) DecodeAgain(key);
             }
             bool masked = IsMasked(key);
             if (masked) m.EnableKeyword("_ALPHATEST_ON"); else m.DisableKeyword("_ALPHATEST_ON");
@@ -273,11 +333,9 @@ namespace DreamForge.World
         public Texture2D Texture(int key)
         {
             if (textures.TryGetValue(key, out var t)) return t;
-            t = Decode(key);
-            var hd = LoadOverride(key);
-            if (hd != null) { originals[key] = t; textures[key] = hd; return hd; }
-            textures[key] = t;
-            return t;
+            textures[key] = Decode(key);
+            LoadOverride(key);
+            return textures[key];
         }
 
         readonly Dictionary<int, Texture2D> originals = new Dictionary<int, Texture2D>();
@@ -344,10 +402,11 @@ namespace DreamForge.World
         /// <summary>
         /// The entry's palette indices and cover (Simulation.PaletteShade.Pack), two bytes a texel, the same size and
         /// orientation as its texture: a sprite on its own canvas, a masked wall on the wall canvas, else the decoded image.
+        /// <paramref name="filled"/>: for an HD picture, with indices where nothing is drawn too (PaletteShade.FillUncovered).
         /// </summary>
-        Texture2D IndexTexture(int key)
+        public Texture2D IndexTexture(int key, bool filled)
         {
-            if (indexTextures.TryGetValue(key, out var t)) return t;
+            if (indexTextures.TryGetValue((key, filled), out var t)) return t;
             var size = Size(key);
             byte[] packed;
             if (IsMasked(key) && spriteCanvas)
@@ -359,6 +418,7 @@ namespace DreamForge.World
                 packed = MaskedWallPacked(MaskedWallShape(key, warn: false));
             else
                 packed = DreamForge.Simulation.PaletteShade.Pack(WallTexture.Decode(res, res.Entries[key], layout).Image.Pixels, null);
+            if (filled) DreamForge.Simulation.PaletteShade.FillUncovered(packed, size.x);
             t = new Texture2D(size.x, size.y, TextureFormat.RG16, mipChain: false, linear: true)
             {
                 name = $"{(spriteCanvas ? "RES3" : "RES4")} entry {key} (palette indices)", filterMode = FilterMode.Point,
@@ -366,7 +426,7 @@ namespace DreamForge.World
             };
             t.SetPixelData(BottomUp(packed, size.x, size.y, 2), 0);
             t.Apply(false, makeNoLongerReadable: true);
-            return indexTextures[key] = t;
+            return indexTextures[(key, filled)] = t;
         }
 
         /// <summary>A masked wall's indices and cover on the wall canvas from the top-left, as MaskedWallRgba places it.</summary>
@@ -381,17 +441,30 @@ namespace DreamForge.World
             return o;
         }
 
-        /// <summary>The palette's colours at every shade step, a row each, for the shader (sRGB, as the textures are).</summary>
-        Texture2D PaletteTexture()
+        /// <summary>
+        /// The palette's colours at every shade step, a row each, for the shader (sRGB, as the textures are);
+        /// <paramref name="forOverrides"/>: with the contrast each step leaves and one more row, the palette the HD files are drawn in.
+        /// </summary>
+        public Texture2D PaletteTexture(bool forOverrides)
         {
-            if (paletteTexture != null) return paletteTexture;
-            paletteTexture = new Texture2D(Palette.Colours, DreamForge.Simulation.WallShade.MostSteps + 1, TextureFormat.RGBA32, mipChain: false, linear: false)
+            var t = forOverrides ? overridePaletteTexture : paletteTexture;
+            if (t != null) return t;
+            t = new Texture2D(Palette.Colours, DreamForge.Simulation.WallShade.MostSteps + (forOverrides ? 2 : 1), TextureFormat.RGBA32, mipChain: false, linear: false)
             {
-                name = "Level palette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+                name = forOverrides ? "Level palette (HD overrides)" : "Level palette",
+                filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
             };
-            paletteTexture.SetPixelData(DreamForge.Simulation.PaletteShade.Steps(palette, colours), 0);
-            paletteTexture.Apply(false, makeNoLongerReadable: false);
-            return paletteTexture;
+            if (forOverrides) overridePaletteTexture = t; else paletteTexture = t;
+            FillPalette(t, forOverrides);
+            return t;
+        }
+
+        void FillPalette(Texture2D t, bool forOverrides)
+        {
+            if (t == null) return;
+            t.SetPixelData(forOverrides ? DreamForge.Simulation.PaletteShade.PictureSteps(palette, OverridePalette, colours)
+                                        : DreamForge.Simulation.PaletteShade.Steps(palette, colours), 0);
+            t.Apply(false, makeNoLongerReadable: false);
         }
 
         readonly Dictionary<int, Palette> darkerPalettes = new Dictionary<int, Palette>();
@@ -526,7 +599,8 @@ namespace DreamForge.World
             foreach (var t in indexTextures.Values) UnityEngine.Object.Destroy(t);
             indexTextures.Clear();
             if (paletteTexture != null) UnityEngine.Object.Destroy(paletteTexture);
-            paletteTexture = null;
+            if (overridePaletteTexture != null) UnityEngine.Object.Destroy(overridePaletteTexture);
+            paletteTexture = overridePaletteTexture = null;
             foreach (var m in materials.Values) UnityEngine.Object.Destroy(m);
             foreach (var t in textures.Values) UnityEngine.Object.Destroy(t);
             foreach (var t in originals.Values) UnityEngine.Object.Destroy(t);
@@ -541,6 +615,8 @@ namespace DreamForge.World
             originals.Clear();
             plain.Clear();
             stale.Clear();
+            dressed.Clear();
+            overridePaths.Clear();
         }
     }
 }

@@ -2254,6 +2254,9 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.HandUse.RearmHand` | Placeholder | the portrait marked for redrawing (portrait_dirty) is the presentation's |
 | `DreamForge.Simulation.HandUse.SelectNextHand` | Placeholder | the two portraits marked for redrawing (portrait_dirty) are the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
 | `DreamForge.Simulation.HandUse.SetHandCooldown` | Placeholder | the hand button drawn in a given state is the presentation's: the hand's state comes from its busy time (PlayScreen.HandState) |
+| `DreamForge.Simulation.HdFloor` | Addition | HD pictures of floor and ceiling; the original draws its 64 x 64 tiles |
+| `DreamForge.Simulation.HdFloorPlane` | Addition | HD pictures of floor and ceiling; the original draws its 64 x 64 tiles |
+| `DreamForge.Simulation.HdFrameComposer` | Addition | HD pictures on the play screen, 24.12.2026 |
 | `DreamForge.Simulation.IndexedCanvas.Line` | Addition | each pixel is recorded as a one-pixel rectangle, which every replay of the calls (HD) draws as it is; pixels off the canvas are left out, where the original wrote past the screen |
 | `DreamForge.Simulation.InputEvent.Turn` | Addition | mouse look turns the view at once; the rules take the facing over in the next frame |
 | `DreamForge.Simulation.InputState.EscapePressed` | Addition | CODE.1's Esc bit beside CODE.2's keyboard: the creation runs in the game's program, whose keyboard handler is CODE.2's and posts no Esc |

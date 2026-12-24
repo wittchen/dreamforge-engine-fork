@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
@@ -13,8 +14,11 @@ namespace DreamForge.World
     ///
     /// It is composed by <see cref="PlayScreen.Compose"/> with the party strip drawn in, in the level's palette, and
     /// composed again when the level's picture set or palette or the save changes. Only its viewport pixels in the see-through colour
-    /// show the 3D view. It has no HD override and no labels. The screen is shown on a 4:3 display, so a pixel is 5/3 as wide
+    /// show the 3D view. The screen is shown on a 4:3 display, so a pixel is 5/3 as wide
     /// as it is tall, the wall texel shape.
+    ///
+    /// Once a picture it shows has an HD file (docs/hd-textures.md) it is composed at four times the size with it
+    /// (<see cref="HdFrameComposer"/>), and stays so; without any it is what it was, pixel for pixel.
     ///
     /// A layout with a <see cref="PlayScreenLayout.Compass"/> (S) gets the compass drawn over the composed frame as a
     /// texture of its own (<see cref="PlayScreen.Compass"/>, from the player's yaw by the profile's angle rule), redrawn
@@ -27,15 +31,8 @@ namespace DreamForge.World
     {
         [SerializeField] bool show = true;
 
-        /// <summary>
-        /// OBSERVED in the original: its frame is purple. The frame's colours 104-127 show as palette 0's
-        /// colours 152-175 (checked pixel by pixel against a DOSBox screenshot: mean error 80 -> 23 per pixel).
-        /// Why (an interface colour option, the party, the area) is not known.
-        /// </summary>
-        public const int ObservedColourShift = 48, ShiftedFirst = 104, ShiftedLast = 127;
-
-        /// <summary>M's play screen in RES2 (the HD export writes it), and a play screen's size in pixels.</summary>
-        public const int ScreenEntry = 95, Width = 320, Height = 400;
+        /// <summary>A play screen's size in pixels.</summary>
+        public const int Width = 320, Height = 400;
         public const float DisplayAspect = 4f / 3f;
         public static readonly RectInt Viewport = new RectInt(32, 4, 256, 256);
 
@@ -124,23 +121,75 @@ namespace DreamForge.World
             if (Sheet(l.Group, top) == null) throw new InvalidOperationException($"RES{l.Group} entry {top} (play screen) is missing");
             var g = StripState;
             var canvas = PlayScreen.Compose(l, composedSet, Sheet, g != null ? g.Party : composedSave?.Party, ItemIcon, loader.Profile.Text, g);
-            if (onlyIfChanged && frame != null && composedPx != null && SamePixels(canvas.Px, composedPx)) return true;
+            if (hdFrame == null && onlyIfChanged && frame != null && composedPx != null && SamePixels(canvas.Px, composedPx)) return true;
+            string half = l.SecondHalfEntry >= 0 ? $", {l.SecondHalfEntry + composedSet * l.SetStride}" : "";
+            string name = $"RES{l.Group} entries {top}{half} (play screen, set {composedSet})";
+            if (hdFrame != null || HasHdFiles && HdFrameComposer.Overridden(canvas, HdPicture))
+            {
+                if (!ShowHd(canvas, name, onlyIfChanged)) return true;
+                compassKey = int.MinValue;
+                compassShade = null;
+                LoadError = null;
+                return true;
+            }
             composedPx = canvas.Px;
             byte[] rgba = canvas.ToRgba(ComposedPalette(), true);   // bottom row first, for the texture
             for (int y = Viewport.yMin; y < Viewport.yMax; y++)
                 for (int x = Viewport.xMin; x < Viewport.xMax; x++)
                     if (l.SeeThroughColour < 0 || canvas.Px[y * Width + x] == l.SeeThroughColour)
                         rgba[((Height - 1 - y) * Width + x) * 4 + 3] = 0;
-            string half = l.SecondHalfEntry >= 0 ? $", {l.SecondHalfEntry + composedSet * l.SetStride}" : "";
-            SetFrame(rgba, Width, Height, $"RES{l.Group} entries {top}{half} (play screen, set {composedSet})");
+            SetFrame(rgba, Width, Height, name);
             compassKey = int.MinValue;   // redraw the compass in the new palette
             compassShade = null;
             LoadError = null;
             return true;
         }
 
+        // ---- the HD pictures ----
+
+        /// <summary>The frame at four times the size, from the first HD picture on; null: the originals alone.</summary>
+        HdFrameComposer hdFrame;
+
+        /// <summary>
+        /// The frame with the HD pictures: only what changed is composed anew, all of it unless <paramref name="onlyIfChanged"/>.
+        /// Returns whether the texture changed.
+        /// </summary>
+        bool ShowHd(IndexedCanvas canvas, string name, bool onlyIfChanged)
+        {
+            var l = Layout;
+            hdFrame ??= new HdFrameComposer(Width, Height, new ScreenBox(Viewport.x, Viewport.y, Viewport.width, Viewport.height), l.SeeThroughColour);
+            composedPx = null;   // not read any more
+            if (!onlyIfChanged) hdFrame.Forget();
+            if (!hdFrame.Compose(canvas, ComposedPalette(), FilePalette(), HdPicture)) return false;
+            if (frame == null || frame.width != hdFrame.Width)
+            {
+                if (frame != null) Destroy(frame);
+                frame = new Texture2D(hdFrame.Width, hdFrame.Height, TextureFormat.RGBA32, false)
+                    { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            }
+            frame.name = name + ", HD";
+            frame.SetPixelData(hdFrame.Px, 0);
+            frame.Apply(false, false);
+            return true;
+        }
+
+        bool HasHdFiles => loader.HdArt.HasAny("RES0") || loader.HdArt.HasAny("RES1") || loader.HdArt.HasAny("RES2");
+
+        HdPixels HdPicture(Picture p)
+        {
+            var img = loader.HdArt.Get(p.Res, p.Entry, p.Frame, p.Frames);
+            return img == null ? default : new HdPixels(img.Width, img.Height, MemoryMarshal.Cast<Color32, uint>(img.Pixels));
+        }
+
         /// <summary>The composed frame's palette, brightened by the palette's intensity (ScreenPalettes.Brightened).</summary>
         Palette ComposedPalette() => ScreenPalettes.Brightened(colors.Get(composedPalette), composedIntensity);
+
+        /// <summary>The colours the originals of the HD files are exported in (HdFrameArt.PaletteSet).</summary>
+        Palette FilePalette()
+        {
+            int common = loader.Profile.World?.Numbers?.WallSetPalette ?? -1;
+            return colors.Get(common >= 0 ? common : composedPalette);
+        }
 
         static bool SamePixels(short[] a, short[] b)
         {
@@ -190,7 +239,7 @@ namespace DreamForge.World
             compassKey = key;
             if (hd != null)
             {
-                compassShade ??= ShadeFactors(band, ComposedPalette());
+                compassShade ??= ShadeFactors(c, band, ComposedPalette(), FilePalette());
                 var px = CompassHd(c, hd, Picture.Of(band).Width, angle, compassShade, out int w);
                 SetCompass(px, w, hd.Height, FilterMode.Bilinear, $"RES{c.Group} entry {entry} (compass, HD)");
             }
@@ -219,28 +268,28 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The edge shading as one brightness factor per window column, for an HD band: for each value v of the
-        /// shading table, the summed RGB of the original band's pixels after "index minus v" over their summed RGB
-        /// before (in <paramref name="palette"/>). So each column is darkened as much as the original darkens it on
-        /// average, its corners included. 1 where nothing is shaded.
+        /// The edge shading as three factors per window column (red, green, blue), for an HD band: for each value v of the
+        /// shading table, the sum of the original band's pixels after "index minus v" in <paramref name="shown"/> over their
+        /// sum before in <paramref name="own"/>, the file's colours. So each column gets as dark, and of the hue, as the
+        /// original makes it on average, its corners included. 1 where nothing is shaded and the colours are the file's.
         /// </summary>
-        static float[] ShadeFactors(SpriteSheet band, Palette palette)
+        static float[] ShadeFactors(CompassLayout c, SpriteSheet band, Palette shown, Palette own)
         {
             var p = Picture.Of(band);
-            var factors = new float[40];
-            for (int col = 0; col < factors.Length; col++)
+            var factors = new float[40 * 3];
+            for (int at = 0; at < factors.Length; at++)
             {
-                int v = PlayScreen.CompassShade(col);
-                factors[col] = 1f;
-                if (v == 0 || p.IsEmpty) continue;
+                int v = c.ShadedEdges ? PlayScreen.CompassShade(at / 3) : 0;
+                factors[at] = 1f;
+                if (p.IsEmpty) continue;
                 long before = 0, after = 0;
                 for (int i = 0; i < p.Width * p.Height; i++)
                 {
-                    int k = p.Pixels[p.Start + i], d = (byte)(k - v);
-                    before += palette.Rgb[k * 3] + palette.Rgb[k * 3 + 1] + palette.Rgb[k * 3 + 2];
-                    after += palette.Rgb[d * 3] + palette.Rgb[d * 3 + 1] + palette.Rgb[d * 3 + 2];
+                    int k = p.Pixels[p.Start + i];
+                    before += own.Rgb[k * 3 + at % 3];
+                    after += shown.Rgb[(byte)(k - v) * 3 + at % 3];
                 }
-                if (before > 0) factors[col] = (float)after / before;
+                if (before > 0) factors[at] = (float)after / before;
             }
             return factors;
         }
@@ -249,7 +298,7 @@ namespace DreamForge.World
         /// The compass window from an HD band <paramref name="hd"/> (the original band is <paramref name="originalWidth"/>
         /// columns wide): the position is a share of the band's width, 192 x angle / 360 band columns exactly (not
         /// rounded to an original column), so the HD band moves in finer steps; each original window column is
-        /// darkened by its <paramref name="shade"/> factor. Bottom row first, <paramref name="outWidth"/> = the
+        /// darkened by its three <paramref name="shade"/> factors. Bottom row first, <paramref name="outWidth"/> = the
         /// window's width at the band's scale, the band's height.
         /// </summary>
         static Color32[] CompassHd(CompassLayout c, HdArt.Image hd, int originalWidth, int angle, float[] shade, out int outWidth)
@@ -269,12 +318,13 @@ namespace DreamForge.World
                 b -= Math.Floor(b / PlayScreen.CompassPeriod) * PlayScreen.CompassPeriod;   // the band repeats
                 int sx = Mathf.Min(width - 1, (int)(b * scale));
                 int col = Mathf.Min(win.W - 1, (int)u);
-                float k = col < shade.Length ? shade[col] : 1f;
+                bool shaded = col * 3 < shade.Length;
+                float red = shaded ? shade[col * 3] : 1f, green = shaded ? shade[col * 3 + 1] : 1f, blue = shaded ? shade[col * 3 + 2] : 1f;
                 for (int y = 0; y < height; y++)
                 {
                     var s = hd.Pixels[y * width + sx];   // top row first
-                    o[(height - 1 - y) * outWidth + x] = new Color32((byte)Mathf.Min(255, s.r * k + 0.5f), (byte)Mathf.Min(255, s.g * k + 0.5f),
-                                                                     (byte)Mathf.Min(255, s.b * k + 0.5f), s.a);
+                    o[(height - 1 - y) * outWidth + x] = new Color32((byte)Mathf.Min(255, s.r * red + 0.5f), (byte)Mathf.Min(255, s.g * green + 0.5f),
+                                                                     (byte)Mathf.Min(255, s.b * blue + 0.5f), s.a);
                 }
             }
             return o;
@@ -364,12 +414,12 @@ namespace DreamForge.World
             if (s.x > 0) { GUI.DrawTexture(new Rect(0, 0, s.x, Screen.height), Texture2D.whiteTexture); GUI.DrawTexture(new Rect(s.xMax, 0, Screen.width - s.xMax, Screen.height), Texture2D.whiteTexture); }
             if (s.y > 0) { GUI.DrawTexture(new Rect(0, 0, Screen.width, s.y), Texture2D.whiteTexture); GUI.DrawTexture(new Rect(0, s.yMax, Screen.width, Screen.height - s.yMax), Texture2D.whiteTexture); }
             GUI.color = old;
-            GUI.DrawTexture(s, frame);
+            HdArt.Draw(s, frame);
             var compassLayout = Layout.Compass;
             if (compassLayout != null && compass != null)
             {
                 var w = compassLayout.Window;
-                GUI.DrawTexture(ToGui(new RectInt(w.X, w.Y, w.W, w.H)), compass);
+                HdArt.Draw(ToGui(new RectInt(w.X, w.Y, w.W, w.H)), compass);
             }
         }
 

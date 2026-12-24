@@ -17,6 +17,7 @@ namespace DreamForge.Games
         public const int BoxRow = 0xec, BoxCol = 0x53, BoxRows = 0xa0, BoxCols = 0x78;
         /// <summary>The COLORS entry of the credits and their sound (past the interface sound base).</summary>
         public const int Palette = 0xd, Sound = 0x11;
+        internal static readonly ScreenPictures Pictures = new ScreenPictures { First = UpperPicture, Count = 2, Palette = Palette, PastHudBase = true };
         /// <summary>The line buffers (17 lines stand in the window at once), the lines (192) and the first line's string.</summary>
         public const int Buffers = 17, LineCount = 0xc0, FirstString = 0x371;
         /// <summary>The font, the middle column the lines are centred on, the window's first row and its rows, the line height.</summary>

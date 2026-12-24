@@ -33,6 +33,7 @@ namespace DreamForge.Games
             Spells = MenzoSpells.Tables,
             Combat = MenzoCombat.Tables,
             DrawNumbers = MenzoDrawList.Numbers, AnimateWalls = MenzoView.AnimateWalls, StoryWalls = MenzoStoryItems.AllOut, Becomes = MenzoHooks.Becomes,
+            ScreenPictures = new[] { MenzoTitle.Pictures, MenzoWorldMap.Pictures, MenzoCreationFlow.Pictures },
         };
 
         // The story's films and, from MenzoCreationFlow.FilmBase on, the character creation's.

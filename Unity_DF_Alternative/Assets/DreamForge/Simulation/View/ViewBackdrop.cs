@@ -199,7 +199,7 @@ namespace DreamForge.Simulation
             else if (s.Layout != null && s.Sky != null && s.SkyPicture != null)
             {
                 ViewSky.Draw(strip, s.Sky, Array.Empty<SkyObject>(), s.SkyPicture, s.Shade.Level, s.Facing, s.Layout, s.Shade);
-                for (int r = 1; r < strip.Height; r++) Array.Copy(strip.Px, 0, strip.Px, r * strip.Width, strip.Width);
+                strip.RepeatTopRow();
                 ViewSky.DrawObjects(strip, s.Sky, s.SkyObjects ?? s.Sky.Objects, s.SkyPicture, s.Shade.Level, s.Facing, s.Layout, s.Shade,
                                     s.Flash, top: strip.Height, rows: strip.Height);
             }

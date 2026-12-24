@@ -16,6 +16,7 @@ namespace DreamForge.Games
 
         /// <summary>The title's pictures, counted from the screens' ones: the whole picture, the menu's panel, the lit entries, the two marks beside one.</summary>
         const int Panel = 1, Lit = 2, Marks = 3;
+        internal static readonly ScreenPictures Pictures = new ScreenPictures { First = Panel, Count = Marks - Panel + 1, Palette = MenzoCredits.Palette, PastHudBase = true };
         const int PanelRow = 0x10b, PanelCol = 4;
 
         /// <summary>The title's palette and that of the load screen, the entries' places, the version, and the start of a new game: 21:00.</summary>

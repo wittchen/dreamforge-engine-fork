@@ -30,7 +30,7 @@ namespace DreamForge.World
     /// (Simulation.MouseLookPointer).
     ///
     /// INFERRED from data (docs/formats/images.md, "Cursors and the play screen's controls"):
-    /// - RES0 entry 58 holds the cursors (16 x 32, palette 0): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
+    /// - RES0 entry 58 holds the cursors (16 x 32, in the play screen's palette: PortraitEffects): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
     ///   4 forward, 5 turn right, 6 turn around left, 7 turn around right, 8 strafe left, 9 back, 10 strafe right,
     ///   11 hand. Other games name their entry in the profile's PlayScreenLayout.CursorEntry (S: RES0 62, 11
     ///   cursors, revenloft-re src/engine/gfx/cursor.c: 0 pointer, 1 use or talk, 2 attack, 3-10 the view zones).
@@ -326,7 +326,7 @@ namespace DreamForge.World
             var (t, size) = ItemPicture(entry, loader.Host.State.PaletteSet);
             if (t == null) return;
             var s = GameFrame.ScreenRect();
-            GUI.DrawTexture(new Rect(p.x, p.y, size.x * s.width / GameFrame.Width, size.y * s.height / GameFrame.Height), t);
+            HdArt.Draw(new Rect(p.x, p.y, size.x * s.width / GameFrame.Width, size.y * s.height / GameFrame.Height), t);
         }
 
         /// <summary>RES1 entry <paramref name="entry"/>'s first picture in palette set <paramref name="set"/> (an HD override
@@ -387,7 +387,7 @@ namespace DreamForge.World
             float w = cw * s.width / GameFrame.Width, h = ch * s.height / GameFrame.Height;
             bool atTopLeft = k == PointerCursor || k == HandCursor || (Controls != null && k == Controls.UseCursor);
             var at = atTopLeft ? p : p - new Vector2(w / 2, h / 2);
-            GUI.DrawTexture(new Rect(at.x, at.y, w, h), t);
+            HdArt.Draw(new Rect(at.x, at.y, w, h), t);
         }
 
         /// <summary>The crosshair, its middle pixel on <paramref name="p"/>, one of its pixels as large as a pixel of the play screen.</summary>

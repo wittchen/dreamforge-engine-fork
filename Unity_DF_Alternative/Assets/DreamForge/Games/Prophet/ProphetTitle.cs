@@ -26,6 +26,8 @@ namespace DreamForge.Games
         internal const int Palette = 3;
         const int NewGamePalette = 2;
 
+        internal static readonly ScreenPictures Pictures = new ScreenPictures { First = Panel, Count = Lit - Panel + 1, Palette = Palette, PastHudBase = true };
+
         /// <summary>The title's palette and that of the load screen, the entries' places, the version, and the start of a new game: 7:00.</summary>
         [PortedFrom("prophet-code2", "0x00034a80, 0x00034b30, 0x0008f6d0, 0x0003d45c")]
         public static readonly TitleLayout Layout = new TitleLayout

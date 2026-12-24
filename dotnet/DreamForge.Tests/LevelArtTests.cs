@@ -26,6 +26,8 @@ namespace DreamForge.Tests
             lock (Read) return Read.TryGetValue(p.Key, out var art) ? art : Read[p.Key] = LevelArt.Of(p, Levels(p), name => Bytes(p, name));
         }
 
+        static IEnumerable<(int Entry, int Set)> SetsOf(ArtUses uses) => uses.PaletteSets.SelectMany(kv => kv.Value.Select(set => (kv.Key, set)));
+
         static bool Has(ArtUses all, int entry, int level) => all.TryGetValue(entry, out var uses) && uses.Any(u => u.StartsWith($"L{level}: "));
 
         static IEnumerable<(int Number, Level Level)> EveryLevel(GameProfile p, LevelsFile levels)
@@ -123,10 +125,10 @@ namespace DreamForge.Tests
                 var one = new ArtUses();
                 one.BeginLevel(LevelArt.PaletteSet(g, lv.Header, n));
                 LevelArt.Walls(one, g, lv, textures, WallOverlays.Find(lv, textures, DoorLeaves.Leaves(g.Here.Objects).Keys, null), "");
-                foreach (var kv in one.PaletteSets) Check(kv.Key, kv.Value, $"level {n}", lv);
-                regions = Math.Max(regions, one.PaletteSets.Where(kv => SetsWith(kv.Key).Any()).Select(kv => kv.Value).Distinct().Count());
+                foreach (var (entry, set) in SetsOf(one)) Check(entry, set, $"level {n}", lv);
+                regions = Math.Max(regions, SetsOf(one).Where(u => SetsWith(u.Entry).Any()).Select(u => u.Set).Distinct().Count());
             }
-            foreach (var kv in Of(p).Textures.PaletteSets) Check(kv.Key, kv.Value, "every level", null);
+            foreach (var (entry, set) in SetsOf(Of(p).Textures)) Check(entry, set, "every level", null);
             Assert.That(wrong, Is.Empty);
             Assert.That(fromSets, first < 0 ? Is.EqualTo(0) : Is.GreaterThan(500));
             Assert.That(regions, p == StoneProphet.Profile ? Is.GreaterThan(1) : Is.LessThanOrEqualTo(1), "wall sets in one level");
@@ -343,7 +345,7 @@ namespace DreamForge.Tests
 
         static bool Named(ArtUses all, int level, string thing) => all.Values.Any(uses => uses.Any(u => u.StartsWith($"L{level}: {thing}")));
 
-        /// <summary>How much it is, as docs/hd-textures.md says ("Exporting the levels"); every entry has the palette set it is written in.</summary>
+        /// <summary>How much it is, as docs/hd-textures.md says ("Exporting the levels"); every palette set of an entry is one of COLORS.</summary>
         [Test]
         public void TheExportOfAllHasTheDocumentedSize()
         {
@@ -353,11 +355,122 @@ namespace DreamForge.Tests
                 TestContext.Out.WriteLine($"{p.Key}: {art.Levels} levels, {art.Textures.Count} textures, {art.Sprites.Count} sprites");
                 Assert.That(art.Textures.Keys.Concat(art.Sprites.Keys).Min(), Is.GreaterThanOrEqualTo(0));
                 int sets = ColorsFile.Open(GameData.Require(p.Key, "COLORS")).Count;
-                Assert.That(art.Textures.PaletteSets.Values.Concat(art.Sprites.PaletteSets.Values), Is.All.InRange(0, sets - 1), p.Key);
+                Assert.That(SetsOf(art.Textures).Concat(SetsOf(art.Sprites)).Select(u => u.Set), Is.All.InRange(0, sets - 1), p.Key);
             }
             Assert.That(Games.Select(p => (Of(p).Levels, Of(p).Textures.Count, Of(p).Sprites.Count)),
                         Is.EqualTo(new[] { (32, 574, 3703), (35, 693, 2230), (30, 891, 1720) }));
+            // the files in the colours of a further palette set, and how many textures and pictures have one
+            Assert.That(Games.SelectMany(p => Art(p).Select(a => a.All.Files(a.All, a.Colours).Where(f => f.Name != $"{f.Entry}").ToList()))
+                             .Select(more => (more.Count, more.Select(f => f.Entry).Distinct().Count())),
+                        Is.EqualTo(new[] { (0, 0), (0, 0), (1, 1), (297, 113), (0, 0), (40, 24) }), "RES4 and RES3 of each game");
         }
+
+        /// <summary>
+        /// The neighbours for tools/hd_upscale.py (Games.HdNeighbours). In Strahd's Possession a face is one picture, so left and
+        /// right are those of the cells beside it: taken together, edges that meet are more alike than the same ones put together the
+        /// other way round. In the other two the halves of a face stand beside each other as the viewer sees them.
+        /// </summary>
+        [Test]
+        public void TheNeighboursOfAWallMeetAsTheViewerSeesThem()
+        {
+            SortedDictionary<int, int[]> Neighbours(GameProfile p) => HdNeighbours.Of(p, Levels(p), name => Bytes(p, name), Of(p).Textures);
+            var strahd = StrahdsPossession.Profile;
+            var res4 = ResFile.Parse(Bytes(strahd, "RES4"), "RES4");
+            var palette = ColorsFile.Open(GameData.Require(strahd.Key, "COLORS")).Get(0).Rgb;
+            IndexedImage Image(int entry) => strahd.Textures.IsWall(res4.Entries[entry]) ? WallTexture.Decode(res4, res4.Entries[entry], strahd.Textures).Image : null;
+            long Seam(IndexedImage left, IndexedImage right)
+            {
+                long sum = 0;
+                for (int row = 0; row < Math.Min(left.Height, right.Height); row++)
+                for (int c = 0; c < 3; c++)
+                    sum += Math.Abs(palette[left.Pixels[row * left.Width + left.Width - 1] * 3 + c] - palette[right.Pixels[row * right.Width] * 3 + c]);
+                return sum;
+            }
+            var all = Neighbours(strahd);
+            long asSeen = 0, turned = 0;
+            foreach (var (entry, around) in all)
+            {
+                IndexedImage own = Image(entry), left = Image(around[0]), right = Image(around[1]);
+                if (around[0] == around[1] || own == null || left == null || right == null) continue;
+                asSeen += Seam(left, own) + Seam(own, right);
+                turned += Seam(right, own) + Seam(own, left);
+            }
+            TestContext.Out.WriteLine($"edges as seen {asSeen}, turned round {turned}");
+            Assert.That(asSeen, Is.LessThan(turned));
+
+            var menzo = Neighbours(Menzoberranzan.Profile);
+            Assert.That((menzo[30][1], menzo[31][0], menzo[32][1], menzo[33][0]), Is.EqualTo((31, 30, 33, 32)), "the inn's shelves and fireplace, docs/hd-textures.md");
+            Assert.That(menzo[15][2], Is.EqualTo(24), "the upper row above the lower");
+            Assert.That((all.Count, menzo.Count, Neighbours(StoneProphet.Profile).Count), Is.EqualTo((413, 489, 754)));
+            Assert.That(HdNeighbours.List(new SortedDictionary<int, int[]> { [7] = new[] { 7, 8, -1, 9 } }), Is.EqualTo("# entry left right above below\n7\t7\t8\t-\t9\n"));
+        }
+
+        static List<(ArtUses All, ArtColours Colours, ResFile Res)> Art(GameProfile p)
+        {
+            var colors = ColorsFile.Open(GameData.Require(p.Key, "COLORS"));
+            return new[] { "RES4", "RES3" }.Select(name =>
+            {
+                var res = ResFile.Parse(Bytes(p, name), name);
+                bool sprites = name == "RES3";
+                return (sprites ? Of(p).Sprites : Of(p).Textures, new ArtColours(res, p.Textures, colors, sprites), res);
+            }).ToList();
+        }
+
+        /// <summary>
+        /// Wherever a level shows a picture, the file drawn there, with every file of the export of all in the HD folder, has
+        /// the colours the original has there; the file named after the entry alone those of the first level that uses it;
+        /// and what one level's export writes has the name the export of all has for the same picture.
+        /// </summary>
+        [TestCaseSource(nameof(Games))]
+        public void EveryPictureHasAFileInTheColoursOfEachLevel(GameProfile p)
+        {
+            var colors = ColorsFile.Open(GameData.Require(p.Key, "COLORS"));
+            var wrong = new List<string>();
+            foreach (var (all, colours, res) in Art(p))
+            {
+                var files = all.Files(all, colours).ToDictionary(f => f.Name);
+                foreach (var (entry, sets) in all.PaletteSets)
+                {
+                    var seen = sets.Count > 1 ? Seen(entry, sets) : null;       // one set: one file, nothing to compare
+                    foreach (int set in sets)
+                    {
+                        string name = LevelArt.Override(entry, set, files.ContainsKey);
+                        if (seen != null && !seen[set].AsSpan().SequenceEqual(seen[files[name].PaletteSet])) wrong.Add($"{entry} in set {set}: {name} has other colours");
+                        if (name != $"{entry}" && seen[set].AsSpan().SequenceEqual(seen[sets[0]])) wrong.Add($"{name}: the same colours as {entry}");
+                        if (!all.In(entry, set).All(files[name].Uses.Contains)) wrong.Add($"{name}: its uses in set {set} are missing");
+                        var one = new ArtUses();
+                        one.BeginLevel(set);
+                        one.Use(entry, "seen");
+                        if (one.Files(all, colours).Single().Name != name) wrong.Add($"{entry} in set {set}: one level's export writes another file than {name}");
+                    }
+                    var levels = all[entry].Where(u => u.StartsWith("L")).Select(u => int.Parse(u.Substring(1, u.IndexOf(':') - 1))).ToList();
+                    if (levels.Count > 0 && !files[$"{entry}"].Uses.Any(u => u.StartsWith($"L{levels.Min()}: "))) wrong.Add($"{entry}: not in the colours of level {levels.Min()}");
+                }
+
+                Dictionary<int, byte[]> Seen(int entry, List<int> sets)
+                {
+                    var e = res.Entries[entry];
+                    if (!p.Textures.IsShape(e))
+                    {
+                        var image = WallTexture.Decode(res, e, p.Textures).Image;
+                        return sets.ToDictionary(set => set, set => image.ToRgba(colors.Get(set)));
+                    }
+                    ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
+                    var shape = ColumnShape.Decode(data);
+                    return sets.ToDictionary(set => set, set => shape.ToRgba(colors.Get(set)));
+                }
+            }
+            Assert.That(wrong, Is.Empty);
+        }
+
+        /// <summary>An HD folder may have both files of an entry, either or none.</summary>
+        [TestCase("7,7_p12", 12, "7_p12")]
+        [TestCase("7,7_p12", 9, "7")]
+        [TestCase("7,7_p12", 1, "7")]
+        [TestCase("7_p12", 9, null)]
+        [TestCase("17,17_p12", 12, null)]
+        public void TheFileOfTheShownPaletteSetComesFirst(string folder, int set, string drawn) =>
+            Assert.That(LevelArt.Override(7, set, folder.Split(',').Contains), Is.EqualTo(drawn));
 
         /// <summary>What a level alone doesn't list: figures in every state, doors that change their picture, animated walls, missiles.</summary>
         [Test]

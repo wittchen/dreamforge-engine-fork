@@ -14,14 +14,21 @@ namespace DreamForge.Games
     /// <summary>The entries of one RES file in use, each with where it is used.</summary>
     public sealed class ArtUses : SortedDictionary<int, SortedSet<string>>
     {
-        readonly HashSet<int> here = new HashSet<int>();
+        readonly HashSet<(int Entry, int Set)> here = new HashSet<(int, int)>();
+        readonly Dictionary<(int Entry, int Set), SortedSet<string>> bySet = new Dictionary<(int, int), SortedSet<string>>();
         int paletteSet;
 
-        /// <summary>The palette set (COLORS) of the first level, in a level of regions the region, that uses an entry: the colours its original is written in.</summary>
-        public readonly Dictionary<int, int> PaletteSets = new Dictionary<int, int>();
+        /// <summary>
+        /// The palette sets (COLORS) an entry is used in, those of the levels and in a level of regions of the regions, in the
+        /// order they come up: the first one's colours are those of the file named after the entry alone (<see cref="Files"/>).
+        /// </summary>
+        public readonly Dictionary<int, List<int>> PaletteSets = new Dictionary<int, List<int>>();
 
         /// <summary>The entries the level now collected uses.</summary>
-        public IReadOnlyCollection<int> Here => here;
+        public IEnumerable<int> Here => here.Select(h => h.Entry).Distinct();
+
+        /// <summary>The uses of <paramref name="entry"/> in palette set <paramref name="set"/>, one of its <see cref="PaletteSets"/>.</summary>
+        public IReadOnlyCollection<string> In(int entry, int set) => bySet[(entry, set)];
 
         /// <summary>From now on the uses are those of another level, shown in <paramref name="set"/>.</summary>
         public void BeginLevel(int set)
@@ -37,16 +44,127 @@ namespace DreamForge.Games
         public void Use(int entry, string what)
         {
             if (entry < 0) return;
-            here.Add(entry);
-            if (!TryGetValue(entry, out var set)) this[entry] = set = new SortedSet<string>();
-            set.Add(what);
-            if (!PaletteSets.ContainsKey(entry)) PaletteSets[entry] = paletteSet;
+            here.Add((entry, paletteSet));
+            if (!TryGetValue(entry, out var uses))
+            {
+                this[entry] = uses = new SortedSet<string>();
+                PaletteSets[entry] = new List<int>();
+            }
+            uses.Add(what);
+            if (!bySet.TryGetValue((entry, paletteSet), out var inSet))
+            {
+                bySet[(entry, paletteSet)] = inSet = new SortedSet<string>();
+                PaletteSets[entry].Add(paletteSet);
+            }
+            inSet.Add(what);
         }
 
-        /// <summary><see cref="Use"/> for an entry the level doesn't use yet.</summary>
+        /// <summary><see cref="Use"/> for an entry the level doesn't use yet in the present palette set.</summary>
         public void UseNew(int entry, string what)
         {
-            if (!here.Contains(entry)) Use(entry, what);
+            if (!here.Contains((entry, paletteSet))) Use(entry, what);
+        }
+
+        /// <summary>
+        /// The files an export of these uses writes, by entry: one named after the entry alone, in the colours of the first
+        /// palette set that <paramref name="all"/>, every level's uses, has for it, and one (<see cref="LevelArt.FileName"/>)
+        /// for each other set whose colours differ from those. So a file holds the same picture whichever export writes it.
+        /// </summary>
+        public IEnumerable<ArtFile> Files(ArtUses all, ArtColours colours)
+        {
+            foreach (int entry in Keys)
+            {
+                var files = new List<ArtFile>();
+                int first = all.PaletteSets.TryGetValue(entry, out var sets) ? sets[0] : PaletteSets[entry][0];
+                foreach (int set in PaletteSets[entry])
+                {
+                    string name = colours.Same(entry, first, set) ? $"{entry}" : LevelArt.FileName(entry, set);
+                    var file = files.Find(f => f.Name == name);
+                    if (file == null) files.Add(file = new ArtFile { Entry = entry, PaletteSet = set, Name = name });
+                    file.Uses.UnionWith(In(entry, set));
+                }
+                foreach (var file in files) yield return file;
+            }
+        }
+    }
+
+    /// <summary>One picture an export writes (<see cref="ArtUses.Files"/>).</summary>
+    public sealed class ArtFile
+    {
+        /// <summary>The entry, and the palette set (COLORS) its picture is written in.</summary>
+        public int Entry, PaletteSet;
+        /// <summary>The file's name without ".png".</summary>
+        public string Name;
+        /// <summary>Where the picture is seen in these colours.</summary>
+        public readonly SortedSet<string> Uses = new SortedSet<string>();
+    }
+
+    /// <summary>Whether the pictures of RES4, RES3 or the sky look different in two palette sets of COLORS.</summary>
+    public sealed class ArtColours
+    {
+        readonly ResFile res;
+        readonly TextureLayout layout;
+        readonly ColorsFile colors;
+        readonly bool sprites;
+        readonly Dictionary<int, bool[]> used = new Dictionary<int, bool[]>();
+        readonly Dictionary<int, Palette> palettes = new Dictionary<int, Palette>();
+
+        /// <param name="sprites">RES3: a column shape is written on its own canvas, not cut to a wall's.</param>
+        public ArtColours(ResFile res, TextureLayout layout, ColorsFile colors, bool sprites)
+        {
+            this.res = res;
+            this.layout = layout;
+            this.colors = colors;
+            this.sprites = sprites;
+        }
+
+        /// <summary>For pictures of another kind: <paramref name="drawn"/> gives the palette indices of an entry's pixels drawn.</summary>
+        public ArtColours(ColorsFile colors, Func<int, IEnumerable<byte>> drawn)
+        {
+            this.colors = colors;
+            this.drawn = drawn;
+        }
+
+        readonly Func<int, IEnumerable<byte>> drawn;
+
+        /// <summary>Every pixel drawn of <paramref name="entry"/> has the same colour in both sets; transparent ones don't count.</summary>
+        public bool Same(int entry, int set, int other)
+        {
+            if (set == other) return true;
+            byte[] a = Rgb(set), b = Rgb(other);
+            var shown = Used(entry);
+            for (int k = 0; k < Palette.Colours; k++)
+                if (shown[k] && (a[3 * k] != b[3 * k] || a[3 * k + 1] != b[3 * k + 1] || a[3 * k + 2] != b[3 * k + 2])) return false;
+            return true;
+        }
+
+        byte[] Rgb(int set) => (palettes.TryGetValue(set, out var p) ? p : palettes[set] = colors.Get(set)).Rgb;
+
+        /// <summary>The palette indices of the pixels drawn.</summary>
+        bool[] Used(int entry)
+        {
+            if (used.TryGetValue(entry, out var indices)) return indices;
+            used[entry] = indices = new bool[Palette.Colours];
+            if (drawn != null)
+            {
+                foreach (byte k in drawn(entry)) indices[k] = true;
+                return indices;
+            }
+            var e = res.Entries[entry];
+            if (!layout.IsShape(e))
+            {
+                foreach (byte k in WallTexture.Decode(res, e, layout).Image.Pixels) indices[k] = true;
+                return indices;
+            }
+            var r = ResCompression.Decode(res.ReadPayload(e), e.Compression, e.DecodedSize, out byte[] data);
+            if (!r.Ok) throw new System.IO.InvalidDataException($"entry {entry}: {r.Message}");
+            if (ColumnShape.IsStub(data)) return indices;
+            var s = ColumnShape.Decode(data);
+            int width = sprites ? s.Width : Math.Min(s.Width, WallTexture.WallWidth), height = sprites ? s.Height : Math.Min(s.Height, layout.WallHeight);
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                if (s.Opaque[y * s.Width + x]) indices[s.Indices[y * s.Width + x]] = true;
+            return indices;
         }
     }
 
@@ -82,6 +200,7 @@ namespace DreamForge.Games
         {
             var art = new LevelArt(profile, levels, read);
             var placeholder = levels.Placeholders();
+            var sets = new List<int>();
             for (int n = 0; n < levels.Count; n++)
             {
                 if (placeholder[n]) continue;
@@ -92,11 +211,35 @@ namespace DreamForge.Games
                 art.Textures.BeginLevel(set);
                 art.Sprites.BeginLevel(set);
                 art.CollectTextures(lv, $"L{n}: ");
-                art.CollectSprites(lv, $"L{n}: ");
+                // in a level of regions the whole view has the colours of the one the party stands in, so its things are seen in each
+                var here = (lv.Regions ?? new LevelHeader[0]).Select(h => PaletteSet(art.g, h, n)).Prepend(set).Distinct().ToList();
+                foreach (int seen in here)
+                {
+                    art.Sprites.InPaletteSet(seen);
+                    art.CollectSprites(lv, $"L{n}: ");
+                }
+                sets.AddRange(here.Except(sets).ToList());
                 art.Levels++;
             }
-            art.CollectMissiles();
+            art.CollectMissiles(sets);
             return art;
+        }
+
+        /// <summary>
+        /// The name, without ".png", of entry <paramref name="entry"/>'s picture in the colours of palette set
+        /// <paramref name="set"/>, where they differ from those of the file named after the entry alone.
+        /// </summary>
+        public static string FileName(int entry, int set) => $"{entry}_p{set}";
+
+        /// <summary>
+        /// The name, without ".png", of the HD file drawn for <paramref name="entry"/> where the level shows palette set
+        /// <paramref name="set"/>: the set's own if there is one, else the one named after the entry alone; null: neither.
+        /// </summary>
+        public static string Override(int entry, int set, Func<string, bool> exists)
+        {
+            foreach (string name in new[] { FileName(entry, set), $"{entry}" })
+                if (exists(name)) return name;
+            return null;
         }
 
         /// <summary>
@@ -292,11 +435,12 @@ namespace DreamForge.Games
             profile.World.StoryWalls(g);
             var walls = new ArtUses();
             Walls(walls, g, lv, textures, null, prefix);
-            foreach (var kv in walls)
-            {
-                Textures.InPaletteSet(walls.PaletteSets[kv.Key]);
-                Textures.UseNew(kv.Key, $"{kv.Value.First()}, changed by the story");
-            }
+            foreach (int entry in walls.Keys)
+                foreach (int set in walls.PaletteSets[entry])
+                {
+                    Textures.InPaletteSet(set);
+                    Textures.UseNew(entry, $"{walls.In(entry, set).First()}, changed by the story");
+                }
             Shown("picture changed by the story");
             Flipped("picture changed by the story, its other position,");
         }
@@ -319,6 +463,9 @@ namespace DreamForge.Games
             }
         }
 
+        /// <summary>In the uses of an animated wall's further pictures: before the entry the wall was built with.</summary>
+        public const string InTurnWith = "in turn with entry ";
+
         /// <summary>The drawn frames after which every animated wall is back at its first picture.</summary>
         const int AnimationFrames = 24;
 
@@ -331,7 +478,7 @@ namespace DreamForge.Games
             void Shown(int own, int now)
             {
                 if (now != own && built.Contains(own) && now < res4.Entries.Count && (profile.Textures.IsWall(res4.Entries[now]) || profile.Textures.IsShape(res4.Entries[now])))
-                    Textures.UseNew(now, $"{prefix}animated wall, in turn with entry {own}");
+                    Textures.UseNew(now, $"{prefix}animated wall, {InTurnWith}{own}");
             }
             if (lv.Header.TextureTables.Length >= 4)
             {
@@ -432,15 +579,19 @@ namespace DreamForge.Games
         /// <summary>A figure as the game creates one in a level (M, P; S creates none).</summary>
         PlacedObject Created(int type) => new PlacedObject { Type = type, Flags = g.TypeNumbered(type).Flags, Walk = new FigureWalkState() };
 
-        /// <summary>The missiles' pictures, on a level of one wall row and of two.</summary>
-        void CollectMissiles()
+        /// <summary>The missiles' pictures, on a level of one wall row and of two, in all <paramref name="sets"/>: a missile flies in any level.</summary>
+        void CollectMissiles(List<int> sets)
         {
             foreach (byte twoRows in new byte[] { 0, 1 })
             {
                 g.Here.Data.Header.TwoRowsFlag = twoRows;
                 pictures.Clear();
-                for (int type = 0; type < g.DrawTables.MissileTypes.Length; type++)
-                    Add(SpriteKind.Missile, type, "", () => new PlacedObject { Type = type });
+                foreach (int set in sets)
+                {
+                    Sprites.InPaletteSet(set);
+                    for (int type = 0; type < g.DrawTables.MissileTypes.Length; type++)
+                        Add(SpriteKind.Missile, type, "", () => new PlacedObject { Type = type });
+                }
             }
         }
 

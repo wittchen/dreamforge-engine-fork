@@ -13,6 +13,7 @@ namespace DreamForge.Games
         public const int ScreenWorldMap = 5;
         /// <summary>The map's picture: this entry of RES0 (INIT entry 2 names it), in this palette of COLORS.</summary>
         public const int PictureEntry = 174, Palette = 0x19;
+        internal static readonly ScreenPictures Pictures = new ScreenPictures { First = PictureEntry, Palette = Palette };
 
         /// <summary>A place on the map: its rectangle (ends excluded), where a click on it leads, and what it takes to go there.</summary>
         readonly struct Place

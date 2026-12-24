@@ -72,6 +72,11 @@ namespace DreamForge.Games
         /// export of the originals (<see cref="LevelArt"/>). Null: nothing.
         /// </summary>
         public Func<GameState, SpriteKind, int, IEnumerable<StoryShape>> Becomes;
+        /// <summary>
+        /// The pictures of screens in colours of their own that neither the title's, the creation's nor the spell books' layout
+        /// names, for the export of the originals (<see cref="HdScreenArt"/>). Null: none.
+        /// </summary>
+        public ScreenPictures[] ScreenPictures;
         /// <summary>The ticks a frame of the game's main loop waits (<see cref="GameState.FrameTicks"/>); 0: none.</summary>
         public int FrameTicks;
         /// <summary>

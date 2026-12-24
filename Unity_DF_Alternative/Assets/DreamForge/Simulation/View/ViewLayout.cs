@@ -49,6 +49,8 @@ namespace DreamForge.Simulation
         public bool OneRowOfSkyTiles;
         /// <summary>The resource file of the cloud tiles, sun, moon and mountains (S: "RES8"); null = no sky pictures.</summary>
         public string SkyPictures;
+        /// <summary>The pictures of the lightning in the sky (<see cref="SkyFlash"/>; first, last); -1 none.</summary>
+        public int SkyFlashFirst = -1, SkyFlashLast = -1;
         /// <summary>True: walls are darkened by their drawn size as the original does (<see cref="WallShade"/>).</summary>
         public bool ShadeWalls;
         /// <summary>The floor tiles that change with every scene drawn, one after the other (first, last; counted as the level header counts its floor); -1 none.</summary>

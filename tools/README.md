@@ -20,7 +20,7 @@ Python 3, standard library only. Run them with `python3 -I`. They read your own 
 | `save_dump.py [GAME=]SAVE.DAT [--all]` | Party and built-in characters (fields only) of *Menzoberranzan* (the default) or *Stone Prophet* (`prophet=`) |
 | `level_cross.py GAME=DIR ...` | Check `LEVELS.DAT` of any of the games |
 | `script_cross.py check\|table GAME=RES9 ...` | Check the dialogue scripts' structure (no text) |
-| `hd_upscale.py HD_FOLDER --models DIR [--force]` | Upscale the engine's HD export 4× with transparency kept (fonts skipped). **Not stdlib-only:** needs PyTorch with GPU support (written and run with CUDA on NVIDIA; on AMD the ROCm build is the documented route, not measured yet), spandrel, numpy, Pillow, and model files you download. See [../docs/hd-textures.md](../docs/hd-textures.md#upscaling-the-exports) |
+| `hd_upscale.py HD_FOLDER --models DIR [--game KEY] [--neighbours FILE] [--heads FILE] [--smooth] [--force]` | Redraw the engine's HD export on a finer pixel grid, 3× for `RES4` (speckled surfaces 2×) and 2× for the rest, in the original's own colours, transparency kept (fonts left out). **Not stdlib-only:** needs PyTorch with GPU support (CUDA on NVIDIA, ROCm on AMD), `spandrel`, `numpy`, `Pillow` and three model files. See [../docs/hd-textures.md](../docs/hd-textures.md#upscaling-the-exports) |
 
 `GAME` is `strahd`, `menzo` or `prophet`. Formats are described in [../docs/formats/](../docs/formats/README.md).
 

@@ -75,15 +75,31 @@ namespace DreamForge.World
         public Image Get(string res, int entry, int frame, int frames)
         {
             if (folder == null || entry < 0 || (IsFont(res, entry) && !OverrideFonts)) return null;
-            string key = res + "/" + FileName(entry, frame, frames);
+            return Named(res, FileName(entry, frame, frames));
+        }
+
+        /// <summary>
+        /// The override for the only picture of an entry shown in palette set <paramref name="set"/> (the sky's), or null: the
+        /// set's own file, else the one named after the entry alone (Games.LevelArt.Override).
+        /// </summary>
+        public Image InPaletteSet(string res, int entry, int set)
+        {
+            if (folder == null || entry < 0) return null;
+            string name = DreamForge.Games.LevelArt.Override(entry, set, n => File.Exists(Path.Combine(folder, res, n + ".png")));
+            return name != null ? Named(res, name) : null;
+        }
+
+        Image Named(string res, string name)
+        {
+            string key = res + "/" + name;
             if (cache.TryGetValue(key, out var img)) return img;
             img = null;
-            string path = Path.Combine(folder, res, FileName(entry, frame, frames) + ".png");
+            string path = Path.Combine(folder, res, name + ".png");
             if (File.Exists(path))
             {
                 var t = new Texture2D(2, 2, TextureFormat.RGBA32, false)
                 {
-                    name = $"{res} {FileName(entry, frame, frames)} (HD override)", filterMode = FilterMode.Bilinear,
+                    name = $"{res} {name} (HD override)", filterMode = FilterMode.Bilinear,
                     wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
                 };
                 if (t.LoadImage(File.ReadAllBytes(path), markNonReadable: false))
@@ -94,7 +110,7 @@ namespace DreamForge.World
                     for (int y = 0; y < t.height; y++) Array.Copy(bottomUp, y * t.width, px, (t.height - 1 - y) * t.width, t.width);
                     img = new Image { Width = t.width, Height = t.height, Pixels = px, Texture = t };
                     Used.Add(key);
-                    Debug.Log($"[HD] {res} {FileName(entry, frame, frames)} from {path} ({t.width} x {t.height})");
+                    Debug.Log($"[HD] {res} {name} from {path} ({t.width} x {t.height})");
                 }
                 else
                 {
@@ -108,6 +124,23 @@ namespace DreamForge.World
 
         /// <summary>The override texture for one picture, or null.</summary>
         public Texture2D Texture(string res, int entry, int frame, int frames) => Get(res, entry, frame, frames)?.Texture;
+
+        static Material sharp;
+
+        /// <summary>
+        /// Draws a picture in OnGUI as GUI.DrawTexture does; an HD one, which has a smooth filter, enlarged with sharp pixels
+        /// (shader HdPicture). Not inside a GUI group, whose clip the shader doesn't know, nor tinted by GUI.color.
+        /// </summary>
+        public static void Draw(Rect at, Texture picture)
+        {
+            if (picture.filterMode != FilterMode.Point && sharp == null)
+            {
+                var shader = Resources.Load<Shader>("HdPicture");
+                if (shader != null) sharp = new Material(shader) { hideFlags = HideFlags.DontSave };
+            }
+            if (picture.filterMode == FilterMode.Point || sharp == null) GUI.DrawTexture(at, picture);
+            else if (Event.current.type == EventType.Repaint) Graphics.DrawTexture(at, picture, sharp);
+        }
 
         /// <summary>
         /// Destroys the override textures loaded so far (made with HideFlags.DontSave, so no scene change unloads them)

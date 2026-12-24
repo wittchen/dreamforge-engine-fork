@@ -278,7 +278,7 @@ namespace DreamForge.World
                 float x = x0 + i * (slotW + 8);
                 Box(new Rect(x - 3, y - 3, slotW + 6, ph + 6 + rowH + 6), new Color(0, 0, 0, 0.55f));
                 if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  (empty)", Color.gray, small); continue; }
-                if (portraits[i] != null) GUI.DrawTexture(new Rect(x, y, pw, ph), portraits[i]);
+                if (portraits[i] != null) HdArt.Draw(new Rect(x, y, pw, ph), portraits[i]);
                 float tx = x + pw + 8, tw = slotW - pw - 8;
                 Draw(new Rect(tx, y, tw, label.fontSize + 6), $"{i + 1} {Title(c.Name)}", new Color(1, 0.88f, 0.6f), label);
                 Draw(new Rect(tx, y + label.fontSize + 6, tw, small.fontSize + 6), ClassLine(c), new Color(0.85f, 0.85f, 0.8f), small);

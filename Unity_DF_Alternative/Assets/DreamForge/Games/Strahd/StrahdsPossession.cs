@@ -344,7 +344,7 @@ namespace DreamForge.Games
                                      DrawNumbers = StrahdDrawList.SetNumbers, AnimateWalls = g => StrahdMainLoop.AnimateWallTextures(g.Here.Data.Header), FrameTicks = StrahdMainLoop.FrameTicks, FilmFile = StrahdStory.FilmFile,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
                                      Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
-                                     SaveScreen = StrahdSaves.Layout,
+                                     SaveScreen = StrahdSaves.Layout, ScreenPictures = new[] { StrahdTitle.MakersCard, StrahdCredits.Pictures },
                                      Automap = StrahdAutomap.Layout, IsAllyType = StrahdAutomap.IsAlly },
         };
 

@@ -39,6 +39,10 @@ namespace DreamForge.World
         Palette palette;
         (int level, int subX, int subY, int facing, int light, int dark, int darkness, int tilt) drawn = (-1, 0, 0, 0, 0, 0, 0, 0);
 
+        /// <summary>The quad that fills the eye's view and what its picture shows, for HD pictures laid over it (HdFloorView).</summary>
+        public Transform Picture => quad.transform;
+        public ViewBackdrop.Scene Scene => scene;
+
         public ViewBackdropView(Camera eye, Material baseMaterial)
         {
             texture = new Texture2D(ViewBackdrop.Size, ViewBackdrop.Size, TextureFormat.RGBA32, mipChain: false, linear: false)
@@ -67,7 +71,7 @@ namespace DreamForge.World
         }
 
         /// <summary>A unit quad facing the eye, child of <paramref name="parent"/>, on the eye's own layer.</summary>
-        static GameObject Quad(string name, Transform parent, Material m, out Mesh mesh)
+        internal static GameObject Quad(string name, Transform parent, Material m, out Mesh mesh)
         {
             var go = new GameObject(name) { layer = EyeOnlyLayer };
             go.transform.SetParent(parent, false);
@@ -104,6 +108,20 @@ namespace DreamForge.World
             this.palette = palette;
             drawn.level = -1;
             shaded = (-1, -1, 0);
+        }
+
+        HdSkyView hdSky;
+
+        /// <summary>
+        /// The sky's HD pictures (<see cref="HdSkyView"/>) in palette set <paramref name="set"/>, after <see cref="SetLevel"/>;
+        /// nothing when <paramref name="art"/> has no file for them.
+        /// </summary>
+        public void SetHdSky(HdArt art, ColorsFile colors, int set)
+        {
+            string res = scene.Layout?.SkyPictures;
+            if (hdSky == null && (res == null || !art.HasAny(res))) return;
+            hdSky ??= new HdSkyView(art, res, quad.transform, material);
+            hdSky.SetColours(colors, set, palette);
         }
 
         byte[] colours;
@@ -181,6 +199,7 @@ namespace DreamForge.World
                     beyondTexture.SetPixels32(beyondPixels);
                     beyondTexture.Apply(false);
                 }
+                hdSky?.Refresh(canvas, tilt < 0 ? beyond : null);
             }
             if (beyondQuad.activeSelf != (tilt != 0)) beyondQuad.SetActive(tilt != 0);
             // Half the view at distance d is d / focal length across and down; close to the far plane, drawn first.
@@ -219,6 +238,7 @@ namespace DreamForge.World
         /// </summary>
         public void Destroy()
         {
+            hdSky?.Destroy();
             UnityEngine.Object.Destroy(beyondMesh);
             UnityEngine.Object.Destroy(quadMesh);
             if (quad != null) UnityEngine.Object.Destroy(quad);   // and the second quad, its child

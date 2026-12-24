@@ -29,6 +29,9 @@ namespace DreamForge.Games
         const int PanelRow = 0x140, Rows = ScreenLayers.Height, Cols = ScreenLayers.Width;
         /// <summary>The creation's pictures: the dice, and the empty panel.</summary>
         const int PictureGroup = 7, Dice = 0, PanelPicture = 1;
+        /// <summary>The first film, the only one that brings colours (<see cref="Take"/>): all pages and pictures show in them.</summary>
+        const int FirstFilm = 50;
+        internal static readonly ScreenPictures Pictures = new ScreenPictures { Group = PictureGroup, Count = int.MaxValue, Film = FilmFile(FirstFilm) };
         const int SmallFont = 0, LargeFont = 10;
         const int ClickSound = 0x16b, VoiceBase = 0xe2, Music = 0x24;
         const int PortraitRows = 0x50, PortraitCols = 0x30;
@@ -156,7 +159,7 @@ namespace DreamForge.Games
         {
             Say(0, 0, 0);
             Say(1, 1, 0x46);
-            int[] films = { 50, 51, 53, 53, 51, 53, 53, 53, 52 };
+            int[] films = { FirstFilm, 51, 53, 53, 51, 53, 53, 53, 52 };
             for (int k = 0; k < films.Length; k++)
             {
                 if (k == 5) SayNext(2, 0x14);
