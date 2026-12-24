@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The soft shadow on the ground under what stands on it (docs/architecture.md, "Runtime"): which things have one, where
+// The soft shadow on the ground under what stands on it (docs/architecture.md, "Presentation"): which things have one, where
 // it lies and how big it is. The shader GroundShadow draws it, fed by World.GroundShadowView.
 using System;
 using DreamForge.Core;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What a sound event tells the presentation (docs/architecture.md, "Simulation and Presentation"): the sample or the
+// What a sound event tells the presentation (docs/architecture.md, "Simulation"): the sample or the
 // music and the values revenloft-re's sound modules hand to the sound library (src/engine/audio/sfx.c, music.c; the
 // library's calls in include/pf_audio.h). The simulation decides what plays; the presentation only plays it.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The figures and missiles of a level on the simulation, in M its fixtures and floor items too (docs/architecture.md,
-// "Runtime"): one card per layer that stays for as long as the level is shown and follows the state, instead of all sprites being built again. The picture comes
+// "Presentation"): one card per layer that stays for as long as the level is shown and follows the state, instead of all sprites being built again. The picture comes
 // from the simulation (SightPictures: the draw list's entry, or the same rules seen from the camera for one the list does
 // not hold); Unity only shows it.
 using System.Collections.Generic;

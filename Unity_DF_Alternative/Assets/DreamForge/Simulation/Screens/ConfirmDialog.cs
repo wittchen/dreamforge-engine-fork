@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The two-button question (revenloft-re src/game/ui/menu.c, ui_confirm_dialogue): a frame of stone tiles over the view
 // (each tile one of its pictures drawn from the game's random numbers), the question centred in it and two buttons; the
-// left one answers 0 (no), the right one 1 (yes). The rest asks with it; the game menu's quit will too.
+// left one answers 0 (no), the right one 1 (yes). The rest, the game menu's quit and the save screens ask with it.
 using System.Collections.Generic;
 using DreamForge.Core;
 

@@ -2,7 +2,7 @@
 // Strahd's Possession's main loop and the program entry that calls it (revenloft-re src/app/code2/main.c): each frame
 // reads the movement keys and the mouse, accelerates and brakes the six movement axes, moves, draws, waits two ticks,
 // then runs the story event, the menu, the clicks, the message line, the clock, the spin of the view and the timed
-// scripts. A call not ported yet stands at its place as a marked placeholder.
+// scripts. What the presentation or the engine does instead is named at its place in a marked placeholder.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;

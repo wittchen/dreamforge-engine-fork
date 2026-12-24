@@ -14,7 +14,7 @@ namespace DreamForge.Data
 
         /// <summary>
         /// The player's own folder for game <paramref name="gameKey"/>: persistentDataPath/key, beside the settings, holding
-        /// what the original wrote into its game folder (the saves; later the options file and the automaps); never the
+        /// what the original wrote into its game folder (the saves, the options file and the automaps); never the
         /// game's folder itself (docs/data-setup.md).
         /// </summary>
         public static string GameFolder(string gameKey) => Path.Combine(Application.persistentDataPath, gameKey);

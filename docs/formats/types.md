@@ -160,12 +160,7 @@ Kind 0 holds everything else. That includes the bows, crossbow, slings, pick axe
 - Mages and thieves use no shields.
 - Thieves wear only leather, padded or elven chain armour.
 
-**`EquipRules`** holds the observations and the manual's rules as code from before the program was read. The game no longer asks it; it uses only its slot and kind numbers, and the rules in play are those at the top of this section.
-- It routes drops as observed.
-- It checks the rules above. A multi-class character may use what any of their classes may.
-- It refuses a class-illegal equip; the item stays where it was.
-- **Fork:** the original was seen to *accept* the cleric's long sword. A setting (`enforceClassRules`) turns the class checks off, which gives the original's behaviour for hands. Whether the original refuses armour on a mage was not seen: the quick start has no pure mage.
-- Matching items to the manual's weapon lists (DAGGER, STAFF, SLING, FLAIL, MACE, HAMMER; LEATHER, PADDED, ELVEN CHAIN; CENTAUR, KENKU) uses the item names, because the data has no such field.
+**`EquipRules`** holds the numbers of the slots, kinds and classes; the rules in play are those at the top of this section.
 
 Kind 12 is a key *(likely)*: all 18 kind-12 items in M are named "… KEY", and every lock's key item is one of them.
 
