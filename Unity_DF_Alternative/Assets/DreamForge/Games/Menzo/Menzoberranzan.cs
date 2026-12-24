@@ -32,6 +32,7 @@ namespace DreamForge.Games
             World = MenzoWorld.Rules,
             // The original's program in the installed folder (Steam: GAME/MENZO/M.EXE).
             ProgramFile = "M.EXE",
+            HdPictures = new HdPackageInfo { Release = "hd-1", File = "menzo-hd-1.dfhd", Size = 31803722, Sha256 = "d39879ef2734448e84b86f51377da7261cb8f97a303d2ea59ac1d2c5b33d4e4f", Pictures = 4632 },
             TitlePicture = new ScreenPicture { Group = 0, Entry = 11, Palette = MenzoCredits.Palette },
         };
     }

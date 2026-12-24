@@ -67,7 +67,7 @@ of the list, no switch to turn it off, downloading only on a click).
 - **What the line shows:** *Looking for a new version …*; *Version x is out* with the button *Update*; *Downloading x:
   n %, then DreamForge starts again* with a bar; *Couldn't look for a new version: no connection* (or the reason); after a failed download or hand-over *Couldn't update
   to x: …* with *Update* again. Up to date: nothing. While it downloads, *Play* is off, and the list hands the update
-  over only when no first-time setup is running. The download shows percent, not megabytes as the accepted picture did: Velopack picks the delta or the
+  over only when no first-time setup is running and no HD pictures are being loaded. The download shows percent, not megabytes as the accepted picture did: Velopack picks the delta or the
   full package itself, and only reports percent.
 - **Update:** Velopack downloads the delta packages from the installed version on, or the full package, then
   `WaitExitThenApplyUpdates` starts Velopack's updater, which waits for the program to end; the game list quits, the
@@ -93,7 +93,7 @@ of the list, no switch to turn it off, downloading only on a click).
 - **Network:** the check reads the release list from `api.github.com` (60 requests an hour per address without a token;
   no token in the engine, none needed for a public repository) and, for each of the newest ten releases, its file
   `releases.<win|linux|osx>.json`; the download comes from `github.com`, which redirects to GitHub's download hosts. Velopack keeps an id of its
-  own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. These are the engine's only connections: `tools/net_probe_linux.py
+  own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. Besides these the engine only loads HD pictures, and only on a click (section *HD pictures*): `tools/net_probe_linux.py
   --allow-github` checks that a Linux build opens no other, `tools/net_probe.sh --allow-github` a macOS app
   (`tools/README.md`).
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
@@ -120,6 +120,35 @@ of the list, no switch to turn it off, downloading only on a click).
   tools/velopack/pack.sh linux <version> <Linux release build>   <output>
   tools/velopack/pack.sh osx   <version> <macOS release build's DreamForge.app> <output>
   ```
+
+## HD pictures
+
+The second thing the engine loads from GitHub, in every build, installed or not, and never by itself: a click on *Get HD
+pictures* in the game list ([hd-textures.md](hd-textures.md#ready-made-pictures)) loads the game's package.
+
+- **Address:** `https://github.com/wittchen/dreamforge-engine-fork/releases/download/hd-1/<game>-hd-1.dfhd`, which redirects
+  to GitHub's download host; no request to `api.github.com`, no token, nothing sent but the request with *DreamForge* as
+  its user agent. The table of release, file, size, SHA-256 and number of pictures is in the games' profiles
+  (`GameProfile.HdPictures`); a file with another size or SHA-256 is thrown away before anything is unpacked.
+- **Going on:** the part that has arrived stays in the HD folder as `<file>.part`, and the next click asks for the rest
+  (`Range`). A connection that stays silent for a minute counts as *no connection*; how long the whole takes is not
+  limited. (`Runtime/Launcher/HdDownload.cs`; the run and its words `HdPicturesJob.cs`.)
+- **Its release:** one GitHub release with the tag `hd-1`, only with the three packages of `tools/hd_package`, **marked as
+  a pre-release**:
+
+  ```bash
+  gh release create hd-1 --repo wittchen/dreamforge-engine-fork --prerelease --title "HD pictures 1" --notes-file <notes> <folder>/strahd-hd-1.dfhd <folder>/menzo-hd-1.dfhd <folder>/prophet-hd-1.dfhd
+  ```
+
+  The notes name the models, their authors and CC BY-NC-SA 4.0, as the notice at the start of each package does. Set the
+  SHA-256 GitHub shows for each file against the table before the program that names it goes out.
+- **It doesn't disturb the self-update**, by the source of the Velopack version in use
+  ([`GithubSource.cs`](https://github.com/velopack/velopack/blob/1.2.161/src/lib-csharp/Sources/GithubSource.cs),
+  [`GitBase.cs`](https://github.com/velopack/velopack/blob/1.2.161/src/lib-csharp/Sources/GitBase.cs)): the check reads the newest
+  ten releases, drops pre-releases (`prerelease: false`), and passes over a release without a `releases.<os>.json`. So
+  even a release `hd-1` without the mark would only be skipped. The mark also keeps GitHub from showing it as *Latest*,
+  where people look for the installers. It takes one of the ten places while it is among the newest, which leaves nine.
+- Release packages carry none of the pictures.
 
 ## macOS: installing and the first start
 

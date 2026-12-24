@@ -32,6 +32,15 @@ C# console programs, not Python: they reference `dotnet/DreamForge.Tests` and fi
 |---|---|
 | `picture_probe/spellbooks/`, `picture_probe/automap/` | Draw a 2D screen of *Strahd* (spell screens, map screen) from your game files with the fork's drawing code, to settle position, size and colours on a picture before the screen is built. Run them through `dotnet_lock.sh`; the PNGs are game content. See [picture_probe/README.md](picture_probe/README.md) |
 
+## HD packages
+
+`hd_package/` packs a game's finished HD pictures (an HD folder as `hd_upscale.py` fills it) into the package the game list offers as *Get HD pictures*, locked with the original's own entries, and checks it ([../docs/hd-textures.md](../docs/hd-textures.md#package-format)). C#, with the engine's own code for the format; the game files come from `data-path.txt` as for the engine. It writes the file named in the game's profile into `OUT_FOLDER`, unpacks it into a temporary folder, compares every picture point by point, and prints size, SHA-256 and number of pictures as the line for the profile. Exit code 0 only when every picture came out right. The packages hold game art, though locked: keep them out of this repository (`.gitignore` knows `*.dfhd`).
+
+```bash
+tools/dotnet_lock.sh taskpolicy -b nice -n 15 dotnet build tools/hd_package -m:1
+taskpolicy -b nice -n 15 dotnet tools/hd_package/bin/Debug/net11.0/HdPackageTool.dll menzo HD_FOLDER OUT_FOLDER
+```
+
 ## Save probe
 
 `save_probe/` writes a save of *Strahd* at a chosen place, for comparisons with the original in DOSBox and for hand checks where the app's `-level`/`-cell`/`-facing` start is not enough (a quest flag, the time of day). It starts there as the app does, closes the arrival's pages, sets the flags and time, saves with the fork's save code and loads the slot back as the check, printing one line (level, cell, facing, time, flags, file sizes). `OUT` is required and a slot already in it is never overwritten; keep it outside this repository and out of a game folder you play from, as the slot is game content. Same build and lock as the picture probes, the arguments are in its `Program.cs` header. *Menzoberranzan* and *Stone Prophet* are not in it.

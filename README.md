@@ -2,7 +2,7 @@
 
 An open-source reimplementation of the engine behind three DreamForge role-playing games, built in Unity 6 (6000.7.1f1), with documentation of their file formats.
 
-**You need your own copy of the games.** This repository holds no game files, artwork, sound, text or level data, and never will; the engine reads the files of your own installation. Code ported from the original programs is marked as such ([Working rules](#working-rules)).
+**You need your own copy of the games.** This repository holds no game files, artwork, sound, text or level data, and never will; the engine reads the files of your own installation. The HD packages of a release of their own are made from the games' art and open only with your own copy of the game ([docs/hd-textures.md](docs/hd-textures.md#ready-made-pictures)). Code ported from the original programs is marked as such ([Working rules](#working-rules)).
 
 ## Download and install
 
@@ -52,6 +52,7 @@ The story runs from a new game to one of its two endings in the tests, and a way
 
 - Start **DreamForge** (start menu or desktop), or a player build of your own. The game list opens in a window: a tile per game with its title picture from your own files, whether it is ready, and **Play**, which starts the game in the same window.
 - A game that isn't set up stays grey and says why; the line at the bottom finds it in Steam, and **Set up** unpacks what it needs and writes `data-path.txt`. **Saves folder** opens the folder of the saves and settings.
+- **Get HD pictures** on a game's tile loads finer pixel art for that game from this fork's GitHub (23 to 37 MB per game) and makes it with your own copy of the game, without which it can't be opened; the game then shows it in place of the original's. Free, not for commercial use ([docs/hd-textures.md](docs/hd-textures.md#ready-made-pictures)).
 - **Walking:** W and S or the up and down arrows go forward and back, A and D or the left and right arrows step sideways. Two of them held together walk at a slant of 45 degrees, in all three games, no faster than straight on; in the originals the key pressed last walks alone. With **step mode** on, the party still takes one cell at a time in one direction.
 - **Mouse look** (settings row): off by default, so a game plays with the original's controls. On, the mouse turns and tilts the view and a click acts at the small crosshair in the middle; M switches it during play. In all three games the left button then takes and uses what the crosshair is at, or just beside it, the crosshair shows what is in reach, and the right button puts down what you hold (looking down) or throws it; X selects the next hand. A click at the crosshair never walks. The left Alt (Option) key frees the pointer for the party strip and the menu and catches it again, a question of the game frees it by itself, and Esc frees it until the next click.
 - **H** hides the original's frame and shows the view in the whole window with a party strip, **P** hides that strip; the same keys bring them back.

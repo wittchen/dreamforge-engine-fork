@@ -40,6 +40,7 @@ namespace DreamForge.Games
             World = ProphetWorld.Rules,
             // The original's program in the installed folder (Steam: GAME/PROPHET/SP.EXE).
             ProgramFile = "SP.EXE",
+            HdPictures = new HdPackageInfo { Release = "hd-1", File = "prophet-hd-1.dfhd", Size = 38409747, Sha256 = "555b3ac2800f27ec0ff6d1c8732fb47ec41b4115f4dff5e28a1580d3e66db758", Pictures = 4156 },
             PartyFrom = "strahd",
             TitlePicture = new ScreenPicture { Group = 0, Entry = 12, Palette = ProphetTitle.Palette },
         };

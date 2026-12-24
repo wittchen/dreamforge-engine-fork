@@ -21,6 +21,11 @@
     <Compile Include="$(EngineSrc)Runtime/Steam/SteamLaunch.cs" Link="Steam/SteamLaunch.cs" />
     <!-- The command that starts the program anew for the way back to the game list. -->
     <Compile Include="$(EngineSrc)Runtime/Launcher/ProgramRestart.cs" Link="Launcher/ProgramRestart.cs" />
+    <!-- "Get HD pictures" in the game list: the download, tried against a server of the tests' own, and the run around it. -->
+    <Compile Include="$(EngineSrc)Runtime/Launcher/HdDownload.cs" Link="Launcher/HdDownload.cs" />
+    <Compile Include="$(EngineSrc)Runtime/Launcher/HdPicturesJob.cs" Link="Launcher/HdPicturesJob.cs" />
+    <!-- The packer's PNG reader, to look into the files the engine writes. -->
+    <Compile Include="../../tools/hd_package/PngReader.cs" Link="HdPackages/PngReader.cs" />
     <Compile Include="$(EngineSrc)Runtime/Update/UpdaterCopy.cs" Link="Update/UpdaterCopy.cs" />
     <!-- macOS: the bundle's path for Velopack's locator, tried against Velopack's own locator. -->
     <Compile Include="$(EngineSrc)Runtime/Update/MacBundleProcess.cs" Link="Update/MacBundleProcess.cs" />
