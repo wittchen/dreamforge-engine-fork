@@ -92,11 +92,12 @@ namespace DreamForge.Tests.Menzo
             Assert.That((g.Music.Group, g.Music.Song), Is.EqualTo((LevelGroup, MusicPlayer.NearSong)), "and when it was switched off");
         }
 
-        /// <summary>The inventory opened in a fight: the second song fades out and the first starts, on closing the second plays at once; the game stands for neither.</summary>
-        [TestCase(true)] [TestCase(false)]
-        public void TheInventoryPlaysTheFirstSongInAFight(bool untilTheFadeIsOver)
+        /// <summary>The ticks of the fade.</summary>
+        const int Fade = 46;
+
+        // Menzoberranzan's inventory just opened beside an enemy, the fight's song on its way to silence.
+        static (GameState G, SequenceRunner Runner) InventoryInAFight()
         {
-            const int fade = 46;
             var g = Items.InventoryScreenTests.ClickWorld();
             g.SetItemTables(MenzoItems.Tables);
             g.InventoryLayout = MenzoInventoryLayout.Layout;
@@ -110,14 +111,22 @@ namespace DreamForge.Tests.Menzo
             runner.Advance(0, null);
             runner.Advance(1, null);
             Assert.That((g.UiScreen, g.Music.Song, MusicPlayer.FadingOut(g)), Is.EqualTo((WorldClicks.ScreenInventory, MusicPlayer.NearSong, true)), "open while the song fades");
+            g.Input.PointerMode = 1;
+            return (g, runner);
+        }
+
+        /// <summary>The inventory opened in a fight: the second song fades out and the first starts, on closing the second plays at once; the game stands for neither.</summary>
+        [TestCase(true)] [TestCase(false)]
+        public void TheInventoryPlaysTheFirstSongInAFight(bool untilTheFadeIsOver)
+        {
+            var (g, runner) = InventoryInAFight();
             if (untilTheFadeIsOver)
             {
-                for (int k = 0; k < fade; k++) { g.Clock.Ticks++; runner.Advance(1, null); }
+                for (int k = 0; k < Fade; k++) { g.Clock.Ticks++; runner.Advance(1, null); }
                 Assert.That((g.Music.Song, MusicPlayer.SequenceVolume(g)), Is.EqualTo((MusicPlayer.LevelSong, g.Music.Volume)));
             }
-            else g.Clock.Ticks += fade / 2;
+            else g.Clock.Ticks += Fade / 2;
             Taken(g);
-            g.Input.PointerMode = 1;
             Mouse.OnEvent(g, Mouse.EventRightDown, Mouse.ButtonRight, 200, 160);
             int passes = 0;
             while (runner.Advance(1, null).Kind != RequestKind.Done && passes < 10) { passes++; g.Clock.Ticks++; }
@@ -125,6 +134,30 @@ namespace DreamForge.Tests.Menzo
             MenzoMusic.Follow(g);
             Assert.That(Taken(g).Count(c => c.Contains("song 2")), Is.EqualTo(untilTheFadeIsOver ? 1 : 0), "started once, or never stopped");
             Assert.That((g.Music.Song, MusicPlayer.SequenceVolume(g)), Is.EqualTo((MusicPlayer.NearSong, g.Music.Volume)), "the fight's song at its volume");
+        }
+
+        /// <summary>A view of the inventory that waits for a click, opened while the fight's song fades: the first song starts under it, and only once.</summary>
+        [TestCase(0x18, 0x48, TestName = "TheFirstSongStartsUnderAWaitingView(load)")]
+        [TestCase(0x08, 0x20, TestName = "TheFirstSongStartsUnderAWaitingView(swap)")]
+        public void TheFirstSongStartsUnderAWaitingView(int row, int col)
+        {
+            var (g, runner) = InventoryInAFight();
+            void Pass(int ticks) { for (int k = 0; k < ticks; k++) { g.Clock.Ticks++; runner.Advance(1, null); } }
+            void Press(int down, int up, int button)
+            {
+                Mouse.OnEvent(g, down, button, row, col);
+                Pass(2);
+                Mouse.OnEvent(g, up, 0, row, col);
+                Pass(2);
+            }
+            Taken(g);
+            Press(Mouse.EventLeftDown, Mouse.EventLeftUp, Mouse.ButtonLeft);
+            Assert.That(MusicPlayer.FadingOut(g), "the view opens before the fade is over");
+            Pass(Fade);
+            Assert.That((g.Music.Song, MusicPlayer.SequenceVolume(g)), Is.EqualTo((MusicPlayer.LevelSong, g.Music.Volume)));
+            Press(Mouse.EventRightDown, Mouse.EventRightUp, Mouse.ButtonRight);
+            Assert.That(g.UiScreen, Is.EqualTo(WorldClicks.ScreenInventory), "the view was open: it took the click that else leaves the inventory");
+            Assert.That(Taken(g).Count(c => c.Contains("song 1")), Is.EqualTo(1), "started once");
         }
 
         [Test]

@@ -58,15 +58,22 @@ namespace DreamForge.Simulation
                     g.Screen.Version++;
                 }
                 yield return Request.Call(WorldClicks.Dispatch(g));
-                if (quieter && g.UiScreen == WorldClicks.ScreenInventory && g.Music.Group == group && !MusicPlayer.FadingOut(g)) MusicPlayer.Start(g, l.Song);
-                if (g.UiScreen == WorldClicks.ScreenInventory) yield return Request.Frame(1);
+                if (g.UiScreen == WorldClicks.ScreenInventory) yield return Pass(g);
             }
             Ticks.Pop(g);
             if (quieter && g.Music.Group == group && g.Music.Song == l.SongOver) MusicPlayer.SendVolume(g);     // left before the fade was over: at its volume again
         }
 
-        // The song the screen takes the place of fades out, if it plays; the screen's own starts when it is silent. The play
-        // screen drawn again as the screen closes chooses the song that follows.
+        // One frame of the screen or of a view in it that waits: the screen's own song starts once the one it takes the place of is silent.
+        static Request Pass(GameState g)
+        {
+            var l = L(g);
+            if (l.Song != -1 && g.Music.Song == l.SongOver && !MusicPlayer.FadingOut(g)) MusicPlayer.Start(g, l.Song);
+            return Request.Frame(1);
+        }
+
+        // The song the screen takes the place of fades out, if it plays; the screen's own starts when it is silent (Pass). The
+        // play screen drawn again as the screen closes chooses the song that follows.
         [PortedFrom("menzo-code2", "0x00025aa8")]
         [OriginalBug("DF-E582", "the game stood until the song had faded out, up to 2.5 s as the inventory opened in a fight and again as it closed, where the fight's song started, faded out and started again",
                      "the game goes on while the song fades, and as the inventory closes the fight's song plays at once (Thomas, 23 December 2026)", "0x00025aa8")]
@@ -74,6 +81,7 @@ namespace DreamForge.Simulation
         {
             if (l.Song == -1 || g.Music.Song != l.SongOver) return false;
             MusicPlayer.FadeOut(g, g.Music.FadeTime);
+            if (g.Music.Song == MusicState.None) MusicPlayer.Start(g, l.Song);      // it had ended by itself: nothing to fade
             return true;
         }
 
@@ -473,8 +481,8 @@ namespace DreamForge.Simulation
             RedrawMember(g, member);
             if (l.BarOverColumn) Describe(g, g.HeldItem, g.HeldFlag);
             g.Screen.Version++;
-            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) != 0) yield return Pass(g);
+            while (Mouse.PollButtons(g) == 0) yield return Pass(g);
             int other = Math.Max(0, Math.Min(GameState.PartySize - 1, g.Input.PointerCol / l.MemberWidth));
             g.PanelSelected = -1;
             if (other == member) RedrawMember(g, member);
@@ -636,12 +644,12 @@ namespace DreamForge.Simulation
         {
             Describe(g, g.HeldItem, g.HeldFlag);
             ShowCursor(g, g.HeldItem, g.HeldFlag);
-            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) != 0) yield return Pass(g);
+            while (Mouse.PollButtons(g) == 0) yield return Pass(g);
             RedrawMember(g, member);
             Describe(g, g.HeldItem, g.HeldFlag);
             ShowCursor(g, g.HeldItem, g.HeldFlag);
-            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) != 0) yield return Pass(g);
             WorldClicks.Flush(g);
         }
 
@@ -667,7 +675,7 @@ namespace DreamForge.Simulation
                 g.OpenContainers[member] = open;
                 WindowChanged(g, member);
                 ShowCursor(g, g.HeldItem, g.HeldFlag);
-                yield return Request.Frame(1);
+                yield return Pass(g);
             }
         }
 
@@ -688,7 +696,7 @@ namespace DreamForge.Simulation
                 g.OpenContainers[member] = open;
                 WindowChanged(g, member);
                 ShowCursor(g, g.HeldItem, g.HeldFlag);
-                yield return Request.Frame(1);
+                yield return Pass(g);
             }
             var closed = g.OpenContainers[member];
             closed.Kind = -1;
