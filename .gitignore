@@ -433,6 +433,13 @@ gog.game
 /tools/picture_probe/*/bin/
 /tools/picture_probe/*/obj/
 
+# --- Packer of the HD pictures (tools/hd_package/); the packages themselves hold game art and stay out ---
+!/tools/hd_package/HdPackageTool.csproj
+/tools/hd_package/bin/
+/tools/hd_package/obj/
+*.dfhd
+*.dfhd.part
+
 # --- Reference hashes of the OPL core from ymfm itself (tools/ymfm_ref/): the ymfm copy and binaries stay local ---
 !/tools/ymfm_ref/dump/*.csproj
 /tools/ymfm_ref/build/

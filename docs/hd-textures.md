@@ -1,6 +1,6 @@
 # HD texture overrides
 
-The engine can draw your own upscaled art in place of the originals: walls, doors and the pictures on walls, floor and ceiling, sprites (figures, furniture and objects, items, missiles), the sky, and the 2D art of the screens (portraits, item icons, the paperdoll, the character and play screens, cursors). This is for personal use. **The HD folder holds game art: it lives outside this repository and must never be committed.** Don't upload it to third-party services either (see [Third-party services and your data](#third-party-services-and-your-data)).
+The engine can draw your own upscaled art in place of the originals: walls, doors and the pictures on walls, floor and ceiling, sprites (figures, furniture and objects, items, missiles), the sky, and the 2D art of the screens (portraits, item icons, the paperdoll, the character and play screens, cursors). A finished set for each of the three games comes with a click in the game list ([Ready-made pictures](#ready-made-pictures)); your own pictures are for personal use. **The HD folder holds game art: it lives outside this repository and must never be committed.** Don't upload it to third-party services either (see [Third-party services and your data](#third-party-services-and-your-data)).
 
 ## Where the folder is
 
@@ -13,6 +13,28 @@ The engine can draw your own upscaled art in place of the originals: walls, door
 - **Otherwise it is the game folder's name plus `_hd`, next to it.** For example, `menzo.install = D:\Games\menzo` gives `D:\Games\menzo_hd`.
 
 The Unity console shows the folder in use on the `[HD]` line when overrides load. In the inspector, **LevelWalk → HD textures → Hd Overrides** switches them off.
+
+## Ready-made pictures
+
+A game that is set up has the button **Get HD pictures** beside *Play* in the game list, with the size of what it loads. It is there until the pictures are, and only for a game with a package.
+
+- **What a click does:** it loads the game's package from the fork's GitHub release `hd-1` (its own release, apart from the program's; [distribution.md](distribution.md#hd-pictures)) and makes the pictures from it and your own copy of the game. The tile shows the megabytes, then the pictures written. *Play* is off meanwhile, for every game, and only one game's pictures are loaded at a time.
+- **Without the original nothing comes out:** each picture is locked with a key made from the bytes of the very entry of your `RES` file it replaces (see [Package format](#package-format)). Another edition of the game opens only the pictures whose entries are the same; the tile says how many don't fit, and the game shows the original there.
+- **Your own files stay:** a picture that is there already is never overwritten, whatever it is; only an empty file, as a power cut can leave one, counts as missing. The package does add files for single palette sets (`<entry>_p<palette set>.png`, 298 in *Menzoberranzan*, 40 in *Stone Prophet*), and in the levels with that set these come before your own `<entry>.png`.
+- **Cancel, no connection, a full disk:** whole pictures and the part of the package that has arrived stay in the HD folder, and the next click goes on from there. The package is deleted once its pictures are written.
+- **When the button is gone:** when the HD folder holds as many pictures as the package (less those that don't fit), however they came there, and no stopped run has left its package there. Delete the HD folder's `RES` folders to have it back.
+- **`hd-pictures.txt`** in the HD folder names the models the pictures were made with and their licences, and holds what the game list reads to know how many didn't fit.
+- **Terms:** the pictures are free of charge and not for commercial use. `4x-Fatal-Pixels` by twittman, the model for figures, items, paperdolls and cursors, is under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), so the packages are passed on under the same terms, with its author named and apart from the program (GPL-3.0). The games' art belongs to its rights holders.
+
+| Game | Pictures | Package | As PNG files |
+|---|---|---|---|
+| *Strahd's Possession* | 5,301 | 23.1 MB | 29.3 MB |
+| *Menzoberranzan* | 4,632 | 31.8 MB | 38.6 MB |
+| *Stone Prophet* | 4,156 | 38.4 MB | 43.5 MB |
+
+The tile counts 1,048,576 bytes as a megabyte, so it shows 23, 31 and 37 MB.
+
+The pictures are those `hd_upscale.py` makes ([Upscaling the exports](#upscaling-the-exports)), in *Strahd's Possession* with one face redrawn by an image model in four pictures; fonts are left out.
 
 ## Layout and names
 
@@ -243,6 +265,24 @@ With `--smooth` neither applies.
 
 **Exports made before 24 December 2026** have no such list, and their title, credits, spell book, world map, conversation and character creation pictures are in the wrong colours (see [Exporting all of it](#exporting-all-of-it)). An override shows its own colours, so export again and enlarge those anew.
 
+### Package format
+
+`tools/hd_package` packs a finished HD folder into the package the game list loads, and checks it: it unpacks the package with the engine's own code and compares every picture point by point ([tools/README.md](../tools/README.md)). Reader and writer are `Formats/HdPackage.cs`, the picture and its PNG file `Formats/HdPicture.cs`, the unpacking `Simulation/Files/HdInstall.cs`. Numbers are little-endian, a text is its length in bytes (i32) and UTF-8:
+
+| Part | Holds |
+|---|---|
+| Head | `DFHDPACK`, u16 version (1), the notice (whose work, which licences), the game's key |
+| Directory | i32 count, then per picture: u8 number of the RES file, the file name, i64 place, i32 length; sorted by RES file, entry and name |
+| Pictures | each 16 bytes start value, 32 bytes HMAC-SHA256 over the start value and the encrypted bytes, then the picture, AES-256-CBC |
+
+- **A picture**, deflated, then encrypted: u8 form, u16 width, u16 height. Form 0: u8 whether colour number 0 is the transparent one, u16 number of colours, 3 bytes each, then a number per point. Form 1, for more than 256 colours or half-transparent points: RGBA. All pictures of the three games have form 0.
+- **The key** of a picture is HMAC-SHA256, with a fixed text as its key, over the game, the RES file, the entry, the file name and the entry's raw bytes (`ResFile.ReadEntry`); the keys for encrypting, checking and the start value are derived from it. The start value depends on the picture, so the same input gives the same package, byte for byte (with the same .NET, whose deflate is used). The check comes before the decryption; when it fails, the picture is left out and counted.
+- **File names** are only `<entry>.png`, `<entry>_<frame>.png` and `<entry>_p<palette set>.png`; a package with any other name is refused, so none can lead out of the HD folder.
+- **The PNG** gets a palette where the colours allow it, which makes it about a third of an RGBA file; under transparent points lies the nearest opaque colour. `hd_upscale.py` fills them by the same idea, but not with the same colour everywhere: beside a visible point the two differ by 5 of 255 on average (every 60th picture measured).
+- **What it keeps from whom:** the package shows without the original which entries have a picture and how long each is, nothing of the pictures themselves. An owner of the game can of course open it.
+
+A new set of pictures needs a new release and file name (`hd-2`) in the games' profiles (`GameProfile.HdPictures`), with the line the tool prints; the size and SHA-256 there decide what the engine accepts. Whoever has `hd-1` gets a later `hd-2` only after deleting the `RES` folders, because files that are there stay; a later engine that replaces them can bring the checksums of `hd-1`'s files itself.
+
 ### Tools and options (research as of 10 December 2026)
 
 What follows is a desk research of tools for upscaling and redrawing the art, without an NVIDIA card and with costs known in advance. Nothing in it was installed or run; versions and prices are as of 10 December 2026 and change. It applies to the HD folders of all three games alike. Where it counts pictures, it assumes **3,000 pictures per game, 9,000 for all three** (an assumption from before every level could be exported at once; it is about 14,500 for all three now, see above, so times and costs come to about half as much again).
@@ -355,7 +395,7 @@ Rent only if the trial run shows the own GPU's quality or speed is not enough. G
 
 ### Third-party services and your data
 
-**Do not upload game art to third-party services.** The pictures are copyrighted game art; whether uploading them to a third party is allowed even for personal use has not been checked. Some services publish or keep what you send (below). Prefer your own GPU; a rented machine runs your own setup, but the pictures still leave your computer.
+**Do not upload game art to third-party services.** (The packages of the [ready-made pictures](#ready-made-pictures) are the one deliberate exception: locked, so that they open only with the original.) The pictures are copyrighted game art; whether uploading them to a third party is allowed even for personal use has not been checked. Some services publish or keep what you send (below). Prefer your own GPU; a rented machine runs your own setup, but the pictures still leave your computer.
 
 Services that charge per picture (only if you don't want to run anything yourself; 3,000 / 9,000 pictures):
 - [fal.ai SeedVR2](https://fal.ai/models/fal-ai/seedvr/upscale/image): 0.001 $ per megapixel ([pricing](https://fal.ai/pricing)); at 1024 × 1536 output about 4.7 $ / 14 $. Whether input or output megapixels count is not stated.

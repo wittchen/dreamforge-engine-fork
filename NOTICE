@@ -83,6 +83,26 @@ Steamworks SDK libraries (steam_api, libsteam_api) -- Valve Corporation
     libraries and fail when one is still in them; only they are to be
     passed on. See docs/data-setup.md, section 5.
 
+HD pictures (packages of the GitHub release hd-1)
+    Not in this repository and not in any build: the game list loads them on
+    a click (docs/hd-textures.md, "Ready-made pictures"). They are enlarged
+    from the games' own art with tools/hd_upscale.py and these models, none
+    of which is included either:
+    - 4x-Fatal-Pixels by twittman, CC BY-NC-SA 4.0
+      https://openmodeldb.info/models/4x-Fatal-Pixels
+    - 4x-PBRify_UpscalerV4 by Kim2091, CC0 1.0
+      https://openmodeldb.info/models/4x-PBRify-UpscalerV4
+    - 1x-DitherDeleterV3-Smooth by mutin-choler, WTFPL
+      https://openmodeldb.info/models/1x-DitherDeleterV3-Smooth
+    - for one face in Strahd's Possession: Stable Diffusion XL base 1.0 by
+      Stability AI, CreativeML Open RAIL++-M, and controlnet-tile-sdxl-1.0
+      by xinsir, Apache 2.0
+    The pictures are passed on free of charge, not for commercial use, under
+    CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/) as
+    far as the enlarging gave rise to rights, and apart from this program
+    and its licence. The art itself belongs to the games' rights holders; a
+    package opens only beside a copy of its game.
+
 Unity .gitignore template -- https://github.com/github/gitignore
     Part of .gitignore is based on Unity.gitignore (CC0-1.0).
 

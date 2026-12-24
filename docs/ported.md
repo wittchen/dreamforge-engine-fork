@@ -2122,6 +2122,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.Character.Encode` | Inferred | the fields the port does not type (the age, unk_11b, unk_1f6, the name's bytes behind its zero) are written from the record as read; a record made new without one has zeros there |
 | `DreamForge.Formats.DfaFile.Next` | Addition | a broken file is a format error; the original writes past its buffer and ends the program at an unknown type |
 | `DreamForge.Formats.DialogueScript.Read` | Addition | a count running past the entry is an error; the original reads it into its 4096-byte buffer without a check |
+| `DreamForge.Formats.HdPackage` | Addition | HD pictures the player can load; the original has only its own art |
+| `DreamForge.Formats.HdPicture` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Formats.IsoImage` | Addition | reads the game's CD image; the original reads its disc through DOS |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
@@ -2259,6 +2261,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.HandUse.SetHandCooldown` | Placeholder | the hand button drawn in a given state is the presentation's: the hand's state comes from its busy time (PlayScreen.HandState) |
 | `DreamForge.Simulation.HdFloor` | Addition | HD pictures of floor and ceiling; the original draws its 64 x 64 tiles |
 | `DreamForge.Simulation.HdFrameComposer` | Addition | HD pictures on the play screen, 24.12.2026 |
+| `DreamForge.Simulation.HdInstall` | Addition | HD pictures the player can load; the original has only its own art |
+| `DreamForge.Simulation.HdPackageInfo` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Simulation.IndexedCanvas.Line` | Addition | each pixel is recorded as a one-pixel rectangle, which every replay of the calls (HD) draws as it is; pixels off the canvas are left out, where the original wrote past the screen |
 | `DreamForge.Simulation.InputEvent.Look` | Addition | with mouse look on the view's clicks go by mouse look's rules (InputState.MouseLook, Crosshair) |
 | `DreamForge.Simulation.InputEvent.NextHand` | Addition | with mouse look on the right button puts down, so the next hand has a key |
@@ -2524,6 +2528,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.FacingFromArguments` | Addition | the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save |
 | `DreamForge.Games.GameProfile.FilmsFromArguments` | Addition | any film and the credits by a start option (Thomas, 22 December 2026) |
+| `DreamForge.Games.GameProfile.HdPictures` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.MusicFadeFromArguments` | Addition | the fades' time given on the command line (Thomas, 20.12.2026: the waits for the fades as the original's, their time settable); the original's is fixed |
 | `DreamForge.Games.GameProfile.ProgramFile` | Addition | how the first-time setup tells the games' folders apart; the original knows only its own folder |

@@ -56,6 +56,12 @@ namespace DreamForge.Games
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "how the first-time setup tells the games' folders apart; the original knows only its own folder")]
         public string ProgramFile;
+        /// <summary>
+        /// The game's package of ready-made HD pictures on the fork's GitHub (docs/hd-textures.md, "Ready-made pictures"),
+        /// offered on its tile in the game list; null = none.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "HD pictures the player can load; the original has only its own art")]
+        public HdPackageInfo HdPictures;
         /// <summary>The key of the game from whose slots, as its own load screen shows them, a new game takes over a party (<see cref="ProgramConfig.PartySaves"/>); null = none.</summary>
         public string PartyFrom;
         /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>

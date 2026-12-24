@@ -305,6 +305,8 @@ The music (`SoundPlayback`, the presentation's half of revenloft-re's `music.c`)
 
 <!-- stage sound, area music in the presentation: end -->
 
+The game list's **HD pictures** ([hd-textures.md](hd-textures.md#ready-made-pictures)) are split along the layers: the package and the picture with its PNG file in Formats (`HdPackage`, `HdPicture`; the packer `tools/hd_package` writes with the same class), unpacking into the HD folder and the look whether it is full in Simulation (`Files/HdInstall`), each game's package in its profile (`GameProfile.HdPictures`), and the download and the run around it in `Runtime/Launcher/` (`HdDownload`, `HdPicturesJob`), both without Unity, so the tests run them against a server of their own. `GameLauncher` only draws the run's state and starts it on a click. Loading a game's HD files from the folder is unchanged (`HdArt`, `LevelTextureCache`).
+
 The Unity project uses the **Gamma** colour space, so every palette colour reaches the screen unchanged. In Linear, the editor's IMGUI (`OnGUI`: frame, portraits, party strip) encodes to sRGB once in its shader and the game view's sRGB target encodes again, which made the 2D screens visibly paler (wood 170,109,81 shown as 213,175,152). The game has no lighting that would need linear maths. The 3D code handles both colour spaces (`LevelGeometryBuilder`).
 
 ## Control flow

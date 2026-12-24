@@ -36,6 +36,9 @@ namespace DreamForge.Launcher
             public GameProfile Profile;
             public GameCheckResult Check;
             public Texture2D Picture;
+            /// <summary>The game's HD folder and what it holds, for "Get HD pictures"; null when the game can't start, has no package or no HD folder can be named.</summary>
+            public string HdFolder;
+            public HdPicturesStatus Hd;
         }
 
         readonly List<Game> games = new List<Game>();
@@ -124,6 +127,8 @@ namespace DreamForge.Launcher
                 {
                     try { game.Picture = LoadPicture(profile); }
                     catch (Exception e) { Debug.LogWarning($"[Launcher] {profile.Key}: no title picture: {e.GetType().Name}: {e.Message}"); }
+                    try { LookForHdPictures(game); }
+                    catch (Exception e) { Debug.LogWarning($"[HD] {profile.Key}: the HD folder can't be looked at: {e.GetType().Name}: {e.Message}"); }
                 }
                 Debug.Log($"[Launcher] {profile.Key}: {game.Check.Readiness}" + (game.Picture != null ? ", title picture" : ""));
                 games.Add(game);
@@ -156,6 +161,7 @@ namespace DreamForge.Launcher
         void OnDestroy()
         {
             setupCancel?.Cancel();   // a game started from the list: a setup still running stops between two pieces
+            foreach (var job in hdJobs.Values) job.Cancel();   // and so do HD pictures being loaded; the next click goes on
             FolderDialog.Close();    // and a folder dialog of another program still open closes
             FreeMade();
         }
@@ -165,6 +171,55 @@ namespace DreamForge.Launcher
             foreach (var o in made)
                 if (o != null) Destroy(o);
             made.Clear();
+        }
+
+        // ---- HD pictures ----
+        // "Get HD pictures" on a tile loads the game's package and makes the pictures from it and the player's original
+        // (HdPicturesJob, docs/hd-textures.md). Only a click goes on the network; one game at a time.
+
+        /// <summary>The last run of each game since the list opened, by the game's key.</summary>
+        readonly Dictionary<string, HdPicturesJob> hdJobs = new Dictionary<string, HdPicturesJob>();
+
+        bool HdRunning => hdJobs.Values.Any(j => j.Running);
+
+        static void LookForHdPictures(Game game)
+        {
+            var package = game.Profile.HdPictures;
+            string folder = package != null ? DataPaths.HdFolder(game.Profile.Key, null) : null;
+            if (folder == null) return;
+            game.Hd = HdInstall.Look(folder, package);
+            game.HdFolder = folder;
+            Debug.Log($"[HD] {game.Profile.Key}: {HdPicturesJob.Line(null, game.Hd, package)}; {folder}");
+        }
+
+        /// <summary>
+        /// The tile's line on the HD pictures from <paramref name="top"/> down, its bar and its button right of Play. Without
+        /// <paramref name="canStart"/> (another run, a setup, an update) the button of a game that isn't loading is off, as Play is.
+        /// </summary>
+        void DrawHdPictures(Game game, Rect info, float top, bool canStart)
+        {
+            if (game.HdFolder == null) return;
+            string key = game.Profile.Key;
+            var package = game.Profile.HdPictures;
+            hdJobs.TryGetValue(key, out var job);
+            var view = job?.Now;
+            var there = view?.Status ?? game.Hd;
+            bool running = view != null && (view.Stage == HdStage.Loading || view.Stage == HdStage.Writing), failed = view?.Stage == HdStage.Failed;
+            var colour = running ? TextColour : failed ? WarningColour : !there.InPlace ? Dim : there.NotMatching == 0 ? ReadyColour : WarningColour;
+            GUI.Label(new Rect(info.x + 24, top, info.width - 48, info.y + 200 - top), HdPicturesJob.Line(view, there, package), Colour(status, colour));
+            var get = new Rect(info.x + 224, info.y + 200, info.width - 248, 76);
+            if (running)
+            {
+                Bar(new Rect(info.x + 24, top + 40, info.width - 48, 12), view.Total > 0 ? (float)view.Done / view.Total : 0);
+                if (GUI.Button(get, "Cancel", buttonOff)) job.Cancel();
+            }
+            else if (failed || !there.InPlace)
+            {
+                string text = failed ? "Try again" : "Get HD pictures";
+                if (!canStart) GUI.Label(get, text, Colour(buttonOff, Dim));
+                else if (GUI.Button(get, text, buttonOff))
+                    hdJobs[key] = HdPicturesJob.Start(key, package, game.HdFolder, new HdDownload(), line => Debug.Log("[HD] " + line));
+            }
         }
 
         // ---- first-time setup ----
@@ -381,8 +436,8 @@ namespace DreamForge.Launcher
                 }
             }
             var updater = AppUpdate.Updater;
-            // Not while a setup runs: quitting would stop it without a word (it waits for the setup's end).
-            if (updater != null && !quitting && setup.Stage != SetupStage.Running && updater.Status.Stage == UpdateStage.Restarting && updater.ApplyAndRestart())
+            // Not while a setup runs or HD pictures are loaded: quitting would stop them without a word (it waits for their end).
+            if (updater != null && !quitting && setup.Stage != SetupStage.Running && !HdRunning && updater.Status.Stage == UpdateStage.Restarting && updater.ApplyAndRestart())
             {
                 quitting = true;
                 Debug.Log("[Update] quitting, so that the update is applied");
@@ -609,16 +664,20 @@ namespace DreamForge.Launcher
 
             var info = new Rect(r.x, r.y + PictureHeight, r.width, InfoHeight);
             Fill(info, Panel);
-            // Not while a setup runs, a folder is being chosen or an update downloads: a game started then would stop the setup, or keep the update from being applied.
+            // Not while a setup runs, a folder is being chosen, HD pictures are loaded or an update downloads: a game started then would stop the setup or the pictures, or keep the update from being applied.
             var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
-            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing
+            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing && !HdRunning
                             && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
             GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, Colour(title, canStart ? TextColour : Dim));
             string state = game.Check.Readiness == GameReadiness.Ready ? "Ready"
                          : game.Check.Readiness == GameReadiness.Warning ? game.Check.Message
                          : NotReadyText(game);
             var colour = game.Check.Readiness == GameReadiness.Ready ? ReadyColour : game.Check.Readiness == GameReadiness.Warning ? WarningColour : Dim;
-            GUI.Label(new Rect(info.x + 24, info.y + 70, info.width - 48, 120), state, Colour(status, colour));
+            var stateStyle = Colour(status, colour);
+            // The HD line follows the state: at its place under "Ready", further down under a warning of several lines.
+            float hdTop = game.HdFolder == null ? info.y + 190 : Mathf.Clamp(info.y + 76 + stateStyle.CalcHeight(new GUIContent(state), info.width - 48), info.y + 112, info.y + 148);
+            GUI.Label(new Rect(info.x + 24, info.y + 70, info.width - 48, hdTop - info.y - 70), state, stateStyle);
+            DrawHdPictures(game, info, hdTop, canStart);
             var play = new Rect(info.x + 24, info.y + 200, 180, 76);
             if (canStart)
             {
