@@ -89,4 +89,4 @@ How their saves were compared in both directions (22 and 23 December 2026, DOSBo
 
 - Does the BinDiff export work with the current Ghidra 12 release?
 - Which matcher did the earlier analysis behind F-29, F-34 and F-45 use, and where are its Ghidra projects with the names given there? Carrying names into *Menzoberranzan* and *Stone Prophet* starts from them.
-- Which upscaling model works best on the games' sprites and textures? Needs a trial; candidates and the trial run are in [hd-textures.md](hd-textures.md#choosing-a-model).
+- Which upscaling model works best on the games' sprites and textures? The tool's own models were chosen after a trial run; the other candidates and what a trial has to check are in [hd-textures.md](hd-textures.md#choosing-a-model).

@@ -63,7 +63,7 @@ How it was observed: black-box. I ran the original in DOSBox with the quick-star
   - **Worn pictures are `RES1` entry *icon* + 360, drawn at the mannequin's top left.** Seen for armour 560 and 550, helms 532 and 528, a long sword (400) and a mace (397), all matching pixel for pixel.
     - The left hand's picture (shield 391) is mirrored: pixel x lands on 78 − x.
     - The mannequin is drawn first, then the armour; the shield goes over the armour. The helm and the right hand's weapon overlap nothing else, so their order is not known.
-    - *Inferred:* the +360 rule holds across the data. The 17 helm icons 163–179 line up with the 17 helm pictures 523–539, and ring icons 67–72 fall on the empty stubs 427–432 (rings aren't drawn).
+    - *Inferred:* the +360 rule holds across the data. The 17 helm icons 163–179 line up with the 17 helm pictures 523–539, and ring icons 67–72 fall on the empty stubs 427–432 (rings have no figure picture).
 - **Statistics view:**
   - **Font 0 throughout.** Class names are joined by `/`. Both value columns use two digits (`09`), and `18/39` for exceptional strength.
 
@@ -89,9 +89,11 @@ How it was observed: black-box. I ran the original in DOSBox with the quick-star
   - **Armour comes in pairs of pictures, a tall one and a short one.** The second of each pair starts 19 rows lower, and the short mannequins' heads are 19 rows lower and their fists 18. The engine uses the second picture on short mannequins and lowers helms by 19 rows and weapons by 18.
   - **The hit point bar shrinks from the top.**
   - **The left ability column is current, the right is the maximum.** They are equal in every screenshot.
-- **Not known (forks):**
-  - **Which clock picture a weight gives.** Both quick-start characters show frame 0, carrying 34 and 69 weight units (`OBJECTS.DAT` +0x30).
-  - **Where the quiver, necklace and wrist pictures sit, and in what order they are drawn.** They have figure pictures at *icon* + 360, like the rest. The engine draws them at the mannequin's top left in this order: quiver, body, wrists, neck, head, then the hands. On short figures it lowers them by the fist or head drop. Cloaks and robes come in tall/short pairs like armour. Rings have no figure picture: `RES1` 427–432 are header-only.
+- **Read from the program** (December 2026; `MenzoInventoryLayout`, `InventoryScreen.DrawDoll`), which the engine follows; where it differs from the inferences above, this holds:
+  - **Mannequin:** 15 + sex, 2 further for the small races. A centaur has 13, a kenku 14, and a drow 12 while item 0x79 is in a hand.
+  - **Clock picture:** the load's step, 0 to 4 ("Load" in [types.md](types.md#equipping-m)).
+  - **Order:** quiver, body, neck, head, wrists (twice, the second mirrored), the rings, right hand, left hand (mirrored). On small figures the quiver stands 21 rows lower, the neck 19, the head 20, wrists and hands 18; the body's item takes its second picture.
+  - **Rings** show their icons in two boxes at row 0xF8, columns 3 and 0x3D. They have no figure picture: `RES1` 427–432 are header-only.
   - The equip rules are in [types.md](types.md#equipping-m).
 
 **Header-only entries (M).** Eight type 1 entries in `RES1` (427–432, 481, 583) end right after the 8-byte header and hold no pixels. A decoder that keeps reading takes the next entry's data. Checked: the engine's decoder and `tools/res_sprites.py` agree on all 972 type 1 entries in M's `RES0`, `RES1`, `RES2`, `RES7` and `RES8`, and both skip these eight.
@@ -105,20 +107,18 @@ Found by looking at the pictures with palette 0, and measured from their own bla
   - four black 48 × 80 boxes, the size of a portrait, at (4, 312), (57, 301), (215, 300) and (268, 312)
   - an arrow pad and command buttons
 - **The pixel shape agrees with the walls.** On a 4:3 display a 320 × 400 pixel is 5/3 as wide as it is tall, the same texel shape found on level 1's dartboard (see [levels.md](levels.md)). The title screen (`RES0` 11) is also 320 × 400.
-- **Not known (forks):**
-  - which party slot goes in which box (the engine fills them left to right)
-  - where the game writes names and hit points
-- **Controls on the play screen** (measured; what each button does is a guess):
-  - **Arrow pad:** a 3 × 3 grid at about (134, 289)–(186, 368).
+- **Party strip:** party slots fill the boxes from left to right; the hit points are a bar beside the portrait, and no names are written (`MenzoScreen.Layout`; observed, below).
+- **Controls on the play screen** (read from the program, `CODE.2` 0x37800 and 0x38928; `MenzoScreen.Controls`):
+  - **Arrow pad:** a 3 × 3 grid at (136, 292)–(183, 365).
 
     | | Left | Middle | Right |
     |---|---|---|---|
-    | Top | turn left | double arrow | turn right |
-    | Middle | turn around left | forward | turn around right |
+    | Top | forward and turn left | forward with a faster start (double arrow) | forward and turn right |
+    | Middle | turn left | forward | turn right |
     | Bottom | strafe left | back | strafe right |
 
-  - **Left of the pad:** a column of four buttons: a list, an arrow into a figure, a parchment marked N (likely the map) and an arrow out of a figure. What they do is not known.
-  - **Top corners:** each has a small framed bar above a web emblem. The top-right one, at (292, 3), 26 × 15, is taken as the menu button (your suggestion). What the top-left one does is not known.
+  - **Left of the pad:** a column of four buttons: a list (the options), an arrow into a figure (quick save), a parchment marked N (the automap) and an arrow out of a figure (quick load).
+  - **Top corners:** each has a small framed bar above a web emblem. Both open the game menu.
 - **Cursors *(likely)*.** `RES0` entry 58 holds 14 pictures of 16 × 32:
 
   | Picture | Looks like |
@@ -126,18 +126,18 @@ Found by looking at the pictures with palette 0, and measured from their own bla
   | 0 | a pointer |
   | 1 | a speech bubble with "?" (talk) |
   | 2 | a sword (attack) |
-  | 3, 4, 5 | turn left, forward, turn right |
-  | 6, 7 | turn around left, turn around right |
+  | 3, 4, 5 | forward and turn left, forward, forward and turn right |
+  | 6, 7 | turn left, turn right |
   | 8, 9, 10 | strafe left, back, strafe right |
-  | 11 | a golden hand |
+  | 11 | a golden hand (over something to use) |
   | 12, 13 | two small figures (not identified) |
 
-  The movement arrows are the arrow pad's eight. Not in the data: where the view's movement zones are, and each cursor's click point. S keeps its cursors elsewhere (see "The play screen (S)").
+  The movement arrows are the arrow pad's eight. The view's movement zones are in the program, not in the data: the thirds of S's view ("View zones" below). S keeps its cursors elsewhere (see "The play screen (S)").
 - **Observed in the original (DOSBox, black-box).** I drove the game with synthetic key and mouse input and found the cursor in screenshots by template matching against `RES0` 58.
   - **Movement is smooth and continuous** while a key or the mouse button is held: frames 140 ms apart show the room receding gradually, with no whole-cell jumps.
   - **Hovering over the 3D view always shows the pointer.** The arrow cursor appears only while the left button is held.
-  - **The held zones are a 3 × 3 grid**, the same layout as the arrow pad: turn left / forward / turn right; turn around left / pointer / turn around right; strafe left / back / strafe right. Boundaries are at 5/16 and 11/16 of the view in both directions (±1/32).
-  - **Turning is about 53° per second**, measured on the compass strip. Holding the turn-around zone turns continuously, not a single 180°.
+  - **The held zones are a 3 × 3 grid**, the same layout as the arrow pad: forward and turn left / forward / forward and turn right; turn left / pointer / turn right; strafe left / back / strafe right. Boundaries were seen at 5/16 and 11/16 of the view in both directions (±1/32); the program has them at the thirds ("View zones" below).
+  - **Turning is about 53° per second**, measured on the compass strip. Holding a turn zone turns continuously.
   - **The compass:** W is our yaw 180, N is yaw 270, E is yaw 0.
   - **The opening screen confirms:** the women's portrait offset (+48), and that party slots fill the portrait boxes left to right. HP is a vertical orange bar beside each portrait, with no names. Hand-slot icons sit above each portrait.
   - **The play-screen frame is purple** in the original's start level: its version there is the fourth (entry 188), a picture of its own.
@@ -149,9 +149,9 @@ Found by looking at the pictures with palette 0, and measured from their own bla
     - **Settled by the program** (December 2026): 72.4° across and down with the eye 0.34 cells behind the party, and 0.604 of a storey high. The 82° above came from measuring with the eye on the party. See [sintab.md](sintab.md), "*Menzoberranzan*".
     - This holds for M only. S's projection is read from its `SINTAB` (72.4° across, 47.4° down, eye at 5/8 of a wall and 0.34 cells behind the party; [sintab.md](sintab.md)).
   - **Keys:** the left/right arrows strafe (the compass stays put while the view slides), keypad 9 turns right and the up arrow walks.
-  - **Movement speed (rough):** strafing about 2.3 cells in 1.5 s, roughly 1.5 cells (5 m) a second. Measured by matching the view against our renders from known spots. Not applied yet (ours walks at 4 m/s).
-  - **Outside the inn at night (level 0), a drow fighter attacks at once.** The party could not move toward the buckets of water two cells south of the door. The view was dark red there (meaning unknown), and a green splat with the damage number showed on the portrait that was hit.
-  - **Pickup in the original is still not observed.** No item could be reached. The engine's hand-cursor pickup is unconfirmed against the original.
+  - **Movement speed (rough):** strafing about 2.3 cells in 1.5 s, roughly 1.5 cells (5 m) a second. Measured by matching the view against our renders from known spots. The engine moves by the program's own motion since M runs on the simulation (`PartyDrive`, `PartyMotion`).
+  - **Outside the inn at night (level 0), a drow fighter attacks at once.** The party could not move toward the buckets of water two cells south of the door. The view was dark red there (probably the palettes of a party that sees in the dark, "Palettes" above), and a green splat with the damage number showed on the portrait that was hit.
+  - **Pickup was not observed.** No item could be reached. The engine takes an item as the program does, by a click that puts it on the cursor (`CODE.2` 0x36388).
 - **`RES2` entry 90 is *not* the character screen.** It has a black 150 × 203 box at (4, 7) and stone text panels. The real character screen is built from 80-pixel columns: see "The character screen" above.
 
 ## The play screen (S)
@@ -296,7 +296,7 @@ From revenloft-re (`src/game/ui/inventory.c`, `inventory_data.c`; documents and 
 | M, P (type 5) | `u16 192`, then 64 columns of 192 bytes, top to bottom | 64 × 64 bytes (see the note below) |
 | S (type 6) | 64 columns of 128 bytes | 64 × 64 bytes |
 
-Tell them apart by unpacked size: 12,290 and 4,098 bytes (M, P), or 8,192 and 4,096 (S). Whether tiles are stored by row or by column is unconfirmed.
+Tell them apart by unpacked size: 12,290 and 4,098 bytes (M, P), or 8,192 and 4,096 (S). Tiles are read row by row.
 
 How a level picks its textures is covered in [levels.md](levels.md#drawing-a-wall-type-likely). That includes which wall type face uses which texture, where wall set 0 starts, and which entry a tile number means. All of it is *likely*: inferred from M's data and tested on level 1. The axes of the floor and ceiling tiles are confirmed in the game, but whether a tile is also mirrored or turned 180° is not.
 

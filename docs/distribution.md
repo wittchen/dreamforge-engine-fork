@@ -8,8 +8,8 @@ fits a build made on this machine, so Windows warns before the first start (Smar
 unsigned programs altogether until it is turned off), and macOS opens the installer only after *Open Anyway* in its
 settings (section *macOS: installing and the first start*); the macOS app is signed ad hoc, which costs nothing.
 
-State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux) v0.2.0 (22 December
-2026) and v0.3.0 (23 December 2026; both Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
+State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux), v0.2.0 (22 December
+2026), v0.3.0 (23 December 2026) and v0.4.0 (24 December 2026; all three Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
 release build looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
@@ -108,7 +108,7 @@ of the list, no switch to turn it off, downloading only on a click).
   published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
   packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
   that was in them at first is deleted. v0.2.0 has seven: both installers, the full packages for Windows and macOS, the
-  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added.
+  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so has v0.4.0.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `RELEASES-osx`, `assets.*.json`) is not needed by
   the engine and not uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
@@ -133,7 +133,7 @@ pictures* in the game list ([hd-textures.md](hd-textures.md#ready-made-pictures)
 - **Going on:** the part that has arrived stays in the HD folder as `<file>.part`, and the next click asks for the rest
   (`Range`). A connection that stays silent for a minute counts as *no connection*; how long the whole takes is not
   limited. (`Runtime/Launcher/HdDownload.cs`; the run and its words `HdPicturesJob.cs`.)
-- **Its release:** one GitHub release with the tag `hd-1`, only with the three packages of `tools/hd_package`, **marked as
+- **Its release** (published on 24 December 2026, before v0.4.0): one GitHub release with the tag `hd-1`, only with the three packages of `tools/hd_package`, **marked as
   a pre-release**:
 
   ```bash
@@ -290,6 +290,21 @@ On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and 
 - **Not tried yet:** on macOS an update from a GitHub release, an
   Intel Mac, other versions of macOS; a real Windows with a graphics card (Direct3D 12, the GPU choice of laptops with two chips, DPI
   scaling), Smart App Control switched on, and the German wording of the warnings.
+
+v0.4.0 (24 December 2026; Windows under Proton GE 11-19 on Fedora with a Radeon RX 7900 XTX and Direct3D 12, not on Windows
+itself; the macOS app from the installer package, without a window):
+
+- **Update from a local package folder, Windows:** the installed 0.3.0 came back as 0.4.0 by delta after a click on *Update*,
+  with its set-up games and settings.
+- **Update from the published release, Windows:** a fresh 0.3.0 from its `Setup.exe` offered 0.4.0; a click loaded the delta
+  (824 KB), and 0.4.0 ran about seven seconds later, with `settings.json` and `data-path.txt` unchanged.
+- **HD pictures from GitHub:** *Get HD pictures* loaded all three packages from the published release, about 25 seconds
+  each, with as many files as each package holds and no `.part` file left; the games then drew them. Before the packages were
+  published the click said that the package isn't on GitHub, and *Play* stayed on. *Cancel* and going on were not tried there.
+- **The games:** all three run in 3D with and without HD pictures, also walking at a slant; quick save and quick load in
+  *Strahd's Possession*; *Quit* leads back to the list, and `Player-prev.log` then holds the log of the game just played.
+- **macOS:** the game list and all three games ran without an error in the log.
+- **Not tried:** Windows itself, the sound, and the update from the published release on macOS.
 
 ## Open
 
