@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the presentation draws, held where the original draws its scene (view_render_scene in world_step_and_render):
 // level, position, facing, light, and a version per kind of change so the presentation rebuilds walls, doors or figures
-// only when the original would have drawn the change (docs/architecture.md, "Simulation and Presentation"). The
+// only when the original would have drawn the change (docs/architecture.md, "Simulation"). The
 // presentation reads the level's records from the game state at those times and never writes.
 namespace DreamForge.Simulation
 {

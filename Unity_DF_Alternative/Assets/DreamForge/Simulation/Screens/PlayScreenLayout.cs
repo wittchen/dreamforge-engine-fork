@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The play screen around the 3D view: which pictures make the frame, where the portraits and the party strip go,
 // which palette each level uses, the cursors, the compass and the controls. A descriptor from the game's profile (docs/architecture.md,
-// "Screens"); the defaults are the engine's play screen of M before any game set one.
+// "Screens"); what a game leaves out has the default here, taken from M.
 namespace DreamForge.Simulation
 {
     /// <summary>A rectangle on the 320 x 400 screen, top left origin.</summary>

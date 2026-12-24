@@ -2132,8 +2132,6 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.XmidiFile.Intervals` | Addition | the driver learns a song's end by playing it (its status DONE, pfa_seq.c end_sequence); the simulation, which plays no sequence, counts it ahead from the events |
 | `DreamForge.Simulation.Advancement.ConBonus` | Addition | a constitution of 0 has the bonus of 1; the original read the byte ahead of the table and went on |
 | `DreamForge.Simulation.Advancement.DrainLevel` | Placeholder | the portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state |
-| `DreamForge.Simulation.ArmourClass` | Inferred | armour class worked out from item data and checked against the original; see the doc comment |
-| `DreamForge.Simulation.ArmourClass.DexterityAdjustment` | Inferred | published AD&D 2nd edition dexterity table |
 | `DreamForge.Simulation.AutomapCells.Build` | Addition | the level shown is passed (the live one or a visited level kept in GameState.Levels); the original built the live level only and read a level left from its work file's class bytes, built when it was left |
 | `DreamForge.Simulation.AutomapCells.FindFixture` | Addition | the caller passes the shown level's fixtures (the live level's when live); the original chose between the live table and the copy read from the shown level's work file |
 | `DreamForge.Simulation.AutomapCells.ForWork` | Addition | every visited level is built when the game is saved, from the level kept in memory; the original built a level when it was left (with DF-E101) and copied its work file into the slot |
@@ -2207,8 +2205,6 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.DocumentPage.RunOver` | Addition | twelve passes a tick, about a second in all (Thomas, 23.12.2026); the original ran them as fast as the machine could |
 | `DreamForge.Simulation.DrawList.Build` | Placeholder | the walls and the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are drawn by the presentation; no click boxes (view_sprite_screen_box), Unity's hit stands in |
 | `DreamForge.Simulation.DrawList.Build` | Addition | at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0 |
-| `DreamForge.Simulation.EquipRules` | Observed | where items may go, seen in the original running in DOSBox |
-| `DreamForge.Simulation.EquipRules.ClassPermits` | Inferred | AD&D 2nd edition class restrictions; the original accepts such equips (switch enforceClassRules) |
 | `DreamForge.Simulation.Experience` | Inferred | published AD&D 2nd edition experience tables |
 | `DreamForge.Simulation.EyePlacement.InParty` | Addition | a modern choice: the eye in the party instead of behind it |
 | `DreamForge.Simulation.FigureCombat.Blow` | Addition | session, 22.12.2026: the type's own bits for a drain of strength, paralysis, poison and disease are not read: no figure type of the game has any |

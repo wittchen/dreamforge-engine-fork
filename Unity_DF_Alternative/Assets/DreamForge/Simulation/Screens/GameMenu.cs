@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game menu (revenloft-re src/game/ui/menu.c, game_menu): a strip of eight entries along the top of the screen,
 // open while the pointer stays in it, the game clock standing. The entry under the pointer is lit; a click runs it: the
-// rest, the priests' and the mages' spell book screens, and for each other entry its own method (what stands in there
-// for a screen not ported yet, its attributes say). The strip is drawn on the page over the play screen.
+// rest, the priests' and the mages' spell book screens, and for each other entry its own method.
+// The strip is drawn on the page over the play screen.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;

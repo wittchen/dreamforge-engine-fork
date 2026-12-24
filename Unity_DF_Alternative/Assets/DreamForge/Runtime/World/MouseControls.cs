@@ -31,7 +31,7 @@ namespace DreamForge.World
     /// (Option) key frees the pointer and locks it again; it is free also while a screen, the menu or a question of the
     /// game or the view from above is open, and after Esc until the next click (Simulation.MouseLookPointer).
     ///
-    /// INFERRED from data (docs/formats/images.md, "Cursors and the play screen's controls"):
+    /// INFERRED from data (docs/formats/images.md, "Cursors"):
     /// - RES0 entry 58 holds the cursors (16 x 32, in the play screen's palette: PortraitEffects): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
     ///   4 forward, 5 turn right, 6 turn around left, 7 turn around right, 8 strafe left, 9 back, 10 strafe right,
     ///   11 hand. Other games name their entry in the profile's PlayScreenLayout.CursorEntry (S: RES0 62, 11

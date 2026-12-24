@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The party as Strahd's story rules ask about it (revenloft-re src/game/party/party.c, src/game/script/dialogue.c):
 // the status bits of a member, a random member able to act, the first member meeting a story condition, a companion by
-// name, a member's spoken line, the items the dialogues give, take and count. What needs the combat rules stands here as a
-// marked placeholder.
+// name, a member's spoken line, the items the dialogues give, take and count.
 using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Simulation;

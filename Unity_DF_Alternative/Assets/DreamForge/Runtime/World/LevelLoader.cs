@@ -1235,7 +1235,7 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// Whether the level gets the picture behind the view (ViewBackdropView): the profile asks for it (S), SINTAB,
+        /// Whether the level gets the picture behind the view (ViewBackdropView): the profile asks for it (ViewLayout.OriginalBackdrop), SINTAB,
         /// the textures and INIT's texture base are there, and the two layers exist in the project.
         /// </summary>
         bool BackdropAvailable()

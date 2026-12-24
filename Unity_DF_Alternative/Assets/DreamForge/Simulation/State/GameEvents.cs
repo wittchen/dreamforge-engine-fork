@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What the simulation tells the presentation besides the scene (docs/architecture.md, "Simulation and
-// Presentation"): sounds, music, scenes and conversations played. In order; the presentation takes them after each Advance.
+// What the simulation tells the presentation besides the scene (docs/architecture.md,
+// "Simulation"): sounds, music, scenes and conversations played. In order; the presentation takes them after each Advance.
 using System.Collections.Generic;
 using DreamForge.Core;
 
