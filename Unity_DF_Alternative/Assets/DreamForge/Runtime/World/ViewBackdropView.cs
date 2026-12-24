@@ -10,8 +10,8 @@ namespace DreamForge.World
     /// (ViewBackdrop, in the original's 256 x 256 pixels and row shading), on a quad that fills the eye camera's view
     /// behind everything else. The eye then doesn't see the level's floor and ceiling meshes (layer
     /// <see cref="MapOnlyLayer"/>: only the view from above shows them); the view from above doesn't see the quad
-    /// (<see cref="EyeOnlyLayer"/>). The picture is drawn again only when the party's spot within its cell, its
-    /// facing, the light, the level, the options Floors, Ceiling and Sky or the side mouse look tilts to change. While mouse look tilts the view, a second,
+    /// (<see cref="EyeOnlyLayer"/>). The picture is drawn again only when the party's spot, the camera's
+    /// facing (both also between the simulation's steps), the light, the level, the options Floors, Ceiling and Sky or the side mouse look tilts to change. While mouse look tilts the view, a second,
     /// taller quad behind the first shows the rows beyond the window (ViewBackdrop.DrawBeyond) on the side it tilts to;
     /// without a tilt it is hidden, so the window's picture reaches the screen exactly as it did without mouse look.
     /// </summary>
@@ -37,7 +37,7 @@ namespace DreamForge.World
         int beyondSide;
         (int light, int dark, int darkness) shaded = (-1, -1, 0);
         Palette palette;
-        (int level, int subX, int subY, int facing, int light, int dark, int darkness, int tilt) drawn = (-1, 0, 0, 0, 0, 0, 0, 0);
+        (int level, int x, int y, double facing, int light, int dark, int darkness, int tilt) drawn = (-1, 0, 0, 0, 0, 0, 0, 0);
 
         /// <summary>The quad that fills the eye's view and what its picture shows, for HD pictures laid over it (HdFloorView).</summary>
         public Transform Picture => quad.transform;
@@ -164,15 +164,15 @@ namespace DreamForge.World
 
         /// <summary>
         /// Draws the picture for the party at (<paramref name="x"/>, <paramref name="y"/>) in cells, facing
-        /// <paramref name="facing"/> (the original's degrees), at <paramref name="light"/>, <paramref name="dark"/> and <paramref name="darkness"/>,
+        /// <paramref name="facing"/> (the game's degrees, also between whole ones), at <paramref name="light"/>, <paramref name="dark"/> and <paramref name="darkness"/>,
         /// with the rows beyond the window on the side mouse look tilts to (<paramref name="tilt"/>: 1 looking down,
         /// -1 up, 0 level), when any of them changed; places the quad to fill the view at <paramref name="projection"/>.
         /// </summary>
-        public void Refresh(int level, double x, double y, int facing, int light, int dark, int darkness, int[] lightLevelScale,
+        public void Refresh(int level, double x, double y, double facing, int light, int dark, int darkness, int[] lightLevelScale,
                             ViewProjection projection, Camera eye, int tilt, bool fog = false)
         {
             int px = (int)System.Math.Round(x * 65536), py = (int)System.Math.Round(y * 65536);
-            var now = (level, (px & 0xFFFF) >> 8, (py & 0xFFFF) >> 8, facing, light, dark, darkness, tilt);
+            var now = (level, px, py, facing, light, dark, darkness, tilt);
             if (now != drawn || fog != foggy)
             {
                 drawn = now;
@@ -181,6 +181,7 @@ namespace DreamForge.World
                 scene.PartyX = px;
                 scene.PartyY = py;
                 scene.Facing = facing;
+                scene.EyeBehind = projection.EyeBehind;
                 ViewBackdrop.Draw(scene, canvas);
                 Copy(canvas, pixels, ViewBackdrop.Size, 0);
                 texture.SetPixels32(pixels);
@@ -231,6 +232,7 @@ namespace DreamForge.World
         }
 
         public void SetVisible(bool on) { if (quad.activeSelf != on) quad.SetActive(on); }
+        public bool Visible => quad.activeSelf;
 
         /// <summary>
         /// Frees the quads, their meshes, materials and textures. When the play mode ends, the scene may have destroyed the

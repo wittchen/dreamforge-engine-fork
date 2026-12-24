@@ -93,6 +93,7 @@ namespace DreamForge.Simulation
             }
             g.PostMessage(t.PickCreature);
             picked.Value = -1;
+            g.Input.Asked = PointerQuestion.Figure;
             bool cancelled = false;
             MessageLine.Draw(g);
             do
@@ -116,6 +117,7 @@ namespace DreamForge.Simulation
                 picked.Value = MonsterAtClick(g, g.Input.PointerRow, g.Input.PointerCol, kind, index);
                 WorldClicks.Flush(g);
             } while (picked.Value == -1);
+            g.Input.Asked = PointerQuestion.None;
             MessageLine.Expire(g);
             WorldClicks.Flush(g);
         }
@@ -170,6 +172,7 @@ namespace DreamForge.Simulation
             g.PostMessage(g.Spells.PickMember);
             MessageLine.Draw(g);
             bool done = false;
+            g.Input.Asked = PointerQuestion.Place;
             result.Value = 1;
             while (!done)
             {
@@ -199,6 +202,7 @@ namespace DreamForge.Simulation
                     }
                 }
             }
+            g.Input.Asked = PointerQuestion.None;
             MessageLine.Expire(g);
             RestorePanels(g, panels);
             WorldClicks.Flush(g);

@@ -83,7 +83,10 @@ namespace DreamForge.Simulation
         /// picture. A click that hits nothing with an item held throws the item; a click that was not used walks the party
         /// towards it. A hand button goes to <see cref="HandUse.ClickHand"/>, a portrait to <see cref="HandUse.ClickMember"/>,
         /// a caster icon opens or closes its member's spell panel (<see cref="SpellPanels.Toggle"/>) or opens the game's own window (<see cref="SpellTables.Window"/>), and the strip between a
-        /// pair's portraits goes to their spell panel when it is open (<see cref="SpellPanels.Click"/>).
+        /// pair's portraits goes to their spell panel when it is open (<see cref="SpellPanels.Click"/>). With mouse look on
+        /// the view's buttons are the same in every game: the left one takes and uses, the right one puts the item held down
+        /// or throws it (<see cref="PutDown"/>), a key selects the next hand (<see cref="Mouse.ClickNextHand"/>), and a click
+        /// of the crosshair never walks.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
         [OriginalBug("B143", "the other button and the drop still walked the party, to the click's row and column unchanged; a picture walked after it; " +
@@ -92,12 +95,24 @@ namespace DreamForge.Simulation
                      "no walk after the other button, a drop or a picture; a far wall without a row gives row -1 as a near wall does; " +
                      "the walk's first tick takes the click's own column",
                      "src/game/world/interact.c:974-1004")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: with mouse look on left takes and uses, right puts down, in all three games; the original's S takes and throws " +
+                                               "with the left button, M and P take with the right one")]
         public static IEnumerable<Request> Click(GameState g, int x, int y, int fl, int sightKind = 0, int sightIndex = -1)
         {
+            if (fl == Mouse.ClickNextHand)
+            {
+                HandUse.SelectNextHand(g);
+                yield break;
+            }
             int i = CaseAt(g.Controls, x, y);
             if (i < 0) yield break;
             var area = g.Controls.Areas[i];
-            if (area.Action == ScreenAction.View && g.Clicks.ByRecord) yield return Request.Call(ClickViewByRecord(g, x, y, fl, sightKind, sightIndex));
+            bool look = g.Input.MouseLook;
+            if (area.Action == ScreenAction.View && look && (fl & Mouse.ButtonRight) != 0)
+            {
+                if (g.HeldItem != -1) yield return Request.Call(PutDown(g, x, y));
+            }
+            else if (area.Action == ScreenAction.View && g.Clicks.ByRecord) yield return Request.Call(ClickViewByRecord(g, x, y, fl, sightKind, sightIndex));
             else if (area.Action == ScreenAction.View)
             {
                 bool walk = true, miss = false;
@@ -106,7 +121,7 @@ namespace DreamForge.Simulation
                     HandUse.SelectNextHand(g);
                     walk = false;
                 }
-                else if (g.HeldItem != -1 && x > g.Clicks.DropRow)
+                else if (!look && g.HeldItem != -1 && x > g.Clicks.DropRow)
                 {
                     yield return Request.Call(FloorItems.DropChecked(g, y, g.HeldItem, g.HeldFlag, g.PartyX, g.PartyY, true, true));
                     walk = false;
@@ -152,13 +167,13 @@ namespace DreamForge.Simulation
                     }
                     else walk = false;
                 }
-                if (miss && g.HeldItem != -1)
+                if (miss && !look && g.HeldItem != -1)
                 {
                     yield return Request.Call(ThrownItems.Throw(g, g.HeldItem, g.HeldFlag, y, -1));
                     g.SetHeldItem(-1, 0);
                     walk = false;
                 }
-                if (walk)
+                if (walk && !g.Input.Crosshair)
                 {
                     MovePanel.BeginViewClick(g);
                     MovePanel.ClickMove(g, x, y + ViewColumn0);   // y was moved into the view for the sprites and walls (B143)
@@ -201,15 +216,7 @@ namespace DreamForge.Simulation
             var used = new Out<int>();
             if ((fl & Mouse.ButtonRight) != 0)
             {
-                int item = g.HeldItem;
-                if (item == -1) yield return Request.Call(Sprites(g, fl, sightKind, sightIndex, used));
-                else if (FloorItems.Refuses(g, item)) yield break;
-                else if (x > g.Clicks.DropRow) yield return Request.Call(FloorItems.DropChecked(g, y, item, g.HeldFlag, g.PartyX, g.PartyY, true, true));
-                else
-                {
-                    yield return Request.Call(ThrownItems.Throw(g, item, g.HeldFlag, y - ViewColumn0, -1));
-                    g.SetHeldItem(-1, 0);
-                }
+                yield return Request.Call(g.HeldItem == -1 ? Sprites(g, fl, sightKind, sightIndex, used) : PutDown(g, x, y));
                 yield break;
             }
             if ((fl & Mouse.ButtonLeft) == 0) yield break;
@@ -229,9 +236,26 @@ namespace DreamForge.Simulation
                     else yield return Request.Call(g.Story.WallSpoken(picture));
                 }
             }
-            if (used.Value != 0) yield break;
+            if (used.Value != 0 || g.Input.Crosshair) yield break;
             MovePanel.BeginViewClick(g);
             MovePanel.ClickMove(g, x, y);
+        }
+
+        /// <summary>
+        /// The item held goes out of the hand at screen row <paramref name="x"/>, column <paramref name="y"/>: below
+        /// <see cref="ClickTables.DropRow"/> it is put down, above it is thrown; one that cannot be put down only raises its story event.
+        /// </summary>
+        [PortedFrom("menzo-code2", "0x00037328")]
+        static IEnumerable<Request> PutDown(GameState g, int x, int y)
+        {
+            int item = g.HeldItem;
+            if (FloorItems.Refuses(g, item)) yield break;
+            if (x > g.Clicks.DropRow) yield return Request.Call(FloorItems.DropChecked(g, y, item, g.HeldFlag, g.PartyX, g.PartyY, true, true));
+            else
+            {
+                yield return Request.Call(ThrownItems.Throw(g, item, g.HeldFlag, y - ViewColumn0, -1));
+                g.SetHeldItem(-1, 0);
+            }
         }
 
         /// <summary>The click case under screen row <paramref name="x"/>, column <paramref name="y"/>: the index of the first click area holding it, -1 for none.</summary>
@@ -270,7 +294,7 @@ namespace DreamForge.Simulation
             if (kind < SightFigure || kind > SightFloorItem || !InReach(g, kind, index, g.Clicks.ClickMinScale)) yield break;   // view_sprite_screen_box
             if (kind == SightFloorItem)
             {
-                if ((fl & (g.Clicks.ByRecord ? Mouse.ButtonRight : Mouse.ButtonLeft)) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
+                if ((fl & (g.Clicks.ByRecord && !g.Input.MouseLook ? Mouse.ButtonRight : Mouse.ButtonLeft)) == 0 || index < 0 || index >= g.Here.FloorItems.Count) yield break;
                 if (g.HeldItem != -1)
                 {
                     taken.Value = 1;
@@ -318,14 +342,47 @@ namespace DreamForge.Simulation
                                  "is a one-sided distance window, a lower bound of scale only ((distance - 0x7d00) >> 3 < 0x39, no upper bound), so every hostile figure " +
                                  "smaller than scale 0x39 is passed over by the pointer. Kept: such a figure shows no attack pointer, the same one-sided bound as the " +
                                  "click's ATTACK_MIN_SCALE (interact.c:905); only the pointer's picture", "src/game/monster/kinds.c:85-87")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: with mouse look on the cursor shows what a click would take, in S a floor item too, and nothing more")]
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (g.UiScreen != ScreenView || g.Story == null) return 0;
-            if (kind == SightFloorItem) return g.Clicks.ByRecord && InReach(g, kind, index, g.Clicks.PointerMinScale) ? 3 : 0;
-            if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, g.Clicks.PointerMinScale)) return 0;   // the box the sprite pass gave
+            bool look = g.Input.MouseLook;
+            int reach = look ? g.Clicks.ClickMinScale : g.Clicks.PointerMinScale;
+            if (kind == SightFloorItem) return (look ? g.HeldItem == -1 : g.Clicks.ByRecord) && InReach(g, kind, index, reach) ? 3 : 0;
+            if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, reach)) return 0;   // the box the sprite pass gave
             if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile
                 && (!g.Numbers.FiguresFight || !FigureCombat.Strikeable(g, g.Here.Monsters[index]) || !g.DrawList.InAttackReach(index))) return 0;   // B101
             return kind == SightFigure || kind == SightFixture ? g.Story.PointerTarget(kind, index) : 0;
+        }
+
+        /// <summary>
+        /// What mouse look's crosshair can take there (<see cref="PointerTarget"/>); while the game asks for a hostile figure
+        /// (<see cref="PointerQuestion.Figure"/>) 1 for one in the view at any distance and 0 for all else.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's crosshair forgives a near miss, so the presentation asks what beside it is worth a click")]
+        public static int CrosshairTarget(GameState g, int kind, int index) =>
+            g.Input.Asked == PointerQuestion.Figure ? (SpellTargets.MonsterAtPoint(g, 0, 0, kind, index) >= 0 ? 1 : 0) : PointerTarget(g, kind, index);
+
+        /// <summary>
+        /// Whether a door, switch, lock or picture lies under screen row <paramref name="x"/>, column <paramref name="y"/>
+        /// near enough to use, by the rules of <see cref="Click"/>: what the crosshair points at exactly goes before a
+        /// sprite beside it. Changes nothing.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's crosshair forgives a near miss, but an exact hit goes first")]
+        public static bool WallUsableAt(GameState g, int x, int y)
+        {
+            if (g.Here == null || y < ViewColumn0) return false;
+            var t = g.Clicks;
+            if (!(t.ByRecord ? RecordClicks.PointAt(g, x, y - ViewColumn0, out var p) : WallPointAt(g, x, y - ViewColumn0, out p) && p.Position >= 0)) return false;
+            var obj = g.Here.Objects.Find(p.CellX, p.CellY);
+            if (obj == null) return false;
+            switch (obj.Kind)
+            {
+                case CellObjects.KindDoor: return true;
+                case CellObjects.KindSwitch: return obj.Enabled && (t.ByRecord ? RecordClicks.Hit(g, obj, p.Texture, p.Row, p.Position) : t.InSwitchArea(p.Texture, p.Row, p.Position));
+                case CellObjects.KindLock: return obj.Enabled && (t.ByRecord ? RecordClicks.Hit(g, obj, p.Texture, p.Row, p.Position) : t.InKeyhole(p.Texture, p.Row, p.Position));
+                default: return g.Here.Objects.IsPicture(obj);
+            }
         }
 
         /// <summary>

@@ -86,8 +86,17 @@ namespace DreamForge.Games
 
         const int TallFigure = 0x13, WallRow = 0xc0, SunkBy = 0x20, ItemSinks = 0x40, Hangs = 0xbf, WispLift = 0x100;
 
+        /// <summary>
+        /// The desert's obelisks, and the rows below their foot: empty where a face is seen straight on, the near corner where
+        /// two are seen. Both pictures go down by as much, so the obelisk keeps its height when the party walks round it.
+        /// </summary>
+        static readonly int[] Obelisks = { 0xcb, 0xcc, 0xcd, 0xce, 0xcf, 0xd0, 0xd1, 0xd4 };
+        const int ObeliskFoot = 0x10;
+
         /// <summary>How far above the floor the object's canvas is drawn.</summary>
         [PortedFrom("prophet-code2", "0x00057a00")]
+        [OriginalBug("DF-E735", "a face of one of the desert's sixteen obelisks, seen straight on, ends 16 rows above its canvas' foot, and nothing took that back, so the obelisk hung in the air (the fork's find)",
+                     "the owner, 24.12.2026: fixed - they stand on the sand", "0x00057a00")]
         static int RaiseOf(DrawTables t, SpriteKind kind, PlacedObject o)
         {
             switch (kind)
@@ -99,6 +108,7 @@ namespace DreamForge.Games
                     if (o.Type == 0x52 || o.Type == 0x53) return o.Raise + WallRow;
                     int offset = DrawScene.TypeIn(t.FixtureTypes, o.Type).HeightOffset;
                     if (offset == Hangs) offset = 0;
+                    if (Array.IndexOf(Obelisks, o.Type) >= 0) offset -= ObeliskFoot;      // DF-E735
                     return Array.IndexOf(FrontOrSide, o.Type) >= 0 ? offset : o.Raise + offset;
                 case SpriteKind.FloorItem: return o.Flying ? o.Raise : o.Raise - ItemSinks;
                 default: return o.Type == ProphetMissiles.Wisp ? o.Raise + WispLift : o.Raise;

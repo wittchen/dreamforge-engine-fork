@@ -155,11 +155,11 @@ namespace DreamForge.World
         Texture2D MakePicture(int entry, string what)
         {
             if (res1 == null || palette == null || entry < 0 || entry >= res1.Entries.Count) return null;
-            var hd = loader.HdArt.Texture("RES1", entry, -1, 1);
-            if (hd != null) return hd;
             try
             {
                 var sheet = SpriteSheet.Decode(res1.ReadEntry(res1.Entries[entry]));
+                var hd = loader.HdArt.Texture(Picture.Of(sheet, 0, "RES1", entry), colors.Get(shownPalette), palette);
+                if (hd != null) return hd;
                 // A large picture is stored as one sprite per row (S's portraits: 80 sprites of 48 x 1, docs/formats/images.md);
                 // all of them make the picture, as Picture.Of reads it. M's portraits are one sprite.
                 bool rows = sheet.Height == 1 && sheet.Count > 1;

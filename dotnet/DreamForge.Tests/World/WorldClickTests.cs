@@ -189,6 +189,50 @@ namespace DreamForge.Tests.World
 
         static bool Walked(GameState g) => g.Input.ViewZoneActive != 0;
 
+        /// <summary>
+        /// With mouse look on S's view goes by left takes and uses, right puts down: low in the view the left button keeps the
+        /// item held and the right one puts it down, high the right one throws it; the right one with an empty hand does
+        /// nothing, and the next hand has its key.
+        /// </summary>
+        [Test]
+        public void MouseLookTakesWithTheLeftAndPutsDownWithTheRightButton()
+        {
+            var g = World();
+            g.Input.MouseLook = g.Input.Crosshair = true;
+            g.HeldItem = 5;
+            Click(g, 0xc0, ViewCol, Mouse.ButtonLeft);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count, Walked(g)), Is.EqualTo((5, 0, false)), "left keeps it");
+            Click(g, 0xc0, ViewCol, Mouse.ButtonRight);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((-1, 1)), "right puts it down");
+            Pressed(g, ViewRow, ViewCol, Mouse.ButtonLeft, 0);
+            Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((5, 0)), "left takes it");
+            Click(g, ViewRow, ViewCol, Mouse.ButtonRight);
+            Assert.That(g.HeldItem, Is.EqualTo(-1), "right throws it");
+            g.ItemTypes = DreamForge.Tests.Items.ItemWorld.Types();
+            g.SetItemTables(StrahdItems.Tables);
+            for (int m = 0; m < GameState.PartySize; m++) g.Party[m] = DreamForge.Tests.Items.ItemWorld.Member(ItemRules.ClassFighter);
+            int hand = g.ActiveHand;
+            Click(g, ViewRow, ViewCol, Mouse.ButtonRight);
+            Assert.That(g.ActiveHand, Is.EqualTo(hand), "right with an empty hand");
+            ((IRunnerHooks)g).Input(InputEvent.NextHand());
+            TestWorld.Run(WorldClicks.Dispatch(g));
+            Assert.That(g.ActiveHand, Is.Not.EqualTo(hand), "the key");
+        }
+
+        /// <summary>A click into nothing walks for the free pointer, never for the crosshair, also when a held zone's pointer is locked.</summary>
+        [Test]
+        public void TheCrosshairNeverWalks()
+        {
+            var g = World();
+            g.Input.MouseLook = true;
+            Click(g, ViewRow, ViewCol, Mouse.ButtonLeft);
+            Assert.That(Walked(g), Is.True, "the free pointer");
+            g = World();
+            g.Input.MouseLook = g.Input.Crosshair = true;
+            Click(g, ViewRow, ViewCol, Mouse.ButtonLeft);
+            Assert.That(Walked(g), Is.False, "the crosshair");
+        }
+
         [Test]
         public void ViewOtherButtonDoesNotWalk()
         {

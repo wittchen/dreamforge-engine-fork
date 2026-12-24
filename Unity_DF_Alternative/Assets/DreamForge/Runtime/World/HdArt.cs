@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using UnityEngine;
@@ -28,6 +29,19 @@ namespace DreamForge.World
             public int Width, Height;
             public Color32[] Pixels;   // top row first
             public Texture2D Texture;
+
+            /// <summary>
+            /// The override of <paramref name="p"/> in other colours than its file's: each pixel moves as the original's there do
+            /// (<see cref="HdFrameComposer.Show"/>), so the palette's entries that a dimmed screen leaves bright stay bright. The
+            /// image itself when the picture has the same colours in both; else a new one without a texture.
+            /// </summary>
+            public Image Shown(Picture p, Palette files, Palette shown)
+            {
+                if (ReferenceEquals(files, shown) || !HdFrameComposer.ShownInOthers(p, null, files, shown)) return this;
+                var made = new Image { Width = Width, Height = Height, Pixels = (Color32[])Pixels.Clone() };
+                HdFrameComposer.Show(MemoryMarshal.Cast<Color32, uint>(made.Pixels), Width, Height, p, null, files, shown);
+                return made;
+            }
         }
 
         readonly string folder;
@@ -122,8 +136,28 @@ namespace DreamForge.World
             return img;
         }
 
-        /// <summary>The override texture for one picture, or null.</summary>
-        public Texture2D Texture(string res, int entry, int frame, int frames) => Get(res, entry, frame, frames)?.Texture;
+        /// <summary>
+        /// The override texture for <paramref name="p"/> in the colours <paramref name="shown"/> instead of its file's
+        /// (<see cref="Image.Shown"/>), or null: the file's own texture where nothing changes, else one that belongs to the
+        /// caller (no <see cref="IsOverride"/>), who keeps it for as long as those colours are shown.
+        /// </summary>
+        public Texture2D Texture(Picture p, Palette files, Palette shown)
+        {
+            var img = Get(p.Res, p.Entry, p.Frame, p.Frames);
+            if (img == null || img.Texture == null) return null;
+            var made = img.Shown(p, files, shown);
+            if (made == img) return img.Texture;
+            var bottomUp = new Color32[made.Pixels.Length];
+            for (int y = 0; y < made.Height; y++) Array.Copy(made.Pixels, y * made.Width, bottomUp, (made.Height - 1 - y) * made.Width, made.Width);
+            var t = new Texture2D(made.Width, made.Height, TextureFormat.RGBA32, false)
+            {
+                name = img.Texture.name + " in other colours", filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
+            };
+            t.SetPixels32(bottomUp);
+            t.Apply(false, false);
+            return t;
+        }
 
         static Material sharp;
 

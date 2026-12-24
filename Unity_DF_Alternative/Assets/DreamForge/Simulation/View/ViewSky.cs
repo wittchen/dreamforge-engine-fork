@@ -33,24 +33,25 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// The left screen column of an object <paramref name="width"/> wide at compass angle <paramref name="angle"/>
-        /// seen facing <paramref name="facing"/>: 128 pixels per 36 degrees from column 0xA0, the screen's middle.
+        /// seen facing <paramref name="facing"/>: 128 pixels per 36 degrees from column 0xA0, the screen's middle. At whole
+        /// degrees, the only ones the original has, it is the original's column.
         /// </summary>
-        public static int Column(int angle, int facing, int width) => 0xA0 - ((angle - facing) * 128 + 0x12) / 0x24 - width / 2;
+        public static int Column(int angle, double facing, int width) => 0xA0 - (int)(((angle - facing) * 128 + 0x12) / 0x24) - width / 2;
 
         /// <summary>
         /// Draws sky set <paramref name="set"/> (objects as the hours left them, SkyClock.HourlyUpdate) at shade level
         /// <paramref name="lightLevel"/> for the party facing <paramref name="facing"/>. <paramref name="picture"/> gives
         /// a RES8 entry as a picture (empty when missing). Object 0 is shaded by half the level if it is the sun
         /// (the sun picture of <paramref name="v"/>), not at all if it is the moon. The clouds come from a generator of their own
-        /// seeded from the facing, as the original seeds its one generator; the original's seed from the tick count after
+        /// seeded from the facing's whole degree, as the original seeds its one generator; the original's seed from the tick count after
         /// the sky belongs to the game's state, and the simulation sets it where the original draws the sky.
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/sky.c", "view_draw_sky")]
         [PortedFrom("menzo-code2", "0x00047754")]
-        public static void Draw(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, int facing,
+        public static void Draw(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, double facing,
                                 ViewLayout v, RowShade colours = null, SkyFlash flash = default)
         {
-            var random = new OriginalRandom((uint)facing);
+            var random = new OriginalRandom((uint)Facing.Wrap((int)Math.Floor(facing + 0.5)));
             int tileOffset = lightLevel <= 8 || v.OneRowOfSkyTiles ? 0 : lightLevel == 9 ? TileStep : lightLevel == 10 ? 2 * TileStep : -1;
             int tileShade = lightLevel <= 8 ? lightLevel : 8;
             if (tileOffset >= 0)
@@ -66,7 +67,7 @@ namespace DreamForge.Simulation
         /// drawn on. The window has them at 0 and <see cref="Rows"/>; mouse look's strip above the window
         /// (<see cref="ViewBackdrop.DrawBeyond"/>) has the window's top row just below its last.
         /// </summary>
-        internal static void DrawObjects(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, int facing,
+        internal static void DrawObjects(IndexedCanvas c, SkySet set, SkyObject[] objects, Func<int, Picture> picture, int lightLevel, double facing,
                                          ViewLayout v, RowShade colours, SkyFlash flash, int top, int rows)
         {
             var clip = new ScreenBox(0, 0, ViewBackdrop.Size, rows);

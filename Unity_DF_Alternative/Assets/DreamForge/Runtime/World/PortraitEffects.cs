@@ -64,14 +64,14 @@ namespace DreamForge.World
                     paletteIntensity = intensity;
                 }
                 var sheet = SpriteSheet.Decode(res0.ReadEntry(res0.Entries[entry]));
-                var palette = ScreenPalettes.Brightened(screens.Colours(0, entry), intensity);
+                Palette own = screens.Colours(0, entry), palette = ScreenPalettes.Brightened(own, intensity);
                 frames = new Texture2D[sheet.Count];
                 int w = sheet.Width, h = sheet.Height, row = w * 4;
                 sizes[entry] = new Vector2Int(w, h);
                 var hd = loader.HdArt;
                 for (int i = 0; i < sheet.Count; i++)
                 {
-                    var over = hd.Texture("RES0", entry, i, sheet.Count);
+                    var over = hd.Texture(Picture.Of(sheet, i, "RES0", entry), own, palette);
                     if (over != null) { frames[i] = over; continue; }
                     byte[] rgba = sheet.ToRgba(i, palette), flipped = new byte[rgba.Length];
                     for (int y = 0; y < h; y++) Buffer.BlockCopy(rgba, y * row, flipped, (h - 1 - y) * row, row);

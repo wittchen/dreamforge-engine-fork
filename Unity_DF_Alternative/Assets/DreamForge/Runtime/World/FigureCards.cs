@@ -322,8 +322,9 @@ namespace DreamForge.World
         /// <summary>The shader's shade class of a sprite card, the steps the lights take off (SpritePicture.Light); unset: 0.</summary>
         static readonly int SpriteClassId = Shader.PropertyToID("_DFSpriteClass");
 
-        /// <summary>The thing's number in the state's list (figures) or missiles.</summary>
-        public int Index => thing != null ? thing.Index : -1;
+        /// <summary>The thing's kind and its number in the state's list of that kind.</summary>
+        public (SpriteKind Kind, int Index) Shows => thing != null ? (thing.Kind, thing.Index) : (SpriteKind.Monster, -1);
+        public Vector3 Place => transform.parent != null ? transform.parent.TransformPoint(new Vector3(Anchor.x, 0, Anchor.y)) : new Vector3(Anchor.x, 0, Anchor.y);
         /// <summary>Where the thing stands, in the level's local space (x, z).</summary>
         public Vector2 Anchor;
         /// <summary>The picture shown for the last camera; false when it showed nothing.</summary>
@@ -342,7 +343,7 @@ namespace DreamForge.World
         void OnEnable() => SpriteFacing.Add(this);
         void OnDisable() => SpriteFacing.Remove(this);
 
-        public void FaceCamera(Camera cam)
+        public void FaceCamera(Camera cam, float nearer)
         {
             if (this == null || owner == null) return;
             var parent = transform.parent;
@@ -350,7 +351,7 @@ namespace DreamForge.World
             var p = owner.PictureOf(thing, cam, eye);
             int entry = layer == FigureCards.Picture ? p.Image : layer == FigureCards.Upper ? p.UpperImage : layer == FigureCards.Halo ? p.HaloImage : p.ShadowImage;
             Entry = owner.Drawn(entry) ? entry : -1;
-            if (Entry < 0 || WallShadeView.Beyond(cam, parent != null ? parent.TransformPoint(new Vector3(Anchor.x, 0, Anchor.y)) : new Vector3(Anchor.x, 0, Anchor.y)))
+            if (Entry < 0 || WallShadeView.Beyond(cam, Place))
             {
                 meshRenderer.enabled = false;   // the original draws nothing for it
                 return;
@@ -375,6 +376,7 @@ namespace DreamForge.World
             // the layers in the original's order: the upper layer, then the picture, then the glow over them (the shadow's material is drawn before them all)
             float order = layer == FigureCards.Upper ? 0 : layer == FigureCards.Picture ? 1 : 2;
             transform.position = faced ? at - f.normalized * (owner.TowardsCamera + order * FigureCards.LayerStep * owner.CellSize) : at;
+            if (faced) SpriteFacing.Nearer(transform, cam, nearer);
         }
     }
 }

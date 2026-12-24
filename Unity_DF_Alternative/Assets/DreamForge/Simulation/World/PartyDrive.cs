@@ -18,14 +18,18 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The loop's velocity part: the intent's axis accelerates (going forward or back while turning drives the forward
         /// and turn axes together), the others brake towards 0 (axis 5 never brakes), then this frame's motion values: the
-        /// mouse's when it moved, else the velocities'.
+        /// mouse's when it moved, else the velocities'. A key held down for the other walking axis
+        /// (<see cref="SecondAxis"/>) accelerates that axis too.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_main_loop")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: a key for forward or back and one for a sidestep held together walk at a slant of 45 degrees; " +
+                                               "in the original the key pressed last walks alone. One key alone walks as in the original")]
         public static void Accelerate(GameState g)
         {
             var m = g.Motion;
             var v = m.Velocity;
             int a = m.IntentA, b = m.IntentB, i = 0;
+            int second = SecondAxis(g, a, out int sense);
             if (a > -1)
             {
                 if (a == 4 && v[4] == 0) v[4] = (short)(Math.Abs((int)v[0]) * b);
@@ -49,9 +53,14 @@ namespace DreamForge.Simulation
                     MovePanel.ClampAxis(g, 1);
                 }
             }
+            if (second > -1)
+            {
+                v[second] = (short)(v[second] + sense * m.Accel[second]);
+                MovePanel.ClampAxis(g, second);
+            }
             for (; i < 5; i++)
             {
-                if (i == a && b * v[i] >= 0) continue;
+                if (i == a && b * v[i] >= 0 || i == second && sense * v[i] >= 0) continue;
                 if (v[i] > 0)
                 {
                     v[i] = (short)(v[i] - m.Decel[i]);
@@ -63,6 +72,7 @@ namespace DreamForge.Simulation
                     if (v[i] > 0) v[i] = 0;
                 }
             }
+            bool keys = m.Forward == 0 && m.Turn == 0 && m.Strafe == 0;     // not the captured mouse
             unchecked
             {
                 if (m.Forward != 0 || m.Turn != 0 || m.Strafe != 0)
@@ -77,6 +87,29 @@ namespace DreamForge.Simulation
                     m.Forward = (short)((uint)((v[3] + v[0]) * 20) >> 3);
                 }
             }
+            // let go of one of the two keys, the party still runs out on its axis: both steps until one axis stands
+            PartyMotion.SteerSlant(m, second < 0 ? 0 : a == 2 ? b : sense);
+            m.BothAxes = keys && (second > -1 || m.BothAxes && !g.StepMovement && m.Forward != 0 && (m.Strafe != 0 || m.Slant != 0));
+        }
+
+        /// <summary>
+        /// The other walking axis, when a key for it is held down too: 2 (sidestep) while <paramref name="axis"/> is 0
+        /// (forward and back), 0 while it is 2, with the sense of the newest such key; else -1. Always -1 in step movement,
+        /// whose steps are whole cells.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the second of two keys held together; the original reads only the key pressed last")]
+        static int SecondAxis(GameState g, int axis, out int sense)
+        {
+            sense = 0;
+            if (axis != 0 && axis != 2 || g.StepMovement) return -1;
+            for (int i = g.Input.HeldCount - 1; i >= 0; i--)
+            {
+                int key = g.Input.Held[i];
+                if (axis == 2) sense = key == Keyboard.ScanUp ? -1 : key == Keyboard.ScanDown ? 1 : 0;
+                else sense = key == Keyboard.ScanLeft || key == Keyboard.ScanEnd ? -1 : key == Keyboard.ScanRight || key == Keyboard.ScanPageDown ? 1 : 0;
+                if (sense != 0) return 2 - axis;
+            }
+            return -1;
         }
     }
 }

@@ -638,7 +638,7 @@ namespace DreamForge.Launcher
             GUI.Label(new Rect(area.x, area.y + 10, 340, 56), "Mouse look", title);
             if (GUI.Button(new Rect(area.x + 360, area.y, 140, 64), on ? "On" : "Off", on ? button : buttonOff))
                 Toggle(() => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
-            string hint = settingsError ?? "M switches it during play";
+            string hint = settingsError ?? "In play: M on or off, Alt frees the pointer, X next hand";
             GUI.Label(new Rect(area.x + 560, area.y + 14, area.width - 560, 56), hint, Colour(small, settingsError != null ? WarningColour : Dim));
 
             float row = area.y + 80;

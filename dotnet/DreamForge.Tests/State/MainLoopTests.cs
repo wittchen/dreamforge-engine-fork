@@ -76,6 +76,45 @@ namespace DreamForge.Tests.State
             Assert.That((Motion(g), Velocity(g)), Is.EqualTo(("(0,0,0)", "(0,0,0,0,0,0)")), "third frame");
         }
 
+        /// <summary>
+        /// Two keys held together, the older one first, drive both walking axes at once, whichever came last; of two keys
+        /// for one axis the last one counts, and step movement keeps to the last key.
+        /// </summary>
+        [TestCase(0x4b, 0x48, false, "(-15,0,-12)", true)]
+        [TestCase(0x48, 0x4b, false, "(-15,0,-12)", true)]
+        [TestCase(0x48, 0x51, false, "(-15,0,12)", true)]
+        [TestCase(0x4d, 0x50, false, "(35,0,12)", true)]
+        [TestCase(0x50, 0x48, false, "(-15,0,0)", false)]
+        [TestCase(0x4b, 0x48, true, "(-15,0,0)", false)]
+        public void TwoKeysTogetherDriveBothAxes(int older, int newest, bool steps, string motion, bool both)
+        {
+            var g = Driver(0);
+            g.StepMovement = steps;
+            Hold(g, older, newest);
+            g.Input.Key = newest;
+            using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
+            NextFrame(frames);
+            Assert.That((Motion(g), g.Motion.BothAxes), Is.EqualTo((motion, both)));
+        }
+
+        /// <summary>One of the two keys let go: its axis runs out beside the other, and until it stands both steps are walked.</summary>
+        [Test]
+        public void ASlantRunsOutOnBothAxes()
+        {
+            var g = Driver(0);
+            Hold(g, 0x4b, 0x48);
+            g.Input.Key = 0x48;
+            using var frames = StrahdMainLoop.Loop(g).GetEnumerator();
+            NextFrame(frames);
+            g.Input.Held[0] = 0x48;
+            g.Input.HeldCount = 1;
+            NextFrame(frames);
+            Assert.That((g.Motion.Strafe, g.Motion.BothAxes), Is.EqualTo((-7, true)), "the sidestep brakes");
+            NextFrame(frames);
+            NextFrame(frames);
+            Assert.That((g.Motion.Strafe, g.Motion.BothAxes), Is.EqualTo((0, false)), "it stands");
+        }
+
         /// <summary>A preset speed on axis 4 or 5 is kept and accelerated; on axis 0 it brakes against the intent.</summary>
         [TestCase(0x49, 0x48, 4, 7, "(-53,52,0)", "(-21,21,0,0,21,0)")]
         [TestCase(0x50, 0x47, 5, 7, "(20,-20,0)", "(8,-8,0,0,0,-8)")]

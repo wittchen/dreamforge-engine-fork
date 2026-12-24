@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using DreamForge.Formats;
 using UnityEngine;
 using DreamForge.Simulation;
@@ -16,8 +15,8 @@ namespace DreamForge.World
     /// rectangle and blended by its alpha; only its share of rows is used when the call drew only the top rows.
     /// Recoloured, remapped and shaded pictures always use the original, since an RGBA picture has no palette index to
     /// map; a shaded call keeps to its clip rectangle as the canvas does (with an empty one the canvas draws nothing and
-    /// this the whole picture; no caller passes one). On a dimmed screen the overrides are dimmed as their originals
-    /// (<see cref="Shown"/>).
+    /// this the whole picture; no caller passes one). On a brightened or dimmed screen the overrides are brightened and
+    /// dimmed as their originals (<see cref="Shown"/>).
     /// </summary>
     public sealed class HdComposer
     {
@@ -36,9 +35,9 @@ namespace DreamForge.World
         /// <summary>
         /// Plays the canvas's calls from <paramref name="from"/> on over what stands already: a layer that only grows
         /// (the inventory's whole-screen layer gains calls with each click until it closes) is drawn on, not again.
-        /// The overrides go from the colours <paramref name="files"/> to <paramref name="shown"/> (both null: they keep theirs).
+        /// The overrides go from the colours <paramref name="files"/> to <paramref name="palette"/> (null: they keep theirs).
         /// </summary>
-        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd, int from, Palette files = null, Palette shown = null)
+        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd, int from, Palette files = null)
         {
             if (from <= 0) OverridesDrawn = 0;
             for (int n = Math.Max(0, from); n < canvas.Ops.Count; n++)
@@ -57,7 +56,7 @@ namespace DreamForge.World
                         var p = op.Picture;
                         bool mapped = op.Recolour != null || op.Remap != null || op.Shade != 0;
                         var img = !mapped && p.Res != null ? hd?.Get(p.Res, p.Entry, p.Frame, p.Frames) : null;
-                        if (img != null) { DrawHd(shown != null ? Shown(img, p, files, shown) : img, p, op); OverridesDrawn++; }
+                        if (img != null) { DrawHd(files != null ? Shown(img, p, files, palette) : img, p, op); OverridesDrawn++; }
                         else DrawOriginal(p, op, palette);
                         break;
                 }
@@ -67,23 +66,13 @@ namespace DreamForge.World
         readonly Dictionary<HdArt.Image, HdArt.Image> moved = new Dictionary<HdArt.Image, HdArt.Image>();
         Palette movedFrom, movedTo;
 
-        /// <summary>
-        /// The override of <paramref name="p"/> in other colours than its file's: each pixel moves as the original's there do
-        /// (<see cref="HdFrameComposer.Show"/>), so the palette's entries that a dimmed screen leaves bright stay bright. Made once.
-        /// </summary>
+        /// <summary>The override of <paramref name="p"/> in the colours shown (<see cref="HdArt.Image.Shown"/>), made once.</summary>
         HdArt.Image Shown(HdArt.Image img, Picture p, Palette files, Palette shown)
         {
             if (movedTo == null || !Same(files, movedFrom) || !Same(shown, movedTo)) moved.Clear();
             movedFrom = files;
             movedTo = shown;
-            if (moved.TryGetValue(img, out var made)) return made;
-            if (HdFrameComposer.ShownInOthers(p, null, files, shown))
-            {
-                made = new HdArt.Image { Width = img.Width, Height = img.Height, Pixels = (Color32[])img.Pixels.Clone(), Texture = img.Texture };
-                HdFrameComposer.Show(MemoryMarshal.Cast<Color32, uint>(made.Pixels), img.Width, img.Height, p, null, files, shown);
-            }
-            else made = img;
-            return moved[img] = made;
+            return moved.TryGetValue(img, out var made) ? made : moved[img] = img.Shown(p, files, shown);
         }
 
         static bool Same(Palette a, Palette b) => a.Rgb.AsSpan().SequenceEqual(b.Rgb);

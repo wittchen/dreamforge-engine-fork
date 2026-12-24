@@ -632,12 +632,15 @@ namespace DreamForge.Simulation
         /// The frame's motion: the turn value goes into an accumulator and the party turns by its whole twentieths (in
         /// step movement by 90 degrees either way); then it walks forward (forward &lt; 0, 0x96 per unit) or back
         /// (forward &gt; 0, 0x64 per unit, at the facing + 180), or sidesteps (strafe: forward becomes the strafe's size and the
-        /// angle the facing ∓ 90).
+        /// angle the facing ∓ 90). While two keys walk (<see cref="MotionState.BothAxes"/>) it does both in every game, the
+        /// sidestep first (<see cref="SlantSteps"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_motion_update")]
         [OriginalBug("B108", "going forward took only the low 16 bits of the speed, and the facing wrapped only once", "the full speed; the facing modulo 360", "src/game/party/move.c:687")]
-        [OriginalBugKept("B107", "Thomas, 10.12.2026: first as the original, check later; a sidestep overwrites the forward value with the strafe's size and walks the back branch at angle + 180 with 0x64, so a positive strafe walks at facing - 90 and forward walks 1.5 times as far",
+        [OriginalBugKept("B107", "Thomas, 10.12.2026: first as the original, check later; a sidestep overwrites the forward value with the strafe's size and walks the back branch at angle + 180 with 0x64, so a positive strafe walks at facing - 90 and forward walks 1.5 times as far. " +
+                         "Two keys held together take both steps instead (the owner, 24.12.2026)",
                          "src/game/party/move.c:680")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: two keys held together walk at a slant, no faster than straight on; the original walks by one key")]
         public static IEnumerable<Request> MotionUpdate(GameState g)
         {
             var m = g.Motion;
@@ -647,6 +650,14 @@ namespace DreamForge.Simulation
             if (g.StepMovement) turn = Math.Sign(turn) * 90;
             g.Facing = ((g.Facing - turn) % 360 + 360) % 360;      // B108: the original wrapped once
             int ang = g.Facing;
+            if (m.BothAxes)
+            {
+                SlantSteps(m, out int along, out int across);
+                if (across != 0) yield return Request.Call(MoveDir(g, (ang + (across < 0 ? 90 : 270)) % 360, Math.Abs(across)));
+                if (g.WorldMapPending || g.Here == null) yield break;     // it left for the world map: no step forward from the old place
+                if (along != 0) yield return Request.Call(MoveDir(g, (ang + (along < 0 ? 0 : 180)) % 360, Math.Abs(along)));
+                yield break;
+            }
             if (m.Strafe != 0 && g.Numbers.StrafeAndForward)
             {
                 yield return Request.Call(MoveDir(g, (ang + (m.Strafe < 0 ? 90 : 270)) % 360, 0x64 * FixedMath.Abs(m.Strafe)));
@@ -668,5 +679,43 @@ namespace DreamForge.Simulation
                 yield return Request.Call(MoveDir(g, back, 0x64 * m.Forward));
             }
         }
+
+        /// <summary>The longest step of a walk without step movement, just below 0.69 cells (<see cref="StepVector"/>).</summary>
+        const int LongestStep = 0xAFFF;
+
+        /// <summary>The most the sidestep's addition (<see cref="MotionState.Slant"/>) changes in a frame, an eighth of a cell: a slant comes and goes about as fast as the step forward brakes.</summary>
+        const int SlantRate = 0x2000;
+
+        /// <summary>
+        /// The sidestep's addition for this frame, after the axes' speeds are set: while a key for the sidestep to
+        /// <paramref name="side"/> (-1 left, 1 right) is held beside one for forward or back it grows until the sidestep is
+        /// as long as the step forward or back, so the party walks at 45 degrees; with <paramref name="side"/> 0 it goes back to nothing.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: walking at a slant leads exactly between ahead and aside; the original's sidestep has little more than a third of the speed forward")]
+        public static void SteerSlant(MotionState m, int side)
+        {
+            int along = Math.Abs(StepAlong(m)), own = 0x64 * m.Strafe;
+            int wanted = side == 0 ? 0 : side * Math.Max(along, Math.Abs(own)) - own;
+            m.Slant += Math.Max(-SlantRate, Math.Min(SlantRate, wanted - m.Slant));
+        }
+
+        /// <summary>
+        /// The two steps of a frame at a slant, forward (below 0) or back and to the left (below 0) or right: together as
+        /// long as the longer of the two the axes would take alone, without the sidestep's addition.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "walking at a slant is no faster than straight on; in the original two steps in one frame add up")]
+        static void SlantSteps(MotionState m, out int along, out int across)
+        {
+            int own = 0x64 * m.Strafe;
+            along = StepAlong(m);
+            across = Math.Max(-LongestStep, Math.Min(LongestStep, own + m.Slant));
+            if (along == 0 && across == 0) return;
+            double share = Math.Max(Math.Abs(along), Math.Min(Math.Abs(own), LongestStep)) / Math.Sqrt((double)along * along + (double)across * across);
+            along = (int)(along * share);
+            across = (int)(across * share);
+        }
+
+        // The step forward (below 0) or back the forward value gives by itself.
+        static int StepAlong(MotionState m) => m.Forward < 0 ? -Math.Min(0x96 * -m.Forward, LongestStep) : Math.Min(0x64 * m.Forward, LongestStep);
     }
 }

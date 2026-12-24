@@ -77,6 +77,7 @@ namespace DreamForge.World
             if (set == overrideSet) return;
             overrideSet = set;
             overridePalette = paletteOf(set);
+            feet.Clear();
             FillPalette(overridePaletteTexture, forOverrides: true);
             if (string.IsNullOrEmpty(OverrideFolder) || !System.IO.Directory.Exists(OverrideFolder)) return;
             foreach (int key in new List<int>(textures.Keys))
@@ -301,7 +302,8 @@ namespace DreamForge.World
             bool masked = IsMasked(key);
             if (masked) m.EnableKeyword("_ALPHATEST_ON"); else m.DisableKeyword("_ALPHATEST_ON");
             m.SetFloat("_AlphaClip", masked ? 1f : 0f);
-            m.renderQueue = masked ? (int)UnityEngine.Rendering.RenderQueue.AlphaTest : baseMaterial.renderQueue - (key == ViewEnd ? 1 : 0);
+            // the sprites after the shadows on the ground (shader GroundShadow, AlphaTest + 1), which come after the walls
+            m.renderQueue = masked ? (int)UnityEngine.Rendering.RenderQueue.AlphaTest + (spriteCanvas ? 2 : 0) : baseMaterial.renderQueue - (key == ViewEnd ? 1 : 0);
         }
 
         /// <summary>
@@ -523,6 +525,17 @@ namespace DreamForge.World
             w = s.Width;
             h = s.Height;
             return s.ToRgba(palette);
+        }
+
+        readonly Dictionary<int, DreamForge.Simulation.PictureFoot> feet = new Dictionary<int, DreamForge.Simulation.PictureFoot>();
+
+        /// <summary>The foot of the original's sprite <paramref name="key"/>, also when an HD file is drawn, in the set's palette whatever the option Brightness; with no rows for an empty stub.</summary>
+        public DreamForge.Simulation.PictureFoot Foot(int key)
+        {
+            if (feet.TryGetValue(key, out var foot)) return foot;
+            var palette = OverridePalette;
+            if (res != null && palette != null && IsMasked(key)) foot = new DreamForge.Simulation.PictureFoot(SpriteShape(key), palette);
+            return feet[key] = foot;
         }
 
         /// <summary>The column shape of sprite <paramref name="key"/> on its own canvas, or null for an empty stub.</summary>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The HD picture of the floor's or the ceiling's tile over the picture behind the view (HdFloorView): for every screen pixel
-// the place on the tile by the original's row tables (Simulation.HdFloorPlane.At), darkened by the original's shade step of
+// the place on the tile where the camera sees it (Simulation.FloorPlane.At), darkened by the original's shade step of
 // its row as the walls' HD pictures are, from the original tile's palette indices beneath it (ShadedPicture). The texture
 // coordinates of the mesh are the column from the window's left and the row from the plane's edge of the window (the bottom
 // for the floor, the top for the ceiling), below 0 beyond it.
@@ -14,7 +14,7 @@ Shader "DreamForge/HdFloor"
         _PaletteTex ("Colours of the shade steps, and the file's palette", 2D) = "black" {}
         _RowSteps ("Shade step per row from the window's edge", 2D) = "black" {}
         _Lines ("Left edge u, v and step per column u, v, times the rows from the horizon", Vector) = (0, 0, 0, 0)
-        _Place ("Party on the tile u, v, row of the horizon", Vector) = (0, 0, 133, 0)
+        _Place ("Eye over the tile u, v, row of the horizon", Vector) = (0, 0, 128, 0)
     }
 
     SubShader
@@ -69,8 +69,8 @@ Shader "DreamForge/HdFloor"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                // HdFloorPlane.At; the horizon lies beyond the plane's last row (HdFloorPlane.TryFit)
-                float depth = 1.0 / (_Place.z - input.window.y);
+                // FloorPlane.At; the quad ends on the horizon, where a pixel's middle may lie
+                float depth = 1.0 / max(_Place.z - input.window.y, 0.01);
                 float2 place = _Place.xy + depth * (_Lines.xy + input.window.x * _Lines.zw);
                 // u runs down the picture's rows, a texture's coordinate up; the texture repeats.
                 float2 uv = float2(place.y, -place.x);

@@ -118,7 +118,7 @@ namespace DreamForge.Tests.View
                         {
                             scene.Facing = (hour * 7 + quarter * 90) % 360;
                             if (v.SkyFlashFirst >= 0 && g.Ambient == 10)
-                                scene.Flash = new SkyFlash { Entry = v.SkyFlashFirst + quarter, Angle = scene.Facing + 10, Width = 0x40 };
+                                scene.Flash = new SkyFlash { Entry = v.SkyFlashFirst + quarter, Angle = (int)scene.Facing + 10, Width = 0x40 };
                             ViewBackdrop.Draw(scene, window);
                             ViewBackdrop.DrawBeyond(scene, strip, below: false);
                             drawn.UnionWith(window.Ops.Concat(strip.Ops).Where(o => o.What == IndexedCanvas.Op.Kind.Draw).Select(o => o.Picture.Entry));

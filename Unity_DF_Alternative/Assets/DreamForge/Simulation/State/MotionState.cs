@@ -2,6 +2,8 @@
 // The movement part of the game state: the velocity of each movement axis, its limits, the intent the keys and the
 // mouse set, and the values the main loop hands to the party's motion. revenloft-re src/app/code2/main.c:207-352,
 // src/app/code2/main_data.c:82-84, src/game/party/movement.c, src/game/party/move.c.
+using DreamForge.Core;
+
 namespace DreamForge.Simulation
 {
     public sealed class MotionState
@@ -28,6 +30,12 @@ namespace DreamForge.Simulation
         public int IntentA = -1, IntentB;
         /// <summary>What the party's motion gets this frame (g_move_forward, g_move_turn, g_move_strafe).</summary>
         public int Forward, Turn, Strafe;
+        /// <summary>Two keys held together walk at a slant, or its last run-out still does: this frame takes the step forward or back and the sidestep (PartyDrive.Accelerate).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "two keys together walk at a slant; the original walks by one key")]
+        public bool BothAxes;
+        /// <summary>What a slant adds to the sidestep's own length (16.16, below 0 to the left), so that it leads 45 degrees off the facing; it comes and goes step by step (PartyMotion.SteerSlant).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "two keys together walk at a slant of 45 degrees; the original's sidestep has little more than a third of the speed forward")]
+        public int Slant;
         /// <summary>The drag value of the captured mouse with the right button held (g_mouse_turn_accum).</summary>
         public int MouseTurnAccum;
         /// <summary>The turn not yet applied: the party turns by whole twentieths of it (g_turn_accum).</summary>

@@ -8,8 +8,8 @@ namespace DreamForge.World
 {
     /// <summary>
     /// HD pictures of the floor's and the ceiling's tile in the eye's view: a quad each over its half of the picture behind
-    /// the view (ViewBackdropView), whose shader finds every pixel's place on the tile by the original's row tables
-    /// (HdFloorPlane) and darkens it as the original darkens the tile in that row (ShadedPicture). Drawn after that picture, whose
+    /// the view (ViewBackdropView), whose shader finds every pixel's place on the tile as that picture does
+    /// (FloorPlane) and darkens it as the original darkens the tile in that row (ShadedPicture). Drawn after that picture, whose
     /// floor or ceiling it covers, and before everything else. A tile without a file, or a half that shows no tile (sky, a
     /// colour), leaves the picture behind as it is. The quads go on beyond the window, for mouse look.
     /// </summary>
@@ -23,9 +23,6 @@ namespace DreamForge.World
             public Material Material;
             public Texture2D Steps;
             public RowShade StepsOf;
-            public (short[] Hm, short[] Dl) PlaneOf;
-            public bool HasPlane;
-            public HdFloorPlane Plane;
         }
 
         static readonly int LinesId = Shader.PropertyToID("_Lines"), PlaceId = Shader.PropertyToID("_Place"), StepsId = Shader.PropertyToID("_RowSteps"),
@@ -50,7 +47,7 @@ namespace DreamForge.World
 
         static Half Make(string name, Transform picture, Shader shader, bool ceiling)
         {
-            const float horizon = ViewBackdrop.Size / 2f, beyond = -ViewShift.HalfWindow;     // rows from the window's edge
+            const float horizon = FloorPlane.HorizonRow, beyond = -ViewShift.HalfWindow;     // rows from the window's edge
             float Y(float row) => ceiling ? 0.5f - row / ViewBackdrop.Size : row / ViewBackdrop.Size - 0.5f;
             float low = ceiling ? horizon : beyond, high = ceiling ? beyond : horizon;
             var half = new Half
@@ -58,7 +55,7 @@ namespace DreamForge.World
                 Quad = new GameObject(name) { layer = ViewBackdropView.EyeOnlyLayer },
                 Mesh = new Mesh { name = name, hideFlags = HideFlags.DontSave },
                 Material = new Material(shader) { name = name, hideFlags = HideFlags.DontSave },
-                Steps = new Texture2D(ViewTables.PlaneRows, 1, TextureFormat.R8, mipChain: false, linear: true)
+                Steps = new Texture2D(FloorPlane.HorizonRow, 1, TextureFormat.R8, mipChain: false, linear: true)
                 {
                     name = name + " row steps", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
                 },
@@ -81,34 +78,27 @@ namespace DreamForge.World
 
         /// <summary>
         /// Shows <paramref name="floorFile"/> and <paramref name="ceilingFile"/> (null: none) where <paramref name="scene"/>, the
-        /// picture behind the view as last drawn, shows the tile they stand for, for the party at (<paramref name="x"/>,
-        /// <paramref name="y"/>) in cells facing <paramref name="facing"/> (the game's degrees, also between whole ones).
+        /// picture behind the view as last drawn, shows the tile they stand for.
         /// <paramref name="cache"/> has the original tiles <paramref name="floorKey"/> and <paramref name="ceilingKey"/> as palette
         /// indices, and the colours of the shade steps.
         /// </summary>
-        public void Show(ViewBackdrop.Scene scene, LevelTextureCache cache, int floorKey, int ceilingKey, string floorFile, string ceilingFile,
-                         double x, double y, double facing)
+        public void Show(ViewBackdrop.Scene scene, LevelTextureCache cache, int floorKey, int ceilingKey, string floorFile, string ceilingFile)
         {
             if (floor == null) return;
-            var t = scene.Tables;
-            Show(floor, HdFloor.DrawsFloor(scene) ? Tile(floorFile) : null, scene.Shade, cache, floorKey, t.FloorHm, t.FloorDl, x, y, facing);
-            Show(ceiling, HdFloor.DrawsCeiling(scene) ? Tile(ceilingFile) : null, scene.Shade, cache, ceilingKey, t.CeilingHm, t.CeilingDl, x, y, facing);
+            Show(floor, HdFloor.DrawsFloor(scene) ? Tile(floorFile) : null, scene, cache, floorKey);
+            Show(ceiling, HdFloor.DrawsCeiling(scene) ? Tile(ceilingFile) : null, scene, cache, ceilingKey);
         }
 
-        void Show(Half half, Texture2D picture, RowShade shade, LevelTextureCache cache, int key, short[] hm, short[] dl, double x, double y, double facing)
+        void Show(Half half, Texture2D picture, ViewBackdrop.Scene scene, LevelTextureCache cache, int key)
         {
-            if (half.PlaneOf != (hm, dl))     // M's and P's change with the eye's height, each time new tables
-            {
-                half.PlaneOf = (hm, dl);
-                half.HasPlane = HdFloorPlane.TryFit(hm, dl, out half.Plane);
-            }
-            bool on = picture != null && half.HasPlane;
+            bool on = picture != null;
+            var shade = scene.Shade;
             if (half.Quad.activeSelf != on) half.Quad.SetActive(on);
             if (!on) return;
             if (half.StepsOf != shade)
             {
                 half.StepsOf = shade;
-                var steps = new byte[ViewTables.PlaneRows];
+                var steps = new byte[FloorPlane.HorizonRow];
                 for (int i = 0; i < steps.Length; i++) steps[i] = (byte)(half == ceiling ? shade.CeilingRow(i) : shade.FloorRow(i));
                 half.Steps.SetPixelData(steps, 0);
                 half.Steps.Apply(false);
@@ -116,11 +106,11 @@ namespace DreamForge.World
             half.Material.mainTexture = picture;
             half.Material.SetTexture(IndexId, cache.IndexTexture(key, filled: true));
             half.Material.SetTexture(PaletteId, cache.PaletteTexture(forOverrides: true));
-            var (leftU, leftV, stepU, stepV) = half.Plane.Lines(facing);
-            half.Material.SetVector(LinesId, new Vector4((float)leftU, (float)leftV, (float)stepU, (float)stepV));
-            // the tile repeats every cell: only the party's fraction, or the shader's numbers get coarse
-            half.Material.SetVector(PlaceId, new Vector4((float)(y - System.Math.Floor(y) - HdFloorPlane.Cut),
-                                                         (float)(x - System.Math.Floor(x) - HdFloorPlane.Cut), (float)half.Plane.HorizonRow, 0));
+            var plane = new FloorPlane(scene, half == ceiling);
+            half.Material.SetVector(LinesId, new Vector4((float)plane.LeftU, (float)plane.LeftV, (float)plane.StepU, (float)plane.StepV));
+            // the tile repeats every cell: only the place's fraction, or the shader's numbers get coarse
+            half.Material.SetVector(PlaceId, new Vector4((float)(plane.EyeU - System.Math.Floor(plane.EyeU)),
+                                                         (float)(plane.EyeV - System.Math.Floor(plane.EyeV)), FloorPlane.HorizonRow, 0));
         }
 
         Texture2D Tile(string path)
