@@ -6,7 +6,7 @@
 
 1. All three games run on one engine: *Strahd's Possession* first, then *Menzoberranzan* and *Stone Prophet*.
 2. By default the engine behaves like the original, so every step can be checked against the original game in DOSBox.
-3. Modernisation (resolution, HD art, comfort, better algorithms) comes one part at a time, behind switches. Built so far: mouse look, frames in between and HD pictures.
+3. Modernisation (resolution, HD art, comfort, better algorithms) comes one part at a time. Mouse look, frames in between and HD pictures have switches; where the owner chose the better look or handling for all three games, there is none (floor and ceiling by the camera, soft shadows, walking at a slant). The rules of the games stay as the original has them.
 4. Each part can be changed or replaced without touching the others.
 
 ## Principles

@@ -34,7 +34,7 @@ A game that is set up has the button **Get HD pictures** beside *Play* in the ga
 
 The tile counts 1,048,576 bytes as a megabyte, so it shows 23, 31 and 37 MB.
 
-The pictures are those `hd_upscale.py` makes ([Upscaling the exports](#upscaling-the-exports)), in *Strahd's Possession* with one face redrawn by an image model in four pictures; fonts are left out.
+The pictures are those `hd_upscale.py` makes ([Upscaling the exports](#upscaling-the-exports)), in *Strahd's Possession* with one face redrawn by an image model in four pictures. In *Stone Prophet* 14 wall and floor pictures (`RES4` 1040 to 1045, 1051, 1053, 1058, 1105 to 1108 and 1335) are enlarged without a model instead (`epx`, twice the size), as the owner chose; the tool does not pick them by itself. Fonts are left out.
 
 ## Layout and names
 
