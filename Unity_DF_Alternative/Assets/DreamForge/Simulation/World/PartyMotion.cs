@@ -156,8 +156,10 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_can_stand_at")]
         [OriginalBug("B109", "a mirror touched without the quest flag pushed the party back and still counted as free",
                      "the game's wall rule answers 2 for a wall that only pushes the party back: the wall blocks and the move ends where the party was put (IStoryHooks.TouchWall)", "src/game/party/move.c:441")]
-        [OriginalBugKept("B110", "Thomas, 10.12.2026: kept as the original, to be reviewed later (count over the 32 levels in docs/formats/levels.md); a door cell without a record, or with a teleporter record, never blocks whatever the door's state, and a figure that opens a door passes it in the same call",
+        [OriginalBugKept("B110", "Thomas, 10.12.2026: kept as the original (count over the 32 levels in docs/formats/levels.md); a door cell with a teleporter record never blocks whatever the door's state, and a figure that opens a door passes it in the same call; a cell without a record: DF-E736",
                          "src/game/party/move.c:418")]
+        [OriginalBug("DF-E736", "a leaf without a record on a passable wall was drawn closed and let the party through; both of them (Strahd, level 15) stand in the outer wall at the map's edge, so the party walked out of the map",
+                     "the owner, 24.12.2026: such a leaf stays closed and blocks, like every other fixed leaf", "src/game/party/move.c:418")]
         [OriginalBug("DF-E260", "Menzoberranzan tested only the cell's index, so past the map's sides the neighbouring row counted and past its first and last row nothing did: " +
                                 "over a passable cell at the edge (level 4) the party walked out of the map",
                      "the end of the map stops everyone", "0x00043664")]
@@ -284,6 +286,7 @@ namespace DreamForge.Simulation
                                     break;
                             }
                         }
+                        else if (DoorLeaves.KindAt(here.Objects, i, j) == LeafKind.FixedPassable) blocked = true;   // DF-E736
                     }
                     else if (who != MoverParty) blocked = true;
                 }

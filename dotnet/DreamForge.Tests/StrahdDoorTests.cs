@@ -43,7 +43,7 @@ namespace DreamForge.Tests
         }
 
         /// <summary>
-        /// Map bit 0x80 with a door record is a door (313); without one a fixed leaf: 281 blocking, 2 walkable, 149 with a
+        /// Map bit 0x80 with a door record is a door (313); without one a fixed leaf: 281 on solid walls, 2 on passable ones, 149 with a
         /// teleporter. The 11 door records on cells without the bit are not doors.
         /// </summary>
         [Test]
@@ -64,10 +64,22 @@ namespace DreamForge.Tests
             }
             Assert.That(counts.GetValueOrDefault(LeafKind.Door), Is.EqualTo(313), "doors");
             Assert.That(counts.GetValueOrDefault(LeafKind.Fixed), Is.EqualTo(281), "blocking fixed leaves");
-            Assert.That(counts.GetValueOrDefault(LeafKind.FixedPassable), Is.EqualTo(2), "walkable fixed leaves");
+            Assert.That(counts.GetValueOrDefault(LeafKind.FixedPassable), Is.EqualTo(2), "fixed leaves on passable walls");
             Assert.That(counts.GetValueOrDefault(LeafKind.Teleporter), Is.EqualTo(149), "teleporter leaves");
             Assert.That(recordsOffLeaf, Is.EqualTo(11), "door records without the leaf bit");
             Assert.That(recordsOffLeafAsDoor, Is.Zero, "door records without the leaf bit taken as leaves");
+        }
+
+        /// <summary>
+        /// DF-E736: the two leaves without a record on passable walls stand at the map's edge; the party stops before them
+        /// (it stood in the cell and walked on out of the map).
+        /// </summary>
+        [Test]
+        public void ALeafWithoutARecordOnAPassableWallStopsTheParty()
+        {
+            var g = StandingIn(Levels().Single(lv => lv.Index == 15));
+            foreach (int x in new[] { 30, 32 })
+                Assert.That((PartyCanStand(g, x, 1), PartyCanStand(g, x, 0)), Is.EqualTo((true, false)), $"before and in the leaf's cell, column {x}");
         }
 
         /// <summary>The leaf stands across the passage: 151 doors with a passage along x, 161 along y, 1 open on one side only.</summary>

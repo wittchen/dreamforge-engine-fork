@@ -1843,7 +1843,7 @@ namespace DreamForge.World
 
         /// <summary>
         /// The door leaves: every leaf cell gets its leaf; a door gets two halves that its Door slides apart,
-        /// a fixed leaf one static piece that blocks unless passable (a teleporter leaf blocks, so walking into it
+        /// a fixed leaf one static piece that blocks (a teleporter leaf too, so walking into it
         /// takes the exit). The phase lives in the door record, so it survives rebuilds and level changes by itself.
         /// </summary>
         void BuildDoors(LevelGeometrySettings settings)
@@ -1879,14 +1879,11 @@ namespace DreamForge.World
                 else
                 {
                     var go = Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
-                    if (kind != LeafKind.FixedPassable)
-                    {
-                        // As thin as the leaf: a figure that stands before it in its cell can be clicked. Walking is the simulation's.
-                        var leaf = go.GetComponent<MeshFilter>().sharedMesh.bounds;
-                        var box = go.AddComponent<BoxCollider>();
-                        box.center = leaf.center;
-                        box.size = Vector3.Max(leaf.size, Vector3.one * 0.02f);
-                    }
+                    // As thin as the leaf: a figure that stands before it in its cell can be clicked. Walking is the simulation's.
+                    var leaf = go.GetComponent<MeshFilter>().sharedMesh.bounds;
+                    var box = go.AddComponent<BoxCollider>();
+                    box.center = leaf.center;
+                    box.size = Vector3.Max(leaf.size, Vector3.one * 0.02f);
                 }
             }
         }
