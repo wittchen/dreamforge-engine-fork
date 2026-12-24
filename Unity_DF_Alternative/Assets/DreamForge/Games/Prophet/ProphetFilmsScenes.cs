@@ -37,6 +37,20 @@ namespace DreamForge.Games
             g.WallsChanged++;
         }
 
+        /// <summary>The fixture that lacks a part, whole, and open; the two of film 10 and what they are after it; the desert's and what it is later.</summary>
+        internal const int Broken = 0xe9, Whole = 0xea, Opened = 0xeb, FilmFirst = 0x8a, FilmSecond = 0x8c, Desert = 0x52, DesertLater = 0x53;
+
+        /// <summary>What fixtures of type <paramref name="type"/> turn into (<see cref="WorldRules.Becomes"/>), and the figure that leaves one behind.</summary>
+        public static IEnumerable<StoryShape> Becomes(GameState g, SpriteKind kind, int type)
+        {
+            if (kind == SpriteKind.Monster && type == ProphetFigures.ShapeChanger) yield return new StoryShape(SpriteKind.Fixture, ProphetFigures.ShapeFixture);
+            if (kind != SpriteKind.Fixture) yield break;
+            if (type == Broken) yield return new StoryShape(kind, Whole);
+            if (type == Broken || type == Whole) yield return new StoryShape(kind, Opened);
+            if (type == FilmFirst || type == FilmSecond) yield return new StoryShape(kind, type + 1);
+            if (type == Desert && g.Level == ProphetDesert.Level) yield return new StoryShape(kind, DesertLater);
+        }
+
         /// <summary>Every fixture of type <paramref name="from"/> becomes one of type <paramref name="to"/>.</summary>
         internal static void Change(GameState g, int from, int to)
         {
@@ -216,7 +230,7 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x0002afd8")]
         static IEnumerable<Request> Scene19(GameState g)
         {
-            const int known = 0x73, inserted = 0x74, once = 0x78, whole = 0xea, open = 0xeb;
+            const int known = 0x73, inserted = 0x74, once = 0x78;
             if (g.TestQuestFlag(known) == 0) yield break;
             g.PendingStoryEvent = g.TestQuestFlag(inserted) == 0 ? 0x52 : 0x51;
             if (g.TestQuestFlag(inserted) == 0) yield break;
@@ -224,7 +238,7 @@ namespace DreamForge.Games
             if (g.TestQuestFlag(once) != 0) yield break;
             g.SetQuestFlag(once);
             yield return Request.Call(ProphetFilmsRun.Play(g, ProphetFilms.Fifth));
-            Change(g, whole, open);
+            Change(g, Whole, Opened);
         }
     }
 }

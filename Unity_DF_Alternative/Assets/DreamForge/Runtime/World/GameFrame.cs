@@ -4,46 +4,28 @@ using System.Collections.Generic;
 using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
-using UnityEngine.InputSystem;
-// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
-using Keyboard = UnityEngine.InputSystem.Keyboard;
-using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
 {
     /// <summary>
-    /// The game's own play screen around the 3D view (H toggles it). It holds the party portraits in its four
-    /// portrait boxes and the 3D view in its viewport. What it is made of comes from the profile's
-    /// <see cref="PlayScreenLayout"/>; without one, M's screen below.
+    /// The game's own play screen around the 3D view (H toggles it), with the 3D view in its viewport. What it is made of
+    /// comes from the profile's <see cref="PlayScreenLayout"/> (docs/formats/images.md, "The play screen").
     ///
-    /// A frame in two halves or with a party strip (S, M with the simulation; docs/formats/images.md "The play screen (S)") is composed by
-    /// <see cref="PlayScreen.Compose"/> with the party strip drawn in, in the level's palette, and
+    /// It is composed by <see cref="PlayScreen.Compose"/> with the party strip drawn in, in the level's palette, and
     /// composed again when the level's picture set or palette or the save changes. Only its viewport pixels in the see-through colour
-    /// show the 3D view. It has no HD override and no labels.
+    /// show the 3D view. It has no HD override and no labels. The screen is shown on a 4:3 display, so a pixel is 5/3 as wide
+    /// as it is tall, the wall texel shape.
     ///
     /// A layout with a <see cref="PlayScreenLayout.Compass"/> (S) gets the compass drawn over the composed frame as a
     /// texture of its own (<see cref="PlayScreen.Compass"/>, from the player's yaw by the profile's angle rule), redrawn
     /// when its band offset changes, as in the original. With an HD file for the band (HD folder\RES0\&lt;entry&gt;.png,
     /// docs/hd-textures.md) that file is used instead: placed by its share of the band width and shaded with one
     /// darkening factor per column, since an RGBA picture can't be shaded by palette index.
-    ///
-    /// M's frame is composed as well. That took the HD frame (HD folder\RES2\95.png), the HD portraits in it and the names
-    /// over the portraits from M.
-    ///
-    /// Without a layout of the game (all three have one) RES2 entry 95 is the frame, with its HD override, the portraits drawn over its
-    /// four boxes (docs/formats/images.md, "The play screen"), left to right in the party's order. The screen is shown on
-    /// a 4:3 display, so a pixel is 5/3 as wide as it is tall, the wall texel shape.
-    /// NOT FROM DATA: the names and hit points written over the bottom of each portrait there.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class GameFrame : MonoBehaviour
     {
         [SerializeField] bool show = true;
-        [Tooltip("Write each character's name and hit points over the bottom of the portrait (not from the game).")]
-        [SerializeField] bool labels = true;
-        [Tooltip("Colours 104-127 of the frame are shifted by this many palette entries. OBSERVED in the original " +
-                 "(DOSBox, quick-start game): 48, which gives the purple frame; 0 gives the blue of palette 0.")]
-        [SerializeField, Range(0, 128)] int frameColourShift = ObservedColourShift;
 
         /// <summary>
         /// OBSERVED in the original: its frame is purple. The frame's colours 104-127 show as palette 0's
@@ -52,26 +34,17 @@ namespace DreamForge.World
         /// </summary>
         public const int ObservedColourShift = 48, ShiftedFirst = 104, ShiftedLast = 127;
 
-        /// <summary>M's play screen (RES2), the default layout's entry.</summary>
+        /// <summary>M's play screen in RES2 (the HD export writes it), and a play screen's size in pixels.</summary>
         public const int ScreenEntry = 95, Width = 320, Height = 400;
         public const float DisplayAspect = 4f / 3f;
         public static readonly RectInt Viewport = new RectInt(32, 4, 256, 256);
 
-        static readonly PlayScreenLayout DefaultLayout = new PlayScreenLayout();
-        PlayScreenLayout layout;
-        RectInt[] portraitBoxes;
-
-        /// <summary>The profile's play screen, or M's.</summary>
-        public PlayScreenLayout Layout => layout ??= loader.Profile.Screen ?? DefaultLayout;
-        /// <summary>Where party members 0-3's portraits are on the screen (320 x 400, top left origin).</summary>
-        public RectInt[] PortraitBoxes => portraitBoxes ??= Array.ConvertAll(Layout.PortraitBoxes, b => new RectInt(b.X, b.Y, b.W, b.H));
-        bool Composed => Layout.SecondHalfEntry >= 0 || Layout.Strip != null;
+        /// <summary>The profile's play screen (all three games have one).</summary>
+        public PlayScreenLayout Layout => loader.Profile.Screen;
 
         LevelLoader loader;
         PartyPanel party;
-        PortraitEffects effects;
         Texture2D frame;
-        GUIStyle small, shadow;
 
         public bool Showing => show && frame != null && loader.Player != null && loader.Player.Eye.enabled;
         public bool Show { get => show; set => show = value; }
@@ -90,28 +63,7 @@ namespace DreamForge.World
         {
             try
             {
-                if (Composed) return LoadComposed();
-                var l = Layout;
-                string resName = "RES" + l.Group;
-                string resPath = DataPaths.Resolve(loader.Game, resName, loader.DataFolderOverride, out string e1);
-                string colorsPath = DataPaths.Resolve(loader.Game, "COLORS", loader.DataFolderOverride, out string e2);
-                if (resPath == null || colorsPath == null) { LoadError = e1 ?? e2; Debug.LogWarning($"[FRAME] {LoadError}"); return false; }
-                if (LoadHd()) { LoadError = null; return true; }
-                var res = ResFile.Open(resPath);
-                var sheet = SpriteSheet.Decode(res.ReadEntry(res.Entries[l.Entry]));
-                if (l.ShiftColours && frameColourShift != 0)
-                    for (int i = 0; i < sheet.Pixels.Length; i++)
-                        if (sheet.Pixels[i] >= ShiftedFirst && sheet.Pixels[i] <= ShiftedLast) sheet.Pixels[i] = (byte)Mathf.Min(255, sheet.Pixels[i] + frameColourShift);
-                byte[] rgba = sheet.ToRgbaImage(ColorsFile.Open(colorsPath).Get(loader.PaletteSet), out int w, out int h);
-                if (w != Width || h != Height) throw new InvalidOperationException($"{resName} entry {l.Entry} is {w}x{h}, expected {Width}x{Height}");
-                // The viewport is see-through, so the 3D view shows in it.
-                for (int y = Viewport.yMin; y < Viewport.yMax; y++)
-                    for (int x = Viewport.xMin; x < Viewport.xMax; x++) rgba[(y * w + x) * 4 + 3] = 0;
-                var flipped = new byte[rgba.Length];
-                for (int y = 0; y < h; y++) Buffer.BlockCopy(rgba, y * w * 4, flipped, (h - 1 - y) * w * 4, w * 4);
-                SetFrame(flipped, w, h, $"{resName} entry {l.Entry} (play screen)");
-                LoadError = null;
-                return true;
+                return LoadComposed();
             }
             catch (Exception ex)
             {
@@ -143,7 +95,7 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The composed frame (<see cref="Composed"/>) for the current level's palette set, with the party strip: the
+        /// The frame for the current level's palette set, with the party strip: the
         /// simulation's party with its hands' state (tint, active hand, ready picture and damage) when the simulation runs
         /// the game, else the loaded save's. Viewport pixels in <see cref="PlayScreenLayout.SeeThroughColour"/> are made
         /// see-through. With <paramref name="onlyIfChanged"/> the texture is made again only when a pixel differs.
@@ -354,33 +306,6 @@ namespace DreamForge.World
             frame.Apply(false, false);
         }
 
-        /// <summary>
-        /// The HD override of the play screen (HD folder\RES2\95.png, docs/hd-textures.md), if there is one: drawn
-        /// over the same 320 x 400 area. It is used as it is (export it with the colour shift, as the export does);
-        /// the viewport's share of it is made see-through so the 3D view shows.
-        /// </summary>
-        bool LoadHd()
-        {
-            var img = loader.HdArt.Get("RES2", ScreenEntry, -1, 1);
-            if (img == null) return false;
-            int w = img.Width, h = img.Height;
-            var px = new Color32[w * h];   // bottom row first, for the texture
-            for (int y = 0; y < h; y++) Array.Copy(img.Pixels, y * w, px, (h - 1 - y) * w, w);
-            int x0 = Mathf.RoundToInt(Viewport.xMin * (float)w / Width), x1 = Mathf.RoundToInt(Viewport.xMax * (float)w / Width);
-            int y0 = Mathf.RoundToInt(Viewport.yMin * (float)h / Height), y1 = Mathf.RoundToInt(Viewport.yMax * (float)h / Height);
-            for (int y = y0; y < y1; y++)
-                for (int x = x0; x < x1; x++) px[(h - 1 - y) * w + x].a = 0;
-            frame = new Texture2D(w, h, TextureFormat.RGBA32, false)
-            {
-                name = $"RES2 entry {ScreenEntry} (play screen, HD)", filterMode = FilterMode.Bilinear,
-                wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
-            };
-            frame.SetPixels32(px);
-            frame.Apply(false, false);
-            Debug.Log($"[FRAME] play screen from the HD folder ({w} x {h})");
-            return true;
-        }
-
         /// <summary>Where the 320 x 400 screen sits on the display: the largest 4:3 box, centred (GUI coordinates).</summary>
         public static Rect ScreenRect()
         {
@@ -410,10 +335,10 @@ namespace DreamForge.World
             var kb = SystemKeys.EngineKeyboard;
             if (kb != null && !SimulationKeys.TextEntry && kb.hKey.wasPressedThisFrame) show = !show;
             // The level's palette set picks the frame's pictures and palette; the save gives the party strip.
-            if (Composed && (loader.PictureSet != composedSet || loader.PaletteSet != composedPalette || loader.ArtIntensity != composedIntensity
-                             || (party != null ? party.Save : null) != composedSave))
+            if (loader.PictureSet != composedSet || loader.PaletteSet != composedPalette || loader.ArtIntensity != composedIntensity
+                || (party != null ? party.Save : null) != composedSave)
                 Load();
-            else if (Composed) FollowState();
+            else FollowState();
             UpdateCompass();
         }
 
@@ -432,7 +357,7 @@ namespace DreamForge.World
         void OnGUI()
         {
             if (!Showing) return;
-            GUI.depth = 10;   // under the character sheet and the other panels
+            GUI.depth = 10;   // under the other panels
             var s = ScreenRect();
             var old = GUI.color;
             GUI.color = Color.black;   // letterbox
@@ -445,30 +370,6 @@ namespace DreamForge.World
             {
                 var w = compassLayout.Window;
                 GUI.DrawTexture(ToGui(new RectInt(w.X, w.Y, w.W, w.H)), compass);
-            }
-            if (Layout.Strip != null) return;   // the party strip is part of the composed frame
-            if (party == null || party.Save == null) return;
-            if (small == null)
-            {
-                small = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerCenter, wordWrap = false, clipping = TextClipping.Overflow };
-                shadow = new GUIStyle(small);
-                shadow.normal.textColor = Color.black;
-            }
-            small.fontSize = shadow.fontSize = Mathf.Max(9, Mathf.RoundToInt(s.height / 400f * 9f));
-            for (int i = 0; i < PortraitBoxes.Length && i < party.Save.Party.Length; i++)
-            {
-                var c = party.Save.Party[i];
-                if (c.IsEmpty) continue;
-                var r = ToGui(PortraitBoxes[i]);
-                var tex = party.Portrait(i);
-                if (tex != null) GUI.DrawTexture(r, tex);
-                if (effects == null) effects = GetComponent<PortraitEffects>();
-                effects?.Draw(r, i);
-                if (!labels) continue;
-                string text = $"{c.Name}\n{c.HitPoints}/{c.MaxHitPoints}";
-                GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height - 2), text, shadow);
-                small.normal.textColor = c.HitPoints * 2 < c.MaxHitPoints ? new Color(1f, 0.5f, 0.4f) : Color.white;
-                GUI.Label(new Rect(r.x, r.y, r.width, r.height - 2), text, small);
             }
         }
 

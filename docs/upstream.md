@@ -10,7 +10,7 @@ What upstream built since: an interaction and dialogue interface of its own (a l
 
 Nothing of it is merged:
 - **Another layer.** Saving, quest flags, floor lists, doors and dead NPCs are Unity code over the walker there; here they belong in `Simulation/` on `GameState`, without Unity ([architecture.md](architecture.md)).
-- **The old walker.** No game runs on `LevelPlay` any more (since 22 December 2026).
+- **The old walker.** No game runs on `LevelPlay` any more (since 22 December 2026), and here it is gone since the day after.
 - **Two ways for one thing.** A merge would put a second, Unity-bound path next to the simulation's own for taking items, the floor list, door state, the seen bit, reading saves, quest flags and clicks.
 - **Observed, not ported.** The behaviour comes from watching the game, and the new code carries no provenance attributes, so `docs/ported.md` and its test can't see it.
 

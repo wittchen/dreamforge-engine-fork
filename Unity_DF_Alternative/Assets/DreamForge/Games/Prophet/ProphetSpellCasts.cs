@@ -538,6 +538,16 @@ namespace DreamForge.Games
 
         static bool OnMap(GameState g, int row, int col) => row >= 0 && col >= 0 && row >> 16 < g.Here.Data.Height && col >> 16 < g.Here.Data.Width;
 
+        /// <summary>How many pictures of a ward growing lie before its own.</summary>
+        const int Growing = 5;
+
+        /// <summary>The pictures of a ward growing, the missile <paramref name="type"/> (<see cref="DrawTables.MorePoses"/>).</summary>
+        internal static IEnumerable<(int State, int Frame)> MorePoses(int type)
+        {
+            if (type != MageWard && type != PriestWard) yield break;
+            for (int k = Growing; k > 0; k--) yield return (0, -k);
+        }
+
         /// <summary>A missile that stands right before the party in the direction the player picks, for <paramref name="life"/> game ticks; the wards grow there first.</summary>
         [PortedFrom("prophet-code2", "0x0001d24c, 0x0001e628")]
         [NotOriginal(NotOriginalKind.Addition, "the pictures of a ward growing are shown where it then stands; the original drew them flat over the view, at the column of the click")]

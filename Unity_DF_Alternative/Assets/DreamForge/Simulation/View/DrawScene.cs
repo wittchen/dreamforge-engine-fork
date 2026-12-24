@@ -93,6 +93,11 @@ namespace DreamForge.Simulation
         public Func<GameState, PlacedObject, (int Image, int Lift)> StateMark;
         /// <summary>The shadow drawn under a figure (M) and how far above the floor its canvas stands, however high the figure is; picture -1: none. Null: a game without.</summary>
         public Func<PlacedObject, (int Image, int Raise)> Shadow;
+        /// <summary>
+        /// The states and frames an object of a kind shows beside its type's frames, the attacks and dying, in a game that has
+        /// such (P). The view does not read them; what lists a game's pictures does (Games.LevelArt). Null: none.
+        /// </summary>
+        public Func<SpriteKind, PlacedObject, IEnumerable<(int State, int Frame)>> MorePoses;
         /// <summary>The first of the two pictures a flickering missile may show instead of its fifth, counted from its type's.</summary>
         public int FlickerPicture = 8;
 

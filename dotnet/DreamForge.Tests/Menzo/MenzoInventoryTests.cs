@@ -41,15 +41,15 @@ namespace DreamForge.Tests.Menzo
         }
 
         // The middle of a doll slot of member 1 in screen rows and columns, and of a pack slot.
-        static (int Row, int Col) OnDoll(GameState g, int member, int slot)
+        internal static (int Row, int Col) OnDoll(GameState g, int member, int slot)
         {
             var spot = (PartyInventory.RaceIsMedium(g, member) ? g.Items.DollMedium : g.Items.DollSmall).First(s => s.Slot == slot);
             return ((spot.X0 + spot.X1) / 2, member * 0x50 + (spot.Y0 + spot.Y1) / 2);
         }
 
-        static (int Row, int Col) InPack(int member, int slot) => (0x129 + slot / 4 * 0x22 + 0x10, member * 0x50 + 5 + slot % 4 * 0x12 + 8);
+        internal static (int Row, int Col) InPack(int member, int slot) => (0x129 + slot / 4 * 0x22 + 0x10, member * 0x50 + 5 + slot % 4 * 0x12 + 8);
 
-        static void Click(GameState g, (int Row, int Col) at) => InventoryScreenTests.Click(g, at.Row, at.Col, InventoryScreen.ClickLeft);
+        internal static void Click(GameState g, (int Row, int Col) at) => InventoryScreenTests.Click(g, at.Row, at.Col, InventoryScreen.ClickLeft);
 
         /// <summary>The drop key lays the pointer's item on the floor; what cannot be put down stays on the pointer and raises its event.</summary>
         [TestCase(false)] [TestCase(true)]

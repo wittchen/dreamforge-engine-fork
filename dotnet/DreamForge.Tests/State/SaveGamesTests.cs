@@ -3,6 +3,8 @@
 // fmt_member_encode), SAVE.DAT with 0, 1 and 150 missiles (tests/game/save/t_save4.c: one record of 0x16 bytes more per
 // missile), the name block (B150), a container type without a slot list (B1080) and an open container's item (DF-E4).
 // The quick start's round trip: StrahdSaveWriteTests.
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Games;
@@ -15,15 +17,18 @@ namespace DreamForge.Tests.State
     {
         static readonly SaveLayout L = StrahdsPossession.Profile.Saves;
 
-        static Character Zeroed() => Character.Parse(new byte[L.RecordSize], 0, L);
+        static Character Zeroed(SaveLayout layout) => Character.Parse(new byte[layout.RecordSize], 0, layout);
 
-        // A state with Strahd's layout and item tables, four members and ten templates of zeros: enough to be saved.
-        static GameState Bare()
+        // A state with Strahd's layouts and item tables, four members and ten templates of zeros: enough to be saved.
+        static GameState Bare() => Bare(StrahdsPossession.Profile);
+
+        // The same with another game's layouts and tables.
+        static GameState Bare(GameProfile game)
         {
-            var g = new GameState { SaveLayout = L };
-            g.SetItemTables(StrahdItems.Tables);
-            for (int m = 0; m < GameState.PartySize; m++) g.Party[m] = Zeroed();
-            g.NpcTemplates = Enumerable.Range(0, 10).Select(_ => Zeroed()).ToArray();
+            var g = new GameState { SaveLayout = game.Saves, LevelLayout = game.Levels, SaveScreen = game.World.SaveScreen, Numbers = game.World.Numbers ?? new WorldNumbers() };
+            g.SetItemTables(game.World.Items);
+            for (int m = 0; m < GameState.PartySize; m++) g.Party[m] = Zeroed(game.Saves);
+            g.NpcTemplates = Enumerable.Range(0, game.Saves.BuiltIns).Select(_ => Zeroed(game.Saves)).ToArray();
             return g;
         }
 
@@ -141,6 +146,32 @@ namespace DreamForge.Tests.State
             var longName = new string('X', 60);
             var c = SaveGame.Parse(SaveGames.Collect(g, longName).ToBytes(), L);
             Assert.That(c.Title, Is.EqualTo(new string('X', SaveGame.TitleChars)), "49 characters");
+        }
+
+        /// <summary>
+        /// The title's load of a slot without its level (the shipped start save of M and P), with the game's LEVELS.DAT gone
+        /// since the start: what the file threw comes out, for the notice that names it (SimulationHost.BrokeOff); before,
+        /// the title came again without a word. In play the same slot leaves the game as it was: SaveEntriesTests.AReaderThatThrowsLeavesTheGame.
+        /// </summary>
+        [TestCase("strahd")]
+        [TestCase("menzo")]
+        [TestCase("prophet")]
+        public void TheTitlesLoadSaysThatTheGamesLevelsAreGone(string game)
+        {
+            var g = Bare(GameProfile.All.First(p => p.Key == game));
+            g.Level = 3;
+            g.SaveStore = new MemorySaveStore();
+            g.SaveStore.ReplaceSlot(1, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = SaveGames.Collect(g, "START").ToBytes() });
+            g.LevelSource = _ => throw new FileNotFoundException("Could not find file 'LEVELS.DAT'.");
+            var loaded = new Out<int>();
+            var runner = new SequenceRunner(GameLoad.Run(g, loaded), g);
+            runner.Advance(0, null);
+            (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (g.SaveScreen.FirstRow + 2, g.SaveScreen.ButtonCol + 4, 1);
+            var e = Assert.Throws<IOException>(() =>
+            {
+                for (int k = 0; k < 100; k++, g.Input.Buttons = 0) runner.Advance(1, null);
+            });
+            Assert.That((e.Message.Contains("Could not find file 'LEVELS.DAT'"), g.Level), Is.EqualTo((true, 3)));
         }
     }
 }

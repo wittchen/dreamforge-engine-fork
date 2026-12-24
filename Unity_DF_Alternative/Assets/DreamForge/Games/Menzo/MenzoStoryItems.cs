@@ -33,7 +33,7 @@ namespace DreamForge.Games
                     TakeStone(g);
                     break;
                 case 0x50:
-                    if (InSight(g, 0x91)) OpenFixture(g);
+                    if (InSight(g, Shut)) OpenFixture(g);
                     break;
                 case MusicBox:
                     HandRules.Heal(g, member, Dice.Roll(g.Random, 2, 6, 0, 0));
@@ -129,12 +129,15 @@ namespace DreamForge.Games
             }
         }
 
+        /// <summary>The fixture an item opens, and it open.</summary>
+        internal const int Shut = 0x91, Open = 0x92;
+
         /// <summary>The first such fixture of the level opens, and an item lies beside it.</summary>
         [PortedFrom("menzo-code2", "0x0003b0c8")]
         static void OpenFixture(GameState g)
         {
-            var f = g.Here.Fixtures.Find(x => x.Type == 0x91);
-            f.Type = 0x92;
+            var f = g.Here.Fixtures.Find(x => x.Type == Shut);
+            f.Type = Open;
             int col = f.Col & ~0xFFFF | f.Col + 0x5000 & 0xFFFF, row = f.Row;      // it stays in the fixture's cell
             if (!FloorItems.MissileFits(g, row, col)) (col, row) = (g.PartyX, g.PartyY);
             FloorItems.Drop(g, g.Numbers.AheadColumn, 0x8b, 0, col, row, false, false);
@@ -167,21 +170,15 @@ namespace DreamForge.Games
         [PortedFrom("menzo-code2", "0x0003b328, 0x0003b21c")]
         static void PutOut(GameState g, int member, int hand)
         {
-            const int firstBurning = 0x33, lastBurning = 0x3e, nearHeight = 0xc0, flame = 0x56, allOutFlag = 0x16, empty = 0x72;
-            if (g.Level == 0 && g.Rays.Level == g.Level)
+            const int nearHeight = 0xc0, flame = 0x56, allOutFlag = 0x16, empty = 0x72;
+            if (g.Level == BurningLevel && g.Rays.Level == g.Level)
             {
                 var lv = g.Here.Data;
                 foreach (var column in g.Rays.Columns)
                 {
                     int type = lv.WordAt(column.Cell) & 0x3f;
-                    if (type < firstBurning || type > lastBurning || column.Height < nearHeight) continue;
-                    var faces = lv.Header.WallTypes[type].Faces;
-                    for (int f = 0; f < faces.Length; f++)
-                        faces[f] = new WallFace
-                        {
-                            LowerLeft = Out(faces[f].LowerLeft), LowerRight = Out(faces[f].LowerRight),
-                            UpperLeft = Out(faces[f].UpperLeft), UpperRight = Out(faces[f].UpperRight),
-                        };
+                    if (type < FirstBurning || type > LastBurning || column.Height < nearHeight) continue;
+                    ShowEmbers(lv, type);
                     SoundQueue.Queue(g, g.UiSoundBase + 0x18, SoundQueue.FullVolume, 0, 0);
                     int at = g.Here.Fixtures.FindIndex(x => x.Type == flame && x.Cell == column.Cell);
                     if (at >= 0) g.Here.Fixtures.RemoveAt(at);
@@ -197,6 +194,27 @@ namespace DreamForge.Games
             HandUse.BecomesItem(g, member, hand, empty);
             if (hand == -1) g.SetHeldItem(empty, 0);
             else PartyInventory.SetSlotIdentified(g, member, PartyInventory.SlotHand0 + hand, 0);
+        }
+
+        /// <summary>The level with the fires and its wall types that burn.</summary>
+        const int BurningLevel = 0, FirstBurning = 0x33, LastBurning = 0x3e;
+
+        /// <summary>All the fires out (<see cref="WorldRules.StoryWalls"/>).</summary>
+        public static void AllOut(GameState g)
+        {
+            if (g.Level != BurningLevel) return;
+            for (int type = FirstBurning; type <= LastBurning && type < g.Here.Data.Header.WallTypes.Length; type++) ShowEmbers(g.Here.Data, type);
+        }
+
+        static void ShowEmbers(Level lv, int type)
+        {
+            var faces = lv.Header.WallTypes[type].Faces;
+            for (int f = 0; f < faces.Length; f++)
+                faces[f] = new WallFace
+                {
+                    LowerLeft = Out(faces[f].LowerLeft), LowerRight = Out(faces[f].LowerRight),
+                    UpperLeft = Out(faces[f].UpperLeft), UpperRight = Out(faces[f].UpperRight),
+                };
         }
 
         /// <summary>A wall picture that burns, four of each five from 90 on; the fifth shows the embers.</summary>

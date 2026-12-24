@@ -425,10 +425,9 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00046e7c, 0x00046e28")]
         static IEnumerable<Request> CompleteFixture(GameState g, int member, int hand)
         {
-            const int broken = 0xe9, whole = 0xea;
-            if (!IsNear(g, SpriteKind.Fixture, broken)) yield break;
+            if (!IsNear(g, SpriteKind.Fixture, ProphetFilmsScenes.Broken)) yield break;
             HandUse.UseUp(g, member, hand);
-            ProphetFilmsScenes.Change(g, broken, whole);
+            ProphetFilmsScenes.Change(g, ProphetFilmsScenes.Broken, ProphetFilmsScenes.Whole);
             g.SetQuestFlag(0x74);
             yield return Request.Call(ProphetFilmsRun.Play(g, 0x19));
         }
@@ -445,12 +444,24 @@ namespace DreamForge.Games
             {
                 var wall = LargestWall(g, from);
                 if (wall == null) continue;
-                wall.Overlay = (short)(wall.Overlay & ~0xff | to);
+                ShowPicture(wall, to);
                 g.WallsChanged++;
                 hooks.ChangedWalls++;
                 HandUse.UseUp(g, member, hand);
                 return;
             }
+        }
+
+        static bool ShowsPicture(CellRecord wall, int picture) => wall != null && wall.Kind == CellObjects.KindSwitch && (wall.Overlay & 0xff) == picture;
+
+        static void ShowPicture(CellRecord wall, int picture) => wall.Overlay = (short)(wall.Overlay & ~0xff | picture);
+
+        /// <summary>Every wall of the level that wants the item has taken it (<see cref="WorldRules.StoryWalls"/>).</summary>
+        public static void AllWallsChanged(GameState g)
+        {
+            foreach (var wall in g.Here.Data.Records)
+                foreach (var (from, to) in WallPictures)
+                    if (ShowsPicture(wall, from)) ShowPicture(wall, to);
         }
 
         // The switch with this picture whose wall is the highest in view; of two as high the one nearer to the middle, first to the left.
@@ -465,7 +476,7 @@ namespace DreamForge.Games
                     if (at >= columns.Length || columns[at].Height <= height) continue;
                     int cell = columns[at].Cell, width = g.Here.Data.Width;
                     var wall = g.Here.Objects.Find(cell % width, cell / width);
-                    if (wall == null || wall.Kind != CellObjects.KindSwitch || (wall.Overlay & 0xff) != picture) continue;
+                    if (!ShowsPicture(wall, picture)) continue;
                     found = wall;
                     height = columns[at].Height;
                 }

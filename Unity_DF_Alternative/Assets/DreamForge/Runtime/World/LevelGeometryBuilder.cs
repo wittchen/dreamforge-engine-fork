@@ -331,7 +331,7 @@ namespace DreamForge.World
             var m = new MeshData();
             foreach (var o in overlays)
             {
-                Vector2Int d = o.Wall - o.From;
+                var d = new Vector2Int(o.Wall.x - o.From.x, o.Wall.y - o.From.y);
                 Vector3 forward = GridDir(d.x, d.y);
                 Vector3 normal = -forward;
                 Vector3 right = Vector3.Cross(Vector3.up, forward);
@@ -343,51 +343,6 @@ namespace DreamForge.World
                 m.Quad(o.Entry, normal, Color.white, l + lo, r + lo, r + hi, l + hi);
             }
             return m.ToPart($"Level{lv.Index}_Overlays");
-        }
-
-        /// <summary>
-        /// The moving part of door cell (x, y), in world coordinates: its wall type's faces on every side that
-        /// borders an open cell or another door, looking out of the cell, plus its top (seen from above).
-        /// </summary>
-        public static MeshPart BuildDoor(Level lv, LevelGeometrySettings s, LevelTextures textures, int x, int y,
-                                         ICollection<Vector2Int> doorCells)
-        {
-            textures = textures?.At(x, y);
-            float c = s.CellSize;
-            bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
-            var heights = Heights(lv, s, textures);
-            heights.FillColour = textures != null && textures.PlainFloorAndCeiling
-                ? (linear ? s.CeilingColour.linear : s.CeilingColour) : Color.white;
-            float top = heights.Ceiling;
-            var cell = lv.At(x, y);
-            var m = new MeshData();
-            foreach (var (dx, dy) in Sides)
-            {
-                int nx = x + dx, ny = y + dy;
-                if (nx < 0 || ny < 0 || nx >= lv.Width || ny >= lv.Height) continue;
-                if (!lv.At(nx, ny).IsOpen && !doorCells.Contains(new Vector2Int(nx, ny))) continue;
-                // Seen from the neighbour, looking back at the door (direction -dx, -dy).
-                Vector3 forward = GridDir(-dx, -dy);
-                Vector3 normal = -forward;
-                Vector3 right = Vector3.Cross(Vector3.up, forward);
-                Vector3 mid = GridToWorld(x + 0.5f + dx * 0.5f, y + 0.5f + dy * 0.5f, c);
-                Vector3 a = mid - right * (c / 2f), b = mid + right * (c / 2f);
-                if (textures != null)
-                    TexturedFace(m, textures, cell, LevelTextures.FaceTowards(dx, dy), heights, s.RowHeight, a, b, normal);
-                else
-                {
-                    Color k = DebugPalette.WallType(cell.WallType);
-                    if (dx != 0) k *= DebugPalette.EastWestShade;
-                    k.a = 1;
-                    m.Quad(LevelTextureCache.White, normal, linear ? k.linear : k, a, b, b + Vector3.up * top, a + Vector3.up * top);
-                }
-            }
-            float x0 = x * c, x1 = (x + 1) * c, zN = y * c, zS = (y + 1) * c;
-            Color t = DebugPalette.WallType(cell.WallType);
-            float cellTop = heights.CellTop(cell);
-            m.Quad(LevelTextureCache.White, Vector3.up, linear ? t.linear : t,
-                   V(x0, cellTop, zN), V(x1, cellTop, zN), V(x1, cellTop, zS), V(x0, cellTop, zS));
-            return m.ToPart($"Level{lv.Index}_Door_{x}_{y}");
         }
 
         /// <summary>Which part of a split-sideways leaf <see cref="BuildLeaf"/> builds.</summary>
@@ -436,7 +391,7 @@ namespace DreamForge.World
             foreach (var ax in axes)
             {
                 LeafEnds(x, y, c, ax, out var a, out var b, out var normal);
-                int face = LeafTextureFace(lv, ax);
+                int face = DoorLeaves.TextureFace(lv, ax);
                 Vector3 l = Vector3.Lerp(a, b, u0), r = Vector3.Lerp(a, b, u1);
                 foreach (var n in new[] { normal, -normal })   // same corners and UVs on both sides
                 {
@@ -451,13 +406,6 @@ namespace DreamForge.World
             }
             return m.ToPart($"Level{lv.Index}_Leaf_{x}_{y}_{part}");
         }
-
-        /// <summary>
-        /// The face of the leaf cell's wall type whose textures the leaf across <paramref name="axis"/> shows: S's one
-        /// (LevelTextures.LeafFace); M's face 2 across a passage along x, face 1 across one along y (0x492b4, 0x4944c).
-        /// </summary>
-        static int LeafTextureFace(Level lv, LeafAxis axis) =>
-            lv.Header.Format != LevelHeaderFormat.WallSetFaces ? LevelTextures.LeafFace : axis == LeafAxis.PassageY ? 1 : 2;
 
         /// <summary>
         /// One side of a leaf between l and r (columns u0 .. u1 of the leaf): the leaf's textures over the wall's rows (S
@@ -556,8 +504,8 @@ namespace DreamForge.World
         /// from the floor to the ceiling. Meant for a collider without a renderer: the wall mesh, whose collider stops the
         /// party at every other face, has no quad there.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Placeholder, "the original stops the party at the cell because it is a wall; the walker moves a " +
-                     "CharacterController against the wall mesh's collider, which has no quad where a face draws nothing")]
+        [NotOriginal(NotOriginalKind.Placeholder, "the original stops the party at the cell because it is a wall; the presentation's rays meet the " +
+                     "wall mesh's collider, which has no quad where a face draws nothing")]
         public static MeshPart BuildEmptyFaceBlockers(Level lv, LevelGeometrySettings s, LevelTextures textures, IList<EmptyFace> faces)
         {
             float c = s.CellSize;

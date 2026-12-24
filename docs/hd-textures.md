@@ -1,6 +1,6 @@
 # HD texture overrides
 
-The engine can draw your own upscaled art in place of the originals: wall, floor and ceiling textures, sprites (NPCs, furniture and objects, items), and the 2D art of the screens (portraits, item icons, the paperdoll, the character and play screens, cursors). This is for personal use. **The HD folder holds game art: it lives outside this repository and must never be committed.** Don't upload it to third-party services either (see [Third-party services and your data](#third-party-services-and-your-data)).
+The engine can draw your own upscaled art in place of the originals: walls, doors and the pictures on walls, floor and ceiling, sprites (figures, furniture and objects, items, missiles), and the 2D art of the screens (portraits, item icons, the paperdoll, the character and play screens, cursors). This is for personal use. **The HD folder holds game art: it lives outside this repository and must never be committed.** Don't upload it to third-party services either (see [Third-party services and your data](#third-party-services-and-your-data)).
 
 ## Where the folder is
 
@@ -40,14 +40,14 @@ The Unity console shows the folder in use on the `[HD]` line when overrides load
 - **Multi-view sprites:** every view of a sprite is its own entry. An NPC has 6 views, chairs and tables 8, the bar pieces 16, and each view is a separate picture. The export's list says which thing and view each file is ("NPC 50 INNKEEPER, view 0 of 6"). View 0 is the front, and views go clockwise seen from above.
 - **Shared entries:** one entry can serve several things, so replacing it changes all of them. The list shows every user.
 - **Size:** any. A sprite keeps its original size in the world, collision and click area, all worked out from the original picture. The HD file only adds detail.
-- **What's drawn:** only frame 0 (standing still), since nothing is animated yet.
-- **Export:** right-click **LevelLoader** in Play mode and choose **Export this level's sprites for HD**. It writes `originals\RES3\` and `level NN sprites.txt`.
+- **What's drawn:** every frame: figures standing, walking, attacking, hit and dying, and objects and missiles that move. Each frame is an entry of its own, so a figure with only some of its files changes between HD and original as it moves.
+- **Export:** see [Exporting the levels](#exporting-the-levels).
 
-Level 1 draws 95 sprite pictures, among them:
+Level 1 of *Menzoberranzan* uses 113 sprite pictures (counted from the export of every level), among them:
 
 | Entries | What |
 |---|---|
-| 1048, 1049, 1053 | the innkeeper (front and two three-quarter views; his other views are empty) |
+| 1048, 1049, 1053 | the innkeeper, first frame (front and two three-quarter views; his other views are empty); 27 pictures in all |
 | 1958–1965 | a table (object 78, 8 views) |
 | 1966–1981 | the bar pieces (16 views) |
 | 2577–2592 | object types 181 and 182 (8 views each) |
@@ -108,15 +108,35 @@ In Play mode, right-click **LevelLoader** and choose **Export ALL remaining art 
 | `RES1` | 629 | 629 | 1.1 MB | 8 entries are header-only and have no picture |
 | `RES2` | 207 | 415 | 0.8 MB | 24 blank pictures skipped |
 | `RES7` | 3 | 10 | 20 KB | not drawn by the engine yet |
-| `RES8` | 27 | 27 | 60 KB | not drawn by the engine yet |
+| `RES8` | 27 | 27 | 60 KB | the sky; takes no overrides yet (see [Notes](#notes)) |
+
+All three games, entries / pictures, and how many of the pictures are font glyphs:
+
+| Game | `RES0` | `RES1` | `RES2` | `RES7` | `RES8` | Font glyphs |
+|---|---|---|---|---|---|---|
+| *Strahd's Possession* | 141 / 1,747 | 405 / 405 | 38 / 47 | 62 / 62 | 73 / 73 | 955 |
+| *Menzoberranzan* | 109 / 1,231 | 629 / 629 | 207 / 415 | 3 / 10 | 27 / 27 | 896 |
+| *Stone Prophet* | 95 / 1,169 | 595 / 594 | 223 / 503 | 62 / 62 | 30 / 30 | 787 |
 
 `RES3` and `RES4` have their own export (below).
 
 ## Exporting the levels
 
-`RES4` and `RES3` are exported level by level: in Play mode, on the level, right-click **LevelLoader** and choose **Export this level's textures for HD** and **Export this level's sprites for HD**. Textures and sprites already exported are kept, so the folders fill up as you go; each level adds its own two lists. The sprite export leaves out the figures and missiles, in *Menzoberranzan* the objects and items too: they show whatever picture the game gives at the moment.
+`RES4` and `RES3` are exported level by level: in Play mode, on the level, right-click **LevelLoader** and choose **Export this level's textures for HD** and **Export this level's sprites for HD**. Textures and sprites already exported are kept, so the folders fill up as you go; each level adds its own two lists. The texture export takes the level as it is at the moment, a switch in the position it has. The sprite export leaves out the figures and missiles, in *Menzoberranzan* and *Stone Prophet* the objects and items too, so there it writes nothing: they show whatever picture the game gives at the moment. The export of every level below has all of them.
 
-**Export ALL HD originals (every level)** in the same menu does nothing but log a warning: it was written for the engine's old way of running a game, which no game uses any more.
+**Export ALL HD originals (every level)** in the same menu writes them for every level at once, the figures, objects, items and missiles included, each picture once, to the same two folders. `all textures.txt` and `all sprites.txt` say for each file in which levels it is used and as what. It reads the game's files anew, so the running game, its level and its saves stay as they are. That gives:
+
+| Game | Levels | `RES4` textures | `RES3` sprite pictures |
+|---|---|---|---|
+| *Strahd's Possession* | 32 | 574 | 3,703 |
+| *Menzoberranzan* | 35 | 693 | 2,230 |
+| *Stone Prophet* | 30 | 891 | 1,720 |
+
+- **Textures:** walls, floor and ceiling tiles, pictures on walls, floor and ceiling, door frames and leaves, every picture of an animated wall, the walls a level's own triggers set and those that show once a trigger opens the wall before them. Switches are there in both positions, if the game lets anyone use them; many pictures of switches only decorate a wall and never change. Two items of the story change walls, and those pictures are there too: the embers of the fires put out (*Menzoberranzan*) and the walls that take an item (*Stone Prophet*).
+- **Sprites:** every figure, object and item a level is stored with, from all sides, in all frames, attacking, hit and dying, the figures a level's own triggers create, what the story turns a level's figures and objects into, and all missiles. A missile has no level in the list, since it flies in any.
+- **Palette:** both exports write the level's own colours, also while the party sees in the dark (*Menzoberranzan*). A picture that levels with different palettes use is written in the palette of the first one, and an override shows the same colours everywhere. That matters only in *Menzoberranzan*: 113 of the 1,401 sprite pictures its levels share across palettes have other colours from level to level, 95 of them clearly (chairs that are violet in level 45 come out brown), and one texture slightly. In *Stone Prophet* 16 of 998 differ, hardly to be seen; in *Strahd's Possession* none.
+- **Set the option Brightness to 0 before exporting** (*Palette Intensity* in *Strahd's Possession*). Both exports write the pictures as bright as the option has them now, and an override keeps the brightness it was made with: the option doesn't change it any more. The export of the remaining art always writes brightness 0.
+- **Left out**, since no level's data names it: figures and walls that only the story brings (in *Menzoberranzan* the gate that opens, in *Stone Prophet* walls of the desert), items that only a conversation, a scene or the party leaves on the floor, and the marks spells put over figures (unless a level uses the same picture otherwise). Their overrides work all the same: a file named after the entry is enough.
 
 ## Upscaling the exports
 
@@ -127,11 +147,11 @@ python tools/hd_upscale.py <HD folder> --models <folder with the model files>
 ```
 
 - **What it reads and writes:** every `originals\RES<n>\*.png` in the HD folder, to `RES<n>\` with the same name, so the engine picks them up. Each output is exactly 4× the original, RGBA.
-- **Fonts are skipped:** every file a `manifest.txt` flags (`RES0` 0–10 in *Menzoberranzan*) is left alone and listed in `upscale_skipped_fonts.txt`.
+- **Fonts are skipped:** every file a `manifest.txt` flags (the glyphs of the fonts in `RES0`, counted above) is left alone and listed in `upscale_skipped_fonts.txt`.
 - **Resumable:** files whose output already exists are skipped; `--force` redoes them. A file that fails is reported at the end and the run goes on.
 - **Needs** a GPU with PyTorch, plus `spandrel`, `numpy` and `Pillow`. It was written and run with the CUDA build on an NVIDIA GPU; for AMD cards, the PyTorch build for ROCm is the documented route, not measured yet (see [AMD GPUs (ROCm)](#amd-gpus-rocm)). This is the only tool that is not standard library only.
 - **Models are not included.** Download them from [OpenModelDB](https://openmodeldb.info/) and check each one's licence. By default the tool uses `1x-DitherDeleterV3-Smooth.pth` (removes the ordered dither first) and `4x-Fatal-Pixels.pth` (made for pixel art); `--pre`, `--model` and `--no-pre` pick others. Any 4× model that spandrel can load works.
-- **Speed:** about 0.3–0.5 s per 64 × 192 picture on a mid-range GPU once the models are loaded. The full *Menzoberranzan* export without the fonts is about 2,950 pictures, roughly 15–25 minutes.
+- **Speed:** about 0.3–0.5 s per 64 × 192 picture on a mid-range GPU once the models are loaded. Everything the exports write, without the fonts, is about 5,650 pictures for *Strahd's Possession*, 4,350 for *Menzoberranzan* and 4,200 for *Stone Prophet*: roughly 20–50 minutes a game *(worked out from that speed, not measured)*.
 
 How it keeps transparency clean:
 1. Under transparent pixels it copies in the nearest visible colour, so the model does not pull the black background into the edges (no dark halo).
@@ -140,7 +160,7 @@ How it keeps transparency clean:
 
 ### Tools and options (research as of 10 December 2026)
 
-What follows is a desk research of tools for upscaling and redrawing the art, without an NVIDIA card and with costs known in advance. Nothing in it was installed or run; versions and prices are as of 10 December 2026 and change. It applies to the HD folders of all three games alike. Where it counts pictures, it assumes **3,000 pictures per game, 9,000 for all three** (an assumption; only *Menzoberranzan*'s export was counted, about 2,950 without fonts, see above).
+What follows is a desk research of tools for upscaling and redrawing the art, without an NVIDIA card and with costs known in advance. Nothing in it was installed or run; versions and prices are as of 10 December 2026 and change. It applies to the HD folders of all three games alike. Where it counts pictures, it assumes **3,000 pictures per game, 9,000 for all three** (an assumption from before every level could be exported at once; it is about 14,200 for all three now, see above, so times and costs come to about half as much again).
 
 ### AMD GPUs (ROCm)
 
@@ -285,7 +305,7 @@ What the providers do with your pictures, as far as read:
 
 In Play mode, right-click the **LevelLoader** component on **LevelWalk** and choose **Export this level's textures for HD**. That writes the current level's original textures to `originals\RES4\`, with a list of where each is used. The list takes the wall faces, floor, ceiling and overlays, whatever else the built meshes draw (door frames, the leaves' sides) and, in *Strahd*, the floor and ceiling tiles of the picture behind the view.
 
-Level 1 of *Menzoberranzan* (the inn, wall set 0) used 15 entries when it was counted, before the list also took what the built meshes draw; a new export may list more (door frames, the leaves' sides) *(assumed: not counted again)*:
+Level 1 of *Menzoberranzan* (the inn, wall set 0) uses 14 entries:
 
 | Entry | What |
 |---|---|
@@ -303,12 +323,12 @@ Level 1 of *Menzoberranzan* (the inn, wall set 0) used 15 entries when it was co
 ## Notes
 
 - **Overridden:**
-  - walls, floor and ceiling, and wall overlays (`RES4`)
+  - walls, doors, and the pictures on walls, floor and ceiling (`RES4`)
   - sprites (`RES3`)
   - all 2D art the interface draws (`RES0`, `RES1`, `RES2`), except fonts unless switched on
-- **Not overridable yet:** `RES7` is exported but not drawn by the engine yet. `RES8` (S's sky: cloud tiles, sun, moon, mountains) is drawn into the picture behind the 3D view in the original's pixels; its draw calls are recorded with their entries (`IndexedCanvas.Ops`, with shade and clip), ready for an HD composer, but no override is applied yet. S's floor and ceiling are drawn the same way, so an override of their `RES4` tiles shows only from above; HD for them needs a shader on the same row tables (formats/sintab.md). The engine's own sheet (V) and its text labels use Unity's font, not game art.
+- **Not overridable yet:** `RES7` is exported but not drawn by the engine yet. `RES8` (the sky of all three games: cloud tiles, sun, moon, mountains) is drawn into the picture behind the 3D view in the original's pixels; its draw calls are recorded with their entries (`IndexedCanvas.Ops`, with shade and clip), ready for an HD composer, but no override is applied yet. The floor and ceiling themselves are drawn the same way in all three games, so an override of their `RES4` tiles is loaded (`HdOverridden` lists it) but shows only from above; HD for them needs a shader on the same row tables (formats/sintab.md). The engine's own sheet (V) and its text labels use Unity's font, not game art.
 - **Checked:** with a blue-tinted 4× `RES2\6.png` (the AC shield), the character screen differed from the original only inside the two shields: 6,192 pixels at 4×, none elsewhere. The digits on the shield stayed the original font. With a recoloured `RES0\58_0.png`, cursor 0 came from the file and the other cursors stayed original.
-- **S's walls are shaded only in the original's pixels.** The eye darkens S's wall textures by distance through palette-index steps (formats/sintab.md, "Walls"); an overridden wall texture is drawn unshaded.
+- **Distance darkens only the original's pixels.** The eye darkens walls, the pictures on them and sprites by distance through palette-index steps (formats/sintab.md, "Walls"), in *Stone Prophet* through its colour tables; an override is drawn unshaded in all three games, as bright far away as near.
 - **S's inventory: a band of original pixels.** The inventory screen keeps rows 98–113 across the screen when it opens and puts them back before each item description, the first right after opening and one each time a description runs out (`ScreenLayers.GetBlock`, `PutBlock`, as the original's `gfx_get_block`). The kept rows are original pixels, so with overrides for the inventory's `RES2` pieces that reach those rows (from the top of a column: the portrait box `RES2` 0, an empty member's column `RES2` 2) that band shows coarse original pixels in an otherwise detailed screen from the moment it opens; the description bar covers it while it shows. Without overrides nothing changes.
 - **S's inventory reopened within one frame keeps the old picture (overrides only).** `ScreenOverlay` draws only the calls added since the last frame; it starts over when the layer opens, when the list got shorter or when its last call changed. Closing and reopening within one Unity frame could pass all three. No input does that today; a new way to do it needs a counter that `ScreenLayers.OpenFull` raises.
 - **The face check will fail for overridden faces.** It compares rendered walls with the decoded originals (`[CHECK]` at the start of Play).

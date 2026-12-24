@@ -3,6 +3,7 @@
 // they slide along walls, wake by the party's sight as well as by distance, come up out of the ground, rise again after
 // death, and the small ones run when the party comes near. The addresses are the original program's (prophet-code2).
 using System;
+using System.Collections.Generic;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -30,7 +31,8 @@ namespace DreamForge.Games
 
         /// <summary>The ticks every hostile figure waits longer, and type 0x38 in two of its pictures.</summary>
         const int HostileWait = 6, SwayWait = 9, SwayType = 0x38;
-        const int BurningType = 0x13, ShapeChanger = 0x11, ShapeFixture = 0x54, EggType = 0x5f, RunnerType = 0x60, RunnerStep = 0x5000, EggPictures = 20;
+        internal const int ShapeChanger = 0x11, ShapeFixture = 0x54;
+        const int BurningType = 0x13, EggType = 0x5f, RunnerType = 0x60, RunnerStep = 0x5000, EggPictures = 20;
         /// <summary>The attack flags of a blow from afar; the figures that strike so sometimes stand still for it.</summary>
         const int FarAttack = 0x8d;
 
@@ -327,17 +329,21 @@ namespace DreamForge.Games
         [PortedFrom("prophet-code2", "0x00036f30")]
         static void Rise(PlacedObject m)
         {
-            switch (m.Type)
-            {
-                case 1: case 5: case 6: case 0x15: case 0x1e:
-                    m.Walk.State = StateRises;
-                    m.Walk.Frame = LastRisePicture;
-                    break;
-                case 0xd:
-                    m.Walk.State = StateEmerges;
-                    m.Walk.Frame = FirstRisePicture;
-                    break;
-            }
+            int state = RisesIn(m.Type);
+            if (state == 0) return;
+            m.Walk.State = state;
+            m.Walk.Frame = state == StateRises ? LastRisePicture : FirstRisePicture;
+        }
+
+        /// <summary>The state a type comes up in, 0 for the types without the pictures.</summary>
+        static int RisesIn(int type) => type == 1 || type == 5 || type == 6 || type == 0x15 || type == 0x1e ? StateRises : type == 0xd ? StateEmerges : 0;
+
+        /// <summary>What a type shows beside walking, striking and dying: its coming up, and the small figures' own pictures (<see cref="DrawTables.MorePoses"/>).</summary>
+        internal static IEnumerable<(int State, int Frame)> MorePoses(int type)
+        {
+            int state = RisesIn(type);
+            for (int f = FirstRisePicture; state != 0 && f <= LastRisePicture; f++) yield return (state, f);
+            for (int f = 0; f < (type == EggType ? EggPictures : type == RunnerType ? 4 : 0); f++) yield return (0, f);
         }
 
         // A figure that rises again gains hit points with every turn, a dead one too, which stands up above ten.

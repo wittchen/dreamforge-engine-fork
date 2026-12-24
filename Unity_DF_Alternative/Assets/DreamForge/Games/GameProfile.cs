@@ -29,11 +29,6 @@ namespace DreamForge.Games
         /// <summary>The play screen: frame pictures, palette sets, portrait boxes, party strip, cursors; null = the engine's default layout.</summary>
         public PlayScreenLayout Screen;
         /// <summary>
-        /// Belongs to the character screen and the portrait effects of the old walker, which no game opens; false in all
-        /// three games.
-        /// </summary>
-        public bool HasCharacterScreenArt = true;
-        /// <summary>
         /// Which way the game counts its facing angle (saves, exits, compass, step mode; <see cref="Facing"/>).
         /// True: clockwise seen from above, the engine's yaw (M; inferred from its two saves, which both hold 180).
         /// False: counterclockwise, yaw = 360 - angle (S).

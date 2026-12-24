@@ -253,7 +253,7 @@ namespace DreamForge.Simulation
         public LevelLayout LevelLayout;
         /// <summary>The menu a click area opens (<see cref="ScreenAction.GameMenu"/>), in a game whose menu is not S's strip; null: none.</summary>
         public Func<GameState, IEnumerable<Request>> OwnMenu;
-        /// <summary>Counts how often the game asked for the engine's own menu, which the presentation opens.</summary>
+        /// <summary>Counts how often the game asked for the engine's own menu (a game without <see cref="OwnOptions"/>; all three have it, so nothing reads the count).</summary>
         public int EngineMenuRequests;
         /// <summary>The options a click area opens (<see cref="ScreenAction.Options"/>); the step switch there writes them too. Null: none.</summary>
         public Func<GameState, IEnumerable<Request>> OwnOptions;
@@ -457,6 +457,10 @@ namespace DreamForge.Simulation
                      "Thomas, 23.12.2026: fixed - it starts anew", "src/game/save/save.c:180, src/game/clock/clock.c:30")]
         [OriginalBug("DF-E726", "a party that ran while a game was loaded slid on at the loaded place by some two and a half cells; the turn begun and the clicks not yet handled went over too (the fork's find)",
                      "loading ends them (rest of DF-E299: nothing of the running game is left); keys held down stay held", "src/game/save/save.c")]
+        [OriginalBug("DF-E733", "an effect that waited for the end of the frame was heard after loading, at most two (read in S's source; Stone Prophet drops them)",
+                     "Thomas, 23.12.2026: loading drops them, as in Stone Prophet; what sounds already goes on, and the beep of the quick load comes after it", "src/game/save/save.c")]
+        [OriginalBug("DF-E734", "a save of the night loaded in a night of the running game chose no night picture: under a sky of another set the sun could stand in the night picture's place (DF-E56)",
+                     "Thomas, 23.12.2026: the loaded night has its picture, as after a new start of the game; a change of level in the same night stays as in the original (DF-E56)", "src/game/save/save.c, src/engine/view/sky.c:256-263")]
         [NotOriginal(NotOriginalKind.Placeholder, "a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): " +
                                                   "the templates are the records the layout finds from the end of the file; " +
                                                   "the portraits redrawn are the presentation's; the party's records are the save's own objects, their caster bits recomputed")]
@@ -503,6 +507,10 @@ namespace DreamForge.Simulation
             Input.ClickDeferPending = false;
             WorldClicks.Flush(this);
             DropToCheck = -1;
+            HeightBarRow = 0;                                // asked for on the running game's height bar
+            SoundQueue.Clear(this);                          // DF-E733
+            SkyNightPicture = -1;                            // DF-E734: as the program starts with
+            SkyNextNightPicture = 0;
             SkyClock.SetAmbient(this, save.Ambient);
             SkyClock.SetBoost(this, save.LightBoost);
             Array.Clear(SheetMode, 0, SheetMode.Length);     // pnl->member_sheet_mode

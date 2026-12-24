@@ -407,12 +407,21 @@ namespace DreamForge.Simulation
             var t = g.Clicks;
             if (!(t.ByRecord ? RecordClicks.Hit(g, sw, texture, row, col) : t.InSwitchArea(texture, row, col))) yield break;
             int sound = t.SwitchSound(WallTypeAt(g, sw.X, sw.Y));
-            sw.Flags ^= 0x01;
-            if (t.ByRecord && sw.Overlay != 0) sw.Overlay += (short)((sw.Flags & 0x03) != 0 ? 1 : -1);      // the picture of its position: up while one of its two state bits is set
+            Flip(t, sw);
             g.WallsChanged++;
             SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 2);
             hit.Value = 1;
             yield return Request.Call(TriggerScripts.Run(g, sw.Trigger));
+        }
+
+        /// <summary>
+        /// A switch goes to its other position. Where records hold the picture on the wall (<see cref="ClickTables.ByRecord"/>)
+        /// that changes too: the next one while one of the two position bits is set, else the one before.
+        /// </summary>
+        public static void Flip(ClickTables t, CellRecord sw)
+        {
+            sw.Flags ^= 0x01;
+            if (t.ByRecord && sw.Overlay != 0) sw.Overlay += (short)((sw.Flags & 0x03) != 0 ? 1 : -1);
         }
 
         /// <summary>

@@ -105,6 +105,16 @@ namespace DreamForge.Simulation
         public static int FrontFace(LeafAxis axis) => axis == LeafAxis.PassageY ? 3 : 2;
 
         /// <summary>
+        /// The face of the leaf cell's wall type whose textures the leaf across <paramref name="axis"/> shows: S's one
+        /// (LevelTextures.LeafFace); M's face 2 across a passage along x, face 1 across one along y (0x492b4, 0x4944c).
+        /// </summary>
+        public static int TextureFace(Level lv, LeafAxis axis) =>
+            lv.Header.Format != LevelHeaderFormat.WallSetFaces ? LevelTextures.LeafFace : axis == LeafAxis.PassageY ? 1 : 2;
+
+        /// <summary>How many pictures a door that changes its picture (LevelLayout.PictureDoorsWallSet) has between closed and open.</summary>
+        public const int Pictures = 4;
+
+        /// <summary>
         /// Whether a ray crossing the leaf at <paramref name="fraction"/> (0 .. 0xFFFF across the cell) meets it, for the
         /// cell's open state <paramref name="state"/> (phase shifted left by 12, see CellObjects.DoorState). Closed
         /// (0x8000) covers everything, open (0) nothing; phase p covers p/16 of the cell from each edge.

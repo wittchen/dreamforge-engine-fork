@@ -160,7 +160,7 @@ namespace DreamForge.Games
             }
         }
 
-        const int FirstEncounter = 0x5a, Guard = 0x41;
+        const int FirstEncounter = 0x5a, Guard = 0x41, GuardFights = 0x19;
 
         [PortedFrom("menzo-code2", "0x00075470")]
         static readonly Encounter[] Encounters =
@@ -188,7 +188,7 @@ namespace DreamForge.Games
             int after;
             if (type == Guard)
             {
-                const int speaker = 0x12, guardFights = 0x19;
+                const int speaker = 0x12;
                 if (fight) yield return Request.Call(PartySay.Say(g, speaker, TalkLines + 0x1b, 0x83));
                 else
                 {
@@ -197,7 +197,7 @@ namespace DreamForge.Games
                     yield return Request.Call(PartySay.Say(g, speaker, TalkLines + 0x20, 0x85));
                     yield return Request.Call(Remark(g, Again, TalkLines + 0x22));
                 }
-                after = fight ? guardFights : -1;
+                after = fight ? GuardFights : -1;
             }
             else
             {
@@ -214,6 +214,10 @@ namespace DreamForge.Games
             yield return Request.Call(ViewRedraw.Redraw(g));
             g.WorldActive = active;
         }
+
+        /// <summary>The types <see cref="TalkOrFight"/> can turn a figure of type <paramref name="type"/> into.</summary>
+        internal static IEnumerable<int> AfterTalkOrFight(int type) =>
+            type == Guard ? new[] { GuardFights } : TalksOrFights(type) ? new[] { Encounters[type - FirstEncounter].AfterFight, Encounters[type - FirstEncounter].AfterTalk } : Array.Empty<int>();
 
         /// <summary>The first figure of type <paramref name="type"/> becomes one of type <paramref name="after"/>, or is gone (-1).</summary>
         [PortedFrom("menzo-code2", "0x000352a0")]

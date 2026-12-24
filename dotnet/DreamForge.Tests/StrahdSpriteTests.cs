@@ -178,38 +178,7 @@ namespace DreamForge.Tests
             Assert.That(emptyAtWall, Is.GreaterThanOrEqualTo(105), "empty directions that point at a wall");
         }
 
-        // ---- 4. idle animation ----
-
-        /// <summary>
-        /// Type 34 (MAN IN WOODS, wait 5): the frame moves on in the first world step and then every 6th step, and the
-        /// picture row follows its sequence 0,1,2,3,2,3,0. An NPC that walks or flutters keeps frame 0.
-        /// </summary>
-        [Test]
-        public void IdleAnimationFollowsTheSequence()
-        {
-            var npcs = Npcs();
-            var man = npcs[34];
-            var state = new IdleState();
-            var changedAt = new List<int>();
-            var rows = new List<int>();
-            for (int step = 1; step <= 43; step++)
-            {
-                if (SpriteFrames.StepIdle(ref state, man))
-                {
-                    changedAt.Add(step);
-                    rows.Add(man.Sequence[state.Frame]);
-                }
-            }
-            Assert.That(changedAt, Is.EqualTo(new[] { 1, 7, 13, 19, 25, 31, 37, 43 }), "steps where the frame changes");
-            Assert.That(rows, Is.EqualTo(new[] { 1, 2, 3, 2, 3, 0, 0, 1 }), "picture rows after each change");
-
-            var walker = Enumerable.Range(0, npcs.Count).Select(i => npcs[i]).First(t => SpriteFrames.Classify(t) == IdleKind.Walks && t.Frames > 1);
-            var w = new IdleState();
-            for (int step = 0; step < 50; step++) SpriteFrames.StepIdle(ref w, walker);
-            Assert.That(w.Frame, Is.Zero, "a walking type stands on frame 0");
-        }
-
-        // ---- 5. placement ----
+        // ---- 4. placement ----
 
         /// <summary>
         /// The game's SpriteLayout against the original's integer formulas (revenloft-re src/engine/view/sprscale.c,
@@ -238,11 +207,10 @@ namespace DreamForge.Tests
         // ---- smoke ----
 
         /// <summary>
-        /// Every level's sprites as the walker sets them up (groups, drawn NPC types, item types on the floor), stepped
-        /// for 200 world steps: every picture they show stays a RES3 entry and nothing throws.
+        /// Every level's sprites in every frame of their types (groups, drawn NPC types): every picture is a RES3 entry.
         /// </summary>
         [Test]
-        public void AllLevelsAnimate()
+        public void EveryFrameOfEveryLevelsSpritesIsAnEntry()
         {
             var npcs = Npcs();
             var init = Init();
@@ -252,28 +220,13 @@ namespace DreamForge.Tests
                 var objects = lv.ObjectSpawns.Select(s => (int)s.Type).ToArray();
                 SpriteFrames.ObjectGroups(objects, out int[] positionFrom, out int[] facingFrom);
                 Assert.That(positionFrom.Concat(facingFrom).All(i => i >= 0 && i < objects.Length), "group indices");
-                // the two-layer figure's pictures come from its mode and state (DrawList.FigureImage), not from an idle animation
-                var idle = lv.NpcSpawns.Where(s => s.Type != TwoLayerFigure)
-                                       .Select(s => (type: npcs[s.Type], state: new IdleState())).ToArray();
-                var frames = new int[objects.Length];
-                for (int step = 0; step < 200; step++)
-                {
-                    for (int i = 0; i < idle.Length; i++)
-                    {
-                        SpriteFrames.StepIdle(ref idle[i].state, idle[i].type);
-                        int e = SpriteFrames.NpcPicture(idle[i].type, init.NpcShapeBase, idle[i].state.Frame, 0);
-                        Assert.That(e, Is.InRange(0, entries - 1));
-                        pictures++;
-                    }
-                    for (int i = 0; i < objects.Length; i++)
-                    {
-                        var t = init.ObjectTypes[objects[i]];
-                        frames[i] = SpriteFrames.StepObject(frames[i], objects[i], t, Strahd.Sprites);
-                        int e = SpriteFrames.ObjectPicture(t, init.ObjectShapeBase, frames[i], 0, Strahd.Sprites.IsTwoLayer(objects[i]));
-                        Assert.That(e, Is.InRange(0, entries - 1));
-                        pictures++;
-                    }
-                }
+                // the two-layer figure's pictures come from its mode and state (DrawList.FigureImage)
+                foreach (var t in lv.NpcSpawns.Where(s => s.Type != TwoLayerFigure).Select(s => npcs[s.Type]))
+                    for (int frame = 0; frame < Math.Max(1, t.Frames); frame++, pictures++)
+                        Assert.That(SpriteFrames.NpcPicture(t, init.NpcShapeBase, frame, 0), Is.InRange(0, entries - 1));
+                foreach (int o in objects)
+                    for (int frame = 0; frame < init.ObjectTypes[o].Frames; frame++, pictures++)
+                        Assert.That(SpriteFrames.ObjectPicture(init.ObjectTypes[o], init.ObjectShapeBase, frame, 0, Strahd.Sprites.IsTwoLayer(o)), Is.InRange(0, entries - 1));
             }
             Assert.That(pictures, Is.Positive);
         }

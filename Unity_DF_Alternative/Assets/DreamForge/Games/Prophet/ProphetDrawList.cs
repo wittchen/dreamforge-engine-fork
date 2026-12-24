@@ -29,6 +29,8 @@ namespace DreamForge.Games
             t.SeenAs = (m, seesHidden) => seesHidden && !m.Dead && Animal(m.Type) && (m.Flags & ProphetFigures.InvisibleBit) != 0 ? TrueShape : 0;
             t.FigureMark = FigureMark;
             t.FigureGlow = FigureGlow;
+            t.MorePoses = (kind, o) => kind == SpriteKind.Monster ? ProphetFigures.MorePoses(o.Type) : kind == SpriteKind.Fixture ? ProphetClicks.MorePoses(o.Type)
+                                     : kind == SpriteKind.Missile ? ProphetSpellCasts.MorePoses(o.Type) : Array.Empty<(int, int)>();
             return t;
         }
 

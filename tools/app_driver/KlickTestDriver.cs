@@ -2,7 +2,7 @@
 // Copy it to Unity_DF_Alternative/Assets/DreamForge/Runtime/Launcher/ before a test build and take it out again after it:
 // it must never be committed there or be in a build that is passed on. Without DREAMFORGE_KLICKTEST it does nothing.
 // Commands, one per line: play GAME | leave | dev | drive | pointer COL ROW | button MASK | shot FILE | state
-//   play: a game as the list's Play button starts it; leave: what the grey menu's Quit calls; dev: the developer start,
+//   play: a game as the list's Play button starts it; leave: what leaving a game calls; dev: the developer start,
 //   past intro and title; drive: from now on pointer and button go to the game, not the mouse; shot: a picture to FILE.
 using System;
 using System.IO;

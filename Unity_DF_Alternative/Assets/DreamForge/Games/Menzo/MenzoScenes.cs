@@ -161,6 +161,8 @@ namespace DreamForge.Games
 
         /// <summary>Scene 0x1a: the type before and after it, its hit points; the type whose pictures it and scene 0x19 show, and their number; the type after scene 0x19.</summary>
         const int Before1A = 0x24, After1A = 0xb, After1AHp = 0x41, ChangePictures = 0x26, Changes = 10, After19 = 4;
+        /// <summary>How many pictures scene 0x1a shows of the first type; the picture the change begins with there and in scene 0x19.</summary>
+        const int Stirs = 8, First1A = 4, First19 = 0xe;
         /// <summary>The figure type of companion 7.</summary>
         public const int Companion7Figure = 0x4a;
 
@@ -173,13 +175,13 @@ namespace DreamForge.Games
             var figure = g.Here.Monsters.Find(f => f.Type == Before1A);
             if (figure == null) yield break;
             var stirs = g.TypeNumbered(Before1A);
-            for (int k = 0; k < 8; k++)
+            for (int k = 0; k < Stirs; k++)
             {
                 yield return Request.Call(Frame(g));
                 stirs.ImageBase++;
             }
-            stirs.ImageBase -= 8;
-            yield return Request.Call(Becomes(g, figure, 4, After1A));
+            stirs.ImageBase -= Stirs;
+            yield return Request.Call(Becomes(g, figure, First1A, After1A));
         }
 
         /// <summary>Scene 0x19, at the end of a conversation: its screen goes, then <see cref="Scene19Pictures"/>.</summary>
@@ -201,7 +203,7 @@ namespace DreamForge.Games
             if (figure == null) yield break;
             int active = g.WorldActive;
             g.WorldActive = 0;
-            yield return Request.Call(Becomes(g, figure, 0xe, After19));
+            yield return Request.Call(Becomes(g, figure, First19, After19));
             g.WorldActive = active;
         }
 
@@ -225,6 +227,16 @@ namespace DreamForge.Games
             figure.Hp = type == After1A ? After1AHp : (short)Dice.Roll(g.Random, becomes.HitDice, 8, 0, 0);
             figure.Walk = new FigureWalkState { Angle = FigureWalk.Bearing(figure.Row, figure.Col, g.PartyY, g.PartyX) % 360 };
             g.FiguresChanged++;
+        }
+
+        /// <summary>What a figure of type <paramref name="type"/> goes through and is after scene 0x1a or 0x19.</summary>
+        internal static IEnumerable<StoryShape> Becomes(GameState g, int type)
+        {
+            if (type != Before1A && type != Companion7Figure) yield break;
+            bool stirs = type == Before1A;
+            for (int k = 0; stirs && k < Stirs; k++) yield return new StoryShape(SpriteKind.Monster, type, g.TypeNumbered(type).ImageBase + k);
+            for (int k = 0; k < Changes; k++) yield return new StoryShape(SpriteKind.Monster, ChangePictures, (stirs ? First1A : First19) + k);
+            yield return new StoryShape(SpriteKind.Monster, stirs ? After1A : After19);
         }
 
         /// <summary>The bit of a disguised member's status.</summary>

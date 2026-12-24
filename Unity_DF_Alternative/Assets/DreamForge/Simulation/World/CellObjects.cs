@@ -19,7 +19,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The target of exit record <paramref name="r"/>: level in byte 6, column in byte 7, and the row and turn where
         /// the game's layout keeps them. S: bytes 8 and 9 (party_teleport takes +7, +8 as column and row and +9 as the
-        /// turn). M: the low and high byte of the overlay word, as the walker has always read them.
+        /// turn). M: the low and high byte of the overlay word.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "party_teleport")]
         public static ExitDestination Of(CellRecord r, ExitTargetFields fields) =>

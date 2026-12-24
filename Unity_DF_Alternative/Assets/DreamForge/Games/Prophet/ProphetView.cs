@@ -76,7 +76,7 @@ namespace DreamForge.Games
 
         /// <summary>The walls that change their picture, one step a drawn frame, in fours: two in every wall set, four more in two sets.</summary>
         [PortedFrom("prophet-code2", "0x0003b0fc")]
-        static void AnimateWalls(GameState g)
+        internal static void AnimateWalls(GameState g)
         {
             const int firstOfAll = 30, lastOfAll = 37, firstOfTwo = 100, lastOfTwo = 115;
             if (g.Rays.Level != g.Level) g.WallSwaps = null;

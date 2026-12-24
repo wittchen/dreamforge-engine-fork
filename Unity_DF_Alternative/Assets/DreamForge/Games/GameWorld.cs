@@ -11,6 +11,16 @@ using DreamForge.Simulation;
 
 namespace DreamForge.Games
 {
+    /// <summary>What an object of a level turns into (<see cref="WorldRules.Becomes"/>): another type, or the one it is with other pictures.</summary>
+    public readonly struct StoryShape
+    {
+        public readonly SpriteKind Kind;
+        public readonly int Type;
+        /// <summary>The picture a figure's type counts from meanwhile (MonsterType.ImageBase), when an animation runs through pictures; -1: its own.</summary>
+        public readonly int Passing;
+        public StoryShape(SpriteKind kind, int type, int passing = -1) => (Kind, Type, Passing) = (kind, type, passing);
+    }
+
     /// <summary>What a game whose world runs on the simulation adds to its profile.</summary>
     public sealed class WorldRules
     {
@@ -50,6 +60,18 @@ namespace DreamForge.Games
         public CombatTables Combat;
         /// <summary>Sets the game's own numbers in the draw list's tables (the figures with frames of their own, the flickering missiles, the glow); null: none.</summary>
         public Func<DrawTables, DrawTables> DrawNumbers;
+        /// <summary>One drawn frame of the walls that change their picture, in the state's current level (its header's tables in S, <see cref="GameState.WallSwaps"/> in M and P); null: none.</summary>
+        public Action<GameState> AnimateWalls;
+        /// <summary>
+        /// Changes every wall picture of the state's current level that an item of the story turns into another one, all at
+        /// once; for the export of the originals (<see cref="LevelArt"/>), the game changes the one wall in view. Null: none.
+        /// </summary>
+        public Action<GameState> StoryWalls;
+        /// <summary>
+        /// What a figure or fixture of a type turns into in the state's level, by the story's rules or its own; for the
+        /// export of the originals (<see cref="LevelArt"/>). Null: nothing.
+        /// </summary>
+        public Func<GameState, SpriteKind, int, IEnumerable<StoryShape>> Becomes;
         /// <summary>The ticks a frame of the game's main loop waits (<see cref="GameState.FrameTicks"/>); 0: none.</summary>
         public int FrameTicks;
         /// <summary>

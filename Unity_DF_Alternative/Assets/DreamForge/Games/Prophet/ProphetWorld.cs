@@ -27,7 +27,7 @@ namespace DreamForge.Games
             Items = ProphetItems.Tables, SaveScreen = ProphetSaveScreens.Layout,
             Automap = ProphetAutomap.Layout, Inventory = ProphetInventoryLayout.Layout, Spells = ProphetSpells.Tables,
             Combat = ProphetCombat.Tables,
-            DrawNumbers = ProphetDrawList.Numbers,
+            DrawNumbers = ProphetDrawList.Numbers, AnimateWalls = ProphetView.AnimateWalls, StoryWalls = ProphetItemUse.AllWallsChanged, Becomes = ProphetFilmsScenes.Becomes,
         };
 
         [PortedFrom("prophet-code2", "0x00034304, 0x000338d4, 0x00033640, 0x0004e8f8, 0x00036f74")]
