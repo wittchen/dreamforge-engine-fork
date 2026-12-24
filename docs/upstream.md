@@ -66,7 +66,7 @@ Approximations:
 
 ## Their method worth copying
 
-Upstream accepts its save code only when reading and writing a real save gives the same bytes, and when a file it wrote loads in the DOS game and the game's next save keeps what was written (`042b7f7`, `5305701`, `a452488`; the method is described at the end of upstream's `docs/formats/saves.md`). The game runs on a copy of its folder, so the installed game is never touched. Whether the saves stage here is accepted the same way is not decided yet.
+Upstream accepts its save code only when reading and writing a real save gives the same bytes, and when a file it wrote loads in the DOS game and the game's next save keeps what was written (`042b7f7`, `5305701`, `a452488`; the method is described at the end of upstream's `docs/formats/saves.md`). The game runs on a copy of its folder, so the installed game is never touched. The saves here are checked the same two ways, for all three games: the same bytes after reading and writing, and slots of the engine's loaded in the original ([formats/saves.md](formats/saves.md)). Whether the original's next save keeps what was written was compared for *Menzoberranzan* and *Stone Prophet*.
 
 ## Leads for *Menzoberranzan*
 
@@ -80,6 +80,6 @@ Some of upstream's observations of *Menzoberranzan* fitted what *Strahd*'s disas
 
 ## Keeping track
 
-At the start of each stage upstream's current state is fetched and only the commits since the last state reviewed are read, by the rule above. Each finding goes under "Confirmed for Strahd" or "Not adopted".
+Upstream's current state is fetched only when the owner says so; then only the commits since the last state reviewed are read, by the rule above. Each finding goes under "Confirmed for Strahd" or "Not adopted".
 
 Last state reviewed: `a842fac` (11 December 2026).

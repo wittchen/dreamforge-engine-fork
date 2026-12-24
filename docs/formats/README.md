@@ -19,4 +19,4 @@
 - "16.16" is a 32-bit fixed-point number with 16 fraction bits.
 - **S**, **M** and **P** mean *Strahd's Possession*, *Menzoberranzan* and *Stone Prophet*.
 - Bytes that aren't listed have an unknown meaning or aren't used. *(likely)* marks an inference.
-- The formats were derived from the GOG releases. Parsers were checked by using every byte of the shipped files, except where a document says otherwise. Nothing has been checked in the running games.
+- The formats were derived from the GOG releases. Parsers were checked by using every byte of the shipped files, except where a document says otherwise. Where a document doesn't name a check in the running original, there was none.

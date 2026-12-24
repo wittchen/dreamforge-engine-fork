@@ -2,10 +2,10 @@
 
 A curated, living summary of what static analysis of the DOS release (GOG edition) has turned up so far.
 
-- **Method:** static analysis only (Ghidra, plus Python parsers run over the shipped data files). **Nothing here has been tested by running the game**; items that need that are marked 🎮.
+- **Method:** static analysis only (Ghidra, plus Python parsers run over the shipped data files). **Nothing here has been tested by running the original game**; items that need that are marked 🎮.
 - **No game content is included.** This document describes formats and behaviour. You need your own copy of the game to use any of it.
 - **Public edition.** Story spoilers, an instruction listing and a few quoted strings in the working notes are replaced by descriptions; `F-` numbers are unchanged. Byte-level formats: [`formats/`](formats/README.md).
-- **Last updated:** 2026-12-18. See the [changelog](#changelog).
+- **Last updated:** 2026-12-24. See the [changelog](#changelog).
 
 ### Status labels
 | Label | Meaning |
@@ -43,7 +43,7 @@ Addresses are linear addresses in this exact file, after conversion to ELF (see 
 
 Ghidra 12.2 has no LE loader. Opened directly, it sees only the DOS/4GW stub (about 300 extender functions, no game code).
 
-The workaround is a small converter, `le2elf.py` (not in this repository, see [`NOTICE`](../NOTICE)). It finds the inner LE image, places its two objects at their LE base addresses, applies the fixups and writes a 32-bit ELF, which Ghidra then loads normally.
+The workaround is a small converter, `le2elf.py` (not in this repository, and nothing here needs it). It finds the inner LE image, places its two objects at their LE base addresses, applies the fixups and writes a 32-bit ELF, which Ghidra then loads normally.
 
 | | `CODE.1` | `CODE.2` |
 |---|---|---|
@@ -161,9 +161,9 @@ Compression codes: 0 raw, 1 RLE (PackBits-style), 2 LZW (present in the code but
 ### F-06: Images and palettes
 ✅ Confirmed by rendering
 
-- **`COLORS`:** `u8 n` (41 palettes) followed by `n` × 768 bytes of 6-bit VGA RGB. Palette 0 is right for sprites, portraits and 3D art. Some full-screen art needs another palette (which one is still open).
+- **`COLORS`:** `u8 n` (41 palettes) followed by `n` × 768 bytes of 6-bit VGA RGB. Palette 0 is right for sprites, portraits and 3D art. Some full-screen art needs another palette (the known ones: [`formats/images.md`](formats/images.md#palettes-colors)).
 - **Type 1 sprites:** `s16 count, s16 height, u8 width/8, u8 transparent (0xFF = none), u8 compression, u8 flag`, then `count × height × width` linear 8-bit pixels. Large images are stored as many one-pixel-high rows to be stitched together.
-- **Walls (type 5):** `u16 192` then 64 × 192 pixels, **column-major**. Floor/ceiling tiles are 64 × 64 (🤔 their row/column order is unconfirmed, as are 2 trailing bytes).
+- **Walls (type 5):** `u16 192` then 64 × 192 pixels, **column-major**. Floor/ceiling tiles are 64 × 64, read row by row; the 2 further bytes their header counts are not stored ([`formats/images.md`](formats/images.md#walls-and-tiles-res4)).
 - **Creatures, objects, items and masked wall overlays (type 6):** column shapes in the style of *Wolfenstein 3D*. Header `u16 width, left, right, top, bottom`, a column offset table at `+0x0A`, then per-column commands `(end*2, s16 source, start*2)` ending with 0. Rows are in a 192-high space.
 - **Shape numbering in `RES3`:** `shape = kind_base + type_base + frame × views + view`, with the kind bases read from `INIT` (NPC 25, object 1946, item 2726, effects 2976).
 
@@ -203,9 +203,9 @@ Cross-checks: every one of 6,842 spawns has a valid type and lies inside its map
 
 ### F-10: Not decoded yet
 - ~~`.DFA` cutscenes~~: decoded, see [F-21](#f-21-dfa-cutscenes).
-- *Strahd's Possession*'s `.ANM` cutscenes and *Stone Prophet*'s `.ACT` files.
+- ~~*Strahd's Possession*'s `.ANM` cutscenes and *Stone Prophet*'s `.ACT` files~~: decoded, see [F-32](#f-32-strahds-anm-and-stone-prophets-act).
 - `INIT` fields beyond the type tables; `DATA.A00`/`DATA.A01` (multi-volume ARJ archive, not unpacked).
-- Type 2 sprites (`RES0`): the loader has been read, but these images have not been exported.
+- ~~Type 2 sprites (`RES0`)~~: decoded, they are fonts, see [`formats/images.md`](formats/images.md#fonts-type-2).
 
 ### F-21: `.DFA` cutscenes
 ✅ Confirmed: all 61 files decode to the last byte, and all 5,192 frames match FFmpeg pixel for pixel
@@ -241,7 +241,7 @@ Cross-checks: every one of 6,842 spawns has a valid type and lies inside its map
 ✅ Confirmed from code, by file size and by rendering (walls)
 
 - **Area palette = wall set + 4**, where the wall set is a byte in the level header. Examine pictures use palette 65 + picture; dialogue scenes use 18 + script number.
-- **`TABLES`**: 15 records of 0x12400 bytes, one per wall set: four 0x900-byte shading tables and a 0x10000-byte table (its use was not traced).
+- **`TABLES`**: 15 records of 0x12400 bytes, one per wall set: four 0x900-byte shading tables and a 0x10000-byte table, the colour for each pair of a see-through figure's colour and the one behind it ([`formats/levels.md`](formats/levels.md#extra-files-in-stone-prophet)).
 - **`LEVINFO`**: 16 records of 0x801 bytes, the wall types for the 16 regions of the 256 × 256 desert level, loaded as you walk.
 
 ### F-36: Why *Stone Prophet*'s save block is bigger
@@ -546,7 +546,7 @@ Six events fired by *Strahd*'s floor triggers (30, 34, 82, 83, 94, 99) have no h
 | ~~Q6~~ | ~~Name all 42 script opcodes~~ | Done: F-19 |
 | ~~Q7~~ | ~~Is the *3D engine* code shared with the Ravenloft games?~~ | Done: F-29 |
 | Q8 | Verify the AD&D comparisons against the rulebooks (F-13, F-17) | 📚 |
-| Q9 | Which palette does each full-screen image use (F-06)? | Analysis |
+| Q9 | Which palette does each full-screen image use (F-06)? Known so far: [`formats/images.md`](formats/images.md#palettes-colors) | Analysis |
 | Q10 | What happens when the companion with flag 4 or 5 leaves the party (F-20)? | 🎮 |
 | Q11 | Can you lose the quest potion by leaving its level (F-26)? | 🎮 |
 | Q12 | Does the potion remark silence the scene's line (F-27)? | 🎮 |
@@ -591,3 +591,4 @@ How it was checked, and what was *not* checked.
 | 2026-11-25 | Public edition: spoilers, an instruction listing and quoted strings replaced by descriptions |
 | 2026-12-18 | F-29: other games of the studio, from a search of public sources (2026-12-10). F-21: DFA is also in *Chronomaster* and *Anvil of Dawn* |
 | 2026-12-21 | F-51: where the companion with the slipped flag is after its farewell |
+| 2026-12-24 | F-06, F-10, F-35 and Q9 brought up to what the format documents say since |
