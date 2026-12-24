@@ -30,6 +30,7 @@ namespace DreamForge.Games
             Empty = "EMPTY", QuickName = "QUICKSAVE",
             RestoreFailed = "This place holds no game to load.", SaveFailed = "The game could not be saved. Is there room on the disk?",
             QuickSaveFailed = "The quick save failed", QuickRestoreFailed = "There is no quick save to load",
+            QuestionFont = 0,
         };
 
         /// <summary>

@@ -440,7 +440,7 @@ namespace DreamForge.Build
         /// <summary>Runs a macOS tool and returns what it wrote (output and errors).</summary>
         static string Tool(string program, out int exit, params string[] args)
         {
-            // Each argument in double quotes: paths may hold spaces. (Unity's Mono has no ProcessStartInfo.ArgumentList.)
+            // Each argument in double quotes: paths may hold spaces.
             var start = new ProcessStartInfo(program, string.Join(" ", Array.ConvertAll(args, a => "\"" + a.Replace("\"", "\\\"") + "\"")))
             {
                 UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,

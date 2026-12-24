@@ -227,8 +227,7 @@ namespace DreamForge.Games
         {
             Stream stream;
             try { stream = g.FilmSource?.Invoke(number); }
-            catch (FileNotFoundException) { return null; }
-            catch (DirectoryNotFoundException) { return null; }
+            catch (IOException) { return null; }                                                  // not there, or held by another program
             if (stream == null) return null;
             try { return DfaFile.Open(stream, name + ".DFA"); }
             catch (IOException) { return null; }

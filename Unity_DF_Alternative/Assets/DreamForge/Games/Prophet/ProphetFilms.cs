@@ -238,8 +238,7 @@ namespace DreamForge.Games
         static Stream Stream(Func<int, Stream> source, int file)
         {
             try { return source?.Invoke(file); }
-            catch (FileNotFoundException) { return null; }
-            catch (DirectoryNotFoundException) { return null; }
+            catch (IOException) { return null; }                                                  // not there, or held by another program
         }
 
         [PortedFrom("prophet-code2", "0x0002a27c")]

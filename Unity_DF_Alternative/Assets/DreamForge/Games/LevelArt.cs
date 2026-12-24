@@ -277,7 +277,7 @@ namespace DreamForge.Games
                     {
                         var r = own.Resolve(cell.WallType, face, row, half);
                         if (r.Kind == FaceTextureKind.Missing || r.Kind == FaceTextureKind.Nothing) continue;
-                        string where = (rows > 1 ? (row == 0 ? " upper row" : " lower row") : "") +
+                        string where = (rows > 1 ? (row == 0 ? " lower row" : " upper row") : "") +
                                        (across > 1 ? (half == 0 ? " left half" : " right half") : "");
                         uses.Use(r.Entry, $"{prefix}wall type {cell.WallType} face {face}{where} (texture {r.Number}{(r.Kind == FaceTextureKind.Shape ? ", masked" : "")})");
                     }
