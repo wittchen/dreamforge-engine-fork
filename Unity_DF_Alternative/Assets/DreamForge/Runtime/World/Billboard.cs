@@ -58,16 +58,4 @@ namespace DreamForge.World
             return f.sqrMagnitude > 1e-6f;
         }
     }
-
-    /// <summary>Turns a sprite quad (front facing -Z) about the vertical axis to face the camera that renders it.</summary>
-    public sealed class Billboard : MonoBehaviour, ICameraFacing
-    {
-        void OnEnable() => SpriteFacing.Add(this);
-        void OnDisable() => SpriteFacing.Remove(this);
-
-        public void FaceCamera(Camera cam)
-        {
-            if (this != null && SpriteFacing.Facing(cam, out var r)) transform.rotation = r;
-        }
-    }
 }

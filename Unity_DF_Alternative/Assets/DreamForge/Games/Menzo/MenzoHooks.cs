@@ -40,6 +40,7 @@ namespace DreamForge.Games
         public override void Loading(SaveGame save)
         {
             loading = true;
+            HeightBarHeld = false;      // a drag on the running game's ends
             MenzoSaves.Take(g, save, kept, Boat, out FigurineSleepsAt, out Map.Areas);
             MenzoSaves.TakeHelm(g, save, this);
         }
@@ -211,12 +212,8 @@ namespace DreamForge.Games
                     g.Here.FloorItems.Add(new PlacedObject { Col = 0x158000, Row = 0x48000, Type = LevelItem, Cell = 4 * g.Here.Data.Width + 0x15 });
                 }
             }
-            else if (level == 0x2a && g.TestQuestFlag(0x53) != 0)
-                foreach (var f in g.Here.Fixtures)
-                {
-                    if (f.Type == 0xb1) f.Type = 0xda;
-                    else if (f.Type == 0x60) f.Type = 0xd9;
-                }
+            else if (level == FixturesLevel && g.TestQuestFlag(0x53) != 0)
+                foreach (var f in g.Here.Fixtures) f.Type = LaterFixture(f.Type);
             g.ClearQuestFlag(ItemTakenFlag);
             g.ClearQuestFlag(ItemStaysFlag);
             g.ClearQuestFlag(0x3e);
@@ -395,6 +392,30 @@ namespace DreamForge.Games
 
         /// <summary>The figures a level holds at most.</summary>
         const int MaxFigures = 100;
+        /// <summary>The level whose fixtures the story changes, and what one of type <paramref name="type"/> is then.</summary>
+        const int FixturesLevel = 0x2a;
+        static int LaterFixture(int type) => type == 0xb1 ? 0xda : type == 0x60 ? 0xd9 : type;
+
+        /// <summary>What the story's figures and fixtures turn into (<see cref="WorldRules.Becomes"/>).</summary>
+        public static IEnumerable<StoryShape> Becomes(GameState g, SpriteKind kind, int type)
+        {
+            if (kind == SpriteKind.Fixture)
+            {
+                if (type == MenzoStoryItems.Shut) yield return new StoryShape(kind, MenzoStoryItems.Open);
+                if (g.Level == FixturesLevel && LaterFixture(type) != type) yield return new StoryShape(kind, LaterFixture(type));
+            }
+            if (kind != SpriteKind.Monster) yield break;
+            if (type == EnteringType)
+            {
+                for (int i = 0; i < EntryPictures; i++) yield return new StoryShape(kind, type, EntryPicture + i);
+                yield return new StoryShape(kind, type);
+            }
+            if (type == MenzoConversations.Changes) yield return new StoryShape(kind, MenzoConversations.Changed);
+            if (type == MenzoConversations.Turns) yield return new StoryShape(kind, MenzoConversations.Turned);
+            foreach (int after in MenzoEvents.AfterTalkOrFight(type)) if (after >= 0) yield return new StoryShape(kind, after);
+            foreach (var shape in MenzoScenes.Becomes(g, type)) yield return shape;
+        }
+
         /// <summary>The figure whose coming the party turns to and sees: the first picture of that, and how many there are; its own pictures follow them.</summary>
         const int EnteringType = 0xd, EntryPicture = 0x187, EntryPictures = 4;
 

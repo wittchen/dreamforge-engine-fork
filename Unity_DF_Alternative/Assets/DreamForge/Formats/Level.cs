@@ -15,9 +15,9 @@ namespace DreamForge.Formats
         /// <summary>Header offset of the three s16 counts: NPCs, items, objects.</summary>
         public int CountsOffset;
         public LevelHeaderFormat HeaderFormat;
-        /// <summary>How doors are found, drawn and moved. Default: the walker's sliding door of M.</summary>
+        /// <summary>How doors are found, drawn and moved. Every game sets SplitSideways.</summary>
         public DoorStyle Doors;
-        /// <summary>How switches, locks and trigger operations act on cell records. Default: the walker's rules inferred from M.</summary>
+        /// <summary>How switches, locks and trigger operations act on cell records. Default: the rules first inferred from M, which no game uses.</summary>
         public CellObjectRules ObjectRules;
         /// <summary>Where an exit record keeps its target row and turn. Default: M's overlay word.</summary>
         public ExitTargetFields ExitTarget;
@@ -81,8 +81,8 @@ namespace DreamForge.Formats
     public enum DoorStyle
     {
         /// <summary>
-        /// The walker's door: a kind-1 record on a wall cell; the whole cell slides up when a trigger list opens it. No
-        /// original has it; M's leaves split like S's.
+        /// The engine's first door for M: a kind-1 record on a wall cell, the whole cell slides up. No original has it and
+        /// no game uses it; M's leaves split like S's.
         /// </summary>
         SlideUp,
         /// <summary>
@@ -112,7 +112,7 @@ namespace DreamForge.Formats
     public enum CellObjectRules
     {
         /// <summary>
-        /// The walker's rules inferred from M's data: open, close and toggle set the enabled flag of a non-door record;
+        /// The rules first inferred from M's data; no game uses them: open, close and toggle set the enabled flag of a non-door record;
         /// a switch runs its list; a lock runs its list on every use with its key.
         /// </summary>
         Inferred,
@@ -206,7 +206,7 @@ namespace DreamForge.Formats
         public byte Sky;
         public byte WallSet;
         public byte CeilingColour, FloorColour;
-        /// <summary>The same s16 at 0x81A as <see cref="FogRange"/>, as stored (the walker's light level).</summary>
+        /// <summary>The same s16 at 0x81A as <see cref="FogRange"/>, as stored.</summary>
         public short Light;
         public byte Music;
 

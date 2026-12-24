@@ -116,6 +116,12 @@ namespace DreamForge.World
             "strafe left", "back", "strafe right", "hand",
         };
 
+        /// <summary>RES1 entry of the picture of an item worn on the figure = its icon + this. INFERRED from data:
+        /// the 17 helm icons 163-179 line up with the 17 helm pictures 523-539, and the four pieces seen in the
+        /// original (elven chain mail 200 -> 560, padded armour 190 -> 550, long sword 40 -> 400, mace 37 -> 397,
+        /// shield 31 -> 391, helms 172 -> 532 and 168 -> 528) all match pixel for pixel.</summary>
+        const int WornPictureOffset = 360;
+
         /// <summary>Whether the engine draws this entry somewhere (as of this version).</summary>
         static bool Drawn(string res, int e)
         {
@@ -150,9 +156,9 @@ namespace DreamForge.World
                 {
                     var icon = Enumerable.Range(0, items.Count).Select(i => items[i]).Where(t => t != null && t.Icon == e && t.Name.Length > 0).Select(t => t.Name).Distinct().ToList();
                     if (icon.Count > 0) parts.Add("item icon: " + Few(icon));
-                    var worn = Enumerable.Range(0, items.Count).Select(i => items[i]).Where(t => t != null && t.Icon + CharacterScreen.WornPictureOffset == e && t.Name.Length > 0).Select(t => t.Name).Distinct().ToList();
+                    var worn = Enumerable.Range(0, items.Count).Select(i => items[i]).Where(t => t != null && t.Icon + WornPictureOffset == e && t.Name.Length > 0).Select(t => t.Name).Distinct().ToList();
                     if (worn.Count > 0) parts.Add("worn on the figure: " + Few(worn) + " (tall figures)");
-                    var shortPic = Enumerable.Range(0, items.Count).Select(i => items[i]).Where(t => t != null && (t.Kind == EquipRules.KindArmour || t.Kind == EquipRules.KindCloak) && t.Icon + CharacterScreen.WornPictureOffset + 1 == e && t.Name.Length > 0).Select(t => t.Name).Distinct().ToList();
+                    var shortPic = Enumerable.Range(0, items.Count).Select(i => items[i]).Where(t => t != null && (t.Kind == EquipRules.KindArmour || t.Kind == EquipRules.KindCloak) && t.Icon + WornPictureOffset + 1 == e && t.Name.Length > 0).Select(t => t.Name).Distinct().ToList();
                     if (shortPic.Count > 0) parts.Add("worn on the figure: " + Few(shortPic) + " (short figures)");
                 }
                 if (e >= 720 && e <= 767) parts.Add($"portrait (men's faces 720-767), number {e - 720}");

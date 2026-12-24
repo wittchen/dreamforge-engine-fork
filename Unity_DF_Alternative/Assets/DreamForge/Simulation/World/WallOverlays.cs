@@ -7,16 +7,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Formats;
-using UnityEngine;
 
-namespace DreamForge.World
+namespace DreamForge.Simulation
 {
     public struct WallOverlay
     {
         /// <summary>The cell record the picture belongs to; null for a door frame's.</summary>
         public CellRecord Record;
         /// <summary>The wall cell the record is on, and the open cell its face looks into.</summary>
-        public Vector2Int Wall, From;
+        public (int x, int y) Wall, From;
         public int Face, Row, Half;
         /// <summary>The picture beside a door: in the middle of the face instead of on a half.</summary>
         public bool DoorFrame;
@@ -42,32 +41,19 @@ namespace DreamForge.World
         /// </summary>
         public const int EvenPositionHalf = 0;
 
-        public static bool IsOverlayKind(byte kind) => kind == RecordKind.WallSwitch || kind == RecordKind.Lock;
+        public static bool IsOverlayKind(byte kind) => kind == CellObjects.KindSwitch || kind == CellObjects.KindLock;
 
         /// <summary>The documented row: positions 0-1 are the upper row, 2-3 the lower row.</summary>
         public static int Row(byte position) => position < 2 ? 1 : 0;
 
         public static int Half(byte position) => (position & 1) == 0 ? EvenPositionHalf : 1 - EvenPositionHalf;
 
-        /// <summary>Grid step from a wall cell out through face f (0 = x-1, 1 = y+1, 2 = x+1, 3 = y-1).</summary>
-        public static Vector2Int FaceStep(int face)
-        {
-            switch (face)
-            {
-                case 0: return new Vector2Int(-1, 0);
-                case 1: return new Vector2Int(0, 1);
-                case 2: return new Vector2Int(1, 0);
-                case 3: return new Vector2Int(0, -1);
-                default: throw new System.ArgumentException($"face {face}");
-            }
-        }
-
         /// <summary>
         /// The overlays of a level that can be drawn; reasons for the others go to <paramref name="skipped"/>. None where
         /// records carry no face, overlay or row (S's 10-byte records): there a switch or lock is the wall's own texture,
         /// + the switch position on a passable wall (DoorLeaves.Face).
         /// </summary>
-        public static List<WallOverlay> Find(Level lv, LevelTextures textures, ICollection<Vector2Int> doorCells,
+        public static List<WallOverlay> Find(Level lv, LevelTextures textures, ICollection<(int x, int y)> doorCells,
                                              List<string> skipped)
         {
             var list = new List<WallOverlay>();
@@ -78,8 +64,8 @@ namespace DreamForge.World
                 string at = $"kind {r.Kind} at ({r.X}, {r.Y}) face {r.Face} position {r.Row} overlay {r.Overlay}";
                 if (r.X >= lv.Width || r.Y >= lv.Height || lv.At(r.X, r.Y).IsOpen) { skipped?.Add($"{at}: not on a wall cell"); continue; }
                 if (r.Face > 3) { skipped?.Add($"{at}: no such face"); continue; }
-                var wall = new Vector2Int(r.X, r.Y);
-                var from = wall + FaceStep(r.Face);
+                var wall = ((int)r.X, (int)r.Y);
+                var from = Beyond(r.X, r.Y, r.Face);
                 if (from.x < 0 || from.y < 0 || from.x >= lv.Width || from.y >= lv.Height || !lv.At(from.x, from.y).IsOpen)
                 { skipped?.Add($"{at}: the face doesn't look into an open cell"); continue; }
                 if (doorCells != null && doorCells.Contains(wall)) { skipped?.Add($"{at}: on a door"); continue; }
@@ -107,7 +93,7 @@ namespace DreamForge.World
             if (bySet == null) return;
             var entries = textures.Regions.ToDictionary(t => t, t => t.Header.WallSet is var set && set >= 0 && set < bySet.Length && bySet[set] != 0 ? t.ShapeEntry(bySet[set]) : -1);
             if (entries.Values.All(e => e < 0)) return;
-            bool Inside(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < lv.Width && c.y < lv.Height;
+            bool Inside((int x, int y) c) => c.x >= 0 && c.y >= 0 && c.x < lv.Width && c.y < lv.Height;
             for (int y = 0; y < lv.Height; y++)
             for (int x = 0; x < lv.Width; x++)
             {
@@ -116,14 +102,14 @@ namespace DreamForge.World
                 var own = textures.At(x, y);
                 int entry = entries[own], rows = LevelTextures.Rows(own.Header);
                 if (entry < 0) continue;
-                var wall = new Vector2Int(x, y);
+                var wall = (x, y);
                 int face = 3;                                                 // the last side isn't tested
                 foreach (int f in FrameOrder)
                 {
-                    var next = wall + FaceStep(f);
+                    var next = Beyond(x, y, f);
                     if (Inside(next) && lv.At(next.x, next.y).DoorLeaf) { face = f; break; }
                 }
-                var from = wall + FaceStep(face);
+                var from = Beyond(x, y, face);
                 if (!Inside(from) || !lv.At(from.x, from.y).IsOpen && !lv.At(from.x, from.y).DoorLeaf) continue;   // nobody sees it
                 for (int row = 0; row < rows; row++)
                     list.Add(new WallOverlay { Wall = wall, From = from, Face = face, Row = row, DoorFrame = true, Entry = entry });
@@ -131,5 +117,12 @@ namespace DreamForge.World
         }
 
         static readonly int[] FrameOrder = { 0, 2, 1 };
+
+        /// <summary>The cell a wall cell's face looks into.</summary>
+        static (int x, int y) Beyond(int x, int y, int face)
+        {
+            var (dx, dy) = DoorLeaves.Towards(face);
+            return (x + dx, y + dy);
+        }
     }
 }

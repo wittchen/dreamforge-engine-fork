@@ -135,6 +135,13 @@ namespace DreamForge.Games
         public const int Egg = 0x54, Chest = 0x55, Supply = 0x88;
         const int ChestPictures = 5, EggPictures = 9, Rations = 10, Ration = 0xcd;
 
+        /// <summary>The pictures of the chest as it opens and of the egg as it hatches (<see cref="DrawTables.MorePoses"/>).</summary>
+        internal static IEnumerable<(int State, int Frame)> MorePoses(int fixture)
+        {
+            int last = fixture == Chest ? ChestPictures : fixture == Egg ? EggPictures : 0;
+            for (int i = 1; i <= last; i++) yield return (0, i);
+        }
+
         /// <summary>Whether a click does something to fixture <paramref name="f"/> now.</summary>
         [PortedFrom("prophet-code2", "0x00040bb4")]
         internal static bool Clickable(PlacedObject f) => (f.Type == Egg || f.Type == Chest) && f.Frame == 0 || f.Type == Supply || f.Type == Keyhole;

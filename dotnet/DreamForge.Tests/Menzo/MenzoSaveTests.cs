@@ -8,6 +8,7 @@ using System.Linq;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
+using DreamForge.Tests.Items;
 using DreamForge.Tests.World;
 using NUnit.Framework;
 
@@ -253,9 +254,10 @@ namespace DreamForge.Tests.Menzo
             var c = g.Party[m];
             int sword = Enumerable.Range(0, 0x100).First(t => ItemRules.IsWeapon(g, t));
             (c.Items[Hand], c.Items[Pack], c.SlotBonus[Hand]) = (sword, -1, Bonus);
-            Assert.That(PartyItems.SwapWithPointer(g, m, Hand, false, out _), Is.True, "taken");
+            InventoryScreenTests.Open(g);
+            MenzoInventoryTests.Click(g, MenzoInventoryTests.OnDoll(g, m, Hand));
             Assert.That((g.HeldBonus, c.SlotBonus[Hand]), Is.EqualTo((Bonus, 0)), "on the cursor");
-            Assert.That(PartyItems.SwapWithPointer(g, m, Pack, false, out _), Is.True, "put away");
+            MenzoInventoryTests.Click(g, MenzoInventoryTests.InPack(m, Pack));
             Assert.That((g.HeldBonus, c.SlotBonus[Pack]), Is.EqualTo((0, Bonus)), "in the pack");
             var store = new MemorySaveStore();
             SaveGames.Save(g, store, 3, "bonus");

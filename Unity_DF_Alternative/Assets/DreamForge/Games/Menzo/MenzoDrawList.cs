@@ -18,7 +18,7 @@ namespace DreamForge.Games
         [PortedFrom("menzo-code2", "0x0004b000, 0x0004fa30")]
         public static readonly SpriteLayout Sprites = new SpriteLayout
         {
-            CanvasHeight = 192, PixelTexels = 1f, FootTexels = 0, TowardsCamera = 1f / 8f, Views = SpriteViewRule.Original,
+            CanvasHeight = 192, PixelTexels = 1f, FootTexels = 0, TowardsCamera = 1f / 8f,
             EmptyViewShowsNothing = true, Animate = true,
         };
 

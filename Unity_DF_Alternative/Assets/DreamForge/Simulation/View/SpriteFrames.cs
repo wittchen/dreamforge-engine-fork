@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The picture a sprite shows, without pixels: view per number of views, picture number per kind, the idle animation
-// and the original's vertical placement (docs/architecture.md, "Simulation", View). Presentation draws what this picks.
+// The picture a sprite shows, without pixels: view per number of views, picture number per kind and
+// the original's vertical placement (docs/architecture.md, "Simulation", View). Presentation draws what this picks.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
@@ -8,15 +8,6 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
-    /// <summary>How an NPC spends its world steps when it stands still.</summary>
-    public enum IdleKind { Walks, Ambient, Animated, Still }
-
-    /// <summary>Frame and timer of one NPC's idle animation (both 0 when a level loads).</summary>
-    public struct IdleState
-    {
-        public int Frame, Timer;
-    }
-
     public static class SpriteFrames
     {
         // ---- view ----
@@ -191,50 +182,6 @@ namespace DreamForge.Simulation
                 if (lastFirst[g] >= 0) positionFrom[i] = lastFirst[g];   // no piece 0: the original reads a stale column; own position
                 facingFrom[i] = lastPiece[g];
             }
-        }
-
-        // ---- idle animation ----
-
-        /// <summary>
-        /// The original's main loop waits 2 ticks of the 18.2 Hz timer per frame, and world_step runs once per frame:
-        /// about 110 ms per world step at full speed.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/app/code2/main.c", "main loop")]
-        public const double WorldStepSeconds = 2 * 65536.0 / 1193182.0;
-
-        /// <summary>What an NPC does with its world steps while standing (state 0): walk, flutter, animate, or nothing.</summary>
-        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        public static IdleKind Classify(NpcType type) =>
-            type.Moves ? IdleKind.Walks : type.Ambient ? IdleKind.Ambient : type.Frames > 1 ? IdleKind.Animated : IdleKind.Still;
-
-        /// <summary>
-        /// One world step of a standing NPC: the timer counts down; at 0 the frame moves on (types that neither walk nor
-        /// flutter) and the timer is set to the type's wait (x3 when slow). The picture so changes every wait + 1 steps.
-        /// Returns true when the frame changed.
-        /// </summary>
-        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        [NotOriginal(NotOriginalKind.Addition, "for the level viewer without the simulation (games M and P): walking and fluttering are the simulation's (WorldStep), so here such NPCs stay on frame 0 at their spawn")]
-        public static bool StepIdle(ref IdleState s, NpcType type)
-        {
-            if (s.Timer != 0)
-            {
-                s.Timer = (short)(s.Timer - 1);
-                return false;
-            }
-            int before = s.Frame;
-            if (Classify(type) != IdleKind.Walks && Classify(type) != IdleKind.Ambient && type.Frames != 0)
-                s.Frame = (s.Frame + 1) % type.Frames;
-            s.Timer = type.Wait;
-            if (type.Slow) s.Timer = (short)(s.Timer * 3);
-            return s.Frame != before;
-        }
-
-        /// <summary>One world step of an object: the next of its type's frames, except for the layout's still type.</summary>
-        [PortedFrom("revenloft-re", "src/game/monster/monster.c", "world_step")]
-        public static int StepObject(int frame, int objectType, ObjectType type, SpriteLayout layout)
-        {
-            if (objectType == layout.StillObjectType || type.Frames <= 0) return frame;   // 0 frames: the original divides by 0
-            return (frame + 1) % type.Frames;
         }
 
         // ---- placement ----

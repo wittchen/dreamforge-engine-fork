@@ -162,8 +162,8 @@ namespace DreamForge.Games
                     const int floor = 0x22;
                     g.Here.Data.SetFloorTile(floor);
                     g.WallsChanged++;   // the floor is built with the walls
-                    ProphetFilmsScenes.Change(g, 0x8a, 0x8b);
-                    ProphetFilmsScenes.Change(g, 0x8c, 0x8d);
+                    ProphetFilmsScenes.Change(g, ProphetFilmsScenes.FilmFirst, ProphetFilmsScenes.FilmFirst + 1);
+                    ProphetFilmsScenes.Change(g, ProphetFilmsScenes.FilmSecond, ProphetFilmsScenes.FilmSecond + 1);
                     g.SetQuestFlag(0x75);
                     LayOutDraughts(g, 10);
                     if (g.TestQuestFlag(0x49) != 0) break;

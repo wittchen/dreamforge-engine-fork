@@ -4,23 +4,16 @@ using System.Collections.Generic;
 using DreamForge.Simulation;
 using DreamForge.Formats;
 using UnityEngine;
-using UnityEngine.InputSystem;
-// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
-using Keyboard = UnityEngine.InputSystem.Keyboard;
-using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
 {
     /// <summary>
-    /// Animated effects drawn over a party member's portrait.
+    /// The frames of RES0 entries as textures: the play screen's cursors, in every game (<see cref="Frames"/>), and the entries
+    /// that hold M's effects over a portrait (<see cref="Sets"/>), which the HD export names.
     ///
     /// INFERRED from data (docs/formats/saves.md, "Portraits"): RES0 entries 54-57 and 77-81 are sets of 48 x 80
     /// pictures, the portrait size, with a transparent colour: shrinking rings in blue, pink and green, coloured
-    /// sparkles, golden swirls and floating bubbles. They look like spell effects shown on a portrait.
-    /// NOT FROM DATA: which effect belongs to which spell or state, the frame rate and whether an effect loops.
-    /// No game starts them. O cycles through them on the character the sheet shows (or the first party member), for
-    /// testing, in a game whose profile has character screen art (HasCharacterScreenArt; none of the three). The entries are M's.
-    /// <see cref="Frames"/> also loads other RES0 entries (the cursors) for every game.
+    /// sparkles, golden swirls and floating bubbles. They look like spell effects shown on a portrait. Nothing here draws them.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
     public sealed class PortraitEffects : MonoBehaviour
@@ -29,63 +22,16 @@ namespace DreamForge.World
         public static readonly int[] Sets = { 54, 55, 56, 57, 77, 78, 79, 80, 81 };
         public const int Palette = 0;
 
-        [Tooltip("Frames per second. NOT FROM DATA.")]
-        [SerializeField, Range(1f, 30f)] float framesPerSecond = 10f;
-
-        struct Playing { public int Entry; public float Start; public bool Loop; }
-
         LevelLoader loader;
-        PartyPanel party;
         ResFile res0;
         Palette palette, colours0;
         /// <summary>The option "Palette Intensity" the frames were made with (LevelLoader.PaletteIntensity).</summary>
         int paletteIntensity;
         readonly Dictionary<int, Texture2D[]> sets = new Dictionary<int, Texture2D[]>();
-        readonly Playing?[] playing = new Playing?[SaveGame.PartySize];
-        int testIndex = -1;
 
         public string LoadError { get; private set; }
 
-        void Awake()
-        {
-            loader = GetComponent<LevelLoader>();
-            party = GetComponent<PartyPanel>();
-        }
-
-        /// <summary>Whether this game's effect sets are known (the profile's HasCharacterScreenArt).</summary>
-        bool HasEffects => loader.Profile.HasCharacterScreenArt;
-
-        /// <summary>Starts effect set <paramref name="entry"/> (RES0) on party slot <paramref name="slot"/>.</summary>
-        public bool Play(int slot, int entry, bool loop = true)
-        {
-            if (!HasEffects || slot < 0 || slot >= playing.Length || Frames(entry) == null) return false;
-            playing[slot] = new Playing { Entry = entry, Start = Time.time, Loop = loop };
-            return true;
-        }
-
-        public void Stop(int slot) { if (slot >= 0 && slot < playing.Length) playing[slot] = null; }
-
-        /// <summary>The effect set playing on <paramref name="slot"/>, or -1.</summary>
-        public int PlayingOn(int slot) => slot >= 0 && slot < playing.Length && playing[slot] != null ? playing[slot].Value.Entry : -1;
-
-        /// <summary>The frame of <paramref name="slot"/>'s effect to show now, or null (none, or a one-shot that ended).</summary>
-        public Texture2D CurrentFrame(int slot)
-        {
-            if (slot < 0 || slot >= playing.Length || playing[slot] == null) return null;
-            var p = playing[slot].Value;
-            var frames = Frames(p.Entry);
-            if (frames == null || frames.Length == 0) return null;
-            int f = Mathf.FloorToInt((Time.time - p.Start) * framesPerSecond);
-            if (!p.Loop && f >= frames.Length) { playing[slot] = null; return null; }
-            return frames[f % frames.Length];
-        }
-
-        /// <summary>Draws <paramref name="slot"/>'s effect over a portrait drawn in <paramref name="r"/>.</summary>
-        public void Draw(Rect r, int slot)
-        {
-            var t = CurrentFrame(slot);
-            if (t != null) GUI.DrawTexture(r, t);
-        }
+        void Awake() => loader = GetComponent<LevelLoader>();
 
         readonly System.Collections.Generic.Dictionary<int, Vector2Int> sizes = new System.Collections.Generic.Dictionary<int, Vector2Int>();
 
@@ -146,17 +92,6 @@ namespace DreamForge.World
             }
             sets[entry] = frames;
             return frames;
-        }
-
-        void Update()
-        {
-            var kb = SystemKeys.EngineKeyboard;
-            if (kb == null || SimulationKeys.TextEntry || party == null || party.Save == null || !kb.oKey.wasPressedThisFrame || !HasEffects) return;
-            int slot = party.SheetVisible && party.Selected >= 0 ? party.Selected : Array.FindIndex(party.Save.Party, c => !c.IsEmpty);
-            if (slot < 0) return;
-            testIndex = testIndex + 1 >= Sets.Length ? -1 : testIndex + 1;
-            if (testIndex < 0) { Stop(slot); Debug.Log($"[EFFECTS] test: off on party slot {slot}"); }
-            else { Play(slot, Sets[testIndex]); Debug.Log($"[EFFECTS] test: RES0 entry {Sets[testIndex]} on party slot {slot}"); }
         }
 
         void OnDestroy() => ForgetFrames();

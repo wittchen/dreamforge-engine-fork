@@ -32,7 +32,7 @@ namespace DreamForge.Games
             Inventory = MenzoInventoryLayout.Layout,
             Spells = MenzoSpells.Tables,
             Combat = MenzoCombat.Tables,
-            DrawNumbers = MenzoDrawList.Numbers,
+            DrawNumbers = MenzoDrawList.Numbers, AnimateWalls = MenzoView.AnimateWalls, StoryWalls = MenzoStoryItems.AllOut, Becomes = MenzoHooks.Becomes,
         };
 
         // The story's films and, from MenzoCreationFlow.FilmBase on, the character creation's.

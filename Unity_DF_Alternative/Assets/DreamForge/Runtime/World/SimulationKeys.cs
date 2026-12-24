@@ -37,18 +37,14 @@ namespace DreamForge.World
         };
 
         /// <summary>
-        /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), I, [ and ]
-        /// (the engine's inventory), G (its drop), L (log), H (frame), O (portrait test), C and 1 to 4 (character sheet),
-        /// - and = (texel aspect), left Alt (free pointer), P (party strip), E (the engine's use), V (the sheet's art). With the simulation
-        /// (all three games) E, G, I, [ and ] do nothing (the game's inventory opens with a click on a portrait, items are taken and put
-        /// down with the mouse), and C and 1 to 4 click the portrait of the first member or of member 1 to 4
-        /// (<see cref="PortraitPoint"/>, PartyPanel). Tab, L, - and = are the developer's and
-        /// do nothing in a player build (SystemKeys.DeveloperKeyboard); no game uses them.
+        /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), L (log),
+        /// H (frame), C and 1 to 4 (a click on the portrait of the first member or of member 1 to 4: <see cref="PortraitPoint"/>,
+        /// PartyPanel), - and = (texel aspect), left Alt (free pointer), P (party strip). Tab, L, - and = are the developer's
+        /// and do nothing in a player build (SystemKeys.DeveloperKeyboard); no game uses them.
         /// </summary>
         public static readonly string[] EngineKeys =
         {
-            "Tab", "M", "I", "LeftBracket", "RightBracket", "G", "L", "H", "O", "C", "Digit1", "Digit2", "Digit3", "Digit4",
-            "Minus", "Equals", "LeftAlt", "P", "E", "V",
+            "Tab", "M", "L", "H", "C", "Digit1", "Digit2", "Digit3", "Digit4", "Minus", "Equals", "LeftAlt", "P",
         };
 
         /// <summary>

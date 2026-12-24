@@ -83,24 +83,27 @@ namespace DreamForge.Games
             else PartyInventory.Give(g, item);
         }
 
+        /// <summary>The type that changes and the one that turns on the party, and what each is then.</summary>
+        internal const int Changes = 0x39, Changed = 0x21, Turns = 0x4f, Turned = 0x1d;
+
         /// <summary>Script op 22: the figures of type <paramref name="word"/> leave; 0xffff names those that change their type, one type turns on the party.</summary>
         [PortedFrom("menzo-code2", "0x00029820")]
         public static void HideFigures(GameState g, int word)
         {
-            const int changes = 0x39, changed = 0x21, turns = 0x4f, turned = 0x1d, turnedHp = 0x5a;
+            const int turnedHp = 0x5a;
             if (g.Here == null) return;
             foreach (var m in g.Here.Monsters)
             {
                 if (m.Absent) continue;
                 if (word == 0xffff)
                 {
-                    if (m.Type == changes) m.Type = changed;
+                    if (m.Type == Changes) m.Type = Changed;
                 }
                 else if (m.Type != word) continue;
-                else if (word == turns)
+                else if (word == Turns)
                 {
-                    m.Type = turned;
-                    m.Flags = g.TypeNumbered(turned).Flags & ~FigureCombat.AiBits | FigureCombat.AwakeBit;
+                    m.Type = Turned;
+                    m.Flags = g.TypeNumbered(Turned).Flags & ~FigureCombat.AiBits | FigureCombat.AwakeBit;
                     m.Hp = turnedHp;
                     m.Raise = 0;
                     if (m.Walk != null)

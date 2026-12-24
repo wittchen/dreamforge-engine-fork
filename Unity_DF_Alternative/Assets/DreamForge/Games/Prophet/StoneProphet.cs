@@ -36,7 +36,6 @@ namespace DreamForge.Games
             NpcTypes = ProphetData.NpcTypes, Init = ProphetData.Init,
             AnglesClockwise = false,
             // The character screen's pictures are drawn by M's entries; until P's own are mapped it gets the plain sheet.
-            HasCharacterScreenArt = false,
             Screen = ProphetScreen.Layout, View = ProphetView.Layout, Sprites = MenzoDrawList.Sprites, Clicks = ProphetScreen.Clicks,
             World = ProphetWorld.Rules,
             // The original's program in the installed folder (Steam: GAME/PROPHET/SP.EXE).

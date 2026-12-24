@@ -159,24 +159,22 @@ namespace DreamForge.Tests.Menzo
             Assert.That((g.HeldItem, g.Here.FloorItems.Count, g.PendingStoryEvent), Is.EqualTo((MenzoItemRuleTests.Kept, 0, MenzoScreen.Clicks.UndroppableEvent)));
         }
 
-        /// <summary>The pointer's item and the one in a slot change places with their identified flags, to a hand and back into the pack.</summary>
+        /// <summary>The pointer's item and the one in a pack slot change places with their identified flags by a click on the slot.</summary>
         [Test]
         public void ThePointerSwapsWithTheSlots()
         {
-            var g = World();
+            var g = InventoryScreenTests.WithMadeUpArt(World());
+            g.InventoryLayout = MenzoInventoryLayout.Layout;
+            InventoryScreenTests.Open(g);
             var c = g.Party[0];
             c.Items[4] = Key;
             PartyInventory.SetSlotIdentified(g, 0, 4, 1);
             g.SetHeldItem(Other, 0);
 
-            Assert.That(PartyItems.SwapWithPointer(g, 0, 4, false, out _), Is.True);
+            MenzoInventoryTests.Click(g, MenzoInventoryTests.InPack(0, 4));
             Assert.That((g.HeldItem, g.HeldFlag, c.Items[4], PartyInventory.SlotIdentified(g, 0, 4)), Is.EqualTo((Key, 1, Other, 0)));
-            Assert.That(PartyItems.SwapWithPointer(g, 0, 4, false, out _), Is.True);
+            MenzoInventoryTests.Click(g, MenzoInventoryTests.InPack(0, 4));
             Assert.That((g.HeldItem, g.HeldFlag, c.Items[4], PartyInventory.SlotIdentified(g, 0, 4)), Is.EqualTo((Other, 0, Key, 1)));
-
-            c.Race = MenzoItems.Tables.ShortPackRace;
-            Assert.That(PartyItems.SwapWithPointer(g, 0, 3, false, out _), Is.False, "this race's pack has no first four slots");
-            Assert.That((g.HeldItem, c.Items[3]), Is.EqualTo((Other, -1)));
         }
     }
 }

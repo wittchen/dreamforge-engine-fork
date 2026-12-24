@@ -105,7 +105,6 @@ namespace DreamForge.Games
             g.PendingStoryEvent = 0;
             FailedLocks.Clear();
             ProphetSaves.Take(g, save, kept, this);
-            SoundQueue.Clear(g);
             MusicPlayer.SetVolume(g, EndHasBegun ? ProphetFilms.FilmVolume : MusicState.StartVolume);
             settled = false;
             if (g.Levels.Count > 0) Settle(ProphetSaves.Difficulty(save));
@@ -204,7 +203,7 @@ namespace DreamForge.Games
                 else if (cameFrom == 9 && (g.Level == ProphetDesert.Level || g.Level == 0x25 || g.Level == 0x26)) g.PartyHeight = MenzoHeight.Highest;
             }
             if (g.Level == ProphetDesert.Level && g.TestQuestFlag(0) != 0)
-                foreach (var f in g.Here.Fixtures) if (f.Type == 0x52) f.Type = 0x53;
+                foreach (var f in g.Here.Fixtures) if (f.Type == ProphetFilmsScenes.Desert) f.Type = ProphetFilmsScenes.DesertLater;
             ProphetPresence.Set(g, loading);
             yield break;
         }

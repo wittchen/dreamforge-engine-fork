@@ -239,13 +239,13 @@ namespace DreamForge.Simulation
         /// The load screen: the slots with the load buttons; the right button ends it (<see cref="RightButton"/>), a click on
         /// a slot's button presses it and loads the slot into the running game (<see cref="SaveGames.Load"/>):
         /// <see cref="Done"/> when loaded, <see cref="Failed"/> when the slot holds no readable save, the game then as it was.
-        /// Clicks elsewhere are ignored. The screen stays open.
+        /// Clicks elsewhere are ignored. The screen stays open. <paramref name="gameFile"/>: as in <see cref="SaveGames.Load"/>.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_screen_load")]
         [OriginalBug("B040", "the right-click exit returned without freeing the ten saved strips", "the strips are the list's pictures, gone with it", "src/game/save/save.c:444")]
         [OriginalBug("DF-E60", "a click on a slot emptied the work folder before it was known that the slot held a save, so after an empty slot's \"Could not restore game.\" every level visited came back fresh (the fork's find)",
                      "the slot is read whole first; the game stays as it was when it holds no readable save (SaveGames.Load)", "src/game/save/save.c:454-463")]
-        public static IEnumerable<Request> Load(GameState g, SaveScreenLayout l, ISaveStore store, Out<int> result)
+        public static IEnumerable<Request> Load(GameState g, SaveScreenLayout l, ISaveStore store, Out<int> result, Out<Exception> gameFile = null)
         {
             result.Value = Done;
             DrawSlotScreen(g, l, store, l.LoadButtons);
@@ -257,7 +257,7 @@ namespace DreamForge.Simulation
                 yield break;
             }
             var loaded = new Out<bool>();
-            if (store != null) yield return Request.Call(SaveGames.Load(g, store, slot.Value + 1, loaded));
+            if (store != null) yield return Request.Call(SaveGames.Load(g, store, slot.Value + 1, loaded, gameFile));
             if (!loaded.Value) result.Value = Failed;
         }
 

@@ -384,14 +384,19 @@ namespace DreamForge.Tests.Menzo
             Assert.That(Powers(g, 1), Is.EqualTo((17, 14)), "exchanged");
         }
 
-        /// <summary>Every way off the head outside the inventory screen takes the powers along: exchanged with the pointer, taken from the party, left with the pack.</summary>
+        /// <summary>Every way off the head takes the powers along: lifted with a click in the inventory, taken from the party, left with the pack.</summary>
         [TestCase("pointer")] [TestCase("taken")] [TestCase("pack")]
         public void EveryWayOffTheHeadTakesThePowers(string way)
         {
             var g = World();
             PartyInventory.Put(g, 1, Head, Helm3, 1);
             Assert.That(Powers(g, 1), Is.EqualTo((17, 16)), "on");
-            if (way == "pointer") PartyItems.SwapWithPointer(g, 1, Head, false, out _);
+            if (way == "pointer")
+            {
+                InventoryScreenTests.WithMadeUpArt(g).InventoryLayout = MenzoInventoryLayout.Layout;
+                InventoryScreenTests.Open(g);
+                MenzoInventoryTests.Click(g, MenzoInventoryTests.OnDoll(g, 1, Head));
+            }
             if (way == "taken") PartyInventory.RemoveItem(g, Helm3);
             if (way == "pack") PartyInventory.DropPack(g, 1, -1);
             Assert.That((g.Party[1].Items[Head], Powers(g, 1)), Is.EqualTo((-1, (16, 14))), "off");

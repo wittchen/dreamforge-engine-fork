@@ -326,7 +326,7 @@ namespace DreamForge.World
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                BrokeOff("an exception while the game ran");
+                BrokeOff("an exception while the game ran", ex);
                 return;
             }
             // the loop ends only with the program or the defeat, whose events Present has taken
@@ -459,12 +459,14 @@ namespace DreamForge.World
         /// The game can't go on: an exception came out of its rules or out of the presentation. A rule broken off half way is
         /// not played on with, not even when its caller could go on (the runner would resume it): the player gets a notice
         /// with the place of the log, and the game starts again with its title, without the intro. Breaking off again soon
-        /// after that start would go on for ever; then the notice leaves the game. <paramref name="why"/> goes to the log.
+        /// after that start would go on for ever; then the notice leaves the game. <paramref name="why"/> goes to the log;
+        /// when <paramref name="error"/> is a file's, the notice says it, as it names the file.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "an exception in the frame ends the run with a notice and goes back to the title, with a single rule broken off too (owner, 23.12.2026)")]
-        void BrokeOff(string why)
+        void BrokeOff(string why, Exception error = null)
         {
             if (leaving) return;
+            string file = error is System.IO.IOException || error is System.IO.InvalidDataException || error is UnauthorizedAccessException ? "\n" + error.Message : "";
             soundOutput.StopMusic();   // the output outlasts the scene (SoundOutput.Attach)
             soundOutput.StopSample();
             if (startedAgain && ran < SettledSeconds)
@@ -473,11 +475,11 @@ namespace DreamForge.World
                 runner = null;
                 SimulationKeys.TextEntry = false;
                 Log($"{why}, again right after a new start: the game stops");
-                OnScreenLog.Announce("The game ran into an error again and can't go on.", "to leave the game", () => GameStart.Leave(1));
+                OnScreenLog.Announce("The game ran into an error again and can't go on." + file, "to leave the game", () => GameStart.Leave(1));
                 return;
             }
             program.IntroDone = true;   // an intro that broke off is not tried again
-            OnScreenLog.Announce("The game ran into an error and starts again with the title. Anything not saved is lost.", "to go on");
+            OnScreenLog.Announce("The game ran into an error and starts again with the title. Anything not saved is lost." + file, "to go on");
             BackToTitle(why);
             startedAgain = true;
         }

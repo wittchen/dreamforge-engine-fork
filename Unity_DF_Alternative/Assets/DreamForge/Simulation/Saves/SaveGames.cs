@@ -192,17 +192,20 @@ namespace DreamForge.Simulation
         /// Loads slot <paramref name="slot"/> into the running game as save_read does: options, step movement, the active
         /// hand and the random numbers stay; the slot's levels replace the visited ones; then the saved level is entered.
         /// The slot is read whole first: <paramref name="loaded"/> is false, and the game untouched, when the slot holds no
-        /// readable save (DF-E60). A sequence: entering the level may say something.
+        /// readable save (DF-E60); <paramref name="gameFile"/> then gets what the game's own LEVELS.DAT threw when the save
+        /// reads and only its level, which the slot does not hold, does not. A sequence: entering the level may say something.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/save/save.c", "save_read")]
         [OriginalBug("DF-E60", "found in the fork's reading of the original, not in revenloft-re's list: loading emptied the work folder before it knew whether the slot held a save; " +
                                "on an empty or unreadable slot the game went on with every visited level coming back as in LEVELS.DAT (figures alive again, items twice)",
                      "the slot is read whole (SAVE.DAT and every level) before anything of the game changes; an empty or unreadable slot leaves the game as it was (Thomas, 19.12.2026)",
                      "src/game/save/save.c:367, :457")]
-        public static IEnumerable<Request> Load(GameState g, ISaveStore store, int slot, Out<bool> loaded)
+        public static IEnumerable<Request> Load(GameState g, ISaveStore store, int slot, Out<bool> loaded, Out<Exception> gameFile = null)
         {
             loaded.Value = false;
-            if (!Read(g, store, slot, out var save, out var levels)) yield break;
+            bool reads = Read(g, store, slot, out var save, out var levels, out var problem);
+            if (gameFile != null) gameFile.Value = problem;
+            if (!reads) yield break;
             g.Levels.Clear();
             foreach (var level in levels) g.Levels[level.Number] = level;
             g.Here = null;
@@ -213,16 +216,17 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>Whether slot <paramref name="slot"/> holds a save this game can load.</summary>
-        public static bool Readable(GameState g, ISaveStore store, int slot) => Read(g, store, slot, out _, out _);
+        public static bool Readable(GameState g, ISaveStore store, int slot) => Read(g, store, slot, out _, out _, out _);
 
         // The slot read whole: SAVE.DAT with the game's layout and every LEVnnn.DAT as a level; false when there is no
         // SAVE.DAT, a file (LEVELS.DAT too) does not read, the containers do not split by the game's capacities or the saved level is
-        // neither in the slot nor in the game.
+        // neither in the slot nor in the game; gameFile then says what LEVELS.DAT threw.
         [NotOriginal(NotOriginalKind.Addition, "a slot whose container block does not split by the game's capacities or whose level the game does not have is not loaded " +
                                                "(the original read such a file over the game's values and entered a level outside LEVELS.DAT's table)")]
-        static bool Read(GameState g, ISaveStore store, int slot, out SaveGame save, out List<LevelState> levels)
+        static bool Read(GameState g, ISaveStore store, int slot, out SaveGame save, out List<LevelState> levels, out Exception gameFile)
         {
             save = null;
+            gameFile = null;
             levels = new List<LevelState>();
             if (g.SaveLayout == null) return false;
             var files = store.ReadSlot(slot);
@@ -245,9 +249,15 @@ namespace DreamForge.Simulation
                 var capacities = Array.ConvertAll(g.Items.Containers, c => c.Capacity);
                 if (capacities.Length > 0 && !save.ReadContainers(capacities)) return false;
                 int saved = save.Level;
-                return levels.Exists(l => l.Number == saved) || g.LevelSource?.Invoke(saved) != null;
+                if (levels.Exists(l => l.Number == saved)) return true;
             }
             catch (Exception) { return false; }   // whatever a damaged file makes the readers throw
+            try { return g.LevelSource?.Invoke(save.Level) != null; }
+            catch (Exception e)
+            {
+                gameFile = e;
+                return false;
+            }
         }
 
         // The level number of a work file's name, LEV000.DAT to LEV999.DAT (any case); null for another file.

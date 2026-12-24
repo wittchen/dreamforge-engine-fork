@@ -286,8 +286,8 @@ namespace DreamForge.Games
             // revenloft-re src/engine/view/sprscale.c, vmath.c, sprites.c; checked in dotnet/DreamForge.Tests/StrahdSpriteTests.cs.
             // Strahd (NPC type 8) is drawn in two layers at his own scale (the draw list's entry) and is absent at the start of the game.
             Sprites = new SpriteLayout { CanvasHeight = 128, PixelTexels = 7f / 8f, FootTexels = 2, TowardsCamera = 1f / 8f,
-                                         Views = SpriteViewRule.Original, EmptyViewShowsNothing = true, Animate = true,
-                                         TwoLayerFirst = 0x3C, TwoLayerLast = 0x43, StillObjectType = 0x54,
+                                         EmptyViewShowsNothing = true, Animate = true,
+                                         TwoLayerFirst = 0x3C, TwoLayerLast = 0x43,
                                          FloorItemReplaced = 0x54, FloorItemReplacement = 0x58 },
             // SAVE.DAT: revenloft-re include/save_fmt.h, src/res/save_fmt.c (save_fmt_read); the record: include/records.h
             // (struct party_member), src/res/record_fmt.c. x is the column and is stored before y. Checked in
@@ -313,7 +313,6 @@ namespace DreamForge.Games
                                              ArmourClassLabel = 54, HitPointsLabel = 57, TotalXpLabel = 58 },
             Screen = StrahdScreen,
             // The character screen's RES2 pictures and the RES0 portrait effects are M's; S's are not mapped.
-            HasCharacterScreenArt = false,
             // The facing angle counts counterclockwise: angle 0 steps to row + 1, 90 to column - 1, and turning left
             // raises it (revenloft-re src/game/party/move.c move_step_vector, party_motion_update). Checked in DOSBox:
             // the quick start (angle 270) faces south, and the compass shows S (dotnet/DreamForge.Tests/FacingTests.cs).
@@ -342,7 +341,7 @@ namespace DreamForge.Games
                                      WorldSoundEntry = 11, HudEntry = 0, PortraitEntry = 2, ViewPictureEntry = 14,
                                      UiSoundEntry = 9, MonsterSoundEntry = 10, CombatSoundEntry = 12, MissileShapeEntry = 6, Combat = StrahdCombat.Tables,
                                      ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17, MusicStartVolume = StrahdMainLoop.GameInitVolume,
-                                     DrawNumbers = StrahdDrawList.SetNumbers, FrameTicks = StrahdMainLoop.FrameTicks, FilmFile = StrahdStory.FilmFile,
+                                     DrawNumbers = StrahdDrawList.SetNumbers, AnimateWalls = g => StrahdMainLoop.AnimateWallTextures(g.Here.Data.Header), FrameTicks = StrahdMainLoop.FrameTicks, FilmFile = StrahdStory.FilmFile,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
                                      Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
                                      SaveScreen = StrahdSaves.Layout,

@@ -224,9 +224,17 @@ cover), and the second build, the one released, was tried on Windows for that fi
   credits after it, and leads back to the list. On Windows also the intros and both character creations.
 - **Set up:** *Choose folder* opens in front of the window on both systems; a folder without a game is refused with its
   reason; *Menzoberranzan* set up from a chosen folder turns *Ready*.
-- **A missing game file** is named on the screen or in the list, and the way back to the list works.
-- **Seen, not put right:** on Windows *Quit* loses the log of the game just played, since the new program writes
-  `Player.log` anew before the old one lets go of it.
+- **A missing game file** is named on the screen or in the list, and the way back to the list works. One case was
+  silent: `LEVELS.DAT` gone while the title of *Menzoberranzan* already stood, *Continue* came back to the title without a
+  word. Put right after this version for all three games (tested without Unity; the notice itself not yet seen in the app).
+- **Seen, not put right in this version:** on Windows *Quit* loses the log of the game just played: the new program
+  writes `Player.log` anew, presumably because the old one still has it open, and `Player-prev.log` stays older. Since
+  then the game copies its log to `Player-prev.log` itself before it starts the new program
+  (`ProgramRestart.KeepLog`; the copying is tested without Unity). Still to be checked on Windows, with an installed build and
+  `%USERPROFILE%\AppData\LocalLow\wittchen\DreamForge` open: play a game from the list and choose *Quit*;
+  `Player-prev.log` then is of this minute, holds the game's `[SIM]` lines and ends with *the log up to here is kept*
+  or, if the new program could rename the file after all, with the end of the run. The same after the notice of a game
+  that can't start (rename its `OBJECTS.DAT` while the list is open), and after an update from the list.
 - **Not tried:** the sound by ear (all runs were mute), and the macOS app of the second build.
 
 On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and packages of its own low version numbers in a local folder

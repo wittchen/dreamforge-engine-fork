@@ -135,8 +135,17 @@ namespace DreamForge.World
             return t;
         }
 
-        /// <summary>The original texture of <paramref name="key"/> as PNG (the override is ignored), for exporting.</summary>
-        public byte[] OriginalPng(int key) => ImageConversion.EncodeToPNG(Original(key));
+        /// <summary>
+        /// The original texture of <paramref name="key"/> as PNG and its size (the override is ignored), for exporting:
+        /// decoded anew in the cache's palette, since the texture kept may be in an earlier one (<see cref="Recolour"/>).
+        /// </summary>
+        public byte[] OriginalPng(int key, out Vector2Int size)
+        {
+            var t = Decode(key);
+            size = new Vector2Int(t.width, t.height);
+            try { return ImageConversion.EncodeToPNG(t); }
+            finally { UnityEngine.Object.Destroy(t); }
+        }
 
         /// <summary>Problems met while decoding (e.g. a shape whose canvas is not 64 x 192).</summary>
         public System.Collections.Generic.List<string> Warnings { get; } = new System.Collections.Generic.List<string>();
@@ -273,8 +282,11 @@ namespace DreamForge.World
 
         readonly Dictionary<int, Texture2D> originals = new Dictionary<int, Texture2D>();
 
-        /// <summary>The decoded original of <paramref name="key"/> (also when an override is drawn).</summary>
-        public Texture2D Original(int key)
+        /// <summary>
+        /// The decoded original of <paramref name="key"/> (also when an override is drawn), for its size and which of its
+        /// texels are drawn: its colours may be those of an earlier palette (<see cref="Recolour"/>).
+        /// </summary>
+        Texture2D Original(int key)
         {
             var t = Texture(key);
             return originals.TryGetValue(key, out var o) ? o : t;

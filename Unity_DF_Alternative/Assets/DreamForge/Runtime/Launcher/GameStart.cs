@@ -94,6 +94,9 @@ namespace DreamForge.Launcher
 
         static bool StartAnew()
         {
+            if (Application.platform == RuntimePlatform.WindowsPlayer)
+                try { ProgramRestart.KeepLog(Application.consoleLogPath, Debug.Log); }
+                catch (Exception e) { Debug.LogWarning($"[Launcher] the log is not kept for the new start: {e.GetType().Name}: {e.Message}"); }
             try
             {
                 bool mac = Application.platform == RuntimePlatform.OSXPlayer;
