@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using DreamForge.Core;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using DreamForge.Tests.World;
@@ -16,9 +17,10 @@ namespace DreamForge.Tests.State
 {
     public class MainLoopTests
     {
-        static GameState Driver(int loop)
+        static GameState Driver(int loop, PlayStyle style = PlayStyle.Modern)
         {
             var g = new GameState { Facing = 100 };
+            g.UseStyle(style);
             for (int k = 0; k < MotionState.Axes; k++)
             {
                 g.Motion.Accel[k] = (short)(10 + k);
@@ -52,9 +54,16 @@ namespace DreamForge.Tests.State
         [TestCase(12, 0x4d, 0, "(2,0,34)", "(1,0,12,0,0,0)")]
         [TestCase(14, 0x4b, 0, "(2,0,-34)", "(1,0,-12,0,0,0)")]
         [TestCase(16, 0x4c, 0, "(0,0,0)", "(0,0,0,0,0,0)")]
-        public void AKeyGivesTheFramesMotion(int loop, int key, int held, string motion, string velocity)
+        // PlayStyle.Original: main1's own numbers
+        [TestCase(0, 0x48, 0, "(-15,0,0)", "(-6,0,0,0,0,0)", PlayStyle.Original)]
+        [TestCase(1, 0x48, 0x47, "(-48,-48,0)", "(-19,-19,0,0,-19,0)", PlayStyle.Original)]
+        [TestCase(3, 0x50, 0, "(12,0,0)", "(5,0,0,0,0,0)", PlayStyle.Original)]
+        [TestCase(4, 0x50, 0x47, "(37,-38,0)", "(15,-15,0,0,0,-15)", PlayStyle.Original)]
+        [TestCase(12, 0x4d, 0, "(2,0,12)", "(1,0,12,0,0,0)", PlayStyle.Original)]
+        [TestCase(0, 0x48, 0x4b, "(-15,0,0)", "(-6,0,0,0,0,0)", PlayStyle.Original, Description = "two keys: the last one alone")]
+        public void AKeyGivesTheFramesMotion(int loop, int key, int held, string motion, string velocity, PlayStyle style = PlayStyle.Modern)
         {
-            var g = Driver(loop);
+            var g = Driver(loop, style);
             if (held != 0) Hold(g, held);
             g.Input.Key = key;
             using var frames = StrahdMainLoop.Loop(g).GetEnumerator();

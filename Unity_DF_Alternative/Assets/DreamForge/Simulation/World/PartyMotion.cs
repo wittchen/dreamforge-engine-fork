@@ -675,7 +675,7 @@ namespace DreamForge.Simulation
             }
             if (m.Forward < 0)
             {
-                bool full = m.Forward == -PartyDrive.FullForward && !g.StepMovement;
+                bool full = g.Style != PlayStyle.Original && m.Forward == -PartyDrive.FullForward && !g.StepMovement;
                 var from = (g.Level, g.PartyY, g.PartyX);
                 yield return Request.Call(MoveDir(g, ang, 0x96 * -m.Forward));      // B108: the original took (short)-forward
                 if (full && g.Here != null && !g.WorldMapPending && from == (g.Level, g.PartyY, g.PartyX))

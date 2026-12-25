@@ -119,7 +119,12 @@ namespace DreamForge.World
         public void SetHdSky(HdArt art, ColorsFile colors, int set)
         {
             string res = scene.Layout?.SkyPictures;
-            if (hdSky == null && (res == null || !art.HasAny(res))) return;
+            if (res == null || !art.HasAny(res))     // also when the pictures are the original's from now on (HdArt.Off)
+            {
+                hdSky?.Destroy();
+                hdSky = null;
+                return;
+            }
             hdSky ??= new HdSkyView(art, res, quad.transform, material);
             hdSky.SetColours(colors, set, palette);
         }
@@ -150,12 +155,13 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The original's options Floors, Ceiling and Sky (ViewBackdrop.Scene.FloorsOn, CeilingOn, SkyOn); a change forces
-        /// a redraw.
+        /// The original's options Floors, Ceiling and Sky (ViewBackdrop.Scene.FloorsOn, CeilingOn, SkyOn) and whether floor and
+        /// ceiling lie as the original draws them (OriginalRows); a change forces a redraw.
         /// </summary>
-        public void SetOptions(bool floors, bool ceiling, bool sky)
+        public void SetOptions(bool floors, bool ceiling, bool sky, bool originalRows)
         {
-            if (scene.FloorsOn == floors && scene.CeilingOn == ceiling && scene.SkyOn == sky) return;
+            if (scene.FloorsOn == floors && scene.CeilingOn == ceiling && scene.SkyOn == sky && scene.OriginalRows == originalRows) return;
+            scene.OriginalRows = originalRows;
             scene.FloorsOn = floors;
             scene.CeilingOn = ceiling;
             scene.SkyOn = sky;

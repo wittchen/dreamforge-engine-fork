@@ -50,7 +50,7 @@ namespace DreamForge.Games
                 if (StrahdHooks.IsHostileType(type)) return 1;
             }
             else if (kind == WorldClicks.SightFixture && index >= 0 && index < g.Here.Fixtures.Count && IsClickableFixture(g.Here.Fixtures[index].Type))
-                return 3;
+                return g.Style == PlayStyle.Original ? 2 : 3;
             return 0;
         }
 

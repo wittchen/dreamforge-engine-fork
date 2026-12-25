@@ -64,6 +64,7 @@ The games play with the original's mouse and keyboard. What this engine adds:
 |---|---|
 | **W A S D** or arrows | walk and step sideways; two together walk at a slant |
 | **M** | mouse look on or off (off by default; the game list has the same switch) |
+| **O** | original mode on or off, at any time in play (off by default; the game list has the same switch) |
 | **H** | the original's frame away, the view in the whole window with a party strip |
 | **P** | the party strip away or back |
 
@@ -77,6 +78,8 @@ The pointer is always free. With **mouse look** on, the right button looks aroun
 | **X** | the next hand |
 
 Over something you can take or use, the pointer is a hand; over someone you can talk to, a speech bubble.
+
+**Original mode** plays and looks as the games did in 1994 and 1995: their walking with its slow start and long run-out, one key at a time, the pace of their fights, their pointer, floor, ceiling and pictures, things as high above the floor as they were drawn, and no mouse look, HD pictures or in-between frames. Switched off, all of it is back as you had it. Bugs of the originals that DreamForge fixes stay fixed.
 
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.

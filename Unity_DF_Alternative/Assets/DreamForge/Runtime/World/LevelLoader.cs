@@ -100,7 +100,7 @@ namespace DreamForge.World
         {
             get
             {
-                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile) };
+                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile), Off = originalArt };
                 return hdArt;
             }
         }
@@ -952,10 +952,11 @@ namespace DreamForge.World
             textureCache?.Dispose();
             spriteCache?.Dispose();
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode, WallsByIndex = shadeTables != null };
-            if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
+            bool hd = hdOverrides && hdFolder != null && !originalArt;
+            if (hd) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) { WallShading = SpriteShadeMode } : null;
-            if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
+            if (spriteCache != null && hd) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
             shadeColours = null;
             shadeColoursOf = (-1, -1, null);
             ShowOverridesOfPlace();
@@ -1053,6 +1054,30 @@ namespace DreamForge.World
             if (root != null && Simulated && shownLevelState == host.State.Here) RebuildWalls();
         }
 
+        /// <summary>The art is the original's alone (<see cref="UseStyle"/>).</summary>
+        [NonSerialized] bool originalArt;
+
+        /// <summary>Counts the changes between the original's art and the HD pictures: what keeps pictures it made makes them anew with another number.</summary>
+        public int ArtVersion { get; private set; }
+
+        /// <summary>
+        /// Shows the game in <paramref name="style"/> from now on (SimulationHost, with every picture it takes over). In
+        /// PlayStyle.Original no HD picture is shown and nothing is set down on the floor, so the texture caches and
+        /// the level shown are made anew, as with <see cref="UsePaletteIntensity"/>.
+        /// </summary>
+        public void UseStyle(PlayStyle style)
+        {
+            bool original = style == PlayStyle.Original;
+            if (original == originalArt) return;
+            originalArt = original;
+            ArtVersion++;
+            if (hdArt != null) hdArt.Off = original;
+            backdropChanged = true;     // the sky
+            if (colors == null) return;
+            CreateTextureCaches();
+            if (root != null && Simulated && shownLevelState == host.State.Here) RebuildWalls();
+        }
+
         /// <summary>
         /// The options Floors, Ceiling, Sky and Sprite Dithering in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
         /// decal.c): the picture behind the view fills a half whose option is off with the level's colour
@@ -1063,7 +1088,7 @@ namespace DreamForge.World
         {
             var g = host.State;
             bool floors = g.Options.Floors != 0, ceiling = g.Options.Ceiling != 0;
-            backdrop.SetOptions(floors, ceiling, g.SkyOption);
+            backdrop.SetOptions(floors, ceiling, g.SkyOption, originalArt);
             int eyeAndMap = 0, mapOnly = ViewBackdropView.MapOnlyLayer;
             if (decalPart != null && decalPart.layer != (floors ? eyeAndMap : mapOnly)) decalPart.layer = floors ? eyeAndMap : mapOnly;
             if (ceilingDecalPart != null && ceilingDecalPart.layer != (ceiling ? eyeAndMap : mapOnly)) ceilingDecalPart.layer = ceiling ? eyeAndMap : mapOnly;
@@ -1147,7 +1172,7 @@ namespace DreamForge.World
         /// <summary>The soft shadows on the ground under what stands on it, while the eye sees the floor in the picture behind the view.</summary>
         void ShowGroundShadows()
         {
-            if (player == null || !Simulated || backdrop == null || !backdrop.Visible) { groundShadows?.Hide(); return; }
+            if (player == null || !Simulated || originalArt || backdrop == null || !backdrop.Visible) { groundShadows?.Hide(); return; }
             groundShadows ??= new GroundShadowView(transform);
             groundShadows.Show(player.Eye, host.State, spriteCache, Sprites, FigureMeasures(), WallTexels);
         }
@@ -1616,7 +1641,7 @@ namespace DreamForge.World
             var sv = go.AddComponent<SpriteViews>();
             var lowered = new float[per];
             bool onFloor = false;
-            if (!flies)
+            if (!flies && !originalArt)
                 for (int p = 0; p < per; p++)
                 {
                     onFloor = GroundShadow.SetDown(host.State.DrawTables, sl, WallTexels, kind, type, p, 0, spriteCache.FootRows, out double by);
@@ -2150,7 +2175,7 @@ namespace DreamForge.World
             sb.Append("  controls: the original's clicks: hold the left button in the view to move or turn (zones), click an item to take it and the view to throw it, " +
                           "a portrait for the inventory (a right click leaves it, Delete drops the held item); the top right button for the menu; " +
                           "arrow keys, W/A/S/D and the keypad move, T, R, B, Q, Space and Shift go to the game as its keys; C and 1-4 click a portrait; " +
-                          "M mouse look, left Alt frees its pointer, X its next hand, P party panel, H game screen frame, Esc release" +
+                          "M mouse look, X its next hand, O as the original, P party panel, H game screen frame, Esc release" +
                           (SystemKeys.DeveloperHelps ? "; in the editor only: L on-screen log, - = texel aspect, Tab top-down view\n" : "\n"));
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
             foreach (var kv in meshes.WallTypeCells)

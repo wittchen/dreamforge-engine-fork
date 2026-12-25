@@ -207,6 +207,20 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100")]
         public int HandPace = 100;
+        /// <summary>The figures' and the hands' pace the rules go by: the game's own, in <see cref="PlayStyle.Original"/> the original's.</summary>
+        public int FigurePaceNow => Style == PlayStyle.Original ? 100 : FigurePace;
+        public int HandPaceNow => Style == PlayStyle.Original ? 100 : HandPace;
+        /// <summary>How the game plays and looks; the presentation sets it for a new state and switches it (<see cref="InputKind.Style"/>). A load leaves it.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the switch between the original's handling and the fork's (PlayStyle)")]
+        public PlayStyle Style { get; private set; }
+
+        /// <summary>Plays in <paramref name="style"/> from now on (<see cref="MotionState.Use"/>).</summary>
+        public void UseStyle(PlayStyle style)
+        {
+            if (style == Style) return;
+            Style = style;
+            Motion.Use(style);
+        }
         /// <summary>The message line: its text, the tick it expires, and whether it waits to be drawn (gh->msg_text, g_msg_expire_tick, pnl->msg_pending).</summary>
         public string MessageText = "";
         public uint MessageExpires = unchecked((uint)-1);
@@ -613,6 +627,10 @@ namespace DreamForge.Simulation
                 case InputKind.Look:
                     Input.MouseLook = (e.Code & 1) != 0;
                     Input.Looking = (e.Code & 2) != 0;
+                    break;
+                case InputKind.Style:
+                    UseStyle((PlayStyle)e.Code);
+                    if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen) PostMessage(Style == PlayStyle.Original ? "Original mode on" : "Original mode off");
                     break;
                 case InputKind.NextHand:
                     if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen && !MenuOpen) Mouse.ClickPush(this, 0, 0, Mouse.ClickNextHand);

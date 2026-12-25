@@ -766,10 +766,10 @@ namespace DreamForge.Launcher
             float tileWidth = (ListWidth - TileGap * (games.Count - 1)) / games.Count;
             for (int i = 0; i < games.Count; i++) DrawTile(games[i], new Rect(Left + i * (tileWidth + TileGap), TileTop, tileWidth, PictureHeight + InfoHeight));
 
-            var settings = new Rect(Left, 980, ListWidth, 230);
+            var settings = new Rect(Left, 966, ListWidth, 262);
             Fill(settings, Panel);
-            GUI.Label(new Rect(settings.x + 40, settings.y + 12, 600, 40), "Settings", Colour(small, Dim));
-            DrawSettings(new Rect(settings.x + 40, settings.y + 60, settings.width - 80, 156));
+            GUI.Label(new Rect(settings.x + 40, settings.y + 8, 600, 40), "Settings", Colour(small, Dim));
+            DrawSettings(new Rect(settings.x + 40, settings.y + 50, settings.width - 80, 202));
 
             DrawSetup();
             if (GUI.Button(new Rect(Left + ListWidth - 300, 1240, 300, 76), "Saves folder", buttonOff)) OpenSavesFolder();
@@ -834,24 +834,28 @@ namespace DreamForge.Launcher
         }
 
         /// <summary>
-        /// The settings rows, under their heading: the mouse-look switch (settings.json, presentation.mouseLook) and the
-        /// in-between frames switch (presentation.inBetweenFrames).
+        /// The settings rows, under their heading: the switch between the original's handling and look and the fork's
+        /// (settings.json, presentation.style), mouse look (presentation.mouseLook) and the in-between frames (presentation.inBetweenFrames).
         /// </summary>
         void DrawSettings(Rect area)
         {
             var p = engineSettings.Presentation;
-            bool on = p.MouseLook == MouseLook.Look;
-            GUI.Label(new Rect(area.x, area.y + 10, 340, 56), "Mouse look", title);
-            if (GUI.Button(new Rect(area.x + 360, area.y, 140, 64), on ? "On" : "Off", on ? button : buttonOff))
-                Toggle(() => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
-            string hint = settingsError ?? "In play: hold the right button to look around, M on or off, X next hand";
-            GUI.Label(new Rect(area.x + 560, area.y + 14, area.width - 560, 56), hint, Colour(small, settingsError != null ? WarningColour : Dim));
+            bool original = p.Style == PlayStyle.Original;
+            Row(0, "Original mode", original, "Its walking, fights, pointer and pictures, without the two below; O in play",
+                () => p.Style = p.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original, () => $"style {p.Style}");
+            Row(1, "Mouse look", p.MouseLook == MouseLook.Look, "In play: hold the right button to look around, M on or off, X next hand",
+                () => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
+            Row(2, "In-between frames", p.InBetweenFrames, "The camera glides between the original's pictures",
+                () => p.InBetweenFrames = !p.InBetweenFrames, () => $"in-between frames {(p.InBetweenFrames ? "on" : "off")}");
 
-            float row = area.y + 80;
-            GUI.Label(new Rect(area.x, row + 10, 340, 56), "In-between frames", title);
-            if (GUI.Button(new Rect(area.x + 360, row, 140, 64), p.InBetweenFrames ? "On" : "Off", p.InBetweenFrames ? button : buttonOff))
-                Toggle(() => p.InBetweenFrames = !p.InBetweenFrames, () => $"in-between frames {(p.InBetweenFrames ? "on" : "off")}");
-            GUI.Label(new Rect(area.x + 560, row + 14, area.width - 560, 56), "The camera glides between the original's pictures", Colour(small, Dim));
+            void Row(int n, string name, bool on, string hint, Action flip, Func<string> what)
+            {
+                float y = area.y + n * 70;
+                GUI.Label(new Rect(area.x, y + 7, 340, 52), name, title);
+                if (GUI.Button(new Rect(area.x + 360, y, 140, 60), on ? "On" : "Off", on ? button : buttonOff)) Toggle(flip, what);
+                bool problem = n == 0 && settingsError != null;
+                GUI.Label(new Rect(area.x + 560, y + 12, area.width - 560, 52), problem ? settingsError : hint, Colour(small, problem ? WarningColour : Dim));
+            }
         }
 
         /// <summary>Flips a switch with <paramref name="flip"/> and writes the file; when it can't be written, flips it back. <paramref name="what"/> names the new value for the log.</summary>

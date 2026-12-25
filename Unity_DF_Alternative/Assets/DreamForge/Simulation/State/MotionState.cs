@@ -27,6 +27,28 @@ namespace DreamForge.Simulation
         /// <summary>The speed limits the main loop sets before it starts and move_reset_limits restores (the original's: 0xa0 for axes 0, 2 and 3).</summary>
         public static readonly short[] DefaultLimits = { FullVelocity, 0x50, FullVelocity, FullVelocity, 0x50, 0x50 };
 
+        /// <summary>The original's own numbers, for <see cref="PlayStyle.Original"/>.</summary>
+        [PortedFrom("revenloft-re", "src/app/code2/main_data.c", "g_move_accel, g_move_decel")]
+        static readonly short[] OriginalAccel = { 10, 0xf, 10, 0x14, 10, 10 };
+        static readonly short[] OriginalDecel = { 0x19, 0x50, 0x14, 0x14, 0x19, 0x19 };
+        static readonly short[] OriginalLimits = { 0xa0, 0x50, 0xa0, 0xa0, 0x50, 0x50 };
+
+        /// <summary>The speed limits <see cref="MovePanel.ResetLimits"/> restores in <paramref name="style"/>.</summary>
+        public static short[] LimitsOf(PlayStyle style) => style == PlayStyle.Original ? OriginalLimits : DefaultLimits;
+
+        /// <summary>Walks as <paramref name="style"/> does from now on; the party stands first, since the speeds of the two are not the same.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the switch between the original's handling and the fork's (PlayStyle)")]
+        public void Use(PlayStyle style)
+        {
+            bool original = style == PlayStyle.Original;
+            System.Array.Copy(original ? OriginalAccel : DefaultAccel, Accel, Axes);
+            System.Array.Copy(original ? OriginalDecel : DefaultDecel, Decel, Axes);
+            System.Array.Copy(LimitsOf(style), Limit, Axes);
+            System.Array.Clear(Velocity, 0, Axes);
+            Forward = Turn = Strafe = Slant = 0;
+            BothAxes = false;
+        }
+
         /// <summary>Velocity per axis (g_move_vel).</summary>
         public readonly short[] Velocity = new short[Axes];
         /// <summary>Acceleration, deceleration and speed limit per axis (g_move_accel, g_move_decel, g_move_limit..5).</summary>

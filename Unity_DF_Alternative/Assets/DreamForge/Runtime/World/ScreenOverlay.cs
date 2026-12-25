@@ -75,7 +75,7 @@ namespace DreamForge.World
         GameFrame frame;
         ColorsFile colors;
         Texture2D view, message, page, full;
-        int version = -1, set = -1, intensity;
+        int version = -1, set = -1, intensity, artVersion;   // LevelLoader.ArtVersion
         (int Palette, bool Dimmed) screenSet = (-1, false);
         readonly PaletteFade fade = new PaletteFade();
         bool pageShown, viewShown, fullShown;
@@ -117,7 +117,8 @@ namespace DreamForge.World
             // A film draws each picture anew on the whole-screen layer (its list starts again: Full.Resets) and fades through
             // its palette alone (FilmPaletteVersion); neither counts the layers' version.
             var filmNow = (film, film ? FilmPaletteVersion : 0, film && Layers.FullOpen ? Layers.Full.Resets : 0);
-            bool changed = Layers.Version != version || PaletteSet != set || (ScreenPalette, ScreenPaletteDimmed) != screenSet || PaletteIntensity != intensity;
+            bool changed = Layers.Version != version || PaletteSet != set || (ScreenPalette, ScreenPaletteDimmed) != screenSet || PaletteIntensity != intensity
+                           || loader.ArtVersion != artVersion;
             if (!changed && !fullGrew && filmNow == filmSeen) return;
             if (colors == null)
             {
@@ -125,6 +126,8 @@ namespace DreamForge.World
                 if (path == null) { Debug.LogWarning($"[SCREENS] {error}"); Layers = null; return; }
                 colors = ColorsFile.Open(path);
             }
+            if (loader.ArtVersion != artVersion) fullHd = null;     // composed from the start, when it shows HD pictures again
+            artVersion = loader.ArtVersion;
             var palette = ScreenPalettes.Brightened(colors.Get(Mathf.Max(0, PaletteSet)), PaletteIntensity);
             if (changed || fullGrew)   // a film's new picture or palette alone redraws only the whole-screen layer
             {

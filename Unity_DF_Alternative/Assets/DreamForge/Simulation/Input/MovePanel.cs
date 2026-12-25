@@ -135,6 +135,6 @@ namespace DreamForge.Simulation
 
         /// <summary>The six speed limits back to their defaults.</summary>
         [PortedFrom("revenloft-re", "src/game/party/movement.c", "move_reset_limits")]
-        public static void ResetLimits(GameState g) => System.Array.Copy(MotionState.DefaultLimits, g.Motion.Limit, MotionState.Axes);
+        public static void ResetLimits(GameState g) => System.Array.Copy(MotionState.LimitsOf(g.Style), g.Motion.Limit, MotionState.Axes);
     }
 }

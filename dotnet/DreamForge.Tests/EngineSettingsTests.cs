@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DreamForge.Core;
 using DreamForge.Settings;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -76,12 +77,14 @@ namespace DreamForge.Tests
             var s = EngineSettings.Load(path, null);
             s.Presentation.MouseLook = MouseLook.Look;
             s.Presentation.LookSensitivity = 0.2;
+            s.Presentation.Style = PlayStyle.Original;
             s.Languages["strahd"] = "de";
             s.Save(path);
 
             var again = EngineSettings.Load(path, null);
             Assert.That(again.Presentation.MouseLook, Is.EqualTo(MouseLook.Look));
             Assert.That(again.Presentation.LookSensitivity, Is.EqualTo(0.2));
+            Assert.That(again.Presentation.Style, Is.EqualTo(PlayStyle.Original));
             Assert.That(again.Languages, Is.EqualTo(new Dictionary<string, string> { ["strahd"] = "de" }));
             var json = JObject.Parse(File.ReadAllText(path));
             Assert.That((string)json["simulation"]["pathfinder"], Is.EqualTo("Original"));

@@ -1,3 +1,7 @@
+## Next version, not out yet
+
+- **Original mode:** plays and looks as the games did in the nineties: their walking, the pace of their fights, their pointer, floor and pictures, without mouse look, HD pictures and in-between frames. O switches it at any time in play; the switch in the game list decides how a game starts.
+
 ## 0.6.0, 25 December 2026
 
 - **Walking:** the party is at its full pace at once and stops when you let go of the key. Ahead it walks more slowly than before at full speed, back and to the side almost as fast as ahead.

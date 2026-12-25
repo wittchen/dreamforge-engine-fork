@@ -33,16 +33,18 @@ namespace DreamForge.Settings
         public MouseLook MouseLook = MouseLook.Original;
         /// <summary>Degrees the view turns or tilts per pixel of mouse movement in <see cref="Settings.MouseLook.Look"/>.</summary>
         public double LookSensitivity = DefaultLookSensitivity;
+        /// <summary>How a game starts, as the original or modern; O switches it for the running game only.</summary>
+        public PlayStyle Style = PlayStyle.Modern;
         /// <summary>With the simulation the camera glides between two scenes (World.SceneInBetween); off as in the original.</summary>
         [NotOriginal(NotOriginalKind.Addition, "in-between frames: the original shows the party's place only at its scenes")]
         public bool InBetweenFrames;
     }
 
     /// <summary>
-    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false },
+    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false, "style": "Modern" },
     /// "languages": { "strahd": "de" }, "newsShown": "0.6.0" }</c>. A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
-    /// behaviour. Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
+    /// behaviour (of the style the fork's). Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
     /// be read is never written over (<see cref="Problem"/>).
     /// </summary>
     public sealed class EngineSettings
@@ -51,7 +53,7 @@ namespace DreamForge.Settings
         public const string FileName = "settings.json";
 
         const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity",
-                     InBetweenKey = "inBetweenFrames", LanguagesKey = "languages", NewsKey = "newsShown";
+                     InBetweenKey = "inBetweenFrames", StyleKey = "style", LanguagesKey = "languages", NewsKey = "newsShown";
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
 
@@ -127,6 +129,12 @@ namespace DreamForge.Settings
                 if (inBetween.Type == JTokenType.Boolean) settings.Presentation.InBetweenFrames = (bool)inBetween;
                 else log?.Invoke($"{FileName}: {PresentationKey}.{InBetweenKey} '{inBetween}' is no true or false, false instead");
             }
+            var style = section[StyleKey];
+            if (style != null)
+            {
+                if (TryName(style, out PlayStyle value)) settings.Presentation.Style = value;
+                else log?.Invoke($"{FileName}: {PresentationKey}.{StyleKey} '{style}' is unknown, {PlayStyle.Modern} instead");
+            }
             return settings;
         }
 
@@ -160,6 +168,7 @@ namespace DreamForge.Settings
             section[MouseLookKey] = Presentation.MouseLook.ToString();
             section[SensitivityKey] = Presentation.LookSensitivity;
             section[InBetweenKey] = Presentation.InBetweenFrames;
+            section[StyleKey] = Presentation.Style.ToString();
             if (Languages.Count > 0) file[LanguagesKey] = JObject.FromObject(Languages);
             else file.Remove(LanguagesKey);
             if (NewsShown != null) file[NewsKey] = NewsShown;

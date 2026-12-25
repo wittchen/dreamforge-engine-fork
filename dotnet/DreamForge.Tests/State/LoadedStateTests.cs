@@ -74,7 +74,7 @@ namespace DreamForge.Tests.State
             "Clicks", "Controls", "LevelLayout", "SaveLayout", "ViewLayout", "RegionData", "FrameTicks", "FigurePace", "HandPace", "WorldSoundBase", "UiSoundBase", "MonsterSoundBase",
             "CombatSoundBase", "MissileShapeBase", "InventoryLayout", "DialogueLayout", "TitleLayout", "SaveScreen", "SaveStore", "Art", "Automap.Layout", "Automap.FileFolder",
             "Dialogue.Rules", "Dialogue.ResBase", "Dialogue.ScriptBase", "Dialogue.VoiceSoundBase", "Dialogue.ScriptSoundBase", "Dialogue.MusicBase",
-            "Motion.Accel", "Motion.Decel", "Motion.Limit", "prophet: Story.plainTypes",
+            "Motion.Accel", "Motion.Decel", "Motion.Limit", "Style", "prophet: Story.plainTypes",
             "Options", "StepMovement", "SkyOption", "Distancing", "Input.DoubleClickSpeed", "Sound.Enabled", "Sound.PlayerVolume", "Music.Enabled", "Music.PlayerVolume", "Music.FadeTime",
         };
 

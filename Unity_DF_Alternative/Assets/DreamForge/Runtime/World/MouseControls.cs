@@ -29,6 +29,9 @@ namespace DreamForge.World
     /// to use under it, the item or figure nearest to it counts (Simulation.ClickReach). A click while looking around never
     /// walks (Simulation.WorldClicks.Click).
     ///
+    /// O switches the running game between the original's handling and look and the fork's (PlayStyle, SimulationHost.Style);
+    /// in the original's there is no mouse look and M does nothing, and it comes back as it was.
+    ///
     /// INFERRED from data (docs/formats/images.md, "Cursors"):
     /// - RES0 entry 58 holds the cursors (16 x 32, in the play screen's palette: PortraitEffects): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
     ///   4 forward, 5 turn right, 6 turn around left, 7 turn around right, 8 strafe left, 9 back, 10 strafe right,
@@ -60,7 +63,7 @@ namespace DreamForge.World
         int putBack;    // frames left in which the system's pointer goes back there
 
         /// <summary>Mouse look for the running game (M switches it); settings.json sets it when the scene starts.</summary>
-        public bool MouseLookOn { get => mouseLook; set => mouseLook = value; }
+        public bool MouseLookOn { get => mouseLook && loader.Host?.Style != PlayStyle.Original; set => mouseLook = value; }
         /// <summary>The mouse ray through GUI point <paramref name="p"/>, from the player's eye.</summary>
         public Ray RayAt(Vector2 p) => loader.Player.Eye.ScreenPointToRay(new Vector3(p.x, Screen.height - p.y, 0));
 
@@ -78,6 +81,7 @@ namespace DreamForge.World
             var fx = GetComponent<PortraitEffects>();
             int entry = loader.Profile.Screen?.CursorEntry ?? CursorEntry;
             cursorsIntensity = loader.PaletteIntensity;
+            cursorsVersion = loader.ArtVersion;
             cursors = fx?.Frames(entry);
             if (fx != null) cursorSize = fx.OriginalSize(entry);
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[MOUSE] " + line));
@@ -113,7 +117,7 @@ namespace DreamForge.World
         }
 
         /// <summary>Mouse look is on and the game asks for a place on the screen (yes or no, which member): the pointer is free for it, as on the game's own screens.</summary>
-        bool QuestionOpen => mouseLook && loader.Host?.State != null && loader.Host.State.Input.Asked == PointerQuestion.Place;
+        bool QuestionOpen => MouseLookOn && loader.Host?.State != null && loader.Host.State.Input.Asked == PointerQuestion.Place;
 
         // ---- input ----
 
@@ -127,14 +131,17 @@ namespace DreamForge.World
             var player = loader.Player;
             var host = loader.Host;
             if (player == null || host == null) return;
-            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // text entry: M and X are the game's text
-            if (kb != null && kb.mKey.wasPressedThisFrame) mouseLook = !mouseLook;   // this game only; settings.json stays
+            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // text entry: M, X and O are the game's text
+            // for this game only; settings.json stays
+            if (kb != null && kb.oKey.wasPressedThisFrame) host.Style = host.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original;
+            if (kb != null && kb.mKey.wasPressedThisFrame && host.Style != PlayStyle.Original) mouseLook = !mouseLook;
+            bool look = MouseLookOn;
 
             var mouse = Mouse.current;
             // The game's own screens and questions and the view from above (Tab) have the mouse.
             bool taken = !player.InputEnabled || SimScreenOpen || QuestionOpen;
             Vector2 p = mouse != null ? PointerAt(mouse) : kept;
-            bool canLook = mouseLook && mouse != null && !taken && !host.Captured && !(host.State != null && host.State.Screen.PageOpen)
+            bool canLook = look && mouse != null && !taken && !host.Captured && !(host.State != null && host.State.Screen.PageOpen)
                            && (pointer.HasButton || OverView(p));
             bool looked = pointer.Looking;
             bool rightClick = pointer.Update(canLook, mouse != null && mouse.rightButton.wasPressedThisFrame, mouse != null && mouse.rightButton.isPressed,
@@ -143,10 +150,10 @@ namespace DreamForge.World
             else if (looked) putBack = 2;   // the lock left the system's pointer at the window's centre; it ends after this frame's Update
             else if (putBack > 0) putBack--;
             if (putBack > 0 && mouse != null) mouse.WarpCursorPosition(new Vector2(kept.x, Screen.height - kept.y));
-            host.MouseLook = mouseLook;
+            host.MouseLook = look;
             host.Looking = pointer.Looking;
-            host.NextHand = mouseLook && player.InputEnabled && kb != null && kb.xKey.wasPressedThisFrame;
-            player.MouseLook = mouseLook;
+            host.NextHand = look && player.InputEnabled && kb != null && kb.xKey.wasPressedThisFrame;
+            player.MouseLook = look;
             player.PointerLocked = pointer.Looking || host.Captured && !taken;   // the game's captured mouse has no pointer either
             player.LookSensitivity = lookSensitivity;
             if (mouse == null)
@@ -242,7 +249,7 @@ namespace DreamForge.World
             if (inView) sightIndex = loader.SightAt(RayAt(p), out sightKind);
             var state = host.State;
             // mouse look's pointer forgives a near miss, unless what is exactly under it can be used
-            if (inView && mouseLook && state != null && WorldClicks.LookTarget(state, sightKind, sightIndex) == 0
+            if (inView && MouseLookOn && state != null && WorldClicks.LookTarget(state, sightKind, sightIndex) == 0
                 && (state.Input.Asked == PointerQuestion.Figure || !WorldClicks.WallUsableAt(state, s.y, s.x)))
             {
                 float pixel = ViewRect().width / GameFrame.Viewport.width;
@@ -254,7 +261,7 @@ namespace DreamForge.World
                 host.SightKind = sightKind;
                 host.SightIndex = sightIndex;
             }
-            simTarget = state == null || own ? 0 : mouseLook ? WorldClicks.LookTarget(state, sightKind, sightIndex) : WorldClicks.PointerTarget(state, sightKind, sightIndex);
+            simTarget = state == null || own ? 0 : MouseLookOn ? WorldClicks.LookTarget(state, sightKind, sightIndex) : WorldClicks.PointerTarget(state, sightKind, sightIndex);
             simViewZone = buttons != 0 && inView && !pointer.Looking ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
 
@@ -301,13 +308,14 @@ namespace DreamForge.World
             simTarget == 3 ? Controls?.UseCursor ?? PointerCursor : simTarget == 2 ? 1 : simTarget == 1 ? 2 : HeldPicture >= 0 || simViewZone < 0 ? PointerCursor : 3 + simViewZone;
 
         /// <summary>The option "Palette Intensity" the cursors were made with (LevelLoader.PaletteIntensity).</summary>
-        int cursorsIntensity;
+        int cursorsIntensity, cursorsVersion;   // and LevelLoader.ArtVersion
 
         /// <summary>Another palette intensity: the cursors made again in it (PortraitEffects makes its frames anew).</summary>
         void FollowCursorIntensity()
         {
             int intensity = loader.PaletteIntensity;
-            if (intensity == cursorsIntensity || cursors == null) return;
+            if (intensity == cursorsIntensity && loader.ArtVersion == cursorsVersion || cursors == null) return;
+            cursorsVersion = loader.ArtVersion;
             cursorsIntensity = intensity;
             cursors = GetComponent<PortraitEffects>()?.Frames(loader.Profile.Screen?.CursorEntry ?? CursorEntry);
         }
@@ -340,7 +348,7 @@ namespace DreamForge.World
         readonly Dictionary<(int entry, int set), (Texture2D picture, Vector2Int size)> itemPictures =
             new Dictionary<(int, int), (Texture2D, Vector2Int)>();
         /// <summary>The option "Palette Intensity" the held items' pictures were made with (LevelLoader.PaletteIntensity).</summary>
-        int itemIntensity;
+        int itemIntensity, itemVersion;   // and LevelLoader.ArtVersion
 
         /// <summary>The RES1 entry of the item the simulation carries on the cursor (GameState.CursorSprite), or -1.</summary>
         int HeldPicture => loader.Host?.State != null ? loader.Host.State.CursorSprite : -1;
@@ -365,9 +373,10 @@ namespace DreamForge.World
         (Texture2D, Vector2Int) ItemPicture(int entry, int set)
         {
             int intensity = loader.PaletteIntensity;
-            if (intensity != itemIntensity)
+            if (intensity != itemIntensity || loader.ArtVersion != itemVersion)
             {
                 ForgetItemPictures();
+                itemVersion = loader.ArtVersion;
                 itemIntensity = intensity;
             }
             if (itemPictures.TryGetValue((entry, set), out var made)) return made;

@@ -348,6 +348,7 @@ namespace DreamForge.Simulation
             if (g.UiScreen != ScreenView || g.Story == null) return 0;
             bool look = g.Input.MouseLook;
             int reach = look ? g.Clicks.ClickMinScale : g.Clicks.PointerMinScale;
+            if (kind == SightFloorItem && g.Style == PlayStyle.Original) return g.Clicks.ByRecord && InReach(g, kind, index, reach) ? 3 : 0;
             if (kind == SightFloorItem) return (g.HeldItem == -1 || !look && g.Clicks.ByRecord) && InReach(g, kind, index, g.Clicks.ClickMinScale) ? 3 : 0;
             if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, reach)) return 0;   // the box the sprite pass gave
             if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile

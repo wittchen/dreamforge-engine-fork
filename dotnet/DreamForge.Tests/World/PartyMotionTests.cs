@@ -4,6 +4,7 @@
 // its door cases are built with door records.
 using System.Collections.Generic;
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using NUnit.Framework;
@@ -464,6 +465,29 @@ namespace DreamForge.Tests.World
                 for (int i = 0; i < 5; i++) Assert.That(Pace(key), Is.EqualTo(cellsPerSecond).Within(0.01), $"frame {i + 2}");
                 Assert.That(Pace(), Is.Zero, "the key let go");
             }
+        }
+
+        /// <summary>
+        /// The switch while the party walks: the original's key starts slowly and gets faster than the fork's pace, and switched back
+        /// the party walks at the fork's again, each from standing, not with the speed of the other.
+        /// </summary>
+        [Test]
+        public void TheStyleSwitchesWhileThePartyWalks([Values] bool strafeAndForward)
+        {
+            var g = Slanting(strafeAndForward);
+            int[] Steps(int frames)
+            {
+                var steps = new int[frames];
+                for (int i = 0; i < frames; i++) steps[i] = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Along;
+                return steps;
+            }
+            var modern = Steps(6);
+            g.UseStyle(PlayStyle.Original);
+            var original = Steps(20);
+            Assert.That(original.Take(3), Is.EqualTo(new[] { 0x96 * 25, 0x96 * 50, 0x96 * 75 }).Within(2), "10 more of the speed a frame, times 20 / 8");
+            Assert.That(original.Last(), Is.EqualTo(0xAFFF).Within(4), "the longest step a frame has");
+            g.UseStyle(PlayStyle.Modern);
+            Assert.That(Steps(6), Is.EqualTo(modern));
         }
 
         /// <summary>

@@ -115,7 +115,7 @@ namespace DreamForge.World
         /// </summary>
         public static int ScenesToStep(GameState g, PlacedObject figure)
         {
-            if (figure.Walk == null) return ScenesToStep(figure.Timer, g.FigurePace, g.FigurePaceRest);
+            if (figure.Walk == null) return ScenesToStep(figure.Timer, g.FigurePaceNow, g.FigurePaceRest);
             long wait = (long)figure.Walk.ActsAt - g.Clock.Ticks;
             return wait < 0 ? 1 : (int)(wait / Math.Max(1, g.FrameTicks)) + 1;
         }

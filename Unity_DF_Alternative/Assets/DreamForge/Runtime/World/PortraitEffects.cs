@@ -26,7 +26,7 @@ namespace DreamForge.World
         ResFile res0;
         HdScreenArt screens;
         /// <summary>The option "Palette Intensity" the frames were made with (LevelLoader.PaletteIntensity).</summary>
-        int paletteIntensity;
+        int paletteIntensity, artVersion;   // and LevelLoader.ArtVersion
         readonly Dictionary<int, Texture2D[]> sets = new Dictionary<int, Texture2D[]>();
 
         public string LoadError { get; private set; }
@@ -45,9 +45,10 @@ namespace DreamForge.World
         public Texture2D[] Frames(int entry)
         {
             int intensity = loader.PaletteIntensity;
-            if (res0 != null && intensity != paletteIntensity)
+            if (res0 != null && (intensity != paletteIntensity || loader.ArtVersion != artVersion))
             {
                 ForgetFrames();
+                artVersion = loader.ArtVersion;
                 paletteIntensity = intensity;
             }
             if (sets.TryGetValue(entry, out var cached)) return cached;
@@ -62,6 +63,7 @@ namespace DreamForge.World
                     screens = new HdScreenArt(loader.Profile, ColorsFile.Open(colorsPath), loader.ReadGameFile);
                     res0 = ResFile.Open(resPath);
                     paletteIntensity = intensity;
+                    artVersion = loader.ArtVersion;
                 }
                 var sheet = SpriteSheet.Decode(res0.ReadEntry(res0.Entries[entry]));
                 Palette own = screens.Colours(0, entry), palette = ScreenPalettes.Brightened(own, intensity);

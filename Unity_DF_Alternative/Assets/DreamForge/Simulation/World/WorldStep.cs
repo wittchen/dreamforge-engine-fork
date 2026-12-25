@@ -129,7 +129,7 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'")]
         public static bool FiguresTakeTurn(GameState g)
         {
-            int pace = g.FigurePace;
+            int pace = g.FigurePaceNow;
             if (pace <= 0 || pace >= 100) return true;
             g.FigurePaceRest += pace;
             if (g.FigurePaceRest < 100) return false;

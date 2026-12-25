@@ -35,7 +35,7 @@ namespace DreamForge.World
         /// <summary>The palette set the portraits are in (docs/formats/images.md).</summary>
         int shownPalette;
         /// <summary>The option "Palette Intensity" the portraits were made with (LevelLoader.ArtIntensity).</summary>
-        int pictureIntensity;
+        int pictureIntensity, pictureVersion;   // LevelLoader.ArtIntensity, ArtVersion
         readonly Texture2D[] portraits = new Texture2D[SaveGame.PartySize];
         GUIStyle label, small, shadow;
         Texture2D white;
@@ -71,6 +71,7 @@ namespace DreamForge.World
                 colors = colorsPath != null ? ColorsFile.Open(colorsPath) : null;
                 shownPalette = loader.PaletteSet;
                 pictureIntensity = loader.ArtIntensity;
+                pictureVersion = loader.ArtVersion;
                 palette = colors != null ? ScreenPalettes.Brightened(colors.Get(shownPalette), pictureIntensity) : null;
                 if (text == null || res1 == null || palette == null)
                     Debug.LogWarning($"[PARTY] no names or portraits: {e1 ?? e2 ?? e3}");
@@ -138,12 +139,13 @@ namespace DreamForge.World
 
         Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c, TextLayout), $"portrait {c.Portrait} of {c.Name}");
 
-        /// <summary>A level with another palette set, or another palette intensity, redraws the portraits in its palette.</summary>
+        /// <summary>A level with another palette set, another palette intensity or other art (LevelLoader.ArtVersion) redraws the portraits in its palette.</summary>
         void FollowPaletteSet()
         {
             if (save == null || colors == null) return;
             int set = loader.PaletteSet, intensity = loader.ArtIntensity;
-            if (set == shownPalette && intensity == pictureIntensity) return;
+            if (set == shownPalette && intensity == pictureIntensity && loader.ArtVersion == pictureVersion) return;
+            pictureVersion = loader.ArtVersion;
             shownPalette = set;
             pictureIntensity = intensity;
             palette = ScreenPalettes.Brightened(colors.Get(set), intensity);

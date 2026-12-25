@@ -265,7 +265,7 @@ namespace DreamForge.World
         // A fixture or floor item that ends just above the floor is set down on it, its upper layer with it, and what stands on a fixture as far as that.
         float LoweredBy(Thing t, int eyeX, int eyeY)
         {
-            if (t.Picture.Image < 0 || t.Kind != SpriteKind.Fixture && t.Kind != SpriteKind.FloorItem) return 0;
+            if (g.Style == PlayStyle.Original || t.Picture.Image < 0 || t.Kind != SpriteKind.Fixture && t.Kind != SpriteKind.FloorItem) return 0;
             var o = (t.Kind == SpriteKind.Fixture ? g.Here.Fixtures : g.Here.FloorItems)[t.Index];
             if (t.Kind == SpriteKind.FloorItem && o.Flying) return 0;
             bool SetDown(SpriteKind kind, PlacedObject what, SpritePicture p, out double down)

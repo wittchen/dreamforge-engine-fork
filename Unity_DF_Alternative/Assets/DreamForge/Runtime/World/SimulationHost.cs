@@ -56,8 +56,10 @@ namespace DreamForge.World
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
         LevelState shownState;
-        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
-        SceneInBetween between;
+        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without and in PlayStyle.Original.</summary>
+        SceneInBetween between => g?.Style == PlayStyle.Original ? null : inBetween;
+        SceneInBetween inBetween;
+        PlayStyle shownStyle;   // the loader's (LevelLoader.UseStyle)
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
         int lookSent;
         /// <summary>A key's click on a portrait for the next collection (<see cref="OpenInventory"/>); null for none.</summary>
@@ -184,6 +186,9 @@ namespace DreamForge.World
         /// <summary>Mouse look's key for the next hand was pressed (set by MouseControls, taken with the next frame).</summary>
         public bool NextHand { get; set; }
 
+        /// <summary>How the game plays and looks: settings.json's when the scene starts, then O (MouseControls); the game's state gets it with the next input.</summary>
+        public PlayStyle Style { get; set; }
+
         void Awake()
         {
             loader = GetComponent<LevelLoader>();
@@ -193,7 +198,9 @@ namespace DreamForge.World
             rolled = GetComponent<RolledView>();
             if (rolled == null) rolled = gameObject.AddComponent<RolledView>();
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[SIM] " + line));
-            if (settings.Presentation.InBetweenFrames) between = new SceneInBetween();
+            if (settings.Presentation.InBetweenFrames) inBetween = new SceneInBetween();
+            Style = shownStyle = settings.Presentation.Style;
+            loader.UseStyle(Style);
         }
 
         /// <summary>Why the last <see cref="Begin"/> returned false, for the player; null when it didn't.</summary>
@@ -216,6 +223,7 @@ namespace DreamForge.World
             {
                 var next = GameWorld.Create(profile, levels, read);
                 next.SaveStore = saves;
+                next.UseStyle(Style);
                 if (quickSave && g != null) next.StepMovement = g.StepMovement;     // no save holds it, and a load leaves it as it is
                 // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
                 next.Automap.FileFolder = UnityDataPaths.GameFolder(profile.Key);
@@ -310,6 +318,7 @@ namespace DreamForge.World
             var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
                                        g.Input.TextEntry, g.Input.Key != 0);
             if (g.Input.MouseLook != MouseLook || g.Input.Looking != Looking) events.Insert(0, InputEvent.Look(MouseLook, Looking));   // before the clicks it is about; a new game's state gets it anew
+            if (g.Style != Style) events.Insert(0, InputEvent.Style(Style));
             if (NextHand) events.Add(InputEvent.NextHand());
             NextHand = false;
             clickNext = null;
@@ -351,6 +360,13 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
+            if (g.Style != shownStyle)
+            {
+                shownStyle = g.Style;
+                loader.UseStyle(g.Style);
+                inBetween?.Reset();
+                sceneVersion = -1;     // the scene shown is taken anew, by the camera and the figures
+            }
             if (g.Options.Version != optionsVersion && !g.Screen.FullOpen)
             {
                 // The palette's intensity on the 3D art, the frame and the party panel, taken over once the whole-screen

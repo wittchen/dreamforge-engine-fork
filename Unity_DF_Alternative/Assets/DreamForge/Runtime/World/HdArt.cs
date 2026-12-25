@@ -59,6 +59,9 @@ namespace DreamForge.World
 
         public HdArt(string hdFolder) { folder = hdFolder; }
 
+        /// <summary>No picture is overridden (PlayStyle.Original); the files loaded so far stay for when it is modern again.</summary>
+        public bool Off { get; set; }
+
         /// <summary>Whether a texture is a shared HD override (owned by <see cref="HdArt"/>: callers must not destroy it).</summary>
         public static bool IsOverride(Texture t) => t != null && t.name.EndsWith("(HD override)", StringComparison.Ordinal);
 
@@ -73,7 +76,7 @@ namespace DreamForge.World
         /// <summary>Whether any override file exists for <paramref name="res"/> (fonts don't count unless allowed).</summary>
         public bool HasAny(string res)
         {
-            if (folder == null) return false;
+            if (folder == null || Off) return false;
             if (folderHasFiles.TryGetValue(res, out bool has)) return has;
             has = false;
             string dir = Path.Combine(folder, res);
@@ -93,7 +96,7 @@ namespace DreamForge.World
         /// <summary>The override for one picture, or null (none, a font while fonts are off, one of <see cref="Originals"/>, or unreadable).</summary>
         public Image Get(string res, int entry, int frame, int frames)
         {
-            if (folder == null || entry < 0 || StaysOriginal(res, entry)) return null;
+            if (folder == null || Off || entry < 0 || StaysOriginal(res, entry)) return null;
             return Named(res, FileName(entry, frame, frames));
         }
 
@@ -103,7 +106,7 @@ namespace DreamForge.World
         /// </summary>
         public Image InPaletteSet(string res, int entry, int set)
         {
-            if (folder == null || entry < 0) return null;
+            if (folder == null || Off || entry < 0) return null;
             string name = DreamForge.Games.LevelArt.Override(entry, set, n => File.Exists(Path.Combine(folder, res, n + ".png")));
             return name != null ? Named(res, name) : null;
         }
