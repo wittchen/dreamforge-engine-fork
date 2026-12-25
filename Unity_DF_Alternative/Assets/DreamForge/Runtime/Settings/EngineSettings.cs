@@ -65,14 +65,21 @@ namespace DreamForge.Settings
 
         /// <summary>
         /// Whether the game list opens the news of <paramref name="version"/> by itself: once after an update, never after
-        /// the first installation (nothing shown yet and not <paramref name="usedBefore"/>). Notes the version; <see cref="Save"/> keeps it.
+        /// the first installation (nothing shown yet and not <paramref name="usedBefore"/>). Notes the version in the file at
+        /// <paramref name="path"/>; throws as <see cref="Save"/> does, and then the version counts as not shown.
         /// </summary>
-        public bool NewsDue(string version, bool usedBefore)
+        public bool NewsDue(string version, bool usedBefore, string path)
         {
             if (NewsShown == version) return false;
-            bool due = NewsShown != null || usedBefore;
+            string before = NewsShown;
             NewsShown = version;
-            return due;
+            try { Save(path); }
+            catch (Exception)
+            {
+                NewsShown = before;     // or the next switch saved would note news nobody has seen
+                throw;
+            }
+            return before != null || usedBefore;
         }
 
         /// <summary>The file as read, so that saving keeps what this engine doesn't know.</summary>
@@ -155,7 +162,8 @@ namespace DreamForge.Settings
 
         /// <summary>
         /// Writes the settings to <paramref name="path"/>, with everything else the file held when it was read. Throws,
-        /// without writing, when the file couldn't be read (<see cref="Problem"/>).
+        /// without writing, when the file couldn't be read (<see cref="Problem"/>); a write that fails throws too and
+        /// leaves the old file whole.
         /// </summary>
         public void Save(string path)
         {
@@ -172,9 +180,8 @@ namespace DreamForge.Settings
             if (Languages.Count > 0) file[LanguagesKey] = JObject.FromObject(Languages);
             else file.Remove(LanguagesKey);
             if (NewsShown != null) file[NewsKey] = NewsShown;
-            string folder = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-            File.WriteAllText(path, file.ToString(Formatting.Indented) + "\n");
+            else file.Remove(NewsKey);      // a save that failed may have set it
+            Simulation.DataPaths.WriteWhole(path, file.ToString(Formatting.Indented) + "\n");
         }
     }
 }

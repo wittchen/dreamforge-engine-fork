@@ -103,12 +103,10 @@ namespace DreamForge.Launcher
             newsPage = OpenNews();
             string version = Application.version;
             if (version != newsPage.Newest || engineSettings.NewsShown == version) return;
-            bool due = engineSettings.NewsDue(version, File.Exists(UnityDataPaths.SettingsFile) || dataPathMap != null);
             try
             {
-                engineSettings.Save(UnityDataPaths.SettingsFile);
-                newsOpen = due;
-                Debug.Log($"[Launcher] news of {version}: {(due ? "shown after the update" : "not shown, installed for the first time")}");
+                newsOpen = engineSettings.NewsDue(version, File.Exists(UnityDataPaths.SettingsFile) || dataPathMap != null, UnityDataPaths.SettingsFile);
+                Debug.Log($"[Launcher] news of {version}: {(newsOpen ? "shown after the update" : "not shown, installed for the first time")}");
             }
             catch (Exception e) { Debug.LogWarning($"[Launcher] news of {version} not shown, {EngineSettings.FileName} can't be written: {e.Message}"); }
         }
@@ -283,6 +281,7 @@ namespace DreamForge.Launcher
             games.Clear();
             tinted.Clear();
             heading = null;
+            foreach (var ended in hdJobs.Where(j => !j.Value.Running).ToList()) hdJobs.Remove(ended.Key);     // what it left may be another folder's now
             CheckGames();
         }
 
@@ -300,7 +299,7 @@ namespace DreamForge.Launcher
             var package = game.Profile.HdPictures;
             string folder = package != null ? DataPaths.HdFolder(game.Profile.Key, null) : null;
             if (folder == null) return;
-            game.Hd = HdInstall.Look(folder, package);
+            game.Hd = HdInstall.Look(folder, package, game.Profile.Key);
             game.HdFolder = folder;
             Debug.Log($"[HD] {game.Profile.Key}: {HdPicturesJob.Line(null, game.Hd, package)}; {folder}");
         }

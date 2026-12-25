@@ -22,8 +22,12 @@ namespace DreamForge.Player
         [Tooltip("Mouse look: degrees per pixel of mouse movement (settings.json, presentation.lookSensitivity, sets it when a game starts).")]
         [SerializeField] float lookSensitivity = 0.12f;
 
-        /// <summary>Mouse look is on for this game. Off, the view doesn't tilt.</summary>
-        public bool MouseLook { get; set; }
+        /// <summary>Mouse look is on for this game. Off, the view doesn't tilt, also while the game has captured the mouse.</summary>
+        public bool MouseLook
+        {
+            get => mouseLook;
+            set { mouseLook = value; if (!value) pitch = 0; }
+        }
         /// <summary>Set by MouseControls each frame: the pointer is locked, and the mouse turns and tilts.</summary>
         public bool PointerLocked { get; set; }
         /// <summary>False in step mode: the mouse only tilts; turning stays with the keys, the panel and the zones.</summary>
@@ -42,7 +46,6 @@ namespace DreamForge.Player
         public float TakeLookTurn()
         {
             var mouse = Mouse.current;
-            if (!MouseLook) pitch = 0;
             if (!InputEnabled || !PointerLocked || mouse == null) return 0;
             Vector2 d = mouse.delta.ReadValue() * lookSensitivity;
             float focalY = Eye != null ? Eye.projectionMatrix.m11 : 1f;
@@ -59,6 +62,7 @@ namespace DreamForge.Player
 
         CharacterController cc;
         float pitch;
+        bool mouseLook;
 
         /// <summary>
         /// Sizes the capsule and puts the eye camera at <paramref name="eye"/> relative to the feet (up, and back for an

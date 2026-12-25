@@ -86,8 +86,9 @@ namespace DreamForge.Launcher
                     throw new HdDownloadFailed(Damaged);
                 }
                 if (answer.StatusCode != HttpStatusCode.OK) throw new HdDownloadFailed($"GitHub answered with error {(int)answer.StatusCode}. Try again later.");
-                // A page of some computer in between (a login, a proxy) must not cost the part that is here.
-                if (answer.Content.Headers.ContentLength is long length && length != package.Size) throw new HdDownloadFailed(NotThePackage);
+                // A page of some computer in between (a login, a proxy) must not cost the part that is here. A page may name no length, and a proxy may drop the package's.
+                var head = answer.Content.Headers;
+                if (head.ContentLength is long length ? length != package.Size : head.ContentType?.MediaType?.StartsWith("text/", StringComparison.Ordinal) == true) throw new HdDownloadFailed(NotThePackage);
                 file.SetLength(0);
             }
             using var body = await FromNet(answer.Content.ReadAsStreamAsync(), cancel).ConfigureAwait(false);

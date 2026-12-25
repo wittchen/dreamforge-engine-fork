@@ -56,8 +56,8 @@ namespace DreamForge.World
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
         LevelState shownState;
-        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without and in PlayStyle.Original.</summary>
-        SceneInBetween between => g?.Style == PlayStyle.Original ? null : inBetween;
+        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without and while the art of PlayStyle.Original is on show.</summary>
+        SceneInBetween between => shownStyle == PlayStyle.Original ? null : inBetween;
         SceneInBetween inBetween;
         PlayStyle shownStyle;   // the loader's (LevelLoader.UseStyle)
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
@@ -360,14 +360,17 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
-            if (g.Style != shownStyle)
+            // Another level is entered but its first picture is still to come (the music fades, a message on arrival): the
+            // art on show stays until then, as the level on show can't be built anew (LevelLoader.ArtCanChange).
+            bool artCanChange = loader.ArtCanChange || s.Version != sceneVersion && g.Levels.TryGetValue(s.Level, out var next) && next != shownState;
+            if (g.Style != shownStyle && artCanChange)
             {
                 shownStyle = g.Style;
                 loader.UseStyle(g.Style);
                 inBetween?.Reset();
                 sceneVersion = -1;     // the scene shown is taken anew, by the camera and the figures
             }
-            if (g.Options.Version != optionsVersion && !g.Screen.FullOpen)
+            if (g.Options.Version != optionsVersion && !g.Screen.FullOpen && artCanChange)
             {
                 // The palette's intensity on the 3D art, the frame and the party panel, taken over once the whole-screen
                 // layer is closed: while it stands (the options screen, whose slider changes the intensity step by step) it

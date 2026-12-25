@@ -17,8 +17,6 @@ namespace DreamForge.Simulation
         public const double Step = 0.003;
         /// <summary>Things further apart across the view than this many cells are not in each other's way.</summary>
         const double Widest = 2;
-        /// <summary>Things this many cells apart in depth keep their order whatever the steps between them add up to.</summary>
-        const double Apart = 0.25;
 
         struct Thing
         {
@@ -81,7 +79,6 @@ namespace DreamForge.Simulation
                 for (int j = k - 1; j >= 0; j--)
                 {
                     var before = things[j];
-                    if (before.Size < t.Size && before.Depth > t.Depth + Apart) break;
                     if (Math.Abs(before.Across - t.Across) < Widest) at = Math.Min(at, before.Depth - before.Nearer - Step);
                 }
                 t.Nearer = t.Depth - at;

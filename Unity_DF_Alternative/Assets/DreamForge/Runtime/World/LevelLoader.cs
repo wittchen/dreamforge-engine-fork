@@ -456,7 +456,7 @@ namespace DreamForge.World
         {
             public int Type, Index, Facing, Frame;
             public Vector2 Position;
-            public GameObject Sprite;
+            public GameObject Sprite, Upper;     // Upper: a two-layer type's upper layer, null for the others
         }
 
         public FirstPersonController Player => player;
@@ -848,7 +848,11 @@ namespace DreamForge.World
             }
             foreach (var (card, what, i) in figures.Clickable())
                 Try(card, what == SpriteKind.Monster ? WorldClicks.SightFigure : what == SpriteKind.Fixture ? WorldClicks.SightFixture : WorldClicks.SightFloorItem, i);   // a moving or gliding figure where it is shown; the two-layer figure's upper layer too
-            foreach (var o in fixtures) Try(o.Sprite, WorldClicks.SightFixture, o.Index);
+            foreach (var o in fixtures)
+            {
+                Try(o.Sprite, WorldClicks.SightFixture, o.Index);
+                Try(o.Upper, WorldClicks.SightFixture, o.Index);
+            }
             foreach (var it in items) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
             kind = found;
             return index;
@@ -859,10 +863,10 @@ namespace DreamForge.World
         /// <summary>
         /// Mouse look's pointer forgives a near miss: the first sprite <paramref name="wanted"/> (by kind and number) that
         /// <see cref="SightAt"/> meets beside the pointer, the place nearest to it first
-        /// (ClickReach.Offsets, whose rays <paramref name="rayAt"/> gives); so a wall or a sprite before it hides it as ever.
+        /// (ClickReach.Offsets, whose rays <paramref name="rayAt"/> gives, null for one outside the view); so a wall or a sprite before it hides it as ever.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: a click just beside an item or a figure takes it; the original's pointer has to hit it")]
-        public int SightBeside(Func<int, int, Ray> rayAt, Func<int, int, bool> wanted, out int kind)
+        public int SightBeside(Func<int, int, Ray?> rayAt, Func<int, int, bool> wanted, out int kind)
         {
             kind = 0;
             if (!Simulated || player == null) return -1;
@@ -876,7 +880,7 @@ namespace DreamForge.World
             if (wantedCards.Count == 0) return -1;
             foreach (var (x, y) in ClickReach.Offsets)
             {
-                var ray = rayAt(x, y);
+                if (!(rayAt(x, y) is Ray ray)) continue;
                 bool hit = false;
                 foreach (var card in wantedCards) hit |= SpriteHit(card.transform, ray, out _);
                 if (!hit) continue;
@@ -1053,6 +1057,13 @@ namespace DreamForge.World
             CreateTextureCaches();
             if (root != null && Simulated && shownLevelState == host.State.Here) RebuildWalls();
         }
+
+        /// <summary>
+        /// Whether <see cref="UseStyle"/> and <see cref="UsePaletteIntensity"/> can make the art anew now: no level is on show,
+        /// or the state's, which they build again. The one before it can't be: its materials go with the caches, and its
+        /// cards would be the new level's things (<see cref="TakeFigures"/>).
+        /// </summary>
+        public bool ArtCanChange => root == null || shownLevelState != null && shownLevelState == host.State.Here;
 
         /// <summary>The art is the original's alone (<see cref="UseStyle"/>).</summary>
         [NonSerialized] bool originalArt;
@@ -1744,7 +1755,11 @@ namespace DreamForge.World
                     var upper = PlaceOriginal($"Object {o.Type} upper layer", SpriteKind.Fixture, o.Type, false,
                                               (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p, upperLayer: true),
                                               frames, type.Views, facing, twoLayer, o.Position, viewFrom, lift);
-                    if (upper != null) Follow(upper, o, frames);
+                    if (upper != null)
+                    {
+                        o.Upper = upper.gameObject;
+                        Follow(upper, o, frames);
+                    }
                 }
                 Block(o, type);
                 objects++;
@@ -1901,6 +1916,10 @@ namespace DreamForge.World
                 g.transform.SetParent(parent, false);
                 g.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
                 g.AddComponent<MeshRenderer>().sharedMaterials = part.Keys.Select(textureCache.Material).ToArray();
+                // As thin as the leaf: what stands or lies before it in its cell can be clicked. Walking is the simulation's.
+                var box = g.AddComponent<BoxCollider>();
+                box.center = part.Mesh.bounds.center;
+                box.size = Vector3.Max(part.Mesh.bounds.size, Vector3.one * 0.02f);
                 return g;
             }
             foreach (var c in doorCells)
@@ -1916,18 +1935,13 @@ namespace DreamForge.World
                     LevelGeometryBuilder.LeafEnds(c.x, c.y, cellSize, axis == LeafAxis.PassageY ? LeafAxis.PassageY : LeafAxis.PassageX,
                                                   out var a, out var b, out _);
                     var door = go.AddComponent<Door>();
-                    door.Init(c, cellSize, meshes.WallHeight, objectsHere.DoorAt(c.x, c.y), low.transform, high.transform, b - a);
+                    door.Init(cellSize, objectsHere.DoorAt(c.x, c.y), low.transform, high.transform, b - a);
                     if (tex != null && tex.At(c.x, c.y).Header.WallSet == parsedLevel.Layout.PictureDoorsWallSet)
                         door.InitPictures(DoorPictures(parsedLevel.Layout.PictureDoorLow), DoorPictures(parsedLevel.Layout.PictureDoorHigh));
                 }
                 else
                 {
-                    var go = Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
-                    // As thin as the leaf: a figure that stands before it in its cell can be clicked. Walking is the simulation's.
-                    var leaf = go.GetComponent<MeshFilter>().sharedMesh.bounds;
-                    var box = go.AddComponent<BoxCollider>();
-                    box.center = leaf.center;
-                    box.size = Vector3.Max(leaf.size, Vector3.one * 0.02f);
+                    Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
                 }
             }
         }

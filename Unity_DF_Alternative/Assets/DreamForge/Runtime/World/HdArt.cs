@@ -124,7 +124,7 @@ namespace DreamForge.World
                     name = $"{res} {name} (HD override)", filterMode = FilterMode.Bilinear,
                     wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
                 };
-                if (t.LoadImage(File.ReadAllBytes(path), markNonReadable: false))
+                if (Load(t, path, markNonReadable: false))
                 {
                     t.wrapMode = TextureWrapMode.Clamp;
                     var bottomUp = t.GetPixels32();
@@ -134,14 +134,23 @@ namespace DreamForge.World
                     Used.Add(key);
                     Debug.Log($"[HD] {res} {name} from {path} ({t.width} x {t.height})");
                 }
-                else
-                {
-                    Debug.LogWarning($"[HD] {path} could not be read; using the original");
-                    UnityEngine.Object.Destroy(t);
-                }
             }
             cache[key] = img;
             return img;
+        }
+
+        /// <summary>
+        /// Fills <paramref name="t"/> with the picture file <paramref name="path"/>. One that can't be read (another program holds
+        /// it, it has just gone, it is no picture) is logged, <paramref name="t"/> is destroyed, and the caller draws the original.
+        /// </summary>
+        public static bool Load(Texture2D t, string path, bool markNonReadable)
+        {
+            string problem = "it is no picture";
+            try { if (t.LoadImage(File.ReadAllBytes(path), markNonReadable)) return true; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { problem = e.Message; }
+            Debug.LogWarning($"[HD] {path} could not be read; using the original: {problem}");
+            UnityEngine.Object.Destroy(t);
+            return false;
         }
 
         /// <summary>

@@ -53,14 +53,15 @@ namespace DreamForge.Simulation
         /// <summary>The note left in the HD folder: whose pictures these are, and what was unpacked.</summary>
         public const string NoteName = "hd-pictures.txt";
         const string PartEnding = ".part";
-        const string PackageKey = "package", NotMatchingKey = "not matching";
+        const string PackageKey = "package", EditionKey = "edition", NotMatchingKey = "not matching";
 
         /// <summary>
         /// Looks at the HD folder. In place are the pictures when there are as many as the package holds, less those the
         /// note of this very package says don't fit: so a folder made by hand counts, and one emptied later doesn't. Nor does
-        /// one with the package still in it and no such note: a run was stopped there.
+        /// one with the package still in it and no such note: a run was stopped there. What didn't fit another edition of
+        /// <paramref name="game"/> than <see cref="Unpack"/> would read now may fit this one, so it doesn't count (null: it does).
         /// </summary>
-        public static HdPicturesStatus Look(string hdFolder, HdPackageInfo package)
+        public static HdPicturesStatus Look(string hdFolder, HdPackageInfo package, string game = null)
         {
             var status = new HdPicturesStatus { Pictures = package.Pictures };
             bool unpacked = false;
@@ -69,7 +70,9 @@ namespace DreamForge.Simulation
             {
                 var map = DataPaths.Parse(File.ReadAllText(note));
                 unpacked = map.TryGetValue(PackageKey, out string sha) && sha == package.Sha256;
-                if (unpacked && map.TryGetValue(NotMatchingKey, out string n) && int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out int not))
+                bool sameEdition = game == null || !map.TryGetValue(EditionKey, out string edition)     // no such line: an older note
+                                   || string.Equals(edition, Edition(game), StringComparison.OrdinalIgnoreCase);
+                if (unpacked && sameEdition && map.TryGetValue(NotMatchingKey, out string n) && int.TryParse(n, NumberStyles.None, CultureInfo.InvariantCulture, out int not))
                     status.NotMatching = Math.Min(not, package.Pictures);
             }
             int there = 0;
@@ -83,6 +86,9 @@ namespace DreamForge.Simulation
             status.InPlace = there >= package.Pictures - status.NotMatching && (unpacked || !File.Exists(Path.Combine(hdFolder, package.File + PartEnding)));
             return status;
         }
+
+        /// <summary>The key of the edition whose originals <see cref="Unpack"/> reads.</summary>
+        static string Edition(string game) => DataPaths.OwnKey(DataPaths.Load(out _), game);
 
         /// <summary>An empty file is what a power cut can leave of a picture, so it counts as missing; a link has no size of its own on Windows and counts.</summary>
         static bool IsThere(FileInfo f) => f.Exists && (f.Length > 0 || (f.Attributes & FileAttributes.ReparsePoint) != 0);
@@ -99,6 +105,7 @@ namespace DreamForge.Simulation
                                             Action<int, int> progress = null, CancellationToken cancel = default, Func<string, string> resFile = null)
         {
             resFile ??= name => DataPaths.FindFile(DataPaths.OwnFolders(DataPaths.Load(out _), game), name);
+            string edition = Edition(game);
             var result = new HdUnpackResult();
             var originals = new Dictionary<string, ResFile>();
             using var stream = new FileStream(packageFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
@@ -134,16 +141,16 @@ namespace DreamForge.Simulation
                 result.Written++;
             }
             progress?.Invoke(done, package.Entries.Count);
-            WriteNote(hdFolder, info, package, result);
+            WriteNote(hdFolder, info, package, edition, result);
             return result;
         }
 
-        static void WriteNote(string hdFolder, HdPackageInfo info, HdPackage package, HdUnpackResult result)
+        static void WriteNote(string hdFolder, HdPackageInfo info, HdPackage package, string edition, HdUnpackResult result)
         {
             var text = new StringBuilder();
             foreach (string line in package.Notice.Replace("\r", "").TrimEnd('\n').Split('\n')) text.Append(("# " + line).TrimEnd()).Append('\n');
             text.Append($"#\n# Written by DreamForge, which reads the lines below to know that these pictures are in place.\n");
-            text.Append($"release = {info.Release}\n{PackageKey} = {info.Sha256}\npictures = {package.Entries.Count}\n{NotMatchingKey} = {result.NotMatching}\n");
+            text.Append($"release = {info.Release}\n{PackageKey} = {info.Sha256}\n{EditionKey} = {edition}\npictures = {package.Entries.Count}\n{NotMatchingKey} = {result.NotMatching}\n");
             Directory.CreateDirectory(hdFolder);
             string note = Path.Combine(hdFolder, NoteName), part = note + PartEnding;
             File.WriteAllText(part, text.ToString());

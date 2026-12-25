@@ -132,6 +132,34 @@ namespace DreamForge.Tests.HdPackages
             Assert.That(HdInstall.Look(hd, info).InPlace, Is.False, "a missing picture is");
         }
 
+        /// <summary>Made with the German edition alone, the pictures are offered again once the English one is there, which fits them all.</summary>
+        [Test]
+        public void WhatDidNotFitAnotherEditionIsOfferedAgain()
+        {
+            string dataPath = Path.Combine(root, "data-path.txt"), file = Path.Combine(root, "game.dfhd");
+            string german = Path.Combine(root, "de"), english = Path.Combine(root, "en");
+            Directory.CreateDirectory(german);
+            Directory.CreateDirectory(english);
+            File.Copy(res4, Path.Combine(english, "RES4"));
+            originals[2][5] ^= 1;
+            WriteRes(originals);
+            File.Copy(res4, Path.Combine(german, "RES4"));
+            File.WriteAllBytes(file, package);
+            DataPaths.HostCandidates = new[] { dataPath };
+            try
+            {
+                File.WriteAllText(dataPath, $"game-de.install = {german}\n");
+                Assert.That(HdInstall.Unpack(file, info, Key, hd).NotMatching, Is.EqualTo(2));
+                Assert.That(HdInstall.Look(hd, info, Key).InPlace, Is.True, "nothing more fits the German edition");
+                File.AppendAllText(dataPath, $"game.install = {english}\n");
+                Assert.That(HdInstall.Look(hd, info, Key).InPlace, Is.False, "the English one has the originals of the rest");
+                Assert.That(HdInstall.Unpack(file, info, Key, hd).Written, Is.EqualTo(2));
+                var status = HdInstall.Look(hd, info, Key);
+                Assert.That((status.InPlace, status.NotMatching), Is.EqualTo((true, 0)));
+            }
+            finally { DataPaths.HostCandidates = Array.Empty<string>(); }
+        }
+
         [Test]
         public void AChangedPictureIsLeftOut()
         {
@@ -265,21 +293,22 @@ namespace DreamForge.Tests.HdPackages
         }
 
         [Test]
-        public void AServerThatStartsOverIsTakenFromTheStart()
+        public void AServerThatStartsOverIsTakenFromTheStart([Values] bool namesTheLength)
         {
             Directory.CreateDirectory(hd);
             File.WriteAllBytes(HdDownload.PartFile(info, hd), package[..100]);
-            using var server = new Server(_ => Whole(-1));
+            using var server = new Server(_ => namesTheLength ? Whole(-1) : ("200 OK\r\nContent-Type: application/octet-stream", package));
             var view = Run(server);
             Assert.That(view.Stage, Is.EqualTo(HdStage.Done), view.Problem);
         }
 
-        [Test]
-        public void APageInsteadOfThePackageCostsNothing()
+        [TestCase("\r\nContent-Length: 7")]
+        [TestCase("\r\nContent-Type: text/html")]
+        public void APageInsteadOfThePackageCostsNothing(string length)
         {
             Directory.CreateDirectory(hd);
             File.WriteAllBytes(HdDownload.PartFile(info, hd), package[..100]);
-            using var server = new Server(_ => ("200 OK\r\nContent-Length: 7", Encoding.ASCII.GetBytes("<html/>")));
+            using var server = new Server(_ => ("200 OK" + length, Encoding.ASCII.GetBytes("<html/>")));
             Assert.That(Run(server).Problem, Is.EqualTo(HdDownload.NotThePackage));
             Assert.That(File.ReadAllBytes(HdDownload.PartFile(info, hd)), Is.EqualTo(package[..100]));
         }

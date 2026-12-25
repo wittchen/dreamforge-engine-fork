@@ -61,6 +61,10 @@ namespace DreamForge.World
         int overrideSet = -1;
         Palette overridePalette;    // the set's; null: none shown yet, the cache's
         readonly Dictionary<int, string> overridePaths = new Dictionary<int, string>();     // the files loaded, by key
+        bool unread;    // a file was there but couldn't be read
+
+        /// <summary>Grows whenever a file that couldn't be read may be tried again (<see cref="ShowOverridesOf"/>).</summary>
+        public int OverrideTries { get; private set; }
 
         /// <summary>The palette the HD files are drawn in, whatever the option Brightness and what the party sees in the dark.</summary>
         Palette OverridePalette => overridePalette ?? palette;
@@ -70,11 +74,14 @@ namespace DreamForge.World
         /// the region's, not that of a party that sees in the dark, which has no files of its own. What is drawn already
         /// changes its file where that set has another one (P, whose cache stays while the colours change from cell to cell).
         /// <paramref name="paletteOf"/> gives the set's palette as COLORS has it, which the HD files are drawn in: from it they
-        /// are taken to the colours shown and darkened with the distance (Simulation.PaletteShade.PictureSteps).
+        /// are taken to the colours shown and darkened with the distance (Simulation.PaletteShade.PictureSteps). Called for each
+        /// level shown, so files that couldn't be read are tried again then, also in the same set.
         /// </summary>
         public void ShowOverridesOf(int set, Func<int, Palette> paletteOf)
         {
-            if (set == overrideSet) return;
+            OverrideTries++;
+            if (set == overrideSet && !unread) return;
+            unread = false;
             overrideSet = set;
             overridePalette = paletteOf(set);
             feet.Clear();
@@ -179,10 +186,9 @@ namespace DreamForge.World
                 name = $"{(spriteCanvas ? "RES3" : "RES4")} entry {key} (HD override)", filterMode = FilterMode.Trilinear,
                 wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, hideFlags = HideFlags.DontSave,
             };
-            if (!t.LoadImage(System.IO.File.ReadAllBytes(path), markNonReadable: false))
+            if (!HdArt.Load(t, path, markNonReadable: false))
             {
-                Warnings.Add($"HD override {path} could not be read; using the original");
-                UnityEngine.Object.Destroy(t);
+                unread = true;
                 return;
             }
             t.wrapMode = TextureWrapMode.Clamp;

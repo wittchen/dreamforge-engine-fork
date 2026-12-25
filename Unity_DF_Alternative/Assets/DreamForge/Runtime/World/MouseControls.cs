@@ -252,8 +252,14 @@ namespace DreamForge.World
             if (inView && MouseLookOn && state != null && WorldClicks.LookTarget(state, sightKind, sightIndex) == 0
                 && (state.Input.Asked == PointerQuestion.Figure || !WorldClicks.WallUsableAt(state, s.y, s.x)))
             {
-                float pixel = ViewRect().width / GameFrame.Viewport.width;
-                int near = loader.SightBeside((x, y) => RayAt(p + new Vector2(x, y) * pixel), (k, i) => WorldClicks.LookTarget(state, k, i) != 0, out int nearKind);
+                var view = ViewRect();
+                float pixel = view.width / GameFrame.Viewport.width;
+                Ray? Beside(int x, int y)
+                {
+                    var at = p + new Vector2(x, y) * pixel;
+                    return view.Contains(at) ? RayAt(at) : (Ray?)null;     // the eye's rays go on past the picture's edge
+                }
+                int near = loader.SightBeside(Beside, (k, i) => WorldClicks.LookTarget(state, k, i) != 0, out int nearKind);
                 if (near >= 0) (sightKind, sightIndex) = (nearKind, near);
             }
             if (pressed && (buttons | taps) != 0 && inView)

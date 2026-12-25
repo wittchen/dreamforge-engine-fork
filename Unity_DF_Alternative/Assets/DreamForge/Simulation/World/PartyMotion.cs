@@ -656,7 +656,14 @@ namespace DreamForge.Simulation
             if (m.BothAxes)
             {
                 SlantSteps(m, out int along, out int across);
-                if (across != 0) yield return Request.Call(MoveDir(g, (ang + (across < 0 ? 90 : 270)) % 360, Math.Abs(across)));
+                if (across != 0)
+                {
+                    var (level, y, x) = (g.Level, g.PartyY, g.PartyX);
+                    StepVector(g, Math.Abs(across), (ang + (across < 0 ? 90 : 270)) % 360, out int colStep, out int rowStep);
+                    yield return Request.Call(Move(g, rowStep, colStep));
+                    // an exit took it: no step forward from the place it was put to
+                    if (g.Level != level || g.PartyY != y && g.PartyY != y + rowStep || g.PartyX != x && g.PartyX != x + colStep) yield break;
+                }
                 if (g.WorldMapPending || g.Here == null) yield break;     // it left for the world map: no step forward from the old place
                 if (along != 0) yield return Request.Call(MoveDir(g, (ang + (along < 0 ? 0 : 180)) % 360, Math.Abs(along)));
                 yield break;

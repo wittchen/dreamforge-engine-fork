@@ -60,7 +60,7 @@ namespace DreamForge.Launcher
                     try { File.Delete(file); }   // the pictures are there all the same
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { log($"{key}: the package stays in the HD folder: {e.Message}"); }
                     log($"{key}: {result.Written} pictures written, {result.Kept} there already, {result.NotMatching} don't fit this copy of the game");
-                    end = new HdPicturesView { Stage = HdStage.Done, Status = HdInstall.Look(hdFolder, package) };
+                    end = new HdPicturesView { Stage = HdStage.Done, Status = HdInstall.Look(hdFolder, package, key) };
                 }
                 catch (OperationCanceledException)
                 {

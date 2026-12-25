@@ -134,44 +134,59 @@ namespace DreamForge.Simulation
         /// <summary>
         /// Sets <paramref name="entries"/> in the data-path.txt at <paramref name="file"/> (<see cref="Merge"/>), creating
         /// the file and its folder when they don't exist; a new file starts from the text of <paramref name="startFrom"/>
-        /// (the data-path.txt the engine reads now, so its lines aren't lost), if given and there. The new text goes to a
-        /// file beside it first, which then replaces the old one, so a failed write leaves the old file whole; a file that
-        /// is a link is written through, so the link stays. One save at a time. False with <paramref name="error"/> when it can't.
+        /// (the data-path.txt the engine reads now, so its lines aren't lost), if given and there. Written whole
+        /// (<see cref="WriteWhole"/>), one save at a time. False with <paramref name="error"/> when it can't.
         /// </summary>
         public static bool Save(string file, IEnumerable<KeyValuePair<string, string>> entries, out string error, string startFrom = null)
         {
             error = null;
-            string part = file + ".part";
             lock (SaveLock)
             {
                 try
                 {
                     string existing = File.Exists(file) ? File.ReadAllText(file)
                                     : startFrom != null && File.Exists(startFrom) ? File.ReadAllText(startFrom) : null;
-                    string text = Merge(existing, entries);
-                    string folder = Path.GetDirectoryName(Path.GetFullPath(file));
-                    if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
-                    using (var to = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
-                    {
-                        byte[] bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
-                        to.Write(bytes, 0, bytes.Length);
-                        to.Flush(true);
-                    }
-                    if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
-                    {
-                        File.Copy(part, file, true);   // through the link, which stays
-                        File.Delete(part);
-                    }
-                    else if (File.Exists(file)) File.Replace(part, file, null);
-                    else File.Move(part, file);
+                    WriteWhole(file, Merge(existing, entries));
                     return true;
                 }
                 catch (Exception e)
                 {
                     error = $"{file} can't be written: {e.GetType().Name}: {e.Message}";
-                    try { if (File.Exists(part)) File.Delete(part); } catch (Exception) { }
                     return false;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Writes <paramref name="text"/> to <paramref name="file"/>, creating its folder when there is none. The text goes to a
+        /// file beside it first, which then replaces the old one, so a failed write leaves the old file whole; a file that
+        /// is a link is written through, so the link stays. Throws what the disk throws.
+        /// </summary>
+        public static void WriteWhole(string file, string text)
+        {
+            string part = file + ".part";
+            try
+            {
+                string folder = Path.GetDirectoryName(Path.GetFullPath(file));
+                if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
+                using (var to = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    byte[] bytes = new System.Text.UTF8Encoding(false).GetBytes(text);
+                    to.Write(bytes, 0, bytes.Length);
+                    to.Flush(true);
+                }
+                if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                {
+                    File.Copy(part, file, true);   // through the link, which stays
+                    File.Delete(part);
+                }
+                else if (File.Exists(file)) File.Replace(part, file, null);
+                else File.Move(part, file);
+            }
+            catch (Exception)
+            {
+                try { if (File.Exists(part)) File.Delete(part); } catch (Exception) { }
+                throw;
             }
         }
 
@@ -194,7 +209,10 @@ namespace DreamForge.Simulation
         public static List<string> GameFolders(Dictionary<string, string> map, string game) => FoldersOf(map, EditionKey(map, game));
 
         /// <summary>The folders of the game's own edition, the English one, whatever is played; the other edition's when only that is there.</summary>
-        public static List<string> OwnFolders(Dictionary<string, string> map, string game) => IsNamed(map, game) ? FoldersOf(map, game) : GameFolders(map, game);
+        public static List<string> OwnFolders(Dictionary<string, string> map, string game) => FoldersOf(map, OwnKey(map, game));
+
+        /// <summary>The key of the edition whose folders <see cref="OwnFolders"/> gives.</summary>
+        public static string OwnKey(IReadOnlyDictionary<string, string> map, string game) => IsNamed(map, game) ? game : EditionKey(map, game);
 
         static List<string> FoldersOf(Dictionary<string, string> map, string of)
         {

@@ -2350,6 +2350,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Mouse.WaitStarts` | Addition | the press of a button or a key kept between two polls (PollButtons, Keyboard.Peek); the original polls without pause |
 | `DreamForge.Simulation.MouseLookPointer` | Addition | the owner, 25.12.2026: the pointer stays free, the right button held looks around, a short right click puts down or throws; the original has no mouse look |
 | `DreamForge.Simulation.MovePanel.ClickMove` | Addition | the owner, 25.12.2026: a click while mouse look looks around never walks the party |
+| `DreamForge.Simulation.MovePanel.LimitWalk` | Addition | the zones' edge would walk faster than the fork's full pace, which lies below the original's |
 | `DreamForge.Simulation.MusicPlayer.FadingOut` | Addition | the original always stood until the fade was over (DF-E582) |
 | `DreamForge.Simulation.MusicPlayer.LoadSong` | Inferred | every song slot S names is in its group (M's groups 0x12 and 0x14 have no song 2, and their levels no enemies) and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, docs/formats/sound.md, XMIDI); loading the group and its timbres is the presentation's |
 | `DreamForge.Simulation.MusicPlayer.Play` | Addition | the group's XMIDI data is read by the presentation, which takes the group with the command; the original's alternate groups of devices 3 and 4 (g_snd_music_alt_offset) do not apply to the FM card |

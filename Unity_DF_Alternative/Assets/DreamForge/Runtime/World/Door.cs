@@ -6,14 +6,14 @@ using UnityEngine;
 namespace DreamForge.World
 {
     /// <summary>
-    /// The moving part of a door cell and a box collider filling the cell: a leaf in the middle of the cell in two halves that
+    /// The moving part of a door cell: a leaf in the middle of the cell in two halves, each with its box collider, that
     /// slide sideways into the walls. The phase lives in the door record of the simulation's level, which steps it; the leaf
-    /// follows the record and blocks unless fully open (phase 0). In one wall set of M the leaf stands still and shows a
-    /// picture per phase instead (<see cref="InitPictures"/>).
+    /// follows the record and stops a click's ray where a half stands, unless fully open (phase 0). In one wall set of M
+    /// the leaf stands still and shows a picture per phase instead (<see cref="InitPictures"/>).
     /// </summary>
     public sealed class Door : MonoBehaviour
     {
-        BoxCollider box;
+        BoxCollider lowBox, highBox;
 
         // The door record (phase in byte 6), the two halves and the direction from the low half to the
         // high one.
@@ -27,16 +27,15 @@ namespace DreamForge.World
         Material[] lowOwn, highOwn, lowPictures, highPictures;
 
         /// <summary>
-        /// The door of <paramref name="cell"/>: <paramref name="low"/> and <paramref name="high"/>
-        /// are the two halves of the leaf (built closed), <paramref name="lowToHigh"/> the world direction from the low
-        /// half to the high one. Each half slides out by 1/2 - phase/16 of the cell.
+        /// The door of <paramref name="doorRecord"/>: <paramref name="low"/> and <paramref name="high"/>
+        /// are the two halves of the leaf (built closed, with their colliders), <paramref name="lowToHigh"/> the world
+        /// direction from the low half to the high one. Each half slides out by 1/2 - phase/16 of the cell.
         /// </summary>
-        public void Init(Vector2Int cell, float cellSize, float wallHeight, CellRecord doorRecord, Transform low, Transform high, Vector3 lowToHigh)
+        public void Init(float cellSize, CellRecord doorRecord, Transform low, Transform high, Vector3 lowToHigh)
         {
             this.cellSize = cellSize;
-            box = gameObject.AddComponent<BoxCollider>();
-            box.center = LevelGeometryBuilder.GridToWorld(cell.x + 0.5f, cell.y + 0.5f, cellSize, wallHeight / 2f);
-            box.size = new Vector3(cellSize, wallHeight, cellSize);
+            lowBox = low.GetComponent<BoxCollider>();
+            highBox = high.GetComponent<BoxCollider>();
             record = doorRecord;
             lowHalf = low;
             highHalf = high;
@@ -86,13 +85,12 @@ namespace DreamForge.World
                     ShowPicture(lowHalf, lowOwn, lowPictures, PictureOf(record.Arg6));
                     ShowPicture(highHalf, highOwn, highPictures, PictureOf(record.Arg6));
                 }
-                box.enabled = stands;
                 return;
             }
             float shift = (0.5f - DoorLeaves.HalfWidth(record.Arg6)) * cellSize;
             lowHalf.localPosition = -lowToHigh * shift;
             highHalf.localPosition = lowToHigh * shift;
-            box.enabled = record.Arg6 != DoorLeaves.Open;
+            lowBox.enabled = highBox.enabled = record.Arg6 != DoorLeaves.Open;
         }
     }
 }

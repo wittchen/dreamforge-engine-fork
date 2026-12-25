@@ -64,9 +64,34 @@ namespace DreamForge.Tests
         {
             string path = FileWith(text);
             var s = EngineSettings.Load(path, null);
-            Assert.That(s.NewsDue("0.6.0", usedBefore), Is.EqualTo(due));
-            s.Save(path);
-            Assert.That(EngineSettings.Load(path, null).NewsDue("0.6.0", true), Is.False, "the second start");
+            Assert.That(s.NewsDue("0.6.0", usedBefore, path), Is.EqualTo(due));
+            Assert.That(EngineSettings.Load(path, null).NewsDue("0.6.0", true, path), Is.False, "the second start");
+        }
+
+        /// <summary>A write that fails (here the file beside it can't be made; a full disk) leaves the old settings whole.</summary>
+        [Test]
+        public void AFailedSaveLeavesTheOldFile()
+        {
+            const string text = "{ \"languages\": { \"strahd\": \"de\" } }";
+            string path = FileWith(text);
+            var s = EngineSettings.Load(path, null);
+            Directory.CreateDirectory(path + ".part");
+            Assert.That(() => s.Save(path), Throws.Exception);
+            Assert.That(File.ReadAllText(path), Is.EqualTo(text));
+        }
+
+        /// <summary>News that weren't shown because the file couldn't be written are due again, also after a later save that works.</summary>
+        [TestCase("{ }")]
+        [TestCase("{ \"newsShown\": \"0.5.9\" }")]
+        public void NewsThatCouldNotBeNotedAreDueAgain(string text)
+        {
+            string path = FileWith(text);
+            var s = EngineSettings.Load(path, null);
+            Directory.CreateDirectory(path + ".part");
+            Assert.That(() => s.NewsDue("0.6.0", true, path), Throws.Exception);
+            Directory.Delete(path + ".part");
+            s.Save(path);   // the player flips a switch
+            Assert.That(EngineSettings.Load(path, null).NewsDue("0.6.0", true, path), Is.True);
         }
 
         /// <summary>Smoke test: the list's switch saves, the game reads it back, and whatever else the file holds stays.</summary>

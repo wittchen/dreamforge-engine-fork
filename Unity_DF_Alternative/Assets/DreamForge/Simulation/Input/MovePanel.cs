@@ -61,14 +61,14 @@ namespace DreamForge.Simulation
                 g.Motion.IntentB = zones.ViewZones[i].Sense;
                 switch (i)
                 {
-                    case 0: SetLimit(g, 0, EdgeLimit - (x - 4)); SetLimit(g, 1, EdgeLimit - (y - 0x20)); break;
-                    case 1: SetLimit(g, 0, EdgeLimit - (x - 4)); break;
-                    case 2: SetLimit(g, 0, EdgeLimit - (x - 4)); SetLimit(g, 1, EdgeLimit - (0x120 - y)); break;
+                    case 0: LimitWalk(g, 0, EdgeLimit - (x - 4)); SetLimit(g, 1, EdgeLimit - (y - 0x20)); break;
+                    case 1: LimitWalk(g, 0, EdgeLimit - (x - 4)); break;
+                    case 2: LimitWalk(g, 0, EdgeLimit - (x - 4)); SetLimit(g, 1, EdgeLimit - (0x120 - y)); break;
                     case 3: SetLimit(g, 1, EdgeLimit - (y - 0x20)); break;
                     case 4: SetLimit(g, 1, EdgeLimit - (0x120 - y)); break;
-                    case 5: SetLimit(g, 2, EdgeLimit - y + 0x20); break;
-                    case 6: SetLimit(g, 0, EdgeLimit - (0x104 - x)); break;
-                    case 7: SetLimit(g, 2, EdgeLimit - (0x120 - y)); break;
+                    case 5: LimitWalk(g, 2, EdgeLimit - y + 0x20); break;
+                    case 6: LimitWalk(g, 0, EdgeLimit - (0x104 - x)); break;
+                    case 7: LimitWalk(g, 2, EdgeLimit - (0x120 - y)); break;
                 }
                 s.ViewZoneActive = i + 3;
             }
@@ -132,6 +132,10 @@ namespace DreamForge.Simulation
 
         [PortedFrom("revenloft-re", "src/game/party/movement.c", "move_set_limit")]
         public static void SetLimit(GameState g, int i, int v) => g.Motion.Limit[i] = (short)v;
+
+        /// <summary>A view zone's limit for a walking axis; a zone only slows down, so no more than the style's own limit (the original's lies above every zone's).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the zones' edge would walk faster than the fork's full pace, which lies below the original's")]
+        static void LimitWalk(GameState g, int i, int v) => SetLimit(g, i, System.Math.Min(v, MotionState.LimitsOf(g.Style)[i]));
 
         /// <summary>The six speed limits back to their defaults.</summary>
         [PortedFrom("revenloft-re", "src/game/party/movement.c", "move_reset_limits")]

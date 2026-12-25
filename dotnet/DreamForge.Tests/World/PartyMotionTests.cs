@@ -548,6 +548,17 @@ namespace DreamForge.Tests.World
             Assert.That(last.Along, Is.Zero);
         }
 
+        /// <summary>A slant's sidestep into an exit: the party stands in the middle of the cell it leads to, without the step ahead that was still to come.</summary>
+        [Test]
+        public void ASlantIntoAnExitEndsWhereItLeads()
+        {
+            var g = At55(lv => Record(lv, 5, 6, 8, 4, arg6: 4, arg7: 2, extra0: 3));
+            g.PartyX = Fx(5, 0xF000);
+            (g.Motion.Forward, g.Motion.Strafe, g.Motion.BothAxes) = (-PartyDrive.FullForward, PartyDrive.FullStrafe, true);
+            Run(PartyMotion.MotionUpdate(g));
+            Assert.That((g.PartyY, g.PartyX), Is.EqualTo((Fx(3, 0x8000), Fx(2, 0x8000))));
+        }
+
         /// <summary>
         /// Walking at a slant into a tree (fixture type 62, block radius 0xD9D8, the trees of level 22) with the contact
         /// 0.65 cells beside its middle, facing 264 at Forward -0x40: the full step is blocked, the row part alone passes,

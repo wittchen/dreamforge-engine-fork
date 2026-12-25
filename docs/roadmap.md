@@ -363,6 +363,11 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
     - **Not part of it** (owner's choice): the original's bugs, which stay fixed.
     - **Checked** without Unity: the frame's motion against the numbers of the original program (`MainLoopTests`), switching while the party walks (`PartyMotionTests`), the pace (`PaceTests`), the pointer (`StrahdSpritesTests`), the floor's rows (`FloorRowsTests`, `EyeTablesTests`).
     - **Checked in Unity,** the editor: O there and back in eight places of the three games, with the HD pictures; back in modern the view is the same to the pixel (five places compared). M does nothing in original mode, and mouse look comes back as it was, on or off. Walking gathers speed and runs on after the key in original mode, and is at full pace at once in modern.
+73. Faults found by a review of the changes since 23 December 2026 (ordered by the owner, 25 December 2026; what a player notices is mended, the rest left):
+    - **Clicks:** a door stops a click only where its leaf stands, so a thing before it in its cell can be taken; the upper layer of tall fixtures in *Strahd* stops one too; mouse look's search beside the pointer ends at the view's edge.
+    - **Walking and view:** a view zone of the mouse is no faster than the keys, a slanted step into an exit ends there, the view straightens when mouse look goes off, original mode switched while a level changes waits for the new level's first picture.
+    - **Files:** an HD picture that can't be read is replaced by the original one, the settings are written whole or not at all, the HD pictures are offered again for another edition.
+    - **Checked** without Unity (`PartyMotionTests`, `InputTests`, `SpriteOrderTests`, `EngineSettingsTests`, `HdPackageTests`) and in Unity, the editor: doors in all three games, clicks at trees and at the view's edge, unreadable HD files, original mode during a level change in *Strahd* and *Menzoberranzan*. Not checked: the same in *Stone Prophet*, whose tried exit shows the new level at once.
 
 ## Next
 
