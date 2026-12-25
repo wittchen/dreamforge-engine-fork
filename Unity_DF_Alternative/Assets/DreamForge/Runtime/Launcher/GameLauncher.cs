@@ -100,7 +100,7 @@ namespace DreamForge.Launcher
         /// </summary>
         void NewsAfterUpdate()
         {
-            newsPage = new NewsPage();
+            newsPage = OpenNews();
             string version = Application.version;
             if (version != newsPage.Newest || engineSettings.NewsShown == version) return;
             bool due = engineSettings.NewsDue(version, File.Exists(UnityDataPaths.SettingsFile) || dataPathMap != null);
@@ -259,7 +259,7 @@ namespace DreamForge.Launcher
             StartSetup();
         }
 
-        /// <summary>Writes the language a game is played in to settings.json; null: English.</summary>
+        /// <summary>Writes the language a game is played in, or the news are read in (<see cref="NewsKey"/>), to settings.json; null: English.</summary>
         void SetLanguage(string key, string language)
         {
             var languages = engineSettings.Languages;
@@ -775,7 +775,7 @@ namespace DreamForge.Launcher
             if (GUI.Button(new Rect(Left + ListWidth - 300, 1240, 300, 76), "Saves folder", buttonOff)) OpenSavesFolder();
             if (GUI.Button(new Rect(Left + ListWidth - 300, 1336, 300, 76), "What's new", buttonOff))
             {
-                newsPage ??= new NewsPage();
+                newsPage ??= OpenNews();
                 newsPage.ToTop();
                 newsOpen = true;
             }
@@ -783,7 +783,17 @@ namespace DreamForge.Launcher
             GUI.matrix = before;
         }
 
-        /// <summary>The page "What's new" under the list's heading; Back or Escape leads to the list.</summary>
+        /// <summary>The page's key in settings.json "languages", beside those of the games.</summary>
+        const string NewsKey = "news";
+
+        /// <summary>The page in the language it was read in last, at first in English.</summary>
+        NewsPage OpenNews()
+        {
+            engineSettings.Languages.TryGetValue(NewsKey, out string language);
+            return new NewsPage(language);
+        }
+
+        /// <summary>The page "What's new" under the list's heading, in English or German; Back or Escape leads to the list.</summary>
         void DrawNews()
         {
             GUI.Label(new Rect(Left, 175, 1200, 50), "What's new", subheading);
@@ -793,6 +803,16 @@ namespace DreamForge.Launcher
             bool escape = e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape;
             if (escape) e.Use();
             if (GUI.Button(new Rect(Left, 1240, 220, 76), "Back", button) || escape) newsOpen = false;
+            bool german = newsPage.German;
+            Side(Left + ListWidth - 300, SteamLauncherCatalog.English, !german, null);
+            Side(Left + ListWidth - 150, "Deutsch", german, "de");
+
+            void Side(float x, string name, bool on, string language)
+            {
+                if (!GUI.Button(new Rect(x, 1240, 150, 76), name, on ? button : buttonOff) || on) return;
+                newsPage = new NewsPage(language);
+                SetLanguage(NewsKey, language);   // kept for the next time, if settings.json can be written
+            }
         }
 
         void DrawTile(Game game, Rect r)

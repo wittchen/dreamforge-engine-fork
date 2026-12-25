@@ -83,7 +83,7 @@ Over something you can take or use, the pointer is a hand; over someone you can 
 
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.
-- **What's new** in the list shows what each release brought; it opens by itself once after an update.
+- **What's new** in the list shows what each release brought, in English or German; it opens by itself once after an update.
 - From the command line, `-game strahd` (or `menzo`, `prophet`) skips the list. *Menzoberranzan* and *Stone Prophet* also take `-film` ([numbers](docs/formats/cutscenes.md)).
 
 ## HD pictures

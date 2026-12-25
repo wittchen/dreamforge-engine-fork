@@ -57,7 +57,7 @@ namespace DreamForge.Settings
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
 
-        /// <summary>The language of each game played in another than English, by the game's key (<see cref="DreamForge.Simulation.DataPaths.Languages"/>).</summary>
+        /// <summary>The language of each game played in another than English, by the game's key (<see cref="DreamForge.Simulation.DataPaths.Languages"/>); "news": the game list's page "What's new".</summary>
         public readonly Dictionary<string, string> Languages = new Dictionary<string, string>();
 
         /// <summary>The version whose news the game list has shown by itself, or that was installed first; null: none yet, as before 0.6.0.</summary>

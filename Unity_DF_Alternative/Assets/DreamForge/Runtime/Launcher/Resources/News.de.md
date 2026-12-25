@@ -1,0 +1,50 @@
+## Nächste Fassung, noch nicht erschienen
+
+- **Original mode:** spielt sich und sieht aus wie in den Neunzigern: Laufen, Tempo der Kämpfe, Zeiger, Boden und Bilder wie damals, ohne Mouse look, HD-Bilder und Zwischenbilder. O schaltet im laufenden Spiel jederzeit um; der Schalter in der Spielliste legt fest, wie ein Spiel startet.
+
+## 0.6.0, 25. Dezember 2026
+
+- **Laufen:** Die Gruppe läuft sofort mit vollem Tempo und bleibt stehen, sobald du die Taste loslässt. Vorwärts ist sie langsamer als früher bei vollem Tempo, rückwärts und seitwärts fast so schnell wie vorwärts.
+- **Mouse look:** Der Zeiger ist immer frei, Seiten und Fragen sind also nur einen Klick entfernt. Zum Umsehen die rechte Maustaste halten; ein kurzer Rechtsklick legt ab oder wirft, was du in der Hand hast. Das Fadenkreuz und das Umschalten mit Alt sind weg.
+- **Die Hand:** In *Strahd's Possession* zeigt eine Hand, was du nehmen oder benutzen kannst, und die Sprechblase nur noch, mit wem du reden kannst.
+- **Dinge am Boden:** Truhen, Fässer, Tische und Gegenstände stehen auf dem Boden, statt knapp darüber zu schweben; flache Dinge haben einen schwachen Schatten.
+- **What's new:** diese Seite in der Spielliste. Nach einem Update öffnet sie sich einmal von selbst.
+
+## 0.5.0, 25. Dezember 2026
+
+- **Die deutsche Ausgabe von *Strahd's Possession*:** Texte, Stimmen, Filme und Bilder mit Schrift aus deinen eigenen deutschen Dateien, Umlaute zum Lesen und Tippen. *English | Deutsch* auf dem Titelbild schaltet um; beide Sprachen teilen sich die Spielstände.
+- **Stone Prophet:** Ein benommenes Mitglied zaubert nicht, bis die Benommenheit endet, und Magie bannen lässt einer Waffe den Bonus, den dein eigener Zauber ihr gab.
+- **Menzoberranzan und Stone Prophet:** Eine Filmdatei, die ein anderes Programm geöffnet hält, wird übersprungen, und das Spiel geht weiter.
+
+## 0.4.0, 24. Dezember 2026
+
+- **HD-Bilder:** Wände, Böden, Himmel, Figuren, Gegenstände und der Spielschirm mit zwei- bis dreimal so vielen Einzelheiten wie im Original, in dessen Farben und Licht. *Get HD pictures* auf der Kachel eines Spiels lädt sie.
+- **Boden und Decke** bewegen sich jetzt mit den Wänden, beim Laufen und Drehen rutscht also nichts mehr über den Boden, und was auf dem Boden steht, hat am Fuß einen weichen Schatten.
+- **Schräg laufen:** eine Taste für vor oder zurück und eine für den Seitschritt zusammen halten.
+- **Mouse look:** Die linke Taste nimmt und benutzt, die rechte legt ab oder wirft, X wählt die nächste Hand, und knapp daneben zählt auch.
+- **Stone Prophet:** Dinge auf derselben Stelle verdecken sich in der richtigen Reihenfolge, ein Schlüssel auf einem Tisch ist also zu sehen; die Obelisken stehen auf dem Sand; die Zeiger haben die richtigen Farben.
+- **Menzoberranzan:** Nach einem Kampf beginnt das Lied der Ebene auch bei offenem Inventar wieder, und Laden während eines Zugs am Höhenbalken lässt diesen nicht mehr weiterlaufen.
+- **Laden:** Wartende Geräusche werden verworfen, und eine Nacht im Spielstand hat wieder ihr Bild am Himmel.
+
+## 0.3.0, 23. Dezember 2026
+
+- **Menzoberranzan** vom Titel bis zum Ende: Kämpfe, Gespräche und Gefährten, Zauber und Rast, die Weltkarte, Speichern und Laden, die Automap, Filme, Musik, Geräusche und Stimmen, der Titel mit der Charaktererschaffung.
+- **Ravenloft: Stone Prophet:** dasselbe, dazu die Wüste mit Wasser und Durst. Ein neues Spiel kann mit der Gruppe aus einem deiner hier gespeicherten Spielstände von *Strahd's Possession* beginnen.
+- **Quit** im Spiel führt zurück zur Spielliste.
+- **Strahd's Possession:** Türblätter und Rahmen zeigen ihr Bild richtig herum, eine beschädigte Filmdatei hält das Spiel nicht mehr an, und ein paar Fehler in den Regeln des Originals sind behoben.
+- **Mouse look:** Sonne und Mond gehen über dem Rand des Originalfensters weiter.
+
+## 0.2.0, 22. Dezember 2026
+
+- **macOS 12 oder neuer:** ein Installer, mit denselben Updates wie unter Windows.
+- **Spiele ohne Steam:** *Choose folder* in der Spielliste richtet ein Spiel aus dem Ordner ein, den du auswählst.
+- **Fenster:** Seine Größe lässt sich ändern.
+- **Strahd's Possession:** Lichter erhellen die Wände ringsum, bewegte Wandbilder bewegen sich, die Felder der Automap stehen wie im Original in den Spielständen, und zwei Fehler des Originals sind behoben.
+
+## 0.1.1, 21. Dezember 2026
+
+- Dieselbe App wie 0.1.0: Sie zeigt, dass eine installierte Fassung eine neuere findet und sich selbst aktualisiert.
+
+## 0.1.0, 21. Dezember 2026
+
+- Die erste Fassung, für Windows und Linux: Die Spielliste findet deine Spiele auf Steam und richtet sie mit einem Klick ein.

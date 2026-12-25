@@ -143,7 +143,7 @@ The game list (`Runtime/Launcher/GameLauncher.cs`) has one line for it at the bo
 - Not in the editor: there the repository's `data-path.txt` counts, and the setup's own file in `persistentDataPath` would be read before it from then on.
 - A game that can start may show *Get HD pictures* on its tile; that is no part of the setup ([hd-textures.md](hd-textures.md#ready-made-pictures)).
 - *Saves folder* opens `persistentDataPath` (the games' save folders, `settings.json`, the setup's `data-path.txt`). The developer's hints that stood there before (the path of `data-path.txt`, *Help: docs/data-setup.md*, *-game strahd on the command line skips this list*) are gone; `-game` still skips the list.
-- *What's new*, below it, shows what each release brought in the list's place (`Runtime/Launcher/NewsPage.cs`); its text goes out with the app, so it needs no network. After an update it opens by itself once ([distribution.md](distribution.md#updates-in-the-engine)).
+- *What's new*, below it, shows what each release brought in the list's place, in English or, with *Deutsch* on the page, in German (`Runtime/Launcher/NewsPage.cs`); its text goes out with the app, so it needs no network. After an update it opens by itself once ([distribution.md](distribution.md#updates-in-the-engine)).
 
 ## Limits
 
