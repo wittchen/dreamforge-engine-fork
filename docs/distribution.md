@@ -9,7 +9,7 @@ unsigned programs altogether until it is turned off), and macOS opens the instal
 settings (section *macOS: installing and the first start*); the macOS app is signed ad hoc, which costs nothing.
 
 State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux), v0.2.0 (22 December
-2026), v0.3.0 (23 December 2026) and v0.4.0 (24 December 2026; all three Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
+2026), v0.3.0 (23 December 2026), v0.4.0 (24 December 2026) and v0.5.0 (25 December 2026; all four Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
 release build looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
@@ -108,7 +108,7 @@ of the list, no switch to turn it off, downloading only on a click).
   published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
   packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
   that was in them at first is deleted. v0.2.0 has seven: both installers, the full packages for Windows and macOS, the
-  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so has v0.4.0.
+  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so have v0.4.0 and v0.5.0.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `RELEASES-osx`, `assets.*.json`) is not needed by
   the engine and not uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
@@ -304,6 +304,12 @@ itself; the macOS app from the installer package, without a window):
 - **The games:** all three run in 3D with and without HD pictures, also walking at a slant; quick save and quick load in
   *Strahd's Possession*; *Quit* leads back to the list, and `Player-prev.log` then holds the log of the game just played.
 - **macOS:** the game list and all three games ran without an error in the log.
+
+v0.5.0 (25 December 2026; the macOS build without a window and without sound; the Windows build was not started):
+
+- **The games:** the game list and all three games ran without an error in the log, *Strahd's Possession* in English and with
+  `"languages": { "strahd": "de" }` from the German files.
+- **The release:** its eight files, loaded from GitHub, are the packed ones byte for byte.
 - **Not tried:** Windows itself, the sound, and the update from the published release on macOS.
 
 ## Open
