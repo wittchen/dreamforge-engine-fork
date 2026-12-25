@@ -268,7 +268,7 @@ namespace DreamForge.Games
             {
                 int harm = MenzoSpells.DeepHarm(g, member);
                 if (harm == 0) continue;
-                g.PostMessage(string.Format("The depths burn {0}.", g.Party[member].Name));
+                g.PostMessage(string.Format(g.Phrase("The depths burn {0}."), g.Party[member].Name));
                 yield return Request.Call(CombatFlow.DamageMember(g, member, harm));
             }
             SwitchedItems.HalfHour(g);

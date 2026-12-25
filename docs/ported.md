@@ -2137,12 +2137,14 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.Character.Encode` | Inferred | the fields the port does not type (the age, unk_11b, unk_1f6, the name's bytes behind its zero) are written from the record as read; a record made new without one has zeros there |
 | `DreamForge.Formats.DfaFile.Next` | Addition | a broken file is a format error; the original writes past its buffer and ends the program at an unknown type |
 | `DreamForge.Formats.DialogueScript.Read` | Addition | a count running past the entry is an error; the original reads it into its 4096-byte buffer without a check |
+| `DreamForge.Formats.GameTranslation` | Addition | the game's own texts in German (Thomas, 25.12.2026: 'Alles, auch Gespräche'); the original has them in English only |
 | `DreamForge.Formats.HdPackage` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Formats.HdPicture` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Formats.IsoImage` | Addition | reads the game's CD image; the original reads its disc through DOS |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Addition | a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message (review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles |
+| `DreamForge.Formats.UmlautGlyphs` | Addition | Thomas, 25.12.2026: Menzoberranzan and Stone Prophet in German; the originals' fonts have no German letters |
 | `DreamForge.Formats.ViewTables.ParseAngles` | Placeholder | only the largest of the original's three window sizes, its default |
 | `DreamForge.Formats.XmidiFile.Intervals` | Addition | the driver learns a song's end by playing it (its status DONE, pfa_seq.c end_sequence); the simulation, which plays no sequence, counts it ahead from the events |
 | `DreamForge.Simulation.Advancement.ConBonus` | Addition | a constitution of 0 has the bonus of 1; the original read the byte ahead of the table and went on |
@@ -2196,6 +2198,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Companions.StoreTemplate` | Addition | session, 22 December 2026: what the item on the head gives (IStoryHooks.SlotChanged) is not stored with a member whose items are |
 | `DreamForge.Simulation.ConfirmDialog.Ask` | Addition | the question is a page over the play screen (ScreenLayers.OpenPage), closed after the answer; the original drew it on the back page and flipped |
 | `DreamForge.Simulation.ConfirmDialog.Ask` | Addition | the original showed the pressed button and returned at once, leaving the question on the screen until something drew over it; here the pressed button stands one frame of the game's main loop (GameState.FrameTicks), then the page closes |
+| `DreamForge.Simulation.Conversation.CloseMouth` | Addition | Thomas, 25.12.2026: in a German line that outlasts its English voice the mouth stops with the voice; the original's lines end with it |
 | `DreamForge.Simulation.Conversation.Start` | Addition | the conversation screen closes when its script has run, before the consequences, so a level entry's redraw and the redraw at the end show the play screen; the Conversation event for the log |
 | `DreamForge.Simulation.Conversation.Step` | Placeholder | the busy pointer while op 38 draws is the presentation's |
 | `DreamForge.Simulation.Conversation.Step` | Addition | a script that jumps in a circle without waiting is an error after StepsPerTick instructions within one tick, so the presentation can say so; the original ran on for ever |
@@ -2209,16 +2212,19 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.CreationScreen.PollEscape` | Addition | the creation runs in the game's program, whose keyboard handler is CODE.2's: CODE.1's Esc bit is a flag of its own beside it (InputState.EscapePressed), read and cleared here, and the key still current is taken with it |
 | `DreamForge.Simulation.CreationScreen.PutBlock` | Addition | the block's place is cleared before its picture is drawn, so pixels nothing was drawn on stay see-through; the original copied the bytes |
 | `DreamForge.Simulation.CreationScreen.Speak` | Addition | asked once a tick; the original asked without pause |
+| `DreamForge.Simulation.DataPaths.GermanFolder` | Addition | the game's own texts in German; the original has them in English only |
 | `DreamForge.Simulation.DataPaths.Languages` | Addition | one engine for both editions of a game; the original's German edition is a program of its own |
 | `DreamForge.Simulation.DialogueRules.Choose` | Addition | with nobody able to act, or no condition met and none for all, the last text and nobody; the original took what lay on its stack |
 | `DreamForge.Simulation.DialogueScreen.AnswerMenu` | Addition | the answer clicked is found again where the button went down (InputState.PressRow, PressCol), not taken from the poll before: the menu polls once a tick, so a move and a click within one tick chose another answer than the one clicked; the original polls without pause |
 | `DreamForge.Simulation.DialogueScreen.DrawPartyPanel` | Addition | a member without maximum hit points gets no health bar, where the original divided by 0 |
 | `DreamForge.Simulation.DialogueScreen.SayLine` | Addition | the sound device always counts as ready (g_snd_sfx_ready): whether one plays the voice is the presentation's; a voice whose length the game's data do not give (RES10 lies only in the CD folder, and that is missing) plays until the click |
 | `DreamForge.Simulation.DialogueScreen.SayLine` | Addition | a game without voices (no voice sound base) plays no voice; the line waits for a click |
+| `DreamForge.Simulation.DialogueScreen.WaitForReader` | Addition | Thomas, 25.12.2026: a German line stands until a click; the original goes on when the English voice ends, which nobody reads along to |
 | `DreamForge.Simulation.DialogueState.FrameMark` | Addition | the conversation's copy of g_frame_mark_tick, which the fork's polls of one tick would clear; set when a conversation starts and at each op 17 in a sub-script |
 | `DreamForge.Simulation.DocumentPage.ReadWithGlass` | Placeholder | the palette fades out and in come with the presentation |
 | `DreamForge.Simulation.DocumentPage.ReadWithGlass` | Addition | the lens starts once the buttons are released, as after the original's music wait and palette fade; else the click that used the item ends it at once |
 | `DreamForge.Simulation.DocumentPage.RunOver` | Addition | twelve passes a tick, about a second in all (Thomas, 23.12.2026); the original ran them as fast as the machine could |
+| `DreamForge.Simulation.DocumentPage.ShowInPalette` | Addition | a German text too long for the picture has its lines closer together; the original's own always fit |
 | `DreamForge.Simulation.DrawList.Build` | Placeholder | the walls and the Detect Undead and Detect Enemies labels over the figures (Labelled, LabelRow) are drawn by the presentation; no click boxes (view_sprite_screen_box), Unity's hit stands in |
 | `DreamForge.Simulation.DrawList.Build` | Addition | at the cap the original's spare entry lands in the other page's list or the group state; here in a spare entry of its own. Numbers outside the tables read as an empty type, figure and missile numbers outside the lists are skipped, a type without a frame sequence reads row 0 |
 | `DreamForge.Simulation.Experience` | Inferred | published AD&D 2nd edition experience tables |
@@ -2289,8 +2295,10 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.InputEvent.Style` | Addition | the switch between the original's handling and the fork's (PlayStyle) |
 | `DreamForge.Simulation.InputEvent.Turn` | Addition | mouse look turns the view at once; the rules take the facing over in the next frame |
 | `DreamForge.Simulation.InputState.Asked` | Addition | mouse look; the original's pointer is always free |
+| `DreamForge.Simulation.InputState.ButtonPresses` | Addition | a German line stands until a click or a key |
 | `DreamForge.Simulation.InputState.EscapeInWait` | Addition | Escape opens the menu and leads back from the screens; in CODE.2's game it does neither |
 | `DreamForge.Simulation.InputState.EscapePressed` | Addition | CODE.1's Esc bit beside CODE.2's keyboard: the creation runs in the game's program, whose keyboard handler is CODE.2's and posts no Esc |
+| `DreamForge.Simulation.InputState.KeyPresses` | Addition | a German line stands until a click or a key |
 | `DreamForge.Simulation.InputState.Looking` | Addition | mouse look; the original's pointer is always free |
 | `DreamForge.Simulation.InputState.MouseLook` | Addition | mouse look; the original has one set of buttons in each game |
 | `DreamForge.Simulation.InputState.TextEntry` | Addition | the original's keyboard reads every key at all times; the presentation needs to know when keys are text |
@@ -2309,6 +2317,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.InventoryScreen.XpNeeded` | Addition | a class or level outside the experience table gives 0, where the original read past the table |
 | `DreamForge.Simulation.ItemRules.ChargeLeft` | Addition | a sub outside the charges slots has no charge left, where the original reads past them; the game's charged items all name a slot |
 | `DreamForge.Simulation.ItemRules.SpendCharge` | Addition | a sub outside the charges slots spends nothing, where the original writes past them; the game's charged items all name a slot |
+| `DreamForge.Simulation.Keyboard.Answered` | Addition | a German line goes on with any key; in the original only a click ends a line |
 | `DreamForge.Simulation.Keyboard.Back` | Addition | Thomas, 25.12.2026: Escape leads back from every screen of the original; there only the mouse does |
 | `DreamForge.Simulation.Keyboard.OnUmlaut` | Addition | the German program has a code table of the German keyboard, where these letters stand on the keys of - [ ; and '; the typed character comes by the player's keyboard layout here, so the letters have keys of their own beside the one table |
 | `DreamForge.Simulation.Keyboard.Peek` | Addition | the original's wait loops peek at the key without pause (ui_show_picture, the documents), the simulation's once a tick; so a key pressed in the one-tick wait right after a poll or a peek and let go within it counts for the peeks after it until the next wait (Mouse.WaitStarts), as a quick click does. A key pressed before the wait began does not count |
@@ -2382,6 +2391,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.OptionsScreen.Run` | Addition | the original polls the buttons without pause; here once a tick |
 | `DreamForge.Simulation.OptionsScreen.Run` | Addition | a level's music fades in only when there is a level |
 | `DreamForge.Simulation.OptionsScreen.Set` | Addition | a level's music fades in and the fog limit follows only when there is a level |
+| `DreamForge.Simulation.PaintedWord` | Addition | Thomas, 25.12.2026: Menzoberranzan and Stone Prophet in German; the originals' pictures have English words |
 | `DreamForge.Simulation.PartyDrive.Accelerate` | Addition | the owner, 24.12.2026: a key for forward or back and one for a sidestep held together walk at a slant of 45 degrees; in the original the key pressed last walks alone. One key alone walks as in the original |
 | `DreamForge.Simulation.PartyDrive.FullBack` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
 | `DreamForge.Simulation.PartyDrive.FullForward` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
@@ -2398,11 +2408,13 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.PartyMotion.SteerSlant` | Addition | the owner, 24.12.2026: walking at a slant leads exactly between ahead and aside; the original's sidestep has little more than a third of the speed forward |
 | `DreamForge.Simulation.PartySay.ExpandAlternatives` | Addition | a group without its '\|' or ']' ends at the end of the text; the original reads on past it |
 | `DreamForge.Simulation.PartySay.Say` | Addition | g_speech_voice, which the callers set before and hud_party_say cleared after, is a parameter; a game without voices (no voice sound base) speaks none |
+| `DreamForge.Simulation.PartySay.Say` | Addition | Thomas, 25.12.2026: under a German line that outlasts its English voice the speaker's picture stops changing with the voice |
 | `DreamForge.Simulation.PicturePage.FadeTo` | Addition | the fades are the presentation's (GameState.PaletteFadesOut, PaletteFadesIn), each waiting SpellBookScreen.FadeTicks |
 | `DreamForge.Simulation.Placard.Show` | Addition | stands in for a film whose file is missing (no CD folder), where the original ended the program (DF-E147; Thomas, 21.12.2026: "Tafel wie heute"); its frame's tiles come from a generator of its own (ScreenLayers.PlacardTiles), so the game's random numbers stay the original's |
 | `DreamForge.Simulation.PlayScreen.DrawMember` | Placeholder | party strip: without game state neither the hand buttons' state, the hurt picture over the portrait nor the spell panels |
 | `DreamForge.Simulation.PlayScreenControls.ZoneAt` | Placeholder | a zone gives a direction only: the party moves at fixed speeds, not limited by the distance from the view's edge |
 | `DreamForge.Simulation.Rest.AreaEnclosed` | Inferred | a ray that leaves the map stops as at a wall: the levels are closed by walls, and the original read the bytes beyond the map |
+| `DreamForge.Simulation.Rest.Ask` | Addition | Thomas, 25.12.2026: Menzoberranzan's questions are in the light font of its other questions, where the original wrote them black on dark violet, and PlayStyle.Original still does; Stone Prophet's, black on dark green, likewise |
 | `DreamForge.Simulation.Rest.Blocked` | Addition | the fixed places (level 0x1d east of column 0x41 refused, the room of level 0xb allowed) are the game's table (SpellTables.RestPlaces); g_rest_enclosed, which the original sets here, is read nowhere and is not kept |
 | `DreamForge.Simulation.Rest.CastCure` | Placeholder | the party panels drawn after each cast (hud_draw_party_panels) are the presentation's: it draws the party strip from the state |
 | `DreamForge.Simulation.Rest.Party` | Addition | Thomas, 18.12.2026: the rest shows one frame per 10-minute step (SpellTables.RestStepTicks, the scene captured so the sky follows the hours), where the original ran all steps at the machine's pace; a key pressed during the frame ends its wait, and Escape then ends the rest as Escape peeked after it does |
@@ -2428,6 +2440,9 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SaveScreens.QuickSave` | Addition | the slot is written whole or not at all, so a failure is the original's failed copy (Could not quick save in the message line); the original's panel for a SAVE.DAT that could not be written in the work folder (Game not quick saved ...) has no work folder to fail in |
 | `DreamForge.Simulation.SaveScreens.SaveEntry` | Addition | the level is not written to the work folder first (level_save_work) and its saving not inhibited: the levels live in GameState.Levels and are written with the save |
 | `DreamForge.Simulation.SaveScreens.SlotScreenEntry` | Addition | the strip goes while the screen stands (the page closes) and is drawn again after it; without the game's save layout (GameState.SaveScreen) or slots (GameState.SaveStore) the entry only waits for the buttons to be let go |
+| `DreamForge.Simulation.ScreenArt.InGerman` | Addition | the game's own texts in German; the original has them in English only |
+| `DreamForge.Simulation.ScreenArt.Text` | Addition | short forms of the German spell names; the original cuts a long name off |
+| `DreamForge.Simulation.ScreenArt.Translation` | Addition | the game's own texts in German; the original has them in English only |
 | `DreamForge.Simulation.ScreenLayers.PutBlock` | Addition | the block becomes a picture drawn over the rows (cleared first), so the replayed drawing keeps it; see-through pixels stay see-through |
 | `DreamForge.Simulation.ScreenLayers.WipeRandomRows` | Placeholder | the steps' copies from the hidden page are the presentation's: the picture behind the wipe stands at once in the view layer, and the pass of each step is kept for the presentation to play the strips |
 | `DreamForge.Simulation.ScreenLayers.WipeTicks` | Addition | the original's wipe runs at the machine's pace and takes no clock ticks; the presentation plays its strips over the 18 ticks the picture behind it stands |
@@ -2470,6 +2485,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.SpellBooks.FitPriestSlots` | Addition | without the game's spell tables nothing is fitted (HasTables) |
 | `DreamForge.Simulation.SpellBooks.InitCleric` | Addition | without the game's spell tables the book stays as it is (HasTables) |
 | `DreamForge.Simulation.SpellBooks.InitPaladin` | Addition | without the game's spell tables the book stays as it is (HasTables) |
+| `DreamForge.Simulation.SpellBooks.PanelName` | Addition | short forms of the German spell names; the original cuts a long name off |
 | `DreamForge.Simulation.SpellBooks.ScribeCheck` | Inferred | the intelligence table is read beyond the entries revenloft-re declares: the original's bytes behind its cut are the rest of the table (the game's table holds them); an intelligence past the table throws where the original read on into the next one |
 | `DreamForge.Simulation.SpellBooks.SlotsForLevel` | Inferred | abilities inside the game's tables assumed (the game's data and the original's tests have 0 to 19); one past them throws where the original read on into the next table |
 | `DreamForge.Simulation.SpellCast.FromScroll` | Placeholder | the member's portrait marked for redrawing (pnl->portrait_dirty) is the presentation's: it draws the party strip from the state |
@@ -2572,6 +2588,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.SteamAppId` | Addition | app id from the Steam store; the original knows no Steam |
 | `DreamForge.Games.GameProfile.TicksFromArguments` | Addition | the paces of the player build given on the command line (Thomas, 18.12.2026: start again with another number at the acceptance instead of building anew); the original's are fixed |
 | `DreamForge.Games.GameWorld.Start` | Addition | the developer's start in a chosen level and cell (LevelLoader's inspector fields); the original starts from a save |
+| `DreamForge.Games.GermanText` | Addition | Thomas, 25.12.2026: Menzoberranzan and Stone Prophet in German; the originals are English only |
 | `DreamForge.Games.LanguageEdition.OwnPictures` | Addition | HD pictures; the original has only its own art |
 | `DreamForge.Games.LanguageEdition.WholeFilm` | Addition | Thomas, 25.12.2026: the English film rather than one that breaks off; the original plays what its disc holds |
 | `DreamForge.Games.MemoryAutomapScreen.Click` | Addition | print writes the same text file as the file's button, and both show the notice that it is written (the owner's decisions for S, 19. and 20.12.2026); a button that works at once stands pressed for a tick, in the original as long as its work took |
@@ -2597,6 +2614,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.MenzoEvents.TalkOrFight` | Addition | the wording of the question is the engine's own |
 | `DreamForge.Games.MenzoFilms.Due` | Addition | the original waits on a clock of hundredths of a second; here the simulation's clock counts, the tick after the moment |
 | `DreamForge.Games.MenzoFilms.Play` | Addition | the last picture stands one tick, so it is seen at all; every picture stands at least that long |
+| `DreamForge.Games.MenzoFilms.Play` | Addition | Thomas, 25.12.2026: in German the captions always show; the original has them only for a voice that is not heard |
 | `DreamForge.Games.MenzoHeight.TakeBar` | Addition | the pointer is read once a frame, where the original's runs with every move of the mouse; so the sound comes once a frame in which the row changes |
 | `DreamForge.Games.MenzoHooks.HalfHourPassed` | Addition | the wording of the message is the engine's own |
 | `DreamForge.Games.MenzoInventoryLayout.Layout` | Addition | the wording before an item's charges is the engine's own |
@@ -2644,6 +2662,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.ProphetDrawList.FigureMark` | Addition | one at a time, the undead's before the evil's; the original drew both over each other |
 | `DreamForge.Games.ProphetFigures.Step` | Addition | the waiting time divided by the game's figure pace (owner, 22 December 2026: three quarters, as in the other two games); a figure that is away rests, where the original turns its pictures and moves the small ones on unseen |
 | `DreamForge.Games.ProphetFilms.Play` | Addition | the last picture stands one tick, so it is seen at all; every picture stands at least that long |
+| `DreamForge.Games.ProphetFilms.Say` | Addition | Thomas, 25.12.2026: in German the captions always show |
 | `DreamForge.Games.ProphetFilmsCredits.RunShort` | Addition | a key is looked for each tick, not only at each picture, so that a short press counts |
 | `DreamForge.Games.ProphetFilmsEnd.Step` | Addition | the film for the item taken plays in the next frame, not in the middle of the click |
 | `DreamForge.Games.ProphetFilmsRun.Play` | Addition | a scene event for the log; without its file (no CD folder) a placard stands in for a film, as in the other two games (DF-E147); what the film does is done before the screen comes back, so the first picture has it; while a film's music fades out the screen is black, where the original's last picture stood (owner, 22 December 2026, as in Menzoberranzan) |

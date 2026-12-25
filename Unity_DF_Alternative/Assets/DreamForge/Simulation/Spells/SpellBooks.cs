@@ -300,5 +300,10 @@ namespace DreamForge.Simulation
 
         /// <summary>The name of spell <paramref name="spell"/> (a mage's number, or a priest's from <see cref="SpellTables.PriestBase"/>) from the game's strings.</summary>
         public static string Name(GameState g, int spell) => g.Art?.Text(g.Spells.NameBase + spell) ?? "";
+
+        /// <summary>The name as the spell panel shows it: the short form where the panel cuts names off (<see cref="SpellPanelLayout.NameWidth"/>) and the translation has one.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "short forms of the German spell names; the original cuts a long name off")]
+        public static string PanelName(GameState g, int spell) =>
+            g.Spells.Panel is var l && l?.NameWidth > 0 ? g.Art?.Text(g.Spells.NameBase + spell, g.Art.Font(l.Font), l.NameWidth) ?? "" : Name(g, spell);
     }
 }

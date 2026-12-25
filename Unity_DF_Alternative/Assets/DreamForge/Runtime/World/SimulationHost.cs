@@ -228,7 +228,15 @@ namespace DreamForge.World
             var before = g;
             try
             {
-                var next = GameWorld.Create(profile, levels, read);
+                // German texts for a game without a German edition of its own (docs/translation.md); without the file it stays as it is.
+                var translation = ProgramText.German && profile.World.Edition == null && DataPaths.GermanFolder(profile.Key, loader.DataFolderOverride) is string folder
+                    ? GameTranslation.Open(System.IO.Path.Combine(folder, GameTranslation.FileName), profile.Key, line => Debug.LogWarning("[SIM] " + line)) : null;
+                var next = GameWorld.Create(profile, levels, read, ProgramText.German, translation);
+                if (translation != null)
+                {
+                    next.Art.Text(-1);      // reads the strings, so that the line counts them; no word (Words) stands for this number
+                    Debug.Log("[SIM] " + translation);
+                }
                 next.SaveStore = saves;
                 next.UseStyle(Style);
                 if (quickSave && g != null) next.StepMovement = g.StepMovement;     // no save holds it, and a load leaves it as it is

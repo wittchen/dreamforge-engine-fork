@@ -16,7 +16,8 @@ namespace DreamForge.Games
         public const int Intro = 0, Load = 1, Create = 2, FromStrahd = 3, Credits = 4, Quit = 5;
 
         /// <summary>The menu's panel and its lit entries, counted from the screens' pictures; the version's place.</summary>
-        const int Panel = 1, Lit = 2, PanelRow = 0x109, Col = 0x54, VersionRow = 0xa4, VersionCol = 0xd2;
+        internal const int Panel = 1, Lit = 2;
+        const int PanelRow = 0x109, Col = 0x54, VersionRow = 0xa4, VersionCol = 0xd2;
         /// <summary>The colour of the version's letters in the font, and on the title.</summary>
         const int Letter = 0xf, VersionColour = 0xeb;
         /// <summary>The title's song, and the fade between two songs in milliseconds.</summary>

@@ -22,6 +22,8 @@ namespace DreamForge.Simulation
         public Func<GameState, IEnumerable<Request>> RunTimers;
         /// <summary>while (!script_step()): the script from the program counter up to its next stop code.</summary>
         public Func<GameState, IEnumerable<Request>> RunToStop;
+        /// <summary>The figure's mouth shut before its line goes (<see cref="Conversation.CloseMouth"/>).</summary>
+        public Func<GameState, Out<int>, IEnumerable<Request>> CloseMouth;
     }
 
     public static class DialogueScreen
@@ -263,7 +265,8 @@ namespace DreamForge.Simulation
         /// plays (<see cref="SoundQueue.PlayVoice"/>) and the timers run while the player lets go of the buttons and until a
         /// click or the voice's end, which stops it; the game's scripted reply voice to it (<see cref="IStoryHooks.ReplyVoice"/>;
         /// S: conversation 9 voice 2, conversation 0x17 voice 0) is waited for alike. Without, the timers run until a click.
-        /// The part is shown again.
+        /// The part is shown again. A line that is German while its voice is English stands until a click or a key, the figure's
+        /// mouth shut once the voice is over (<see cref="WaitForReader"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/script/dialogue.c", "dialogue_say_line")]
         [NotOriginal(NotOriginalKind.Addition, "the sound device always counts as ready (g_snd_sfx_ready): whether one plays the voice is the presentation's; " +
@@ -283,11 +286,13 @@ namespace DreamForge.Simulation
             TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.SpeechTextRow, l.SpeechTextCol, l.SpeechLineStep, l.SpeechTextWidth, line);
             g.Events.Post(GameEventKind.FigureSays, text + d.TextBase);
             d.Rules.Print?.Write(g, ConversationPrint.FigureMark, line);
+            bool german = g.Art?.InGerman(text + d.TextBase) == true;
             if (voice != DialogueState.VoiceNone && g.Options.Sound != 0 && d.VoiceSoundBase >= 0)
             {
                 SoundQueue.PlayVoice(g, d.VoiceSoundBase + d.VoiceBase + voice);
                 p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
-                foreach (var r in WaitForVoice(g, calls)) yield return r;
+                foreach (var r in german ? WaitForReader(g, calls, SoundQueue.IsPlaying(g)) : WaitForVoice(g, calls)) yield return r;
+                if (german) SoundQueue.Stop(g);
                 int reply = g.Story?.ReplyVoice(d.Id, voice) ?? DialogueState.VoiceNone;
                 if (reply != DialogueState.VoiceNone)
                 {
@@ -298,16 +303,7 @@ namespace DreamForge.Simulation
             else
             {
                 p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
-                while (Mouse.PollButtons(g) != 0)
-                {
-                    foreach (var r in Timers(g, calls)) yield return r;
-                    yield return Request.Frame(1);
-                }
-                while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g))
-                {
-                    foreach (var r in Timers(g, calls)) yield return r;
-                    yield return Request.Frame(1);
-                }
+                foreach (var r in german ? WaitForReader(g, calls, false) : WaitForClick(g, calls)) yield return r;
             }
             p.CopyRegion(p.DrawPage, l.SpeechShowRow, l.SpeechShowCol, l.SpeechShowRows, l.SpeechShowCols);
         }
@@ -332,6 +328,43 @@ namespace DreamForge.Simulation
         }
 
         // ==== Stage "sound", area "effects and voices in the simulation": the spoken line (end) ====
+
+        // The timers run until the next press of a button or a key; the caller stops a voice that still speaks. When the voice
+        // ends before, the figure's mouth shuts; without one it moves on, as in the original.
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: a German line stands until a click; the original goes on when the English voice ends, which nobody reads along to")]
+        static IEnumerable<Request> WaitForReader(GameState g, DialogueCalls calls, bool speaks)
+        {
+            int keys = g.Input.KeyPresses, buttons = g.Input.ButtonPresses;
+            var open = new Out<int>();
+            while (g.Input.KeyPresses == keys && g.Input.ButtonPresses == buttons)
+            {
+                Keyboard.Drain(g);
+                if (speaks && !SoundQueue.IsPlaying(g))
+                {
+                    speaks = false;
+                    if (calls?.CloseMouth != null) yield return Request.Call(calls.CloseMouth(g, open));
+                }
+                foreach (var r in Timers(g, calls)) yield return r;
+                yield return Request.Frame(1);
+            }
+            g.Dialogue.LocalFlags |= open.Value;
+            if (g.Input.KeyPresses != keys) Keyboard.Answered(g);
+        }
+
+        // The wait of a line without a voice: the timers run while the buttons are held, then until a click.
+        static IEnumerable<Request> WaitForClick(GameState g, DialogueCalls calls)
+        {
+            while (Mouse.PollButtons(g) != 0)
+            {
+                foreach (var r in Timers(g, calls)) yield return r;
+                yield return Request.Frame(1);
+            }
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g))
+            {
+                foreach (var r in Timers(g, calls)) yield return r;
+                yield return Request.Frame(1);
+            }
+        }
 
         /// <summary>
         /// The answer menu: the answers loaded and drawn, the whole page shown, the menu marked active. Until a right click

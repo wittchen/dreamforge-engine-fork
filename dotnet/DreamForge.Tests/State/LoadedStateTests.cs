@@ -94,6 +94,7 @@ namespace DreamForge.Tests.State
             ("Input.PointerMode, Input.PointerShown, Input.PointerRow, Input.PointerCol, Input.PointerButtons, Input.SavedRow, Input.SavedCol, Input.CallbackRow, Input.CallbackCol, Input.CallbackButtons, " +
              "Input.MotionRow, Input.MotionCol, Input.DriverRow, Input.DriverCol, Input.PressRow, Input.PressCol, Input.PressedBetweenPolls, Input.MovePanelActive, Input.ViewZoneActive, Input.SightKind, Input.SightIndex, Input.MouseLook, Input.Looking",
              "the mouse as it is"),
+            ("Input.KeyPresses, Input.ButtonPresses", "counts that go on: a wait compares them with their own value at its begin"),
             ("Input.ClickRing, Input.ClickHead, Input.ClickTail, Input.ClickDeferRow, Input.ClickDeferCol, Input.ClickDeferDeadline",
              "places in the click ring and of the waiting click; both are empty after a load"),
             ("Motion.Forward, Motion.Turn, Motion.Strafe, Motion.IntentA, Motion.IntentB, Motion.PreviousX, Motion.PreviousY", "set each frame before they are read"),

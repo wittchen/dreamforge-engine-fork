@@ -136,6 +136,21 @@ namespace DreamForge.Tests.Menzo
             Assert.That(ship.Events.Where(x => x.E.Kind == GameEventKind.StopSample).Select(x => x.Tick), Does.Contain(At(0xd3)));
         }
 
+        /// <summary>A voice that is heard has its caption below the picture in German only.</summary>
+        [Test]
+        public void InGermanAVoiceHasItsCaption([Values] bool german)
+        {
+            var menzo = Menzoberranzan.Profile;
+            byte[] Data(string name) => File.ReadAllBytes(GameData.Require(menzo.Key, name));
+            var g = GameWorld.Create(menzo, LevelsFile.Open(GameData.Require(menzo.Key, "LEVELS.DAT")), Data, german);
+            var film = Film(20).ToArray();
+            g.FilmSource = n => new MemoryStream(film, false);
+            int written = 0;
+            var seen = Drive(g, MenzoFilms.Play(g, MenzoFilms.Ending, new Out<FilmResult>()), look: _ => written = Math.Max(written, g.Screen.FullOpen ? g.Screen.Full.Px.Skip(0x140 * 320).Where((c, k) => k % 320 >= 8 && c != IndexedCanvas.Clear).Count() : 0));
+            Assert.That(seen.Samples.Count(s => s.File == SoundQueue.VoicesFile), Is.EqualTo(1));
+            Assert.That(written > 50, Is.EqualTo(german));
+        }
+
         /// <summary>The music at the first picture; the second ending keeps that of the first until picture 0xba and has its own from 0xc6.</summary>
         [Test]
         public void TheMusicStartsWithTheFirstPicture()

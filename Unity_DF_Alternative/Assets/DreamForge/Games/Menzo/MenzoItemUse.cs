@@ -17,7 +17,7 @@ namespace DreamForge.Games
         const int ReadsWriting = 0x38, ReadsWritingScroll = 0x39;
 
         /// <summary>A document (<see cref="DocumentPage.Show"/>): whether a member who reads the old writing sees it in plain letters.</summary>
-        readonly struct Document
+        public readonly struct Document
         {
             public readonly int Picture, Caption, Font, Row, Col, Music;
             public readonly bool OldWriting;
@@ -29,10 +29,10 @@ namespace DreamForge.Games
         const int FirstReadOut = 7, LastReadOut = 8, ReadingVoice = 0x28;
 
         /// <summary>The columns of every document's writing, and the font of the old writing in plain letters.</summary>
-        const int WritingWidth = 0xeb, PlainFont = 4;
+        public const int WritingWidth = 0xeb, PlainFont = 4;
 
         [PortedFrom("menzo-code2", "0x0003b72c")]
-        static readonly Dictionary<int, Document> Documents = new Dictionary<int, Document>
+        public static readonly Dictionary<int, Document> Documents = new Dictionary<int, Document>
         {
             [0x140] = new Document(0, 1, 3, 0x4f, 0x23, 0x2e, true), [0x141] = new Document(1, 2, 3, 0x4f, 0x33, 0x2e, true),
             [0x144] = new Document(5, 9, 6, 0x29, 0x33, 0x2e), [0x145] = new Document(6, 7, 5, 0x31, 0x33, 0x2d),
@@ -119,7 +119,7 @@ namespace DreamForge.Games
                         HandUse.UseUp(g, member, hand);
                         SpellCures.ApplyCure(g, SpellCures.Potion, member, member);
                     }
-                    g.PostMessage(string.Format(cured ? t.Texts.FeelsBetter : t.Texts.NoOintmentNeeded, c.Name));
+                    g.PostMessage(string.Format(g.Phrase(cured ? t.Texts.FeelsBetter : t.Texts.NoOintmentNeeded), c.Name));
                     break;
                 }
                 case 0x77:   // the antidote: used up whether it is needed or not; with the ailment 8 the face changes back
@@ -276,7 +276,7 @@ namespace DreamForge.Games
         [NotOriginal(NotOriginalKind.Addition, "the wording of the message is the engine's own")]
         static void Scroll(GameState g, int member, int hand, int id)
         {
-            if (id == 0x13e) g.PostMessage("The words die away without effect.");
+            if (id == 0x13e) g.PostMessage(g.Phrase("The words die away without effect."));
             else if (id == 0x13f)
             {
                 var c = g.Party[member];

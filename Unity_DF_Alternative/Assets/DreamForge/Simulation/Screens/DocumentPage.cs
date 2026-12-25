@@ -93,7 +93,9 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>The columns of the writing in a document with colours of its own: from the picture's left edge, and how wide.</summary>
-        const int WritingColumn = 0x20, WritingWidth = 0x100;
+        public const int WritingColumn = 0x20, WritingWidth = 0x100;
+        /// <summary>The rows such a picture keeps free below its writing, by eye, and the closest its lines may stand (the closest of the original's documents).</summary>
+        public const int WritingBorder = 0x14, ClosestStep = 0x10;
 
         /// <summary>
         /// Shows a document of Stone Prophet: picture <paramref name="picture"/> centred, alone on the screen in the colours of
@@ -103,12 +105,19 @@ namespace DreamForge.Simulation
         /// and the voice stops with it.
         /// </summary>
         [PortedFrom("prophet-code2", "0x00045dc4")]
+        [NotOriginal(NotOriginalKind.Addition, "a German text too long for the picture has its lines closer together; the original's own always fit")]
         public static IEnumerable<Request> ShowInPalette(GameState g, int picture, int palette, int text, int font, int row, int step, int voice = -1)
         {
             yield return Request.Call(PicturePage.FadeTo(g, palette, page =>
             {
                 var (top, left) = PicturePage.DrawCentred(g, page, picture);
-                TextWrap.Draw(page, g.Art?.Font(font), false, top + row, left + WritingColumn, step, WritingWidth, g.Art?.Text(text) ?? "");
+                string writing = g.Art?.Text(text) ?? "";
+                if (g.Art?.InGerman(text) == true && g.Art.Sheet(PicturePage.Group, picture) is { } sheet)
+                {
+                    int lines = TextWrap.Draw(null, g.Art.Font(font), false, 0, 0, 1, WritingWidth, writing), room = sheet.Count * sheet.Height - row - WritingBorder;
+                    if (lines * step > room) step = System.Math.Max(ClosestStep, room / lines);
+                }
+                TextWrap.Draw(page, g.Art?.Font(font), false, top + row, left + WritingColumn, step, WritingWidth, writing);
             }));
             yield return Request.Call(voice == -1 ? PicturePage.Clicked(g) : ReadOut(g, voice));
             yield return Request.Call(PicturePage.FadeBack(g));

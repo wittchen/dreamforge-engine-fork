@@ -77,10 +77,10 @@ namespace DreamForge.Games
             var hooks = (ProphetHooks)g.Story;
             if (Rest.Blocked(g)) yield break;
             refused.Value = 1;
-            if (g.PartyHeight != MenzoHeight.Floor) Say(g, "Nobody can rest in the air.");
+            if (g.PartyHeight != MenzoHeight.Floor) Say(g, g.Phrase("Nobody can rest in the air."));
             else if (ProphetCells.IsHazard(g, g.PartyX >> 16, g.PartyY >> 16)) g.PendingStoryEvent = foulAir;
             else if (hooks.OnEdge) g.PendingStoryEvent = edge;
-            else if (hooks.EndHasBegun) Say(g, "There is no time to rest now.");
+            else if (hooks.EndHasBegun) Say(g, g.Phrase("There is no time to rest now."));
             else refused.Value = 0;
         }
 

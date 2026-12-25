@@ -406,7 +406,7 @@ namespace DreamForge.Games
             {
                 int row = (m.Row >> 16) - (g.PartyY >> 16), col = (m.Col >> 16) - (g.PartyX >> 16);
                 if (m.Absent || m.Dead || row < -cells || row >= cells || col < -cells || col >= cells || !g.TypeNumbered(m.Type).Hostile) continue;
-                g.PostMessage(string.Format("{0} feels that something evil is close.", g.Party[caster].Name));
+                g.PostMessage(string.Format(g.Phrase("{0} feels that something evil is close."), g.Party[caster].Name));
                 yield break;
             }
         }

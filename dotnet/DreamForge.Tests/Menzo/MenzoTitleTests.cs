@@ -197,7 +197,7 @@ namespace DreamForge.Tests.Menzo
             p.Click(100, 250);          // a woman
             p.Wait(20);
             p.Escape();                 // from the race back to the sex
-            p.Figure("BERT", 200, 235);
+            p.Figure("J\u009aRG", 200, 235);     // a German letter goes in too
             p.Click(60, 100);
             p.Wait(400);
             Assert.That(p.Done, Is.True, "the game stands");
@@ -206,7 +206,7 @@ namespace DreamForge.Tests.Menzo
             Assert.That((g.Clock.TimeOfDay, g.Screen.FullOpen, g.ScreenPalette), Is.EqualTo(((uint)0x150000, false, SpellBookScreen.NoPalette)));
             Assert.That(g.QuestFlags, Has.All.Zero);
             Assert.That(g.Party.Select(c => (c.Status & Character.StatusEmpty) != 0), Is.EqualTo(new[] { true, false, false, true }));
-            Assert.That((g.Party[1].Name, g.Party[1].Race, g.Party[2].Name, g.Party[2].Race, g.Party[2].Sex), Is.EqualTo(("ANNA", 0, "BERT", 1, 0)));
+            Assert.That((g.Party[1].Name, g.Party[1].Race, g.Party[2].Name, g.Party[2].Race, g.Party[2].Sex), Is.EqualTo(("ANNA", 0, "J\u009aRG", 1, 0)));
             Assert.That(g.Party[1].Items.Count(i => i != -1), Is.GreaterThan(4));
         }
 

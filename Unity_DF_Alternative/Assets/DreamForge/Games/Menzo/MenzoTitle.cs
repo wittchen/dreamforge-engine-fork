@@ -15,7 +15,8 @@ namespace DreamForge.Games
         public const int Intro = 0, Load = 1, Create = 2, Credits = 3, Quit = 4;
 
         /// <summary>The title's pictures, counted from the screens' ones: the whole picture, the menu's panel, the lit entries, the two marks beside one.</summary>
-        const int Panel = 1, Lit = 2, Marks = 3;
+        internal const int Panel = 1, Lit = 2;
+        const int Marks = 3;
         internal static readonly ScreenPictures Pictures = new ScreenPictures { First = Panel, Count = Marks - Panel + 1, Palette = MenzoCredits.Palette, PastHudBase = true };
         const int PanelRow = 0x10b, PanelCol = 4;
 
@@ -37,6 +38,8 @@ namespace DreamForge.Games
         /// <summary>How wide each entry's word is: the marks stand on both sides of it.</summary>
         [PortedFrom("menzo-code2", "0x00070648")]
         static readonly int[] Widths = { 96, 87, 96, 72, 62 };
+        /// <summary>The same for the German words (MenzoGerman.Text.Painted).</summary>
+        static readonly int[] GermanWidths = { 93, 87, 64, 85, 75 };
 
         /// <summary>
         /// The title until a game stands: one was loaded, or a new one began with the figures made. The intro comes before
@@ -187,9 +190,10 @@ namespace DreamForge.Games
                     if (hover >= 0)
                     {
                         var item = Layout.Items[hover];
+                        int width = (g.Art?.PlaysGerman == true ? GermanWidths : Widths)[hover];
                         Picture(g, Lit, hover, item.Row, item.Col);
-                        Picture(g, Marks, 0, item.Row, 0x49 - Widths[hover] / 2);
-                        Picture(g, Marks, 1, item.Row, 0x5a + Widths[hover] / 2);
+                        Picture(g, Marks, 0, item.Row, 0x49 - width / 2);
+                        Picture(g, Marks, 1, item.Row, 0x5a + width / 2);
                     }
                     g.Screen.Version++;
                     selected = hover;

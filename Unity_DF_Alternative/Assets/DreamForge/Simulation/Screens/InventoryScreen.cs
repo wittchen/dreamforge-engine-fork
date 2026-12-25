@@ -343,7 +343,7 @@ namespace DreamForge.Simulation
             }
             if (slotItem != -1 && slotItem == l.SpellBookItem)
             {
-                if (held != -1 && Array.IndexOf(g.Items.UnscribableScrolls, held) >= 0) BarMessage(g, g.Items.Texts.NotScribable);
+                if (held != -1 && Array.IndexOf(g.Items.UnscribableScrolls, held) >= 0) BarMessage(g, g.Phrase(g.Items.Texts.NotScribable));
                 else if (held >= g.Spells.MageScrollFirst && held <= g.Spells.MageScrollLast && held != -1 && ScribeScroll(g, member, held))
                 {
                     g.SetHeldItem(-1, 0);
@@ -545,7 +545,7 @@ namespace DreamForge.Simulation
             WorldClicks.Flush(g);
         }
 
-        static bool IsNameLetter(int code) => code == ' ' || code >= 'A' && code <= 'Z' || code >= 'a' && code <= 'z';
+        static bool IsNameLetter(int code) => code == ' ' || code >= 'A' && code <= 'Z' || code >= 'a' && code <= 'z' || TextEntry.IsUmlaut(code);
 
         // =====================================================================================================
         // The overlays: effects, load, ailments

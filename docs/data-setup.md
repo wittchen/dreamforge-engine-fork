@@ -20,6 +20,21 @@ python3 -I tools/iso_extract.py "/path/to/game.gog" "/path/to/extracted_cd"
 
 On macOS, `tools/steam-holen.sh <steam user>` downloads the Windows versions you own with SteamCMD to `~/Spiele/dreamforge/` (`ravenloft/` for *Strahd's Possession* and *Stone Prophet*, `menzo/` for *Menzoberranzan*). SteamCMD gets a home folder of its own there (`.steamcmd-home`), because with the normal home it shares `~/Library/Application Support/Steam` with the Steam client and overwrites the client's library list. Details: [tools/README.md](../tools/README.md#getting-the-games-from-steam). In the game list, *Choose folder* with `~/Spiele/dreamforge/ravenloft` (or `menzo`) then sets the games up (section *First-time setup* below).
 
+### Steam and GOG
+
+The two shops sell the same game data. Compared file by file on 25 December 2026, GOG's Linux installers against the copies from Steam:
+
+| Game | The same | Different |
+|---|---|---|
+| *Menzoberranzan* (1.1) | 48 installed files, all 72 on the disc | `SOUND.CFG` |
+| *Stone Prophet* (1.1) | 43 installed files, all 98 on the disc | `PROPHET.BAT`, `SOUND.BAT`, `SOUND.CFG`, `SOUND.INI` |
+| *Strahd's Possession*, English (1.2a) | 49 installed files, all 68 on the disc | `RLOFT.BAT`, `SOUND.CFG`; `GAME.OPT` only from Steam, `SOUND.INI` only from GOG |
+| *Strahd's Possession*, German (1.2) | 50 installed files | `SOUND.CFG`; `SOUND.INI` only from GOG |
+
+So only the start files, the sound card's settings and the player's options differ, and the engine needs none of them from the shop's folder. What is locked with a game's own files, such as the HD pictures, goes by the same bytes in both.
+
+**1.2 and 1.2a of *Strahd's Possession*:** the German edition stayed at 1.2 (its `CODE.2` is dated 2 December 1994, that of 1.2a 16 March 1995). All 336 items and 83 figures have the same values in both, only the names are translated. GOG changed the English one to 1.2a in 2015, as 1.2 asked for a film that is on no disc (`CINE13.ANM`) and stopped there; it is missing beside 1.2a too.
+
 ### First-time setup
 
 With the games installed in Steam, sections 1 and 2 by hand are not needed: the game list finds the Steam release, takes the English game folder from the launcher's catalog and, on *Set up*, unpacks the disc's parts into its own folder and writes `data-path.txt` ([first-time-setup.md](first-time-setup.md), *The screen*). A copy outside Steam (GOG, a SteamCMD download on macOS, a copy of your own) is set up the same way with *Choose folder*, which opens the system's folder dialog: choose the game's folder, the installed folder with `CODE.2`, or a Steam collection's folder, which sets up every game in it. Sections 1 and 2 by hand remain the way for a copy the setup can't read, such as one without its CD image whose disc files were extracted by hand.
@@ -52,6 +67,8 @@ prophet.cd      = /games/data/prophet_cd
 ```
 
 `install` is the folder that holds `CODE.2`; `cd` is the one that holds `RES9`.
+
+German texts for *Menzoberranzan* and *Stone Prophet* need no line of their own: the engine looks for `texte.txt` in the folder named after `install` with `_de` (`/games/Menzoberranzan_de`) when the program's language is German. Without it the game is in English ([translation.md](translation.md)).
 
 Where the engine looks, in this order:
 

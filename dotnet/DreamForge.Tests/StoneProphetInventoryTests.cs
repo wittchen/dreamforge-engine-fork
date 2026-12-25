@@ -456,8 +456,8 @@ namespace DreamForge.Tests
             var before = c.Copy();
             Rename(g, 1, Codes("ANNA").Append(TextEntry.Escape).ToArray());
             Assert.That((c.Name, c.Status), Is.EqualTo((before.Name, 0x5c)));
-            Rename(g, 1, new[] { TextEntry.Enter, 'A', '1', 'B', TextEntry.Backspace, 'C', TextEntry.Enter });
-            Assert.That(c.Name, Is.EqualTo("AC"), "Enter needs a letter first, a digit is none");
+            Rename(g, 1, new[] { TextEntry.Enter, 'A', '1', 'B', TextEntry.Backspace, 0x9a, 'C', TextEntry.Enter });
+            Assert.That(c.Name, Is.EqualTo("A\u009aC"), "Enter needs a letter first, a digit is none, a German one is");
             Rename(g, 1, Codes("ABCDEFGHIJKLM"));
             Assert.That(c.Name, Is.EqualTo("ABCDEFGHIJKL"), "the twelfth letter ends it");
             Assert.That((c.Status, c.Items, c.HitPoints, c.Ability, g.HeldItem), Is.EqualTo((before.Status, before.Items, before.HitPoints, before.Ability, Dagger)));

@@ -176,6 +176,17 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: Escape leads back from every screen of the original; there only the mouse does")]
         public static bool Back(GameState g) => g.Style != PlayStyle.Original && TakeEscape(g);
 
+        /// <summary>The key that ended a wait does nothing after it: Escape leaves no screen, Space does not capture the mouse, P does not pause, an arrow does not move the party.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "a German line goes on with any key; in the original only a click ends a line")]
+        public static void Answered(GameState g)
+        {
+            Take(g);
+            TakeEscape(g);
+            TakeSpace(g);
+            g.PauseRequested = 0;
+            g.Motion.IntentA = -1;
+        }
+
         /// <summary>Forgets the held keys and the last move key; then the handler's requests are applied.</summary>
         [PortedFrom("revenloft-re", "src/engine/input/keyread.c", "pf_key_clear_held")]
         public static void ClearHeld(GameState g)
@@ -253,6 +264,7 @@ namespace DreamForge.Simulation
             else if (s.Key == ScanF9) s.Key = 0;
             else if (s.Key == ScanSpace) s.QueueFlags |= QueueSpace;    // input_post_space
             else if (s.Key == ScanP) s.QueueFlags |= QueueKey;          // kbd_hot_key: input_post_pause
+            if (keySet && s.Key != 0) s.KeyPresses++;
             if (keySet && s.KeepsKey && s.Key != 0) s.KeyBetweenPolls = s.Key;     // for the peeks after it (Peek)
         }
 

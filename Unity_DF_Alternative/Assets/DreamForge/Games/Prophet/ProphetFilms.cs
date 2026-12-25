@@ -187,22 +187,25 @@ namespace DreamForge.Games
             }
         }
 
-        /// <summary>Line <paramref name="line"/> is spoken, or its caption stands until the next one when it cannot be heard.</summary>
+        /// <summary>Line <paramref name="line"/> is spoken, or its caption stands until the next one when it cannot be heard; in German both (<see cref="ScreenArt.PlaysGerman"/>).</summary>
         [PortedFrom("prophet-code2", "0x0002a2d0, 0x0002a388")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: in German the captions always show")]
         static void Say(GameState g, int number, int line, ref string caption)
         {
             int text = line;
+            bool german = g.Art?.PlaysGerman == true;
             if (number == Third)
             {
                 ThirdCaptions.TryGetValue(line, out text);
                 if (line < ThirdSpokenFrom || line > ThirdSpokenTo)
                 {
-                    if (!g.Sound.Enabled) caption = Caption(g, text);
+                    if (!g.Sound.Enabled || german) caption = Caption(g, text);
                     return;
                 }
             }
-            if (MenzoFilms.Heard(g, VoiceBase + line)) SoundQueue.PlayVoice(g, VoiceBase + line);
-            else caption = Caption(g, text);
+            bool heard = MenzoFilms.Heard(g, VoiceBase + line);
+            if (heard) SoundQueue.PlayVoice(g, VoiceBase + line);
+            if (!heard || german) caption = Caption(g, text);
         }
 
         static string Caption(GameState g, int text) => g.Art == null || g.Art.FilmTextBase < 0 ? null : g.Art.Text(g.Art.FilmTextBase + text);

@@ -105,6 +105,21 @@ namespace DreamForge.Tests.Items
             Assert.That(Events(g).Where(e => e.Kind == GameEventKind.PlayMusic).Select(e => e.Sound.Group), Is.EqualTo(new[] { 0x16 }), "its music (none played before, so none comes back)");
         }
 
+        /// <summary>Four lines are too long for the picture's 80 rows: the original's stand as far apart as it says, German ones as close as they may.</summary>
+        [TestCase(false, 18)]
+        [TestCase(true, DocumentPage.ClosestStep)]
+        public void ALongGermanDocumentHasItsLinesCloser(bool german, int step)
+        {
+            const int text = 5;
+            var g = WithArt(TestWorld.New());
+            if (german) g.Art.Words = new Dictionary<int, string> { [text] = g.Art.Text(text) };
+            var run = new SequenceRunner(DocumentPage.ShowInPalette(g, 5, 0, text, 3, 4, 18));
+            for (int k = 0; k < 100 && !Letters(g).Any(); k++) run.Advance(1, null);
+            Assert.That(Letters(g).Distinct(), Is.EqualTo(Enumerable.Range(0, 4).Select(line => 92 + 4 + line * step)));
+        }
+
+        static IEnumerable<int> Letters(GameState g) => new[] { g.Screen.Page, g.Screen.Full }.Where(p => p != null).SelectMany(p => Pictures(p, "RES0")).Select(p => p.Row);
+
         // The rest of a started sequence.
         static IEnumerable<Request> Rest(SequenceRunner run)
         {

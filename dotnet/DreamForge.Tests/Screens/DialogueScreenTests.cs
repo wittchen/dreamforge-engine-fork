@@ -498,5 +498,110 @@ namespace DreamForge.Tests.Screens
             Assert.That(string.Join(" ", played), Is.EqualTo(voices), "snd_base_dialogue + the voice base + the voice, then the reply");
             Assert.That(events.Count(e => e.Kind == GameEventKind.StopSample), Is.EqualTo(played.Count()), "snd_sfx_stop after each");
         }
+
+        /// <summary>
+        /// Two German lines, 541 and 542, of an English voice of 6 ticks: each stands until a press of its own, also one let go
+        /// in the four ticks a timer's picture waits; the voice stops with it, and the key does nothing else afterwards. A line
+        /// that stayed English goes with its voice.
+        /// </summary>
+        [TestCase(Keyboard.ScanSpace)]
+        [TestCase(Keyboard.ScanEsc)]
+        [TestCase(Keyboard.ScanUp)]
+        [TestCase(0)]
+        public void AGermanLineStandsUntilAPressOfItsOwn(int scan)
+        {
+            var g = World();
+            var d = g.Dialogue;
+            d.TextBase = 500;
+            d.VoiceSoundBase = 1000;
+            g.Options.Sound = 1;
+            g.Sound.SampleTicks = (file, n) => 6;
+            g.Art.Words = new Dictionary<int, string> { [541] = "Eine Lampe.", [542] = "Noch eine." };
+            var calls = new DialogueCalls { RunTimers = _ => new[] { Request.Frame(4) } };
+            int said = 0;
+            IEnumerable<Request> Lines()
+            {
+                foreach (ushort text in new ushort[] { 41, 42, 43 })
+                {
+                    d.Script = new ushort[] { 0, 2, 0, text, 0x21, 0 };
+                    d.Pc = 1;
+                    yield return Request.Call(DialogueScreen.SayLine(g, calls));
+                    said++;
+                }
+            }
+            DialogueScreen.DrawBackground(g);
+            var runner = new SequenceRunner(Lines(), g);
+            runner.Advance(0, null);
+            void Pass(InputEvent[] events) { runner.Advance(1, events); for (int t = 0; t < 19; t++) runner.Advance(1, null); }
+            for (int line = 0; line < 2; line++)
+            {
+                Pass(null);
+                Assert.That((said, SoundQueue.IsPlaying(g)), Is.EqualTo((line, false)), "the voice is over, the line stands");
+                if (line == 0) Pass(new[] { InputEvent.Pointer(0, 20, 20) });
+                Assert.That(said, Is.EqualTo(line), "the pointer moves");
+                runner.Advance(2, null);        // into the timer's four ticks
+                runner.Advance(1, scan == 0 ? new[] { InputEvent.Pointer(1, 20, 20), InputEvent.Pointer(0, 20, 20) } : new[] { InputEvent.KeyDown(scan), InputEvent.KeyUp(scan) });
+                for (int t = 0; t < 5; t++) runner.Advance(1, null);
+                Assert.That(said, Is.EqualTo(line + 1), "one press, one line");
+            }
+            Assert.That((g.Input.Key, g.Input.SpaceFlag, g.Input.EscapeInWait, g.Motion.IntentA), Is.EqualTo((0, 0, false, -1)), "the key is used up");
+            for (int t = 0; t < 20; t++) runner.Advance(1, null);
+            Assert.That(said, Is.EqualTo(3), "543 is English");
+        }
+
+        /// <summary>
+        /// German lines that outlast their English voice: the figure's mouth, timer 0 as long as local flag 0 is set, shuts with
+        /// the voice (the sub-script at 48), while timer 1 goes on. The script does not shut it again behind the line; a second
+        /// line that follows at once has it moving again.
+        /// </summary>
+        [Test]
+        public void TheMouthStopsWithTheVoiceOfAGermanLine()
+        {
+            const int mouth = 1, other = 2, shut = 3, behindFirst = 4, behindLast = 5;
+            var g = World();
+            var d = g.Dialogue;
+            d.TextBase = 500;
+            d.VoiceSoundBase = 1000;
+            g.Options.Sound = 1;
+            g.Sound.SampleTicks = (file, n) => 30;
+            g.Art.Words = new Dictionary<int, string> { [541] = "Eine Lampe.", [542] = "Noch eine.", [543] = "Und noch eine." };
+            d.Script = new ushort[]
+            {
+                15, 0, 39, 1, 15, 1, 45, 1,             // the timers
+                30, 0, 2, 0, 0, 41, 0x21, 0, 18, 48, 10, behindFirst,
+                30, 0, 2, 0, 0, 42, 0x21, 0, 2, 0, 0, 43, 0x21, 0, 18, 48, 10, behindLast, 7,
+                34, 0, 44, 10, mouth, 7,                // 39
+                10, other, 7,                           // 45
+                31, 0, 10, shut, 7,                     // 48
+            };
+            for (int k = 0; k < DialogueState.TimerCount; k++) d.Timers[k].Script = -1;
+            d.Pc = 0;
+            DialogueScreen.DrawBackground(g);
+            var runner = new SequenceRunner(Conversation.Calls.RunToStop(g), g);
+            runner.Advance(0, null);
+            void Pass(int ticks) { for (int t = 0; t < ticks; t++) runner.Advance(1, null); }
+            bool[] Ran(int ticks, params int[] flags)
+            {
+                foreach (int f in flags) g.ClearQuestFlag(f);
+                Pass(ticks);
+                return flags.Select(f => g.TestQuestFlag(f) != 0).ToArray();
+            }
+            void Click() => runner.Advance(1, new[] { InputEvent.Pointer(1, 20, 20), InputEvent.Pointer(0, 20, 20) });
+
+            Assert.That(Ran(20, mouth, other, shut), Is.EqualTo(new[] { true, true, false }), "the voice speaks");
+            Assert.That(Ran(20, shut), Is.EqualTo(new[] { true }), "its end");
+            Assert.That(Ran(20, mouth, other, shut, behindFirst), Is.EqualTo(new[] { false, true, false, false }), "the line stands");
+            Click();
+            Assert.That((g.TestQuestFlag(behindFirst) != 0, g.TestQuestFlag(shut) != 0), Is.EqualTo((true, false)), "the mouth is not shut again");
+            Assert.That(Ran(20, mouth, shut), Is.EqualTo(new[] { true, false }), "the second line speaks");
+            Pass(20);
+            Assert.That(Ran(20, mouth, other), Is.EqualTo(new[] { false, true }), "the second line stands");
+            Click();
+            Assert.That(Ran(20, mouth, shut), Is.EqualTo(new[] { true, false }), "the third line speaks");
+            Pass(20);
+            Assert.That(Ran(20, mouth, shut, behindLast), Is.EqualTo(new[] { false, false, false }), "the third line stands");
+            Click();
+            Assert.That((g.TestQuestFlag(behindLast) != 0, g.TestQuestFlag(shut) != 0), Is.EqualTo((true, false)), "nor here");
+        }
     }
 }

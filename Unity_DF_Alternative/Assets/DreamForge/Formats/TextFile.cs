@@ -19,6 +19,14 @@ namespace DreamForge.Formats
         /// <summary>Entry <paramref name="i"/>, or null if there is none.</summary>
         public string this[int i] => i >= 0 && i < entries.Length ? entries[i] : null;
 
+        /// <summary>The same file with each entry as <paramref name="text"/> gives it for its number and its text.</summary>
+        public TextFile With(Func<int, string, string> text)
+        {
+            var e = new string[entries.Length];
+            for (int i = 0; i < e.Length; i++) e[i] = text(i, entries[i]);
+            return new TextFile(e);
+        }
+
         public static TextFile Open(string path) => Parse(File.ReadAllBytes(path));
 
         public static TextFile Parse(byte[] b)

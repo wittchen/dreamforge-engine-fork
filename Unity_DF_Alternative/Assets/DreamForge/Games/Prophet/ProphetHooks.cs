@@ -247,8 +247,8 @@ namespace DreamForge.Games
             yield return Request.Call(ProphetFilmsEnd.Arrived(g, this, oldLevel));
             if (level >= 0x12 && level <= 0x14) yield return Request.Call(ProphetCompanions.Says(g, 3, 0x2b7, 0xd4, 0xf));
             if (MovedByStone) yield break;
-            if (oldLevel == ProphetDesert.Level && level == 0) g.PostMessage("Hand under hand, down the rope.");
-            else if (oldLevel == 0 && level == ProphetDesert.Level) g.PostMessage("Back up the rope, into the sun.");
+            if (oldLevel == ProphetDesert.Level && level == 0) g.PostMessage(g.Phrase("Hand under hand, down the rope."));
+            else if (oldLevel == 0 && level == ProphetDesert.Level) g.PostMessage(g.Phrase("Back up the rope, into the sun."));
             yield break;
         }
 
@@ -354,7 +354,7 @@ namespace DreamForge.Games
         public static IEnumerable<Request> Defeat(GameState g)
         {
             if (Array.Exists(g.Party, c => c != null && (c.Status & g.Combat.DownStatus) == 0 && c.Race == g.Combat.CompanionPeople)) yield return Request.Call(ProphetCompanions.Says(g, 6, 0x363, 0x125, 0x28));
-            g.PostMessage("Your party has fallen.");
+            g.PostMessage(g.Phrase("Your party has fallen."));
             MessageLine.Draw(g);
             yield return Request.Frame(DefeatLineTicks);
             yield return Request.Call(ProphetFilmsRun.Play(g, ProphetFilms.Defeat));

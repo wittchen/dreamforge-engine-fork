@@ -112,7 +112,7 @@ namespace DreamForge.Games
                 case 0x2d:
                     if (SpellBooks.Memorised(c.MageSpells[JumpCell]) != SpellBooks.NotKnown)
                     {
-                        g.PostMessage(string.Format(texts.SpellKnown, c.Name));
+                        g.PostMessage(string.Format(g.Phrase(texts.SpellKnown), c.Name));
                         yield break;
                     }
                     yield return Request.Call(Swallow(g, member, hand, 7));
@@ -135,17 +135,17 @@ namespace DreamForge.Games
                 case 0x34:
                     if (!ItemRules.OintmentHelps(g, member))
                     {
-                        g.PostMessage(string.Format(texts.NoOintmentNeeded, c.Name));
+                        g.PostMessage(string.Format(g.Phrase(texts.NoOintmentNeeded), c.Name));
                         yield break;
                     }
                     yield return Request.Call(Swallow(g, member, hand, 3, silent: true));
                     SpellCures.ApplyCure(g, SpellCures.Potion, member, member);
-                    g.PostMessage(string.Format(texts.FeelsBetter, c.Name));
+                    g.PostMessage(string.Format(g.Phrase(texts.FeelsBetter), c.Name));
                     break;
                 case 0x3b:
                     if (ProphetDesert.OneRow(g))
                     {
-                        g.PostMessage(texts.NoRoomToFly);
+                        g.PostMessage(g.Phrase(texts.NoRoomToFly));
                         yield break;
                     }
                     yield return Request.Call(Swallow(g, member, hand, 1));
@@ -524,7 +524,7 @@ namespace DreamForge.Games
             for (int i = 0; i < GameState.PartySize; i++)
                 if (g.Party[i].Status < CombatRules.StatusDead && !CombatRules.SavingThrowSpell(g, i, -4))
                     yield return Request.Call(CombatFlow.DamageMember(g, i, Dice.Roll(g.Random, 1, 2, level + 1, 0)));
-            g.PostMessage("Misread, the words turn on the readers.");
+            g.PostMessage(g.Phrase("Misread, the words turn on the readers."));
         }
 
         /// <summary>
@@ -607,7 +607,7 @@ namespace DreamForge.Games
         const int SheetParts = 0x1e2, PartsOfSheet = 4;
         /// <summary>The picture of the first part; the others follow.</summary>
         const int SheetPicture = 3;
-        const int SheetFont = 9, SheetTop = 0xc, SheetStep = 0x15, SheetLeft = 0x2c, SheetRight = 0xc2, ScreenSheet = 7;
+        public const int SheetFont = 9, SheetTop = 0xc, SheetStep = 0x15, SheetLeft = 0x2c, SheetRight = 0xc2, ScreenSheet = 7;
 
         /// <summary>Where the parts of the two sheets lie.</summary>
         [PortedFrom("prophet-code2", "0x000459fc, 0x00045be0")]

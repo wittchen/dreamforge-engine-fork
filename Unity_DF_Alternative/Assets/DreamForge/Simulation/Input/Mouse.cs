@@ -38,7 +38,7 @@ namespace DreamForge.Simulation
             var s = g.Input;
             int mask = EventMask(s.Buttons, buttons, row != s.DriverRow || col != s.DriverCol);
             if (s.BetweenPolls) s.PressedBetweenPolls |= buttons & ~s.Buttons & 3;     // for the polls after it (PollButtons)
-            if ((buttons & ~s.Buttons & 3) != 0) { s.PressRow = row; s.PressCol = col; }   // where it went down (PollButtons, DialogueScreen.AnswerMenu)
+            if ((buttons & ~s.Buttons & 3) != 0) { s.PressRow = row; s.PressCol = col; s.ButtonPresses++; }   // where it went down (PollButtons, DialogueScreen.AnswerMenu)
             s.Buttons = buttons;
             s.DriverRow = row;
             s.DriverCol = col;

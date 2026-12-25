@@ -123,12 +123,13 @@ namespace DreamForge.Games
         /// so a late one does not push the rest. With each picture first the music, the sounds and the voice that belong to it,
         /// then a look at the keys: Esc ends the film (the original still showed that picture for the moment until the screen changed). The last picture gives way at once. A voice
         /// that cannot be heard (no effects, no entry) shows its caption on the pictures instead, until the next one or for
-        /// 540 ticks. <paramref name="result"/> says whether the film ran; without its file nothing happens.
+        /// 540 ticks; in German every voice shows it (<see cref="ScreenArt.PlaysGerman"/>). <paramref name="result"/> says whether the film ran; without its file nothing happens.
         /// </summary>
         [PortedFrom("menzo-code2", "0x00025c30, 0x00025c84, 0x00025ebc, 0x0003d5ec, 0x0003d764, 0x0003d8fc")]
         [OriginalBug("DF-E320", "a film's new colours were set as soon as they were read, while the picture before was still shown, which flashed in the wrong colours until its time was up",
                      "the new colours come with their picture (Thomas, 22 December 2026)", "0x0003d764")]
         [NotOriginal(NotOriginalKind.Addition, "the last picture stands one tick, so it is seen at all; every picture stands at least that long")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: in German the captions always show; the original has them only for a voice that is not heard")]
         public static IEnumerable<Request> Play(GameState g, int number, Out<FilmResult> result)
         {
             result.Value = FilmResult.None;
@@ -164,12 +165,11 @@ namespace DreamForge.Games
                     foreach (var v in film.Voices)
                     {
                         if (v.Frame != n) continue;
-                        if (Heard(g, VoiceEntry(v.Number))) SoundQueue.PlayVoice(g, VoiceEntry(v.Number));
-                        else
-                        {
-                            caption = Caption(g, v.Number);
-                            captionStart = g.Clock.Ticks;
-                        }
+                        bool heard = Heard(g, VoiceEntry(v.Number));
+                        if (heard) SoundQueue.PlayVoice(g, VoiceEntry(v.Number));
+                        if (heard && g.Art?.PlaysGerman != true) continue;
+                        caption = Caption(g, v.Number);
+                        captionStart = g.Clock.Ticks;
                     }
                     if (caption != null && unchecked(g.Clock.Ticks - captionStart) > CaptionTicks) caption = null;
                     if (Keyboard.NextEvent(g, false) == FilmPlayer.KeyEscape)

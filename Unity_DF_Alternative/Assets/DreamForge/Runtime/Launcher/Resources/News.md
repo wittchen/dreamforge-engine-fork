@@ -5,8 +5,10 @@
 - **Walking with the mouse:** the party is no faster at the edge of the view than with the keys, and an exit taken at a slant ends in the middle of the new place.
 - **Files:** an HD picture that another program holds no longer ends the game; the original one is shown. A full disk no longer costs your settings.
 - **Language:** **English | Deutsch** in the game list is now one switch for the whole program. *Strahd's Possession* plays in that language when your copy has it.
+- **Menzoberranzan and Stone Prophet in German, the first part:** menus, buttons, title menus, the compass, character sheet, character creation, questions and messages. Films have captions. Stories, conversations, items and spells are still English. Names can hold Ä, Ö, Ü and ß.
 - **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. Saves show a picture and their date; older ones have no picture.
 - **Conversations with HD pictures** no longer stutter while a figure speaks.
+- **Resting:** the questions in *Menzoberranzan* and *Stone Prophet* are in light letters now, easy to read; in the original mode they stay black.
 - **Esc leads back:** also from the map, the inventory, the spell book, conversations and the games' other screens.
 
 ## 0.6.0, 25 December 2026

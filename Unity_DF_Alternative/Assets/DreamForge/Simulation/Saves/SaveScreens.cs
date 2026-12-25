@@ -361,7 +361,7 @@ namespace DreamForge.Simulation
             g.WorldActive = 0;
             g.UiScreen = GameMenu.Screen;
             Ticks.Push(g, 0);
-            yield return Request.Call(ConfirmDialog.Ask(g, question, answer, textFont: g.SaveScreen?.QuestionFont ?? ConfirmDialog.Font));
+            yield return Request.Call(ConfirmDialog.Ask(g, g.Phrase(question), answer, textFont: g.SaveScreen?.QuestionFont ?? ConfirmDialog.Font));
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             WorldClicks.Flush(g);
             Ticks.Pop(g);

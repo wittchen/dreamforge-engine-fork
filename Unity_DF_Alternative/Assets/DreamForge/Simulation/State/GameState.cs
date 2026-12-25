@@ -372,12 +372,12 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// A sentence of the game's program, <paramref name="english"/> as the English one holds it, in the language of the
-        /// files played (<see cref="ScreenArt.Phrase"/>).
+        /// files played, or in M and P the program's (<see cref="ScreenArt.Phrase"/>).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "each language of the original has a program of its own with its sentences in it")]
         public string Phrase(string english) => Art == null ? english : Art.Phrase(english);
 
-        /// <summary>The program speaks German (ProgramText), whatever the edition played: for the engine's own messages in play. The English editions' fonts have no umlauts (<see cref="ScreenArt.HasUmlauts"/>).</summary>
+        /// <summary>The program speaks German (ProgramText), whatever the edition played: for the engine's own messages in play. The font of Strahd's English edition has no umlauts (<see cref="ScreenArt.HasUmlauts"/>).</summary>
         [NotOriginal(NotOriginalKind.Addition, "the program's own texts in two languages; the original's are in the language of its edition")]
         public bool ProgramGerman;
 

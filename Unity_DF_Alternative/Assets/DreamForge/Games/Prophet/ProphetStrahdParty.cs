@@ -17,7 +17,7 @@ namespace DreamForge.Games
         /// <summary>The palette the four sheets are shown in, and the line under them.</summary>
         const int SheetPalette = 9;
         [NotOriginal(NotOriginalKind.Addition, "the wording is the engine's own")]
-        const string Question = "LEFT BUTTON TAKES THEM ALONG, RIGHT BUTTON GOES BACK";
+        public const string Question = "LEFT BUTTON TAKES THEM ALONG, RIGHT BUTTON GOES BACK";
 
         /// <summary>What becomes of the things: runs of Strahd's item numbers, this game's number of the first, how many. A thing without a number is gone.</summary>
         [PortedFrom("prophet-code2", "0x0008ee50, 0x0003033c")]
@@ -199,7 +199,7 @@ namespace DreamForge.Games
                     g.SheetMode[k] = 1;
                 }
                 g.Screen.Full.Fill(IndexedCanvas.Clear);
-                InventoryScreen.DrawSheets(g, Question);
+                InventoryScreen.DrawSheets(g, g.Phrase(Question));
                 g.Screen.Version++;
                 TitleScreen.ShowPalette(g, SheetPalette);
                 g.PaletteFadesIn++;

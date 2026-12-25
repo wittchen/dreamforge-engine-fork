@@ -16,7 +16,7 @@ namespace DreamForge.Games
         public const int FrameTicks = 2;
 
         [NotOriginal(NotOriginalKind.Addition, "the wording is the engine's own")]
-        const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
+        public const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
 
         [PortedFrom("menzo-code2", "0x00033500")]
         [NotOriginal(NotOriginalKind.Placeholder, "the side blinds with their keys, comma and period, are left out (the lead, 22.12.2026)")]
@@ -125,7 +125,7 @@ namespace DreamForge.Games
                     break;
                 case 0x54:
                     int hour = g.Clock.TimeOfDay >> 16;
-                    g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
+                    g.PostMessage(string.Format(g.Phrase(TimeOfDayFormat), hour, (hour + 1) % 24));
                     MessageLine.Draw(g);
                     break;
             }

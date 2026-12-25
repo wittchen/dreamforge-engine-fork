@@ -394,6 +394,6 @@ namespace DreamForge.Simulation
         }
 
         // Local flag n as its bit; DF-E19: none for n outside 0 to 31.
-        static int LocalBit(int n) => n >= 0 && n < 32 ? 1 << n : 0;
+        internal static int LocalBit(int n) => n >= 0 && n < 32 ? 1 << n : 0;
     }
 }

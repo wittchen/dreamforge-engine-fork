@@ -29,14 +29,17 @@ namespace DreamForge.Simulation
         /// as an event. With <paramref name="voice"/> (g_speech_voice, 0 none) the member speaks it from the voices
         /// (<see cref="SoundQueue.PlayVoice"/>, the voice sound base plus it) while the page shows, and it stops at the
         /// click; the wait is the click's alone, with or without sound, unless the game's pages go with the voice
-        /// (<see cref="WorldNumbers.VoiceEndsPage"/>). A number from <see cref="FirstStranger"/> on is a
+        /// (<see cref="WorldNumbers.VoiceEndsPage"/>) and the line is not German (<see cref="ScreenArt.InGerman"/>); in a
+        /// conversation a key ends a German one as well, as those of <see cref="DialogueScreen.SayLine"/>. A number from <see cref="FirstStranger"/> on is a
         /// figure's picture instead of a member (<see cref="CharacterTextLayout.StrangerOffset"/>), or what the game shows for
-        /// it (<see cref="IStoryHooks.SpeakerPicture"/>), some of them changing while the page stands.
+        /// it (<see cref="IStoryHooks.SpeakerPicture"/>), some of them changing while the page stands; under a German line
+        /// only until its voice is over, then the first picture stays, whose mouth is shut.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_party_say")]
         [PortedFrom("menzo-code2", "0x000344f4")]
         [PortedFrom("prophet-code2", "0x000385c0, 0x000387f4, 0x00038bac, 0x00038d44")]
         [NotOriginal(NotOriginalKind.Addition, "g_speech_voice, which the callers set before and hud_party_say cleared after, is a parameter; a game without voices (no voice sound base) speaks none")]
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: under a German line that outlasts its English voice the speaker's picture stops changing with the voice")]
         public static IEnumerable<Request> Say(GameState g, int member, int line, int voice = 0)
         {
             g.Events.Post(GameEventKind.PartySays, line, member);
@@ -56,10 +59,10 @@ namespace DreamForge.Simulation
             TextWrap.Draw(page, font, true, textRow, TextCol, LineStep, TextWidth, text);
             var under = sheet != null && own.Value.Turns > 1 ? new IndexedCanvas(page.Width, page.Height) : null;
             under?.CopyFrom(page);
-            void Show()
+            void Show(bool still = false)
             {
                 if (under != null) page.CopyFrom(under);
-                int entry = own.Value.Entry + (under != null ? g.Random.Next() * own.Value.Turns >> 15 : 0);
+                int entry = own.Value.Entry + (under != null && !still ? g.Random.Next() * own.Value.Turns >> 15 : 0);
                 PicturePage.DrawWhole(page, art.Sheet(own.Value.File, entry), entry, PortraitRow, under != null ? PortraitCol : PicturePage.CentreCol - sheet.Width / 2);
             }
             if (sheet != null) Show();
@@ -68,12 +71,21 @@ namespace DreamForge.Simulation
             g.Screen.Version++;
             g.Input.MovePanelActive = 0;
             g.Input.ViewZoneActive = 0;
-            bool ends = speaks && g.Numbers.VoiceEndsPage && SoundQueue.IsPlaying(g);      // no voice is heard: the page stands until a click
+            bool german = art?.InGerman(line) == true, keys = german && g.UiScreen == Conversation.ScreenConversation;
+            bool ends = speaks && g.Numbers.VoiceEndsPage && !german && SoundQueue.IsPlaying(g);      // no voice is heard: the page stands until a click
+            bool stills = under != null && speaks && german && SoundQueue.IsPlaying(g);     // the mouth stops with the voice
             int shown = 0, change = FirstChange;
             IEnumerable<Request> While(Func<bool> waits)
             {
                 while (waits() && !(ends && !SoundQueue.IsPlaying(g)))
                 {
+                    if (stills && !SoundQueue.IsPlaying(g))
+                    {
+                        stills = false;
+                        change = int.MaxValue;
+                        Show(still: true);
+                        g.Screen.Version++;
+                    }
                     if (under != null && shown > change)
                     {
                         Show();
@@ -87,7 +99,9 @@ namespace DreamForge.Simulation
             if (under == null && !ends) yield return Request.WaitInput(InputMask.None, 9);
             else yield return Request.Call(While(() => shown < 9));
             yield return Request.Call(While(() => Mouse.PollButtons(g) != 0));
-            yield return Request.Call(While(() => Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)));
+            int pressed = g.Input.KeyPresses;
+            yield return Request.Call(While(() => Mouse.PollButtons(g) == 0 && !(keys && g.Input.KeyPresses != pressed) && !Keyboard.Back(g)));
+            if (keys && g.Input.KeyPresses != pressed) Keyboard.Answered(g);
             yield return Request.Call(While(() => Mouse.PollButtons(g) != 0));
             g.Screen.ClosePage();
             g.Screen.Pages.ShowBack();      // the page shown copied to the draw page, as hud_party_say leaves the two pages
