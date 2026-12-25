@@ -126,19 +126,21 @@ namespace DreamForge.Tests
             }
         }
 
-        /// <summary>DF-E506: a line stands as a caption when it cannot be heard, until the track takes it away.</summary>
-        [TestCase(true)]
-        [TestCase(false)]
-        public void AVoiceThatIsNotHeardIsACaption(bool sound)
+        /// <summary>DF-E506: a line stands as a caption when it cannot be heard, until the track takes it away; in German also when it is.</summary>
+        [TestCase(true, false)]
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        public void AVoiceThatIsNotHeardIsACaption(bool sound, bool german)
         {
-            var g = New();
+            var g = GameWorld.Create(Prophet, LevelsFile.Open(GameData.Require(Prophet.Key, "LEVELS.DAT")), Read, german);
             SoundQueue.SetEnabled(g, sound);
             Short(g, n => Words(0, -1, -1, -50, 0, -1));
             var runner = new SequenceRunner(ProphetFilms.Play(g, ProphetFilms.FileOf(ProphetFilms.Opening), new Out<FilmResult>()), g);
             runner.Advance(0, null);
             var rows = Enumerable.Range(0, g.Screen.Full.Px.Length).Where(k => k % 320 >= 8 && g.Screen.Full.Px[k] != IndexedCanvas.Clear).Select(k => k / 320).Distinct().ToList();
-            if (sound) Assert.That(rows, Is.Empty);
-            else Assert.That((rows.Count > 5, rows.Min() >= 0x140), Is.EqualTo((true, true)));
+            Assert.That(SoundQueue.IsPlaying(g), Is.EqualTo(sound));
+            Assert.That(rows.Count, sound && !german ? Is.Zero : Is.GreaterThan(5));
+            Assert.That(rows, Is.All.GreaterThanOrEqualTo(0x140));
         }
 
         // ------------------------------------------------------------------ which file, and what a film does

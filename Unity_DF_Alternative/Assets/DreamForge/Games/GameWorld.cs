@@ -145,6 +145,8 @@ namespace DreamForge.Games
         public DialogueLayout Dialogue;
         /// <summary>The game's edition in another language than its tables hold; null: none.</summary>
         public LanguageEdition Edition;
+        /// <summary>What a game without a German edition says in German; its fonts get the German letters in either language. Null: none.</summary>
+        public GermanText German;
         /// <summary>The spells' tables and texts of the program (slots, ability tables, names, the spell panels' layout); null: none.</summary>
         public SpellTables Spells;
         /// <summary>The save and load screens' layout (<see cref="GameState.SaveScreen"/>); null: none.</summary>
@@ -200,9 +202,13 @@ namespace DreamForge.Games
         /// the figure types (NPCS.DAT), the fixtures' block radii and frames, the sky sets and the world sound base (INIT), the view layout, the view tables
         /// (SINTAB), the palette set of each level, the click tables, the item tables and the inventory layout, the spell tables, the draw list's tables, the game's story rules and what the screens draw from
         /// (the RES files and strings, read when first needed). <paramref name="read"/> gives a file's bytes by name.
+        /// <paramref name="german"/>: the program speaks German, and so does a game with a <see cref="WorldRules.German"/>;
+        /// a game with an edition goes by the files it is given.
+        /// With a <paramref name="translation"/> the game's strings and the names of items and figures are German; the
+        /// companions, known by their proper names, have those from the save and stay as they are.
         /// </summary>
         [OriginalBugKept("B700", "as revenloft-re: the scripts' offset is read as the INIT entry's 16 bits; the original stored only the low half of an int whose high half stays 0", "src/res/gamedata.c:131")]
-        public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read)
+        public static GameState Create(GameProfile profile, LevelsFile levels, Func<string, byte[]> read, bool german = false, GameTranslation translation = null)
         {
             var w = profile.World ?? throw new ArgumentException($"{profile.Key}'s world does not run on the simulation", nameof(profile));
             var g = new GameState { Clicks = profile.Clicks ?? new ClickTables(), Controls = profile.Screen?.Controls, Numbers = w.Numbers ?? new WorldNumbers() };
@@ -213,6 +219,11 @@ namespace DreamForge.Games
             var npcLayout = profile.NpcTypes ?? new NpcTypeLayout();
             var npcs = NpcTypes.Parse(read("NPCS.DAT"), npcLayout);
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
+            if (translation != null)
+            {
+                for (int i = 0; i < npcs.Count; i++) npcs[i].Name = translation.Of(GameTranslation.Figures, i, npcs[i].Name);
+                for (int i = 0; i < g.ItemTypes.Count; i++) g.ItemTypes[i].Name = translation.Of(GameTranslation.Items, i, g.ItemTypes[i].Name);
+            }
             g.SetItemTables(w.Items);
             var phrases = w.Edition?.Phrases(read);
             g.InventoryLayout = phrases != null ? w.Edition.Inventory : w.Inventory;
@@ -274,7 +285,17 @@ namespace DreamForge.Games
             g.View = ViewTables.Read(read("SINTAB"), profile.View?.AngleTablesOnly ?? false);
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
             g.PictureSetByLevel = types.LevelPictureSets;
-            g.Art = new ScreenArt(read) { Phrases = phrases, Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
+            g.Art = new ScreenArt(read) { Phrases = phrases, Translation = translation, Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
+            g.Art.MakesUmlauts = w.German != null;
+            if (german && w.German != null)
+            {
+                g.Art.Phrases = w.German.Sentences;
+                g.Art.Words = w.German.Words;
+                g.Art.PaintedWords = w.German.Painted;
+                g.InventoryLayout = StrahdGerman.Inventory(w.Inventory);        // three German classes are too long for one row
+                g.InventoryLayout.ClassRow++;                                   // below the hint bar, which hid the dots of the Ä
+                g.InventoryLayout.XpNameCol += 4;                               // KÄMPFER and KLERIKER stood on the frame
+            }
             g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Automap.Layout = w.Automap;          // stage "automap", area 1

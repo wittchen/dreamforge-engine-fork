@@ -65,11 +65,24 @@ namespace DreamForge.Simulation
         {
             var map = Load(out _);
             if (map != null && map.TryGetValue(game + ".hd", out string hd) && hd.Length > 0) return hd;
+            return Beside(map, game, overrideFolder, "_hd");
+        }
+
+        /// <summary>
+        /// The folder of the German texts for <paramref name="game"/> (docs/translation.md): next to the game folder, named
+        /// after it with "_de" (D:\Games\menzo -> D:\Games\menzo_de). Null if it can't be worked out; it need not exist, lies
+        /// outside the repository and is never committed.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the game's own texts in German; the original has them in English only")]
+        public static string GermanFolder(string game, string overrideFolder) => Beside(Load(out _), game, overrideFolder, "_de");
+
+        static string Beside(Dictionary<string, string> map, string game, string overrideFolder, string ending)
+        {
             string install = !string.IsNullOrWhiteSpace(overrideFolder) ? overrideFolder.Trim()
                            : map != null ? OwnFolders(map, game).Find(d => d.Length > 0) : null;
             if (string.IsNullOrEmpty(install)) return null;
             install = install.TrimEnd('/', '\\');
-            return install + "_hd";
+            return install + ending;
         }
 
         /// <summary>Parses "key = path" lines; '#' starts a comment line. Keys are case-insensitive.</summary>

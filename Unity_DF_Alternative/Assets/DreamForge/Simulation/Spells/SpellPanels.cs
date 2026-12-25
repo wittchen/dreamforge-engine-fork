@@ -66,12 +66,12 @@ namespace DreamForge.Simulation
                 int i = SpellBooks.At(m, level, k);
                 if (mageAllowed && SpellBooks.Memorised(m.MageSpells[i]) != SpellBooks.NotKnown)
                     for (int copies = SpellBooks.Left(m.MageSpells[i]); copies != 0; copies--)
-                        lines.Add(new SpellPanelLine { Name = SpellBooks.Name(g, level * m.SpellsPerLevel + k), Kind = 0, Level = level, Slot = k, Member = member });
+                        lines.Add(new SpellPanelLine { Name = SpellBooks.PanelName(g, level * m.SpellsPerLevel + k), Kind = 0, Level = level, Slot = k, Member = member });
                 if (SpellBooks.Memorised(m.PriestSpells[i]) != SpellBooks.NotKnown)
                     for (int copies = SpellBooks.Left(m.PriestSpells[i]); copies != 0; copies--)
-                        lines.Add(new SpellPanelLine { Name = SpellBooks.Name(g, t.PriestBase + level * m.SpellsPerLevel + k), Kind = 1, Level = level, Slot = k, Member = member });
+                        lines.Add(new SpellPanelLine { Name = SpellBooks.PanelName(g, t.PriestBase + level * m.SpellsPerLevel + k), Kind = 1, Level = level, Slot = k, Member = member });
             }
-            if (t.Panel?.Sorted == true) lines.Sort((a, b) => a.Name != b.Name ? string.CompareOrdinal(a.Name, b.Name) : a.Kind != b.Kind ? a.Kind - b.Kind : a.Slot - b.Slot);
+            if (t.Panel?.Sorted == true) lines.Sort((a, b) => a.Name != b.Name ? string.CompareOrdinal(GameFont.SortKey(a.Name), GameFont.SortKey(b.Name)) : a.Kind != b.Kind ? a.Kind - b.Kind : a.Slot - b.Slot);
         }
 
         /// <summary>

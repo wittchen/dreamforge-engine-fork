@@ -20,7 +20,7 @@ namespace DreamForge.Simulation
         const int StepsPerTick = 100000;
 
         /// <summary>The screen's calls back into the interpreter: the timers and a branch run to its stop code.</summary>
-        public static DialogueCalls Calls { get; } = new DialogueCalls { RunTimers = RunTimers, RunToStop = RunToStop };
+        public static DialogueCalls Calls { get; } = new DialogueCalls { RunTimers = RunTimers, RunToStop = RunToStop, CloseMouth = CloseMouth };
 
         /// <summary>
         /// One instruction at the program counter: the end when the conversation is broken off; else the rule part
@@ -119,13 +119,8 @@ namespace DreamForge.Simulation
                     }
                     break;
                 case DialogueScript.Call:
-                    d.InCall = true;
                     k = DialogueRules.Next(g);
-                    int returnPc = d.Pc;
-                    d.Pc = k;
-                    yield return Request.Call(RunToStop(g));
-                    d.InCall = false;
-                    d.Pc = returnPc;
+                    yield return Request.Call(SubScript(g, k));
                     break;
                 case DialogueScript.PlaySound:
                     word = DialogueRules.Next(g);
@@ -180,6 +175,51 @@ namespace DreamForge.Simulation
             var step = new Out<int>();
             do yield return Request.Call(Step(g, step));
             while (step.Value == DialogueState.StepContinue);
+        }
+
+        // Script op 18: the sub-script at `pc` to its stop code, then on behind the call.
+        static IEnumerable<Request> SubScript(GameState g, int pc)
+        {
+            var d = g.Dialogue;
+            int returnPc = d.Pc;
+            d.InCall = true;
+            d.Pc = pc;
+            yield return Request.Call(RunToStop(g));
+            d.InCall = false;
+            d.Pc = returnPc;
+        }
+
+        /// <summary>
+        /// The figure whose line still stands shuts its mouth: the sub-script the script calls for that behind the line
+        /// (<see cref="MouthShut"/>) runs now, and the script goes on behind the call. Where something else comes first (a
+        /// further line of the same figure), the call stays to come, and <paramref name="open"/> gets the local flags that
+        /// let the mouth move, to be set again when the line goes. A script without such a call changes nothing.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: in a German line that outlasts its English voice the mouth stops with the voice; the original's lines end with it")]
+        public static IEnumerable<Request> CloseMouth(GameState g, Out<int> open)
+        {
+            var d = g.Dialogue;
+            int shut = MouthShut(d), flags = d.LocalFlags;
+            if (shut < 0) yield break;
+            bool inCall = d.InCall, next = DialogueRules.Word(g, d.Pc) == DialogueScript.Call && DialogueRules.Word(g, d.Pc + 1) == shut;
+            yield return Request.Call(SubScript(g, shut));
+            d.InCall = inCall;
+            if (next) d.Pc += 2;
+            else open.Value = flags & ~d.LocalFlags;
+        }
+
+        // The next sub-script called, from the program counter on and then from the start, that begins by taking back a local
+        // flag that is set: the one the mouth's timer asks for. -1 for none.
+        static int MouthShut(DialogueState d)
+        {
+            foreach (int from in new[] { d.Pc, 0 })
+                for (int pc = from, words; (words = DialogueScript.Length(d.Script, pc, d.Rules.Script)) > 0; pc += words)
+                {
+                    int sub = d.Script[pc] == DialogueScript.Call ? d.Script[pc + 1] : -1;
+                    if (sub >= 0 && sub + 1 < d.Script.Length && d.Script[sub] == DialogueScript.ClearLocal
+                        && (d.LocalFlags & DialogueRules.LocalBit(d.Script[sub + 1])) != 0) return sub;
+                }
+            return -1;
         }
 
         /// <summary>

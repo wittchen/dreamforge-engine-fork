@@ -312,8 +312,8 @@ namespace DreamForge.Games
         {
             int row = g.Input.PointerRow;
             Panel(3);
-            Centred(0x5f, 0, Cols, LawNames[rings.Law], row < RingRow);
-            Centred(0xe1, 0, Cols, GoodNames[rings.Good], row >= RingRow && row < WordRow);
+            Centred(0x5f, 0, Cols, g.Phrase(LawNames[rings.Law]), row < RingRow);
+            Centred(0xe1, 0, Cols, g.Phrase(GoodNames[rings.Good]), row >= RingRow && row < WordRow);
         }
 
         [PortedFrom("menzo-code1", "0x00012350, 0x00012408, 0x00012468, 0x00012524, 0x000125c4, 0x00012680, 0x000126d0, 0x000127a8")]
@@ -335,7 +335,7 @@ namespace DreamForge.Games
                 {
                     Panel(4);
                     if (clicked) return;
-                    Centred(5, 0, Cols, More, true);
+                    Centred(5, 0, Cols, g.Phrase(More), true);
                     int at = AreaAt(areas, g.Input.PointerRow, g.Input.PointerCol);
                     if (at >= 0) Frame(areas[at].Row, areas[at].Col, PortraitRows, PortraitCols, 1);
                 }, (row, col, buttons) =>
@@ -402,11 +402,11 @@ namespace DreamForge.Games
                 var a = Abilities[k];
                 int score = m.Ability(k, CreationRules.Rolled), percent = m.Ability(CreationRules.AbilityStrengthPercent, CreationRules.Rolled);
                 Large(a.Row + 0xd, a.LastCol + 4, score + (k == 0 && percent != 0 ? "/" + (percent % 100).ToString("00") : ""));
-                Large(a.Row + 0xd, 10, AbilityNames[k]);
+                Large(a.Row + 0xd, 10, g.Phrase(AbilityNames[k]));
                 int[] dice = DiceFor(score);
                 for (int d = 0; d < dice.Length; d++) Sprite(Dice, dice[d], a.Row + 3, a.Col + 2 + 0x20 * d);
             }
-            Large(5, 10, HitPoints);
+            Large(5, 10, g.Phrase(HitPoints));
             Large(5, 0x78, m.MaxHitPoints.ToString());
             Centred(5, Cols / 2, Cols / 2, Word(Reroll), g.Input.PointerRow < 0x14 && g.Input.PointerCol > Cols / 2);
         }
@@ -451,7 +451,7 @@ namespace DreamForge.Games
                 Draw();
                 var code = new Out<int>();
                 yield return Request.Call(TextEntry.WaitKey(code));
-                switch (TextEntry.Step(line, code.Value, c => TextEntry.IsAlnum(c) || TextEntry.IsPunct(c) || c == ' ', NameLength))
+                switch (TextEntry.Step(line, code.Value, c => TextEntry.IsAlnum(c) || TextEntry.IsPunct(c) || c == ' ' || TextEntry.IsUmlaut(c), NameLength))
                 {
                     case TextEntryResult.Escape:
                         done = back = true;
@@ -493,8 +493,8 @@ namespace DreamForge.Games
                     int row = g.Input.PointerRow;
                     Panel(7);
                     if (clicked) return;
-                    Centred(0x47, 0, Cols, Keep, row < KeepRows);
-                    Centred(0xe5, 0, Cols, Delete, row >= KeepRows && row < WordRow);
+                    Centred(0x47, 0, Cols, g.Phrase(Keep), row < KeepRows);
+                    Centred(0xe5, 0, Cols, g.Phrase(Delete), row >= KeepRows && row < WordRow);
                 }, (row, col, buttons) =>
                 {
                     if (row >= WordRow) return false;
@@ -691,6 +691,9 @@ namespace DreamForge.Games
         /// <summary>A line without words: a sound.</summary>
         const int NoWords = 0x2f;
 
+        // In German a voice that is heard has its caption too, and the place for it stays (MenzoFilms.Play).
+        bool AllCaptions => g.Art?.PlaysGerman == true;
+
         [PortedFrom("menzo-code1", "0x000106f0")]
         void Speak(int at)
         {
@@ -698,8 +701,9 @@ namespace DreamForge.Games
             {
                 if (lines[k].At != at) continue;
                 lines[k].At = -1;
-                if (MenzoFilms.Heard(g, VoiceBase + lines[k].Number)) SoundQueue.PlayVoice(g, VoiceBase + lines[k].Number);
-                else caption = lines[k].Number == NoWords ? "" : g.Art?.Text(g.Art.CreationTextBase + lines[k].Number) ?? "";
+                bool heard = MenzoFilms.Heard(g, VoiceBase + lines[k].Number);
+                if (heard) SoundQueue.PlayVoice(g, VoiceBase + lines[k].Number);
+                if (!heard || AllCaptions) caption = lines[k].Number == NoWords ? "" : g.Art?.Text(g.Art.CreationTextBase + lines[k].Number) ?? "";
             }
         }
 
@@ -710,10 +714,10 @@ namespace DreamForge.Games
 
         string Word(int text) => g.Art?.Text(text) ?? "";
 
-        /// <summary>The page anew: the picture, the caption below it when the voices are off or the game's data lack this one, and what lies over it.</summary>
+        /// <summary>The page anew: the picture, the caption below it when the voices are off, the game's data lack this one or it is played in German, and what lies over it.</summary>
         void Draw()
         {
-            bool below = captions && (!g.Sound.Enabled || caption != "");
+            bool below = captions && (!g.Sound.Enabled || AllCaptions || caption != "");
             drawnRow = g.Input.PointerRow;
             drawnCol = g.Input.PointerCol;
             page.Fill(IndexedCanvas.Clear);
@@ -780,12 +784,12 @@ namespace DreamForge.Games
                 for (int k = 0; k < AbilityNames.Length; k++)
                 {
                     int percent = m.Ability(CreationRules.AbilityStrengthPercent, CreationRules.Rolled);
-                    Small(0x145 + 0xc * k, 0xe6, AbilityNames[k].Substring(0, 3) + ": " + m.Ability(k, CreationRules.Rolled) +
+                    Small(0x145 + 0xc * k, 0xe6, g.Phrase(AbilityNames[k]).Substring(0, 3) + ": " + m.Ability(k, CreationRules.Rolled) +
                                                  (k == 0 && percent != 0 ? "/" + (percent % 100).ToString("00") : ""));
                 }
-                Small(0x145, 0x118, "A.C. :" + CreationRules.ArmourClassShown(s));
-                Small(0x151, 0x118, "H.P. :" + m.MaxHitPoints);
-                Small(0x15d, 0x118, "Age :" + m.Age);
+                Small(0x145, 0x118, g.Phrase("A.C. :") + CreationRules.ArmourClassShown(s));
+                Small(0x151, 0x118, g.Phrase("H.P. :") + m.MaxHitPoints);
+                Small(0x15d, 0x118, g.Phrase("Age :") + m.Age);
             }
             if (step >= 5 && !portrait.IsEmpty) page.Draw(portrait, 0, PanelRow);
             if (step >= 4) Small(0x169, 0x32, Word(AlignmentNames + m.Alignment));
@@ -793,7 +797,7 @@ namespace DreamForge.Games
                 for (int k = 0; k < 3 && m.Class(k) != CreationRules.ClassNone; k++) Small(0x145 + 0xc * k, 0x8c, Word(ClassNames + m.Class(k)));
             if (step >= 2) Small(0x15d, 0x32, Word(RaceNames + m.Race));
             Small(0x151, 0x32, Word(SexNames + m.Sex));
-            if (select) Centred(SelectRow, 0, Cols, Select, g.Input.PointerRow >= PanelRow);
+            if (select) Centred(SelectRow, 0, Cols, g.Phrase(Select), g.Input.PointerRow >= PanelRow);
         }
     }
 }

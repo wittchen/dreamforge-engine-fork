@@ -79,7 +79,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// Counts the times calls were taken out of <see cref="Ops"/> or the list was replaced (<see cref="Fill"/>,
-        /// <see cref="CopyFrom"/>, <see cref="CopyRegion"/>): a replay that only adds the new calls must start again.
+        /// <see cref="CopyFrom"/>, <see cref="CopyRegion"/>): a replay that only adds the new calls is wrong then (<see cref="Changed"/>).
         /// </summary>
         public int Resets;
 
@@ -298,6 +298,104 @@ namespace DreamForge.Simulation
             }
         }
 
+        /// <summary>The side of the squares <see cref="Changed"/> looks at.</summary>
+        const int Square = 16;
+
+        /// <summary>How many calls <see cref="Ops"/> and <paramref name="before"/>, an earlier list of this canvas, begin with alike.</summary>
+        public int SameStart(System.Collections.Generic.IReadOnlyList<Op> before)
+        {
+            var all = new ScreenBox(0, 0, Width, Height);
+            int n = 0;
+            while (n < Ops.Count && n < before.Count && SameWithin(Ops[n], before[n], all)) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// The parts of the canvas where a replay of <see cref="Ops"/> may differ from one of <paramref name="before"/>, an
+        /// earlier list of this canvas: the squares other calls show in now, or the same in another order. The conversation's
+        /// pages take calls out and add them again at the end (<see cref="CopyRegion"/>), mostly for a mouth's few pixels.
+        /// </summary>
+        public System.Collections.Generic.List<ScreenBox> Changed(System.Collections.Generic.IReadOnlyList<Op> before)
+        {
+            var changed = new System.Collections.Generic.List<ScreenBox>();
+            int start = SameStart(before);
+            // Only the calls behind the common start can differ: the box around them, square by square.
+            int left = Width, top = Height, right = 0, bottom = 0;
+            foreach (var ops in new[] { before, Ops })
+                for (int n = start; n < ops.Count; n++)
+                {
+                    var b = Bounds(ops[n]);
+                    if (b.W <= 0 || b.H <= 0) continue;
+                    left = Math.Min(left, b.X);
+                    top = Math.Min(top, b.Y);
+                    right = Math.Max(right, b.X + b.W);
+                    bottom = Math.Max(bottom, b.Y + b.H);
+                }
+            for (int y = top; y < bottom; y += Square)
+            {
+                int from = -1, h = Math.Min(Square, bottom - y);      // the first column of the changed squares side by side
+                for (int x = left; x < right; x += Square)
+                {
+                    bool same = SameCalls(before, start, new ScreenBox(x, y, Math.Min(Square, right - x), h));
+                    if (!same && from < 0) from = x;
+                    if (same && from >= 0) { changed.Add(new ScreenBox(from, y, x - from, h)); from = -1; }
+                }
+                if (from >= 0) changed.Add(new ScreenBox(from, y, right - from, h));
+            }
+            return changed;
+        }
+
+        // Whether both lists, alike up to `start`, draw the same in the box: the same calls touch it in the same order, from the
+        // last fill or rectangle on that covers it wholly.
+        bool SameCalls(System.Collections.Generic.IReadOnlyList<Op> before, int start, ScreenBox box)
+        {
+            if (Next(before, start, box) == before.Count && Next(Ops, start, box) == Ops.Count) return true;
+            int a = LastCover(before, box), b = LastCover(Ops, box);
+            while (a < before.Count && b < Ops.Count && SameWithin(before[a], Ops[b], box))
+            {
+                a = Next(before, a + 1, box);
+                b = Next(Ops, b + 1, box);
+            }
+            return a == before.Count && b == Ops.Count;
+        }
+
+        // The first call from `n` on that touches the box; the list's count for none.
+        int Next(System.Collections.Generic.IReadOnlyList<Op> ops, int n, ScreenBox box)
+        {
+            while (n < ops.Count && !Touches(ops[n], box)) n++;
+            return n;
+        }
+
+        // The last fill or rectangle that covers the box wholly; every list begins with a fill.
+        int LastCover(System.Collections.Generic.IReadOnlyList<Op> ops, ScreenBox box)
+        {
+            int n = ops.Count - 1;
+            while (n > 0 && !(Flat(ops[n]) && Inside(box, Bounds(ops[n])))) n--;
+            return n;
+        }
+
+        static bool Flat(Op o) => o.What == Op.Kind.Fill || o.What == Op.Kind.Rect;
+
+        /// <summary>Whether the call may change a pixel of the box.</summary>
+        public bool Touches(Op o, ScreenBox box)
+        {
+            var b = Intersect(Bounds(o), box);
+            return b.W > 0 && b.H > 0;
+        }
+
+        // Whether both calls draw the same in the box.
+        bool SameWithin(Op a, Op b, ScreenBox box)
+        {
+            if (Flat(a) != Flat(b) || !Flat(a) && a.What != b.What || a.Colour != b.Colour) return false;
+            ScreenBox x = Intersect(Bounds(a), box), y = Intersect(Bounds(b), box);
+            if (x.X != y.X || x.Y != y.Y || x.W != y.W || x.H != y.H) return false;
+            if (a.What != Op.Kind.Draw) return true;
+            Picture p = a.Picture, q = b.Picture;
+            return p.Res == q.Res && p.Entry == q.Entry && p.Frame == q.Frame && p.Pixels == q.Pixels && p.Start == q.Start
+                   && p.Width == q.Width && p.Height == q.Height && a.X == b.X && a.Y == b.Y && a.Mirror == b.Mirror && a.Rows == b.Rows
+                   && a.Recolour == b.Recolour && a.Remap == b.Remap && a.Shade == b.Shade;
+        }
+
         // The pixels a call may change: a fill the whole canvas, a rectangle itself, a picture its rectangle within its clip.
         ScreenBox Bounds(Op o)
         {
@@ -313,7 +411,7 @@ namespace DreamForge.Simulation
             }
         }
 
-        static ScreenBox Intersect(ScreenBox a, ScreenBox b)
+        public static ScreenBox Intersect(ScreenBox a, ScreenBox b)
         {
             int x0 = Math.Max(a.X, b.X), y0 = Math.Max(a.Y, b.Y);
             int x1 = Math.Min(a.X + a.W, b.X + b.W), y1 = Math.Min(a.Y + a.H, b.Y + b.H);

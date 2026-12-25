@@ -11,7 +11,7 @@ namespace DreamForge.Games
         /// <summary>The game's part of the simulation.</summary>
         public static WorldRules Rules => new WorldRules
         {
-            Story = g => new ProphetHooks(g),
+            Story = g => new ProphetHooks(g), German = ProphetGerman.Text,
             Loop = ProphetMainLoop.Loop, Main = ProphetFilmsRun.Main,
             FilmNames = ProphetFilms.Files, FilmTracks = ProphetFilms.Tracks, FilmTextEntry = 38, CreditsTextEntry = 42,
             Title = ProphetTitle.Layout, Creation = ProphetCreation.Layout, Options = ProphetSaveScreens.Options, OptionsTail = new byte[] { 0, 1, 0 },

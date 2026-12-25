@@ -278,7 +278,7 @@ namespace DreamForge.Games
             {
                 if (!(g.Story is ProphetHooks hooks) || !hooks.NoRoomToLeap) return null;
                 hooks.NoRoomToLeap = false;
-                return ", but there is no room";
+                return g.Phrase(", but there is no room");
             };
         }
 
@@ -381,7 +381,7 @@ namespace DreamForge.Games
             var t = g.Spells;
             int Refuse(string line)
             {
-                g.PostMessage(string.Format(line, c.Name));
+                g.PostMessage(string.Format(g.Phrase(line), c.Name));
                 return SpellCast.Refused;
             }
             if ((c.Status & CombatRules.StatusDead) == 0) return Refuse(t.StillAlive);
@@ -397,7 +397,7 @@ namespace DreamForge.Games
             LowerHitPoints(g, c, target);
             if (c.Ability[PartyInventory.Strength] < c.BaseAbility[PartyInventory.Strength])
                 c.StrengthDrainTick = g.Clock.GameClock + Dice.Roll(g.Random, 2, 4, 0, 0) * TenHours;
-            g.PostMessage(string.Format(t.Resurrected, c.Name));
+            g.PostMessage(string.Format(g.Phrase(t.Resurrected), c.Name));
             return SpellCast.Cast;
         }
 
@@ -462,7 +462,7 @@ namespace DreamForge.Games
         {
             if (ProphetDesert.OneRow(g))
             {
-                g.PostMessage("There is no room to rise here.");
+                g.PostMessage(g.Phrase("There is no room to rise here."));
                 result.Value = SpellCast.Declined;
                 yield break;
             }

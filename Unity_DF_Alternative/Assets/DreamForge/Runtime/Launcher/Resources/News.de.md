@@ -5,7 +5,10 @@
 - **Laufen mit der Maus:** Am Bildrand ist die Gruppe nicht mehr schneller als mit den Tasten, und ein schräg betretener Ausgang endet in der Mitte des Zielfeldes.
 - **Dateien:** Ein HD-Bild, das ein anderes Programm gerade festhält, beendet das Spiel nicht mehr; zu sehen ist dann das Original. Eine volle Platte kostet keine Einstellungen mehr.
 - **Sprache:** **English | Deutsch** in der Spielliste ist jetzt ein Schalter für das ganze Programm. *Strahd's Possession* läuft in dieser Sprache, wenn deine Kopie sie enthält.
+- **Menzoberranzan und Stone Prophet auf Deutsch, der erste Teil:** Menüs, Knöpfe, Titelmenüs, Kompass, Charakterbogen, Erschaffung der Figuren, Fragen und Meldungen. Filme haben Untertitel. Geschichten, Gespräche, Gegenstände und Zauber sind noch englisch. Namen können Ä, Ö, Ü und ß enthalten.
 - **Ein Menü für alle drei Spiele:** Esc öffnet es, mit Rasten, Zaubern, Karte, Optionen, Speichern und Laden, Mouse look, Original mode und der Sprache. Spielstände zeigen ein Bild und ihr Datum; ältere haben kein Bild.
+- **Gespräche mit HD-Bildern** ruckeln nicht mehr, während eine Figur spricht.
+- **Rasten:** Die Fragen in *Menzoberranzan* und *Stone Prophet* stehen jetzt in heller, gut lesbarer Schrift; im Original mode bleiben sie schwarz.
 - **Esc führt zurück:** auch aus Karte, Inventar, Zauberbuch, Gesprächen und den anderen Bildschirmen der Spiele.
 
 ## 0.6.0, 25. Dezember 2026

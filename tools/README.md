@@ -41,6 +41,17 @@ tools/dotnet_lock.sh taskpolicy -b nice -n 15 dotnet build tools/hd_package -m:1
 taskpolicy -b nice -n 15 dotnet tools/hd_package/bin/Debug/net11.0/HdPackageTool.dll menzo HD_FOLDER OUT_FOLDER
 ```
 
+## German texts
+
+`game_text/` takes the texts of *Menzoberranzan* and *Stone Prophet* through their translation: `read` lays them out as sheets, `check` measures what was filled in with the game's fonts, `build` writes the file the game reads ([../docs/translation.md](../docs/translation.md)). C#, with the engine's own word wrap, layouts and file classes; the game files come from `data-path.txt` as for the engine and are only read. It writes into the folder beside the game's named after it with `_de` and nowhere else, never over something filled in, and prints numbers only. The sheets hold game text: never copy them here. Exit code of `check` and `build` 0 only when nothing is wrong or missing; `build` writes the file all the same, with what is right.
+
+```bash
+tools/dotnet_lock.sh dotnet build tools/game_text -m:1
+dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll read menzo
+dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll check menzo blatt-03
+dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll build menzo
+```
+
 ## Save probe
 
 `save_probe/` writes a save of *Strahd* at a chosen place, for comparisons with the original in DOSBox and for hand checks where the app's `-level`/`-cell`/`-facing` start is not enough (a quest flag, the time of day). It starts there as the app does, closes the arrival's pages, sets the flags and time, saves with the fork's save code and loads the slot back as the check, printing one line (level, cell, facing, time, flags, file sizes). `OUT` is required and a slot already in it is never overwritten; keep it outside this repository and out of a game folder you play from, as the slot is game content. Same build and lock as the picture probes, the arguments are in its `Program.cs` header. *Menzoberranzan* and *Stone Prophet* are not in it.

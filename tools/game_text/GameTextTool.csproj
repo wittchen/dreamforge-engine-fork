@@ -1,0 +1,14 @@
+<!-- Lays a game's texts out for translation, checks the German ones and builds the file the game reads (Formats/GameTranslation).
+     See the header of Program.cs, docs/translation.md and tools/README.md. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../dotnet/DreamForge.Games/DreamForge.Games.csproj" />
+  </ItemGroup>
+</Project>

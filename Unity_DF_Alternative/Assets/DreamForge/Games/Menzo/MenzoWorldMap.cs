@@ -113,7 +113,7 @@ namespace DreamForge.Games
             var font = g.Art?.Font(0);
             if (named >= 0 && font != null)
             {
-                var (name, box) = (Places[named].Name, Places[named].Box);
+                var (name, box) = (g.Phrase(Places[named].Name), Places[named].Box);
                 var colours = new byte[256];
                 for (int i = 0; i < colours.Length; i++) colours[i] = (byte)(i == LetterColour ? NameColour : i);
                 int row = box.Y + box.H + 2, width = font.Measure(name), col = System.Math.Max(0, box.X + box.W / 2 - width / 2);

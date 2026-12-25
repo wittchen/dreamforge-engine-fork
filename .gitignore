@@ -437,6 +437,11 @@ gog.game
 !/tools/hd_package/HdPackageTool.csproj
 /tools/hd_package/bin/
 /tools/hd_package/obj/
+
+# --- The games' texts laid out for translation (tools/game_text/); sheets and texte.txt lie beside the game's folder, never here ---
+!/tools/game_text/GameTextTool.csproj
+/tools/game_text/bin/
+/tools/game_text/obj/
 *.dfhd
 *.dfhd.part
 

@@ -303,8 +303,8 @@ namespace DreamForge.World
         void DrawSwitches(Rect window)
         {
             const float width = 640, inner = 44, button = 150;
-            bool original = loader.Host.Style == PlayStyle.Original, edition = loader.Profile.Edition != null;
-            var r = new Rect(window.width - width - Margin, Margin, width, edition || languageProblem != null ? 680 : 600);
+            bool original = loader.Host.Style == PlayStyle.Original;
+            var r = new Rect(window.width - width - Margin, Margin, width, 680);
             ProgramLook.Fill(r, Sheet);
             ProgramLook.Fill(new Rect(r.x, r.y, r.width, 4), ProgramLook.ButtonColour);
             float x = r.x + inner, end = r.xMax - inner, y = r.y + 24;
@@ -329,7 +329,8 @@ namespace DreamForge.World
             y += 190;
             if (look.LanguageSwitch(new Rect(x, y, end - x, 66)) is { } language) ChooseLanguage(language);
             if (languageProblem != null) Note(In(languageProblem), ProgramLook.WarningColour);
-            else if (edition) Note(In("The game itself follows at its next start, if your copy has this language.", "Das Spiel selbst folgt beim nächsten Start, wenn deine Kopie diese Sprache enthält."), ProgramLook.Dim);
+            else if (loader.Profile.Edition != null) Note(In("The game itself follows at its next start, if your copy has this language.", "Das Spiel selbst folgt beim nächsten Start, wenn deine Kopie diese Sprache enthält."), ProgramLook.Dim);
+            else Note(In("The game's own texts follow at its next start, as far as there are German ones.", "Die Texte des Spiels folgen beim nächsten Start, soweit es sie auf Deutsch gibt."), ProgramLook.Dim);
 
             void Note(string text, Color colour) => GUI.Label(new Rect(x, y + 74, end - x, 84), text, look.Colour(look.Status, colour));
         }

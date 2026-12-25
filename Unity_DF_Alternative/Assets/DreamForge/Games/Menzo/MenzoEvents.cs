@@ -150,7 +150,7 @@ namespace DreamForge.Games
         /// What one of the figures to talk to or fight says: its picture (<see cref="PartySay.FirstStranger"/>), the line and
         /// voice for the fight, the party's line and its answer for the talk, and what type it is after either (-1: gone).
         /// </summary>
-        readonly struct Encounter
+        public readonly struct Encounter
         {
             public readonly int Speaker, FightLine, FightVoice, PartyLine, Answer, AnswerVoice, AfterFight, AfterTalk;
             public Encounter(int speaker, int fightLine, int fightVoice, int partyLine, int answer, int answerVoice, int afterFight, int afterTalk)
@@ -160,10 +160,11 @@ namespace DreamForge.Games
             }
         }
 
-        const int FirstEncounter = 0x5a, Guard = 0x41, GuardFights = 0x19;
+        public const int FirstEncounter = 0x5a, Guard = 0x41;
+        const int GuardFights = 0x19;
 
         [PortedFrom("menzo-code2", "0x00075470")]
-        static readonly Encounter[] Encounters =
+        public static readonly Encounter[] Encounters =
         {
             new Encounter(30, 0, 258, 1, 2, 259, 24, 24), new Encounter(32, 3, 260, 4, 5, 261, 6, -1), new Encounter(16, 6, 262, 7, 8, 263, 5, -1),
             new Encounter(20, 9, 264, 10, 11, 264, 12, 12), new Encounter(33, 12, 265, 13, 14, 266, 4, 4), new Encounter(12, 15, 267, 16, 17, 267, 16, 16),
@@ -183,7 +184,7 @@ namespace DreamForge.Games
             var answer = new Out<int>();
             int active = g.WorldActive;
             g.WorldActive = 0;
-            yield return Request.Call(ConfirmDialog.Ask(g, "Talk to them or fight them?", answer, buttons, font));
+            yield return Request.Call(ConfirmDialog.Ask(g, g.Phrase("Talk to them or fight them?"), answer, buttons, font));
             bool fight = answer.Value != 0;
             int after;
             if (type == Guard)

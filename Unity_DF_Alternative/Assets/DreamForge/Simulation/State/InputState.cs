@@ -72,6 +72,9 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "Escape opens the menu and leads back from the screens; in CODE.2's game it does neither")]
         public bool EscapeInWait;
+        /// <summary>The presses of a key and of a mouse button so far, for a wait that ends with the next one (<see cref="DialogueScreen"/>): one held since before does not count, one let go at once does.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "a German line stands until a click or a key")]
+        public int KeyPresses, ButtonPresses;
 
         // mouse
         /// <summary>1: the pointer is shown and clicks; 0: the mouse is captured for looking (g_mouse_pointer_mode).</summary>

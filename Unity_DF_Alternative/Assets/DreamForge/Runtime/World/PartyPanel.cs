@@ -188,12 +188,16 @@ namespace DreamForge.World
 
         // ---- names ----
 
-        public string RaceName(Character c) => Title(CharacterText.Name(text, TextLayout.Race, TextLayout.RaceCount, c.Race));
+        // A word of the game's strings, as the running game shows it (ScreenArt.Words).
+        string Word(int first, int count, int k) =>
+            k >= 0 && k < count && loader.Host?.State?.Art?.Words is { } words && words.TryGetValue(first + k, out string word) ? word : CharacterText.Name(text, first, count, k);
+
+        public string RaceName(Character c) => Title(Word(TextLayout.Race, TextLayout.RaceCount, c.Race));
 
         /// <summary>"Fighter 5 / Mage 4": each class the character has, with its level.</summary>
         public string ClassLine(Character c) => string.Join(" / ", Enumerable.Range(0, Character.Classes)
             .Where(i => c.ClassIds[i] >= 0)
-            .Select(i => $"{Title(CharacterText.Name(text, TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
+            .Select(i => $"{Title(Word(TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
 
         internal static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
 
@@ -295,7 +299,7 @@ namespace DreamForge.World
             Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), ProgramText.In("1-4 character   C sheet   P party", "1-4 Figur   C Charakterbogen   P Gruppe"), Color.gray, small);
         }
 
-        string HpLabel => text?[TextLayout.HitPointsLabel] ?? "H.P.";
+        string HpLabel => text != null ? Word(TextLayout.HitPointsLabel, 1, 0) : "H.P.";
 
         void OnDestroy()
         {

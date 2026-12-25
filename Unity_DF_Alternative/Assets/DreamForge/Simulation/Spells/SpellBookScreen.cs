@@ -100,8 +100,10 @@ namespace DreamForge.Simulation
         // the rows per spell, and the spell's [-] [+], count and name (with its width) from the list's column; the clicks'
         // last row below the top (exclusive), the minus' and the plus' columns. The lower half's first row.
         const int ButtonRow = 0, ButtonCol = 5, ButtonStep = 0x42, ButtonTextWidth = 0x30, ButtonClickRows = 0xf;
+        /// <summary>The columns a spell's name has in the list; a longer one is cut off (or short: <see cref="ScreenArt.Text(int, GameFont, int)"/>).</summary>
+        public const int NameWidth = 0x44;
         const int TitleRow = 2, SlotsRow = 0xe, TitleWidth = 0x64, FirstSpell = 0x2d, SpellRows = 0xc,
-                  SignsCol = 2, CountCol = 0x19, NameCol = 0x20, NameWidth = 0x44, ClickEnd = 0xa5,
+                  SignsCol = 2, CountCol = 0x19, NameCol = 0x20, ClickEnd = 0xa5,
                   MinusFirst = 2, MinusLast = 9, PlusFirst = 0xd, PlusLast = 0x15, LowerHalf = 0xc8;
         const string Signs = "[-] [+]";
 
@@ -276,7 +278,7 @@ namespace DreamForge.Simulation
                     int at = listRow + column * SpellRows;
                     TextAt(page, font, b, at, listCol + SignsCol, Signs);
                     TextAt(page, font, b, at, listCol + CountCol, memorised.ToString());
-                    Clipped(page, font, b, at, listCol + NameCol, art?.Text(nameBase + level * perLevel + spell) ?? "", NameWidth);
+                    Clipped(page, font, b, at, listCol + NameCol, art?.Text(nameBase + level * perLevel + spell, font, NameWidth) ?? "", NameWidth);
                     row[column] = new SpellBookColumn { Id = (sbyte)spell, Count = (sbyte)memorised };
                     column++;
                 }
@@ -390,7 +392,7 @@ namespace DreamForge.Simulation
                 var font = art?.Font(l.Font);
                 TextAt(page, font, b, stripRow, stripCol + SignsCol, Signs);
                 TextAt(page, font, b, stripRow, stripCol + CountCol, columns[visible].Count.ToString());
-                Clipped(page, font, b, stripRow, stripCol + NameCol, art?.Text(nameBase + level * perLevel + columns[visible].Id) ?? "", NameWidth);
+                Clipped(page, font, b, stripRow, stripCol + NameCol, art?.Text(nameBase + level * perLevel + columns[visible].Id, font, NameWidth) ?? "", NameWidth);
                 SpellBooks.SetMemorised(cells, level * perLevel + columns[visible].Id, columns[visible].Count);
                 pages.CopyRegion(pages.DrawPage, stripRow, stripCol, SpellRows, TitleWidth);
                 return;

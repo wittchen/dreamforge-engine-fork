@@ -233,10 +233,12 @@ namespace DreamForge.World
             if (c == null || loader.Player == null || colors == null) return;
             int angle = Facing.FromYaw(loader.Player.transform.eulerAngles.y, loader.Profile.AnglesClockwise);
             int set = loader.PictureSet, entry = c.Entry + set * c.SetStride;
-            var hd = loader.HdArt.Get("RES" + c.Group, entry, -1, 1);
-            int key = hd != null ? angle : PlayScreen.CompassOffset(angle);
+            var art = loader.Host != null ? loader.Host.State?.Art : null;
+            bool german = art?.HasPaintedWord(c.Group, entry) == true;      // the running game's band has O for E
+            var hd = german ? null : loader.HdArt.Get("RES" + c.Group, entry, -1, 1);
+            int key = (hd != null ? angle : PlayScreen.CompassOffset(angle)) + (german ? 1000 : 0);
             if (key == compassKey && compass != null) return;
-            var band = Sheet(c.Group, entry);
+            var band = german ? art.Sheet(c.Group, entry) : Sheet(c.Group, entry);
             if (band == null) return;
             compassKey = key;
             if (hd != null)

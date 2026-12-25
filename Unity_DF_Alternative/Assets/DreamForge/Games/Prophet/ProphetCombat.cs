@@ -146,7 +146,7 @@ namespace DreamForge.Games
             if (cries) yield return Request.Call(Cry(g, figure));
             int target = Target(g, figure, type);
             bool hit = target >= 0 && Hits(g, target, type, figure);
-            if (!hit) g.PostMessage(string.Format(g.Combat.Texts.FigureMisses, type.Name));
+            if (!hit) g.PostMessage(string.Format(g.Phrase(g.Combat.Texts.FigureMisses), type.Name));
             else yield return Request.Call(Strike(g, index, type, attack, target));
             if (!cries && Monsters.InView(g, figure.Cell)) SoundQueue.Queue(g, type.AttackSound + g.MonsterSoundBase, SoundQueue.FullVolume, 0, 1);
             if (hit) yield return Request.Call(CombatFlow.CheckAllDown(g));
@@ -359,7 +359,7 @@ namespace DreamForge.Games
 
         [NotOriginal(NotOriginalKind.Addition, "the wording is the engine's own")]
         internal static void TellFall(GameState g, int type) =>
-            g.PostMessage(string.Format(type == Type15 || type == Type1E ? "{0} is no more." : "The {0} is dead.", g.TypeNumbered(type).Name));
+            g.PostMessage(string.Format(type == Type15 || type == Type1E ? g.Phrase("{0} is no more.") : g.Phrase("The {0} is dead."), g.TypeNumbered(type).Name));
 
         // ------------------------------------------------------------------ the party's weapons
 

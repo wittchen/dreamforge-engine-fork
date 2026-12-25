@@ -178,7 +178,7 @@ namespace DreamForge.Simulation
                 case Automap: if (g.Automap.Layout != null) yield return Request.Call(AutomapScreen.Screen(g)); break;
                 case Load: yield return Request.Call(SaveScreens.LoadEntry(g)); break;
                 case Save: yield return Request.Call(SaveScreens.SaveEntry(g)); break;
-                case Quit: yield return Request.Call(QuitEntry(g, l != null ? g.Phrase(l.QuitPrompt) : "Leave the game?")); break;
+                case Quit: yield return Request.Call(QuitEntry(g, g.Phrase(l != null ? l.QuitPrompt : "Leave the game?"))); break;
                 case Options: if (g.OwnOptions != null) yield return Request.Call(g.OwnOptions(g)); break;
             }
         }

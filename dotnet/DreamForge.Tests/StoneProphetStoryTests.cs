@@ -88,6 +88,40 @@ namespace DreamForge.Tests
             Assert.That(runner.Advance(1, null).Kind, Is.EqualTo(RequestKind.Done));
         }
 
+        /// <summary>A remark goes with its voice; one that is German while the voice is English stands until the click.</summary>
+        [Test]
+        public void AGermanRemarkOutlastsItsVoice([Values] bool german)
+        {
+            var g = Start();
+            g.Options.Sound = 1;
+            g.Sound.SampleTicks = (file, n) => 20;
+            if (german) g.Art.Words = new Dictionary<int, string> { [0x1a6] = "Eine Lampe." };
+            var runner = new SequenceRunner(PartySay.Say(g, 1, 0x1a6, 0x57), g);
+            runner.Advance(0, null);
+            for (int n = 0; n < 40; n++) runner.Advance(1, null);
+            Assert.That(runner.Advance(1, null).Kind == RequestKind.Done, Is.Not.EqualTo(german));
+        }
+
+        /// <summary>The moving picture of figure 99 stops with the voice of its German remark, at the first of its four, the mouth shut.</summary>
+        [Test]
+        public void AFigureStopsMovingWithTheVoiceOfItsGermanRemark()
+        {
+            var g = Start();
+            g.Options.Sound = 1;
+            g.Sound.SampleTicks = (file, n) => 60;
+            g.Art.Words = new Dictionary<int, string> { [0x1a6] = "Eine Lampe." };
+            var runner = new SequenceRunner(PartySay.Say(g, 99, 0x1a6, 0x57), g);
+            runner.Advance(0, null);
+            int[] Pictures(int ticks) => Enumerable.Range(0, ticks).Select(_ =>
+            {
+                runner.Advance(1, null);
+                return g.Screen.Page.Ops[g.Screen.Page.Ops.Count - 1].Picture.Entry;
+            }).Distinct().ToArray();
+            Assert.That(Pictures(55), Has.Length.GreaterThan(1), "the voice speaks");
+            Pictures(10);
+            Assert.That(Pictures(100), Is.EqualTo(new[] { g.Story.SpeakerPicture(99).Value.Entry }), "the remark stands");
+        }
+
         /// <summary>A promise given and not kept costs a deed, once; the deed that belongs to it makes up for it.</summary>
         [Test]
         public void PromisesAreSettled()

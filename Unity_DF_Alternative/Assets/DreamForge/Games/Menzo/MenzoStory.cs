@@ -231,7 +231,7 @@ namespace DreamForge.Games
         public static IEnumerable<Request> Defeat(GameState g)
         {
             Ticks.FrameMark(g);
-            g.PostMessage("Nobody of the party is left standing.");
+            g.PostMessage(g.Phrase("Nobody of the party is left standing."));
             MessageLine.Draw(g);
             yield return Request.Frame(DefeatLineTicks);
             yield return Request.Call(Play(g, MenzoFilms.Defeat));

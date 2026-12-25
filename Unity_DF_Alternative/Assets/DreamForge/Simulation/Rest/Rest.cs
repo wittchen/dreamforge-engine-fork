@@ -251,13 +251,13 @@ namespace DreamForge.Simulation
             if (RestRules.HealPromptDue(g, rs))
             {
                 var answer = new Out<int>();
-                yield return Request.Call(ConfirmDialog.Ask(g, g.Phrase(t.RestHealPrompt), answer));
+                yield return Request.Call(Ask(g, t.RestHealPrompt, answer));
                 rs.HealWanted = answer.Value;
             }
             if (RestRules.WaterPrayerMissing(g, rs))
             {
                 var goOn = new Out<int>();
-                yield return Request.Call(ConfirmDialog.Ask(g, t.RestNoWaterPrayed, goOn));
+                yield return Request.Call(Ask(g, t.RestNoWaterPrayed, goOn));
                 if (goOn.Value == 0) yield break;
             }
             var cure = new RestCureRequest();
@@ -274,7 +274,7 @@ namespace DreamForge.Simulation
                     RestRules.HourDone(g, rs, living);
                     if (!RestRules.WaterGone(g, rs)) continue;
                     var goOn = new Out<int>();
-                    yield return Request.Call(ConfirmDialog.Ask(g, t.RestWaterGone, goOn));
+                    yield return Request.Call(Ask(g, t.RestWaterGone, goOn));
                     if (goOn.Value == 0)
                     {
                         GameClock.Set(g, g.Clock.GameClock);
@@ -296,7 +296,7 @@ namespace DreamForge.Simulation
                         continue;
                     }
                     var goOn = new Out<int>();
-                    yield return Request.Call(ConfirmDialog.Ask(g, g.Phrase(ask == RestRules.AskPoison ? t.RestPoisoned : ask == RestRules.AskHarm ? t.RestHarmed : t.RestDiseased), goOn));
+                    yield return Request.Call(Ask(g, ask == RestRules.AskPoison ? t.RestPoisoned : ask == RestRules.AskHarm ? t.RestHarmed : t.RestDiseased, goOn));
                     if (goOn.Value == 0)
                     {
                         GameClock.Set(g, g.Clock.GameClock);
@@ -332,5 +332,12 @@ namespace DreamForge.Simulation
             MessageLine.Draw(g);
             GameClock.Set(g, g.Clock.GameClock);
         }
+
+        /// <summary>One of the rest's questions, in the font of the save and load screens' (<see cref="SaveScreenLayout.QuestionFont"/>).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: Menzoberranzan's questions are in the light font of its other questions, where the original wrote them " +
+                                               "black on dark violet, and PlayStyle.Original still does; Stone Prophet's, black on dark green, likewise")]
+        static IEnumerable<Request> Ask(GameState g, string question, Out<int> answer) =>
+            ConfirmDialog.Ask(g, g.Phrase(question), answer,
+                              textFont: g.Style == PlayStyle.Original ? ConfirmDialog.Font : g.SaveScreen?.QuestionFont ?? ConfirmDialog.Font);
     }
 }

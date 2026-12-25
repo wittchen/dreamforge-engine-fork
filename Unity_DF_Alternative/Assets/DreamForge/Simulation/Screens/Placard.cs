@@ -27,8 +27,9 @@ namespace DreamForge.Simulation
             StoneFrame.Draw(page, art, g.Screen.PlacardTiles, Row, Col, Rows, Cols);
             if (font != null)
             {
+                string noFilm = g.Phrase(NoFilm);
                 page.Text(font, title, (TextWrap.ScreenWidth - TextWrap.Measure(font, title)) >> 1, FirstLine);
-                page.Text(font, NoFilm, (TextWrap.ScreenWidth - TextWrap.Measure(font, NoFilm)) >> 1, SecondLine);
+                page.Text(font, noFilm, (TextWrap.ScreenWidth - TextWrap.Measure(font, noFilm)) >> 1, SecondLine);
             }
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);

@@ -19,7 +19,7 @@ namespace DreamForge.Games
         const int FirstHaunted = 0x1e, LastHaunted = 0x1f, HauntedSound = 0x3b;
 
         [NotOriginal(NotOriginalKind.Addition, "the wording is the engine's own")]
-        const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
+        public const string TimeOfDayFormat = "The hour is between {0}:00 and {1}:00.";
 
         [PortedFrom("prophet-code2", "0x0003d010, 0x0003c534")]
         public static IEnumerable<Request> Loop(GameState g)
@@ -137,7 +137,7 @@ namespace DreamForge.Games
                     break;
                 case 0x54:
                     int hour = g.Clock.TimeOfDay >> 16;
-                    g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
+                    g.PostMessage(string.Format(g.Phrase(TimeOfDayFormat), hour, (hour + 1) % 24));
                     MessageLine.Draw(g);
                     break;
             }

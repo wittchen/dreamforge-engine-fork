@@ -12,7 +12,7 @@ namespace DreamForge.Games
         /// <summary>The game's part of the simulation.</summary>
         public static WorldRules Rules => new WorldRules
         {
-            Story = g => new MenzoHooks(g),
+            Story = g => new MenzoHooks(g), German = MenzoGerman.Text,
             Loop = MenzoMainLoop.Loop,
             SaveScreen = MenzoSaveScreens.Layout,
             Main = MenzoStory.Main,

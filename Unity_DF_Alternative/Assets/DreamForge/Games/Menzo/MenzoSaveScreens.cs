@@ -183,7 +183,7 @@ namespace DreamForge.Games
         {
             g.UiScreen = GameMenu.Screen;       // else a right click low on the screen waits for a second one and then counts in the play screen
             yield return Request.Call(OptionsScreen.Run(g, layout));
-            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(layout.SaveFailed);
+            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(g.Phrase(layout.SaveFailed));
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 
@@ -194,7 +194,8 @@ namespace DreamForge.Games
             int row = Row + entry * EntryRows;
             g.Screen.Page.Draw(g.Art.Sprite(Group, Entry, 0), Col, row, remap: remaps[state]);
             var font = g.Art.Font(0);
-            if (font != null) g.Screen.Page.Text(font, Words[entry], Col + ((Cols - TextWrap.Measure(font, Words[entry])) >> 1), row + WordRow);
+            string word = g.Phrase(Words[entry]);
+            if (font != null) g.Screen.Page.Text(font, word, Col + ((Cols - TextWrap.Measure(font, word)) >> 1), row + WordRow);
             g.Screen.Version++;
         }
     }
