@@ -9,7 +9,7 @@ namespace DreamForge.World
     /// The moving part of a door cell: a leaf in the middle of the cell in two halves, each with its box collider, that
     /// slide sideways into the walls. The phase lives in the door record of the simulation's level, which steps it; the leaf
     /// follows the record and stops a click's ray where a half stands, unless fully open (phase 0). In one wall set of M
-    /// the leaf stands still and shows a picture per phase instead (<see cref="InitPictures"/>).
+    /// the leaf stands still, shows a picture per phase and stops no click (<see cref="InitPictures"/>).
     /// </summary>
     public sealed class Door : MonoBehaviour
     {
@@ -53,6 +53,7 @@ namespace DreamForge.World
             highPictures = high;
             lowOwn = lowHalf.GetComponent<MeshRenderer>().sharedMaterials;
             highOwn = highHalf.GetComponent<MeshRenderer>().sharedMaterials;
+            lowBox.enabled = highBox.enabled = false;   // webs: a click goes through to what is behind them, as in the original (0x36d34)
             Apply();
         }
 

@@ -60,6 +60,7 @@ namespace DreamForge.World
         SceneInBetween between => shownStyle == PlayStyle.Original ? null : inBetween;
         SceneInBetween inBetween;
         PlayStyle shownStyle;   // the loader's (LevelLoader.UseStyle)
+        bool artChanged;        // since the last frame's ticks
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
         int lookSent;
         /// <summary>A key's click on a portrait for the next collection (<see cref="OpenInventory"/>); null for none.</summary>
@@ -307,7 +308,8 @@ namespace DreamForge.World
             }
             if (!on) return;
             ran += Time.unscaledDeltaTime;
-            tickRest += Time.unscaledDeltaTime * TicksPerSecond;
+            if (artChanged) artChanged = false;     // the time the new art took to build is not the game's: the party would leap on
+            else tickRest += Time.unscaledDeltaTime * TicksPerSecond;
             int ticks = (int)tickRest;
             tickRest -= ticks;
             if (ticks > MaxTicksPerFrame) ticks = MaxTicksPerFrame;
@@ -367,6 +369,7 @@ namespace DreamForge.World
             {
                 shownStyle = g.Style;
                 loader.UseStyle(g.Style);
+                artChanged = true;
                 inBetween?.Reset();
                 sceneVersion = -1;     // the scene shown is taken anew, by the camera and the figures
             }

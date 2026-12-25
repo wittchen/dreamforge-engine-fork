@@ -1,7 +1,7 @@
 ## Next version, not out yet
 
 - **Original mode:** plays and looks as the games did in the nineties: their walking, the pace of their fights, their pointer, floor and pictures, without mouse look, HD pictures and in-between frames. O switches it at any time in play; the switch in the game list decides how a game starts.
-- **Clicking:** a thing in a doorway can be taken while the door is closed. A click no longer reaches what is hidden behind the top of a tree or lies past the edge of the view.
+- **Clicking:** a thing in a doorway can be taken while the door is closed, and in *Menzoberranzan* a click goes through a web to what is behind it. A click no longer reaches what is hidden behind the top of a tree or lies past the edge of the view.
 - **Walking with the mouse:** the party is no faster at the edge of the view than with the keys, and an exit taken at a slant ends in the middle of the new place.
 - **Files:** an HD picture that another program holds no longer ends the game; the original one is shown. A full disk no longer costs your settings.
 
