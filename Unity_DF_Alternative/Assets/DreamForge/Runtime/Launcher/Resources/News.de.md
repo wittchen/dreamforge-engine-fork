@@ -1,7 +1,7 @@
 ## Nächste Fassung, noch nicht erschienen
 
 - **Original mode:** spielt sich und sieht aus wie in den Neunzigern: Laufen, Tempo der Kämpfe, Zeiger, Boden und Bilder wie damals, ohne Mouse look, HD-Bilder und Zwischenbilder. O schaltet im laufenden Spiel jederzeit um; der Schalter in der Spielliste legt fest, wie ein Spiel startet.
-- **Klicken:** Was in einer Türöffnung liegt, lässt sich auch bei geschlossener Tür nehmen, und in *Menzoberranzan* geht ein Klick durch Spinnennetze hindurch auf das, was dahinter ist. Ein Klick trifft nichts mehr, was hinter der Spitze eines Baums verborgen ist oder außerhalb des Bildes liegt.
+- **Klicken:** Was in einer Türöffnung liegt, lässt sich auch bei geschlossener Tür nehmen, und in *Menzoberranzan* geht ein Klick durch Spinnennetze hindurch auf das, was dahinter ist. Das gilt auch für Wände mit Löchern wie Torbögen und Ranken und für Gittertüren, dort und in *Stone Prophet*. Ein Klick trifft nichts mehr, was hinter der Spitze eines Baums verborgen ist oder außerhalb des Bildes liegt.
 - **Laufen mit der Maus:** Am Bildrand ist die Gruppe nicht mehr schneller als mit den Tasten, und ein schräg betretener Ausgang endet in der Mitte des Zielfeldes.
 - **Dateien:** Ein HD-Bild, das ein anderes Programm gerade festhält, beendet das Spiel nicht mehr; zu sehen ist dann das Original. Eine volle Platte kostet keine Einstellungen mehr.
 

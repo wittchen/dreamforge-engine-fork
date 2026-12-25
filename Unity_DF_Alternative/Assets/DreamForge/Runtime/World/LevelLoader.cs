@@ -416,6 +416,7 @@ namespace DreamForge.World
         Mesh overlayMesh;
         OnScreenLog screenLog;
         GameObject root;
+        GameObject illusionsPart;   // stops no click (WallAt)
         FirstPersonController player;
         Camera topDown;
         float builtCell, builtRow;
@@ -828,14 +829,7 @@ namespace DreamForge.World
         {
             kind = 0;
             if (!Simulated || player == null) return -1;
-            float wallDist = float.MaxValue;
-            foreach (var h in Physics.RaycastAll(ray, 1000f).OrderBy(h => h.distance))
-            {
-                if (blockersParent != null && h.collider.transform.IsChildOf(blockersParent.transform)) continue;
-                if (h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
-                wallDist = h.distance;
-                break;
-            }
+            float wallDist = WallAt(ray);
             float best = float.MaxValue;
             int index = -1;
             int found = 0;   // a local function can't set an out parameter
@@ -856,6 +850,55 @@ namespace DreamForge.World
             foreach (var it in items) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
             kind = found;
             return index;
+        }
+
+        const int MostHoles = 32;   // walls with holes one behind the other; a level is 64 cells wide
+
+        /// <summary>
+        /// How far <paramref name="ray"/> goes until it meets something solid. It goes on through a hole in the picture
+        /// of a wall or a door's leaf and through a wall known as an illusion: the original's click asks no wall at all (M 0x36d34,
+        /// P 0x3fcb4), here what is seen can be clicked.
+        /// </summary>
+        float WallAt(Ray ray)
+        {
+            const float Behind = 0.001f;
+            float gone = 0;
+            for (int i = 0; i < MostHoles; i++)
+            {
+                RaycastHit? solid = null;
+                foreach (var h in Physics.RaycastAll(ray, 1000f))
+                {
+                    if (solid is RaycastHit nearest && h.distance >= nearest.distance) continue;
+                    if (blockersParent != null && h.collider.transform.IsChildOf(blockersParent.transform)) continue;
+                    if (illusionsPart != null && h.collider.gameObject == illusionsPart) continue;
+                    if (h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                    solid = h;
+                }
+                if (!(solid is RaycastHit hit)) return float.MaxValue;
+                if (!HoleAt(hit)) return gone + hit.distance;
+                // All walls are one collider, and a ray meets a collider once: the next wall takes a new ray.
+                gone += hit.distance + Behind;
+                ray = new Ray(hit.point + ray.direction * Behind, ray.direction);
+            }
+            return gone;
+        }
+
+        /// <summary>Whether the picture shown now has a hole where <paramref name="hit"/> is, by the shader's own threshold (LevelUnlit).</summary>
+        static bool HoleAt(RaycastHit hit)
+        {
+            if (!(hit.collider is MeshCollider collider) || !collider.TryGetComponent(out MeshRenderer renderer)) return false;
+            var mesh = collider.sharedMesh;
+            var materials = renderer.sharedMaterials;
+            int index = hit.triangleIndex * 3;
+            for (int s = 0; s < materials.Length; s++)
+            {
+                var part = mesh.GetSubMesh(s);
+                if (index < part.indexStart || index >= part.indexStart + part.indexCount) continue;
+                if (!materials[s].IsKeywordEnabled("_ALPHATEST_ON") || !(materials[s].mainTexture is Texture2D picture)) return false;
+                var at = hit.textureCoord;
+                return picture.GetPixel(Mathf.FloorToInt(at.x * picture.width), Mathf.FloorToInt(at.y * picture.height)).a < 0.5f;
+            }
+            return false;
         }
 
         readonly List<GameObject> wantedCards = new List<GameObject>();
@@ -1528,8 +1571,9 @@ namespace DreamForge.World
             if (backdropOn) floor.layer = ViewBackdropView.MapOnlyLayer;   // the eye sees the floor in the picture behind
             if (settings.CeilingBehind) ceiling.layer = ViewBackdropView.MapOnlyLayer;
             Part("Walls", meshes.Walls, collide: true);
-            if (settings.IllusionsHalfSeen)
-                Part("Illusions", meshes.Illusions, collide: true).GetComponent<MeshRenderer>().sharedMaterials = meshes.Illusions.Keys.Select(textureCache.SeeThrough).ToArray();
+            illusionsPart = settings.IllusionsHalfSeen ? Part("Illusions", meshes.Illusions, collide: true) : null;
+            if (illusionsPart != null)
+                illusionsPart.GetComponent<MeshRenderer>().sharedMaterials = meshes.Illusions.Keys.Select(textureCache.SeeThrough).ToArray();
             Part("WallTops", meshes.WallTops, collide: false);   // only visible from above
             BuildEmptyFaces(settings);
             BuildDoors(settings);
@@ -1917,9 +1961,7 @@ namespace DreamForge.World
                 g.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
                 g.AddComponent<MeshRenderer>().sharedMaterials = part.Keys.Select(textureCache.Material).ToArray();
                 // As thin as the leaf: what stands or lies before it in its cell can be clicked. Walking is the simulation's.
-                var box = g.AddComponent<BoxCollider>();
-                box.center = part.Mesh.bounds.center;
-                box.size = Vector3.Max(part.Mesh.bounds.size, Vector3.one * 0.02f);
+                g.AddComponent<MeshCollider>().sharedMesh = part.Mesh;
                 return g;
             }
             foreach (var c in doorCells)
