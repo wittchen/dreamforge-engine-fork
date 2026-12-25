@@ -9,7 +9,7 @@ Shader "DreamForge/GroundShadow"
 {
     Properties
     {
-        _Look ("Strength, reach, fade", Vector) = (0, 1, 1, 0)
+        _Look ("Reach, fade", Vector) = (1, 1, 0, 0)
         _Count ("How many shadows", Float) = 0
     }
 
@@ -37,6 +37,7 @@ Shader "DreamForge/GroundShadow"
             float4 _Look;
             float _Count;
             float4 _Spots[MOST];    // the foot's edge: middle x, z, half its length; one over the seam round it
+            float _Strengths[MOST]; // how much darker the ground is there
 
             struct Attributes
             {
@@ -59,15 +60,15 @@ Shader "DreamForge/GroundShadow"
 
             half4 Frag(Varyings input) : SV_Target
             {
-                float nearest = 1.0;    // the least distance from a foot's edge, squared, as a part of its seam
+                float dark = 0.0;
                 int count = min((int)_Count, MOST);
                 for (int i = 0; i < count; i++)
                 {
                     float2 d = input.cells - _Spots[i].xy;
                     d = float2(max(abs(d.x) - _Spots[i].z, 0.0), d.y) * _Spots[i].w;
-                    nearest = min(nearest, dot(d, d));
+                    dark = max(dark, _Strengths[i] * (1.0 - smoothstep(0.0, 1.0, length(d))));    // length: from the foot's edge as a part of its seam
                 }
-                float dark = _Look.x * (1.0 - smoothstep(0.0, 1.0, sqrt(nearest))) * saturate((_Look.y - input.cells.y) / _Look.z);
+                dark *= saturate((_Look.x - input.cells.y) / _Look.y);
                 return half4((1.0 - dark).xxx, 1.0);
             }
             ENDHLSL

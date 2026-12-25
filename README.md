@@ -67,17 +67,16 @@ The games play with the original's mouse and keyboard. What this engine adds:
 | **H** | the original's frame away, the view in the whole window with a party strip |
 | **P** | the party strip away or back |
 
-With **mouse look** on, the mouse turns and tilts the view and clicks act at the crosshair:
+The pointer is always free. With **mouse look** on, the right button looks around as well:
 
 | Input | What it does |
 |---|---|
-| left button | takes and uses what the crosshair is at, or just beside it |
-| right button | puts down what you hold (looking down) or throws it |
+| right button **held** | the mouse turns and tilts the view; let go, and the pointer is back where it was |
+| right button, a short click | puts down what you hold (low in the view) or throws it |
+| left button | takes and uses what the pointer is at, or just beside it |
 | **X** | the next hand |
-| left **Alt** (Option) | frees the pointer for the party strip and the menu, and catches it again |
-| **Esc** | frees the pointer until the next click |
 
-A question of the game frees the pointer by itself, and a click at the crosshair never walks.
+Over something you can take or use, the pointer is a hand; over someone you can talk to, a speech bubble.
 
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.

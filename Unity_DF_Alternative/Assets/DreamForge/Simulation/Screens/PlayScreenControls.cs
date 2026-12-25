@@ -56,7 +56,7 @@ namespace DreamForge.Simulation
         public int MenuEdgeRow = -1;
         /// <summary>A right click below this screen row waits for a second one (a double click).</summary>
         public int DeferBelowRow = Mouse.DeferBelowRow;
-        /// <summary>The cursor (picture of the profile's cursor entry) over something in the view to use or talk to.</summary>
+        /// <summary>The cursor (picture of the profile's cursor entry) over something in the view to take or use: the hand (S's cursors have none, the presentation draws its own).</summary>
         public int UseCursor = 11;
 
         /// <summary>The first click area containing (<paramref name="x"/>, <paramref name="y"/>); Action None if there is none.</summary>

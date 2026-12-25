@@ -24,6 +24,7 @@ namespace DreamForge.Tests.Menzo
         LevelsFile levels;
         GameState g;
         SequenceRunner runner;
+        Request last;
 
         // As SimulationHost.Begin starts a game, also over a running one (a save loaded): the level file is the same.
         [SetUp]
@@ -35,18 +36,20 @@ namespace DreamForge.Tests.Menzo
             g.Clock.BootTicksAtZero = 0x12345;
             TestWorld.RunClicking(g, GameWorld.Start(g, SaveGame.Open(GameData.RequireSave(Menzo.Key), Menzo.Saves)));
             runner = new SequenceRunner(Menzo.World.Loop(g), g);
-            runner.Advance(0, null);
+            last = runner.Advance(0, null);
         }
 
         // ---- the player ----
 
-        // A page that opens on the way (a member who says something) is clicked away.
+        // A page that opens on the way (a member who says something) is clicked away, and so is a wait for a click (an exit taken).
+        bool Asked => g.Screen.PageOpen || last?.Kind == RequestKind.WaitInput;
+
         void Frames(int n, Action each = null)
         {
-            for (int i = 0; i < n || g.Screen.PageOpen && i < n + 40; i++)
+            for (int i = 0; i < n || Asked && i < n + 40; i++)
             {
-                if (g.Screen.PageOpen) runner.Advance(0, new[] { InputEvent.Pointer(g.Input.Buttons == 0 ? Mouse.ButtonLeft : 0, 160, 132) });
-                runner.Advance(MenzoMainLoop.FrameTicks, null);
+                if (Asked) runner.Advance(0, new[] { InputEvent.Pointer(g.Input.Buttons == 0 ? Mouse.ButtonLeft : 0, 160, 132) });
+                last = runner.Advance(MenzoMainLoop.FrameTicks, null);
                 each?.Invoke();
             }
         }
@@ -129,6 +132,7 @@ namespace DreamForge.Tests.Menzo
         {
             int levels = 0, moved = 0;
             var seen = new HashSet<int>();
+            var stuck = new List<string>();
             for (int n = 0; n < Menzo.LevelCount; n++)
             {
                 // Whole again before each: the depths and the figures of forty levels in a row kill any party, and its end needs a film.
@@ -148,13 +152,14 @@ namespace DreamForge.Tests.Menzo
                 try { Frames(20, () => { if (g.Level == n && AllInSightAreListed() > 0) seen.Add(n); }); }
                 catch (Exception e) { Assert.Fail($"level {n} from ({px}, {py}) facing {facing}, now level {g.Level} at ({g.PartyX / 65536.0}, {g.PartyY / 65536.0}), {g.Here.Data.Width} x {g.Here.Data.Height}: {e}"); }
                 Up(Keyboard.ScanUp, Keyboard.ScanPageUp);
-                for (int i = 0; i < 20 && g.Screen.PageOpen; i++) Frames(1);
-                Assert.That((g.Screen.PageOpen, g.WorldMapPending), Is.EqualTo((false, false)), $"level {n}: back in the view");
+                for (int i = 0; i < 20 && Asked; i++) Frames(1);
+                Assert.That((Asked, g.WorldMapPending), Is.EqualTo((false, false)), $"level {n}: back in the view");
                 Assert.That(g.Party.Any(c => c.Status < CombatRules.StatusDead), Is.True, $"level {n}: somebody lives");
                 if ((g.PartyX, g.PartyY) != (Middle(px), Middle(py))) moved++;
+                else stuck.Add($"level {n} from ({px}, {py}) facing {facing}");
             }
             TestContext.WriteLine($"{levels} levels, moved in {moved}, something seen in {seen.Count}");
-            Assert.That(moved, Is.EqualTo(levels), "levels the party walked in");
+            Assert.That(moved, Is.EqualTo(levels), "levels the party walked in, but not in " + string.Join(", ", stuck));
             Assert.That(seen.Count, Is.GreaterThan(20), "levels with a figure or an item in sight");
         }
 

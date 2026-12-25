@@ -256,8 +256,10 @@ namespace DreamForge.Tests.Playthrough
     public sealed partial class StrahdPlayer
     {
         const int ArrowCol = 160, ArrowRow = 340;
+        /// <summary>The step (16.16) of a tap on the arrow, the slowest there is.</summary>
+        const int Tap = 0x3840;
         /// <summary>So near (16.16, both axes) a point counts as come to: half the slowest step.</summary>
-        const int Near = 0x780;
+        const int Near = Tap / 2;
 
         /// <summary>Walks the way the search knows from where the party stands to a cell; every cell on it must be one the search entered.</summary>
         public void WalkTheWay(StrahdWays w, (int level, int col, int row) to)
@@ -268,7 +270,7 @@ namespace DreamForge.Tests.Playthrough
             for (int k = 0; k < way.Count; k++)
             {
                 if (way[k].level != G.Level) Assert.Fail($"{Section}: the way goes on in level {way[k].level:x} at step {k} of {way.Count} ({State()})");
-                WalkToPoint(w, way[k].x, way[k].y);
+                WalkToPoint(w, way[k].x, way[k].y, k == way.Count - 1);
             }
             Assert.That((G.Level, G.PartyX >> 16, G.PartyY >> 16), Is.EqualTo(to), $"{Section}: the end of the way ({State()})");
         }
@@ -280,14 +282,16 @@ namespace DreamForge.Tests.Playthrough
             WalkToPoint(w, col << 16 | PartyMotion.CellCentre, row << 16 | PartyMotion.CellCentre);
         }
 
-        void WalkToPoint(StrahdWays w, int x, int y)
+        /// <summary>Walks straight to a point; at the <paramref name="end"/> of a way the party must stand in the point's cell, which may lie on its edge.</summary>
+        void WalkToPoint(StrahdWays w, int x, int y, bool end = false)
         {
             int level = G.Level, doors = 0;
             for (int f = 0; f < 200; f++)
             {
                 ClearTheWay();
                 int dx = x - G.PartyX, dy = y - G.PartyY;
-                if (Math.Abs(dx) <= Near && Math.Abs(dy) <= Near) return;
+                int near = end ? Tap : Near;
+                if (Math.Abs(dx) <= near && Math.Abs(dy) <= near && (!end || (G.PartyX >> 16, G.PartyY >> 16) == (x >> 16, y >> 16))) return;
                 TurnTo((int)Math.Round(Math.Atan2(-(double)dx, dy) * 180 / Math.PI));
                 int col = x >> 16, row = y >> 16;
                 if (G.Here.Objects.DoorAt(col, row) != null && G.Here.Objects.DoorState(col, row) != 0 && (G.PartyX >> 16, G.PartyY >> 16) != (col, row))

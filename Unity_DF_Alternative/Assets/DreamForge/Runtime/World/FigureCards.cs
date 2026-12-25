@@ -5,6 +5,7 @@
 // not hold); Unity only shows it.
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 using DreamForge.Simulation;
 using UnityEngine;
 
@@ -19,6 +20,9 @@ namespace DreamForge.World
         public float PixelTexels, FootTexels, CanvasRows;
         /// <summary>World units the card is set towards the camera (view_project_point's 1/8 cell).</summary>
         public float TowardsCamera;
+        /// <summary>The game's layout the measures are of, and the rows of its walls (Simulation.GroundShadow.SetDown).</summary>
+        public SpriteLayout Layout;
+        public int WallTexels;
     }
 
     /// <summary>
@@ -64,6 +68,9 @@ namespace DreamForge.World
             public int PictureFrame = -1;
             public Camera PictureCamera;
             public SpritePicture Picture;
+            public float Lowered;   // how far they are set down on the floor, world units
+            public int[] Below;   // the fixtures on its place, looked for again when it or a fixture has moved
+            public (int Col, int Row, long Fixtures) BelowAt;
         }
 
         LevelTextureCache cache;
@@ -83,6 +90,9 @@ namespace DreamForge.World
         GameState g;
         SpriteMeasures m;
         int upperLift;
+        // what GroundShadow.SetDown says of each picture, while the pictures are the same
+        readonly Dictionary<(SpriteKind Kind, int Type, int View, int Raise), (bool On, double By)> setDown = new Dictionary<(SpriteKind, int, int, int), (bool, double)>();
+        long fixturePlaces;   // tells whether a fixture has moved, come or gone since the last scene
 
         /// <summary>
         /// Forgets the cards (their parent went with the level's objects): the next <see cref="Take"/> builds them anew.
@@ -93,6 +103,7 @@ namespace DreamForge.World
             if (parent != null) Object.Destroy(parent);
             parent = null;
             things.Clear();
+            setDown.Clear();
         }
 
         /// <summary>
@@ -108,6 +119,7 @@ namespace DreamForge.World
             taken.Clear();
             g = state;
             m = measures;
+            if (cache != sprites) setDown.Clear();
             cache = sprites;
             quad = spriteQuad;
             upperLift = SpriteFrames.LayerLift((int)m.CanvasRows, SpriteFrames.UpperLayerCut);
@@ -131,6 +143,8 @@ namespace DreamForge.World
             }
             if (HaveHeights(state))
             {
+                fixturePlaces = state.Here.Fixtures.Count;
+                foreach (var o in state.Here.Fixtures) fixturePlaces = unchecked((fixturePlaces * 31 + o.Col) * 31 + o.Row);
                 for (int i = 0; i < state.Here.Fixtures.Count; i++) Add(FixtureKeys + i, SpriteKind.Fixture, i, state.Here.Fixtures[i], 2, 0);
                 for (int i = 0; i < state.Here.FloorItems.Count; i++) Add(KeyOf(state.Here.FloorItems[i]), SpriteKind.FloorItem, i, state.Here.FloorItems[i], 2, 1);
             }
@@ -242,9 +256,36 @@ namespace DreamForge.World
             t.Picture = t.Kind == SpriteKind.Missile ? SightPictures.Missile(g, t.Index, eyeX, eyeY)
                       : t.Kind == SpriteKind.Monster ? SightPictures.Figure(g, t.Index, eyeX, eyeY)
                       : SightPictures.Placed(g, t.Kind, t.Index, eyeX, eyeY);
+            t.Lowered = LoweredBy(t, eyeX, eyeY);
             t.PictureFrame = Time.frameCount;
             t.PictureCamera = cam;
             return t.Picture;
+        }
+
+        // A fixture or floor item that ends just above the floor is set down on it, its upper layer with it, and what stands on a fixture as far as that.
+        float LoweredBy(Thing t, int eyeX, int eyeY)
+        {
+            if (t.Picture.Image < 0 || t.Kind != SpriteKind.Fixture && t.Kind != SpriteKind.FloorItem) return 0;
+            var o = (t.Kind == SpriteKind.Fixture ? g.Here.Fixtures : g.Here.FloorItems)[t.Index];
+            if (t.Kind == SpriteKind.FloorItem && o.Flying) return 0;
+            bool SetDown(SpriteKind kind, PlacedObject what, SpritePicture p, out double down)
+            {
+                var key = (kind, what.Type, GroundShadow.ViewOf(g.DrawTables, kind, what, p.Image), p.Raise);
+                if (!setDown.TryGetValue(key, out var told))
+                {
+                    told.On = GroundShadow.SetDown(g.DrawTables, m.Layout, m.WallTexels, kind, what.Type, key.Item3, p.Raise, cache.FootRows, out told.By);
+                    setDown[key] = told;
+                }
+                down = told.By;
+                return told.On;
+            }
+            if (!SetDown(t.Kind, o, t.Picture, out double by))
+            {
+                if (t.Below == null || t.BelowAt != (o.Col, o.Row, fixturePlaces)) (t.Below, t.BelowAt) = (GroundShadow.FixturesAt(g.Here.Fixtures, o), (o.Col, o.Row, fixturePlaces));
+                foreach (int i in t.Below)
+                    if (SetDown(SpriteKind.Fixture, g.Here.Fixtures[i], SightPictures.Placed(g, SpriteKind.Fixture, i, eyeX, eyeY), out by)) break;
+            }
+            return (float)by * m.WallTexels * m.TexelHeight;
         }
 
         internal bool Drawn(int entry) => entry >= 0 && cache.IsDrawn(entry);
@@ -365,7 +406,7 @@ namespace DreamForge.World
             shadeBlock.SetFloat(SpriteClassId, shadow ? 0 : layer == FigureCards.Upper && p.Marked ? DrawList.MarkLight : p.Light);
             meshRenderer.SetPropertyBlock(shadeBlock);
             transform.localScale = owner.ScaleOf(entry, size);
-            float top = owner.TopOf(size, shadow ? p.ShadowRaise : p.Raise + (layer == FigureCards.Upper ? owner.UpperLiftOf(p) : layer == FigureCards.Halo ? p.HaloLift : 0));
+            float top = owner.TopOf(size, shadow ? p.ShadowRaise : p.Raise + (layer == FigureCards.Upper ? owner.UpperLiftOf(p) : layer == FigureCards.Halo ? p.HaloLift : 0)) - thing.Lowered;
             var at = new Vector3(Anchor.x, top, Anchor.y);
             if (parent != null) at = parent.TransformPoint(at);
             // The original projects a sprite as if it stood 1/8 cell nearer (view_project_point), as SpriteViews does.

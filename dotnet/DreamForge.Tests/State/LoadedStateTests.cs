@@ -92,7 +92,7 @@ namespace DreamForge.Tests.State
              "Input.PolledSinceWait, Input.PeekedSinceWait, Input.KeepsKey, PauseRequested, MenuRequest",
              "the keyboard as it is: keys held down stay held (DF-E726)"),
             ("Input.PointerMode, Input.PointerShown, Input.PointerRow, Input.PointerCol, Input.PointerButtons, Input.SavedRow, Input.SavedCol, Input.CallbackRow, Input.CallbackCol, Input.CallbackButtons, " +
-             "Input.MotionRow, Input.MotionCol, Input.DriverRow, Input.DriverCol, Input.PressRow, Input.PressCol, Input.PressedBetweenPolls, Input.MovePanelActive, Input.ViewZoneActive, Input.SightKind, Input.SightIndex, Input.MouseLook, Input.Crosshair",
+             "Input.MotionRow, Input.MotionCol, Input.DriverRow, Input.DriverCol, Input.PressRow, Input.PressCol, Input.PressedBetweenPolls, Input.MovePanelActive, Input.ViewZoneActive, Input.SightKind, Input.SightIndex, Input.MouseLook, Input.Looking",
              "the mouse as it is"),
             ("Input.ClickRing, Input.ClickHead, Input.ClickTail, Input.ClickDeferRow, Input.ClickDeferCol, Input.ClickDeferDeadline",
              "places in the click ring and of the waiting click; both are empty after a load"),

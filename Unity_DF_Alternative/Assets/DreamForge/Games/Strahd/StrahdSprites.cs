@@ -36,10 +36,11 @@ namespace DreamForge.Games
 
         /// <summary>
         /// What the pointer over figure (<paramref name="kind"/> 1) or fixture (2) <paramref name="index"/> shows: 2 for
-        /// one to talk to, a bystander or a fixture with a picture, 1 for a hostile figure, else 0. Whether the sprite is near
+        /// one to talk to or a bystander, 3 for a fixture with a picture, 1 for a hostile figure, else 0. Whether the sprite is near
         /// enough for the pointer is WorldClicks.PointerTarget's.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "view_target_at_cursor")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 25.12.2026: the speech bubble only over those to talk to; the original shows it over a fixture with a picture too")]
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (kind == WorldClicks.SightFigure && index >= 0 && index < g.Here.Monsters.Count)
@@ -49,7 +50,7 @@ namespace DreamForge.Games
                 if (StrahdHooks.IsHostileType(type)) return 1;
             }
             else if (kind == WorldClicks.SightFixture && index >= 0 && index < g.Here.Fixtures.Count && IsClickableFixture(g.Here.Fixtures[index].Type))
-                return 2;
+                return 3;
             return 0;
         }
 

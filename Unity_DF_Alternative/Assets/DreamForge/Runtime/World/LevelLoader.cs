@@ -756,6 +756,7 @@ namespace DreamForge.World
                 CellSize = cellSize, TexelWidth = cellSize / WallFaceTexels, TexelHeight = rowHeight / WallTexels,
                 PixelTexels = sl.PixelTexels, FootTexels = sl.FootTexels, CanvasRows = sl.CanvasHeight,
                 TowardsCamera = sl.TowardsCamera * cellSize,
+                Layout = sl, WallTexels = WallTexels,
             };
         }
 
@@ -856,9 +857,9 @@ namespace DreamForge.World
         readonly List<GameObject> wantedCards = new List<GameObject>();
 
         /// <summary>
-        /// Mouse look's crosshair forgives a near miss: the first sprite <paramref name="wanted"/> (by kind and number) that
-        /// <see cref="SightAt"/> meets beside the crosshair, the place nearest to its middle first
-        /// (CrosshairReach.Offsets, whose rays <paramref name="rayAt"/> gives); so a wall or a sprite before it hides it as ever.
+        /// Mouse look's pointer forgives a near miss: the first sprite <paramref name="wanted"/> (by kind and number) that
+        /// <see cref="SightAt"/> meets beside the pointer, the place nearest to it first
+        /// (ClickReach.Offsets, whose rays <paramref name="rayAt"/> gives); so a wall or a sprite before it hides it as ever.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: a click just beside an item or a figure takes it; the original's pointer has to hit it")]
         public int SightBeside(Func<int, int, Ray> rayAt, Func<int, int, bool> wanted, out int kind)
@@ -873,7 +874,7 @@ namespace DreamForge.World
             foreach (var it in items)
                 if (it.Sprite != null && wanted(WorldClicks.SightFloorItem, it.Index)) wantedCards.Add(it.Sprite);
             if (wantedCards.Count == 0) return -1;
-            foreach (var (x, y) in CrosshairReach.Offsets)
+            foreach (var (x, y) in ClickReach.Offsets)
             {
                 var ray = rayAt(x, y);
                 bool hit = false;
@@ -1576,8 +1577,9 @@ namespace DreamForge.World
         /// on <paramref name="pos"/>. The view is measured from <paramref name="viewFrom"/> against
         /// <paramref name="facing"/>. Null when frame 0 has no drawn picture. <paramref name="layer"/> 1 is drawn over the
         /// card of layer 0 on the same spot (FigureCards.LayerStep).
+        /// The card shows one of type <paramref name="type"/> of <paramref name="kind"/>, which is set down on the floor (GroundShadow.SetDown) unless it <paramref name="flies"/>.
         /// </summary>
-        SpriteViews PlaceOriginal(string name, Func<int, int, int> picture, int frames, int views, int facing, bool twoLayer,
+        SpriteViews PlaceOriginal(string name, SpriteKind kind, int type, bool flies, Func<int, int, int> picture, int frames, int views, int facing, bool twoLayer,
                                   Vector2 pos, Vector2 viewFrom, int liftPixels, int layer = 0)
         {
             var sl = Sprites;
@@ -1612,8 +1614,16 @@ namespace DreamForge.World
             go.AddComponent<MeshFilter>().sharedMesh = spriteQuad;
             go.AddComponent<MeshRenderer>().sharedMaterial = first;
             var sv = go.AddComponent<SpriteViews>();
+            var lowered = new float[per];
+            bool onFloor = false;
+            if (!flies)
+                for (int p = 0; p < per; p++)
+                {
+                    onFloor = GroundShadow.SetDown(host.State.DrawTables, sl, WallTexels, kind, type, p, 0, spriteCache.FootRows, out double by);
+                    lowered[p] = (float)by * rowHeight;
+                }
             sv.Init(mats, scales, facing, views, twoLayer, go.transform.localPosition, new Vector3(from.x, top, from.z),
-                            (sl.TowardsCamera + layer * FigureCards.LayerStep) * cellSize, sl.EmptyViewShowsNothing);
+                            (sl.TowardsCamera + layer * FigureCards.LayerStep) * cellSize, sl.EmptyViewShowsNothing, onFloor, lowered);
             return sv;
         }
 
@@ -1630,7 +1640,7 @@ namespace DreamForge.World
                 facing = o.Face;
                 if (o.Flying) lift = SpriteFrames.LayerLift(Sprites.CanvasHeight, SpriteFrames.FlyingItemCut);
             }
-            var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
+            var sv = type == null ? null : PlaceOriginal($"Item {it.Type} {type.Name}", SpriteKind.FloorItem, it.Type, lift != 0, (f, p) => SpriteFrames.ItemPicture(type, init.ItemShapeBase, p),
                                                          1, type.Views, facing, false, it.Position, it.Position, lift);
             if (sv == null) return false;
             sv.Shows = (SpriteKind.FloorItem, it.Index);
@@ -1699,14 +1709,14 @@ namespace DreamForge.World
                 bool twoLayer = sl.IsTwoLayer(o.Type);
                 int facing = fixtures[facingFrom[i]].Facing;
                 var viewFrom = fixtures[positionFrom[i]].Position;
-                var sv = PlaceOriginal($"Object {o.Type}", (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p),
+                var sv = PlaceOriginal($"Object {o.Type}", SpriteKind.Fixture, o.Type, false, (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p),
                                        frames, type.Views, facing, twoLayer, o.Position, viewFrom, 0, twoLayer ? 1 : 0);   // over its upper layer (view_draw_sprites)
                 if (sv == null) { missing.Add($"object {o.Type}"); continue; }
                 o.Sprite = sv.gameObject;
                 Follow(sv, o, frames);
                 if (twoLayer)
                 {
-                    var upper = PlaceOriginal($"Object {o.Type} upper layer",
+                    var upper = PlaceOriginal($"Object {o.Type} upper layer", SpriteKind.Fixture, o.Type, false,
                                               (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p, upperLayer: true),
                                               frames, type.Views, facing, twoLayer, o.Position, viewFrom, lift);
                     if (upper != null) Follow(upper, o, frames);
@@ -1714,6 +1724,15 @@ namespace DreamForge.World
                 Block(o, type);
                 objects++;
             }
+
+            // What stands on a fixture is set down with it.
+            SpriteViews ViewsOf(GameObject sprite) => sprite != null ? sprite.GetComponent<SpriteViews>() : null;
+            foreach (var o in fixtures)
+                if (ViewsOf(o.Sprite) is SpriteViews sv && !sv.OnFloor)
+                {
+                    int under = GroundShadow.StandsOn(shownLevelState.Fixtures, shownLevelState.Fixtures[o.Index], i => ViewsOf(fixtures[i].Sprite) is SpriteViews u && u.OnFloor);
+                    if (under >= 0) sv.StandsOn = ViewsOf(fixtures[under].Sprite);
+                }
 
             // A sprite with more than one picture follows the state's frame (StepSpriteAnimation), also the secret door,
             // whose frame no rebuild looks at.

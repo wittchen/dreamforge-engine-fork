@@ -55,7 +55,6 @@ namespace DreamForge.Games
                 Zone(17, 175, 116, 259, Move.StrafeLeft, 2, -1), Zone(117, 175, 202, 259, Move.Back, 0, 1), Zone(203, 175, 287, 259, Move.StrafeRight, 2, 1),
             },
             MenuEdgeRow = 0,
-            UseCursor = 1,
         };
 
         /// <summary>The hand button's tints, 256 colours for each of the states 0 to 5 (src/app/code2/main_data.c: the tables read one after another).</summary>

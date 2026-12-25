@@ -11,7 +11,7 @@ namespace DreamForge.Player
     /// <summary>
     /// The party's camera and the pointer's lock. The game's simulation moves the party (World.SimulationHost): the host
     /// places it (<see cref="Place"/>); no keys, no gravity and no collision here. Mouse look, a player's option
-    /// (settings.json, M for the running game; MouseControls decides when the pointer is locked): while the pointer is
+    /// (settings.json, M for the running game; MouseControls decides when it looks around): while the pointer is
     /// locked the mouse turns the party (<see cref="TakeLookTurn"/>) and tilts the view, which shifts the picture instead of
     /// tilting the camera (<see cref="Pitch"/>, Simulation.ViewShift).
     /// Uses the Input System directly; the project has the old Input Manager turned off.

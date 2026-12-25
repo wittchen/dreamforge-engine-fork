@@ -198,7 +198,7 @@ namespace DreamForge.Tests.World
         public void MouseLookTakesWithTheLeftAndPutsDownWithTheRightButton()
         {
             var g = World();
-            g.Input.MouseLook = g.Input.Crosshair = true;
+            g.Input.MouseLook = g.Input.Looking = true;
             g.HeldItem = 5;
             Click(g, 0xc0, ViewCol, Mouse.ButtonLeft);
             Assert.That((g.HeldItem, g.Here.FloorItems.Count, Walked(g)), Is.EqualTo((5, 0, false)), "left keeps it");
@@ -219,18 +219,18 @@ namespace DreamForge.Tests.World
             Assert.That(g.ActiveHand, Is.Not.EqualTo(hand), "the key");
         }
 
-        /// <summary>A click into nothing walks for the free pointer, never for the crosshair, also when a held zone's pointer is locked.</summary>
+        /// <summary>A click into nothing walks, but never while the mouse looks around, also when the look begins with a zone held.</summary>
         [Test]
-        public void TheCrosshairNeverWalks()
+        public void AClickWhileLookingAroundNeverWalks()
         {
             var g = World();
             g.Input.MouseLook = true;
             Click(g, ViewRow, ViewCol, Mouse.ButtonLeft);
             Assert.That(Walked(g), Is.True, "the free pointer");
             g = World();
-            g.Input.MouseLook = g.Input.Crosshair = true;
+            g.Input.MouseLook = g.Input.Looking = true;
             Click(g, ViewRow, ViewCol, Mouse.ButtonLeft);
-            Assert.That(Walked(g), Is.False, "the crosshair");
+            Assert.That(Walked(g), Is.False, "looking around");
         }
 
         [Test]

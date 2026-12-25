@@ -86,7 +86,7 @@ namespace DreamForge.Simulation
         /// pair's portraits goes to their spell panel when it is open (<see cref="SpellPanels.Click"/>). With mouse look on
         /// the view's buttons are the same in every game: the left one takes and uses, the right one puts the item held down
         /// or throws it (<see cref="PutDown"/>), a key selects the next hand (<see cref="Mouse.ClickNextHand"/>), and a click
-        /// of the crosshair never walks.
+        /// while looking around never walks.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/world/interact.c", "interact_click")]
         [OriginalBug("B143", "the other button and the drop still walked the party, to the click's row and column unchanged; a picture walked after it; " +
@@ -173,7 +173,7 @@ namespace DreamForge.Simulation
                     g.SetHeldItem(-1, 0);
                     walk = false;
                 }
-                if (walk && !g.Input.Crosshair)
+                if (walk && !g.Input.Looking)
                 {
                     MovePanel.BeginViewClick(g);
                     MovePanel.ClickMove(g, x, y + ViewColumn0);   // y was moved into the view for the sprites and walls (B143)
@@ -236,7 +236,7 @@ namespace DreamForge.Simulation
                     else yield return Request.Call(g.Story.WallSpoken(picture));
                 }
             }
-            if (used.Value != 0 || g.Input.Crosshair) yield break;
+            if (used.Value != 0 || g.Input.Looking) yield break;
             MovePanel.BeginViewClick(g);
             MovePanel.ClickMove(g, x, y);
         }
@@ -327,7 +327,7 @@ namespace DreamForge.Simulation
 
         /// <summary>
         /// What the pointer is over in the 3D view, for its picture: the presentation's hit (<paramref name="kind"/>,
-        /// <paramref name="index"/>) after the game's rules: 3 a floor item (M only), 2 something to click or talk to, 1 a hostile figure, 0 nothing
+        /// <paramref name="index"/>) after the game's rules: 3 something to take or use, 2 someone to talk to, 1 a hostile figure, 0 nothing
         /// (also while a screen other than the view is up, such as a picture; a spoken sentence or a placard is no screen).
         /// A figure or fixture the last frame's draw list does not show at <see cref="PointerMinScale"/> or more (too far, or
         /// not drawn) counts as nothing, and so does a hostile figure not near enough to attack (<see cref="DrawList.InAttackReach"/>).
@@ -342,13 +342,13 @@ namespace DreamForge.Simulation
                                  "is a one-sided distance window, a lower bound of scale only ((distance - 0x7d00) >> 3 < 0x39, no upper bound), so every hostile figure " +
                                  "smaller than scale 0x39 is passed over by the pointer. Kept: such a figure shows no attack pointer, the same one-sided bound as the " +
                                  "click's ATTACK_MIN_SCALE (interact.c:905); only the pointer's picture", "src/game/monster/kinds.c:85-87")]
-        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: with mouse look on the cursor shows what a click would take, in S a floor item too, and nothing more")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: with mouse look on the cursor shows what a click would take and nothing more; 25.12.2026: S shows a floor item without mouse look too")]
         public static int PointerTarget(GameState g, int kind, int index)
         {
             if (g.UiScreen != ScreenView || g.Story == null) return 0;
             bool look = g.Input.MouseLook;
             int reach = look ? g.Clicks.ClickMinScale : g.Clicks.PointerMinScale;
-            if (kind == SightFloorItem) return (look ? g.HeldItem == -1 : g.Clicks.ByRecord) && InReach(g, kind, index, reach) ? 3 : 0;
+            if (kind == SightFloorItem) return (g.HeldItem == -1 || !look && g.Clicks.ByRecord) && InReach(g, kind, index, g.Clicks.ClickMinScale) ? 3 : 0;
             if ((kind == SightFigure || kind == SightFixture) && !InReach(g, kind, index, reach)) return 0;   // the box the sprite pass gave
             if (kind == SightFigure && index >= 0 && index < g.Here.Monsters.Count && g.TypeOf(index).Hostile
                 && (!g.Numbers.FiguresFight || !FigureCombat.Strikeable(g, g.Here.Monsters[index]) || !g.DrawList.InAttackReach(index))) return 0;   // B101
@@ -356,19 +356,19 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
-        /// What mouse look's crosshair can take there (<see cref="PointerTarget"/>); while the game asks for a hostile figure
+        /// What mouse look's pointer can take there (<see cref="PointerTarget"/>); while the game asks for a hostile figure
         /// (<see cref="PointerQuestion.Figure"/>) 1 for one in the view at any distance and 0 for all else.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's crosshair forgives a near miss, so the presentation asks what beside it is worth a click")]
-        public static int CrosshairTarget(GameState g, int kind, int index) =>
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's pointer forgives a near miss, so the presentation asks what beside it is worth a click")]
+        public static int LookTarget(GameState g, int kind, int index) =>
             g.Input.Asked == PointerQuestion.Figure ? (SpellTargets.MonsterAtPoint(g, 0, 0, kind, index) >= 0 ? 1 : 0) : PointerTarget(g, kind, index);
 
         /// <summary>
         /// Whether a door, switch, lock or picture lies under screen row <paramref name="x"/>, column <paramref name="y"/>
-        /// near enough to use, by the rules of <see cref="Click"/>: what the crosshair points at exactly goes before a
+        /// near enough to use, by the rules of <see cref="Click"/>: what the pointer is on exactly goes before a
         /// sprite beside it. Changes nothing.
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's crosshair forgives a near miss, but an exact hit goes first")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's pointer forgives a near miss, but an exact hit goes first")]
         public static bool WallUsableAt(GameState g, int x, int y)
         {
             if (g.Here == null || y < ViewColumn0) return false;

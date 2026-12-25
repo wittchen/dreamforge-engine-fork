@@ -65,7 +65,7 @@ namespace DreamForge.Tests.View
         }
 
         [Test]
-        public void WhatLiesOnTheGroundHasNone()
+        public void WhatLiesOnTheGroundHasAFainterOne()
         {
             Assert.That(Foot((2, 44, 28, 20, Red)).Stands, Is.True, "a box");
             Assert.That(Foot((2, 48, 28, 16, Red)).Stands, Is.False, "flat");
@@ -73,6 +73,13 @@ namespace DreamForge.Tests.View
             Assert.That(Foot(heap).Stands, Is.False, "single pieces");
             Assert.That(Foot(heap.Append((2, 0, 8, 8, Red)).ToArray()).Stands, Is.True, "as ragged, but tall");
             Assert.That(Foot((2, 36, 28, 8, Red), (14, 44, 4, 20, Red)).Stands, Is.True, "as ragged, but on one leg");
+            var flat = Foot((2, 48, 28, 16, Red));
+            Assert.That((flat.Lies, Foot(heap).Lies, Foot((2, 44, 28, 20, Red)).Lies), Is.EqualTo((true, true, false)));
+            Assert.That(Foot((2, 48, 28, 16, Black)).Lies, Is.False, "flat, but with its own shadow");
+            ShadowSpot Under(bool lies) => GroundShadow.Under(0, 3, flat, 1 / 32.0, 0, 0, 0.5, lies);
+            Assert.That((Under(true).Strength, Under(true).Seam), Is.EqualTo((GroundShadow.LyingStrength, GroundShadow.LyingSeam)));
+            Assert.That(Under(true).Strength, Is.LessThan(Under(false).Strength));
+            Assert.That(Under(true).Seam, Is.LessThan(Under(false).Seam));
         }
 
         /// <summary>A canvas of 128 rows, each 7/8 of a wall's 112, that ends 2 above the floor (S), and one of 192 rows as high as the wall (M, P).</summary>
@@ -85,6 +92,51 @@ namespace DreamForge.Tests.View
             bool On(int raise, int rows) => GroundShadow.OnGround(GroundShadow.Above(high, 192, raise, rows));
             Assert.That((On(0, 192), On(-64, 128), On(0, 178), On(0, 177)), Is.EqualTo((true, true, true, false)));
             Assert.That((On(5, 128), On(-43, 192)), Is.EqualTo((false, false)), "on a table, through the floor");
+        }
+
+        /// <summary>
+        /// A thing that ends just above the floor is set down until its lowest drawn row is on it, each view on its own and whatever
+        /// frame it shows; the pieces of a group together; one that hangs, stands on another or reaches the floor stays.
+        /// </summary>
+        [Test]
+        public void WhatEndsJustAboveTheFloorIsSetDownOnIt()
+        {
+            var small = new SpriteLayout { CanvasHeight = 128, PixelTexels = 7f / 8f, FootTexels = 2 };
+            var t = new DrawTables { FixtureTypes = new ObjectType[9], ItemTypes = new[] { new ObjectType { ShapeBase = 40, Views = 1 } } };
+            t.FixtureTypes[1] = new ObjectType { ShapeBase = 0, Views = 4 };                                        // a chest
+            for (int i = 0; i < 3; i++) t.FixtureTypes[2 + i] = new ObjectType { ShapeBase = 10 + i, Views = 1 };    // a counter's three pieces
+            t.FixtureTypes[8] = new ObjectType { ShapeBase = 20, Views = 1 };                                       // a lamp
+            t.FixtureTypes[5] = new ObjectType { ShapeBase = 30, Views = 2 };                                       // a tent
+            t.FixtureTypes[6] = new ObjectType { ShapeBase = 40, Views = 2 };                                       // a rope
+            t.SpriteBase[(int)SpriteKind.Fixture] = 100;
+            t.SpriteBase[(int)SpriteKind.FloorItem] = 200;
+            var rows = new Dictionary<int, int> { [100] = 124, [101] = 128, [102] = 116, [103] = 0, [110] = 121, [111] = 126, [112] = 123, [120] = 90, [240] = 122,
+                                                   [130] = 114, [131] = 120, [140] = 114, [141] = 119 };
+            double Lower(SpriteKind kind, int type, int view = 0) => GroundShadow.SetDown(t, small, 112, kind, type, view, 0, k => rows[k], out double by) ? by : -1;
+            double Gap(int r) => GroundShadow.Above(small, 112, 0, r);
+            t.Groups = new FixtureGroups(2, 3, 1);
+            Assert.That(new[] { Lower(SpriteKind.Fixture, 1), Lower(SpriteKind.Fixture, 1, 1), Lower(SpriteKind.Fixture, 1, 2), Lower(SpriteKind.Fixture, 1, 3) },
+                        Is.EqualTo(new[] { Gap(124), Gap(128), Gap(116), 0 }), "a chest, view by view, one of them empty");
+            Assert.That(new[] { 2, 3, 4 }.Select(type => Lower(SpriteKind.Fixture, type)), Is.All.EqualTo(Gap(126)), "a counter's pieces stay in line");
+            Assert.That(Lower(SpriteKind.FloorItem, 0), Is.EqualTo(Gap(122)));
+            Assert.That((Lower(SpriteKind.Fixture, 5), Lower(SpriteKind.Fixture, 5, 1)), Is.EqualTo((Gap(114), Gap(120))), "a tent, whose lowest view tells");
+            Assert.That((Lower(SpriteKind.Fixture, 6), Lower(SpriteKind.Fixture, 8), Lower(SpriteKind.Monster, 1)), Is.EqualTo((-1.0, -1.0, -1.0)), "two that hang, a figure");
+            var high = new SpriteLayout { CanvasHeight = 192, PixelTexels = 1, FootTexels = 0 };
+            double Raised(int raise, int r) => GroundShadow.SetDown(t, high, 192, SpriteKind.FloorItem, 0, 0, raise, k => r, out double by) ? by : -1;
+            Assert.That(new[] { Raised(0, 192), Raised(-64, 128), Raised(-60, 128), Raised(-70, 128), Raised(0, 128) }, Is.EqualTo(new[] { 0, 0, 4 / 192.0, 0, -1 }).Within(1e-6),
+                        "on the floor, just above it, a little below it, on a table");
+            var chest = new PlacedObject { Type = 1, Frame = 2 };
+            Assert.That((GroundShadow.ViewOf(t, SpriteKind.Fixture, chest, 100 + 2 * 4 + 1), GroundShadow.ViewOf(t, SpriteKind.Fixture, chest, 7)), Is.EqualTo((1, 0)));
+        }
+
+        /// <summary>A candle goes down with the table on its spot, not with a hanging lamp there or a table farther away.</summary>
+        [Test]
+        public void WhatStandsOnAFixtureGoesDownWithIt()
+        {
+            PlacedObject At(double x, double y) => new PlacedObject { Col = (int)(x * 65536), Row = (int)(y * 65536) };
+            var things = new[] { At(5.5, 5.5), At(3.5, 5.5), At(3.5, 5.5), At(3.55, 5.5), At(3.2, 5.5) };    // candle 1, lamp 2, table 3
+            Assert.That(GroundShadow.StandsOn(things, things[1], i => i != 2), Is.EqualTo(3));
+            Assert.That(GroundShadow.StandsOn(things, things[0], i => i != 2), Is.EqualTo(-1));
         }
 
         [Test]

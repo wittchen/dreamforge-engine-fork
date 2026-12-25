@@ -28,6 +28,11 @@ namespace DreamForge.World
         bool twoLayer, hideEmpty;
         Vector3 anchor, viewFrom;
         float towardsCamera;
+        float[] lowered;
+        /// <summary>It is on the floor (Simulation.GroundShadow.SetDown).</summary>
+        public bool OnFloor { get; private set; }
+        /// <summary>The fixture this stands on, with which it is set down (Simulation.GroundShadow.StandsOn); null for none.</summary>
+        public SpriteViews StandsOn { get; set; }
 
         public int CurrentView { get; private set; } = -1;
         /// <summary>Every picture of every frame (null where the picture is an empty stub).</summary>
@@ -46,8 +51,10 @@ namespace DreamForge.World
         /// <param name="viewFromLocal">Where the angle to the camera is measured from (the spawn, or a group's first piece).</param>
         /// <param name="towardsCameraWorld">How far the card moves towards the camera along the camera's view.</param>
         /// <param name="emptyShowsNothing">An empty picture hides the card (otherwise the first drawn picture of the frame).</param>
+        /// <param name="onFloor">It is on the floor.</param>
+        /// <param name="loweredBy">How far each picture of a frame is set down from the anchor (Simulation.GroundShadow.SetDown).</param>
         public void Init(Material[][] pictures, Vector3[][] pictureScales, int spawnFacing, int views, bool isTwoLayer,
-                         Vector3 anchorLocal, Vector3 viewFromLocal, float towardsCameraWorld, bool emptyShowsNothing)
+                         Vector3 anchorLocal, Vector3 viewFromLocal, float towardsCameraWorld, bool emptyShowsNothing, bool onFloor, float[] loweredBy)
         {
             frameMaterials = pictures;
             frameScales = pictureScales;
@@ -58,6 +65,8 @@ namespace DreamForge.World
             viewFrom = viewFromLocal;
             towardsCamera = towardsCameraWorld;
             hideEmpty = emptyShowsNothing;
+            OnFloor = onFloor;
+            lowered = loweredBy;
             materials = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.SelectMany(pictures, p => p));
             meshRenderer = GetComponent<MeshRenderer>();
         }
@@ -90,12 +99,19 @@ namespace DreamForge.World
             Vector3 f = cam.transform.forward;
             f.y = 0;
             transform.position = faced ? at - f.normalized * towardsCamera : at;
-            Vector3 from = parent != null ? parent.TransformPoint(viewFrom) : viewFrom;
+            if (WallShadeView.Beyond(cam, at)) { meshRenderer.enabled = false; return; }
+            ShowPicture(PictureFor(cam));
+            transform.position += Vector3.down * ((CurrentView >= 0 ? lowered[CurrentView] : 0) + (StandsOn != null ? StandsOn.lowered[StandsOn.PictureFor(cam)] : 0));
+            if (faced) SpriteFacing.Nearer(transform, cam, nearer);
+        }
+
+        /// <summary>Which picture of a frame <paramref name="cam"/> sees.</summary>
+        int PictureFor(Camera cam)
+        {
+            Vector3 from = transform.parent != null ? transform.parent.TransformPoint(viewFrom) : viewFrom;
             Vector3 d = cam.transform.position - from;
             double toCamera = System.Math.Atan2(d.x, d.z) * (180.0 / System.Math.PI);
-            if (WallShadeView.Beyond(cam, at)) { meshRenderer.enabled = false; return; }
-            ShowPicture(SpriteFrames.PictureOffset(SpriteFrames.ViewAngle(facing, toCamera), dirFrames, twoLayer));
-            if (faced) SpriteFacing.Nearer(transform, cam, nearer);
+            return SpriteFrames.PictureOffset(SpriteFrames.ViewAngle(facing, toCamera), dirFrames, twoLayer);
         }
 
         /// <summary>Shows picture <paramref name="p"/> of the current frame.</summary>
