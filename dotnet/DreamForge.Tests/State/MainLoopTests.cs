@@ -44,13 +44,13 @@ namespace DreamForge.Tests.State
         static string Motion(GameState g) => $"({g.Motion.Forward},{g.Motion.Turn},{g.Motion.Strafe})";
         static string Velocity(GameState g) => "(" + string.Join(",", g.Motion.Velocity) + ")";
 
-        [TestCase(0, 0x48, 0, "(-15,0,0)", "(-6,0,0,0,0,0)")]
-        [TestCase(1, 0x48, 0x47, "(-48,-48,0)", "(-19,-19,0,0,-19,0)")]
-        [TestCase(3, 0x50, 0, "(12,0,0)", "(5,0,0,0,0,0)")]
-        [TestCase(4, 0x50, 0x47, "(37,-38,0)", "(15,-15,0,0,0,-15)")]   // B761 kept: velocity 5 starts from 0
+        [TestCase(0, 0x48, 0, "(-14,0,0)", "(-6,0,0,0,0,0)")]
+        [TestCase(1, 0x48, 0x47, "(-36,-48,0)", "(-15,-19,0,0,-19,0)")]
+        [TestCase(3, 0x50, 0, "(14,0,0)", "(5,0,0,0,0,0)")]
+        [TestCase(4, 0x50, 0x47, "(40,-38,0)", "(14,-15,0,0,0,-15)")]   // B761 kept: velocity 5 starts from 0
         [TestCase(6, 0x49, 0, "(2,27,0)", "(1,11,0,0,0,0)")]
-        [TestCase(12, 0x4d, 0, "(2,0,12)", "(1,0,12,0,0,0)")]
-        [TestCase(14, 0x4b, 0, "(2,0,-12)", "(1,0,-12,0,0,0)")]
+        [TestCase(12, 0x4d, 0, "(2,0,34)", "(1,0,12,0,0,0)")]
+        [TestCase(14, 0x4b, 0, "(2,0,-34)", "(1,0,-12,0,0,0)")]
         [TestCase(16, 0x4c, 0, "(0,0,0)", "(0,0,0,0,0,0)")]
         public void AKeyGivesTheFramesMotion(int loop, int key, int held, string motion, string velocity)
         {
@@ -71,7 +71,7 @@ namespace DreamForge.Tests.State
             NextFrame(frames);
             g.Input.Key = 0;
             NextFrame(frames);
-            Assert.That((Motion(g), Velocity(g)), Is.EqualTo(("(-8,0,0)", "(-3,0,0,0,0,0)")), "second frame");
+            Assert.That((Motion(g), Velocity(g)), Is.EqualTo(("(-7,0,0)", "(-3,0,0,0,0,0)")), "second frame");
             NextFrame(frames);
             Assert.That((Motion(g), Velocity(g)), Is.EqualTo(("(0,0,0)", "(0,0,0,0,0,0)")), "third frame");
         }
@@ -80,12 +80,12 @@ namespace DreamForge.Tests.State
         /// Two keys held together, the older one first, drive both walking axes at once, whichever came last; of two keys
         /// for one axis the last one counts, and step movement keeps to the last key.
         /// </summary>
-        [TestCase(0x4b, 0x48, false, "(-15,0,-12)", true)]
-        [TestCase(0x48, 0x4b, false, "(-15,0,-12)", true)]
-        [TestCase(0x48, 0x51, false, "(-15,0,12)", true)]
-        [TestCase(0x4d, 0x50, false, "(35,0,12)", true)]
-        [TestCase(0x50, 0x48, false, "(-15,0,0)", false)]
-        [TestCase(0x4b, 0x48, true, "(-15,0,0)", false)]
+        [TestCase(0x4b, 0x48, false, "(-14,0,-34)", true)]
+        [TestCase(0x48, 0x4b, false, "(-14,0,-34)", true)]
+        [TestCase(0x48, 0x51, false, "(-14,0,34)", true)]
+        [TestCase(0x4d, 0x50, false, "(40,0,34)", true)]
+        [TestCase(0x50, 0x48, false, "(-14,0,0)", false)]
+        [TestCase(0x4b, 0x48, true, "(-14,0,0)", false)]
         public void TwoKeysTogetherDriveBothAxes(int older, int newest, bool steps, string motion, bool both)
         {
             var g = Driver(0);
@@ -109,16 +109,16 @@ namespace DreamForge.Tests.State
             g.Input.Held[0] = 0x48;
             g.Input.HeldCount = 1;
             NextFrame(frames);
-            Assert.That((g.Motion.Strafe, g.Motion.BothAxes), Is.EqualTo((-7, true)), "the sidestep brakes");
+            Assert.That((g.Motion.Strafe, g.Motion.BothAxes), Is.EqualTo((-20, true)), "the sidestep brakes");
             NextFrame(frames);
             NextFrame(frames);
             Assert.That((g.Motion.Strafe, g.Motion.BothAxes), Is.EqualTo((0, false)), "it stands");
         }
 
-        /// <summary>A preset speed on axis 4 or 5 is kept and accelerated; on axis 0 it brakes against the intent.</summary>
-        [TestCase(0x49, 0x48, 4, 7, "(-53,52,0)", "(-21,21,0,0,21,0)")]
-        [TestCase(0x50, 0x47, 5, 7, "(20,-20,0)", "(8,-8,0,0,0,-8)")]
-        [TestCase(0x48, 0, 0, 20, "(17,0,0)", "(7,0,0,0,0,0)")]
+        /// <summary>A preset speed on axis 4 or 5 is kept and accelerated and turns, the forward axis starts by itself; on axis 0 a preset brakes against the intent.</summary>
+        [TestCase(0x49, 0x48, 4, 7, "(-24,52,0)", "(-10,21,0,0,21,0)")]
+        [TestCase(0x50, 0x47, 5, 7, "(28,-20,0)", "(10,-8,0,0,0,-8)")]
+        [TestCase(0x48, 0, 0, 20, "(20,0,0)", "(7,0,0,0,0,0)")]
         public void APresetVelocityCarriesOn(int key, int held, int axis, int preset, string motion, string velocity)
         {
             var g = Driver(0);

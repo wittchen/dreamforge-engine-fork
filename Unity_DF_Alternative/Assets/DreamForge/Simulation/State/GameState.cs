@@ -612,7 +612,7 @@ namespace DreamForge.Simulation
                     break;
                 case InputKind.Look:
                     Input.MouseLook = (e.Code & 1) != 0;
-                    Input.Crosshair = (e.Code & 2) != 0;
+                    Input.Looking = (e.Code & 2) != 0;
                     break;
                 case InputKind.NextHand:
                     if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen && !MenuOpen) Mouse.ClickPush(this, 0, 0, Mouse.ClickNextHand);

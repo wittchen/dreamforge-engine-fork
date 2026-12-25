@@ -130,12 +130,12 @@ namespace DreamForge.Tests.Menzo
             return s;
         }
 
-        /// <summary>With mouse look on the left button takes the item and never puts it down, the right one puts it down and never takes; the crosshair's click into nothing does not walk.</summary>
+        /// <summary>With mouse look on the left button takes the item and never puts it down, the right one puts it down and never takes; a click into nothing while looking around does not walk.</summary>
         [Test]
         public void MouseLookTakesWithTheLeftAndPutsDownWithTheRightButton()
         {
             var g = World();
-            g.Input.MouseLook = g.Input.Crosshair = true;
+            g.Input.MouseLook = g.Input.Looking = true;
             TestWorld.Run(FloorItems.DropChecked(g, 160, Other, 0, g.PartyX, g.PartyY, true, true));
             TestWorld.AllInSight(g);
             void Click(int button) => TestWorld.Run(WorldClicks.Click(g, MenzoScreen.Clicks.DropRow + 1, 160, button, WorldClicks.SightFloorItem, 0));
@@ -149,7 +149,7 @@ namespace DreamForge.Tests.Menzo
             Assert.That((g.HeldItem, g.Here.FloorItems.Count), Is.EqualTo((-1, 1)), "right puts it down");
         }
 
-        /// <summary>What the crosshair points at exactly goes before a sprite beside it: a lock's own area does, the wall around it and a lock put out of use do not.</summary>
+        /// <summary>What the pointer is on exactly goes before a sprite beside it: a lock's own area does, the wall around it and a lock put out of use do not.</summary>
         [Test]
         public void TheLocksAreaIsUsableAndTheWallBesideItIsNot()
         {

@@ -431,8 +431,45 @@ namespace DreamForge.Tests.World
         }
 
         /// <summary>
+        /// The owner's pace in every game: 4 cells a second ahead, 80 % of it back and to either side, there in the second
+        /// frame, and the party stands in the first frame without the key.
+        /// </summary>
+        [TestCase(Keyboard.ScanUp, 4.0)]
+        [TestCase(Keyboard.ScanDown, 3.2)]
+        [TestCase(Keyboard.ScanLeft, 3.2)]
+        [TestCase(Keyboard.ScanRight, 3.2)]
+        public void AKeyWalksAtTheOwnersPaceAtOnce(int key, double cellsPerSecond)
+        {
+            const double framesPerSecond = 1193182.0 / 65536 / 2;     // two clock ticks a frame
+            foreach (bool strafeAndForward in new[] { false, true })
+            {
+                var g = Slanting(strafeAndForward);
+                bool aside = key == Keyboard.ScanLeft || key == Keyboard.ScanRight;
+                double Pace(params int[] held)
+                {
+                    int startRow = g.PartyY, startCol = g.PartyX;
+                    if (held.Length > 0)
+                    {
+                        var (along, across) = SlantStep(g, aside ? Keyboard.ScanUp : key, aside ? key : Keyboard.ScanLeft, held);
+                        return System.Math.Max(along, across) / 65536.0 * framesPerSecond;
+                    }
+                    g.Input.HeldCount = 0;
+                    PartyDrive.Intent(g.Motion, -1, 0);
+                    g.Motion.Forward = g.Motion.Turn = g.Motion.Strafe = 0;
+                    PartyDrive.Accelerate(g);
+                    Run(PartyMotion.MotionUpdate(g));
+                    return (System.Math.Abs(g.PartyY - startRow) + System.Math.Abs(g.PartyX - startCol)) / 65536.0 * framesPerSecond;
+                }
+                Assert.That(Pace(key), Is.EqualTo(cellsPerSecond / 2).Within(0.01), "the first frame");
+                for (int i = 0; i < 5; i++) Assert.That(Pace(key), Is.EqualTo(cellsPerSecond).Within(0.01), $"frame {i + 2}");
+                Assert.That(Pace(), Is.Zero, "the key let go");
+            }
+        }
+
+        /// <summary>
         /// A key only tapped beside the other: in no frame does the party walk further than the longer of the two steps its
-        /// speeds give alone, also while the key for forward is let go before full speed; and the sidestep ends without a jump.
+        /// speeds give alone, also while the key for forward is let go before full speed; and the sidestep ends in the frame
+        /// after its key.
         /// </summary>
         [Test]
         public void AShortSlantRunsOutWithoutASpurtOrAJump([Values] bool strafeAndForward, [Values(3, 5, 8, 10)] int held)
@@ -449,31 +486,23 @@ namespace DreamForge.Tests.World
 
             g = Slanting(strafeAndForward);
             for (int i = 0; i < 20; i++) SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp);
-            int last = 0;
-            for (int i = 0; i < held; i++) last = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp, Keyboard.ScanLeft).Across;
-            for (int i = 0; i < 12; i++)
-            {
-                int now = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Across;
-                Assert.That(last - now, Is.InRange(0, 0x3400), $"{i} frames after the sidestep was let go");
-                last = now;
-            }
-            Assert.That(last, Is.Zero);
+            for (int i = 0; i < held; i++) SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp, Keyboard.ScanLeft);
+            for (int i = 0; i < 3; i++) Assert.That(SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Across, Is.Zero, $"{i} frames after the sidestep was let go");
         }
 
         /// <summary>
         /// Two keys held together lead 45 degrees off the facing from the first frame on and no further a frame than the
-        /// longer step alone, forward and back, in every game; the first key already at full speed, the slant comes in within
-        /// ten frames without a jump. The key for forward or back let go, the sidestep is never longer than it is alone or than
+        /// longer step alone, forward and back, in every game; the first key already at full speed, the slant is there in the
+        /// second frame. The key for forward or back let go, the sidestep is never longer than it is alone or than
         /// the step that runs out beside it, and at the end it is the sidestep alone.
         /// </summary>
         [Test]
         public void TwoKeysTogetherWalkAt45Degrees([Values] bool strafeAndForward, [Values(Keyboard.ScanUp, Keyboard.ScanDown)] int along,
                                                    [Values(Keyboard.ScanLeft, Keyboard.ScanRight)] int across, [Values] bool fromFullSpeed)
         {
-            const int own = 0x64 * 0xa0, full = 0xAFFF, back = 0x64 * 0xa0 * 20 / 8;
+            const int own = 0x64 * PartyDrive.FullStrafe, full = 0x96 * PartyDrive.FullForward, top = 0x64 * PartyDrive.FullBack;
             var g = Slanting(strafeAndForward);
             (int Along, int Across) Step(params int[] keys) => SlantStep(g, along, across, keys);
-            int top = System.Math.Min(back, full);
             var last = (Along: 0, Across: 0);
             if (fromFullSpeed)
                 for (int i = 0; i < 20; i++) last = Step(along);
@@ -481,8 +510,7 @@ namespace DreamForge.Tests.World
             {
                 var now = Step(along, across);
                 Assert.That(System.Math.Sqrt((double)now.Along * now.Along + (double)now.Across * now.Across), Is.LessThanOrEqualTo(full + 4), $"frame {i}: no faster than straight on");
-                Assert.That(now.Across - last.Across, Is.InRange(-16, 0x2800), $"frame {i}: no jump");
-                if (!fromFullSpeed || i >= 10) Assert.That(now.Across, Is.EqualTo(now.Along).Within(4), $"frame {i}: 45 degrees");
+                if (!fromFullSpeed || i >= 1) Assert.That(now.Across, Is.EqualTo(now.Along).Within(4), $"frame {i}: 45 degrees");
                 last = now;
             }
             Assert.That(System.Math.Sqrt(2) * last.Along, Is.EqualTo(along == Keyboard.ScanUp ? full : top).Within(6), "as fast as straight on");
@@ -534,6 +562,34 @@ namespace DreamForge.Tests.World
             Assert.That(slideFrames, Is.GreaterThan(80), "the party slid");
             Assert.That(g.PartyX, Is.GreaterThanOrEqualTo(treeCol), "and walked on past the tree");
             Assert.That(slideRows / 65536.0, Is.EqualTo(slid).Within(0.02), "it slid to the box's edge, about 1.5 cells");
+        }
+
+        /// <summary>
+        /// A fixture in the middle of a passage one cell wide, or right behind a doorway: the original's party ran through
+        /// it, for its step at full speed (0.69 cells) ended behind it. The slower walk still gets there, from wherever it
+        /// starts, but neither through a fixture too wide for that step nor through one with a way round it.
+        /// </summary>
+        [TestCase(0x4000, 1, H - 2, true)]
+        [TestCase(0x4000, 4, 4, true)]
+        [TestCase(0x6000, 1, H - 2, false)]
+        [TestCase(0x4000, 1, 0, false)]
+        public void AFixtureThatFillsAPassageLetsAWalkingPartyThroughAsTheOriginalDid(int radius, int firstWall, int lastWall, bool through)
+        {
+            for (int start = 0; start < 0x7000; start += 0x380)
+            {
+                var g = New(lv => { for (int row = firstWall; row <= lastWall; row++) { SetWord(lv, row, 4, 5); SetWord(lv, row, 6, 5); } });
+                g.FixtureRadius[62] = radius;
+                g.Here.Fixtures.Add(Fixture(Fx(5, 0x6800), Fx(5, 0x8000), 62, 0));
+                (g.PartyY, g.PartyX, g.Facing) = (Fx(3, 0x8000) + start, Fx(5, 0x8000), 0);
+                PartyMotion.ForgetCell(g);
+                for (int frame = 0; frame < 12 && g.PartyY < Fx(6, 0x8000); frame++)
+                {
+                    g.Motion.Forward = -PartyDrive.FullForward;
+                    Run(PartyMotion.MotionUpdate(g));
+                }
+                Assert.That(g.PartyY > Fx(5, 0x8000), Is.EqualTo(through), $"behind it, from {start:x}");
+                if (!through) Assert.That(g.PartyY, Is.Not.EqualTo(Fx(5, 0x6800) - radius - 1), $"not drawn up to it either, from {start:x}");
+            }
         }
 
         [Test]

@@ -129,7 +129,7 @@ namespace DreamForge.Tests.World
         [TestCase(WorldClicks.SightFigure, 0x48, 2)]
         [TestCase(WorldClicks.SightFigure, 0x10, 1)]
         [TestCase(WorldClicks.SightFigure, 0x47, 0)]
-        [TestCase(WorldClicks.SightFixture, 0x91, 2)]
+        [TestCase(WorldClicks.SightFixture, 0x91, 3)]
         [TestCase(WorldClicks.SightFixture, 0x77, 0)]
         public void ThePointerShowsWhatTheClickWouldDo(int kind, int type, int target)
         {
@@ -140,6 +140,18 @@ namespace DreamForge.Tests.World
             Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(target));
             g.UiScreen = PicturePage.ScreenPicture;
             Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(0), "a picture over the view hides what is under it");
+        }
+
+        /// <summary>The hand over a floor item with and without mouse look, but not with an item held, when a click takes none.</summary>
+        [Test]
+        public void ThePointerShowsAFloorItemThatAClickTakes([Values] bool mouseLook, [Values] bool holding)
+        {
+            var g = New();
+            g.Input.MouseLook = mouseLook;
+            g.HeldItem = holding ? 5 : -1;
+            g.Here.FloorItems.Add(new PlacedObject { Type = 2, Row = Fx(3, 0), Col = Fx(3, 0) });
+            AllInSight(g);
+            Assert.That(WorldClicks.PointerTarget(g, WorldClicks.SightFloorItem, g.Here.FloorItems.Count - 1), Is.EqualTo(holding ? 0 : 3));
         }
 
         /// <summary>

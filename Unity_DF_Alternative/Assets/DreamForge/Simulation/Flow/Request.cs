@@ -141,7 +141,7 @@ namespace DreamForge.Simulation
         SightHit,
         /// <summary>Turn the party by <see cref="InputEvent.Code"/> hundredths of a degree, the facing growing (mouse look).</summary>
         Turn,
-        /// <summary>Mouse look went on or off, or its crosshair came or went: <see cref="InputEvent.Code"/> 1 with mouse look, 2 more with the crosshair.</summary>
+        /// <summary>Mouse look went on or off, or a look around began or ended: <see cref="InputEvent.Code"/> 1 with mouse look, 2 more while looking around.</summary>
         Look,
         /// <summary>Mouse look's key for the next hand.</summary>
         NextHand,
@@ -182,8 +182,8 @@ namespace DreamForge.Simulation
         public static InputEvent SightHit(int kind, int index) => new InputEvent(InputKind.SightHit, kind, index, 0);
         [NotOriginal(NotOriginalKind.Addition, "mouse look turns the view at once; the rules take the facing over in the next frame")]
         public static InputEvent Turn(int hundredths) => new InputEvent(InputKind.Turn, hundredths);
-        [NotOriginal(NotOriginalKind.Addition, "with mouse look on the view's clicks go by mouse look's rules (InputState.MouseLook, Crosshair)")]
-        public static InputEvent Look(bool on, bool crosshair) => new InputEvent(InputKind.Look, (on ? 1 : 0) | (crosshair ? 2 : 0));
+        [NotOriginal(NotOriginalKind.Addition, "with mouse look on the view's clicks go by mouse look's rules (InputState.MouseLook, Looking)")]
+        public static InputEvent Look(bool on, bool looking) => new InputEvent(InputKind.Look, (on ? 1 : 0) | (looking ? 2 : 0));
         [NotOriginal(NotOriginalKind.Addition, "with mouse look on the right button puts down, so the next hand has a key")]
         public static InputEvent NextHand() => new InputEvent(InputKind.NextHand, 0);
 

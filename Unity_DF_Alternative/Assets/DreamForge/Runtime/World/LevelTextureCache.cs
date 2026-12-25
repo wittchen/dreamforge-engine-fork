@@ -538,6 +538,9 @@ namespace DreamForge.World
             return feet[key] = foot;
         }
 
+        /// <summary><see cref="DreamForge.Simulation.PictureFoot.Rows"/> of the original's sprite <paramref name="key"/>.</summary>
+        public int FootRows(int key) => Foot(key).Rows;
+
         /// <summary>The column shape of sprite <paramref name="key"/> on its own canvas, or null for an empty stub.</summary>
         ColumnShape SpriteShape(int key)
         {

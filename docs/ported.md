@@ -2170,6 +2170,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.CharacterCreation.Run` | Addition | the creation runs in the game's program on the two pages (ScreenPages), opened without the play screen under them and closed when it is left; the two members go to the caller instead of the file CHARS, and the program goes on where the original's creation program ended; the clicks queued and a menu request made while it ran are dropped when it is left, as the original's program ended with them |
 | `DreamForge.Simulation.CharacterCreation.Run` | Placeholder | the cursor (cursor_init, cursor_show) is the presentation's |
 | `DreamForge.Simulation.CharacterCreation.WaitChoice` | Addition | the original polls without pause; here each pass waits a tick, and a keypad key is answered after a tick, so a held + or - repeats once a tick (the original at every pass) |
+| `DreamForge.Simulation.ClickReach` | Addition | the owner, 24.12.2026: a click just beside an item or a figure takes it; the original's pointer has to hit it |
 | `DreamForge.Simulation.ClockState.BootTicks` | Addition | the BIOS counter is kept as the count at raw tick 0 plus the raw ticks, as both run at 18.2 Hz; the game takes its start from the computer's time of day |
 | `DreamForge.Simulation.CombatFlow.DamageMonster` | Addition | the frame of the world before a risen figure's encounter stands one frame of the game's main loop (GameState.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew |
 | `DreamForge.Simulation.CombatFlow.Defeat` | Placeholder | the party panels drawn twice and the pages shown (hud_draw_party_panels, gfx_page_show_back) and the pointer hidden over the wipe (cursor_hide, cursor_show) are the presentation's |
@@ -2198,7 +2199,6 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.CreationScreen.PollEscape` | Addition | the creation runs in the game's program, whose keyboard handler is CODE.2's: CODE.1's Esc bit is a flag of its own beside it (InputState.EscapePressed), read and cleared here, and the key still current is taken with it |
 | `DreamForge.Simulation.CreationScreen.PutBlock` | Addition | the block's place is cleared before its picture is drawn, so pixels nothing was drawn on stay see-through; the original copied the bytes |
 | `DreamForge.Simulation.CreationScreen.Speak` | Addition | asked once a tick; the original asked without pause |
-| `DreamForge.Simulation.CrosshairReach` | Addition | the owner, 24.12.2026: a click just beside an item or a figure takes it; the original's pointer has to hit it |
 | `DreamForge.Simulation.DataPaths.Languages` | Addition | one engine for both editions of a game; the original's German edition is a program of its own |
 | `DreamForge.Simulation.DialogueRules.Choose` | Addition | with nobody able to act, or no condition met and none for all, the last text and nobody; the original took what lay on its stack |
 | `DreamForge.Simulation.DialogueScreen.AnswerMenu` | Addition | the answer clicked is found again where the button went down (InputState.PressRow, PressCol), not taken from the poll before: the menu polls once a tick, so a move and a click within one tick chose another answer than the one clicked; the original polls without pause |
@@ -2254,6 +2254,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.GameState.SetFacing` | Addition | any number of degrees is wrapped: the original wraps the facing only once after a turn (B108), so a save it wrote can hold one outside the circle |
 | `DreamForge.Simulation.GameState.SetItemTables` | Addition | the original's tables are initialised data of the program; the port copies the changing part into the state |
 | `DreamForge.Simulation.GroundShadow` | Addition | the owner, 24.12.2026: a soft dark spot under every thing and figure, so that they sit firmly on the ground, in all three games, with and without HD pictures; the original has none |
+| `DreamForge.Simulation.GroundShadow.SetDown` | Addition | the owner, 25.12.2026: what ends just above the ground is set down on it, chests and barrels too, in all three games; the original leaves the gap |
 | `DreamForge.Simulation.HandRules.Cooldown` | Addition | the busy time stretched by the hands' pace (GameState.HandPace, Paced); the original's at its pace |
 | `DreamForge.Simulation.HandRules.HoldsPairedBlades` | Addition | session, 22 December 2026: the original knows the companion by its name; here by race, first class and the companion's status bit |
 | `DreamForge.Simulation.HandRules.Paced` | Addition | the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
@@ -2268,12 +2269,12 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.HdInstall` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Simulation.HdPackageInfo` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Simulation.IndexedCanvas.Line` | Addition | each pixel is recorded as a one-pixel rectangle, which every replay of the calls (HD) draws as it is; pixels off the canvas are left out, where the original wrote past the screen |
-| `DreamForge.Simulation.InputEvent.Look` | Addition | with mouse look on the view's clicks go by mouse look's rules (InputState.MouseLook, Crosshair) |
+| `DreamForge.Simulation.InputEvent.Look` | Addition | with mouse look on the view's clicks go by mouse look's rules (InputState.MouseLook, Looking) |
 | `DreamForge.Simulation.InputEvent.NextHand` | Addition | with mouse look on the right button puts down, so the next hand has a key |
 | `DreamForge.Simulation.InputEvent.Turn` | Addition | mouse look turns the view at once; the rules take the facing over in the next frame |
 | `DreamForge.Simulation.InputState.Asked` | Addition | mouse look; the original's pointer is always free |
-| `DreamForge.Simulation.InputState.Crosshair` | Addition | mouse look; the original's pointer is always free |
 | `DreamForge.Simulation.InputState.EscapePressed` | Addition | CODE.1's Esc bit beside CODE.2's keyboard: the creation runs in the game's program, whose keyboard handler is CODE.2's and posts no Esc |
+| `DreamForge.Simulation.InputState.Looking` | Addition | mouse look; the original's pointer is always free |
 | `DreamForge.Simulation.InputState.MouseLook` | Addition | mouse look; the original has one set of buttons in each game |
 | `DreamForge.Simulation.InputState.TextEntry` | Addition | the original's keyboard reads every key at all times; the presentation needs to know when keys are text |
 | `DreamForge.Simulation.InventoryScreen.CloseWindow` | Addition | one frame per lid state, so that each is shown |
@@ -2321,6 +2322,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Monsters.PickHeading` | Addition | the ranks go to the caller's array instead of the global rank table, which nothing else reads |
 | `DreamForge.Simulation.Monsters.ThinkStatic` | Addition | a type without frames keeps its frame (the original divides by 0), as in WorldStep.Step |
 | `DreamForge.Simulation.MotionState.BothAxes` | Addition | two keys together walk at a slant; the original walks by one key |
+| `DreamForge.Simulation.MotionState.DefaultAccel` | Addition | the owner, 25.12.2026: walking starts and stops at once in all three games; the original took 13 to 16 frames to its full speed (10 a frame up to 0xa0, axis 3 0x14) and ran on for about 7 (0x19 a frame, 0x14 for axes 2 and 3). Turning is the original's |
 | `DreamForge.Simulation.MotionState.Slant` | Addition | two keys together walk at a slant of 45 degrees; the original's sidestep has little more than a third of the speed forward |
 | `DreamForge.Simulation.Mouse.ClickNextHand` | Addition | with mouse look on the right button puts down, so the next hand has a key |
 | `DreamForge.Simulation.Mouse.ClickPush` | Addition | the presentation's hit under the press goes into the queued click and is cleared, so a later click never takes it; the original finds its sprite when it handles the click |
@@ -2335,8 +2337,8 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.Mouse.TakeTurn` | Addition | mouse look turns the picture at once; the rules take the facing over in the next frame in whole degrees |
 | `DreamForge.Simulation.Mouse.ToggleCapture` | Placeholder | the driver's pointer is not put back (pf_mouse_set_pos): the host's pointer stays where it is and its next event moves the game's pointer there; while the mouse is captured the presentation locks and hides its pointer (SimulationHost.Captured) |
 | `DreamForge.Simulation.Mouse.WaitStarts` | Addition | the press of a button or a key kept between two polls (PollButtons, Keyboard.Peek); the original polls without pause |
-| `DreamForge.Simulation.MouseLookPointer` | Addition | mouse look; the original's pointer is always free |
-| `DreamForge.Simulation.MovePanel.ClickMove` | Addition | the owner, 24.12.2026: mouse look's crosshair never walks the party, also when it takes the pointer's place while a zone is held |
+| `DreamForge.Simulation.MouseLookPointer` | Addition | the owner, 25.12.2026: the pointer stays free, the right button held looks around, a short right click puts down or throws; the original has no mouse look |
+| `DreamForge.Simulation.MovePanel.ClickMove` | Addition | the owner, 25.12.2026: a click while mouse look looks around never walks the party |
 | `DreamForge.Simulation.MusicPlayer.FadingOut` | Addition | the original always stood until the fade was over (DF-E582) |
 | `DreamForge.Simulation.MusicPlayer.LoadSong` | Inferred | every song slot S names is in its group (M's groups 0x12 and 0x14 have no song 2, and their levels no enemies) and every timbre it asks for is in SAMPLE.AD (the bank holds all of S's, docs/formats/sound.md, XMIDI); loading the group and its timbres is the presentation's |
 | `DreamForge.Simulation.MusicPlayer.Play` | Addition | the group's XMIDI data is read by the presentation, which takes the group with the command; the original's alternate groups of devices 3 and 4 (g_snd_music_alt_offset) do not apply to the FM card |
@@ -2358,12 +2360,16 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.OptionsScreen.Run` | Addition | the original polls the buttons without pause; here once a tick |
 | `DreamForge.Simulation.OptionsScreen.Run` | Addition | a level's music fades in only when there is a level |
 | `DreamForge.Simulation.PartyDrive.Accelerate` | Addition | the owner, 24.12.2026: a key for forward or back and one for a sidestep held together walk at a slant of 45 degrees; in the original the key pressed last walks alone. One key alone walks as in the original |
+| `DreamForge.Simulation.PartyDrive.FullBack` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
+| `DreamForge.Simulation.PartyDrive.FullForward` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
+| `DreamForge.Simulation.PartyDrive.FullStrafe` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
 | `DreamForge.Simulation.PartyDrive.SecondAxis` | Addition | the second of two keys held together; the original reads only the key pressed last |
 | `DreamForge.Simulation.PartyInventory.DropAtParty` | Addition | floor_item_drop checks the seed puzzle for the marker item; these callers are no sequences, so of what the game does for an item put down the part that takes no frames runs here and the rest in the main loop (FloorItems.CheckDropped) |
 | `DreamForge.Simulation.PartyInventory.HandOverHelm` | Addition | session, 22 December 2026: with every pack full the helm lies at the party instead of being lost |
 | `DreamForge.Simulation.PartyMotion.FixtureBlocks` | Addition | the special fixture types of the party (0x54 moving it to another level, 0x7a the finale) are the game's, asked through IStoryHooks.FixtureTouched; without story rules every solid fixture blocks the party |
 | `DreamForge.Simulation.PartyMotion.MotionUpdate` | Addition | the owner, 24.12.2026: two keys held together walk at a slant, no faster than straight on; the original walks by one key |
 | `DreamForge.Simulation.PartyMotion.Move` | Addition | when the step changed the level, the left cell is reckoned with the new level's width as in the original, but a cell past the new map is not touched (the original read and wrote its 128 x 128 map buffer there, which no level shows); with no level after the step it ends |
+| `DreamForge.Simulation.PartyMotion.OverABar` | Addition | the owner's slower walk (25.12.2026) must reach what the original's reaches; where there is a way round the fixture the party walks it |
 | `DreamForge.Simulation.PartyMotion.SlantSteps` | Addition | walking at a slant is no faster than straight on; in the original two steps in one frame add up |
 | `DreamForge.Simulation.PartyMotion.SpotSecretDoor` | Addition | a cell outside the map counts as not marked and not seen (the original read its map buffer there); an empty party slot is skipped |
 | `DreamForge.Simulation.PartyMotion.SteerSlant` | Addition | the owner, 24.12.2026: walking at a slant leads exactly between ahead and aside; the original's sidestep has little more than a third of the speed forward |
@@ -2516,13 +2522,13 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.WallShade.Top` | Inferred | the original sizes up to the shade table's end are drawn by scalers compiled into SINTAB; they are taken to alternate from the column's top row as scale_direct does |
 | `DreamForge.Simulation.WallTextureFrames.Shown` | Addition | the presentation builds a level's faces once; the original draws each frame's textures as it casts |
 | `DreamForge.Simulation.WorldClicks.Click` | Addition | the owner, 24.12.2026: with mouse look on left takes and uses, right puts down, in all three games; the original's S takes and throws with the left button, M and P take with the right one |
-| `DreamForge.Simulation.WorldClicks.CrosshairTarget` | Addition | the owner, 24.12.2026: mouse look's crosshair forgives a near miss, so the presentation asks what beside it is worth a click |
 | `DreamForge.Simulation.WorldClicks.Dispatch` | Placeholder | the cursor's saved rectangle is the presentation's |
 | `DreamForge.Simulation.WorldClicks.Flush` | Placeholder | the cursor's busy flag (g_cursor_busy) is the presentation's |
+| `DreamForge.Simulation.WorldClicks.LookTarget` | Addition | the owner, 24.12.2026: mouse look's pointer forgives a near miss, so the presentation asks what beside it is worth a click |
 | `DreamForge.Simulation.WorldClicks.PointerTarget` | Addition | Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the pointer, not the draw list's click boxes; a hostile figure the original skips does not show one behind it. The box the sprite pass gives from PointerMinScale on is Unity's hit; the boxes a click writes from CLICK_MIN_SCALE on, which the original's pointer reads until the next frame, are not ported |
-| `DreamForge.Simulation.WorldClicks.PointerTarget` | Addition | the owner, 24.12.2026: with mouse look on the cursor shows what a click would take, in S a floor item too, and nothing more |
+| `DreamForge.Simulation.WorldClicks.PointerTarget` | Addition | the owner, 24.12.2026: with mouse look on the cursor shows what a click would take and nothing more; 25.12.2026: S shows a floor item without mouse look too |
 | `DreamForge.Simulation.WorldClicks.Sprites` | Addition | Thomas, 17.12.2026 (Unity as today): the presentation's hit says which sprite is under the click, not the draw list's click boxes (view_sprite_screen_box); so a sprite the game passes over (a hostile figure absent or too far, a floor item clicked with the other button) does not give the click to one behind it, the boxes' errors (B141 a and b) do not arise, and the click's box (from CLICK_MIN_SCALE on) is Unity's hit; the scale level is the draw list's |
-| `DreamForge.Simulation.WorldClicks.WallUsableAt` | Addition | the owner, 24.12.2026: mouse look's crosshair forgives a near miss, but an exact hit goes first |
+| `DreamForge.Simulation.WorldClicks.WallUsableAt` | Addition | the owner, 24.12.2026: mouse look's pointer forgives a near miss, but an exact hit goes first |
 | `DreamForge.Simulation.WorldStep.FiguresTakeTurn` | Addition | the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf' |
 | `DreamForge.Simulation.WorldStep.Step` | Addition | a fixture type without frames keeps its frame (the original divides by 0); without a level nothing steps |
 | `DreamForge.Simulation.WorldStep.Step` | Addition | the figures take their turn at the game's figure pace (GameState.FigurePace, FiguresTakeTurn); at the original's pace in every world step |
@@ -2688,6 +2694,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.StrahdParty.Status` | Addition | before a save is read the party has no records: an empty slot reads as gone |
 | `DreamForge.Games.StrahdRelics.Step` | Addition | each frame of the walk, the turns and the hours stands one frame of the main loop (StrahdMainLoop.FrameTicks), so the presentation shows it; the original went on as fast as the machine drew |
 | `DreamForge.Games.StrahdSpells.Area3` | Addition | Thomas, 18.12.2026: a frame per rest step and a short stand for each spell relearned; the ticks are the main loop's frame (StrahdMainLoop.FrameTicks, about 5 seconds for 8 hours) and one second, to be set at the acceptance |
+| `DreamForge.Games.StrahdSprites.PointerTarget` | Addition | the owner, 25.12.2026: the speech bubble only over those to talk to; the original shows it over a fixture with a picture too |
 | `DreamForge.Games.StrahdStory.Dispatch` | Addition | event 51 without Irmgarde in the party says nothing (the original reads the record before the party's first) |
 | `DreamForge.Games.StrahdStory.PlayScene` | Addition | a scene event for the log |
 | `DreamForge.Games.StrahdStory.PlayScene` | Addition | without the film's file (no CD folder) a placard stands in, where the original ended the program (DF-E147; Thomas, 21.12.2026: "Tafel wie heute"), and the credits follow it after the endings |

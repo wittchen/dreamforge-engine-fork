@@ -18,25 +18,23 @@ namespace DreamForge.World
     /// <summary>
     /// The pointer over the play screen: it goes to the game's simulation in the original's pixels, with its buttons
     /// (<see cref="SimulationPointer"/>), and the game's own rules walk, use, open and switch. The profile's
-    /// <see cref="PlayScreenLayout.Controls"/> say which part of the screen is what: over something in reach to use, the
-    /// cursor is the layout's use cursor (S: 1); while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
+    /// <see cref="PlayScreenLayout.Controls"/> say which part of the screen is what: over something in reach to take or use, the
+    /// cursor is the layout's use cursor, a hand; over someone to talk to the speech bubble; while a view zone i is held, cursor 3 + i; the movement panel keeps the pointer.
     ///
     /// Mouse look, a player's option for every game (settings.json, presentation.mouseLook, switched in the game list;
-    /// M switches it for the running game): the pointer is locked and the mouse turns the party and tilts the view
-    /// (FirstPersonController). In step mode the mouse only tilts. The locked pointer stands for the centre of the 3D
-    /// view, and a small crosshair marks it; over something a click takes or uses it shows the game's cursor for it instead.
-    /// It forgives a near miss: with nothing to use in its middle, the item or figure nearest to it counts
-    /// (Simulation.CrosshairReach). In the view the left button takes and uses, the right one puts down or throws, in every
-    /// game; X selects the next hand; the crosshair's clicks never walk (Simulation.WorldClicks.Click). The left Alt
-    /// (Option) key frees the pointer and locks it again; it is free also while a screen, the menu or a question of the
-    /// game or the view from above is open, and after Esc until the next click (Simulation.MouseLookPointer).
+    /// M switches it for the running game): the pointer stays free, and while the right button is held over the 3D view the
+    /// mouse turns the party and tilts the view (FirstPersonController) and the pointer waits where it was. In step mode the
+    /// mouse only tilts. In the view the left button takes and uses, a short right click puts down or throws
+    /// (Simulation.MouseLookPointer), in every game; X selects the next hand. The pointer forgives a near miss: with nothing
+    /// to use under it, the item or figure nearest to it counts (Simulation.ClickReach). A click while looking around never
+    /// walks (Simulation.WorldClicks.Click).
     ///
     /// INFERRED from data (docs/formats/images.md, "Cursors"):
     /// - RES0 entry 58 holds the cursors (16 x 32, in the play screen's palette: PortraitEffects): 0 pointer, 1 talk, 2 attack (sword), 3 turn left,
     ///   4 forward, 5 turn right, 6 turn around left, 7 turn around right, 8 strafe left, 9 back, 10 strafe right,
     ///   11 hand. Other games name their entry in the profile's PlayScreenLayout.CursorEntry (S: RES0 62, 11
     ///   cursors, revenloft-re src/engine/gfx/cursor.c: 0 pointer, 1 use or talk, 2 attack, 3-10 the view zones).
-    ///   A cursor the entry doesn't have shows as the pointer.
+    ///   S has no hand, so it gets HandPicture's. Another cursor the entry doesn't have shows as the pointer.
     /// </summary>
     [DefaultExecutionOrder(-50)]   // before SimulationHost (-40) takes the pointer
     [RequireComponent(typeof(LevelLoader))]
@@ -57,13 +55,12 @@ namespace DreamForge.World
         bool mouseLook;   // for this game: settings.json when the scene starts, then M
         float lookSensitivity = (float)PresentationSettings.DefaultLookSensitivity;
         readonly MouseLookPointer pointer = new MouseLookPointer();
-        Texture2D crosshair;
+        Texture2D hand;   // HandPicture, for a game without one
+        Vector2 kept;   // where the pointer waits while the mouse looks around (GUI coordinates)
+        int putBack;    // frames left in which the system's pointer goes back there
 
         /// <summary>Mouse look for the running game (M switches it); settings.json sets it when the scene starts.</summary>
         public bool MouseLookOn { get => mouseLook; set => mouseLook = value; }
-        /// <summary>The pointer is locked to the centre of the 3D view this frame.</summary>
-        public bool PointerLocked => pointer.Locked;
-
         /// <summary>The mouse ray through GUI point <paramref name="p"/>, from the player's eye.</summary>
         public Ray RayAt(Vector2 p) => loader.Player.Eye.ScreenPointToRay(new Vector3(p.x, Screen.height - p.y, 0));
 
@@ -120,18 +117,6 @@ namespace DreamForge.World
 
         // ---- input ----
 
-        // A key beside the held left Alt makes it part of a shortcut (Alt+Tab, Alt+F4, Cmd+Alt+Esc); the keys that walk don't.
-        static bool ShortcutKey(Keyboard kb)
-        {
-            if (kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed || kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) return true;
-            foreach (var key in kb.allKeys)
-                if (key != null && key.wasPressedThisFrame && key != kb.leftAltKey && !Walks(key.keyCode)) return true;
-            return false;
-        }
-
-        static bool Walks(Key key) => key == Key.W || key == Key.A || key == Key.S || key == Key.D || key == Key.LeftShift
-                                      || key == Key.UpArrow || key == Key.DownArrow || key == Key.LeftArrow || key == Key.RightArrow;
-
         void OnApplicationFocus(bool focus)
         {
             if (!focus) pointer.FocusLost();
@@ -142,22 +127,27 @@ namespace DreamForge.World
             var player = loader.Player;
             var host = loader.Host;
             if (player == null || host == null) return;
-            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // text entry: M, Esc and Alt are the game's text
+            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // text entry: M and X are the game's text
             if (kb != null && kb.mKey.wasPressedThisFrame) mouseLook = !mouseLook;   // this game only; settings.json stays
 
             var mouse = Mouse.current;
-            bool clicked = mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
             // The game's own screens and questions and the view from above (Tab) have the mouse.
-            bool captured = host.Captured;   // the game's captured mouse locks the pointer as mouse look does
-            var keys = Keyboard.current;   // not kb: Alt let go only while Cmd is held or text is typed would count as pressed anew
-            bool alt = keys != null && keys.leftAltKey.isPressed;
-            bool clickReaches = pointer.Update((mouseLook || captured) && mouse != null, !player.InputEnabled || SimScreenOpen || QuestionOpen,
-                                               alt, alt && (SimulationKeys.TextEntry || ShortcutKey(keys)), kb != null && kb.escapeKey.wasPressedThisFrame, clicked);
+            bool taken = !player.InputEnabled || SimScreenOpen || QuestionOpen;
+            Vector2 p = mouse != null ? PointerAt(mouse) : kept;
+            bool canLook = mouseLook && mouse != null && !taken && !host.Captured && !(host.State != null && host.State.Screen.PageOpen)
+                           && (pointer.HasButton || OverView(p));
+            bool looked = pointer.Looking;
+            bool rightClick = pointer.Update(canLook, mouse != null && mouse.rightButton.wasPressedThisFrame, mouse != null && mouse.rightButton.isPressed,
+                                             mouse != null ? mouse.delta.ReadValue().magnitude : 0, Time.unscaledDeltaTime);
+            if (pointer.Looking) (kept, putBack) = (p, 0);
+            else if (looked) putBack = 2;   // the lock left the system's pointer at the window's centre; it ends after this frame's Update
+            else if (putBack > 0) putBack--;
+            if (putBack > 0 && mouse != null) mouse.WarpCursorPosition(new Vector2(kept.x, Screen.height - kept.y));
             host.MouseLook = mouseLook;
-            host.Crosshair = mouseLook && pointer.Locked;
+            host.Looking = pointer.Looking;
             host.NextHand = mouseLook && player.InputEnabled && kb != null && kb.xKey.wasPressedThisFrame;
             player.MouseLook = mouseLook;
-            player.PointerLocked = pointer.Locked;
+            player.PointerLocked = pointer.Looking || host.Captured && !taken;   // the game's captured mouse has no pointer either
             player.LookSensitivity = lookSensitivity;
             if (mouse == null)
             {
@@ -171,10 +161,24 @@ namespace DreamForge.World
                 host.Repressed = 0;
                 return;
             }
-            // the locked pointer stands for the centre of the 3D view
-            Vector2 p = pointer.Locked ? ViewRect().center : mouse.position.ReadValue();
-            if (!pointer.Locked) p.y = Screen.height - p.y;   // to GUI coordinates
-            SimulationPointer(host, player, mouse, p, clickReaches);
+            SimulationPointer(host, player, mouse, p, rightClick);
+        }
+
+        /// <summary>Where the pointer is, in GUI coordinates: where it waits while the mouse looks around and until the system's pointer is back there, else the mouse's place.</summary>
+        Vector2 PointerAt(Mouse mouse)
+        {
+            if (pointer.Looking || putBack > 0) return kept;
+            Vector2 p = mouse.position.ReadValue();
+            p.y = Screen.height - p.y;
+            return p;
+        }
+
+        /// <summary>GUI point <paramref name="p"/> lies in the window over the play screen's 3D view.</summary>
+        bool OverView(Vector2 p)
+        {
+            if (Controls == null || p.x < 0 || p.y < 0 || p.x > Screen.width || p.y > Screen.height) return false;
+            var s = ScreenPoint(p);
+            return Controls.AreaAt(s.x, s.y).Action == ScreenAction.View;
         }
 
         bool simPressHeld;   // a press that reached the game is held
@@ -183,7 +187,8 @@ namespace DreamForge.World
 
         /// <summary>
         /// The pointer goes to the game in the play screen's pixels (320 x 400, held at its
-        /// edges as the original's mouse is), with the buttons of a press that reached the game. Outside the window no
+        /// edges as the original's mouse is), with the buttons of a press that reached the game: mouse look's right button only
+        /// as the click it was in the end (<paramref name="rightClick"/>), pressed and let go at once. Outside the window no
         /// press starts and, with no press held, the game keeps its place, on a spell book's list right of and below the
         /// window count as its edge (Simulation.Mouse.OutsideWindow). In the 3D view the
         /// point moves by mouse look's picture shift (ViewShift), so it names the original's pixel under it; a press
@@ -191,22 +196,23 @@ namespace DreamForge.World
         /// shape. The game's own rules then walk, use, open the menu (S: at the top row) and switch step mode. Without the frame
         /// the window's top row (as high as one of the screen's rows) is the screen's top row.
         /// </summary>
-        void SimulationPointer(SimulationHost host, FirstPersonController player, Mouse mouse, Vector2 p, bool clickReaches)
+        void SimulationPointer(SimulationHost host, FirstPersonController player, Mouse mouse, Vector2 p, bool rightClick)
         {
             player.MouseTurns = host.State == null || !host.State.StepMovement;
-            bool pressed = mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
+            bool lookButton = pointer.HasButton || rightClick;
+            bool pressed = mouse.leftButton.wasPressedThisFrame || rightClick || mouse.rightButton.wasPressedThisFrame && !lookButton;
             bool own = SimScreenOpen || QuestionOpen;
-            // outside the window (the locked pointer stands at the view's centre) no press starts and the game keeps its place
+            // outside the window no press starts and the game keeps its place
             bool outside = p.x < 0 || p.y < 0 || p.x > Screen.width || p.y > Screen.height;
             host.Taps = 0;
             host.Repressed = 0;
-            if (pressed && !outside) simPressHeld = clickReaches;   // outside a press neither starts nor ends one
-            int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
+            if (pressed && !outside) simPressHeld = true;   // outside a press neither starts nor ends one
+            int buttons = !simPressHeld ? 0 : (mouse.leftButton.isPressed ? 1 : 0) | (mouse.rightButton.isPressed && !lookButton ? 2 : 0);   // Simulation.Mouse.ButtonLeft, ButtonRight
             // A button pressed and let go within this frame (a tap on the trackpad) ends with isPressed false; it goes to
             // the game as a press and its release (SimulationInput), as the original's interrupt sees every press
-            int taps = !simPressHeld || !pressed ? 0 : (Tapped(mouse.leftButton) ? 1 : 0) | (Tapped(mouse.rightButton) ? 2 : 0);
+            int taps = !simPressHeld || !pressed ? 0 : (Tapped(mouse.leftButton) ? 1 : 0) | (rightClick || Tapped(mouse.rightButton) && !lookButton ? 2 : 0);
             // A held button let go and pressed again within this frame (a quick double click) goes as its release and a press
-            int repressed = !simPressHeld || !pressed ? 0 : (Repressed(mouse.leftButton) ? 1 : 0) | (Repressed(mouse.rightButton) ? 2 : 0);
+            int repressed = !simPressHeld || !pressed ? 0 : (Repressed(mouse.leftButton) ? 1 : 0) | (Repressed(mouse.rightButton) && !lookButton ? 2 : 0);
             if (buttons == 0) simPressHeld = false;
             var s = ScreenPoint(p);
             // Without the frame the 3D view fills the window and its rows never reach the screen's top row, where the game
@@ -235,12 +241,12 @@ namespace DreamForge.World
             int sightKind = 0, sightIndex = -1;
             if (inView) sightIndex = loader.SightAt(RayAt(p), out sightKind);
             var state = host.State;
-            // the crosshair forgives a near miss, unless what is exactly in its middle can be used
-            if (inView && host.Crosshair && state != null && WorldClicks.CrosshairTarget(state, sightKind, sightIndex) == 0
+            // mouse look's pointer forgives a near miss, unless what is exactly under it can be used
+            if (inView && mouseLook && state != null && WorldClicks.LookTarget(state, sightKind, sightIndex) == 0
                 && (state.Input.Asked == PointerQuestion.Figure || !WorldClicks.WallUsableAt(state, s.y, s.x)))
             {
                 float pixel = ViewRect().width / GameFrame.Viewport.width;
-                int near = loader.SightBeside((x, y) => RayAt(p + new Vector2(x, y) * pixel), (k, i) => WorldClicks.CrosshairTarget(state, k, i) != 0, out int nearKind);
+                int near = loader.SightBeside((x, y) => RayAt(p + new Vector2(x, y) * pixel), (k, i) => WorldClicks.LookTarget(state, k, i) != 0, out int nearKind);
                 if (near >= 0) (sightKind, sightIndex) = (nearKind, near);
             }
             if (pressed && (buttons | taps) != 0 && inView)
@@ -248,8 +254,8 @@ namespace DreamForge.World
                 host.SightKind = sightKind;
                 host.SightIndex = sightIndex;
             }
-            simTarget = state == null || own ? 0 : mouseLook ? WorldClicks.CrosshairTarget(state, sightKind, sightIndex) : WorldClicks.PointerTarget(state, sightKind, sightIndex);
-            simViewZone = buttons != 0 && inView && !host.Crosshair ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
+            simTarget = state == null || own ? 0 : mouseLook ? WorldClicks.LookTarget(state, sightKind, sightIndex) : WorldClicks.PointerTarget(state, sightKind, sightIndex);
+            simViewZone = buttons != 0 && inView && !pointer.Looking ? PlayScreenControls.ZoneAt(c.ViewZones, s.x, s.y) : -1;
         }
 
         /// <summary>The button went down and up again within this frame (Input System: the state at the frame's end is up).</summary>
@@ -286,10 +292,10 @@ namespace DreamForge.World
         }
 
         /// <summary>
-        /// The cursor picture for what the pointer is over (revenloft-re cursor_show): something to use or talk to shows
-        /// shape 1, a hostile figure shape 2, a held item the pointer with the item over it (DrawCursor), a held view zone
-        /// its arrow, else the pointer; a floor item in reach shows the use cursor, also with an item held (M), and with mouse
-        /// look in every game, but not with an item held, when a click takes none.
+        /// The cursor picture for what the pointer is over (revenloft-re cursor_show): someone to talk to shows
+        /// shape 1, something to use the use cursor, a hostile figure shape 2, a held item the pointer with the item over it (DrawCursor), a held view zone
+        /// its arrow, else the pointer; a floor item in reach shows the use cursor, with an item held only where the original
+        /// does (M without mouse look), as a click takes none then.
         /// </summary>
         int CursorNow() =>
             simTarget == 3 ? Controls?.UseCursor ?? PointerCursor : simTarget == 2 ? 1 : simTarget == 1 ? 2 : HeldPicture >= 0 || simViewZone < 0 ? PointerCursor : 3 + simViewZone;
@@ -314,27 +320,14 @@ namespace DreamForge.World
                 return;
             }
             FollowCursorIntensity();
-            bool locked = pointer.Locked;
             bool ours = cursors != null && cursors.Length > PointerCursor;
-            Cursor.visible = !ours && !locked;
-            if (Event.current.type != EventType.Repaint) return;
-            if (locked)
-            {
-                // mouse look: the crosshair at the centre of the 3D view, or the cursor the free pointer would show there
-                var centre = ViewRect().center;
-                int c = ours ? CursorNow() : PointerCursor;
-                if (c == PointerCursor || c >= cursors.Length) DrawCrosshair(centre);
-                else DrawCursorPicture(c, centre);
-                if (c == PointerCursor) DrawHeldItem(centre);   // the crosshair stands for the pointer's top left
-                return;
-            }
-            if (!ours) return;
+            Cursor.visible = !ours && !loader.Player.PointerLocked;
+            if (Event.current.type != EventType.Repaint || !ours) return;
             var mouse = Mouse.current;
-            if (mouse == null) return;
-            Vector2 p = mouse.position.ReadValue();
-            p.y = Screen.height - p.y;
+            if (mouse == null || loader.Player.PointerLocked && !pointer.Looking) return;   // the game's captured mouse shows none
+            Vector2 p = PointerAt(mouse);
             int k = CursorNow();
-            if (k >= cursors.Length) k = PointerCursor;   // an entry with fewer cursors
+            if (k >= cursors.Length && k != Controls?.UseCursor) k = PointerCursor;   // an entry with fewer cursors
             DrawCursorPicture(k, p);
             if (k == PointerCursor) DrawHeldItem(p);
         }
@@ -417,7 +410,7 @@ namespace DreamForge.World
         /// <summary>Cursor <paramref name="k"/> of the game's cursors, clicking at <paramref name="p"/>.</summary>
         void DrawCursorPicture(int k, Vector2 p)
         {
-            var t = cursors[k];
+            var t = k < cursors.Length ? cursors[k] : hand != null ? hand : hand = HandPicture.Make();
             // one cursor pixel = one play screen pixel; the pointer clicks at its top left, arrows at their centre
             var s = GameFrame.ScreenRect();
             // sized from the original picture, so an HD cursor keeps the same size on screen
@@ -428,48 +421,11 @@ namespace DreamForge.World
             HdArt.Draw(new Rect(at.x, at.y, w, h), t);
         }
 
-        /// <summary>The crosshair, its middle pixel on <paramref name="p"/>, one of its pixels as large as a pixel of the play screen.</summary>
-        void DrawCrosshair(Vector2 p)
-        {
-            if (crosshair == null) crosshair = MakeCrosshair();
-            var s = GameFrame.ScreenRect();
-            float w = crosshair.width * s.width / GameFrame.Width, h = crosshair.height * s.height / GameFrame.Height;
-            GUI.DrawTexture(new Rect(p.x - w / 2, p.y - h / 2, w, h), crosshair);
-        }
-
-        /// <summary>
-        /// Mouse look's crosshair, 9 x 9 pixels: a light cross 7 pixels across with a dark edge, so it shows on light and
-        /// dark walls alike (the approved picture maussicht-kreuz.png).
-        /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "mouse look's crosshair; the original has a free pointer and no crosshair")]
-        static Texture2D MakeCrosshair()
-        {
-            const int n = 9, mid = n / 2;
-            var clear = new Color32(0, 0, 0, 0);
-            var dark = new Color32(0, 0, 0, 255);
-            var light = new Color32(255, 255, 255, 255);
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                bool line = (x == mid && y >= 1 && y <= n - 2) || (y == mid && x >= 1 && x <= n - 2);
-                bool edge = Mathf.Abs(x - mid) <= 1 || Mathf.Abs(y - mid) <= 1;
-                px[y * n + x] = line ? light : edge ? dark : clear;   // symmetric, so the texture's rows running bottom up don't matter
-            }
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false)
-            {
-                name = "Mouse look crosshair", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave,
-            };
-            t.SetPixels32(px);
-            t.Apply(false, true);
-            return t;
-        }
-
         void OnDisable() => Cursor.visible = true;
 
         void OnDestroy()
         {
-            if (crosshair != null) Destroy(crosshair);
+            if (hand != null) Destroy(hand);
             ForgetItemPictures();
         }
 

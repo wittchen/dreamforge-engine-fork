@@ -674,13 +674,65 @@ namespace DreamForge.Simulation
                 if (ang < 0) ang += 360;
             }
             if (m.Forward < 0)
+            {
+                bool full = m.Forward == -PartyDrive.FullForward && !g.StepMovement;
+                var from = (g.Level, g.PartyY, g.PartyX);
                 yield return Request.Call(MoveDir(g, ang, 0x96 * -m.Forward));      // B108: the original took (short)-forward
+                if (full && g.Here != null && !g.WorldMapPending && from == (g.Level, g.PartyY, g.PartyX))
+                    yield return Request.Call(OverABar(g, ang));
+            }
             else if (m.Forward > 0)
             {
                 int back = ang + 180;
                 if (back >= 360) back -= 360;
                 yield return Request.Call(MoveDir(g, back, 0x64 * m.Forward));
             }
+        }
+
+        /// <summary>
+        /// The party, stopped by a fixture that leaves no way round it (it fills a passage, or stands in or right behind a doorway), steps over it when it is no wider than the
+        /// original's step at full speed (<see cref="LongestStep"/>), and up to it first where that step would not reach behind
+        /// it: only the end of a step is tested, and M and P have passages, on the way of their stories too, that are open to
+        /// a running party alone. The slower walk's own step is too short for them.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the owner's slower walk (25.12.2026) must reach what the original's reaches; where there is a way round the fixture the party walks it")]
+        static IEnumerable<Request> OverABar(GameState g, int ang)
+        {
+            StepVector(g, 0x96 * PartyDrive.FullForward, ang, out int col, out int row);
+            bool rows = Math.Abs(row) >= Math.Abs(col);
+            var bar = SolidAt(g, g.PartyY + (rows ? row : 0), g.PartyX + (rows ? 0 : col));
+            if (bar == null) yield break;
+            int radius = g.FixtureRadius[bar.Type] & 0xFFFF, beside = radius + 1, sense = Math.Sign(rows ? row : col);
+            int middle = sense * (rows ? bar.Row - g.PartyY : bar.Col - g.PartyX), step = middle + beside;     // ends just behind it
+            if (2 * beside > LongestStep || SolidAt(g, g.PartyY + (rows ? sense * step : 0), g.PartyX + (rows ? 0 : sense * step)) != null) yield break;
+            if (WayPast(beside) || WayPast(-beside)) yield break;
+            if (step > LongestStep) step = middle - beside;     // just before it
+            yield return Request.Call(Move(g, rows ? sense * step : 0, rows ? 0 : sense * step));
+
+            // Room on that side of the fixture where the party stands, beside the fixture and behind it.
+            bool WayPast(int side) => RoomBeside(side, 0) && RoomBeside(side, middle) && RoomBeside(side, middle + beside);
+            bool RoomBeside(int side, int ahead) => rows ? RoomAt(g, g.PartyY + sense * ahead, bar.Col + side) : RoomAt(g, bar.Row + side, g.PartyX + sense * ahead);
+        }
+
+        // The fixture whose square holds the point at the party's height, without asking the game (FixtureBlocks); null for none.
+        static PlacedObject SolidAt(GameState g, int row, int col)
+        {
+            foreach (var f in g.Here.Fixtures)
+            {
+                int radius = f.Type < g.FixtureRadius.Length ? g.FixtureRadius[f.Type] & 0xFFFF : 0;
+                if (radius > 1 && InSquare(row, col, f.Row, f.Col, radius) && SharesHeight(g, f.Raise, f.Type < g.FixtureHeight.Length ? g.FixtureHeight[f.Type] : 0)) return f;
+            }
+            return null;
+        }
+
+        // Whether neither a wall nor a fixture keeps the party from the point.
+        static bool RoomAt(GameState g, int row, int col)
+        {
+            var lv = g.Here.Data;
+            for (int y = (row - 0x5800) >> 16; y <= (row + 0x5800) >> 16; y++)
+                for (int x = (col - 0x5800) >> 16; x <= (col + 0x5800) >> 16; x++)
+                    if (x < 0 || y < 0 || x >= lv.Width || y >= lv.Height || !lv.At(x, y).IsOpen && !lv.At(x, y).Passable) return false;
+            return SolidAt(g, row, col) == null;
         }
 
         /// <summary>The longest step of a walk without step movement, just below 0.69 cells (<see cref="StepVector"/>).</summary>

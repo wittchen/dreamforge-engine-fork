@@ -13,7 +13,7 @@ namespace DreamForge.World
     /// </summary>
     public sealed class GroundShadowView
     {
-        static readonly int LookId = Shader.PropertyToID("_Look"), CountId = Shader.PropertyToID("_Count"), SpotsId = Shader.PropertyToID("_Spots");
+        static readonly int LookId = Shader.PropertyToID("_Look"), CountId = Shader.PropertyToID("_Count"), SpotsId = Shader.PropertyToID("_Spots"), StrengthsId = Shader.PropertyToID("_Strengths");
 
         readonly GameObject plane;
         readonly Mesh mesh;
@@ -21,6 +21,7 @@ namespace DreamForge.World
         readonly List<ShadowSpot> spots = new List<ShadowSpot>();
         readonly HashSet<(SpriteKind, int)> seen = new HashSet<(SpriteKind, int)>();
         readonly Vector4[] sent = new Vector4[GroundShadow.Most];
+        readonly float[] strengths = new float[GroundShadow.Most];
 
         /// <param name="parent">The level's object; its height is the floor's.</param>
         public GroundShadowView(Transform parent)
@@ -37,7 +38,7 @@ namespace DreamForge.World
             mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
             mesh.RecalculateBounds();
             material = new Material(shader) { name = "Ground shadows", hideFlags = HideFlags.DontSave };
-            material.SetVector(LookId, new Vector4((float)GroundShadow.Strength, reach, (float)GroundShadow.Fade, 0));
+            material.SetVector(LookId, new Vector4(reach, (float)GroundShadow.Fade, 0, 0));
             plane = new GameObject("Ground shadows") { layer = ViewBackdropView.EyeOnlyLayer };
             plane.transform.SetParent(parent, false);
             plane.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -76,7 +77,7 @@ namespace DreamForge.World
                     double z = Vector3.Dot(d, ahead), x = Vector3.Dot(d, right);
                     // what is out of the view, which is less than a right angle wide, would only take the place of others
                     if (z <= 0 || z > GroundShadow.Reach || System.Math.Abs(x) > z + 1 || WallShadeView.Beyond(eye, place)) continue;
-                    if (Foot(g, sprites, layout, wallTexels, kind, index, eyeX, eyeY, out var foot, out double above)) spots.Add(GroundShadow.Under(x, z, foot, column, towards, above, height));
+                    if (Foot(g, sprites, layout, wallTexels, kind, index, eyeX, eyeY, out var foot, out double above, out bool lies)) spots.Add(GroundShadow.Under(x, z, foot, column, towards, above, height, lies));
                 }
                 spots.Sort((a, b) => a.Ahead.CompareTo(b.Ahead));
                 plane.transform.SetPositionAndRotation(new Vector3(from.x, level.position.y, from.z), turn);
@@ -84,18 +85,23 @@ namespace DreamForge.World
             }
             int count = Mathf.Min(spots.Count, sent.Length);
             for (int i = 0; i < count; i++)
+            {
                 sent[i] = new Vector4((float)spots[i].Side, (float)spots[i].Ahead, (float)spots[i].HalfWidth, (float)(1 / spots[i].Seam));
+                strengths[i] = (float)spots[i].Strength;
+            }
             material.SetVectorArray(SpotsId, sent);
+            material.SetFloatArray(StrengthsId, strengths);
             material.SetFloat(CountId, count);
             if (plane.activeSelf != count > 0) plane.SetActive(count > 0);
         }
 
-        /// <summary>The foot of the picture that thing <paramref name="index"/> of <paramref name="kind"/> shows and how far above the floor it is; false when it has no shadow.</summary>
+        /// <summary>The foot of the picture that thing <paramref name="index"/> of <paramref name="kind"/> shows, how far above the floor it is drawn and whether the thing lies there; false when it has no shadow.</summary>
         static bool Foot(GameState g, LevelTextureCache sprites, SpriteLayout layout, int wallTexels, SpriteKind kind, int index, int eyeX, int eyeY,
-                         out PictureFoot foot, out double above)
+                         out PictureFoot foot, out double above, out bool lies)
         {
             foot = default;
             above = 0;
+            lies = false;
             var things = kind == SpriteKind.Monster ? g.Here.Monsters : kind == SpriteKind.Fixture ? g.Here.Fixtures : g.Here.FloorItems;
             if (index < 0 || index >= things.Count) return false;
             var o = things[index];
@@ -105,7 +111,12 @@ namespace DreamForge.World
             var first = sprites.Foot(GroundShadow.FirstPicture(g.DrawTables, kind, o, kind == SpriteKind.Monster ? g.TypeOf(index) : null, p));
             if (first.Rows == 0) first = foot;
             above = GroundShadow.Above(layout, wallTexels, p.Raise, foot.Rows);
-            return foot.Rows > 0 && first.Stands && GroundShadow.OnGround(GroundShadow.Above(layout, wallTexels, p.Raise, first.Rows));
+            lies = first.Lies;
+            if (foot.Rows == 0 || !first.Stands && !lies) return false;
+            if (kind == SpriteKind.Monster) return GroundShadow.OnGround(GroundShadow.Above(layout, wallTexels, p.Raise, first.Rows));
+            bool on = GroundShadow.SetDown(g.DrawTables, layout, wallTexels, kind, o.Type, GroundShadow.ViewOf(g.DrawTables, kind, o, p.Image), p.Raise, sprites.FootRows, out double by);
+            above -= by;
+            return on && GroundShadow.OnGround(above);     // not the board of a table, which is set down with its legs
         }
 
         /// <summary>Frees the plane and what it shows. When the play mode ends, the plane may be gone with the level already.</summary>

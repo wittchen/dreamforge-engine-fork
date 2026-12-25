@@ -37,7 +37,7 @@ namespace DreamForge.Simulation
         /// intent and the speed limits by the distance from the view's edge and remembers the zone (3 + its index).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/movepanel.c", "mouse_click_move")]
-        [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: mouse look's crosshair never walks the party, also when it takes the pointer's place while a zone is held")]
+        [NotOriginal(NotOriginalKind.Addition, "the owner, 25.12.2026: a click while mouse look looks around never walks the party")]
         public static void ClickMove(GameState g, int x, int y)
         {
             var s = g.Input;
@@ -51,7 +51,7 @@ namespace DreamForge.Simulation
                 g.Motion.IntentA = zones.PanelZones[i].Intent;
                 g.Motion.IntentB = zones.PanelZones[i].Sense;
             }
-            else if (s.ViewZoneActive != 0 && !s.Crosshair && x >= ViewRow0 && x < ViewRowEnd && y >= ViewCol0 && y < ViewColEnd)
+            else if (s.ViewZoneActive != 0 && !s.Looking && x >= ViewRow0 && x < ViewRowEnd && y >= ViewCol0 && y < ViewColEnd)
             {
                 s.ViewZoneActive = 1;
                 int i = zones == null ? -1 : PlayScreenControls.ZoneAt(zones.ViewZones, y, x);

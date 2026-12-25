@@ -144,12 +144,12 @@ namespace DreamForge.Tests.State
             Assert.That((g.Input.MovePanelActive, g.Motion.IntentA, g.Motion.IntentB), Is.EqualTo((active, a, b)));
         }
 
-        [TestCase(4, 17, 3, 4, -1, 86, 101, 0xa0)]
-        [TestCase(88, 116, 3, 4, -1, 2, 2, 0xa0)]
-        [TestCase(4, 117, 4, 0, -1, 86, 0x50, 0xa0)]
-        [TestCase(88, 17, 3, 4, -1, 2, 101, 0xa0)]
-        [TestCase(175, 117, 9, 0, 1, 1, 0x50, 0xa0)]
-        [TestCase(175, 203, 10, 2, 1, 0xa0, 0x50, 1)]
+        [TestCase(4, 17, 3, 4, -1, 86, 101, 0x50)]
+        [TestCase(88, 116, 3, 4, -1, 2, 2, 0x50)]
+        [TestCase(4, 117, 4, 0, -1, 86, 0x50, 0x50)]
+        [TestCase(88, 17, 3, 4, -1, 2, 101, 0x50)]
+        [TestCase(175, 117, 9, 0, 1, 1, 0x50, 0x50)]
+        [TestCase(175, 203, 10, 2, 1, 0x50, 0x50, 1)]
         public void AViewZoneSetsTheIntentAndLimits(int row, int col, int active, int a, int b, int lim0, int lim1, int lim2)
         {
             var g = new GameState { Controls = StrahdsPossession.Profile.Screen.Controls };

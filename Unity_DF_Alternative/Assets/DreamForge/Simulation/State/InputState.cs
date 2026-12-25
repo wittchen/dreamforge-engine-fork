@@ -24,7 +24,7 @@ namespace DreamForge.Simulation
         None,
         /// <summary>A place on the screen: a button of a question, a member's portrait. Mouse look frees the pointer for it.</summary>
         Place,
-        /// <summary>A hostile figure in the view, at any distance: the crosshair can point at it.</summary>
+        /// <summary>A hostile figure in the view, at any distance: mouse look's pointer can be on it.</summary>
         Figure,
     }
 
@@ -132,9 +132,9 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "mouse look; the original has one set of buttons in each game")]
         public bool MouseLook;
-        /// <summary>Mouse look's crosshair stands for the pointer: its clicks never walk the party.</summary>
+        /// <summary>Mouse look's button is held and the mouse looks around: a click meanwhile never walks the party.</summary>
         [NotOriginal(NotOriginalKind.Addition, "mouse look; the original's pointer is always free")]
-        public bool Crosshair;
+        public bool Looking;
         /// <summary>The question the game waits with, for mouse look (MouseControls); set and cleared by the question itself.</summary>
         [NotOriginal(NotOriginalKind.Addition, "mouse look; the original's pointer is always free")]
         public PointerQuestion Asked;
