@@ -348,6 +348,7 @@ Future milestones for the Unity engine in `Unity_DF_Alternative/`. Kept short; d
 69. *Strahd's Possession* in German (chosen by the owner; data-setup.md, "The German edition"):
     - **Done:** texts, voices, pictures and films from the player's own German files; German letters drawn and typed; the program's sentences read from the player's program; the character sheet, the conversations and the credits laid out as the German program does; the switch *English | Deutsch* on the tile, which sets the second edition up from the Steam collection; saves shared by both.
     - **Checked** without Unity on both editions' files: the tables against the programs and pictures, the setup, a save of each edition loaded and saved with the other's files (`StrahdGermanTests`, `GameSetupTests`), *Strahd*'s other tests on the German files, and seven screens drawn by the simulation.
+    - **In v0.5.0** (25 December 2026): the release build starts *Strahd* from the German files, and the game list finds the German edition beside the English one of a Steam copy, both without a window.
     - **Not checked:** nothing has been seen or heard in the game or the game list yet, neither the switch nor the voices. The automap's "map saved" line, an addition of the engine, stays English.
 
 ## Next
