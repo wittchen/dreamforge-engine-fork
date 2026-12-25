@@ -10,6 +10,8 @@
 - **Conversations with HD pictures** no longer stutter while a figure speaks.
 - **Resting:** the questions in *Menzoberranzan* and *Stone Prophet* are in light letters now, easy to read; in the original mode they stay black.
 - **Esc leads back:** also from the map, the inventory, the spell book, conversations and the games' other screens.
+- **The party:** the menu says who is dead or paralysed, and without the game's frame names and classes are no longer cut off in a narrow window.
+- **Game list:** *Look again* and *Choose folder* stay there while the German edition of *Strahd's Possession* is offered.
 
 ## 0.6.0, 25 December 2026
 

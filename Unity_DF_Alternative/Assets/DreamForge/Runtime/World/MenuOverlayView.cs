@@ -276,7 +276,7 @@ namespace DreamForge.World
             : choice == GameMenu.Load ? In("no saved game yet", "noch kein Spielstand")
             : In("no map here", "hier keine Karte");
 
-        // Every member's name and health: the sheet covers the portraits with their bars.
+        // Every member's name and health, and what takes it out of the fight: the sheet covers the portraits with their bars and tints.
         void DrawParty(Rect r)
         {
             int count = 0;
@@ -290,8 +290,18 @@ namespace DreamForge.World
                 float part = c.MaxHitPoints > 0 ? Mathf.Clamp01((float)c.HitPoints / c.MaxHitPoints) : 0;
                 GUI.Label(new Rect(r.x, y, 250, height), PartyPanel.Title(c.Name), look.Colour(small, ProgramLook.TextColour));
                 var bar = new Rect(r.x + 260, y + height / 2 - 9, r.width - 260 - 130, 18);
-                ProgramLook.Fill(bar, ProgramLook.ButtonOffColour);
-                ProgramLook.Fill(new Rect(bar.x, bar.y, bar.width * part, bar.height), Color.Lerp(new Color(0.8f, 0.15f, 0.1f), new Color(0.2f, 0.75f, 0.25f), part));     // as the party strip's
+                bool dead = (c.Status & CombatRules.StatusDead) != 0;
+                if (dead) GUI.Label(new Rect(bar.x, y, bar.width, height), In("Dead", "Tot"), look.Colour(small, ProgramLook.WarningColour));       // for the empty bar
+                else
+                {
+                    if ((c.Status & CombatRules.StatusParalysed) != 0)
+                    {
+                        GUI.Label(new Rect(bar.x, y - 11, bar.width, height), In("Paralysed", "Gelähmt"), look.Colour(small, ProgramLook.WarningColour));
+                        bar.y += 15;
+                    }
+                    ProgramLook.Fill(bar, ProgramLook.ButtonOffColour);
+                    ProgramLook.Fill(new Rect(bar.x, bar.y, bar.width * part, bar.height), Color.Lerp(new Color(0.8f, 0.15f, 0.1f), new Color(0.2f, 0.75f, 0.25f), part));     // as the party strip's
+                }
                 GUI.Label(new Rect(r.xMax - 125, y, 125, height), $"{c.HitPoints}/{c.MaxHitPoints}", look.Colour(right, ProgramLook.Dim));
                 y += height;
             }

@@ -383,6 +383,7 @@ namespace DreamForge.Launcher
             if (Application.isEditor) return;
             var wanted = NotReady();
             if (wanted.Count == 0 || dataPathError != null) return;
+            lineBeforeEdition = null;       // an edition offered meanwhile is offered again after the look
             setup = new SetupView { Stage = SetupStage.Looking };
             var profiles = GameProfile.All.ToDictionary(p => p.Key);
             Task.Run(() =>
@@ -453,13 +454,19 @@ namespace DreamForge.Launcher
         /// <summary>
         /// Choose folder: offered while a game can't start and Steam has nothing (more) to set up (owner's choice,
         /// 21.12.2026: only when Steam has nothing), never in the editor (no setup there) and never while a data-path.txt
-        /// can't be read (the setup could write over it).
+        /// can't be read (the setup could write over it). An edition offered beside a game that starts takes neither this nor
+        /// Look again away (<see cref="EditionOffered"/>).
         /// </summary>
         bool CanChoose(SetupStage stage) =>
             setupDataPathFile != null && dataPathError == null && FolderDialog.Available && games.Any(g => !g.Check.CanStart)
             && (stage == SetupStage.None || stage == SetupStage.NothingFound || stage == SetupStage.Done || stage == SetupStage.FolderProblem
                 // A setup from a chosen folder that failed or was stopped: another folder is the way on.
-                || (setup.Folder != null && (stage == SetupStage.Failed || stage == SetupStage.Cancelled)));
+                || (setup.Folder != null && (stage == SetupStage.Failed || stage == SetupStage.Cancelled))
+                || EditionOffered(stage));
+
+        /// <summary>The line offers an edition (<see cref="ShowEditions"/>) in place of what it said about the games that can't start.</summary>
+        bool EditionOffered(SetupStage stage) =>
+            lineBeforeEdition != null && (stage == SetupStage.Found || stage == SetupStage.Failed || stage == SetupStage.Cancelled);
 
         /// <summary>Opens the system's folder dialog off the main thread; a folder chosen goes to <see cref="UseFolder"/>, a cancel brings the line back as it was.</summary>
         void ChooseFolder()
@@ -489,6 +496,7 @@ namespace DreamForge.Launcher
         /// </summary>
         void UseFolder(string folder, List<(SetupGame Game, bool CanStart)> forSetup, SetupView before)
         {
+            lineBeforeEdition = null;       // the line is the folder's now; an edition offered before follows its setup (Update)
             try
             {
                 var found = FirstTimeSetup.InFolder(forSetup, folder, (g, f) =>
@@ -626,6 +634,8 @@ namespace DreamForge.Launcher
                 text = new Rect(Left, 1240, 800, 170);
                 if (GUI.Button(new Rect(Left + 830, 1240, 250, 76), In("Choose folder", "Ordner wählen"), look.Button)) ChooseFolder();
             }
+            // Beside an offered edition's button, which stands where Look again does otherwise: below it.
+            if (EditionOffered(view.Stage) && NotReady().Count > 0 && GUI.Button(new Rect(buttonRect.x, 1336, buttonRect.width, 76), In("Look again", "Neu suchen"), look.Button)) LookOnSteam();
             var scan = view.Scan;
             // Games Steam doesn't have, and games Steam has but that can't be set up from there (their tiles say why).
             var absent = scan?.NotFound.Where(n => n.OnSteamBut == null).Select(n => n.Game).ToList() ?? new List<SetupGame>();
@@ -661,14 +671,14 @@ namespace DreamForge.Launcher
                     if (GUI.Button(buttonRect, In("Cancel", "Abbrechen"), look.ButtonOff)) setupCancel?.Cancel();
                     break;
                 case SetupStage.NothingFound:
-                    bool some = games.Any(g => g.Check.CanStart);
+                    bool some = games.Any(g => g.Check.CanStart), single = some && scan.NotFound.Count == 1;     // one game comes with one of the collections
                     string titles = Titles(scan.NotFound.Select(n => n.Game));
                     GUI.Label(text, In($"{(some ? titles + " not found" : "No game found")} in Steam on this computer. " +
-                                       $"They come with {string.Join(" and ", SteamCollections.Names.Select(n => "\u201c" + n + "\u201d"))}. " +
-                                       (choose ? "Install them in Steam and look again, or choose the folder of a copy you have." : "Install them in Steam, then look again."),
+                                       $"{(single ? "It comes" : "They come")} with {string.Join(single ? " or " : " and ", SteamCollections.Names.Select(n => "\u201c" + n + "\u201d"))}. " +
+                                       $"Install {(single ? "it" : "them")} in Steam" + (choose ? " and look again, or choose the folder of a copy you have." : ", then look again."),
                                        $"{(some ? titles + " nicht" : "Kein Spiel")} in Steam auf diesem Rechner gefunden. " +
-                                       $"Enthalten sind sie in {string.Join(" und ", SteamCollections.Names.Select(n => "„" + n + "“"))}. " +
-                                       (choose ? "Installiere sie in Steam und such neu, oder wähle den Ordner einer Kopie, die du hast." : "Installiere sie in Steam und such dann neu.")),
+                                       $"Enthalten {(single ? "ist es" : "sind sie")} in {string.Join(single ? " oder " : " und ", SteamCollections.Names.Select(n => "„" + n + "“"))}. " +
+                                       $"Installiere {(single ? "es" : "sie")} in Steam und such " + (choose ? "neu, oder wähle den Ordner einer Kopie, die du hast." : "dann neu.")),
                               look.Colour(look.Small, WarningColour));
                     if (GUI.Button(buttonRect, In("Look again", "Neu suchen"), look.Button)) LookOnSteam();
                     break;

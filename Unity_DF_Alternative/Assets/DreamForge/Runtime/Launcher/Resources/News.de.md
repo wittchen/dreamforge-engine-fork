@@ -10,6 +10,8 @@
 - **Gespräche mit HD-Bildern** ruckeln nicht mehr, während eine Figur spricht.
 - **Rasten:** Die Fragen in *Menzoberranzan* und *Stone Prophet* stehen jetzt in heller, gut lesbarer Schrift; im Original mode bleiben sie schwarz.
 - **Esc führt zurück:** auch aus Karte, Inventar, Zauberbuch, Gesprächen und den anderen Bildschirmen der Spiele.
+- **Die Gruppe:** Das Menü sagt, wer tot oder gelähmt ist, und ohne Spielrahmen sind Namen und Klassen auch im schmalen Fenster nicht mehr abgeschnitten.
+- **Spielliste:** *Neu suchen* und *Ordner wählen* bleiben da, während die deutsche Ausgabe von *Strahd's Possession* angeboten wird.
 
 ## 0.6.0, 25. Dezember 2026
 

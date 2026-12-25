@@ -194,10 +194,10 @@ namespace DreamForge.World
 
         public string RaceName(Character c) => Title(Word(TextLayout.Race, TextLayout.RaceCount, c.Race));
 
-        /// <summary>"Fighter 5 / Mage 4": each class the character has, with its level.</summary>
+        /// <summary>"Fighter 5 / Mage 4": each class the character has, with its level, which stays on its line.</summary>
         public string ClassLine(Character c) => string.Join(" / ", Enumerable.Range(0, Character.Classes)
             .Where(i => c.ClassIds[i] >= 0)
-            .Select(i => $"{Title(Word(TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
+            .Select(i => $"{Title(Word(TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))}\u00a0{c.Levels[i]}"));
 
         internal static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
 
@@ -231,7 +231,7 @@ namespace DreamForge.World
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { wordWrap = false };
-                small = new GUIStyle(label);
+                small = new GUIStyle(label) { wordWrap = true };     // three classes take two lines in a narrow window
                 shadow = new GUIStyle(label);
                 white = Texture2D.whiteTexture;
             }
@@ -245,7 +245,7 @@ namespace DreamForge.World
 
         void Draw(Rect r, string s, Color c, GUIStyle st)
         {
-            shadow.font = st.font; shadow.fontSize = st.fontSize; shadow.alignment = st.alignment;
+            shadow.font = st.font; shadow.fontSize = st.fontSize; shadow.alignment = st.alignment; shadow.wordWrap = st.wordWrap;
             shadow.normal.textColor = Color.black;
             GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), s, shadow);
             st.normal.textColor = c;
@@ -263,21 +263,24 @@ namespace DreamForge.World
         /// <summary>
         /// The plain panel's geometry: portrait height and width, slot width, the portraits' top, and the height of the hit
         /// point bar and of the key hint below the slots (each a row of the small font, so the text fits at any window size).
+        /// The slots are as wide as their widest <paramref name="text"/> beside the portrait needs, as far as four of them fit the window.
         /// </summary>
-        static void PanelGeometry(out float ph, out float pw, out float slotW, out float y, out float rowH)
+        static void PanelGeometry(float text, out float ph, out float pw, out float slotW, out float y, out float rowH)
         {
             ph = Mathf.Round(Screen.height * 0.16f);
             pw = Mathf.Round(ph * 48f / 80f);
-            slotW = pw + 8 + Mathf.Max(110f, Screen.width * 0.09f);
+            slotW = Mathf.Min(pw + 8 + Mathf.Max(110f, Screen.width * 0.09f, text), (Screen.width - 10) / SaveGame.PartySize - 8);
             rowH = SmallFontSize + 6;
             y = Screen.height - rowH - 4 - rowH - 6 - ph;   // hint, gap, bar, gap, portrait from the bottom up
         }
 
         void DrawPanel()
         {
-            PanelGeometry(out float ph, out float pw, out float slotW, out float y, out float rowH);
-            float x0 = 10;
+            float x0 = 10, widest = 0;
             var members = Members;
+            for (int i = 0; i < SaveGame.PartySize; i++)
+                if (!members[i].IsEmpty) widest = Mathf.Max(widest, label.CalcSize(new GUIContent(NameLine(i, members[i]))).x + 1, small.CalcSize(new GUIContent(ClassLine(members[i]))).x + 1);
+            PanelGeometry(widest, out float ph, out float pw, out float slotW, out float y, out float rowH);
             for (int i = 0; i < SaveGame.PartySize; i++)
             {
                 var c = members[i];
@@ -287,8 +290,8 @@ namespace DreamForge.World
                 if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  {ProgramText.In("(empty)", "(leer)")}", Color.gray, small); continue; }
                 if (portraits[i] != null) HdArt.Draw(new Rect(x, y, pw, ph), portraits[i]);
                 float tx = x + pw + 8, tw = slotW - pw - 8;
-                Draw(new Rect(tx, y, tw, label.fontSize + 6), $"{i + 1} {Title(c.Name)}", new Color(1, 0.88f, 0.6f), label);
-                Draw(new Rect(tx, y + label.fontSize + 6, tw, small.fontSize + 6), ClassLine(c), new Color(0.85f, 0.85f, 0.8f), small);
+                Draw(new Rect(tx, y, tw, label.fontSize + 6), NameLine(i, c), new Color(1, 0.88f, 0.6f), label);
+                Draw(new Rect(tx, y + label.fontSize + 6, tw, 3 * small.fontSize), ClassLine(c), new Color(0.85f, 0.85f, 0.8f), small);
                 // hit point bar
                 float frac = c.MaxHitPoints > 0 ? Mathf.Clamp01((float)c.HitPoints / c.MaxHitPoints) : 0;
                 var bar = new Rect(x, y + ph + 6, slotW, rowH);
@@ -298,6 +301,8 @@ namespace DreamForge.World
             }
             Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), ProgramText.In("1-4 character   C sheet   P party", "1-4 Figur   C Charakterbogen   P Gruppe"), Color.gray, small);
         }
+
+        static string NameLine(int slot, Character c) => $"{slot + 1} {Title(c.Name)}";
 
         string HpLabel => text != null ? Word(TextLayout.HitPointsLabel, 1, 0) : "H.P.";
 
