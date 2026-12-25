@@ -21,6 +21,54 @@ namespace DreamForge.Games
         public StoryShape(SpriteKind kind, int type, int passing = -1) => (Kind, Type, Passing) = (kind, type, passing);
     }
 
+    /// <summary>
+    /// An edition of a game in another language, played by the rules and tables of the English one: its programs'
+    /// sentences, and the layouts of the screens its program arranges otherwise.
+    /// </summary>
+    public sealed class LanguageEdition
+    {
+        /// <summary>The program files; the first one says whether the files played are this edition's.</summary>
+        public ProgramPhrases[] Programs;
+        public InventoryLayout Inventory;
+        public DialogueLayout Dialogue;
+        /// <summary>The entries of each RES file whose picture is another than in the English edition (writing in it), by "RES0".</summary>
+        public IReadOnlyDictionary<string, int[]> Pictures;
+
+        /// <summary>A film whose file is cut off on the edition's own disc, and the length it has there.</summary>
+        public string CutFilm;
+        public long CutFilmLength;
+
+        /// <summary>The bytes of a film file: the English edition's, where <paramref name="own"/> is the cut one and the English files are there. Up to the cut both are the same film.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: the English film rather than one that breaks off; the original plays what its disc holds")]
+        internal byte[] WholeFilm(string game, string name, byte[] own)
+        {
+            if (name != CutFilm || own.Length != CutFilmLength) return own;
+            string path = DataPaths.FindFile(DataPaths.OwnFolders(DataPaths.Load(out _), game), name);
+            return path == null ? own : System.IO.File.ReadAllBytes(path);
+        }
+
+        /// <summary>
+        /// <see cref="Pictures"/> when the files <paramref name="read"/> gives are this edition's, told by the letters of
+        /// their font, else null. The HD pictures are made from the English edition, so these are drawn from the originals.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "HD pictures; the original has only its own art")]
+        public IReadOnlyDictionary<string, int[]> OwnPictures(Func<string, byte[]> read) => new ScreenArt(read).HasUmlauts ? Pictures : null;
+
+        /// <summary>The edition's sentences by the English ones; null when the files <paramref name="read"/> gives are another edition's.</summary>
+        internal Dictionary<string, string> Phrases(Func<string, byte[]> read)
+        {
+            var phrases = new Dictionary<string, string>();
+            for (int k = 0; k < Programs.Length; k++)
+            {
+                byte[] program = null;
+                try { program = read(Programs[k].File); }
+                catch (Exception) { }                                   // a missing program: its sentences stay English
+                if (!Programs[k].Read(program, phrases) && k == 0) return null;
+            }
+            return phrases;
+        }
+    }
+
     /// <summary>What a game whose world runs on the simulation adds to its profile.</summary>
     public sealed class WorldRules
     {
@@ -93,6 +141,8 @@ namespace DreamForge.Games
         public InventoryLayout Inventory;
         /// <summary>The conversation screen's layout; null: none.</summary>
         public DialogueLayout Dialogue;
+        /// <summary>The game's edition in another language than its tables hold; null: none.</summary>
+        public LanguageEdition Edition;
         /// <summary>The spells' tables and texts of the program (slots, ability tables, names, the spell panels' layout); null: none.</summary>
         public SpellTables Spells;
         /// <summary>The save and load screens' layout (<see cref="GameState.SaveScreen"/>); null: none.</summary>
@@ -162,8 +212,9 @@ namespace DreamForge.Games
             var npcs = NpcTypes.Parse(read("NPCS.DAT"), npcLayout);
             g.ItemTypes = ItemTypes.Parse(read("OBJECTS.DAT"));
             g.SetItemTables(w.Items);
-            g.InventoryLayout = w.Inventory;
-            g.DialogueLayout = w.Dialogue;
+            var phrases = w.Edition?.Phrases(read);
+            g.InventoryLayout = phrases != null ? w.Edition.Inventory : w.Inventory;
+            g.DialogueLayout = phrases != null ? w.Edition.Dialogue : w.Dialogue;
             g.TitleLayout = w.Title;
             g.Spells = w.Spells ?? new SpellTables();
             g.SaveScreen = w.SaveScreen;
@@ -220,14 +271,19 @@ namespace DreamForge.Games
             g.View = ViewTables.Read(read("SINTAB"), profile.View?.AngleTablesOnly ?? false);
             g.PaletteSetByLevel = Enumerable.Range(0, levels.Count).Select(n => PlayScreen.PaletteSet(profile.Screen, n)).ToArray();
             g.PictureSetByLevel = types.LevelPictureSets;
-            g.Art = new ScreenArt(read) { Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
+            g.Art = new ScreenArt(read) { Phrases = phrases, Portraits = profile.Text ?? new CharacterTextLayout(), Layout = profile.Screen };
             g.Art.ReadBases(init, w.HudEntry, w.PortraitEntry, w.ViewPictureEntry);     // res_init_read_entry
             g.Art.ItemPictureBase = Decals.TextureBase(init, w.Inventory?.ItemPictureEntry ?? -1);
             g.Automap.Layout = w.Automap;          // stage "automap", area 1
             g.Automap.IsAlly = w.IsAllyType;
             // ==== Stage "films and credits", area 4: the films and the credits (begin) ====
             if (w.FilmFile != null)                                     // a missing file throws, which the player takes as no film
-                g.FilmSource = n => new System.IO.MemoryStream(read(string.Format(System.Globalization.CultureInfo.InvariantCulture, w.FilmFile, n)), false);
+                g.FilmSource = n =>
+                {
+                    string name = string.Format(System.Globalization.CultureInfo.InvariantCulture, w.FilmFile, n);
+                    byte[] film = read(name);
+                    return new System.IO.MemoryStream(w.Edition?.WholeFilm(profile.Key, name, film) ?? film, false);
+                };
             if (w.FilmNames != null)
                 g.FilmSource = n => n < 0 || n >= w.FilmNames.Length || w.FilmNames[n] == null ? null : new System.IO.MemoryStream(read(w.FilmNames[n]), false);
             if (w.FilmTracks != null)

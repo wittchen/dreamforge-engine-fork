@@ -35,6 +35,9 @@ namespace DreamForge.Simulation
     /// <summary>Where the inventory screen draws and takes clicks, and which pictures, strings and colours it uses.</summary>
     public sealed class InventoryLayout
     {
+        /// <summary>A copy to change a few places in (<see cref="ScreenArt.Phrases"/>: an edition in another language).</summary>
+        public InventoryLayout Copy() => (InventoryLayout)MemberwiseClone();
+
         // ---- the screen ----
         /// <summary>Columns of one member's part of the screen; rows of the screen.</summary>
         public int MemberWidth, ScreenRows;
@@ -126,6 +129,8 @@ namespace DreamForge.Simulation
         public int SheetFont, SheetTitle1 = -1, SheetTitle1Row, SheetTitle2 = -1, SheetTitle2Row;
         /// <summary>Rows of the classes, the levels (string <see cref="LevelString"/>), the alignment, race and sex.</summary>
         public int ClassRow, LevelRow, LevelString = -1, AlignmentRow, RaceRow;
+        /// <summary>The row of its own the third class has; -1: it stands with the others.</summary>
+        public int ThirdClassRow = -1;
         /// <summary>First strings of the class, alignment, race and sex names.</summary>
         public int ClassNames = -1, AlignmentNames = -1, RaceNames = -1, SexNames = -1;
         /// <summary>The ability labels: first string, first row, row step, column; the right edges of the current and rolled scores.</summary>

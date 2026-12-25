@@ -205,7 +205,7 @@ namespace DreamForge.Games
         public static void ShowTimeOfDay(GameState g)
         {
             int hour = g.Clock.TimeOfDay >> 16;
-            g.PostMessage(string.Format(TimeOfDayFormat, hour, (hour + 1) % 24));
+            g.PostMessage(string.Format(g.Phrase(TimeOfDayFormat), hour, (hour + 1) % 24));
             MessageLine.Draw(g);
         }
 

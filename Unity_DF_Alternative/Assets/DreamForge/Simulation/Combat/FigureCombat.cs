@@ -75,7 +75,7 @@ namespace DreamForge.Simulation
             if (hit != MonsterHit.Hit)
             {
                 if (hit == MonsterHit.Stoneskin) MemberEffects.StoneskinBlow(g, target);
-                if (target >= 0) g.PostMessage(string.Format(g.Combat.Texts.FigureMisses, type.Name));
+                if (target >= 0) g.PostMessage(string.Format(g.Phrase(g.Combat.Texts.FigureMisses), type.Name));
                 if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, SoundQueue.FullVolume, 0, 1);
                 yield break;
             }

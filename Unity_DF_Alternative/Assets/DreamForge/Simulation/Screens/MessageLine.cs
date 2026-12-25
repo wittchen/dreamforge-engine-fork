@@ -41,7 +41,7 @@ namespace DreamForge.Simulation
                 }
                 foreach (char c in g.MessageText)
                 {
-                    if (c < GameFont.Characters) g.Screen.Message.DrawShaded(Picture.Of(font.Sheet, c, font.Res, font.Entry), col, l.TextRow, 0, l.Box);
+                    g.Screen.Message.DrawShaded(Picture.Of(font.Sheet, GameFont.Glyph(c), font.Res, font.Entry), col, l.TextRow, 0, l.Box);
                     col += font.Advance(c);
                 }
             }

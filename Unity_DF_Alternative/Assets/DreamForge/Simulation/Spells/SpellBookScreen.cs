@@ -249,7 +249,7 @@ namespace DreamForge.Simulation
                 {
                     if (art != null && art.HudBase >= 0 && l != null)
                         page.Draw(art.Sprite(0, art.HudBase + (kind == SpellBooks.Mage && l.MageButtons != -1 ? l.MageButtons : l.Buttons + kind), k == selected ? 1 : 0), k * ButtonStep + ButtonCol, ButtonRow);
-                    string word = k == DoneButton ? l?.Done : g.Party[k].Name;
+                    string word = k == DoneButton ? g.Phrase(l?.Done) : g.Party[k].Name;
                     Centred(page, font, b, k != selected ? 2 : l?.TabRow ?? 1, k * ButtonStep + ButtonCol + 1, ButtonTextWidth, word, l?.TabNameFrom ?? int.MinValue);
                 }
             }
@@ -258,8 +258,8 @@ namespace DreamForge.Simulation
                 var row = b.Rows[level];
                 for (int k = 0; k < row.Length; k++) row[k] = new SpellBookColumn { Id = -1, Count = -1 };
                 int listRow = l?.ListRows[level] ?? 0, listCol = l?.ListCols[level] ?? 0;
-                Centred(page, font, b, listRow + TitleRow, listCol, TitleWidth, string.Format(l?.LevelFormat ?? "{0}", level + 1));
-                Centred(page, font, b, listRow + SlotsRow, listCol, TitleWidth, string.Format(l?.MaxFormat ?? "{0}", points[level]));
+                Centred(page, font, b, listRow + TitleRow, listCol, TitleWidth, string.Format(g.Phrase(l?.LevelFormat ?? "{0}"), level + 1));
+                Centred(page, font, b, listRow + SlotsRow, listCol, TitleWidth, string.Format(g.Phrase(l?.MaxFormat ?? "{0}"), points[level]));
                 listRow += FirstSpell;
                 int column = 0;
                 int spells = (kind == SpellBooks.Mage ? t.MageSpellsPerLevel : t.PriestSpellsPerLevel)[level];

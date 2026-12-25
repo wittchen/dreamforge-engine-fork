@@ -40,7 +40,7 @@ Each place with a `steamapps` folder is a library. Its `steamapps/libraryfolders
 
 ### Which folder is English
 
-A collection holds some games in more than one language: the Ravenloft collection has *Strahd's Possession* as `RAV1 - Ravenloft - Strahd's Possession-ENG` and `…-GER`. The engine is written for the English release. Its German disc differs: other sizes of `T`, `CODE.2`, `RES9` and `RES10`, and its files lie at the image's root instead of in `RLOFT/`.
+A collection holds some games in more than one language: the Ravenloft collection has *Strahd's Possession* as `RAV1 - Ravenloft - Strahd's Possession-ENG` and `…-GER`. The engine is written for the English release, and plays the German one of *Strahd's Possession* too (*Two languages* below). The German disc differs: other sizes of `T`, `CODE.2`, `RES9` and `RES10`, and its files lie at the image's root instead of in `RLOFT/`.
 
 The setup doesn't guess from the folder name. It reads the launcher's catalog `Launcher/contents.json`, which the collection's own launcher uses to start the language a player picks. For each game the catalog has its app id (`"ID"`), its collection (`"ParentID"`) and one folder per language:
 
@@ -50,7 +50,16 @@ The setup doesn't guess from the folder name. It reads the launcher's catalog `L
                  "Deutsch": "/games/RAV1 - Ravenloft - Strahd's Possession-GER/" } }
 ```
 
-The setup takes the folder named `"English"`. Every collection carries the launcher's whole catalog, other collections' games included, so the first collection that also holds the game's folder counts. A folder the player chooses by hand gets its language from the nearest catalog above it, and a language other than English gives a warning.
+The setup takes the folder named `"English"`. Every collection carries the launcher's whole catalog, other collections' games included, so the first collection that also holds the game's folder counts. A folder the player chooses by hand gets its language from the nearest catalog above it, and a language other than English gives a warning, unless the engine plays that edition.
+
+### Two languages
+
+`GameProfile.Edition` names a game's edition in another language (*Strahd's Possession*: `de`, *Deutsch* in the catalog, and the SHA-256 of its `CODE.2`). Its folders stand in `data-path.txt` under a key of their own, `strahd-de`; its CD folder is `<CD folders>/strahd-de/`, so neither edition touches the other's lines or files.
+
+- **Set up** takes the English edition, and the German one when the catalog has no English folder.
+- **The switch *English | Deutsch*** stands in the corner of the tile's title picture when `data-path.txt` names both editions, or names one and the launcher's catalog above its folder has the other whole (`GameSetup.Beside`). The first click on an edition that isn't set up sets it up, with the line's progress and *Cancel* as ever, and then plays it; after a stop the click goes on. Later clicks only change the language. Like *Play*, the switch is off while something runs.
+- **The language** is in `settings.json` (`"languages": { "strahd": "de" }`), also for a start with `-game strahd`. `DataPaths.EditionKey` turns it into the key whose folders are read; a language that isn't set up counts as English, and a game that has only the other edition plays that one. Saves, `GAME.OPT` and the HD folder belong to the game, not to the edition.
+- **Choose folder** tells the editions by the checksum of `CODE.2`, not by the folder's name, so a German copy without a catalog (GOG) is set up as such. It is offered only while a game can't start: a German copy without a catalog beside an English one that plays has to be named in `data-path.txt` by hand.
 
 ## What is unpacked
 
@@ -77,7 +86,7 @@ Names in the image have to be file names on Windows, Linux and macOS alike: prin
 
 ## `data-path.txt`
 
-`DataPaths.Save(file, entries, out error, startFrom)` sets `<key>.install` and `<key>.cd`. Lines with these keys get the new path in their place (every such line, since `Parse` reads the last one); an entry whose path is null takes its lines out. All other lines, comments included, stay as they were, and new keys are added at the end. The new text goes to `data-path.txt.part` first and then replaces the old file; a `data-path.txt` that is a link is written through, so the link stays. One save runs at a time. `DataPaths.Merge` is the same without a file. It refuses a key or path that `Parse` could not read back: an empty one, one that starts or ends with a space, a key with `=` or a leading `#`, a line break in either.
+`DataPaths.Save(file, entries, out error, startFrom)` sets `<key>.install` and `<key>.cd`. Lines with these keys get the new path in their place (every such line, since `Parse` reads the last one); an entry whose path is null takes its lines out. All other lines, comments included, stay as they were, and new keys are added at the end. The new text goes to `data-path.txt.part` first and then replaces the old file; a `data-path.txt` that is a link is written through, so the link stays; one that leads nowhere is refused, and nothing is written. One save runs at a time. `DataPaths.Merge` is the same without a file. It refuses a key or path that `Parse` could not read back: an empty one, one that starts or ends with a space, a key with `=` or a leading `#`, a line break in either.
 
 `Install` passes the `data-path.txt` the engine reads now (`DataPaths.Load`) as `startFrom`: a new file starts from its text, so the other games' lines stay readable (in the editor, the file at the top of the repository). If afterwards the engine still reads another file first (`DREAMFORGE_DATA_PATH`), `SetupResult.Warning` says so.
 
@@ -90,13 +99,17 @@ The screen calls only these. None of them throws; every outcome is a value with 
 // libraries once: SteamLibraries.Libraries(SteamLibraries.Candidates()).
 GameSource SteamCollections.Find(GameProfile profile, IReadOnlyList<string> libraries = null)
 // The same with everything given (tests, probes): Steam folders or libraries in steamPlaces, null = this computer's.
-GameSource GameSetup.FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null)
+GameSource GameSetup.FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null,
+                                 GameEdition edition = null)
 // A folder the player chose: a collection (needs gameAppId), a game's folder, or the installed folder itself. With
 // programFile only an installed folder that also holds the game's own program counts (GameProfile.ProgramFile); with
 // requiredFiles (GameCheck.RequiredFiles) a copy that lacks one of them, installed and on its image, has a Problem but
 // keeps its InstallFolder: the game is there, the copy is not whole.
 GameSource GameSetup.FromFolder(string key, string folder, uint? gameAppId = null, string programFile = null,
-                                IEnumerable<string> requiredFiles = null)
+                                IEnumerable<string> requiredFiles = null, GameEdition edition = null)
+// The other edition of a game that is set up, from the catalog above its installed folder; null: there is none.
+GameSource GameSetup.Beside(string key, string install, uint gameAppId, GameEdition edition, bool english,
+                            string programFile = null, IEnumerable<string> requiredFiles = null)
 // The games in a chosen folder: Found (can't start yet, can be set up), Ready (start already, left as they are), Broken
 // (there, but the copy can't be set up), and Message, the screen's sentence about what isn't set up.
 FolderScan FirstTimeSetup.InFolder(IEnumerable<(SetupGame Game, bool CanStart)> games, string folder,

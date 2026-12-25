@@ -518,7 +518,7 @@ namespace DreamForge.Simulation
             }
             p.ShowBack();
             (g.SaveScreen?.Panel ?? MessagePanelLayout.Default).Frame(p.Draw, g.Art, g.Random, l.DropFrameRow, l.DropFrameCol, l.DropFrameRows, l.DropFrameCols);
-            TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.DropTextRow, l.DropTextCol, l.DropLineStep, l.DropTextWidth, l.DropPrompt);
+            TextWrap.Draw(p.Draw, g.Art?.Font(l.Font), false, l.DropTextRow, l.DropTextCol, l.DropLineStep, l.DropTextWidth, g.Phrase(l.DropPrompt));
             DrawPartyPanel(g);
             p.Show(p.DrawPage);
             p.DrawPage ^= 1;

@@ -21,6 +21,8 @@ namespace DreamForge.Simulation
         public string Key, Title;
         public uint? SteamAppId;
         public string ProgramFile;
+        /// <summary>The game's edition in another language (GameProfile.Edition); null: none.</summary>
+        public GameEdition Edition;
     }
 
     /// <summary>What <see cref="FirstTimeSetup.InFolder"/> found in a folder the player chose.</summary>
@@ -102,9 +104,8 @@ namespace DreamForge.Simulation
         public static List<SetupGame> Wanted(IEnumerable<(SetupGame Game, bool CanStart)> games, IReadOnlyDictionary<string, string> dataPath) =>
             games.Where(g => !g.CanStart && g.Game.SteamAppId != null && !Named(dataPath, g.Game.Key)).Select(g => g.Game).ToList();
 
-        /// <summary>True when <paramref name="dataPath"/> has a line for game <paramref name="key"/>.</summary>
-        public static bool Named(IReadOnlyDictionary<string, string> dataPath, string key) =>
-            dataPath != null && (dataPath.ContainsKey(key + ".install") || dataPath.ContainsKey(key + ".cd"));
+        /// <summary>True when <paramref name="dataPath"/> has a line for game <paramref name="key"/> or for another edition of it.</summary>
+        public static bool Named(IReadOnlyDictionary<string, string> dataPath, string key) => DataPaths.IsNamed(dataPath, DataPaths.EditionKey(dataPath, key));
 
         /// <summary>
         /// Looks for each of <paramref name="games"/> with <paramref name="find"/> (the game list: SteamCollections.Find over

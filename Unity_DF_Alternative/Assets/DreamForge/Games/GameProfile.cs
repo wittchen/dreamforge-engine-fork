@@ -62,6 +62,8 @@ namespace DreamForge.Games
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "HD pictures the player can load; the original has only its own art")]
         public HdPackageInfo HdPictures;
+        /// <summary>The game's edition in another language that the engine plays too, for the first-time setup and the game list; null = none.</summary>
+        public GameEdition Edition;
         /// <summary>The key of the game from whose slots, as its own load screen shows them, a new game takes over a party (<see cref="ProgramConfig.PartySaves"/>); null = none.</summary>
         public string PartyFrom;
         /// <summary>The picture on the game's tile in the game list, read from its own files; null = a grey tile.</summary>

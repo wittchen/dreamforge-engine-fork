@@ -304,7 +304,7 @@ namespace DreamForge.Simulation
                 if (g.Numbers.ItemTrap != null) yield return Request.Call(g.Numbers.ItemTrap(g, g.Here.FloorItems[index]));
                 FloorItems.Take(g, index);
                 var info = g.ItemTypes?[type];
-                string text = g.Clicks.PickUpMessage + (g.ItemTypes != null ? g.ItemTypes.Name(type) : "");
+                string text = g.Phrase(g.Clicks.PickUpMessage) + (g.ItemTypes != null ? g.ItemTypes.Name(type) : "");
                 if (g.HeldFlag != 0 && info != null && info.Enchantment != 0) text += " +" + info.Enchantment;
                 g.PostMessage(text);    // hud_msg_post
                 if (g.Story != null) yield return Request.Call(g.Story.ItemPickedUp(type));
@@ -586,7 +586,7 @@ namespace DreamForge.Simulation
                 Monsters.SnapToGrid(g);
             }
             var t = g.Clicks;
-            g.PostMessage(g.StepMovement ? t?.SteppingOn ?? "" : t?.SteppingOff ?? "");
+            g.PostMessage(g.Phrase(g.StepMovement ? t?.SteppingOn ?? "" : t?.SteppingOff ?? ""));
         }
 
         /// <summary>

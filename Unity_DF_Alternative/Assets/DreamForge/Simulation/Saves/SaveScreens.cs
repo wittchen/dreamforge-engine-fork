@@ -95,8 +95,8 @@ namespace DreamForge.Simulation
             return Going;
         }
 
-        // isalnum, isspace, ispunct of the C locale.
-        static bool Takes(int c) => TextEntry.IsAlnum(c) || TextEntry.IsSpace(c) || TextEntry.IsPunct(c);
+        // isalnum, isspace, ispunct of the C locale, and the German program's letters.
+        static bool Takes(int c) => TextEntry.IsAlnum(c) || TextEntry.IsSpace(c) || TextEntry.IsPunct(c) || TextEntry.IsUmlaut(c);
     }
 
     public static class SaveScreens
@@ -122,7 +122,7 @@ namespace DreamForge.Simulation
             for (int slot = 0; slot < SaveGames.LastSlot; slot++)
             {
                 int n = slot + 1;
-                list.Names[n] = store != null && store.Exists(n) ? SaveGames.SlotName(store, n) : l.Empty;
+                list.Names[n] = store != null && store.Exists(n) ? SaveGames.SlotName(store, n) : g.Phrase(l.Empty);
                 int row = l.NameRow + slot * l.SlotRows;
                 list.Strips[slot] = Grab(page, l.NameCol, row, l.StripCols, l.StripRows);
                 Button(g, l, buttons, slot, slot * 2);
@@ -294,7 +294,7 @@ namespace DreamForge.Simulation
                 g.Screen.ClosePage();
                 var result = new Out<int>();
                 yield return Request.Call(screen(layout, result));
-                if (result.Value == Failed) yield return Request.Call(MessagePanel.Show(g, failed(layout)));
+                if (result.Value == Failed) yield return Request.Call(MessagePanel.Show(g, g.Phrase(failed(layout))));
                 g.Screen.CloseFull();
                 yield return Request.Call(ViewRedraw.Redraw(g));
             }
@@ -316,7 +316,7 @@ namespace DreamForge.Simulation
         {
             var l = g.SaveScreen;
             if (l == null || g.SaveStore == null) yield break;
-            if (!SaveGames.Save(g, g.SaveStore, SaveGames.QuickSlot, l.QuickName)) g.PostMessage(l.QuickSaveFailed);
+            if (!SaveGames.Save(g, g.SaveStore, SaveGames.QuickSlot, l.QuickName)) g.PostMessage(g.Phrase(l.QuickSaveFailed));
             else if (l.QuickBeep) g.Events.Post(GameEventKind.Beep);
         }
 
@@ -335,7 +335,7 @@ namespace DreamForge.Simulation
             if (l == null || g.SaveStore == null) yield break;
             var loaded = new Out<bool>();
             if (g.SaveStore.Exists(SaveGames.QuickSlot)) yield return Request.Call(SaveGames.Load(g, g.SaveStore, SaveGames.QuickSlot, loaded));
-            if (!loaded.Value) g.PostMessage(l.QuickRestoreFailed);
+            if (!loaded.Value) g.PostMessage(g.Phrase(l.QuickRestoreFailed));
             else if (l.QuickBeep) g.Events.Post(GameEventKind.Beep);
         }
 

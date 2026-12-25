@@ -2,6 +2,7 @@
 // settings.json, the engine's settings file (docs/architecture.md, "Settings and data"), without Unity, so
 // dotnet/DreamForge.Tests can run it. The game list writes it; a game reads it when its scene starts.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using DreamForge.Core;
 using Newtonsoft.Json;
@@ -38,7 +39,8 @@ namespace DreamForge.Settings
     }
 
     /// <summary>
-    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false } }</c>. A missing or
+    /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false },
+    /// "languages": { "strahd": "de" } }</c>. A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
     /// behaviour. Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
     /// be read is never written over (<see cref="Problem"/>).
@@ -49,9 +51,12 @@ namespace DreamForge.Settings
         public const string FileName = "settings.json";
 
         const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity",
-                     InBetweenKey = "inBetweenFrames";
+                     InBetweenKey = "inBetweenFrames", LanguagesKey = "languages";
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
+
+        /// <summary>The language of each game played in another than English, by the game's key (<see cref="DreamForge.Simulation.DataPaths.Languages"/>).</summary>
+        public readonly Dictionary<string, string> Languages = new Dictionary<string, string>();
 
         /// <summary>The file as read, so that saving keeps what this engine doesn't know.</summary>
         JObject file = new JObject();
@@ -80,6 +85,9 @@ namespace DreamForge.Settings
                 log?.Invoke($"{path} can't be read, defaults: {e.GetType().Name}: {e.Message}");
                 return new EngineSettings { Problem = $"{FileName} can't be read ({e.Message}); fix or remove it and start again" };
             }
+            if (settings.file[LanguagesKey] is JObject languages)
+                foreach (var entry in languages)
+                    if (entry.Value.Type == JTokenType.String) settings.Languages[entry.Key] = (string)entry.Value;
             if (!(settings.file[PresentationKey] is JObject section)) return settings;
 
             var look = section[MouseLookKey];
@@ -136,6 +144,8 @@ namespace DreamForge.Settings
             section[MouseLookKey] = Presentation.MouseLook.ToString();
             section[SensitivityKey] = Presentation.LookSensitivity;
             section[InBetweenKey] = Presentation.InBetweenFrames;
+            if (Languages.Count > 0) file[LanguagesKey] = JObject.FromObject(Languages);
+            else file.Remove(LanguagesKey);
             string folder = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
             File.WriteAllText(path, file.ToString(Formatting.Indented) + "\n");

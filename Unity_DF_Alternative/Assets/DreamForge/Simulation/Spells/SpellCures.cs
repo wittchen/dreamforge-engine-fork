@@ -47,14 +47,14 @@ namespace DreamForge.Simulation
                 if ((pm.Status & CombatRules.StatusDead) == 0)
                 {
                     result = 0;
-                    g.PostMessage(string.Format(t.StillAlive, pm.Name));
+                    g.PostMessage(string.Format(g.Phrase(t.StillAlive), pm.Name));
                 }
                 else if ((pm.Status & ItemRules.StatusGone) != 0) { }
                 else if (pm.Race != PartyMotion.RaceElf)
                 {
                     if (pm.Levels[0] == 0 || pm.Levels[1] == 0 || pm.Levels[2] == 0)
                     {
-                        g.PostMessage(string.Format(t.NotResurrectable, pm.Name));
+                        g.PostMessage(string.Format(g.Phrase(t.NotResurrectable), pm.Name));
                         result = 0;
                     }
                     else if (pm.Ability[AbilityCon] != 0 && pm.Ability[AbilityCon] - pm.BaseAbility[AbilityCon] < 5)
@@ -63,17 +63,17 @@ namespace DreamForge.Simulation
                         pm.Status &= ~CombatRules.StatusDead;
                         pm.Ability[AbilityCon] = (pm.Ability[AbilityCon] - 1) & 0xff;
                         result = 1;
-                        g.PostMessage(string.Format(t.Resurrected, pm.Name));
+                        g.PostMessage(string.Format(g.Phrase(t.Resurrected), pm.Name));
                     }
                     else
                     {
                         result = 0;
-                        g.PostMessage(string.Format(t.NotResurrectable, pm.Name));
+                        g.PostMessage(string.Format(g.Phrase(t.NotResurrectable), pm.Name));
                     }
                 }
                 else
                 {
-                    g.PostMessage(t.NoResurrectElf);
+                    g.PostMessage(g.Phrase(t.NoResurrectElf));
                     result = 0;
                 }
             }

@@ -352,6 +352,13 @@ namespace DreamForge.Simulation
         /// <summary>How long a posted message stays, in ticks.</summary>
         public const int MessageTicks = 0x5a;
 
+        /// <summary>
+        /// A sentence of the game's program, <paramref name="english"/> as the English one holds it, in the language of the
+        /// files played (<see cref="ScreenArt.Phrase"/>).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "each language of the original has a program of its own with its sentences in it")]
+        public string Phrase(string english) => Art == null ? english : Art.Phrase(english);
+
         /// <summary>Shows <paramref name="text"/> in the message line from the next frame for <see cref="MessageTicks"/> ticks.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_msg_post")]
         public void PostMessage(string text)

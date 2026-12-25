@@ -147,8 +147,6 @@ namespace DreamForge.Simulation
         public Action<GameState, int, List<PlacedObject>> RaysLight;
         /// <summary>The doors and locks (column, row) Knock leaves alone; null: none.</summary>
         public Func<GameState, int, int, bool> KnockExempt;
-        /// <summary>Dispel Magic takes the plus a spell gave to what a member carries (P).</summary>
-        public bool DispelsBonus;
         /// <summary>What a cast adds to its message, once (P: no room to rise); null: nothing.</summary>
         public Func<GameState, string> CastAdds;
         /// <summary>The message of a cast that only says it was tried ({0} the member's name; the spell's follows).</summary>

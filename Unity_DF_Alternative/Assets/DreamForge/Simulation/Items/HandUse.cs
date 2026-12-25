@@ -166,7 +166,7 @@ namespace DreamForge.Simulation
                             g.SetHeldItem(-1, 0);
                             break;
                         }
-                    if (k == PartyInventory.PackSlots) g.PostMessage(g.Items.Texts.InventoryFull);
+                    if (k == PartyInventory.PackSlots) g.PostMessage(g.Phrase(g.Items.Texts.InventoryFull));
                 }
             }
             else if ((fl & Mouse.ButtonLeft) != 0)
@@ -288,12 +288,12 @@ namespace DreamForge.Simulation
             var c = g.Party[member];
             if (!HandRules.NeedsHealing(g, member))
             {
-                g.PostMessage(string.Format(g.Items.Texts.NoHealingNeeded, c.Name));
+                g.PostMessage(string.Format(g.Phrase(g.Items.Texts.NoHealingNeeded), c.Name));
                 return;
             }
             if (sound != -1 && soundsAtOnce) SoundQueue.Play(g, g.WorldSoundBase + sound);
             else if (sound != -1) SoundQueue.Queue(g, g.WorldSoundBase + sound, SoundQueue.FullVolume, 1, 1);
-            g.PostMessage(string.Format(g.Items.Texts.FeelsBetter, c.Name));
+            g.PostMessage(string.Format(g.Phrase(g.Items.Texts.FeelsBetter), c.Name));
             HandRules.Heal(g, member, amount);
             UseUp(g, member, hand);
             if (hand != -1) SetHandCooldown(g, member, hand, PotionCooldown);
@@ -312,7 +312,7 @@ namespace DreamForge.Simulation
             int quiver = g.Party[member].Items[PartyInventory.SlotKey];
             if (quiver == -1)
             {
-                g.PostMessage(g.Items.Texts.NoQuiver);
+                g.PostMessage(g.Phrase(g.Items.Texts.NoQuiver));
                 yield break;
             }
             int type = Type(g, quiver).Sub;
@@ -328,7 +328,7 @@ namespace DreamForge.Simulation
                     Containers.SetSlotBonus(g, type, k, 0);
                     break;
                 }
-            if (k == capacity) g.PostMessage(g.Items.Texts.NoArrows);
+            if (k == capacity) g.PostMessage(g.Phrase(g.Items.Texts.NoArrows));
         }
 
         /// <summary>
@@ -352,7 +352,7 @@ namespace DreamForge.Simulation
             int held = g.Party[member].Items[PartyInventory.SlotHand0 + slot];
             if (held == -1)
             {
-                g.PostMessage(g.Items.Texts.NeedSlingStone);
+                g.PostMessage(g.Phrase(g.Items.Texts.NeedSlingStone));
                 yield break;
             }
             bool found = false;
@@ -383,7 +383,7 @@ namespace DreamForge.Simulation
             }
             if (!found)
             {
-                g.PostMessage(g.Items.Texts.NoStones);
+                g.PostMessage(g.Phrase(g.Items.Texts.NoStones));
                 yield break;
             }
             if (Array.IndexOf(g.Items.AimingSlings, slingItem) < 0) yield return Request.Call(ThrownItems.Throw(g, ammo, ammoIdentified, g.Numbers.AheadColumn, member));

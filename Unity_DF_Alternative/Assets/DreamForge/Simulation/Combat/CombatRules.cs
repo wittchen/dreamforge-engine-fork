@@ -668,7 +668,7 @@ namespace DreamForge.Simulation
                             if (c.ClassIds[0] == ItemRules.ClassPaladin) SpellBooks.InitPaladin(g, member, c.Levels[0]);     // DF-E29
                             else SpellBooks.InitCleric(g, member, c.Levels[priestSlot]);
                         }
-                        g.PostMessage(string.Format(g.Combat.Texts.GainsLevel, c.Name));
+                        g.PostMessage(string.Format(g.Phrase(g.Combat.Texts.GainsLevel), c.Name));
                         Advancement.GainLevelHp(g, member, slot, level);
                     }
                 }

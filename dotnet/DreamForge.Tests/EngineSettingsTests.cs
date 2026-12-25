@@ -63,11 +63,13 @@ namespace DreamForge.Tests
             var s = EngineSettings.Load(path, null);
             s.Presentation.MouseLook = MouseLook.Look;
             s.Presentation.LookSensitivity = 0.2;
+            s.Languages["strahd"] = "de";
             s.Save(path);
 
             var again = EngineSettings.Load(path, null);
             Assert.That(again.Presentation.MouseLook, Is.EqualTo(MouseLook.Look));
             Assert.That(again.Presentation.LookSensitivity, Is.EqualTo(0.2));
+            Assert.That(again.Languages, Is.EqualTo(new Dictionary<string, string> { ["strahd"] = "de" }));
             var json = JObject.Parse(File.ReadAllText(path));
             Assert.That((string)json["simulation"]["pathfinder"], Is.EqualTo("Original"));
             Assert.That((bool)json["presentation"]["later"], Is.True);

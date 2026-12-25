@@ -50,6 +50,8 @@ namespace DreamForge.World
 
         /// <summary>Use HD glyphs for the fonts too (off by default).</summary>
         public bool OverrideFonts { get; set; }
+        /// <summary>The entries of each RES file ("RES0") shown from the original although a file is there: the game's files are another edition's than the HD pictures' (Games.LanguageEdition.OwnPictures); null: none.</summary>
+        public IReadOnlyDictionary<string, int[]> Originals { get; set; }
         /// <summary>The HD folder, or null when overrides are off.</summary>
         public string Folder => folder;
         /// <summary>"RES2/7_0" style keys of the overrides loaded so far.</summary>
@@ -61,6 +63,9 @@ namespace DreamForge.World
         public static bool IsOverride(Texture t) => t != null && t.name.EndsWith("(HD override)", StringComparison.Ordinal);
 
         public static bool IsFont(string res, int entry) => res == "RES0" && entry >= FirstFont && entry <= LastFont;
+
+        bool StaysOriginal(string res, int entry) =>
+            (IsFont(res, entry) && !OverrideFonts) || (Originals != null && Originals.TryGetValue(res, out var own) && Array.IndexOf(own, entry) >= 0);
 
         /// <summary>"&lt;entry&gt;" or "&lt;entry&gt;_&lt;frame&gt;" (frame &lt; 0, or an entry of one picture: no suffix).</summary>
         public static string FileName(int entry, int frame, int frames) => frame < 0 || frames <= 1 ? entry.ToString() : $"{entry}_{frame}";
@@ -78,17 +83,17 @@ namespace DreamForge.World
                     string n = Path.GetFileNameWithoutExtension(f);
                     int us = n.IndexOf('_');
                     if (!int.TryParse(us < 0 ? n : n.Substring(0, us), out int e)) continue;
-                    if (IsFont(res, e) && !OverrideFonts) continue;
+                    if (StaysOriginal(res, e)) continue;
                     has = true; break;
                 }
             folderHasFiles[res] = has;
             return has;
         }
 
-        /// <summary>The override for one picture, or null (none, a font while fonts are off, or unreadable).</summary>
+        /// <summary>The override for one picture, or null (none, a font while fonts are off, one of <see cref="Originals"/>, or unreadable).</summary>
         public Image Get(string res, int entry, int frame, int frames)
         {
-            if (folder == null || entry < 0 || (IsFont(res, entry) && !OverrideFonts)) return null;
+            if (folder == null || entry < 0 || StaysOriginal(res, entry)) return null;
             return Named(res, FileName(entry, frame, frames));
         }
 

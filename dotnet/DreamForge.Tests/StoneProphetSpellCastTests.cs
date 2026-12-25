@@ -260,6 +260,19 @@ namespace DreamForge.Tests
             Assert.That((c.HasEffect(recovery), c.HasEffect(bless)), Is.EqualTo((race == 9 && dead, false)));
         }
 
+        /// <summary>Dispelling ends the effects on the party, but not what its own spell gave a weapon (DF-E738).</summary>
+        [Test]
+        public void DispellingLeavesAWeaponsPlus()
+        {
+            const int bless = 3;
+            var g = Party(ItemRules.ClassFighter, 1);
+            var c = g.Party[0];
+            MemberEffects.Set(c, bless);
+            c.SlotBonus[PartyInventory.SlotHand0] = 2;
+            MemberEffects.DispelMagic(g, -1);
+            Assert.That((c.HasEffect(bless), c.SlotBonus[PartyInventory.SlotHand0]), Is.EqualTo((false, 2)));
+        }
+
         /// <summary>The greatest cure leaves nobody blind but the companion with that one face, whom nothing cures.</summary>
         [Test]
         public void OnlyTheBlindCompanionStaysBlind([Values(0x2d, 0x2e)] int face, [Values] bool companion)

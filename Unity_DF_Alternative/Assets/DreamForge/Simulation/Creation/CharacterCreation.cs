@@ -827,8 +827,8 @@ namespace DreamForge.Simulation
             return line.Text;
         }
 
-        // The characters a name takes: capitals, a space, digits (chargen_edit_name).
-        static bool NameCharacter(int key) => key >= 'A' && key <= 'Z' || key == ' ' || key >= '0' && key <= '9';
+        // The characters a name takes: capitals, a space, digits (chargen_edit_name), and the German program's letters.
+        static bool NameCharacter(int key) => key >= 'A' && key <= 'Z' || key == ' ' || key >= '0' && key <= '9' || TextEntry.IsUmlaut(key);
 
         /// <summary>
         /// The name typed into the field at row <paramref name="row"/> (chargen_edit_name): the member's name emptied, then

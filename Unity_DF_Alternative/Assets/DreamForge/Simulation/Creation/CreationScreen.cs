@@ -338,7 +338,7 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/game/chargen/chargen.c", "chargen_text_load")]
         public string Text(int number)
         {
-            if (number == L.MessageClickAccept) return L.ClickAccept;
+            if (number == L.MessageClickAccept) return G.Phrase(L.ClickAccept);
             return G.Art?.Text(number) ?? "";
         }
 

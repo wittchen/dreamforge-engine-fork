@@ -225,7 +225,7 @@ namespace DreamForge.Games
                         HandUse.ClearHand(g, member, hand);
                         SpellCures.ApplyCure(g, SpellCures.Potion, member, member);
                     }
-                    g.PostMessage(string.Format(cured ? g.Items.Texts.FeelsBetter : g.Items.Texts.NoOintmentNeeded, c.Name));
+                    g.PostMessage(string.Format(g.Phrase(cured ? g.Items.Texts.FeelsBetter : g.Items.Texts.NoOintmentNeeded), c.Name));
                     break;
                 }
                 case 0x7c:

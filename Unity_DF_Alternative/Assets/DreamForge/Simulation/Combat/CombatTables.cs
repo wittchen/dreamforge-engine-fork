@@ -182,7 +182,7 @@ namespace DreamForge.Simulation
         public bool BackstabEndsWithBlow;
         /// <summary>The effect of one who listens: wandering figures are heard eight times as often; -1: none. The figures some of which do not strike while a member has the other effect.</summary>
         public int ListeningEffect = -1, SparedEffect = -1;
-        /// <summary>The status bits of a member who casts nothing (DF-E438); M's petrified have a bit of their own.</summary>
+        /// <summary>The status bits of a member who casts nothing (DF-E438); M's petrified and P's dazed have a bit of their own.</summary>
         public int CannotCast = CombatRules.StatusCannotAct;
         public int[] SparingTypes = Array.Empty<int>();
         /// <summary>

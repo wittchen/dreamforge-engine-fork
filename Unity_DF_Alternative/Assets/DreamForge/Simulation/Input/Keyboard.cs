@@ -40,7 +40,15 @@ namespace DreamForge.Simulation
 
         /// <summary>The code of scan code <paramref name="key"/>; a key behind the table (above 0x58) has none.</summary>
         [OriginalBug("B1064", "presses 0x59 to 0x80 read behind the 89 entries of the code table", "they have code 0", "src/engine/input/keyread.c:144")]
-        static int Code(int key) => key >= 0 && key < CodeTable.Length ? CodeTable[key] : 0;
+        static int Code(int key) => (key & UmlautKey) != 0 ? key & 0xff : key >= 0 && key < CodeTable.Length ? CodeTable[key] : 0;
+
+        // A current key with this bit is a German letter, its code in the low byte.
+        const int UmlautKey = 0x200;
+
+        /// <summary>A German letter's key goes down (<see cref="TextEntry.Typed"/>): it becomes the current key.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the German program has a code table of the German keyboard, where these letters stand on the keys of - [ ; and '; the typed " +
+                                               "character comes by the player's keyboard layout here, so the letters have keys of their own beside the one table")]
+        public static void OnUmlaut(GameState g, int code) => g.Input.Key = UmlautKey | code;
 
         /// <summary>
         /// Removes <paramref name="key"/> from the held keys (closing the gap); the newest remaining held key, or none,

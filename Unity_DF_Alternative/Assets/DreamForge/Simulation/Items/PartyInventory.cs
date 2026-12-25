@@ -493,7 +493,7 @@ namespace DreamForge.Simulation
                 int slot = FreePackSlot(g, member);
                 if (slot == -1)
                 {
-                    g.PostMessage(g.Items.Texts.InventoryFull);
+                    g.PostMessage(g.Phrase(g.Items.Texts.InventoryFull));
                     return;
                 }
                 Put(g, member, slot, held, g.HeldFlag, g.HeldBonus);

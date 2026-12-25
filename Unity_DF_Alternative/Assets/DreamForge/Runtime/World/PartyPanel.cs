@@ -192,7 +192,7 @@ namespace DreamForge.World
             .Where(i => c.ClassIds[i] >= 0)
             .Select(i => $"{Title(CharacterText.Name(text, TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
 
-        static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(s.ToLowerInvariant());
+        static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
 
         string Summary(Character c) => $"{c.Name} ({RaceName(c)} {ClassLine(c)}, HP {c.HitPoints}/{c.MaxHitPoints})";
 

@@ -219,12 +219,12 @@ namespace DreamForge.Simulation
             var t = g.Spells;
             string name = SpellBooks.Name(g, spell) + (result.Value == Cast ? t.CastAdds?.Invoke(g) : null);
             if (result.Value == Refused) yield break;       // told already; used up as from the book
-            if (result.Value == SpellCast.Cast) g.PostMessage(string.Format(t.Casts, c.Name) + name);
-            else if (result.Value == SpellCast.Failed) g.PostMessage(t.Fails);
-            else if (result.Value == SpellCast.CastNotUsed) g.PostMessage(string.Format(t.Casts, c.Name) + name);   // B085: as a cast
+            if (result.Value == SpellCast.Cast) g.PostMessage(string.Format(g.Phrase(t.Casts), c.Name) + name);
+            else if (result.Value == SpellCast.Failed) g.PostMessage(g.Phrase(t.Fails));
+            else if (result.Value == SpellCast.CastNotUsed) g.PostMessage(string.Format(g.Phrase(t.Casts), c.Name) + name);   // B085: as a cast
             else
             {
-                if (result.Value != Declined) g.PostMessage(t.Aborted);
+                if (result.Value != Declined) g.PostMessage(g.Phrase(t.Aborted));
                 c.Items[slot] = savedItem;
                 PartyInventory.SetSlotIdentified(g, member, slot, savedIdentified);
             }

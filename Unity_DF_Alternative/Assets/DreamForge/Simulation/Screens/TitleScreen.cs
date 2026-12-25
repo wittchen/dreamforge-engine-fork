@@ -233,7 +233,7 @@ namespace DreamForge.Simulation
             Draw(g, l.Background, (0, 0));
             for (int piece = 0; piece < l.LogoEnd.Length; piece++) Draw(g, l.Logo + piece, l.LogoEnd[piece]);
             var font = g.Art?.Font(l.VersionFont);
-            if (font != null) page.Text(font, l.Version, 0, 0);
+            if (font != null) page.Text(font, g.Phrase(l.Version), 0, 0);
             g.Screen.Version++;
         }
 

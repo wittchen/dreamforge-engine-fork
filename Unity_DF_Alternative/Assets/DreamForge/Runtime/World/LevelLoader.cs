@@ -100,7 +100,7 @@ namespace DreamForge.World
         {
             get
             {
-                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts };
+                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile) };
                 return hdArt;
             }
         }

@@ -80,6 +80,15 @@ namespace DreamForge.Simulation
             return f;
         }
 
+        /// <summary>The game's fonts have the German letters (<see cref="GameFont.Glyph"/>): the German files are played.</summary>
+        public bool HasUmlauts => Font(0)?.Advance('\u008e') > 0;
+
+        /// <summary>The sentences of the program of an edition in another language, by the English ones (S: StrahdGerman); null: the English edition.</summary>
+        public IReadOnlyDictionary<string, string> Phrases;
+
+        /// <summary>A sentence the engine's tables hold in English (<paramref name="english"/>), in the language of the files played; as it is when the edition has no other.</summary>
+        public string Phrase(string english) => english != null && Phrases != null && Phrases.TryGetValue(english, out string s) ? s : english;
+
         /// <summary>String <paramref name="number"/> of the game's strings (res_string_get); empty when missing.</summary>
         public string Text(int number)
         {

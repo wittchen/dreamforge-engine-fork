@@ -121,7 +121,7 @@ namespace DreamForge.Simulation
                 for (int k = 0; k < Character.Classes; k++)
                     if (c.ClassIds[k] == ItemRules.ClassCleric) SpellBooks.FitPriestSlots(g, member, c.Levels[k]);
                 if (SpellPanels.Shows(g, member)) g.SpellPanelOpen[SpellPanels.Of(g, member)] = SpellPanels.Redraw;
-                g.PostMessage(string.Format(g.Combat.Texts.LosesLevel, c.Name));
+                g.PostMessage(string.Format(g.Phrase(g.Combat.Texts.LosesLevel), c.Name));
                 DrainLevelHp(g, member, cls, oldLevel);
                 return;
             }

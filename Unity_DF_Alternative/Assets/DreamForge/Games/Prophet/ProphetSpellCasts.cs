@@ -506,6 +506,8 @@ namespace DreamForge.Games
 
         /// <summary>All magic on the party ends, and every missile within four cells is gone.</summary>
         [PortedFrom("prophet-code2", "0x0001ed0c, 0x0001e8d8")]
+        [OriginalBug("DF-E738", "it took the plus the party's own spell had given a weapon too, as did a figure that dispels and the member's death",
+                     "Thomas, 25.12.2026: the weapon keeps it until midnight, as in Menzoberranzan", "0x0001cc88")]
         static IEnumerable<Request> Dispel(GameState g, int caster, int sound, int anim)
         {
             const int cells = 4;

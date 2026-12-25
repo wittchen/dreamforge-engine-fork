@@ -11,10 +11,35 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
+    /// <summary>
+    /// The edition of a game in another language that the engine plays beside the English one (S: the German one). Its
+    /// files stand in data-path.txt under a key of their own; saves, options and HD pictures are the game's.
+    /// </summary>
+    [NotOriginal(NotOriginalKind.Addition, "one engine for both editions of a game; the original's German edition is a program of its own")]
+    public sealed class GameEdition
+    {
+        /// <summary>The language in settings.json and behind the game's key ("de": strahd-de.install).</summary>
+        public string Language;
+        /// <summary>The language's name in the Steam launcher's catalog and on the game's tile ("Deutsch").</summary>
+        public string Name;
+        /// <summary>The SHA-256 of the edition's CODE.2 in small hex digits: it tells the edition where no catalog does.</summary>
+        public string ProgramSha256;
+
+        public string Key(string game) => game + "-" + Language;
+
+        /// <summary>True when the CODE.2 in <paramref name="install"/> is this edition's.</summary>
+        public bool IsIn(string install)
+        {
+            using (var file = File.OpenRead(DataPaths.FindFile(new[] { install }, GameSetup.InstallMarker)))
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").Equals(ProgramSha256, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     /// <summary>Where one game's files are, as <see cref="GameSetup.FindOnSteam"/> or <see cref="GameSetup.FromFolder"/> found them.</summary>
     public sealed class GameSource
     {
-        /// <summary>The game's key in data-path.txt.</summary>
+        /// <summary>The key in data-path.txt: the game's, or its other edition's (<see cref="GameEdition.Key"/>).</summary>
         public string Key;
         /// <summary>The installed game's folder, the one that holds CODE.2: data-path.txt's "key.install". Only ever read.</summary>
         public string InstallFolder;
@@ -100,9 +125,9 @@ namespace DreamForge.Simulation
         /// <paramref name="steamPlaces"/>, Steam folders or libraries: <see cref="SteamLibraries.Libraries"/> once for
         /// all games, or tests and probes). The collection's launcher catalog names the game's folder per language; the
         /// English one is taken. Every collection carries the whole catalog, so the first collection that also holds the
-        /// folder counts. Looks at the disks: call it off the main thread. Never null; see <see cref="GameSource.Problem"/>.
+        /// folder counts. Without the English folder the one of <paramref name="edition"/> is taken. Looks at the disks: call it off the main thread. Never null; see <see cref="GameSource.Problem"/>.
         /// </summary>
-        public static GameSource FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null)
+        public static GameSource FindOnSteam(string key, uint gameAppId, IEnumerable<uint> collectionAppIds, IEnumerable<string> steamPlaces = null, GameEdition edition = null)
         {
             try
             {
@@ -120,7 +145,7 @@ namespace DreamForge.Simulation
                     if (game == null) { problems.Add($"{folder} doesn't list app {gameAppId}"); continue; }
                     // Each collection carries the launcher's whole catalog, other collections' games included: a game whose
                     // folder isn't in this collection is looked for in the next one.
-                    var source = FromCatalog(key, game, $"Steam ({folder})", folder);
+                    var source = FromCatalog(key, game, $"Steam ({folder})", folder, null, edition);
                     if (source.CanSetUp) return source;
                     problems.Add($"{folder}: {source.Problem}");
                     // Only the game's own collection counts: the others carry its entry in their catalog, not its folder.
@@ -141,9 +166,11 @@ namespace DreamForge.Simulation
         /// holds it counts, so another game's folder is never taken for this one. With <paramref name="requiredFiles"/>
         /// (GameCheck.RequiredFiles) each of them has to be in the installed folder or in the CD image's data folder, else
         /// the source has a <see cref="GameSource.Problem"/> but keeps its <see cref="GameSource.InstallFolder"/>: the game
-        /// is there, its copy is not whole. Never null.
+        /// is there, its copy is not whole. A copy of <paramref name="edition"/>, known by its program and not by a folder's
+        /// name, gets that edition's key. Never null.
         /// </summary>
-        public static GameSource FromFolder(string key, string folder, uint? gameAppId = null, string programFile = null, IEnumerable<string> requiredFiles = null)
+        public static GameSource FromFolder(string key, string folder, uint? gameAppId = null, string programFile = null, IEnumerable<string> requiredFiles = null,
+                                            GameEdition edition = null)
         {
             try
             {
@@ -154,18 +181,54 @@ namespace DreamForge.Simulation
                     var games = SteamLauncherCatalog.Read(folder, out string problem);
                     if (games == null) return Fail(key, problem);
                     var game = SteamLauncherCatalog.Find(games, gameAppId.Value);
-                    return game != null ? Whole(FromCatalog(key, game, $"the collection in {folder}", folder, programFile), requiredFiles)
+                    return game != null ? Whole(FromCatalog(key, game, $"the collection in {folder}", folder, programFile, edition), requiredFiles)
                                         : Fail(key, $"the collection in {folder} doesn't list app {gameAppId}");
                 }
                 var source = FromGameFolder(key, folder, $"the folder {folder}", folder, programFile);
                 if (!source.CanSetUp) return source;
                 source.Language = CatalogLanguage(source.InstallFolder, out string collection);
                 if (collection != null) source.ProtectedFolder = collection;
-                if (source.Language != null && !string.Equals(source.Language, SteamLauncherCatalog.English, StringComparison.OrdinalIgnoreCase))
+                if (edition != null && edition.IsIn(source.InstallFolder)) As(source, edition);
+                else if (source.Language != null && !string.Equals(source.Language, SteamLauncherCatalog.English, StringComparison.OrdinalIgnoreCase))
                     source.Warning = Join(source.Warning, $"this is the {source.Language} version; the engine is written for the English one");
                 return Whole(source, requiredFiles);
             }
             catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// The edition of a game that isn't set up yet, beside the one that is: the catalog above
+        /// <paramref name="install"/>, the folder of the edition that is, names the folder per language. Gives
+        /// <paramref name="edition"/>, or with <paramref name="english"/> the English one; null when no catalog or no such
+        /// folder is there, or the copy isn't whole (as for <see cref="FromFolder"/>). Reads a small list and the image's
+        /// directory. Never throws.
+        /// </summary>
+        public static GameSource Beside(string key, string install, uint gameAppId, GameEdition edition, bool english, string programFile = null, IEnumerable<string> requiredFiles = null)
+        {
+            try
+            {
+                for (string at = install == null || !Directory.Exists(install) ? null : Parent(Path.GetFullPath(install)); at != null; at = Parent(at))
+                {
+                    if (SteamLauncherCatalog.FindFile(at) == null) continue;
+                    var game = SteamLauncherCatalog.Find(SteamLauncherCatalog.Read(at, out _), gameAppId);
+                    string language = english ? SteamLauncherCatalog.English : edition.Name;
+                    if (game == null || !game.Folders.TryGetValue(language, out string folder) || folder == null) return null;
+                    var source = Whole(FromGameFolder(key, folder, $"the collection in {at}", at, programFile), requiredFiles);
+                    if (!source.CanSetUp) return null;
+                    source.Language = language;
+                    if (!english) As(source, edition);
+                    return source;
+                }
+            }
+            catch (Exception) { }                                       // a disc or list that can't be read: nothing is offered
+            return null;
+        }
+
+        static GameSource As(GameSource source, GameEdition edition)
+        {
+            source.Key = edition.Key(source.Key);
+            source.Language = edition.Name;
+            return source;
         }
 
         // The source, or with a Problem when one of the required files is neither in its installed folder nor in its CD
@@ -429,9 +492,15 @@ namespace DreamForge.Simulation
             return plan;
         }
 
-        // The game's English folder from the catalog, then as FromGameFolder.
-        static GameSource FromCatalog(string key, LauncherGame game, string origin, string collection, string programFile = null)
+        // The game's English folder from the catalog, without one the edition's, then as FromGameFolder.
+        static GameSource FromCatalog(string key, LauncherGame game, string origin, string collection, string programFile, GameEdition edition)
         {
+            if (edition != null && (!game.Folders.TryGetValue(SteamLauncherCatalog.English, out string own) || own == null)
+                && game.Folders.TryGetValue(edition.Name, out string other) && other != null)
+            {
+                var found = FromGameFolder(key, other, origin, collection, programFile);
+                return found.CanSetUp ? As(found, edition) : found;
+            }
             if (!game.Folders.TryGetValue(SteamLauncherCatalog.English, out string folder))
             {
                 var languages = new List<string>(game.Folders.Keys);

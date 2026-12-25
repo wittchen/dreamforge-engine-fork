@@ -52,7 +52,7 @@ All pictures below are taken in the engine with [HD pictures](#hd-pictures).
 
 1. Start **DreamForge**. The game list looks for the games in Steam; **Set up** unpacks what it needs ([how it works](docs/first-time-setup.md)).
 2. A copy from elsewhere, or a Mac, where the Steam client presumably doesn't install these Windows games: **Choose folder** and pick the game's folder.
-3. **Play**.
+3. **Play**. *Strahd's Possession* also plays in German: **English | Deutsch** on its picture, when your copy has both, as the one from Steam does.
 
 At every start DreamForge looks for a new version and updates itself on a click; saves and settings stay. More on the warnings, updates and what goes over the network: [docs/distribution.md](docs/distribution.md).
 
