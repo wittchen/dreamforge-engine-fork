@@ -28,7 +28,7 @@ namespace DreamForge.Simulation
             int bearing;
             if (!g.StepMovement)
             {
-                g.PostMessage(g.Spells.CastWhere);
+                g.PostMessage(g.Phrase(g.Spells.CastWhere));
                 MessageLine.Draw(g);
                 do
                 {
@@ -86,12 +86,12 @@ namespace DreamForge.Simulation
             var t = g.Spells;
             if (!SpellRules.ViewHasMonster(g))
             {
-                g.PostMessage(t.NoCreatures);
+                g.PostMessage(g.Phrase(t.NoCreatures));
                 MessageLine.Draw(g);
                 picked.Value = -1;
                 yield break;
             }
-            g.PostMessage(t.PickCreature);
+            g.PostMessage(g.Phrase(t.PickCreature));
             picked.Value = -1;
             g.Input.Asked = PointerQuestion.Figure;
             bool cancelled = false;
@@ -169,7 +169,7 @@ namespace DreamForge.Simulation
                                                         Out<int> result)
         {
             int[] panels = HidePanels(g);
-            g.PostMessage(g.Spells.PickMember);
+            g.PostMessage(g.Phrase(g.Spells.PickMember));
             MessageLine.Draw(g);
             bool done = false;
             g.Input.Asked = PointerQuestion.Place;

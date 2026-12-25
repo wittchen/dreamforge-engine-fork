@@ -81,7 +81,8 @@ namespace DreamForge.Games
             g.PaletteFadesOut++;                                        // pal_fade_in from black
             g.PaletteFadesIn++;
             yield return Request.Frame(TitleScreen.FadeTicks);
-            int scroll = Start;
+            bool german = German(g);
+            int scroll = german ? StrahdGerman.CreditsStart : Start, wrap = german ? StrahdGerman.CreditsWrap : Wrap;
             var lines = NewLines();
             while (Mouse.PollButtons(g) == 0 && Keyboard.NextEvent(g, false) == 0)
             {
@@ -91,10 +92,10 @@ namespace DreamForge.Games
                 DrawLines(g, lines, scroll, pages.Draw);
                 scroll++;
                 pages.CopyRegion(pages.DrawPage, Top, 0, WindowRows, TextWrap.ScreenWidth);
-                scroll %= Wrap;
+                scroll %= wrap;
                 DrawLines(g, lines, scroll, null);                      // credits_draw_lines(scroll, 0): odd, so it never loads a line
                 scroll++;
-                scroll %= Wrap;
+                scroll %= wrap;
                 yield return Request.Frame(1);                          // clock_wait_ticks(1, 0)
             }
             MusicPlayer.FadeOut(g, g.Music.FadeTime);                   // snd_music_fade_out(0x9c4)
@@ -108,6 +109,10 @@ namespace DreamForge.Games
             yield return Request.Call(GameExit.Run(g, 0));
         }
 
+        // The German edition's credits have more lines, with the names of its makers (StrahdGerman).
+        static bool German(GameState g) => g.Art?.Phrases != null;
+        static int Lines(GameState g) => German(g) ? StrahdGerman.CreditsLines : LineCount;
+
         /// <summary>The 17 line buffers, empty (credits_alloc_lines clears them).</summary>
         public static string[] NewLines()
         {
@@ -120,7 +125,7 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/ui/credits.c", "credits_scroll_in_line")]
         public static void ScrollIn(GameState g, string[] lines, int line)
         {
-            line %= LineCount;
+            line %= Lines(g);
             for (int k = 0; k < Buffers - 1; k++) lines[k] = lines[k + 1];
             lines[Buffers - 1] = g.Art?.Text(FirstString + line) ?? "";
         }
@@ -144,7 +149,8 @@ namespace DreamForge.Games
                 int half = TextWrap.Measure(font, lines[k]) / 2;
                 int x = Middle - half, y = Top - scroll % LineHeight + k * LineHeight;
                 if (font != null) page.Text(font, lines[k], x, y);
-                if (Underlined[line % LineCount] != 0) page.Rect(x, y + UnderlineDrop, half * 2 + 1, 1, UnderlineColour);
+                int shown = line % Lines(g);
+                if (German(g) ? System.Array.IndexOf(StrahdGerman.CreditsUnderlined, shown) >= 0 : Underlined[shown] != 0) page.Rect(x, y + UnderlineDrop, half * 2 + 1, 1, UnderlineColour);
             }
         }
 

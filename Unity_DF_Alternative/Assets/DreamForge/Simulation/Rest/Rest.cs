@@ -242,7 +242,7 @@ namespace DreamForge.Simulation
             var t = g.Spells;
             if (Blocked(g))
             {
-                g.PostMessage(t.RestRefused);
+                g.PostMessage(g.Phrase(t.RestRefused));
                 MessageLine.Draw(g);
                 yield break;
             }
@@ -251,7 +251,7 @@ namespace DreamForge.Simulation
             if (RestRules.HealPromptDue(g, rs))
             {
                 var answer = new Out<int>();
-                yield return Request.Call(ConfirmDialog.Ask(g, t.RestHealPrompt, answer));
+                yield return Request.Call(ConfirmDialog.Ask(g, g.Phrase(t.RestHealPrompt), answer));
                 rs.HealWanted = answer.Value;
             }
             if (RestRules.WaterPrayerMissing(g, rs))
@@ -296,7 +296,7 @@ namespace DreamForge.Simulation
                         continue;
                     }
                     var goOn = new Out<int>();
-                    yield return Request.Call(ConfirmDialog.Ask(g, ask == RestRules.AskPoison ? t.RestPoisoned : ask == RestRules.AskHarm ? t.RestHarmed : t.RestDiseased, goOn));
+                    yield return Request.Call(ConfirmDialog.Ask(g, g.Phrase(ask == RestRules.AskPoison ? t.RestPoisoned : ask == RestRules.AskHarm ? t.RestHarmed : t.RestDiseased), goOn));
                     if (goOn.Value == 0)
                     {
                         GameClock.Set(g, g.Clock.GameClock);
@@ -311,7 +311,7 @@ namespace DreamForge.Simulation
                 {
                     while (RestRules.RelearnNext(g, rs, learned))
                     {
-                        g.PostMessage(string.Format(t.RestLearned, g.Party[learned.Member].Name) + SpellBooks.Name(g, learned.Spell));
+                        g.PostMessage(string.Format(g.Phrase(t.RestLearned), g.Party[learned.Member].Name) + SpellBooks.Name(g, learned.Spell));
                         MessageLine.Draw(g);            // hud_msg_draw: the main loop, which draws a posted message, stands during the rest
                         yield return Request.WaitInput(InputMask.Key, t.RestLearnedTicks, key);
                         if (key.Value == KeyEscape) escape = true;
@@ -327,8 +327,8 @@ namespace DreamForge.Simulation
                 for (int panel = 0; panel < g.SpellPanelOpen.Length; panel++) SpellPanels.Rebuild(g, panel);
             }
             g.PostMessage(rs.Minute / RestRules.MinutesPerHour != 0
-                ? string.Format(t.RestHours, rs.Minute / RestRules.MinutesPerHour, rs.Minute % RestRules.MinutesPerHour)
-                : string.Format(t.RestMinutes, rs.Minute % RestRules.MinutesPerHour));
+                ? string.Format(g.Phrase(t.RestHours), rs.Minute / RestRules.MinutesPerHour, rs.Minute % RestRules.MinutesPerHour)
+                : string.Format(g.Phrase(t.RestMinutes), rs.Minute % RestRules.MinutesPerHour));
             MessageLine.Draw(g);
             GameClock.Set(g, g.Clock.GameClock);
         }

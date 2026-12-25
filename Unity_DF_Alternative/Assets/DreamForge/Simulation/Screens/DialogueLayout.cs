@@ -9,6 +9,9 @@ namespace DreamForge.Simulation
     /// <summary>Where the conversation screen draws and takes clicks, and which pictures, colours and texts it uses.</summary>
     public sealed class DialogueLayout
     {
+        /// <summary>A copy to change a few places in (<see cref="ScreenArt.Phrases"/>: an edition in another language).</summary>
+        public DialogueLayout Copy() => (DialogueLayout)MemberwiseClone();
+
         // ---- the pictures (offsets from DialogueState.ResBase in RES file Group)
         /// <summary>The RES file of the screen's pictures and of the scripts' pictures; the RES file of the portraits; the font of every text.</summary>
         public int Group = -1, PortraitGroup = -1, Font = -1;

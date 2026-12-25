@@ -51,6 +51,7 @@ namespace DreamForge.Tests.Setup
         public void RemoveSteam()
         {
             DataPaths.HostCandidates = Array.Empty<string>();
+            DataPaths.Languages = new Dictionary<string, string>();
             Directory.Delete(root, true);
         }
 
@@ -124,6 +125,76 @@ namespace DreamForge.Tests.Setup
             var other = GameSetup.FindOnSteam(Key, GameApp, new uint[] { OtherCollection }, new[] { steam });
             Assert.That(other.CanSetUp, Is.False);
             Assert.That(other.OnSteamBut, Is.Null, "only the game's own collection counts");
+        }
+
+        // The German folder's program differs from the English one: its checksum tells the edition.
+        GameEdition Edition()
+        {
+            string program = Path.Combine(german, "GAME", "X", "CODE.2");
+            File.WriteAllText(program, "the other program");
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return new GameEdition { Language = "de", Name = "Deutsch", ProgramSha256 = Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(program))).ToLowerInvariant() };
+        }
+
+        /// <summary>
+        /// The other edition of a game that is set up is found beside it through the catalog, either way round; set up, it
+        /// has lines and a CD folder of its own, is played only when its language is chosen, and shares the HD folder.
+        /// </summary>
+        [Test]
+        public void TheOtherEditionIsSetUpBesideTheGame()
+        {
+            var edition = Edition();
+            var first = Find();
+            Assert.That(GameSetup.Install(first, target, dataPath).Ok, Is.True);
+            string before = File.ReadAllText(dataPath);
+            var other = GameSetup.Beside(Key, first.InstallFolder, GameApp, edition, false);
+            Assert.That((other.Key, other.Language, other.Warning), Is.EqualTo(("game-de", "Deutsch", (string)null)));
+            Assert.That(GameSetup.Install(other, target, dataPath).Ok, Is.True);
+
+            string written = File.ReadAllText(dataPath), install = Path.Combine(german, "GAME", "X"), cd = Path.Combine(target, "game-de");
+            Assert.That(written, Does.StartWith(before), "the game's own lines stay");
+            Assert.That(File.ReadAllText(Path.Combine(cd, "RES9")), Is.EqualTo("nine deutsch"));
+            Assert.That(File.ReadAllText(Path.Combine(target, Key, "RES9")), Is.EqualTo("nine english"));
+            var map = DataPaths.Parse(written);
+            Assert.That(DataPaths.GameFolders(map, Key)[0], Is.EqualTo(first.InstallFolder), "English until the player chooses");
+            DataPaths.HostCandidates = new[] { dataPath };
+            string hd = DataPaths.HdFolder(Key, null);
+            DataPaths.Languages = new Dictionary<string, string> { [Key] = "de" };
+            Assert.That(DataPaths.GameFolders(map, Key), Is.EqualTo(new[] { install, cd }));
+            Assert.That(DataPaths.HdFolder(Key, null), Is.EqualTo(hd));
+            Assert.That(DataPaths.OwnFolders(map, Key)[0], Is.EqualTo(first.InstallFolder), "HD pictures are made from the English originals");
+
+            var back = GameSetup.Beside(Key, install, GameApp, edition, true);
+            Assert.That((back.Key, back.InstallFolder), Is.EqualTo((Key, first.InstallFolder)));
+        }
+
+        /// <summary>
+        /// Without the English edition the other one is taken from Steam, and it plays without a choice of language: a
+        /// data-path.txt that names it alone counts as naming the game.
+        /// </summary>
+        [Test]
+        public void TheOtherEditionAloneIsTheGame()
+        {
+            var edition = Edition();
+            Directory.Delete(english, true);
+            var source = GameSetup.FindOnSteam(Key, GameApp, new uint[] { Collection }, new[] { steam }, edition);
+            Assert.That((source.Problem, source.Key), Is.EqualTo(((string)null, "game-de")));
+            Assert.That(GameSetup.Beside(Key, source.InstallFolder, GameApp, edition, true), Is.Null, "no English one to offer");
+            Assert.That(GameSetup.Install(source, target, dataPath).Ok, Is.True);
+            var map = DataPaths.Parse(File.ReadAllText(dataPath));
+            Assert.That(DataPaths.GameFolders(map, Key)[0], Is.EqualTo(source.InstallFolder));
+            Assert.That(FirstTimeSetup.Named(map, Key), Is.True);
+        }
+
+        /// <summary>A copy without a catalog (GOG) is told by its program, whatever its folder is called; the English one keeps the game's key.</summary>
+        [Test]
+        public void AChosenFolderIsToldByItsProgram()
+        {
+            var edition = Edition();
+            Directory.Delete(Path.Combine(collection, "Launcher"), true);
+            var source = GameSetup.FromFolder(Key, german, edition: edition);
+            Assert.That((source.Key, source.Language, source.Warning), Is.EqualTo(("game-de", "Deutsch", (string)null)));
+            Assert.That(GameSetup.FromFolder(Key, english, edition: edition).Key, Is.EqualTo(Key));
         }
 
         /// <summary>

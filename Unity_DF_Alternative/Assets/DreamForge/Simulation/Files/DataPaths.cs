@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
@@ -16,6 +17,32 @@ namespace DreamForge.Simulation
         /// the top of the repository). Set once at start-up by the host; empty in tests.
         /// </summary>
         public static string[] HostCandidates = Array.Empty<string>();
+
+        /// <summary>
+        /// The language a game is played in, by the game's key, where the player chose another than English ("strahd":
+        /// "de"; settings.json). Its files stand in data-path.txt under "strahd-de" (<see cref="EditionKey"/>). The host
+        /// sets it, a new dictionary for each change.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "one engine for both editions of a game; the original's German edition is a program of its own")]
+        public static IReadOnlyDictionary<string, string> Languages = new Dictionary<string, string>();
+
+        /// <summary>
+        /// The key whose folders hold <paramref name="game"/>'s files: the edition in the player's language when
+        /// <paramref name="map"/> names it, else the game's own key; when only another edition is named, that one.
+        /// </summary>
+        public static string EditionKey(IReadOnlyDictionary<string, string> map, string game)
+        {
+            if (map == null) return game;
+            if (Languages.TryGetValue(game, out string language) && IsNamed(map, game + "-" + language)) return game + "-" + language;
+            if (IsNamed(map, game)) return game;
+            foreach (string key in map.Keys)
+                if (key.StartsWith(game + "-", StringComparison.OrdinalIgnoreCase) && key.EndsWith(".install", StringComparison.OrdinalIgnoreCase))
+                    return key.Substring(0, key.Length - ".install".Length);
+            return game;
+        }
+
+        /// <summary>True when <paramref name="map"/> has a line for the folders of <paramref name="key"/>, a game's or an edition's.</summary>
+        public static bool IsNamed(IReadOnlyDictionary<string, string> map, string key) => map != null && (map.ContainsKey(key + ".install") || map.ContainsKey(key + ".cd"));
 
         /// <summary>Candidate data-path.txt locations, in lookup order.</summary>
         public static IEnumerable<string> Candidates()
@@ -31,14 +58,15 @@ namespace DreamForge.Simulation
         /// The HD override folder for <paramref name="game"/> (docs/hd-textures.md): the "game.hd" line of
         /// data-path.txt if there is one, otherwise a folder next to the game folder named after it with "_hd"
         /// (for example D:\Games\menzo -> D:\Games\menzo_hd). Null if neither can be worked out. The folder need
-        /// not exist; it lives outside the repository and is never committed.
+        /// not exist; it lives outside the repository and is never committed. All editions of a game share it: it goes by the
+        /// folder of the game's own (<see cref="OwnFolders"/>).
         /// </summary>
         public static string HdFolder(string game, string overrideFolder)
         {
             var map = Load(out _);
             if (map != null && map.TryGetValue(game + ".hd", out string hd) && hd.Length > 0) return hd;
             string install = !string.IsNullOrWhiteSpace(overrideFolder) ? overrideFolder.Trim()
-                           : map != null ? GameFolders(map, game).Find(d => d.Length > 0) : null;
+                           : map != null ? OwnFolders(map, game).Find(d => d.Length > 0) : null;
             if (string.IsNullOrEmpty(install)) return null;
             install = install.TrimEnd('/', '\\');
             return install + "_hd";
@@ -162,11 +190,16 @@ namespace DreamForge.Simulation
             return null;
         }
 
-        /// <summary>The game's folders in search order: "install" first, then "cd".</summary>
-        public static List<string> GameFolders(Dictionary<string, string> map, string game)
+        /// <summary>The folders of the edition of <paramref name="game"/> that is played (<see cref="EditionKey"/>), in search order: "install" first, then "cd".</summary>
+        public static List<string> GameFolders(Dictionary<string, string> map, string game) => FoldersOf(map, EditionKey(map, game));
+
+        /// <summary>The folders of the game's own edition, the English one, whatever is played; the other edition's when only that is there.</summary>
+        public static List<string> OwnFolders(Dictionary<string, string> map, string game) => IsNamed(map, game) ? FoldersOf(map, game) : GameFolders(map, game);
+
+        static List<string> FoldersOf(Dictionary<string, string> map, string of)
         {
             var dirs = new List<string>();
-            foreach (string key in new[] { game + ".install", game + ".cd" })
+            foreach (string key in new[] { of + ".install", of + ".cd" })
                 if (map != null && map.TryGetValue(key, out string dir) && dir.Length > 0)
                     dirs.Add(dir);
             return dirs;

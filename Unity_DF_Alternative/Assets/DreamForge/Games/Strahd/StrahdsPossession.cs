@@ -323,6 +323,7 @@ namespace DreamForge.Games
             SteamAppId = 1904570,
             View = StrahdView,
             Title = "Ravenloft: Strahd's Possession",
+            Edition = new GameEdition { Language = "de", Name = "Deutsch", ProgramSha256 = StrahdGerman.Edition.Programs[0].Sha256 },
             LevelCount = 32,
             // The original's program in the installed folder (Steam: GAME/RLOFT/R.EXE, the English and the German release).
             ProgramFile = "R.EXE",
@@ -344,7 +345,7 @@ namespace DreamForge.Games
                                      ScriptSoundEntry = 13, DialogueEntry = 15, VoiceSoundEntry = 16, DialogueScriptEntry = 17, MusicStartVolume = StrahdMainLoop.GameInitVolume,
                                      DrawNumbers = StrahdDrawList.SetNumbers, AnimateWalls = g => StrahdMainLoop.AnimateWallTextures(g.Here.Data.Header), FrameTicks = StrahdMainLoop.FrameTicks, FilmFile = StrahdStory.FilmFile,
                                      FigurePace = FigurePace, HandPace = HandPace, Items = StrahdItems.Tables, Inventory = StrahdInventoryLayout.Layout,
-                                     Dialogue = StrahdDialogueLayout.Layout, Spells = StrahdSpells.Tables,
+                                     Dialogue = StrahdDialogueLayout.Layout, Edition = StrahdGerman.Edition, Spells = StrahdSpells.Tables,
                                      SaveScreen = StrahdSaves.Layout, ScreenPictures = new[] { StrahdTitle.MakersCard, StrahdCredits.Pictures },
                                      Automap = StrahdAutomap.Layout, IsAllyType = StrahdAutomap.IsAlly },
         };

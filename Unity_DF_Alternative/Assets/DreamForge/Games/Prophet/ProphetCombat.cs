@@ -28,6 +28,7 @@ namespace DreamForge.Games
 
         [PortedFrom("prophet-code2", "0x000219b0, 0x00020dc4, 0x00020b10, 0x00020c7c, 0x0002337c, 0x0002324c, 0x00021cc0, 0x00021eb0, 0x00023b58, 0x00023a78, 0x000443e0, 0x00044a14, 0x000833a9, 0x000833e1, 0x000833fa")]
         [NotOriginal(NotOriginalKind.Addition, "the wording of the lines is the engine's own")]
+        [OriginalBug("DF-E737", "a dazed member still cast every spell", "Thomas, 25.12.2026: casts nothing until the daze ends (CannotCast)", "0x000420f0")]
         [OriginalBug("DF-E552", "clerics got the tenth more experience for a high intelligence, as mages do, not for wisdom", "for wisdom, 16 or more (owner, 23 December 2026)", "0x00044a14")]
         [OriginalBug("DF-E553", "the bonus of constitution was added after a level's hit points were shared among the classes and had no least value, so a level could cost hit points",
                      "a level gives at least one (owner, 23 December 2026)", "0x0002324c")]
@@ -64,6 +65,7 @@ namespace DreamForge.Games
             // the party's blows
             LargeTypes = new[] { 3, Type5, Type8, 0xd, 0xe, 0x10, Holder, 0x12, 0x13, CloudType, 0x1c, Type1E },
             PlusAddsDamage = true, LeastDamage = 0, FistsAddStrength = true, HitSound = 0x41, MissSound = 0x42, MissSoundRank = 2, BackstabEffect = 0x34, BackstabEndsWithBlow = true,
+            CannotCast = CombatRules.StatusCannotAct | StatusDazed,
             NeverHitTypes = new[] { Gazer, 0xf }, UnseenBit = ProphetFigures.InvisibleBit, StatusRollChange = new[] { (StatusDazed, -2), (StatusBlinded, -4) },
             BluntBits = MonsterType.ImmuneBlunt | 0x10000, EdgedBits = MonsterType.ImmuneEdged | 0x10000, HardToHurtGrowls = new[] { 0x4b, 0x15 },
             EndsOnAttack = new[] { CombatRules.InvisibleToUndeadTimer, 0x35 }, KeepsInvisible = 4, InvisibleEndSound = 0x2f, UndeadInvisibleEndSound = 0x31,

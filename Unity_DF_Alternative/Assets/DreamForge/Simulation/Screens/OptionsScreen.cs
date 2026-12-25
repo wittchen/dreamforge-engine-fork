@@ -207,7 +207,7 @@ namespace DreamForge.Simulation
             var o = g.Options;
             for (int line = 0; line < Lines; line++)
             {
-                if (font != null && line < l.Labels.Length) page.Text(font, l.Labels[line], l.LabelCol, l.LabelRow + line * l.RowStep);
+                if (font != null && line < l.Labels.Length) page.Text(font, g.Phrase(l.Labels[line]), l.LabelCol, l.LabelRow + line * l.RowStep);
                 int row = l.FirstRow + line * l.RowStep;
                 switch (line)
                 {

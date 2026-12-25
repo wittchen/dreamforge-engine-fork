@@ -198,7 +198,7 @@ namespace DreamForge.Simulation
             if (result != SpellCast.Cast && result != SpellCast.Failed && result != SpellCast.CastNotUsed && result != SpellCast.FailedNotUsed
                 && result != SpellCast.Attempted && result != SpellCast.Refused)
             {
-                if (result != SpellCast.Declined) g.PostMessage(t.Aborted);
+                if (result != SpellCast.Declined) g.PostMessage(g.Phrase(t.Aborted));
                 return;
             }
             if (result == SpellCast.Cast || result == SpellCast.Failed || result == SpellCast.Refused)
@@ -209,9 +209,9 @@ namespace DreamForge.Simulation
             }
             BuildList(g, entry.Member, entry.Level);
             int spell = entry.Level * who.SpellsPerLevel + entry.Slot + entry.Kind * t.PriestBase;
-            if (result == SpellCast.Failed || result == SpellCast.FailedNotUsed) g.PostMessage(t.Fails);
+            if (result == SpellCast.Failed || result == SpellCast.FailedNotUsed) g.PostMessage(g.Phrase(t.Fails));
             else if (result != SpellCast.Refused)
-                g.PostMessage(string.Format(result == SpellCast.Attempted ? t.Attempts : t.Casts, who.Name) + SpellBooks.Name(g, spell) + t.CastAdds?.Invoke(g));
+                g.PostMessage(string.Format(g.Phrase(result == SpellCast.Attempted ? t.Attempts : t.Casts), who.Name) + SpellBooks.Name(g, spell) + t.CastAdds?.Invoke(g));
         }
 
         // A click in the scroll strip under a member's own panel (its left part turns on, the right one back) or on a tab; both work while the panel is busy.

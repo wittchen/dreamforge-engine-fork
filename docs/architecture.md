@@ -371,7 +371,7 @@ Request Advance(int ticksElapsed, IReadOnlyList<InputEvent> input);
 | File | Content | In the repository? |
 |---|---|---|
 | `data-path.txt` | where each game's files are | no |
-| `settings.json` | presentation settings in their own section (mouse look and its speed, frames in between) | no; defaults are in code |
+| `settings.json` | presentation settings in their own section (mouse look and its speed, frames in between), and `languages`: the edition a game with two is played in | no; defaults are in code |
 | environment variables | `DREAMFORGE_DATA_PATH`; Steam presence: `DREAMFORGE_STEAM`, `DREAMFORGE_STEAM_APPID` ([data-setup.md](data-setup.md#4-steam-presence)) | no |
 | HD folders | upscaled art, per game | no |
 | `GAME.OPT` | the game's options (as the original writes them: 14 bytes, M 16), per game in `persistentDataPath/<game key>/` | no |

@@ -162,7 +162,7 @@ namespace DreamForge.Simulation
                     MemberEffects.StoneskinBlow(g, blow.Target);       // DF-E22: the target's Stoneskin took the blow; the original ended it at once
                     goto case MonsterStrike.Missed;
                 case MonsterStrike.Missed:
-                    g.PostMessage(string.Format(g.Combat.Texts.FigureMisses, g.TypeNumbered(monster.Type).Name));
+                    g.PostMessage(string.Format(g.Phrase(g.Combat.Texts.FigureMisses), g.TypeNumbered(monster.Type).Name));
                     goto case MonsterStrike.Nobody;
                 case MonsterStrike.Nobody:
                     if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, FullVolume, 0, 1);
@@ -202,7 +202,7 @@ namespace DreamForge.Simulation
             else
             {
                 if (blow.Monster != -1)
-                    g.PostMessage(string.Format(g.Combat.Texts.MemberMisses, g.Party[member].Name, g.TypeNumbered(g.Here.Monsters[blow.Monster].Type).Name));
+                    g.PostMessage(string.Format(g.Phrase(g.Combat.Texts.MemberMisses), g.Party[member].Name, g.TypeNumbered(g.Here.Monsters[blow.Monster].Type).Name));
                 if (g.Combat.MissSound >= 0) SoundQueue.Queue(g, g.WorldSoundBase + g.Combat.MissSound, FullVolume, 1, g.Combat.MissSoundRank);
             }
             HandUse.SetHandCooldown(g, member, hand, CombatRules.AttackRecovery(g, member, hand, weapon, blow));

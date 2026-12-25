@@ -35,6 +35,7 @@ In M the type 2 entries are `RES0` 0–10, and all are fonts. Checked on all 11;
 - **Header length 136:** a 128-byte table, then the 8-byte sprite header above (128 sprites, height 11–15, width 8 or 16, transparent `0xFE`, LZSS).
 - **The table holds each character code's width:** how far the pen moves after it. Space is 3, `A` is 4 in fonts 0 and 1.
 - **Glyph *c* is sprite *c*.** The pixel stream is the same as type 1.
+- **German letters:** in the fonts of S's German edition the sprites 25 to 31 are Ä, Ö, Ü, ä, ö, ü and ß (`GameFont.Glyph`); in the other fonts of the three games these have width 0.
 - **On the character screen *(observed)*:** font 0 (white, 8 × 12) writes every text, with each character starting where the previous one's width ends. Font 1 (black) writes the number on the armour class shield.
 
 ## The character screen (M) *(observed)*

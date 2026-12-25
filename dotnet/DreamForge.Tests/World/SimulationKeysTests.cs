@@ -75,7 +75,8 @@ namespace DreamForge.Tests.World
         [TestCase('0', '0')]
         [TestCase('-', '-')]
         [TestCase('!', 0)]
-        [TestCase('ä', 0)]
+        [TestCase('ä', 0x8e)]
+        [TestCase('ß', 0xe1)]
         public void TypedCharactersGoInAsTheOriginalsCodes(char c, int code) => Assert.That(SimulationKeys.TypedCode(c), Is.EqualTo(code));
 
         /// <summary>Backspace, Enter and Esc go in as the codes of the original's keys 0x0e, 0x1c and 0x01, which the line editors end and edit with.</summary>

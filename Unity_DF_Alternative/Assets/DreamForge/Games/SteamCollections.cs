@@ -26,6 +26,6 @@ namespace DreamForge.Games
         /// <see cref="SteamLibraries.Candidates()"/>) when looking for several games, so the disks are searched once. Off the main thread.
         /// </summary>
         public static GameSource Find(GameProfile profile, IReadOnlyList<string> libraries = null) =>
-            profile?.SteamAppId == null ? null : GameSetup.FindOnSteam(profile.Key, profile.SteamAppId.Value, AppIds, libraries);
+            profile?.SteamAppId == null ? null : GameSetup.FindOnSteam(profile.Key, profile.SteamAppId.Value, AppIds, libraries, profile.Edition);
     }
 }

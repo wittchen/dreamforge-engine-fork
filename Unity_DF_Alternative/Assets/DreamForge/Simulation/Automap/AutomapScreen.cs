@@ -271,7 +271,7 @@ namespace DreamForge.Simulation
                         }
                         else
                         {
-                            if (c < GameFont.Characters) page.Draw(Picture.Of(font.Sheet, c, font.Res, font.Entry), col, row, clip: Window);
+                            page.Draw(Picture.Of(font.Sheet, GameFont.Glyph((char)c), font.Res, font.Entry), col, row, clip: Window);
                             col += font.Advance((char)c);
                         }
                     }
@@ -406,7 +406,7 @@ namespace DreamForge.Simulation
             {
                 if (text[i] == 0x0D) { row += 0xC; col = startCol; continue; }
                 if (f == null) continue;
-                if (text[i] < GameFont.Characters) g.Screen.Pages.Draw.Draw(Picture.Of(f.Sheet, text[i], f.Res, f.Entry), col, row);
+                g.Screen.Pages.Draw.Draw(Picture.Of(f.Sheet, GameFont.Glyph((char)text[i]), f.Res, f.Entry), col, row);
                 col += f.Advance((char)text[i]);
             }
         }
@@ -706,7 +706,7 @@ namespace DreamForge.Simulation
             CopyToShown(g, x, y, maxLines * NoteLineRows, ScreenLayers.Width - y);
         }
 
-        static bool NoteKey(int code) => TextEntry.IsAlnum(code) || TextEntry.IsPunct(code) || code == ' ';
+        static bool NoteKey(int code) => TextEntry.IsAlnum(code) || TextEntry.IsPunct(code) || code == ' ' || TextEntry.IsUmlaut(code);
 
         /// <summary>
         /// The note input at screen row <paramref name="x"/>, column <paramref name="y"/> with at most

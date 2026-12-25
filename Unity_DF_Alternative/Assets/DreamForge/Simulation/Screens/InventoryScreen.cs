@@ -450,11 +450,11 @@ namespace DreamForge.Simulation
             int outcome = SpellBooks.IsMage(g, member) ? SpellBooks.ScribeCheck(g, member, scroll, out level, out index) : SpellBooks.ScribeNotUnderstood;
             if (outcome == SpellBooks.ScribeNew)
             {
-                BarMessage(g, SpellBooks.Name(g, level * g.Party[member].SpellsPerLevel + index) + t.Scribed);
+                BarMessage(g, SpellBooks.Name(g, level * g.Party[member].SpellsPerLevel + index) + g.Phrase(t.Scribed));
                 SpellBooks.LearnSpell(g, member, level, index);
                 return true;
             }
-            BarMessage(g, outcome == SpellBooks.ScribeNotUnderstood ? t.NotUnderstood : t.AlreadyKnown);
+            BarMessage(g, g.Phrase(outcome == SpellBooks.ScribeNotUnderstood ? t.NotUnderstood : t.AlreadyKnown));
             return false;
         }
 
@@ -924,7 +924,13 @@ namespace DreamForge.Simulation
             bool ownSheet = c.Race == l.OwnSheetRace;
             string classes = g.Art.Text(ownSheet ? c.Race + l.RaceNames : c.ClassIds[0] + l.ClassNames);
             if (c.ClassIds[1] >= 0) classes += "/" + g.Art.Text(c.ClassIds[1] + l.ClassNames);
-            if (c.ClassIds[2] >= 0) classes += "/" + g.Art.Text(c.ClassIds[2] + l.ClassNames);
+            if (c.ClassIds[2] >= 0)
+            {
+                string third = g.Art.Text(c.ClassIds[2] + l.ClassNames);
+                classes += "/";
+                if (l.ThirdClassRow < 0) classes += third;
+                else TextCentred(g, font, l.ThirdClassRow, panel, w, third);
+            }
             TextCentred(g, font, l.ClassRow, panel, w, classes);
             string levels = g.Art.Text(l.LevelString) + "  " + (ownSheet ? 0 : c.Levels[0]);
             if (c.ClassIds[1] >= 0 && c.Levels[1] > 0) levels += "/" + c.Levels[1];
@@ -1154,7 +1160,7 @@ namespace DreamForge.Simulation
                 if (max != l.NoWeightLimit) s.Append("; ").Append(g.Art.Text(l.MaxWeightString)).Append(' ').Append(max);
             }
             else if ((it.Sub != 0 || item == l.ChargesShownItem) && identified != 0 && it.Sub >= 0 && it.Sub < g.ItemCharges.Length)
-                s.Append(l.ChargesLabel).Append(g.ItemCharges[it.Sub]);
+                s.Append(g.Phrase(l.ChargesLabel)).Append(g.ItemCharges[it.Sub]);
             g.Random.Seed((uint)item);
             DrawTitleBar(g, s.ToString());
             g.Random.Seed(g.Clock.Ticks);
@@ -1262,7 +1268,7 @@ namespace DreamForge.Simulation
             if (remap == null) return Page(g).Text(font, s, col, row);
             foreach (char ch in s)
             {
-                if (ch < GameFont.Characters) Page(g).Draw(Picture.Of(font.Sheet, ch, font.Res, font.Entry), col, row, remap: remap);
+                Page(g).Draw(Picture.Of(font.Sheet, GameFont.Glyph(ch), font.Res, font.Entry), col, row, remap: remap);
                 col += font.Advance(ch);
             }
             return col;

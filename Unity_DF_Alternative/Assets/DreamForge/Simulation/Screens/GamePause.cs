@@ -15,7 +15,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel; " +
                                                "the original says: Game is paused...Press 'P' to continue")]
-        public const string Message = "Game is paused...Press 'B' to continue";
+        public static string Message(GameState g) => g.Phrase("Game is paused...Press 'P' to continue").Replace("'P'", "'B'");
 
         /// <summary>
         /// The pause: the world and the game clock stand and the message line says so; it waits until P, held when the
@@ -29,7 +29,7 @@ namespace DreamForge.Simulation
         {
             g.WorldActive = 0;
             Ticks.Push(g, 0);
-            g.PostMessage(Message);
+            g.PostMessage(Message(g));
             MessageLine.Draw(g);
             while (Keyboard.NextEvent(g, false) == Key) yield return Request.Frame(1);
             g.PauseRequested = 0;

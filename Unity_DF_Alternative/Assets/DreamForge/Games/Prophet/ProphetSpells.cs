@@ -46,7 +46,7 @@ namespace DreamForge.Games
                 CureLight = 0x93, CureSerious = 0xc7, CureSeriousMost = 0x11, CureCritical = 0xd9, Heal = 0xeb, CureDisease = 0xb4, NeutralizePoison = 0xca, RemoveParalysis = 0xb9, RaiseDead = 0xdb,
                 LayOnHands = LayHands, SlowPoison = 0xa7, SlowPoisonEffect = 0x10,
 
-                RaysStrikeOnce = true, DrivenOutKeepsMarks = true, ExplosionMissile = 10, DispelsBonus = true, TurnsNone = 4, HostileFigure = ProphetFigures.Hostile,
+                RaysStrikeOnce = true, DrivenOutKeepsMarks = true, ExplosionMissile = 10, TurnsNone = 4, HostileFigure = ProphetFigures.Hostile,
                 SpellItemFirst = 0x4d, SpellItemLast = 0x57, BothHandsSpellItem = 0x51, AmmunitionSpellItem = 0x48,
                 TurnUndeadTable = strahd.TurnUndeadTable,
                 FxAnims = Portraits, FxFromMember = true, FxDrawnTwice = 5, FxSecondColumn = 0x20,

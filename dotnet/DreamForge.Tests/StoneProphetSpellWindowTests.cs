@@ -141,17 +141,17 @@ namespace DreamForge.Tests
             Assert.That((p.Shown, p.Cast.Count), Is.EqualTo((-1, 2)));
         }
 
-        /// <summary>DF-E438: the paralysed and the petrified cast nothing; the stunned do.</summary>
-        [TestCase(0x1000, false)]
-        [TestCase(0x100, true)]
-        public void WhoCannotActHasNoWindow(int status, bool opens)
+        /// <summary>DF-E438: the paralysed and the petrified cast nothing, nor do the dazed (DF-E737).</summary>
+        [TestCase(0x1000)]
+        [TestCase(0x100)]
+        public void WhoCannotActHasNoWindow(int status)
         {
             var p = new Play();
             p.G.Party[0].Status |= status;
             p.Click(Icon[0]);
-            Assert.That(p.Shown, Is.EqualTo(opens ? 0 : -1));
-            if (!opens) p.Click(Icon[3]);
-            p.Click(Icon[opens ? 3 : 0]);
+            Assert.That(p.Shown, Is.EqualTo(-1));
+            p.Click(Icon[3]);
+            p.Click(Icon[0]);
             Assert.That(p.Shown, Is.EqualTo(3), "from another's window");
         }
 

@@ -48,12 +48,12 @@ namespace DreamForge.Simulation
                 if ((p.Status & CombatRules.StatusPoisoned) != 0 && !slowed && !System.Array.Exists(g.Combat.PoisonWards, p.HasEffect))
                 {
                     yield return Request.Call(CombatFlow.DamageMember(g, i, PoisonDamage));
-                    g.PostMessage(string.Format(g.Combat.PoisonFeels, p.Name));
+                    g.PostMessage(string.Format(g.Phrase(g.Combat.PoisonFeels), p.Name));
                 }
                 if ((p.Status & CombatRules.StatusDiseased) != 0)
                 {
                     yield return Request.Call(CombatFlow.DamageMember(g, i, DiseaseDamage));
-                    g.PostMessage(string.Format(g.Combat.DiseaseFeels, p.Name));
+                    g.PostMessage(string.Format(g.Phrase(g.Combat.DiseaseFeels), p.Name));
                 }
             }
         }
@@ -143,7 +143,7 @@ namespace DreamForge.Simulation
             if (t.KeepsEffect != null && t.KeepsEffect(c, effect)) return;
             Clear(c, effect);   // DF-E12: the original toggles
             string name = t.EffectNames >= 0 && g.Art != null ? g.Art.Text(t.EffectNames + effect) : "";
-            g.PostMessage(string.Format(t.EffectWearsOff, c.Name, name));
+            g.PostMessage(string.Format(g.Phrase(t.EffectWearsOff), c.Name, name));
             c.EffectTimer[effect] = 0;
             Count(g, effect, -1);
             switch (effect)
@@ -292,7 +292,6 @@ namespace DreamForge.Simulation
             {
                 var c = g.Party[member];
                 if ((c.Status & StatusGone) != 0) continue;
-                if (g.Spells.DispelsBonus) System.Array.Clear(c.SlotBonus, 0, c.SlotBonus.Length);
                 for (int effect = 0; effect < c.ItemTimer.Length; effect++)
                     if ((c.ItemEffects & (1 << effect)) != 0)
                     {

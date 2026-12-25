@@ -254,7 +254,7 @@ namespace DreamForge.Simulation
         {
             foreach (char c in text)
             {
-                if (c < GameFont.Characters) Draw(Picture.Of(font.Sheet, c, font.Res, font.Entry), x, y, remap: colour);
+                Draw(Picture.Of(font.Sheet, GameFont.Glyph(c), font.Res, font.Entry), x, y, remap: colour);
                 x += font.Advance(c);
             }
             return x;

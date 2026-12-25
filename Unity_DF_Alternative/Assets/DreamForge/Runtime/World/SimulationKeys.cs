@@ -70,12 +70,20 @@ namespace DreamForge.World
         /// <summary>
         /// The key code a typed character goes in as while text entry is on: a small letter as its capital (the original's
         /// keys give capitals only), a capital, digit, space or punctuation mark when one of the original's keys gives it
-        /// (Keyboard.CodeTable), else 0 (not sent: ä, ö, ü, ß, ?, ! and the like, and control characters).
+        /// (Keyboard.CodeTable), a German letter as its code of code page 437 (ä, ö, ü as their capitals; only a German game
+        /// takes them, TextEntry.Typed), else 0 (not sent: ?, ! and the like, and control characters).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the character comes by the player's keyboard layout, not by the key's place: on a German keyboard Z gives Z, " +
                                                "where the original's scan code would give Y; Shift gives no other character (Shift and 1 give 1 in the original, ! here is not sent)")]
         public static int TypedCode(char c)
         {
+            switch (c)
+            {
+                case 'ä': case 'Ä': return 0x8e;
+                case 'ö': case 'Ö': return 0x99;
+                case 'ü': case 'Ü': return 0x9a;
+                case 'ß': return 0xe1;
+            }
             if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
             if (c < ' ' || c > '~') return 0;
             return Array.IndexOf(Keyboard.CodeTable, (int)c) > 0 ? c : 0;

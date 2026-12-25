@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game list, the first picture of a player build (issue #2, docs/data-setup.md, "Player builds"): a tile per game
-// with its title picture from its own files, its state and Play; settings below; at the bottom the first-time setup
+// with its title picture from its own files, its state, Play and, with two editions, the language; settings below; at the bottom the first-time setup
 // (docs/first-time-setup.md), top right the update line (AppUpdate). "-game <key>" skips the list, and with it both.
 using System;
 using System.Collections.Generic;
@@ -39,6 +39,10 @@ namespace DreamForge.Launcher
             /// <summary>The game's HD folder and what it holds, for "Get HD pictures"; null when the game can't start, has no package or no HD folder can be named.</summary>
             public string HdFolder;
             public HdPicturesStatus Hd;
+            /// <summary>data-path.txt names the game's English files and those of its other edition (GameProfile.Edition): the tile has the language switch.</summary>
+            public bool BothEditions;
+            /// <summary>The edition the switch can set up: it lies in the launcher's catalog beside the one data-path.txt names; else null.</summary>
+            public GameSource OtherEdition;
         }
 
         readonly List<Game> games = new List<Game>();
@@ -130,7 +134,9 @@ namespace DreamForge.Launcher
                     try { LookForHdPictures(game); }
                     catch (Exception e) { Debug.LogWarning($"[HD] {profile.Key}: the HD folder can't be looked at: {e.GetType().Name}: {e.Message}"); }
                 }
-                Debug.Log($"[Launcher] {profile.Key}: {game.Check.Readiness}" + (game.Picture != null ? ", title picture" : ""));
+                LookForEditions(game);
+                Debug.Log($"[Launcher] {profile.Key}: {game.Check.Readiness}" + (game.Picture != null ? ", title picture" : "")
+                          + (game.BothEditions || game.OtherEdition != null ? $", played as {DataPaths.EditionKey(map, profile.Key)}" : ""));
                 games.Add(game);
             }
         }
@@ -171,6 +177,89 @@ namespace DreamForge.Launcher
             foreach (var o in made)
                 if (o != null) Destroy(o);
             made.Clear();
+        }
+
+        // ---- languages ----
+        // The switch on the tile of a game that has two editions (GameProfile.Edition). It chooses whose files are played
+        // (DataPaths.EditionKey, settings.json "languages"); an edition not set up yet is set up by the first click on it.
+
+        /// <summary>The setup's line before a click on the switch set an edition up; it comes back when the edition is there. Else null.</summary>
+        SetupView lineBeforeEdition;
+
+        void LookForEditions(Game game)
+        {
+            var edition = game.Profile.Edition;
+            string key = game.Profile.Key;
+            if (edition == null || !FirstTimeSetup.Named(dataPathMap, key)) return;
+            bool english = DataPaths.IsNamed(dataPathMap, key), other = DataPaths.IsNamed(dataPathMap, edition.Key(key));
+            game.BothEditions = english && other;
+            if (!game.BothEditions && game.Profile.SteamAppId != null && dataPathMap.TryGetValue((english ? key : edition.Key(key)) + ".install", out string install))
+                game.OtherEdition = GameSetup.Beside(key, install, game.Profile.SteamAppId.Value, edition, !english, game.Profile.ProgramFile, GameCheck.RequiredFiles);
+        }
+
+        /// <summary>The switch in the corner of the title picture; off (<paramref name="idle"/> false) while something runs, as Play is.</summary>
+        void DrawLanguages(Game game, Rect picture, bool idle)
+        {
+            var edition = game.Profile.Edition;
+            if (!game.BothEditions && (game.OtherEdition == null || setupDataPathFile == null)) return;
+            // The look on Steam hands its own line over when it ends: no setup starts meanwhile.
+            if (!game.BothEditions && setup.Stage == SetupStage.Looking) idle = false;
+            bool english = DataPaths.EditionKey(dataPathMap, game.Profile.Key) == game.Profile.Key;
+            const float width = 150, height = 56, margin = 16;
+            var at = new Rect(picture.xMax - margin - 2 * width, picture.y + margin, width, height);
+            Side(at, SteamLauncherCatalog.English, english, null);
+            Side(new Rect(at.x + width, at.y, width, height), edition.Name, !english, edition.Language);
+
+            void Side(Rect r, string name, bool on, string language)
+            {
+                if (!idle && !on) GUI.Label(r, name, Colour(buttonOff, Dim));
+                else if (GUI.Button(r, name, on ? button : buttonOff) && !on) mainThread.Enqueue(() => ChooseEdition(game, language));   // not while the tiles are drawn
+            }
+        }
+
+        /// <summary>Plays the game in <paramref name="language"/> (null: English) from now on, or sets that edition up first.</summary>
+        void ChooseEdition(Game game, string language)
+        {
+            if (game.BothEditions)
+            {
+                SetLanguage(game.Profile.Key, language);
+                CheckAgain();
+                return;
+            }
+            var scan = new SetupScan();
+            var forSetup = ForSetup(game);
+            forSetup.Title += $" ({game.OtherEdition.Language})";
+            scan.Found.Add((forSetup, game.OtherEdition));
+            lineBeforeEdition ??= setup;
+            setup = new SetupView { Stage = SetupStage.Found, Scan = scan };
+            StartSetup();
+        }
+
+        /// <summary>Writes the language a game is played in to settings.json; null: English.</summary>
+        void SetLanguage(string key, string language)
+        {
+            var languages = engineSettings.Languages;
+            languages.TryGetValue(key, out string now);
+            if (now == language) return;
+            string next = language;
+            Toggle(() =>
+            {
+                languages.TryGetValue(key, out string was);
+                if (next == null) languages.Remove(key);
+                else languages[key] = next;
+                next = was;
+            }, () => $"{key} in {language ?? "English"}");
+            DataPaths.Languages = new Dictionary<string, string>(languages);
+        }
+
+        /// <summary>Checks every game again, with its title picture.</summary>
+        void CheckAgain()
+        {
+            FreeMade();
+            games.Clear();
+            tinted.Clear();
+            heading = null;
+            CheckGames();
         }
 
         // ---- HD pictures ----
@@ -253,7 +342,9 @@ namespace DreamForge.Launcher
         List<SetupGame> NotReady() => FirstTimeSetup.Wanted(GamesForSetup(), dataPathMap);
 
         List<(SetupGame Game, bool CanStart)> GamesForSetup() =>
-            games.Select(g => (new SetupGame { Key = g.Profile.Key, Title = g.Profile.Title, SteamAppId = g.Profile.SteamAppId, ProgramFile = g.Profile.ProgramFile }, g.Check.CanStart)).ToList();
+            games.Select(g => (ForSetup(g), g.Check.CanStart)).ToList();
+
+        static SetupGame ForSetup(Game g) => new SetupGame { Key = g.Profile.Key, Title = g.Profile.Title, SteamAppId = g.Profile.SteamAppId, ProgramFile = g.Profile.ProgramFile, Edition = g.Profile.Edition };
 
         void LookOnSteam()
         {
@@ -366,9 +457,9 @@ namespace DreamForge.Launcher
             {
                 var found = FirstTimeSetup.InFolder(forSetup, folder, (g, f) =>
                 {
-                    var source = GameSetup.FromFolder(g.Key, f, g.SteamAppId, g.ProgramFile, GameCheck.RequiredFiles);
+                    var source = GameSetup.FromFolder(g.Key, f, g.SteamAppId, g.ProgramFile, GameCheck.RequiredFiles, g.Edition);
                     // What Install would refuse is said before anything starts (a folder around the engine's own, such as the home folder).
-                    string overlap = source.CanSetUp ? GameSetup.Overlap(source, Path.Combine(setupCdFolders, g.Key), setupDataPathFile) : null;
+                    string overlap = source.CanSetUp ? GameSetup.Overlap(source, Path.Combine(setupCdFolders, source.Key), setupDataPathFile) : null;
                     if (overlap != null)
                     {
                         Debug.Log($"[Setup] {g.Key}: {overlap}");
@@ -376,9 +467,9 @@ namespace DreamForge.Launcher
                     }
                     return source;
                 });
-                foreach (var (g, _) in found.Found)
-                    if (FirstTimeSetup.Named(dataPathMap, g.Key))
-                        Debug.Log($"[Setup] {g.Key}: its lines in {DataPaths.FileName} are replaced; they were {string.Join(", ", dataPathMap.Where(e => e.Key == g.Key + ".install" || e.Key == g.Key + ".cd").Select(e => $"{e.Key} = {e.Value}"))}");
+                foreach (var (g, source) in found.Found)
+                    if (DataPaths.IsNamed(dataPathMap, source.Key))
+                        Debug.Log($"[Setup] {g.Key}: its lines in {DataPaths.FileName} are replaced; they were {string.Join(", ", dataPathMap.Where(e => e.Key == source.Key + ".install" || e.Key == source.Key + ".cd").Select(e => $"{e.Key} = {e.Value}"))}");
                 foreach (var (g, detail) in found.Missing) Debug.Log($"[Setup] {g.Key}: not in {folder}: {detail}");
                 foreach (var (g, source) in found.Found) Debug.Log($"[Setup] {g.Key}: found in {folder}: {source.InstallFolder}" + (source.Warning != null ? $"; {source.Warning}" : ""));
                 foreach (var (g, problem) in found.Broken) Debug.Log($"[Setup] {g.Key}: in {folder}, but {problem}");
@@ -415,19 +506,25 @@ namespace DreamForge.Launcher
             {
                 // Games set up so far start now: check every game again, with its title picture.
                 setupEnded = false;
-                FreeMade();
-                games.Clear();
-                tinted.Clear();
-                heading = null;
-                CheckGames();
+                var view = setup;
+                // An edition set up is the one played: the player clicked its side of the switch or chose its folder.
+                if (view.Stage == SetupStage.Done)
+                    foreach (var (g, source) in view.Scan.Found.Where(f => f.Game.Edition != null))
+                        SetLanguage(g.Key, source.Key == g.Key ? null : g.Edition.Language);
+                CheckAgain();
                 // The line names only what still can't start: a game set up before a stop or a failure is left out, and
                 // Set up or Try again doesn't set it up once more.
-                var view = setup;
-                if (view.Scan != null)
+                if (lineBeforeEdition != null && view.Stage != SetupStage.Failed && view.Message == null)
                 {
+                    setup = lineBeforeEdition;   // stopped: the switch goes on with it
+                    lineBeforeEdition = null;
+                }
+                else if (view.Scan != null)
+                {
+                    if (view.Stage == SetupStage.Done) lineBeforeEdition = null;   // the message stays instead
                     var still = new HashSet<string>(games.Where(g => !g.Check.CanStart).Select(g => g.Profile.Key));
                     var left = new SetupScan();
-                    left.Found.AddRange(view.Scan.Found.Where(f => still.Contains(f.Game.Key)));
+                    left.Found.AddRange(view.Scan.Found.Where(f => still.Contains(f.Game.Key) || !DataPaths.IsNamed(dataPathMap, f.Source.Key)));
                     // A game Steam didn't have may start now, set up from a folder the player chose.
                     left.NotFound.AddRange(view.Scan.NotFound.Where(n => still.Contains(n.Game.Key)));
                     bool open = view.Stage == SetupStage.Cancelled || view.Stage == SetupStage.Failed;
@@ -666,8 +763,10 @@ namespace DreamForge.Launcher
             Fill(info, Panel);
             // Not while a setup runs, a folder is being chosen, HD pictures are loaded or an update downloads: a game started then would stop the setup or the pictures, or keep the update from being applied.
             var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
-            bool canStart = game.Check.CanStart && setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing && !HdRunning
-                            && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
+            bool idle = setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing && !HdRunning
+                        && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
+            bool canStart = game.Check.CanStart && idle;
+            DrawLanguages(game, picture, idle);
             GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, Colour(title, canStart ? TextColour : Dim));
             string state = game.Check.Readiness == GameReadiness.Ready ? "Ready"
                          : game.Check.Readiness == GameReadiness.Warning ? game.Check.Message

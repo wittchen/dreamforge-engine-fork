@@ -91,14 +91,14 @@ namespace DreamForge.Simulation
         /// Unpacks <paramref name="packageFile"/> into <paramref name="hdFolder"/> with the originals of <paramref name="game"/>.
         /// A picture that is there already stays, one that doesn't fit this copy of the game is left out and counted. Each file
         /// is written beside its place first and then renamed, so a stop leaves whole pictures only and the next run goes on.
-        /// <paramref name="resFile"/> gives the path of a RES file by name ("RES3") or null (default: the game's folders from
-        /// data-path.txt); <paramref name="progress"/> gets the pictures done and all of them. Throws what the disk or a broken
-        /// package throws, and OperationCanceledException.
+        /// <paramref name="resFile"/> gives the path of a RES file by name ("RES3") or null (default: the game's own folders from
+        /// data-path.txt, whatever edition is played: the package was made from the English one); <paramref name="progress"/>
+        /// gets the pictures done and all of them. Throws what the disk or a broken package throws, and OperationCanceledException.
         /// </summary>
         public static HdUnpackResult Unpack(string packageFile, HdPackageInfo info, string game, string hdFolder,
                                             Action<int, int> progress = null, CancellationToken cancel = default, Func<string, string> resFile = null)
         {
-            resFile ??= name => DataPaths.Resolve(game, name, null, out _);
+            resFile ??= name => DataPaths.FindFile(DataPaths.OwnFolders(DataPaths.Load(out _), game), name);
             var result = new HdUnpackResult();
             var originals = new Dictionary<string, ResFile>();
             using var stream = new FileStream(packageFile, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);

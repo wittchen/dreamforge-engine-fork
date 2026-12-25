@@ -28,7 +28,7 @@ namespace DreamForge.Simulation
         Escape,
     }
 
-    /// <summary>The text a line editor builds: the key codes taken, as characters (codes below 0x80).</summary>
+    /// <summary>The text a line editor builds: the key codes taken, as characters (their codes).</summary>
     public sealed class TextLine
     {
         readonly StringBuilder text = new StringBuilder();
@@ -77,7 +77,8 @@ namespace DreamForge.Simulation
         /// (the first in the code table) goes down. Its release is not sent: the key stays the current key until a read
         /// takes it or the next typed key replaces it, as the original's wait takes it while the key is down. Its hot keys
         /// would work as on that key, but typed text requests neither the pause (P, DF-E110) nor the Space latch that
-        /// captures the mouse (Space, DF-E111). A code no key gives does nothing.
+        /// captures the mouse (Space, DF-E111). A code no key gives does nothing, nor does a German letter in a game whose
+        /// fonts have none (<see cref="ScreenArt.HasUmlauts"/>).
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the presentation sends a typed character, not the key's press and release; the press goes in and the release is left out, " +
                                                "so a key typed while the game draws is still there at its next read")]
@@ -90,6 +91,11 @@ namespace DreamForge.Simulation
         public static void Typed(GameState g, int code)
         {
             if (code <= 0) return;
+            if (IsUmlaut(code))
+            {
+                if (g.Art?.HasUmlauts == true) Keyboard.OnUmlaut(g, code);
+                return;
+            }
             int scan = Array.IndexOf(Keyboard.CodeTable, code);
             if (scan <= 0) return;
             Keyboard.OnKey(g, scan);
@@ -145,6 +151,13 @@ namespace DreamForge.Simulation
         /// <summary>A printing character that is neither a letter, a digit nor the space (ispunct).</summary>
         [NotOriginal(NotOriginalKind.Inferred, "codes from 0x80 up are none, as for IsAlnum")]
         public static bool IsPunct(int code) => code > ' ' && code < 0x7f && !IsAlnum(code);
+
+        /// <summary>
+        /// One of the four German letters the German program's keys give and its editors take: the capitals Ä, Ö, Ü and ß,
+        /// as code page 437 codes.
+        /// </summary>
+        [PortedFrom("strahd-de-code2", "0x0005f628")]
+        public static bool IsUmlaut(int code) => code == 0x8e || code == 0x99 || code == 0x9a || code == 0xe1;
 
         /// <summary>The space, tab, line feed, vertical tab, form feed or carriage return (isspace).</summary>
         [NotOriginal(NotOriginalKind.Inferred, "codes from 0x80 up are none, as for IsAlnum")]

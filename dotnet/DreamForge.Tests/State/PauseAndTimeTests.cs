@@ -29,7 +29,7 @@ namespace DreamForge.Tests.State
             var runner = new SequenceRunner(GamePause.Run(g), g);
             Assert.That(runner.Advance(0, null).Kind, Is.EqualTo(RequestKind.Frame), "waits");
             Assert.That((g.WorldActive, g.Clock.Running, g.MessageText, g.MessageExpires),
-                        Is.EqualTo((0, 0, GamePause.Message, 100u + GameState.MessageTicks)));
+                        Is.EqualTo((0, 0, GamePause.Message(g), 100u + GameState.MessageTicks)));
             runner.Advance(5, null);
             runner.Advance(1, new[] { InputEvent.KeyUp(Keyboard.ScanP) });
             Assert.That(runner.Advance(20, null).Kind, Is.EqualTo(RequestKind.Frame), "letting P go does not end the pause");

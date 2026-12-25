@@ -119,7 +119,7 @@ namespace DreamForge.Simulation
                         redraw = true;
                         break;
                     case Quit:
-                        yield return Request.Call(QuitEntry(g, l.QuitPrompt));
+                        yield return Request.Call(QuitEntry(g, g.Phrase(l.QuitPrompt)));
                         redraw = true;
                         break;
                     case Options:
@@ -184,7 +184,7 @@ namespace DreamForge.Simulation
         static IEnumerable<Request> OptionsEntry(GameState g, GameMenuLayout l)
         {
             if (l.Options != null) yield return Request.Call(OptionsScreen.Run(g, l.Options));
-            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(l.Options?.SaveFailed ?? "");
+            if (g.Options.Store != null && !OptionsFile.Save(g)) g.PostMessage(g.Phrase(l.Options?.SaveFailed ?? ""));
             yield return Request.Call(ViewRedraw.Redraw(g));
         }
 
@@ -199,7 +199,7 @@ namespace DreamForge.Simulation
             var art = g.Art;
             if (art != null && art.HudBase >= 0) page.Draw(art.Sprite(0, art.HudBase + l.Picture, picture), entry * l.EntryCols, 0);
             var font = art?.Font(l.Font);
-            string word = l.Entries[entry];
+            string word = g.Phrase(l.Entries[entry]);
             if (font != null) page.Text(font, word, entry * l.EntryCols + ((l.EntryCols - TextWrap.Measure(font, word)) >> 1), l.TextRow);
             g.Screen.Version++;
         }
