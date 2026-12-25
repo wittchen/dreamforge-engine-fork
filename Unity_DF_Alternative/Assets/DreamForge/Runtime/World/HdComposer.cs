@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Formats;
+using Unity.Collections;
 using UnityEngine;
 using DreamForge.Simulation;
 
@@ -14,15 +15,16 @@ namespace DreamForge.World
     /// original screen except where an override is. An override is stretched, its pixels with sharp edges, over the original's
     /// rectangle and blended by its alpha; only its share of rows is used when the call drew only the top rows.
     /// Recoloured, remapped and shaded pictures always use the original, since an RGBA picture has no palette index to
-    /// map; a shaded call keeps to its clip rectangle as the canvas does (with an empty one the canvas draws nothing and
-    /// this the whole picture; no caller passes one). On a brightened or dimmed screen the overrides are brightened and
+    /// map; a call keeps to its clip rectangle as the canvas does (a shaded one with an empty clip draws nothing there and
+    /// here the whole picture; no caller passes one). On a brightened or dimmed screen the overrides are brightened and
     /// dimmed as their originals (<see cref="Shown"/>).
     /// </summary>
     public sealed class HdComposer
     {
         public readonly int Width, Height, Scale;
         public readonly Color32[] Px;   // top row first
-        public int OverridesDrawn { get; private set; }
+        /// <summary>The calls <see cref="Px"/> shows; none: compose all.</summary>
+        readonly List<IndexedCanvas.Op> drawn = new List<IndexedCanvas.Op>();
 
         public HdComposer(int width, int height, int scale)
         {
@@ -30,34 +32,46 @@ namespace DreamForge.World
             Px = new Color32[width * Scale * height * Scale];
         }
 
-        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd) => Compose(canvas, palette, hd, 0);
-
         /// <summary>
-        /// Plays the canvas's calls from <paramref name="from"/> on over what stands already: a layer that only grows
-        /// (the inventory's whole-screen layer gains calls with each click until it closes) is drawn on, not again.
+        /// Plays the canvas's calls, with <paramref name="again"/> (other colours, other pictures) all of them, else only what
+        /// differs from the last time: a layer that only grew (the inventory's whole-screen layer gains calls with each click
+        /// until it closes) is drawn on, and where calls were taken out or replaced (the conversation's pages, a mouth that
+        /// moves) the changed parts alone are composed again, pixel for pixel as the whole would be.
         /// The overrides go from the colours <paramref name="files"/> to <paramref name="palette"/> (null: they keep theirs).
         /// </summary>
-        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd, int from, Palette files = null)
+        public void Compose(IndexedCanvas canvas, Palette palette, HdArt hd, bool again = true, Palette files = null)
         {
-            if (from <= 0) OverridesDrawn = 0;
-            for (int n = Math.Max(0, from); n < canvas.Ops.Count; n++)
+            if (again) drawn.Clear();
+            int same = canvas.SameStart(drawn);
+            if (same == drawn.Count) Play(canvas, palette, hd, files, same, new ScreenBox(0, 0, Width, Height));
+            else
+                foreach (var part in canvas.Changed(drawn)) Play(canvas, palette, hd, files, 0, part);
+            drawn.Clear();
+            drawn.AddRange(canvas.Ops);
+        }
+
+        // The calls from `from` on, kept to `part` of the canvas.
+        void Play(IndexedCanvas canvas, Palette palette, HdArt hd, Palette files, int from, ScreenBox part)
+        {
+            for (int n = from; n < canvas.Ops.Count; n++)
             {
                 var op = canvas.Ops[n];
+                if (!canvas.Touches(op, part)) continue;
                 switch (op.What)
                 {
                     case IndexedCanvas.Op.Kind.Fill:
-                        var c = Colour(op.Colour, palette);
-                        for (int i = 0; i < Px.Length; i++) Px[i] = c;
+                        FillBlock(part, Colour(op.Colour, palette));
                         break;
                     case IndexedCanvas.Op.Kind.Rect:
-                        FillBlock(op.X * Scale, op.Y * Scale, op.W * Scale, op.H * Scale, Colour(op.Colour, palette));
+                        FillBlock(IndexedCanvas.Intersect(new ScreenBox(op.X, op.Y, op.W, op.H), part), Colour(op.Colour, palette));
                         break;
                     case IndexedCanvas.Op.Kind.Draw:
                         var p = op.Picture;
                         bool mapped = op.Recolour != null || op.Remap != null || op.Shade != 0;
                         var img = !mapped && p.Res != null ? hd?.Get(p.Res, p.Entry, p.Frame, p.Frames) : null;
-                        if (img != null) { DrawHd(files != null ? Shown(img, p, files, palette) : img, p, op); OverridesDrawn++; }
-                        else DrawOriginal(p, op, palette);
+                        var box = Clipped(op) ? IndexedCanvas.Intersect(op.Clip, part) : part;
+                        if (img != null) DrawHd(files != null ? Shown(img, p, files, palette) : img, p, op, box);
+                        else DrawOriginal(p, op, palette, box);
                         break;
                 }
             }
@@ -80,50 +94,49 @@ namespace DreamForge.World
         static Color32 Colour(int k, Palette palette) =>
             k < 0 ? new Color32(0, 0, 0, 0) : new Color32(palette.Rgb[k * 3], palette.Rgb[k * 3 + 1], palette.Rgb[k * 3 + 2], 255);
 
-        void FillBlock(int x, int y, int w, int h, Color32 c)
+        // A box of the canvas's pixels, within the canvas, in one colour.
+        void FillBlock(ScreenBox box, Color32 c)
         {
-            int W = Width * Scale, H = Height * Scale;
-            for (int yy = Math.Max(0, y); yy < Math.Min(H, y + h); yy++)
-                for (int xx = Math.Max(0, x); xx < Math.Min(W, x + w); xx++) Px[yy * W + xx] = c;
+            int W = Width * Scale;
+            for (int y = box.Y * Scale; y < (box.Y + box.H) * Scale; y++)
+                for (int x = box.X * Scale; x < (box.X + box.W) * Scale; x++) Px[y * W + x] = c;
         }
 
         /// <summary>Whether the call keeps to a clip rectangle (DrawShaded, a picture drawn clipped, a part copied between the conversation's pages).</summary>
         static bool Clipped(IndexedCanvas.Op op) => op.Clip.W != 0 || op.Clip.H != 0;
 
-        void DrawOriginal(Picture p, IndexedCanvas.Op op, Palette palette)
+        void DrawOriginal(Picture p, IndexedCanvas.Op op, Palette palette, ScreenBox box)
         {
             int h = Math.Min(p.Height, op.Rows);
-            bool clipped = Clipped(op);
-            for (int py = 0; py < h; py++)
+            for (int py = Math.Max(0, box.Y - op.Y); py < Math.Min(h, box.Y + box.H - op.Y); py++)
                 for (int px = 0; px < p.Width; px++)
                 {
                     byte k = p.Pixels[p.Start + py * p.Width + px];
                     if (p.Transparent != SpriteSheet.NoTransparency && k == p.Transparent) continue;
                     int sx = op.X + (op.Mirror ? p.Width - 1 - px : px), sy = op.Y + py;
-                    if (clipped && !op.Clip.Contains(sx, sy)) continue;
+                    if (!box.Contains(sx, sy)) continue;
                     int colour = op.Recolour ?? (op.Remap != null ? op.Remap[k] : (byte)(k - op.Shade));
-                    FillBlock(sx * Scale, sy * Scale, Scale, Scale, Colour(colour, palette));
+                    FillBlock(new ScreenBox(sx, sy, 1, 1), Colour(colour, palette));
                 }
         }
 
-        void DrawHd(HdArt.Image img, Picture p, IndexedCanvas.Op op)
+        void DrawHd(HdArt.Image img, Picture p, IndexedCanvas.Op op, ScreenBox box)
         {
             int rows = Math.Min(p.Height, op.Rows);
-            int dw = p.Width * Scale, dh = rows * Scale, W = Width * Scale, H = Height * Scale;
+            int dw = p.Width * Scale, dh = rows * Scale, W = Width * Scale;
+            int x0 = op.X * Scale, y0 = op.Y * Scale, left = box.X * Scale, right = (box.X + box.W) * Scale;
+            int first = Math.Max(0, op.Mirror ? x0 + dw - right : left - x0), last = Math.Min(dw, op.Mirror ? x0 + dw - left : right - x0);
             float srcRows = img.Height * (float)rows / p.Height;   // a partly drawn picture uses the same share of the override
-            bool clipped = Clipped(op);
-            for (int dy = 0; dy < dh; dy++)
+            var us = new float[Math.Max(0, last - first)];         // where each column reads, the same in every row
+            for (int dx = first; dx < last; dx++) us[dx - first] = HdPixels.Sharp((dx + 0.5f) / dw * img.Width, (float)img.Width / dw) - 0.5f;
+            for (int dy = Math.Max(0, box.Y * Scale - y0); dy < Math.Min(dh, (box.Y + box.H) * Scale - y0); dy++)
             {
-                int ty = op.Y * Scale + dy;
-                if (ty < 0 || ty >= H) continue;
+                int ty = y0 + dy;
                 float v = HdPixels.Sharp((dy + 0.5f) / dh * srcRows, srcRows / dh) - 0.5f;
-                for (int dx = 0; dx < dw; dx++)
+                for (int dx = first; dx < last; dx++)
                 {
-                    int tx = op.X * Scale + (op.Mirror ? dw - 1 - dx : dx);
-                    if (tx < 0 || tx >= W) continue;
-                    if (clipped && !op.Clip.Contains(tx / Scale, ty / Scale)) continue;
-                    float u = HdPixels.Sharp((dx + 0.5f) / dw * img.Width, (float)img.Width / dw) - 0.5f;
-                    var s = Sample(img, u, v);
+                    int tx = x0 + (op.Mirror ? dw - 1 - dx : dx);
+                    var s = Sample(img, us[dx - first], v);
                     if (s.a == 0) continue;
                     int i = ty * W + tx;
                     if (s.a == 255) { Px[i] = s; continue; }
@@ -140,6 +153,13 @@ namespace DreamForge.World
         {
             int x0 = Mathf.FloorToInt(u), y0 = Mathf.FloorToInt(v);
             float fx = u - x0, fy = v - y0;
+            if (fx == 0 && fy == 0 && x0 >= 0 && y0 >= 0 && x0 < img.Width && y0 < img.Height)
+            {
+                // Right on a pixel, as nearly all are of a picture enlarged a whole number of times: no neighbour counts.
+                var one = img.Pixels[y0 * img.Width + x0];
+                if (one.a == 255) return one;
+                if (one.a == 0) return new Color32(0, 0, 0, 0);
+            }
             float r = 0, g = 0, b = 0, a = 0;
             for (int j = 0; j < 2; j++)
                 for (int i = 0; i < 2; i++)
@@ -154,13 +174,13 @@ namespace DreamForge.World
             return new Color32((byte)Mathf.Clamp(r / a, 0, 255), (byte)Mathf.Clamp(g / a, 0, 255), (byte)Mathf.Clamp(b / a, 0, 255), (byte)Mathf.Clamp(a * 255, 0, 255));
         }
 
-        /// <summary>RGBA bytes, bottom row first (for Texture2D.SetPixelData).</summary>
-        public Color32[] BottomUp()
+        /// <summary>Fills the RGBA32 texture <paramref name="t"/> of the same size, whose bottom row is the first.</summary>
+        public void CopyTo(Texture2D t)
         {
             int W = Width * Scale, H = Height * Scale;
-            var o = new Color32[Px.Length];
-            for (int y = 0; y < H; y++) Array.Copy(Px, y * W, o, (H - 1 - y) * W, W);
-            return o;
+            var rows = t.GetRawTextureData<Color32>();
+            for (int y = 0; y < H; y++) NativeArray<Color32>.Copy(Px, y * W, rows, (H - 1 - y) * W, W);
+            t.Apply(false);
         }
     }
 }

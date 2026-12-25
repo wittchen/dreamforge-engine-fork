@@ -6,6 +6,7 @@
 - **Dateien:** Ein HD-Bild, das ein anderes Programm gerade festhält, beendet das Spiel nicht mehr; zu sehen ist dann das Original. Eine volle Platte kostet keine Einstellungen mehr.
 - **Sprache:** **English | Deutsch** in der Spielliste ist jetzt ein Schalter für das ganze Programm. *Strahd's Possession* läuft in dieser Sprache, wenn deine Kopie sie enthält.
 - **Ein Menü für alle drei Spiele:** Esc öffnet es, mit Rasten, Zaubern, Karte, Optionen, Speichern und Laden, Mouse look, Original mode und der Sprache. Spielstände zeigen ein Bild und ihr Datum; ältere haben kein Bild.
+- **Gespräche mit HD-Bildern** ruckeln nicht mehr, während eine Figur spricht.
 - **Esc führt zurück:** auch aus Karte, Inventar, Zauberbuch, Gesprächen und den anderen Bildschirmen der Spiele.
 
 ## 0.6.0, 25. Dezember 2026

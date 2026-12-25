@@ -24,8 +24,8 @@ namespace DreamForge.World
     /// only when the layers' version, the whole-screen layer's calls or the palettes change, while a film runs also when the
     /// whole-screen layer's list starts again (IndexedCanvas.Resets: each new picture) or the film's palette changes, then the
     /// whole-screen layer alone, at the screen's size and never with HD overrides; with HD overrides the
-    /// whole-screen layer is composed at <see cref="hdScale"/> times the size, its new calls drawn on what stands, and
-    /// again from the start when its calls were replaced or taken out (IndexedCanvas.Resets: the conversation's pages).
+    /// whole-screen layer is composed at <see cref="hdScale"/> times the size, only where its calls changed
+    /// (<see cref="HdComposer.Compose"/>), and as a whole when it opens and when its colours change.
     /// Only shows; the simulation decides what stands there and when it goes.
     /// </summary>
     [RequireComponent(typeof(LevelLoader))]
@@ -80,11 +80,9 @@ namespace DreamForge.World
         readonly PaletteFade fade = new PaletteFade();
         bool pageShown, viewShown, fullShown;
         HdComposer fullHd;
-        // The whole-screen layer as last drawn: its calls, the palette set, its count of replaced lists, and the last call
-        // (a list started again tells by a differing call, fewer calls or a changed count).
-        int fullOps, fullResets = -1;
+        // The whole-screen layer as last drawn: the count of its calls and the palette set.
+        int fullOps;
         (int Set, int Palette, bool Dimmed, int Intensity) fullSet = (-1, -1, false, 0);
-        IndexedCanvas.Op fullLast;
         // While a film runs: the film's palette version and the whole-screen layer's count of replaced lists as last drawn
         // (each film picture draws the layer anew), and whether the whole-screen layer last showed a film's picture.
         (bool On, int Version, int Resets) filmSeen = (false, 0, 0);
@@ -232,26 +230,17 @@ namespace DreamForge.World
             if (full == null)
                 full = new Texture2D(w, h, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
-            if (fullHd == null || fullHd.Scale != hdScale) { fullHd = new HdComposer(c.Width, c.Height, hdScale); fullOps = 0; }
+            if (fullHd == null || fullHd.Scale != hdScale) fullHd = new HdComposer(c.Width, c.Height, hdScale);
             var paletteNow = (PaletteSet, ScreenPalette, ScreenPaletteDimmed, PaletteIntensity);
-            bool again = opened || fullFilm || paletteNow != fullSet || c.Ops.Count < fullOps || c.Resets != fullResets   // calls replaced or taken out (the conversation's pages)
-                         || fullOps > 0 && !Same(c.Ops[fullOps - 1], fullLast);
-            fullResets = c.Resets;
+            bool again = opened || fullFilm || paletteNow != fullSet;
             fullFilm = false;
             // The files have the screen's own colours: the palette's intensity and the dimming move them.
             var files = ScreenPalettes.OfFiles(colors.Count, colors.Get, colors.Get(Mathf.Max(0, PaletteSet)), ScreenPalette, ScreenPaletteDimmed, PaletteIntensity);
-            fullHd.Compose(c, palette, loader.HdArt, again ? 0 : fullOps, files);
+            fullHd.Compose(c, palette, loader.HdArt, again, files);
             fullOps = c.Ops.Count;
-            fullLast = c.Ops[fullOps - 1];
             fullSet = paletteNow;
-            full.SetPixels32(fullHd.BottomUp());
-            full.Apply(false);
+            fullHd.CopyTo(full);
         }
-
-        static bool Same(IndexedCanvas.Op a, IndexedCanvas.Op b) =>
-            a.What == b.What && a.X == b.X && a.Y == b.Y && a.W == b.W && a.H == b.H && a.Colour == b.Colour
-            && a.Picture.Pixels == b.Picture.Pixels && a.Picture.Start == b.Picture.Start && a.Remap == b.Remap
-            && a.Recolour == b.Recolour && a.Shade == b.Shade;
 
         static Texture2D Fill(Texture2D t, IndexedCanvas c, Palette palette)
         {

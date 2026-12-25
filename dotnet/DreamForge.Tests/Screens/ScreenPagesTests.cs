@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The canvas's copies between the original's two video pages (Simulation/Screens/IndexedCanvas.cs CopyFrom, CopyRegion;
 // ScreenPages): the recorded calls must draw the same picture again as the copied pixels, because the presentation
-// replays them with HD art (Runtime/World/HdComposer), and repeated copies of one part must not pile up calls.
+// replays them with HD art (Runtime/World/HdComposer), repeated copies of one part must not pile up calls, and where the
+// calls changed must be told exactly, since only that is composed again.
 using System.Collections.Generic;
 using System.Linq;
 using DreamForge.Formats;
@@ -77,6 +78,87 @@ namespace DreamForge.Tests.Screens
             resets = shown.Resets;
             shown.CopyFrom(hidden);
             Assert.That(shown.Resets, Is.GreaterThan(resets), "and so does a copy of the whole page");
+        }
+
+        // What a replay leaves in each pixel when pictures shine through each other (HD): every picture since the last rectangle, in order.
+        static long[] Blended(IndexedCanvas c)
+        {
+            const short Untouched = 999;
+            var left = new long[c.Px.Length];
+            foreach (var o in c.Ops)
+            {
+                var one = new IndexedCanvas(c.Width, c.Height);
+                one.Fill(Untouched);
+                if (o.What == IndexedCanvas.Op.Kind.Fill) one.Fill(o.Colour);
+                else if (o.What == IndexedCanvas.Op.Kind.Draw) one.Draw(o.Picture, o.X, o.Y, o.Mirror, o.Rows, o.Recolour, o.Remap, o.Clip);
+                else if (o.Colour == IndexedCanvas.Clear) one.Erase(o.X, o.Y, o.W, o.H);
+                else one.Rect(o.X, o.Y, o.W, o.H, (byte)o.Colour);
+                for (int i = 0; i < left.Length; i++)
+                    if (one.Px[i] != Untouched) left[i] = (o.What == IndexedCanvas.Op.Kind.Draw ? left[i] * 1000003 : 0) + one.Px[i] + 2;
+            }
+            return left;
+        }
+
+        /// <summary>
+        /// The HD picture of the whole-screen layer is composed again only where <see cref="IndexedCanvas.Changed"/> says: a
+        /// part it leaves out would keep an old picture on the screen.
+        /// </summary>
+        [Test]
+        public void OutsideTheChangedPartsTheCallsDrawTheSame()
+        {
+            var chance = new System.Random(5);
+            var pictures = Enumerable.Range(0, 4).Select(k => MadeUpPicture(5 + 3 * k, k)).ToArray();
+            var pages = Enumerable.Range(0, 2).Select(k => new IndexedCanvas(70, 50) { PruneCovered = true }).ToArray();    // no whole squares
+            var shown = new IndexedCanvas(70, 50);
+            var before = shown.Ops.ToList();
+            var blended = Blended(shown);
+            int kept = 0;
+            for (int step = 0; step < 600; step++)
+            {
+                var page = pages[chance.Next(2)];
+                int x = chance.Next(-6, 70), y = chance.Next(-6, 50);
+                var box = new ScreenBox(chance.Next(60), chance.Next(40), 4 + chance.Next(30), 4 + chance.Next(30));
+                switch (chance.Next(8))
+                {
+                    case 0: page.Rect(x, y, 1 + chance.Next(20), 1 + chance.Next(20), (byte)chance.Next(9)); break;
+                    case 1: page.Erase(x, y, 1 + chance.Next(20), 1 + chance.Next(20)); break;
+                    case 2: page.Draw(pictures[chance.Next(4)], x, y, mirror: true, clip: box); break;
+                    case 3: shown.CopyFrom(page); break;
+                    case 4: case 5: shown.CopyRegion(page, box); break;
+                    default: page.Draw(pictures[chance.Next(4)], x, y, rows: 1 + chance.Next(20)); break;
+                }
+                var parts = shown.Changed(before);
+                var now = Blended(shown);
+                for (int i = 0; i < now.Length; i++)
+                    if (!parts.Any(p => p.Contains(i % 70, i / 70)))
+                    {
+                        Assert.That(now[i], Is.EqualTo(blended[i]), $"step {step}: pixel ({i % 70}, {i / 70}) changed, but is in no changed part");
+                        if (before.Count != shown.Ops.Count) kept++;
+                    }
+                before = shown.Ops.ToList();
+                blended = now;
+            }
+            Assert.That(kept, Is.GreaterThan(0), "a change leaves parts of the picture alone");
+        }
+
+        /// <summary>A mouth that moves in the picture field changes its own few squares, though the field's calls are all taken out and added again behind the text.</summary>
+        [Test]
+        public void AMouthThatMovesChangesOnlyItsOwnPart()
+        {
+            var layers = new ScreenLayers();
+            var pages = new ScreenPages(layers);
+            pages.Open();
+            pages.Draw.Rect(0, 0, 160, 192, 3);
+            pages.Draw.Draw(MadeUpPicture(120, 0), 60, 20);
+            pages.Draw.Draw(MadeUpPicture(12, 1), 64, 100);
+            pages.Draw.Rect(20, 220, 280, 80, 5);                // the text's box
+            pages.ShowWithItem(pages.DrawPage);
+            var before = layers.Full.Ops.ToList();
+            pages.DrawPage = pages.ShowPage ^ 1;
+            pages.Draw.Draw(MadeUpPicture(12, 2), 64, 100);      // the mouth
+            pages.CopyRegion(pages.DrawPage, 0, 0, 192, 160);
+            Assert.That(layers.Full.Ops[1].Y, Is.EqualTo(220), "the field's calls stand behind the text's now");
+            Assert.That(layers.Full.Changed(before).Select(b => (b.X, b.Y, b.W, b.H)), Is.EqualTo(new[] { (64, 96, 16, 16) }));
         }
 
         [Test]

@@ -6,6 +6,7 @@
 - **Files:** an HD picture that another program holds no longer ends the game; the original one is shown. A full disk no longer costs your settings.
 - **Language:** **English | Deutsch** in the game list is now one switch for the whole program. *Strahd's Possession* plays in that language when your copy has it.
 - **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. Saves show a picture and their date; older ones have no picture.
+- **Conversations with HD pictures** no longer stutter while a figure speaks.
 - **Esc leads back:** also from the map, the inventory, the spell book, conversations and the games' other screens.
 
 ## 0.6.0, 25 December 2026
