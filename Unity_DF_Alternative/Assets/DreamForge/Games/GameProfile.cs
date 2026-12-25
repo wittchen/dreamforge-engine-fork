@@ -345,7 +345,7 @@ namespace DreamForge.Games
         /// after <c>%command%</c> on Linux.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "one engine program for all games; the original starts each game with its own program")]
-        public static string KeyFromArguments(string[] args, out string error)
+        public static string KeyFromArguments(string[] args, out BothLanguages error)
         {
             error = null;
             if (args == null) return null;
@@ -355,7 +355,7 @@ namespace DreamForge.Games
                 string value = i + 1 < args.Length ? args[i + 1]?.Trim() : null;
                 if (string.IsNullOrEmpty(value) || value.StartsWith("-", StringComparison.Ordinal))
                 {
-                    error = $"{GameOption} needs a game key (strahd, menzo or prophet)";
+                    error = new BothLanguages($"{GameOption} needs a game key (strahd, menzo or prophet)", $"{GameOption} braucht den Schlüssel eines Spiels (strahd, menzo oder prophet)");
                     return null;
                 }
                 try
@@ -364,7 +364,7 @@ namespace DreamForge.Games
                 }
                 catch (ArgumentException e)
                 {
-                    error = $"{GameOption}: {e.Message}";
+                    error = new BothLanguages($"{GameOption}: {e.Message}", $"{GameOption}: unbekanntes Spiel '{value}'");
                     return null;
                 }
             }

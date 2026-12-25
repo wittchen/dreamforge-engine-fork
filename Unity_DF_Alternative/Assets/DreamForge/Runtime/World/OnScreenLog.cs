@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Settings;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -58,13 +59,15 @@ namespace DreamForge.World
 
         /// <summary>
         /// Shows <paramref name="text"/> with the place of the log file until a key or a click, after which
-        /// <paramref name="read"/> runs; <paramref name="then"/> says what comes then ("to go on"). In place of a notice that stands.
+        /// <paramref name="read"/> runs; <paramref name="then"/> says what comes then ("to go on"), both in the program's
+        /// language (ProgramText). In place of a notice that stands.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "an error of the program is told to the player; the original's stopped or went on without a word")]
         public static void Announce(string text, string then, Action read = null)
         {
             string log = Application.consoleLogPath;
-            notice = text + (string.IsNullOrEmpty(log) ? "" : $"\n\nDetails are in the log:\n{log}") + $"\n\nPress a key or click {then}.";
+            notice = text + (string.IsNullOrEmpty(log) ? "" : ProgramText.In($"\n\nDetails are in the log:\n{log}", $"\n\nEinzelheiten stehen im Protokoll:\n{log}"))
+                     + ProgramText.In($"\n\nPress a key or click {then}.", $"\n\nDrück eine Taste oder klicke, {then}.");
             noticeRead = read;
             noticeSince = Time.unscaledTime;
         }

@@ -28,7 +28,8 @@ namespace DreamForge.Simulation
         /// and turn axes together), the others brake towards 0 (axis 5 never brakes), then this frame's motion values: the
         /// mouse's when it moved, else the velocities' share of the full pace. A key held down for the other walking axis
         /// (<see cref="SecondAxis"/>) accelerates that axis too. Going while turning drives the forward axis as going alone does
-        /// (the original took the turn's speed for it).
+        /// (the original took the turn's speed for it). In <see cref="PlayStyle.Original"/> all of it is the original's: one key
+        /// alone walks, at the original's speeds.
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_main_loop")]
         [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: a key for forward or back and one for a sidestep held together walk at a slant of 45 degrees; " +
@@ -38,7 +39,8 @@ namespace DreamForge.Simulation
             var m = g.Motion;
             var v = m.Velocity;
             int a = m.IntentA, b = m.IntentB, i = 0;
-            int second = SecondAxis(g, a, out int sense);
+            bool original = g.Style == PlayStyle.Original;
+            int sense = 0, second = original ? -1 : SecondAxis(g, a, out sense);
             if (a > -1)
             {
                 if (a == 4 && v[4] == 0) v[4] = (short)(Math.Abs((int)v[0]) * b);
@@ -47,7 +49,7 @@ namespace DreamForge.Simulation
                 MovePanel.ClampAxis(g, a);
                 if (a == 4)
                 {
-                    v[0] = (short)(v[0] - m.Accel[0]);
+                    v[0] = (short)(original ? -Math.Abs((int)v[4]) : v[0] - m.Accel[0]);
                     v[1] = v[4];
                     MovePanel.ClampAxis(g, 0);
                     i = 2;
@@ -55,7 +57,7 @@ namespace DreamForge.Simulation
                 }
                 if (a == 5)
                 {
-                    v[0] = (short)(v[0] + m.Accel[0]);
+                    v[0] = (short)(original ? Math.Abs((int)v[5]) : v[0] + m.Accel[0]);
                     v[1] = v[5];
                     MovePanel.ClampAxis(g, 0);
                     i = 2;
@@ -89,6 +91,12 @@ namespace DreamForge.Simulation
                     m.Turn = (short)((uint)(m.Turn * 10) >> 3);
                     m.Forward = (short)((uint)(m.Forward * 20) >> 3);
                 }
+                else if (original)
+                {
+                    m.Strafe = v[2];
+                    m.Turn = (short)((uint)(v[1] * 20) >> 3);
+                    m.Forward = (short)((uint)((v[3] + v[0]) * 20) >> 3);
+                }
                 else
                 {
                     int ahead = Math.Clamp(v[3] + v[0], -MotionState.FullVelocity, MotionState.FullVelocity);
@@ -96,6 +104,7 @@ namespace DreamForge.Simulation
                     m.Turn = (short)((uint)(v[1] * 20) >> 3);
                     m.Forward = ahead * (ahead < 0 ? FullForward : FullBack) / MotionState.FullVelocity;
                 }
+                if (original) return;
                 m.Forward = Math.Clamp(m.Forward, -FullForward, FullBack);     // the captured mouse walks no faster
             }
             // let go of one of the two keys, the party still runs out on its axis: both steps until one axis stands

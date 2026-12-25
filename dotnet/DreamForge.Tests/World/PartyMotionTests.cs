@@ -4,6 +4,7 @@
 // its door cases are built with door records.
 using System.Collections.Generic;
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
 using NUnit.Framework;
@@ -467,6 +468,29 @@ namespace DreamForge.Tests.World
         }
 
         /// <summary>
+        /// The switch while the party walks: the original's key starts slowly and gets faster than the fork's pace, and switched back
+        /// the party walks at the fork's again, each from standing, not with the speed of the other.
+        /// </summary>
+        [Test]
+        public void TheStyleSwitchesWhileThePartyWalks([Values] bool strafeAndForward)
+        {
+            var g = Slanting(strafeAndForward);
+            int[] Steps(int frames)
+            {
+                var steps = new int[frames];
+                for (int i = 0; i < frames; i++) steps[i] = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Along;
+                return steps;
+            }
+            var modern = Steps(6);
+            g.UseStyle(PlayStyle.Original);
+            var original = Steps(20);
+            Assert.That(original.Take(3), Is.EqualTo(new[] { 0x96 * 25, 0x96 * 50, 0x96 * 75 }).Within(2), "10 more of the speed a frame, times 20 / 8");
+            Assert.That(original.Last(), Is.EqualTo(0xAFFF).Within(4), "the longest step a frame has");
+            g.UseStyle(PlayStyle.Modern);
+            Assert.That(Steps(6), Is.EqualTo(modern));
+        }
+
+        /// <summary>
         /// A key only tapped beside the other: in no frame does the party walk further than the longer of the two steps its
         /// speeds give alone, also while the key for forward is let go before full speed; and the sidestep ends in the frame
         /// after its key.
@@ -522,6 +546,17 @@ namespace DreamForge.Tests.World
             }
             Assert.That(last.Across, Is.EqualTo(own).Within(2), "the sidestep alone");
             Assert.That(last.Along, Is.Zero);
+        }
+
+        /// <summary>A slant's sidestep into an exit: the party stands in the middle of the cell it leads to, without the step ahead that was still to come.</summary>
+        [Test]
+        public void ASlantIntoAnExitEndsWhereItLeads()
+        {
+            var g = At55(lv => Record(lv, 5, 6, 8, 4, arg6: 4, arg7: 2, extra0: 3));
+            g.PartyX = Fx(5, 0xF000);
+            (g.Motion.Forward, g.Motion.Strafe, g.Motion.BothAxes) = (-PartyDrive.FullForward, PartyDrive.FullStrafe, true);
+            Run(PartyMotion.MotionUpdate(g));
+            Assert.That((g.PartyY, g.PartyX), Is.EqualTo((Fx(3, 0x8000), Fx(2, 0x8000))));
         }
 
         /// <summary>

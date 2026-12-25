@@ -499,7 +499,9 @@ namespace DreamForge.Simulation
                 if (g.Input.Buttons == 0) a.ScrollCommand = 0;
                 a.Layout.Own?.Pass(g);
                 yield return Request.Call(WorldClicks.Dispatch(g));
-                if (g.UiScreen == WorldClicks.ScreenAutomap) yield return Request.Frame(scrolled ? Math.Max(1, g.FrameTicks) : 1);
+                if (g.UiScreen != WorldClicks.ScreenAutomap) break;
+                yield return Request.Frame(scrolled ? Math.Max(1, g.FrameTicks) : 1);
+                if (Keyboard.Back(g)) yield return Request.Call(Click(g, -1, -1, Mouse.ButtonRight));       // the right button beside every button leaves
             }
             Ticks.Pop(g);
         }
@@ -629,7 +631,7 @@ namespace DreamForge.Simulation
         {
             var a = g.Automap;
             if (a.Layout.SavedNotice.Length == 0) return;
-            a.Notice = a.Layout.SavedNotice;
+            a.Notice = g.Phrase(a.Layout.SavedNotice);
             a.NoticeSince = g.Clock.Ticks;
             ShowWindow(g);
         }
@@ -668,7 +670,9 @@ namespace DreamForge.Simulation
             RedrawPage(g, false);
             for (;;)
             {
-                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                bool back = false;
+                while (Mouse.PollButtons(g) == 0 && !(back = Keyboard.Back(g))) yield return Request.Frame(1);
+                if (back) break;
                 int x = g.Input.PointerRow, y = g.Input.PointerCol;
                 if (InButton(button, x, y)) break;
                 if (x >= NoteRowFirst && x <= NoteRowLast && y >= NoteColFirst && y <= NoteColLast)
@@ -809,7 +813,9 @@ namespace DreamForge.Simulation
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             for (;;)
             {
-                while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                bool back = false;
+                while (Mouse.PollButtons(g) == 0 && !(back = Keyboard.Back(g))) yield return Request.Frame(1);
+                if (back) break;
                 int x = g.Input.PointerRow, y = g.Input.PointerCol;
                 if (InButton(button, x, y)) break;
                 if (x >= NoteRowFirst && x <= NoteRowLast && y >= NoteColFirst && y <= DeleteColLast)

@@ -29,6 +29,8 @@ namespace DreamForge.Games
     {
         /// <summary>The program files; the first one says whether the files played are this edition's.</summary>
         public ProgramPhrases[] Programs;
+        /// <summary>The engine's own words on the game's screens in the edition's language, by the English ones; its programs have none for them.</summary>
+        public IReadOnlyDictionary<string, string> OwnWords = new Dictionary<string, string>();
         public InventoryLayout Inventory;
         public DialogueLayout Dialogue;
         /// <summary>The entries of each RES file whose picture is another than in the English edition (writing in it), by "RES0".</summary>
@@ -57,7 +59,7 @@ namespace DreamForge.Games
         /// <summary>The edition's sentences by the English ones; null when the files <paramref name="read"/> gives are another edition's.</summary>
         internal Dictionary<string, string> Phrases(Func<string, byte[]> read)
         {
-            var phrases = new Dictionary<string, string>();
+            var phrases = new Dictionary<string, string>(OwnWords);
             for (int k = 0; k < Programs.Length; k++)
             {
                 byte[] program = null;
@@ -259,6 +261,7 @@ namespace DreamForge.Games
             g.FigurePace = w.FigurePace > 0 ? w.FigurePace : 100;
             g.HandPace = w.HandPace > 0 ? w.HandPace : 100;
             g.Options.Volumes = w.Options?.Volumes != null;
+            g.OptionsLayout = w.Options ?? w.Spells?.Menu?.Options;
             if (w.OptionsTail != null) g.Options.Tail = (byte[])w.OptionsTail.Clone();
             g.Music.FadeTime = w.MusicFade >= 0 ? w.MusicFade : MusicState.OriginalFadeTime;    // stage "sound", area "music in the simulation"
             g.Music.SongIntervals = SongIntervals(read);      // stage "sound", area "music in the simulation": the songs that end

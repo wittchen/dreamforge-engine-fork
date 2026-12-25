@@ -35,6 +35,8 @@ namespace DreamForge.Simulation
             public double Facing;
             /// <summary>How far the eye is behind the party, in cells (<see cref="ViewProjection.EyeBehind"/>).</summary>
             public double EyeBehind;
+            /// <summary>Floor and ceiling lie as the original draws them (<see cref="FloorRows"/>), not where the walls' camera shows them.</summary>
+            public bool OriginalRows;
             /// <summary>The game's view settings (sky colour, sun tables); null = no sky drawn.</summary>
             public ViewLayout Layout;
             /// <summary>The level's sky set (INIT) and its pictures (RES8 entries); null = no sky drawn.</summary>
@@ -62,11 +64,17 @@ namespace DreamForge.Simulation
         /// others for the rows beyond it. Every pixel shows the texel that lies at its middle (<see cref="FloorPlane"/>); after
         /// the first 0x50 rows from the window's edge two pixels share one, as in the original. The texel minus the row's
         /// shade, as a byte, is the palette index; rows beyond the edge have the edge row's (the nearest rows are the
-        /// brightest the original draws).
+        /// brightest the original draws). With <see cref="Scene.OriginalRows"/> the window's are the original's own rows (<see cref="FloorRows"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/view/floor.c", "view_draw_textured_plane, plane_row, plane_run")]
         static void DrawPlane(IndexedCanvas c, int top, Scene s, IndexedImage texture, bool ceiling)
         {
+            if (s.OriginalRows && top == 0)
+            {
+                int facing = ((int)Math.Round(s.Facing) % 360 + 360) % 360;
+                FloorRows.Draw(c, FloorRows.Table(s.Tables, facing, ceiling), texture, s.Shade, ceiling, s.PartyX, s.PartyY);
+                return;
+            }
             var plane = new FloorPlane(s, ceiling);
             var texels = texture.Pixels;
             for (int y = 0; y < c.Height; y++)

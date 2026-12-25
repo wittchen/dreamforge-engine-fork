@@ -178,8 +178,9 @@ namespace DreamForge.Simulation
             {
                 int buttons;
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                while ((buttons = Mouse.PollButtons(g)) == 0) yield return Request.Frame(1);
-                if ((buttons & Mouse.ButtonRight) != 0)
+                bool back = false;
+                while ((buttons = Mouse.PollButtons(g)) == 0 && !(back = Keyboard.Back(g))) yield return Request.Frame(1);
+                if (back || (buttons & Mouse.ButtonRight) != 0)
                 {
                     result.Value = SpellCast.Aborted;           // B045 (c): the original returned 0
                     done = true;

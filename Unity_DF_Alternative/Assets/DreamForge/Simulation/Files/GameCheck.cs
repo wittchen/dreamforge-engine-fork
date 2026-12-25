@@ -21,10 +21,10 @@ namespace DreamForge.Simulation
     public sealed class GameCheckResult
     {
         public GameReadiness Readiness;
-        public string Message;
+        public BothLanguages Message;
         public bool CanStart => Readiness != GameReadiness.Missing;
 
-        public GameCheckResult(GameReadiness readiness, string message)
+        public GameCheckResult(GameReadiness readiness, BothLanguages message)
         {
             Readiness = readiness;
             Message = message;
@@ -53,55 +53,62 @@ namespace DreamForge.Simulation
         /// else it is missing. Never throws.
         /// </summary>
         public static GameCheckResult Check(Dictionary<string, string> map, string key, int expectedLevels, Func<string, int> countLevels,
-                                            string mapError = null, string skyPictures = null, Action<string> readSave = null)
+                                            BothLanguages mapError = null, string skyPictures = null, Action<string> readSave = null)
         {
-            if (map == null) return Missing(mapError != null ? $"{DataPaths.FileName} can't be read" : $"no {DataPaths.FileName} found");
+            if (map == null) return mapError != null ? Missing($"{DataPaths.FileName} can't be read", $"{DataPaths.FileName} lässt sich nicht lesen")
+                                                : Missing($"no {DataPaths.FileName} found", $"keine {DataPaths.FileName} gefunden");
             var folders = DataPaths.GameFolders(map, key);
-            if (folders.Count == 0) return Missing($"{DataPaths.FileName} has no '{key}.install' or '{key}.cd' line");
+            if (folders.Count == 0) return Missing($"{DataPaths.FileName} has no '{key}.install' or '{key}.cd' line", $"in {DataPaths.FileName} fehlt eine Zeile '{key}.install' oder '{key}.cd'");
 
             string levels = null;
             foreach (string name in RequiredFiles)
             {
                 string path;
                 try { path = DataPaths.FindFile(folders, name); }
-                catch (Exception e) { return Missing($"{name} can't be looked for: {e.GetType().Name}: {e.Message}"); }
-                if (path == null) return Missing($"{name} not found in: {string.Join("; ", folders)}");
+                catch (Exception e) { return Missing($"{name} can't be looked for: {e.GetType().Name}: {e.Message}", $"{name} lässt sich nicht suchen: {e.GetType().Name}: {e.Message}"); }
+                if (path == null) return Missing($"{name} not found in: {string.Join("; ", folders)}", $"{name} nicht gefunden in: {string.Join("; ", folders)}");
                 if (name == LevelsFileName) levels = path;
             }
 
             int count;
             try { count = countLevels(levels); }
-            catch (Exception e) { return Missing($"{LevelsFileName} can't be read: {e.GetType().Name}: {e.Message}"); }
+            catch (Exception e) { return Missing($"{LevelsFileName} can't be read: {e.GetType().Name}: {e.Message}", $"{LevelsFileName} lässt sich nicht lesen: {e.GetType().Name}: {e.Message}"); }
             if (readSave != null)
             {
-                string noSave = NoSave(folders, readSave);
-                if (noSave != null) return Missing(noSave);
+                var noSave = NoSave(folders, readSave);
+                if (noSave != null) return new GameCheckResult(GameReadiness.Missing, noSave);
             }
-            var warnings = new List<string>();
-            if (expectedLevels > 0 && count != expectedLevels) warnings.Add($"{LevelsFileName} has {count} levels, {expectedLevels} expected");
+            var warnings = new List<BothLanguages>();
+            if (expectedLevels > 0 && count != expectedLevels)
+                warnings.Add(new BothLanguages($"{LevelsFileName} has {count} levels, {expectedLevels} expected", $"{LevelsFileName} hat {count} Level, erwartet sind {expectedLevels}"));
             if (skyPictures != null)
             {
-                string sky = null, why = "not found";
+                string sky = null;
+                var why = new BothLanguages("not found", "nicht gefunden");
                 try { sky = DataPaths.FindFile(folders, skyPictures); }
-                catch (Exception e) { why = $"can't be looked for ({e.GetType().Name}: {e.Message})"; }
-                if (sky == null) warnings.Add($"{skyPictures} {why}: the sky has no clouds, sun, moon or mountains");
+                catch (Exception e) { why = new BothLanguages($"can't be looked for ({e.GetType().Name}: {e.Message})", $"lässt sich nicht suchen ({e.GetType().Name}: {e.Message})"); }
+                if (sky == null)
+                    warnings.Add(new BothLanguages($"{skyPictures} {why.English}: the sky has no clouds, sun, moon or mountains",
+                                                   $"{skyPictures} {why.German}: Am Himmel fehlen Wolken, Sonne, Mond und Berge"));
             }
-            return warnings.Count > 0 ? new GameCheckResult(GameReadiness.Warning, string.Join("; ", warnings))
+            return warnings.Count > 0 ? new GameCheckResult(GameReadiness.Warning, new BothLanguages(string.Join("; ", warnings.ConvertAll(w => w.English)), string.Join("; ", warnings.ConvertAll(w => w.German))))
                                       : new GameCheckResult(GameReadiness.Ready, null);
         }
 
         // Why no save can give the party, or null when one reads: INIT found, a SAVEnn folder beside it whose SAVE.DAT reads.
-        static string NoSave(List<string> folders, Action<string> readSave)
+        static BothLanguages NoSave(List<string> folders, Action<string> readSave)
         {
             List<string> saves;
             try
             {
                 string init = DataPaths.FindFile(folders, "INIT");
-                if (init == null) return $"INIT not found in: {string.Join("; ", folders)}";
+                if (init == null) return new BothLanguages($"INIT not found in: {string.Join("; ", folders)}", $"INIT nicht gefunden in: {string.Join("; ", folders)}");
                 saves = DataPaths.SaveFiles(init, folders);
             }
-            catch (Exception e) { return $"the saves can't be looked for: {e.GetType().Name}: {e.Message}"; }
-            if (saves.Count == 0) return "no SAVEnn folder with a SAVE.DAT beside INIT: the game takes its party from a save";
+            catch (Exception e) { return new BothLanguages($"the saves can't be looked for: {e.GetType().Name}: {e.Message}", $"die Spielstände lassen sich nicht suchen: {e.GetType().Name}: {e.Message}"); }
+            if (saves.Count == 0)
+                return new BothLanguages("no SAVEnn folder with a SAVE.DAT beside INIT: the game takes its party from a save",
+                                         "neben INIT fehlt ein Ordner SAVEnn mit einer SAVE.DAT: Das Spiel nimmt seine Gruppe aus einem Spielstand");
             string last = null;
             foreach (string save in saves)
             {
@@ -112,9 +119,9 @@ namespace DreamForge.Simulation
                 }
                 catch (Exception e) { last = $"{e.GetType().Name}: {e.Message}"; }
             }
-            return $"no SAVE.DAT can be read ({saves.Count} found; the last: {last})";
+            return new BothLanguages($"no SAVE.DAT can be read ({saves.Count} found; the last: {last})", $"keine SAVE.DAT lässt sich lesen ({saves.Count} gefunden; die letzte: {last})");
         }
 
-        static GameCheckResult Missing(string why) => new GameCheckResult(GameReadiness.Missing, why);
+        static GameCheckResult Missing(string english, string german) => new GameCheckResult(GameReadiness.Missing, new BothLanguages(english, german));
     }
 }

@@ -87,7 +87,7 @@ namespace DreamForge.Simulation
             if (under == null && !ends) yield return Request.WaitInput(InputMask.None, 9);
             else yield return Request.Call(While(() => shown < 9));
             yield return Request.Call(While(() => Mouse.PollButtons(g) != 0));
-            yield return Request.Call(While(() => Mouse.PollButtons(g) == 0));
+            yield return Request.Call(While(() => Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)));
             yield return Request.Call(While(() => Mouse.PollButtons(g) != 0));
             g.Screen.ClosePage();
             g.Screen.Pages.ShowBack();      // the page shown copied to the draw page, as hud_party_say leaves the two pages

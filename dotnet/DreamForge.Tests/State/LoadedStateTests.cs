@@ -72,9 +72,9 @@ namespace DreamForge.Tests.State
         {
             "View", "FixtureRadius", "FixtureHeight", "FixtureFrames", "MissileTypes", "PaletteSetByLevel", "PictureSetByLevel", "ItemTypes", "DrawTables", "Items", "Numbers", "Combat", "Spells",
             "Clicks", "Controls", "LevelLayout", "SaveLayout", "ViewLayout", "RegionData", "FrameTicks", "FigurePace", "HandPace", "WorldSoundBase", "UiSoundBase", "MonsterSoundBase",
-            "CombatSoundBase", "MissileShapeBase", "InventoryLayout", "DialogueLayout", "TitleLayout", "SaveScreen", "SaveStore", "Art", "Automap.Layout", "Automap.FileFolder",
+            "CombatSoundBase", "MissileShapeBase", "OptionsLayout", "InventoryLayout", "DialogueLayout", "TitleLayout", "SaveScreen", "SaveStore", "Art", "Automap.Layout", "Automap.FileFolder",
             "Dialogue.Rules", "Dialogue.ResBase", "Dialogue.ScriptBase", "Dialogue.VoiceSoundBase", "Dialogue.ScriptSoundBase", "Dialogue.MusicBase",
-            "Motion.Accel", "Motion.Decel", "Motion.Limit", "prophet: Story.plainTypes",
+            "Motion.Accel", "Motion.Decel", "Motion.Limit", "Style", "prophet: Story.plainTypes",
             "Options", "StepMovement", "SkyOption", "Distancing", "Input.DoubleClickSpeed", "Sound.Enabled", "Sound.PlayerVolume", "Music.Enabled", "Music.PlayerVolume", "Music.FadeTime",
         };
 
@@ -88,7 +88,7 @@ namespace DreamForge.Tests.State
         {
             ("Clock.BootTicksAtZero, Clock.FrameMark, Clock.Running, Clock.Stack, Clock.Depth, WorldActive",
              "the computer's clock, and what holds the game's clock and the world, which each holder lets go itself"),
-            ("Input.Held, Input.HeldCount, Input.Key, Input.LastMoveKey, Input.Shift, Input.SystemFlags, Input.EscapePressed, Input.TextEntry, Input.KeyBetweenPolls, Input.BetweenPolls, " +
+            ("Input.Held, Input.HeldCount, Input.Key, Input.LastMoveKey, Input.Shift, Input.SystemFlags, Input.EscapePressed, Input.EscapeInWait, Input.TextEntry, Input.KeyBetweenPolls, Input.BetweenPolls, " +
              "Input.PolledSinceWait, Input.PeekedSinceWait, Input.KeepsKey, PauseRequested, MenuRequest",
              "the keyboard as it is: keys held down stay held (DF-E726)"),
             ("Input.PointerMode, Input.PointerShown, Input.PointerRow, Input.PointerCol, Input.PointerButtons, Input.SavedRow, Input.SavedCol, Input.CallbackRow, Input.CallbackCol, Input.CallbackButtons, " +
@@ -101,7 +101,7 @@ namespace DreamForge.Tests.State
              "FilmPalette, FilmPaletteVersion, FilmHidesPointer, Events",
              "what is on the screen or on its way there, drawn anew with the next frame, and the counts that tell the presentation of a change"),
             ("Music, Sound.Playing, Sound.PlaysOut, Sound.LengthUnknown, Sound.SampleStart, Sound.SampleLength, Sound.Slots[].Priority, Sound.Slots[].Volume", "what sounds, which the level's music and the next sample follow"),
-            ("MenuOpen, ViewOverlay, RedrawOverlayGroup, RedrawOverlayPicture, ViewSlide, PartyTeleported, menzo: Story.FromWorldMap", "on only while a sequence runs that nothing can be loaded in, and that switches it off itself"),
+            ("MenuOpen, Overlay, ViewOverlay, RedrawOverlayGroup, RedrawOverlayPicture, ViewSlide, PartyTeleported, menzo: Story.FromWorldMap", "on only while a sequence runs that nothing can be loaded in, and that switches it off itself"),
             ("Dialogue.Id, Dialogue.Script, Dialogue.Pc, Dialogue.Done, Dialogue.Abort, Dialogue.MenuActive, Dialogue.InCall, Dialogue.FrameMark, Dialogue.LocalFlags, Dialogue.ChainPlace, Dialogue.LeftOut, " +
              "Dialogue.LastVariant, Dialogue.PictureBase, Dialogue.VoiceBase, Dialogue.Field, Dialogue.Timers, Dialogue.Answers, Dialogue.AnswerTexts, Dialogue.TextRemap, Dialogue.Greyed, Dialogue.StepsInTick, " +
              "Dialogue.StepsTick, Dialogue.HandoverItems, Dialogue.HandoverIdentified, Dialogue.HandoverBonus, prophet: Story.SpeakerCol, prophet: Story.SpeakerRow",
@@ -113,6 +113,7 @@ namespace DreamForge.Tests.State
             ("Automap.ShowNotes, menzo: Story.Map.AreaView", "how the player last looked at the map, from one opening to the next (DF-E483)"),
             ("DescMessage, DescMessageText, DescMessageUntil, PanelSelected, PanelY, SpellSlots, SpellBook, SpellPanelLines, SpellPanelMember", "set when the inventory, the book or the panel opens"),
             ("MessageText", "read only while a message is pending, and none is"),
+            ("ProgramGerman", "the program's language, which the presentation sets with each frame's input"),
             ("ActiveHand", "the hand last used, which no save holds, moved on where it can do nothing"),
             ("Random, FigurePaceRest, prophet: Story.desertSong", "counts that go on: the random numbers, the part of a figures' step, the desert's two songs in turn"),
             ("prophet: Story.FlashPicture, prophet: Story.FlashAngle", "set when the next lightning begins"),

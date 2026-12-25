@@ -75,6 +75,8 @@ namespace DreamForge.Simulation
         public const int ClickSpeed = 0, Floors = 1, Ceiling = 2, Sky = 3, SpriteDither = 4, Distancing = 5, Sound = 6, Music = 7, Palette = 8, StepMovement = 9;
         /// <summary>How many lines there are.</summary>
         public const int Lines = 10;
+        /// <summary>The two volumes, which stand on the sound's and the music's lines, for <see cref="ValueOf"/> and <see cref="Set"/>.</summary>
+        public const int SoundVolume = 10, MusicVolume = 11;
         /// <summary>The controls' pictures: the slider's handle at rest and dragged, the check box off and on.</summary>
         public const int Handle = 0, HandleDragged = 1, Off = 2, On = 3;
         /// <summary>The stone tiles' size: rows and columns.</summary>
@@ -122,38 +124,91 @@ namespace DreamForge.Simulation
                 switch (row / l.RowStep)
                 {
                     case ClickSpeed: yield return Request.Call(DragClickSpeed(g, l, tiles, kept)); break;
-                    case Floors: if (box) { g.Options.Floors ^= 1; g.Options.Version++; } break;
-                    case Ceiling: if (box) { g.Options.Ceiling ^= 1; g.Options.Version++; } break;
-                    case Sky: if (box) { g.SkyOption = !g.SkyOption; g.Options.Version++; } break;
-                    case SpriteDither: if (box) { g.Options.SpriteDither ^= 1; g.Options.Version++; } break;
+                    case Floors:
+                    case Ceiling:
+                    case Sky:
+                    case SpriteDither:
+                    case StepMovement:
+                        if (box) Set(g, l, row / l.RowStep, ValueOf(g, row / l.RowStep) ^ 1);
+                        break;
                     case Distancing: yield return Request.Call(DragDistancing(g, l, tiles, kept)); break;
                     case Sound:
                         if (l.Volumes != null && col >= l.Volumes.Col) yield return Request.Call(DragVolume(g, l, kept, Sound));
-                        else if (box || l.Volumes != null)
-                        {
-                            g.Options.Sound ^= 1;
-                            SoundQueue.SetEnabled(g, g.Options.Sound != 0);
-                        }
+                        else if (box || l.Volumes != null) Set(g, l, Sound, g.Options.Sound ^ 1);
                         break;
                     case Music:
                         if (l.Volumes != null && col >= l.Volumes.Col) yield return Request.Call(DragVolume(g, l, kept, Music));
-                        else if (box || l.Volumes != null)
-                        {
-                            g.Options.Music ^= 1;
-                            MusicPlayer.SetEnabled(g, g.Options.Music != 0);
-                            if (g.Options.Music != 0 && g.Here != null)
-                            {
-                                var (group, song) = LevelEntry.PlaceMusic(g);
-                                MusicPlayer.PlayFade(g, group, song, g.Music.FadeTime);
-                            }
-                        }
+                        else if (box || l.Volumes != null) Set(g, l, Music, g.Options.Music ^ 1);
                         break;
                     case Palette: yield return Request.Call(DragPalette(g, l, tiles, kept)); break;
-                    case StepMovement: if (box) WorldClicks.ToggleStepMode(g); break;
                 }
                 Draw(g, l, page);
             }
             g.Screen.CloseFull();
+        }
+
+        /// <summary>The value of option <paramref name="option"/>: a line's (a switch is 0 or 1) or a volume's.</summary>
+        public static int ValueOf(GameState g, int option)
+        {
+            switch (option)
+            {
+                case ClickSpeed: return g.Input.DoubleClickSpeed;
+                case Floors: return g.Options.Floors;
+                case Ceiling: return g.Options.Ceiling;
+                case Sky: return g.SkyOption ? 1 : 0;
+                case SpriteDither: return g.Options.SpriteDither;
+                case Distancing: return g.Distancing;
+                case Sound: return g.Options.Sound;
+                case Music: return g.Options.Music;
+                case Palette: return g.Options.PaletteIntensity;
+                case StepMovement: return g.StepMovement ? 1 : 0;
+                case SoundVolume: return g.Sound.PlayerVolume;
+                case MusicVolume: return g.Music.PlayerVolume;
+                default: throw new ArgumentOutOfRangeException(nameof(option));
+            }
+        }
+
+        /// <summary>
+        /// Option <paramref name="option"/> becomes <paramref name="value"/> (a slider's held to 0 .. its largest), with all that
+        /// follows from it: the presentation takes what the view shows anew, the effects or the music go on or off, the level's
+        /// music fades in again, the view's fog limit, a sample for the new sound volume, the party in its cell's middle.
+        /// </summary>
+        [PortedFrom("revenloft-re", "src/game/ui/menu.c", "options_screen")]
+        [NotOriginal(NotOriginalKind.Addition, "a level's music fades in and the fog limit follows only when there is a level")]
+        public static void Set(GameState g, OptionsLayout l, int option, int value)
+        {
+            var o = g.Options;
+            switch (option)
+            {
+                case ClickSpeed: g.Input.DoubleClickSpeed = Clamp(value, l.ClickSpeedMax); break;
+                case Floors: o.Floors = value; o.Version++; break;
+                case Ceiling: o.Ceiling = value; o.Version++; break;
+                case Sky: g.SkyOption = value != 0; o.Version++; break;
+                case SpriteDither: o.SpriteDither = value; o.Version++; break;
+                case Distancing:
+                    g.Distancing = Clamp(value, l.DistancingMax);
+                    if (g.Here != null) g.FogLimit = ViewFog.LimitFor(g.Here.Data.Header.FogRange, g.Distancing);
+                    break;
+                case Sound:
+                    o.Sound = value;
+                    SoundQueue.SetEnabled(g, value != 0);
+                    break;
+                case Music:
+                    o.Music = value;
+                    MusicPlayer.SetEnabled(g, value != 0);
+                    if (value == 0 || g.Here == null) break;
+                    var (group, song) = LevelEntry.PlaceMusic(g);
+                    MusicPlayer.PlayFade(g, group, song, g.Music.FadeTime);
+                    break;
+                case Palette: o.PaletteIntensity = Clamp(value, l.PaletteMax); o.Version++; break;
+                case StepMovement: if (g.StepMovement != (value != 0)) WorldClicks.ToggleStepMode(g); break;
+                case SoundVolume:
+                    SoundQueue.SetPlayerVolume(g, Clamp(value, 100));
+                    SoundQueue.Play(g, l.Volumes.Sample);
+                    break;
+                case MusicVolume: MusicPlayer.SetPlayerVolume(g, Clamp(value, 100)); break;
+                default: throw new ArgumentOutOfRangeException(nameof(option));
+            }
         }
 
         /// <summary>
@@ -266,9 +321,8 @@ namespace DreamForge.Simulation
                 int value = Clamp((g.Input.PointerCol - l.SliderZeroCol) / l.SliderStep, l.PaletteMax);
                 if (value != g.Options.PaletteIntensity)
                 {
-                    g.Options.PaletteIntensity = value;
+                    Set(g, l, Palette, value);
                     Dragged(g, l, tiles, kept, Palette, value * l.SliderStep);
-                    g.Options.Version++;
                 }
                 yield return Request.Frame(1);
             }
@@ -294,7 +348,7 @@ namespace DreamForge.Simulation
                 }
                 yield return Request.Frame(1);
             }
-            if (g.Here != null) g.FogLimit = ViewFog.LimitFor(g.Here.Data.Header.FogRange, g.Distancing);
+            Set(g, l, Distancing, g.Distancing);
         }
 
         /// <summary>
@@ -311,12 +365,7 @@ namespace DreamForge.Simulation
                 if (value != (sound ? g.Sound.PlayerVolume : g.Music.PlayerVolume))
                 {
                     Dragged(g, l, null, kept, line, l.Volumes.Col - l.ControlCol + value);
-                    if (sound)
-                    {
-                        SoundQueue.SetPlayerVolume(g, value);
-                        SoundQueue.Play(g, l.Volumes.Sample);
-                    }
-                    else MusicPlayer.SetPlayerVolume(g, value);
+                    Set(g, l, sound ? SoundVolume : MusicVolume, value);
                 }
                 yield return Request.Frame(1);
             }

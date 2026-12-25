@@ -246,14 +246,14 @@ namespace DreamForge.Update
         }
 
         /// <summary>The line's reason: "no connection" when the network failed, else the innermost message, short.</summary>
-        static string Short(Exception e)
+        static BothLanguages Short(Exception e)
         {
             for (var x = e; x != null; x = x.InnerException)
-                if (x is HttpRequestException || x is WebException || x is SocketException || x is TaskCanceledException) return "no connection";
+                if (x is HttpRequestException || x is WebException || x is SocketException || x is TaskCanceledException) return new BothLanguages("no connection", "keine Verbindung");
             var inner = e;
             while (inner.InnerException != null) inner = inner.InnerException;
             string message = inner.Message.Split('\n')[0].Trim();
-            return message.Length <= 120 ? message : message.Substring(0, 117) + "...";
+            return BothLanguages.Same(message.Length <= 120 ? message : message.Substring(0, 117) + "...");
         }
     }
 }

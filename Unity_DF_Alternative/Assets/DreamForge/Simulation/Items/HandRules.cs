@@ -40,7 +40,7 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'")]
         public static int Paced(GameState g, int ticks)
         {
-            int pace = g.HandPace;
+            int pace = g.HandPaceNow;
             if (pace <= 0 || pace >= 100 || ticks <= 0) return ticks;
             return (ticks * 100 + pace - 1) / pace;
         }

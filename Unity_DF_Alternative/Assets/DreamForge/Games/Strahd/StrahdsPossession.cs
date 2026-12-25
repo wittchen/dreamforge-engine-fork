@@ -36,6 +36,7 @@ namespace DreamForge.Games
                 new ClickArea(new ScreenBox(263, 312, 5, 80), ScreenAction.SpellBar, -1, 1),
                 new ClickArea(new ScreenBox(140, 275, 40, 15), ScreenAction.StepToggle),   // the compass window
                 new ClickArea(new ScreenBox(126, 292, 70, 100), ScreenAction.MovePanel),
+                new ClickArea(new ScreenBox(0, 0, 320, 4), ScreenAction.GameMenu),         // the fork's: the rows above everything, a click for the menu (StrahdHooks)
             },
             PanelZones = new[]
             {

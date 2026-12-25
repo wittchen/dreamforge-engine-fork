@@ -2,6 +2,7 @@
 // The keyboard handler and its readers, the request queue, the clock's tick hook and stack, the movement zones, and
 // the runner on a game state. The cases follow revenloft-re's kbdev, queue and clock1 drivers.
 using DreamForge.Games;
+using DreamForge.Core;
 using DreamForge.Simulation;
 using NUnit.Framework;
 
@@ -144,15 +145,19 @@ namespace DreamForge.Tests.State
             Assert.That((g.Input.MovePanelActive, g.Motion.IntentA, g.Motion.IntentB), Is.EqualTo((active, a, b)));
         }
 
-        [TestCase(4, 17, 3, 4, -1, 86, 101, 0x50)]
+        [TestCase(4, 17, 3, 4, -1, 0x50, 101, 0x50)]
         [TestCase(88, 116, 3, 4, -1, 2, 2, 0x50)]
-        [TestCase(4, 117, 4, 0, -1, 86, 0x50, 0x50)]
+        [TestCase(4, 117, 4, 0, -1, 0x50, 0x50, 0x50)]
         [TestCase(88, 17, 3, 4, -1, 2, 101, 0x50)]
         [TestCase(175, 117, 9, 0, 1, 1, 0x50, 0x50)]
         [TestCase(175, 203, 10, 2, 1, 0x50, 0x50, 1)]
-        public void AViewZoneSetsTheIntentAndLimits(int row, int col, int active, int a, int b, int lim0, int lim1, int lim2)
+        [TestCase(175, 17, 8, 2, -1, 0x50, 0x50, 0x50)]
+        [TestCase(4, 17, 3, 4, -1, 86, 101, 0xa0, PlayStyle.Original)]
+        [TestCase(175, 17, 8, 2, -1, 0xa0, 0x50, 101, PlayStyle.Original)]
+        public void AViewZoneSetsTheIntentAndLimits(int row, int col, int active, int a, int b, int lim0, int lim1, int lim2, PlayStyle style = PlayStyle.Modern)
         {
             var g = new GameState { Controls = StrahdsPossession.Profile.Screen.Controls };
+            g.UseStyle(style);
             MovePanel.BeginViewClick(g);
             MovePanel.ClickMove(g, row, col);
             var l = g.Motion.Limit;

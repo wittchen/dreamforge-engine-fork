@@ -20,11 +20,11 @@ A game that is set up has the button **Get HD pictures** beside *Play* in the ga
 
 - **What a click does:** it loads the game's package from the fork's GitHub release `hd-1` (its own release, apart from the program's; [distribution.md](distribution.md#hd-pictures)) and makes the pictures from it and your own copy of the game. The tile shows the megabytes, then the pictures written. *Play* is off meanwhile, for every game, and only one game's pictures are loaded at a time.
 - **Without the original nothing comes out:** each picture is locked with a key made from the bytes of the very entry of your `RES` file it replaces (see [Package format](#package-format)). Another edition of the game opens only the pictures whose entries are the same; the tile says how many don't fit, and the game shows the original there.
-- **The German edition of *Strahd's Possession*** shares the HD folder with the English one, whose pictures the package holds. The 88 entries of `RES0`, `RES7` and `RES9` that differ (`StrahdGerman.Edition`) are drawn from the German original, whatever the folder holds, files of your own included. *Get HD pictures* reads the English originals when they are there; with the German edition alone it leaves the differing pictures out and makes the rest.
+- **The German edition of *Strahd's Possession*** shares the HD folder with the English one, whose pictures the package holds. The 88 entries of `RES0`, `RES7` and `RES9` that differ (`StrahdGerman.Edition`) are drawn from the German original, whatever the folder holds, files of your own included. *Get HD pictures* reads the English originals when they are there; with the German edition alone it leaves the differing pictures out and makes the rest, and is offered again for them once the English edition is set up.
 - **Your own files stay:** a picture that is there already is never overwritten, whatever it is; only an empty file, as a power cut can leave one, counts as missing. The package does add files for single palette sets (`<entry>_p<palette set>.png`, 298 in *Menzoberranzan*, 40 in *Stone Prophet*), and in the levels with that set these come before your own `<entry>.png`.
 - **Cancel, no connection, a full disk:** whole pictures and the part of the package that has arrived stay in the HD folder, and the next click goes on from there. The package is deleted once its pictures are written.
 - **When the button is gone:** when the HD folder holds as many pictures as the package (less those that don't fit), however they came there, and no stopped run has left its package there. Delete the HD folder's `RES` folders to have it back.
-- **`hd-pictures.txt`** in the HD folder names the models the pictures were made with and their licences, and holds what the game list reads to know how many didn't fit.
+- **`hd-pictures.txt`** in the HD folder names the models the pictures were made with and their licences, and holds what the game list reads to know how many didn't fit, and which edition of the game.
 - **Terms:** the pictures are free of charge and not for commercial use. `4x-Fatal-Pixels` by twittman, the model for figures, items, paperdolls and cursors, is under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), so the packages are passed on under the same terms, with its author named and apart from the program (GPL-3.0). The games' art belongs to its rights holders.
 
 | Game | Pictures | Package | As PNG files |
@@ -58,6 +58,7 @@ The pictures are those `hd_upscale.py` makes ([Upscaling the exports](#upscaling
 - **Keep transparency** in masked walls and overlays (dartboard, banners), which are drawn with cut-out transparency.
 - **Partial sets work.** Only entries with a file in `RES4\` change; everything else stays original.
 - **Changes need a restart:** new files are picked up when Play starts.
+- **A file that can't be read** (another program holds it, it is no PNG) leaves the original on show, with a warning on the `[HD]` line. Walls, figures and floors try it again at the next level, 2D art when Play starts.
 
 ## Sprites (`RES3`)
 

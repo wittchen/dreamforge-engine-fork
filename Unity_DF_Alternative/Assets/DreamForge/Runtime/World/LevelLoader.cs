@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using DreamForge.Core;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using DreamForge.Formats;
 using DreamForge.Games;
@@ -100,7 +101,7 @@ namespace DreamForge.World
         {
             get
             {
-                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile) };
+                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile), Off = originalArt };
                 return hdArt;
             }
         }
@@ -416,6 +417,7 @@ namespace DreamForge.World
         Mesh overlayMesh;
         OnScreenLog screenLog;
         GameObject root;
+        GameObject illusionsPart;   // stops no click (WallAt)
         FirstPersonController player;
         Camera topDown;
         float builtCell, builtRow;
@@ -456,7 +458,7 @@ namespace DreamForge.World
         {
             public int Type, Index, Facing, Frame;
             public Vector2 Position;
-            public GameObject Sprite;
+            public GameObject Sprite, Upper;     // Upper: a two-layer type's upper layer, null for the others
         }
 
         public FirstPersonController Player => player;
@@ -486,7 +488,7 @@ namespace DreamForge.World
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                Fail($"{ex.GetType().Name}: {ex.Message}");
+                Fail(BothLanguages.Same($"{ex.GetType().Name}: {ex.Message}"));
             }
         }
 
@@ -496,19 +498,19 @@ namespace DreamForge.World
             try
             {
                 string path = DataPaths.Resolve(game, "LEVELS.DAT", localFolderOverride, out string error);
-                if (path == null) { Fail(error); return; }
+                if (path == null) { Fail(new BothLanguages(error, $"Die Dateien des Spiels wurden nicht gefunden ({error}).")); return; }
                 levelsFile = LevelsFile.Open(path);
             }
             catch (Exception ex)
             {
-                Fail($"Failed to open LEVELS.DAT: {ex.GetType().Name}: {ex.Message}");
+                Fail(new BothLanguages($"Failed to open LEVELS.DAT: {ex.GetType().Name}: {ex.Message}", $"LEVELS.DAT lässt sich nicht öffnen: {ex.GetType().Name}: {ex.Message}"));
                 return;
             }
 
             if (material == null)
             {
                 var shader = Shader.Find("DreamForge/LevelUnlit");
-                if (shader == null) { Fail("No material set and shader DreamForge/LevelUnlit not found."); return; }
+                if (shader == null) { Fail(BothLanguages.Same("No material set and shader DreamForge/LevelUnlit not found.")); return; }
                 material = new Material(shader) { hideFlags = HideFlags.DontSave };
                 ownMaterial = material;
             }
@@ -562,7 +564,7 @@ namespace DreamForge.World
             if (filmError != null) Debug.LogWarning($"[SIM] {filmError}");
             SimulationHost.ShowFilms(films);
             save ??= StartSave(party);
-            if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
+            if (save == null) { Fail(new BothLanguages("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT.", "Es gibt keinen Spielstand, aus dem die Gruppe kommt: Im Ordner des Spiels fehlt ein Ordner SAVEnn mit einer SAVE.DAT.")); return; }
             // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
             // The game's title, with its quick start save for a new game, unless the start is a developer's: a level and
             // cell given (-level, -cell, or this component's start without the save) or a save chosen in the editor
@@ -582,7 +584,8 @@ namespace DreamForge.World
                 catch (Exception ex) { Debug.LogWarning($"[SIM] the start save is not readable ({ex.GetType().Name}); a new game takes the first save folder's"); }
             }
             // ==== Stage "title, menus and character creation", area 1: the title (end) ====
-            if (!StartSimulation(save, atSave, title)) Fail(host.StartProblem ?? $"Level {levelNumber} can't be read.");
+            if (!StartSimulation(save, atSave, title))
+                Fail(host.StartProblem != null ? BothLanguages.Same(host.StartProblem) : new BothLanguages($"Level {levelNumber} can't be read.", $"Level {levelNumber} lässt sich nicht lesen."));
         }
 
         /// <summary>
@@ -640,9 +643,9 @@ namespace DreamForge.World
         /// <summary>
         /// The game's slots: written in the player's folder (UnityDataPaths.SavesFolder), read from the game's folder (the
         /// one with the game's own SAVEnn: the one with INIT, or Stone Prophet's installed folder beside its disc) where the player's lacks a slot, so the start save shows in slot 1
-        /// until the player saves there.
+        /// until the player saves there. Each save written gets a picture of the view (<see cref="SavePictures"/>).
         /// </summary>
-        ISaveStore Saves() => SavesOf(game, localFolderOverride);
+        ISaveStore Saves() => SavesOf(game, localFolderOverride) is { } store ? new SavePictures(store, () => player != null ? player.Eye : null) : null;
 
         /// <summary>The slots of game <paramref name="game"/> as its own load screen shows them.</summary>
         internal static ISaveStore SavesOf(string game, string localFolderOverride)
@@ -828,14 +831,7 @@ namespace DreamForge.World
         {
             kind = 0;
             if (!Simulated || player == null) return -1;
-            float wallDist = float.MaxValue;
-            foreach (var h in Physics.RaycastAll(ray, 1000f).OrderBy(h => h.distance))
-            {
-                if (blockersParent != null && h.collider.transform.IsChildOf(blockersParent.transform)) continue;
-                if (h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
-                wallDist = h.distance;
-                break;
-            }
+            float wallDist = WallAt(ray);
             float best = float.MaxValue;
             int index = -1;
             int found = 0;   // a local function can't set an out parameter
@@ -848,10 +844,63 @@ namespace DreamForge.World
             }
             foreach (var (card, what, i) in figures.Clickable())
                 Try(card, what == SpriteKind.Monster ? WorldClicks.SightFigure : what == SpriteKind.Fixture ? WorldClicks.SightFixture : WorldClicks.SightFloorItem, i);   // a moving or gliding figure where it is shown; the two-layer figure's upper layer too
-            foreach (var o in fixtures) Try(o.Sprite, WorldClicks.SightFixture, o.Index);
+            foreach (var o in fixtures)
+            {
+                Try(o.Sprite, WorldClicks.SightFixture, o.Index);
+                Try(o.Upper, WorldClicks.SightFixture, o.Index);
+            }
             foreach (var it in items) Try(it.Sprite, WorldClicks.SightFloorItem, it.Index);
             kind = found;
             return index;
+        }
+
+        const int MostHoles = 32;   // walls with holes one behind the other; a level is 64 cells wide
+
+        /// <summary>
+        /// How far <paramref name="ray"/> goes until it meets something solid. It goes on through a hole in the picture
+        /// of a wall or a door's leaf and through a wall known as an illusion: the original's click asks no wall at all (M 0x36d34,
+        /// P 0x3fcb4), here what is seen can be clicked.
+        /// </summary>
+        float WallAt(Ray ray)
+        {
+            const float Behind = 0.001f;
+            float gone = 0;
+            for (int i = 0; i < MostHoles; i++)
+            {
+                RaycastHit? solid = null;
+                foreach (var h in Physics.RaycastAll(ray, 1000f))
+                {
+                    if (solid is RaycastHit nearest && h.distance >= nearest.distance) continue;
+                    if (blockersParent != null && h.collider.transform.IsChildOf(blockersParent.transform)) continue;
+                    if (illusionsPart != null && h.collider.gameObject == illusionsPart) continue;
+                    if (h.collider.GetComponentInParent<FirstPersonController>() != null) continue;
+                    solid = h;
+                }
+                if (!(solid is RaycastHit hit)) return float.MaxValue;
+                if (!HoleAt(hit)) return gone + hit.distance;
+                // All walls are one collider, and a ray meets a collider once: the next wall takes a new ray.
+                gone += hit.distance + Behind;
+                ray = new Ray(hit.point + ray.direction * Behind, ray.direction);
+            }
+            return gone;
+        }
+
+        /// <summary>Whether the picture shown now has a hole where <paramref name="hit"/> is, by the shader's own threshold (LevelUnlit).</summary>
+        static bool HoleAt(RaycastHit hit)
+        {
+            if (!(hit.collider is MeshCollider collider) || !collider.TryGetComponent(out MeshRenderer renderer)) return false;
+            var mesh = collider.sharedMesh;
+            var materials = renderer.sharedMaterials;
+            int index = hit.triangleIndex * 3;
+            for (int s = 0; s < materials.Length; s++)
+            {
+                var part = mesh.GetSubMesh(s);
+                if (index < part.indexStart || index >= part.indexStart + part.indexCount) continue;
+                if (!materials[s].IsKeywordEnabled("_ALPHATEST_ON") || !(materials[s].mainTexture is Texture2D picture)) return false;
+                var at = hit.textureCoord;
+                return picture.GetPixel(Mathf.FloorToInt(at.x * picture.width), Mathf.FloorToInt(at.y * picture.height)).a < 0.5f;
+            }
+            return false;
         }
 
         readonly List<GameObject> wantedCards = new List<GameObject>();
@@ -859,10 +908,10 @@ namespace DreamForge.World
         /// <summary>
         /// Mouse look's pointer forgives a near miss: the first sprite <paramref name="wanted"/> (by kind and number) that
         /// <see cref="SightAt"/> meets beside the pointer, the place nearest to it first
-        /// (ClickReach.Offsets, whose rays <paramref name="rayAt"/> gives); so a wall or a sprite before it hides it as ever.
+        /// (ClickReach.Offsets, whose rays <paramref name="rayAt"/> gives, null for one outside the view); so a wall or a sprite before it hides it as ever.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: a click just beside an item or a figure takes it; the original's pointer has to hit it")]
-        public int SightBeside(Func<int, int, Ray> rayAt, Func<int, int, bool> wanted, out int kind)
+        public int SightBeside(Func<int, int, Ray?> rayAt, Func<int, int, bool> wanted, out int kind)
         {
             kind = 0;
             if (!Simulated || player == null) return -1;
@@ -876,7 +925,7 @@ namespace DreamForge.World
             if (wantedCards.Count == 0) return -1;
             foreach (var (x, y) in ClickReach.Offsets)
             {
-                var ray = rayAt(x, y);
+                if (!(rayAt(x, y) is Ray ray)) continue;
                 bool hit = false;
                 foreach (var card in wantedCards) hit |= SpriteHit(card.transform, ray, out _);
                 if (!hit) continue;
@@ -952,10 +1001,11 @@ namespace DreamForge.World
             textureCache?.Dispose();
             spriteCache?.Dispose();
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode, WallsByIndex = shadeTables != null };
-            if (hdOverrides && hdFolder != null) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
+            bool hd = hdOverrides && hdFolder != null && !originalArt;
+            if (hd) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) { WallShading = SpriteShadeMode } : null;
-            if (spriteCache != null && hdOverrides && hdFolder != null) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
+            if (spriteCache != null && hd) spriteCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES3");
             shadeColours = null;
             shadeColoursOf = (-1, -1, null);
             ShowOverridesOfPlace();
@@ -1054,6 +1104,37 @@ namespace DreamForge.World
         }
 
         /// <summary>
+        /// Whether <see cref="UseStyle"/> and <see cref="UsePaletteIntensity"/> can make the art anew now: no level is on show,
+        /// or the state's, which they build again. The one before it can't be: its materials go with the caches, and its
+        /// cards would be the new level's things (<see cref="TakeFigures"/>).
+        /// </summary>
+        public bool ArtCanChange => root == null || shownLevelState != null && shownLevelState == host.State.Here;
+
+        /// <summary>The art is the original's alone (<see cref="UseStyle"/>).</summary>
+        [NonSerialized] bool originalArt;
+
+        /// <summary>Counts the changes between the original's art and the HD pictures: what keeps pictures it made makes them anew with another number.</summary>
+        public int ArtVersion { get; private set; }
+
+        /// <summary>
+        /// Shows the game in <paramref name="style"/> from now on (SimulationHost, with every picture it takes over). In
+        /// PlayStyle.Original no HD picture is shown and nothing is set down on the floor, so the texture caches and
+        /// the level shown are made anew, as with <see cref="UsePaletteIntensity"/>.
+        /// </summary>
+        public void UseStyle(PlayStyle style)
+        {
+            bool original = style == PlayStyle.Original;
+            if (original == originalArt) return;
+            originalArt = original;
+            ArtVersion++;
+            if (hdArt != null) hdArt.Off = original;
+            backdropChanged = true;     // the sky
+            if (colors == null) return;
+            CreateTextureCaches();
+            if (root != null && Simulated && shownLevelState == host.State.Here) RebuildWalls();
+        }
+
+        /// <summary>
         /// The options Floors, Ceiling, Sky and Sprite Dithering in the eye's view (revenloft-re src/engine/view/frame.c view_render_scene,
         /// decal.c): the picture behind the view fills a half whose option is off with the level's colour
         /// (ViewBackdrop.FillRows), and the floor or ceiling pictures (decals) of that half go to the view from above only.
@@ -1063,7 +1144,7 @@ namespace DreamForge.World
         {
             var g = host.State;
             bool floors = g.Options.Floors != 0, ceiling = g.Options.Ceiling != 0;
-            backdrop.SetOptions(floors, ceiling, g.SkyOption);
+            backdrop.SetOptions(floors, ceiling, g.SkyOption, originalArt);
             int eyeAndMap = 0, mapOnly = ViewBackdropView.MapOnlyLayer;
             if (decalPart != null && decalPart.layer != (floors ? eyeAndMap : mapOnly)) decalPart.layer = floors ? eyeAndMap : mapOnly;
             if (ceilingDecalPart != null && ceilingDecalPart.layer != (ceiling ? eyeAndMap : mapOnly)) ceilingDecalPart.layer = ceiling ? eyeAndMap : mapOnly;
@@ -1147,7 +1228,7 @@ namespace DreamForge.World
         /// <summary>The soft shadows on the ground under what stands on it, while the eye sees the floor in the picture behind the view.</summary>
         void ShowGroundShadows()
         {
-            if (player == null || !Simulated || backdrop == null || !backdrop.Visible) { groundShadows?.Hide(); return; }
+            if (player == null || !Simulated || originalArt || backdrop == null || !backdrop.Visible) { groundShadows?.Hide(); return; }
             groundShadows ??= new GroundShadowView(transform);
             groundShadows.Show(player.Eye, host.State, spriteCache, Sprites, FigureMeasures(), WallTexels);
         }
@@ -1492,8 +1573,9 @@ namespace DreamForge.World
             if (backdropOn) floor.layer = ViewBackdropView.MapOnlyLayer;   // the eye sees the floor in the picture behind
             if (settings.CeilingBehind) ceiling.layer = ViewBackdropView.MapOnlyLayer;
             Part("Walls", meshes.Walls, collide: true);
-            if (settings.IllusionsHalfSeen)
-                Part("Illusions", meshes.Illusions, collide: true).GetComponent<MeshRenderer>().sharedMaterials = meshes.Illusions.Keys.Select(textureCache.SeeThrough).ToArray();
+            illusionsPart = settings.IllusionsHalfSeen ? Part("Illusions", meshes.Illusions, collide: true) : null;
+            if (illusionsPart != null)
+                illusionsPart.GetComponent<MeshRenderer>().sharedMaterials = meshes.Illusions.Keys.Select(textureCache.SeeThrough).ToArray();
             Part("WallTops", meshes.WallTops, collide: false);   // only visible from above
             BuildEmptyFaces(settings);
             BuildDoors(settings);
@@ -1616,7 +1698,7 @@ namespace DreamForge.World
             var sv = go.AddComponent<SpriteViews>();
             var lowered = new float[per];
             bool onFloor = false;
-            if (!flies)
+            if (!flies && !originalArt)
                 for (int p = 0; p < per; p++)
                 {
                     onFloor = GroundShadow.SetDown(host.State.DrawTables, sl, WallTexels, kind, type, p, 0, spriteCache.FootRows, out double by);
@@ -1719,7 +1801,11 @@ namespace DreamForge.World
                     var upper = PlaceOriginal($"Object {o.Type} upper layer", SpriteKind.Fixture, o.Type, false,
                                               (f, p) => SpriteFrames.ObjectPicture(type, init.ObjectShapeBase, f, p, upperLayer: true),
                                               frames, type.Views, facing, twoLayer, o.Position, viewFrom, lift);
-                    if (upper != null) Follow(upper, o, frames);
+                    if (upper != null)
+                    {
+                        o.Upper = upper.gameObject;
+                        Follow(upper, o, frames);
+                    }
                 }
                 Block(o, type);
                 objects++;
@@ -1876,6 +1962,8 @@ namespace DreamForge.World
                 g.transform.SetParent(parent, false);
                 g.AddComponent<MeshFilter>().sharedMesh = part.Mesh;
                 g.AddComponent<MeshRenderer>().sharedMaterials = part.Keys.Select(textureCache.Material).ToArray();
+                // As thin as the leaf: what stands or lies before it in its cell can be clicked. Walking is the simulation's.
+                g.AddComponent<MeshCollider>().sharedMesh = part.Mesh;
                 return g;
             }
             foreach (var c in doorCells)
@@ -1891,18 +1979,13 @@ namespace DreamForge.World
                     LevelGeometryBuilder.LeafEnds(c.x, c.y, cellSize, axis == LeafAxis.PassageY ? LeafAxis.PassageY : LeafAxis.PassageX,
                                                   out var a, out var b, out _);
                     var door = go.AddComponent<Door>();
-                    door.Init(c, cellSize, meshes.WallHeight, objectsHere.DoorAt(c.x, c.y), low.transform, high.transform, b - a);
+                    door.Init(cellSize, objectsHere.DoorAt(c.x, c.y), low.transform, high.transform, b - a);
                     if (tex != null && tex.At(c.x, c.y).Header.WallSet == parsedLevel.Layout.PictureDoorsWallSet)
                         door.InitPictures(DoorPictures(parsedLevel.Layout.PictureDoorLow), DoorPictures(parsedLevel.Layout.PictureDoorHigh));
                 }
                 else
                 {
-                    var go = Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
-                    // As thin as the leaf: a figure that stands before it in its cell can be clicked. Walking is the simulation's.
-                    var leaf = go.GetComponent<MeshFilter>().sharedMesh.bounds;
-                    var box = go.AddComponent<BoxCollider>();
-                    box.center = leaf.center;
-                    box.size = Vector3.Max(leaf.size, Vector3.one * 0.02f);
+                    Piece($"Leaf ({c.x}, {c.y}) {kind}", LevelGeometryBuilder.BuildLeaf(parsedLevel, settings, tex, c.x, c.y, LevelGeometryBuilder.LeafPart.Whole), root.transform);
                 }
             }
         }
@@ -2032,7 +2115,7 @@ namespace DreamForge.World
         /// Logs the error and tells the player, whose key or click then leaves the game (back to the game list, GameStart.Leave);
         /// a plain camera, so a failed load never leaves the Game view camera-less.
         /// </summary>
-        void Fail(string message)
+        void Fail(BothLanguages message)
         {
             Debug.LogError($"[WALK] {message}");
             var cam = new GameObject("FallbackCamera").AddComponent<Camera>();
@@ -2040,7 +2123,8 @@ namespace DreamForge.World
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = DebugPalette.Background;
             if (GetComponent<OnScreenLog>() == null) gameObject.AddComponent<OnScreenLog>();   // it draws the notice
-            OnScreenLog.Announce($"{Profile.Title} can't start.\n{message}", "to leave the game", () => GameStart.Leave(1));
+            OnScreenLog.Announce(ProgramText.In($"{Profile.Title} can't start.", $"{Profile.Title} startet nicht.") + "\n" + ProgramText.In(message),
+                                 ProgramText.In("to leave the game", "um das Spiel zu verlassen"), () => GameStart.Leave(1));
         }
 
         /// <summary>
@@ -2150,7 +2234,7 @@ namespace DreamForge.World
             sb.Append("  controls: the original's clicks: hold the left button in the view to move or turn (zones), click an item to take it and the view to throw it, " +
                           "a portrait for the inventory (a right click leaves it, Delete drops the held item); the top right button for the menu; " +
                           "arrow keys, W/A/S/D and the keypad move, T, R, B, Q, Space and Shift go to the game as its keys; C and 1-4 click a portrait; " +
-                          "M mouse look, left Alt frees its pointer, X its next hand, P party panel, H game screen frame, Esc release" +
+                          "M mouse look, X its next hand, O as the original, P party panel, H game screen frame, Esc release" +
                           (SystemKeys.DeveloperHelps ? "; in the editor only: L on-screen log, - = texel aspect, Tab top-down view\n" : "\n"));
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
             foreach (var kv in meshes.WallTypeCells)

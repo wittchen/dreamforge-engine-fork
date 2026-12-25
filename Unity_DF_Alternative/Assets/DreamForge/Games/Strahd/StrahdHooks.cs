@@ -14,7 +14,11 @@ namespace DreamForge.Games
     {
         readonly GameState g;
 
-        public StrahdHooks(GameState state) { g = state ?? throw new ArgumentNullException(nameof(state)); }
+        public StrahdHooks(GameState state)
+        {
+            g = state ?? throw new ArgumentNullException(nameof(state));
+            g.OwnMenu = _ => g.Style == PlayStyle.Original ? Array.Empty<Request>() : MenuOverlay.Run(g, null);     // the original's strip opens at the edge without a click (StrahdMainLoop)
+        }
 
         /// <summary>Hostile figure types: below 0x22, and 0x50.</summary>
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "mon_type_is_hostile")]

@@ -238,6 +238,21 @@ namespace DreamForge.Tests.Screens
             Assert.That(WorldClicks.Pending(g), Is.False, "the queued clicks are dropped");
         }
 
+        /// <summary>Escape leaves the answers where the right button does; a conversation that wants an answer keeps it.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void EscapeLeavesTheAnswersWhereTheRightButtonDoes(bool leaves)
+        {
+            var g = MenuWorld(4);
+            g.Dialogue.Rules.RightClickLeaves = _ => leaves;
+            var runner = new SequenceRunner(DialogueScreen.AnswerMenu(g, new Script().Calls(g, 4)), g);
+            runner.Advance(0, null);
+            runner.Advance(1, null);
+            var r = runner.Advance(1, new[] { InputEvent.KeyDown(Keyboard.ScanEsc) });
+            for (int i = 0; i < 3 && r.Kind != RequestKind.Done; i++) r = runner.Advance(1, null);
+            Assert.That(r.Kind == RequestKind.Done, Is.EqualTo(leaves));
+        }
+
         [Test]
         public void AnAnswerThatEndsTheConversationEndsTheMenu()
         {

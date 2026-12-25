@@ -188,6 +188,12 @@ namespace DreamForge.Simulation
             {
                 if (Mouse.PollButtons(g) == 0)
                 {
+                    if (Keyboard.Back(g))
+                    {
+                        PaletteDim(g, palette);
+                        button = DoneButton;
+                        break;
+                    }
                     if ((g.Spells.Book?.Dimmed ?? true) && (g.Input.PointerRow == EdgeRow || g.Input.PointerCol == EdgeCol)) PalettePeek(g, picture, palette);
                     else PaletteDim(g, palette);
                     yield return Request.Frame(1);

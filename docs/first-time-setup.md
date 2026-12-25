@@ -57,8 +57,8 @@ The setup takes the folder named `"English"`. Every collection carries the launc
 `GameProfile.Edition` names a game's edition in another language (*Strahd's Possession*: `de`, *Deutsch* in the catalog, and the SHA-256 of its `CODE.2`). Its folders stand in `data-path.txt` under a key of their own, `strahd-de`; its CD folder is `<CD folders>/strahd-de/`, so neither edition touches the other's lines or files.
 
 - **Set up** takes the English edition, and the German one when the catalog has no English folder.
-- **The switch *English | Deutsch*** stands in the corner of the tile's title picture when `data-path.txt` names both editions, or names one and the launcher's catalog above its folder has the other whole (`GameSetup.Beside`). The first click on an edition that isn't set up sets it up, with the line's progress and *Cancel* as ever, and then plays it; after a stop the click goes on. Later clicks only change the language. Like *Play*, the switch is off while something runs.
-- **The language** is in `settings.json` (`"languages": { "strahd": "de" }`), also for a start with `-game strahd`. `DataPaths.EditionKey` turns it into the key whose folders are read; a language that isn't set up counts as English, and a game that has only the other edition plays that one. Saves, `GAME.OPT` and the HD folder belong to the game, not to the edition.
+- **The switch *English | Deutsch*** in the list's settings is the language of the whole program ([architecture.md](architecture.md#settings-and-data)). When `data-path.txt` names one edition and the launcher's catalog above its folder has the one in the chosen language whole (`GameSetup.Beside`), choosing the language in the list sets that one up, with the line's progress and *Cancel* as ever. While it is chosen and not set up, after a stop or a choice in a game's menu, the list offers it with *Set up* at every start; games found on Steam go first. After a warning that another `data-path.txt` is read first it isn't started again by itself. After *Set up* has set the English edition up with German chosen, the German one follows by itself. Without the edition only the program's own texts change, and the game's tile says that it starts in the other language. Like *Play*, the switch is off while something runs.
+- **The language** is in `settings.json` (`"language": "de"`), also for a start with `-game strahd`. `EngineSettings.GameLanguages` gives it to the games with an edition in it, and `DataPaths.EditionKey` turns it into the key whose folders are read; a language that isn't set up counts as English, and a game that has only the other edition plays that one. Saves, `GAME.OPT` and the HD folder belong to the game, not to the edition.
 - **Choose folder** tells the editions by the checksum of `CODE.2`, not by the folder's name, so a German copy without a catalog (GOG) is set up as such. It is offered only while a game can't start: a German copy without a catalog beside an English one that plays has to be named in `data-path.txt` by hand.
 
 ## What is unpacked
@@ -116,6 +116,7 @@ FolderScan FirstTimeSetup.InFolder(IEnumerable<(SetupGame Game, bool CanStart)> 
                                    Func<SetupGame, string, GameSource> fromFolder)
 
 // GameSource: Key, InstallFolder, Image, ProtectedFolder, Language, Origin, Problem (null = can be set up), Warning, CanSetUp
+// The sentences for the screen (Problem, Warning, Message) are BothLanguages, English and German; the log takes the English one.
 
 // Set it up. Runs for seconds to minutes. Progress comes on the setup's thread, a new SetupProgress each time; a
 // handler that throws ends the setup as Failed. Cancel stops between pieces of 1 MB.
@@ -143,7 +144,7 @@ The game list (`Runtime/Launcher/GameLauncher.cs`) has one line for it at the bo
 - Not in the editor: there the repository's `data-path.txt` counts, and the setup's own file in `persistentDataPath` would be read before it from then on.
 - A game that can start may show *Get HD pictures* on its tile; that is no part of the setup ([hd-textures.md](hd-textures.md#ready-made-pictures)).
 - *Saves folder* opens `persistentDataPath` (the games' save folders, `settings.json`, the setup's `data-path.txt`). The developer's hints that stood there before (the path of `data-path.txt`, *Help: docs/data-setup.md*, *-game strahd on the command line skips this list*) are gone; `-game` still skips the list.
-- *What's new*, below it, shows what each release brought in the list's place (`Runtime/Launcher/NewsPage.cs`); its text goes out with the app, so it needs no network. After an update it opens by itself once ([distribution.md](distribution.md#updates-in-the-engine)).
+- *What's new*, below it, shows what each release brought in the list's place, in the program's language (`Runtime/Launcher/NewsPage.cs`); its text goes out with the app, so it needs no network. After an update it opens by itself once ([distribution.md](distribution.md#updates-in-the-engine)).
 
 ## Limits
 

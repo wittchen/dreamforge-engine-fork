@@ -138,6 +138,8 @@ namespace DreamForge.Tests.World
             int index = kind == WorldClicks.SightFigure ? Last(g) : g.Here.Fixtures.Count - 1;
             AllInSight(g);
             Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(target));
+            g.UseStyle(PlayStyle.Original);
+            Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(target == 3 ? 2 : target), "the original's pointer has no hand for things");
             g.UiScreen = PicturePage.ScreenPicture;
             Assert.That(WorldClicks.PointerTarget(g, kind, index), Is.EqualTo(0), "a picture over the view hides what is under it");
         }
@@ -152,6 +154,8 @@ namespace DreamForge.Tests.World
             g.Here.FloorItems.Add(new PlacedObject { Type = 2, Row = Fx(3, 0), Col = Fx(3, 0) });
             AllInSight(g);
             Assert.That(WorldClicks.PointerTarget(g, WorldClicks.SightFloorItem, g.Here.FloorItems.Count - 1), Is.EqualTo(holding ? 0 : 3));
+            g.UseStyle(PlayStyle.Original);
+            Assert.That(WorldClicks.PointerTarget(g, WorldClicks.SightFloorItem, g.Here.FloorItems.Count - 1), Is.Zero, "the original's pointer passes it over");
         }
 
         /// <summary>

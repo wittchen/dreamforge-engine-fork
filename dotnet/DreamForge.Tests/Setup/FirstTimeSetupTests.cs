@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using DreamForge.Core;
 using DreamForge.Simulation;
 using NUnit.Framework;
 
@@ -11,7 +12,7 @@ namespace DreamForge.Tests.Setup
     public class FirstTimeSetupTests
     {
         static SetupGame Game(string key, uint? app = 1) => new SetupGame { Key = key, Title = key.ToUpperInvariant(), SteamAppId = app };
-        static GameSource Source(string key, string problem = null) => new GameSource { Key = key, InstallFolder = "/games/" + key, Problem = problem };
+        static GameSource Source(string key, string problem = null) => new GameSource { Key = key, InstallFolder = "/games/" + key, Problem = problem == null ? null : BothLanguages.Same(problem) };
 
         /// <summary>
         /// The games are set up one after another, each reported with its place among all; the first that fails stops the
@@ -28,8 +29,8 @@ namespace DreamForge.Tests.Setup
                 asked.Add(source.Key);
                 progress(new SetupProgress { File = source.Key + ".dat", Bytes = 1, TotalBytes = 1 });
                 return source.Key == "b"
-                    ? new SetupResult { Outcome = SetupOutcome.Failed, Message = "300 MB are needed, 10 MB are free" }
-                    : new SetupResult { Outcome = SetupOutcome.Done, Message = "set up" };
+                    ? new SetupResult { Outcome = SetupOutcome.Failed, Message = BothLanguages.Same("300 MB are needed, 10 MB are free") }
+                    : new SetupResult { Outcome = SetupOutcome.Done, Message = BothLanguages.Same("set up") };
             }, p => reports.Add($"{p.Game.Key} {p.GameNumber}/{p.GameCount} {p.File.File}"));
 
             Assert.That(asked, Is.EqualTo(new[] { "a", "b" }), "c is not touched");
@@ -37,7 +38,7 @@ namespace DreamForge.Tests.Setup
             Assert.That(run.Ok, Is.False);
             Assert.That(run.Done.Select(d => d.Game.Key), Is.EqualTo(new[] { "a" }));
             Assert.That(run.StoppedAt.Key, Is.EqualTo("b"));
-            Assert.That(run.Stop.Message, Does.Contain("10 MB are free"));
+            Assert.That(run.Stop.Message.English, Does.Contain("10 MB are free"));
 
             var stopped = new CancellationTokenSource();
             stopped.Cancel();
@@ -45,6 +46,18 @@ namespace DreamForge.Tests.Setup
             Assert.That(asked, Has.No.Member("after the stop"), "a stop before the first game sets nothing up");
             Assert.That(cancelled.Stop?.Outcome, Is.EqualTo(SetupOutcome.Cancelled));
         }
+
+        /// <summary>
+        /// The German edition chosen and found beside the English one is offered until data-path.txt names it; one that isn't
+        /// found, or only the edition of another language, is missing. A game not set up at all misses none.
+        /// </summary>
+        [TestCase("g.install", "g-de", EditionState.Found)]
+        [TestCase("g.install", null, EditionState.Missing)]
+        [TestCase("g.install", "g", EditionState.Missing)]
+        [TestCase("g-de.install", null, EditionState.SetUp)]
+        [TestCase("other.install", null, EditionState.SetUp)]
+        public void TheChosenEditionIsOfferedUntilItIsSetUp(string line, string beside, EditionState state) =>
+            Assert.That(FirstTimeSetup.Edition(new Dictionary<string, string> { [line] = "/games/x" }, "g", "g-de", beside == null ? null : Source(beside)), Is.EqualTo(state));
 
         /// <summary>
         /// Only games that can't start, that Steam sells and that data-path.txt doesn't name are offered: a player's own

@@ -9,7 +9,7 @@ unsigned programs altogether until it is turned off), and macOS opens the instal
 settings (section *macOS: installing and the first start*); the macOS app is signed ad hoc, which costs nothing.
 
 State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux), v0.2.0 (22 December
-2026), v0.3.0 (23 December 2026), v0.4.0 (24 December 2026) and v0.5.0 (25 December 2026; all four Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
+2026), v0.3.0 (23 December 2026), v0.4.0 (24 December 2026), v0.5.0 and v0.6.0 (both 25 December 2026; all five Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
 release build looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
@@ -99,8 +99,9 @@ of the list, no switch to turn it off, downloading only on a click).
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
 - **What's new:** the game list's page of that name shows what each release brought, from
-  `Runtime/Launcher/Resources/News.md`, which goes out with the app. A release starts with its entry there, `## <version>, <date>` and
-  its points, before the build; the release's own text on GitHub takes its *New* part from it. An installed copy shows only its own version's news and older ones.
+  `Runtime/Launcher/Resources/News.md`, which goes out with the app, and in German from `News.de.md` beside it, the same releases and points
+  (`NewsTests`); the page shows the one in the program's language. A release starts with its entry in both, `## <version>, <date>` and
+  its points, before the build (until then new points gather under `## Next version, not out yet`, in German `## Nächste Fassung, noch nicht erschienen`); the release's own text on GitHub takes its *New* part from it. An installed copy shows only its own version's news and older ones.
   At the first start of a new version the page opens by itself, once (owner's choice, 25 December 2026): `settings.json` keeps the version shown (`newsShown`);
   after the first installation, with neither `settings.json` nor `data-path.txt` there, it stays closed.
 - **What a release needs:** one GitHub release per version, not marked as pre-release (`GithubSource` is made with
@@ -113,7 +114,7 @@ of the list, no switch to turn it off, downloading only on a click).
   published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
   packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
   that was in them at first is deleted. v0.2.0 has seven: both installers, the full packages for Windows and macOS, the
-  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so have v0.4.0 and v0.5.0.
+  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so have v0.4.0 to v0.6.0.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `RELEASES-osx`, `assets.*.json`) is not needed by
   the engine and not uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
@@ -174,7 +175,8 @@ Careful in step 1: the other button throws the installer away. Installing from t
 the app into `~/Applications`, owned by the user (21.12.2026). The installed app
 carries no quarantine and starts without another question. The app needs macOS 12 or later
 (`macOSTargetOSVersion`). Removing it: drag `DreamForge.app` to the Bin; saves, `settings.json` and `data-path.txt`
-stay in `~/Library/Application Support/wittchen/DreamForge/`, Velopack's files in `~/Library/Caches/velopack/DreamForge/`
+stay in `~/Library/Application Support/com.github.wittchen.dreamforge/`, or in `wittchen/DreamForge/` beside it where that
+folder was there first (data-setup.md, section 2), Velopack's files in `~/Library/Caches/velopack/DreamForge/`
 and its log in `~/Library/Logs/velopack_DreamForge.log`, and the installer's receipt (`pkgutil --pkgs`, removed with
 `pkgutil --forget com.github.wittchen.dreamforge`, for an install *for me only* with `--volume ~`). The app's ad hoc
 signature changes with each update, so a permission macOS asked for (a folder the game data lie in, for example) may be
@@ -316,6 +318,14 @@ v0.5.0 (25 December 2026; the macOS build without a window and without sound; th
   `"languages": { "strahd": "de" }` from the German files.
 - **The release:** its eight files, loaded from GitHub, are the packed ones byte for byte.
 - **Not tried:** Windows itself, the sound, and the update from the published release on macOS.
+
+v0.6.0 (25 December 2026; the macOS app out of its installer, without a window and without sound; the Windows build was not started):
+
+- **The games:** the game list and all three games ran without an error in the log.
+- **What's new:** by the log it opens once with a `settings.json` or a `data-path.txt` from before, not at the second start, and not
+  after a first installation.
+- **The release:** its eight files, loaded from GitHub, are the packed ones byte for byte.
+- **Not tried:** Windows itself, the sound, and the update from the published release.
 
 ## Open
 

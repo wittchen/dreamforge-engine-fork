@@ -101,6 +101,7 @@ namespace DreamForge.Simulation
             Keyboard.OnKey(g, scan);
             if (scan == Keyboard.ScanP) g.Input.QueueFlags &= ~Keyboard.QueueKey;       // DF-E110: text, not the pause
             if (scan == Keyboard.ScanSpace) g.Input.QueueFlags &= ~Keyboard.QueueSpace; // DF-E111: text, not the mouse capture
+            if (scan == Keyboard.ScanEsc) g.Input.EscapeInWait = false;                 // it ends the text, not the screen behind it
         }
 
         /// <summary>

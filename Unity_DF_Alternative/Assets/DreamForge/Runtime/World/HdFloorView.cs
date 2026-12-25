@@ -29,8 +29,11 @@ namespace DreamForge.World
                             IndexId = Shader.PropertyToID("_IndexTex"), PaletteId = Shader.PropertyToID("_PaletteTex");
 
         readonly Half floor, ceiling;
-        /// <summary>The HD files by path, repeating; null: not readable (the texture cache, which loads it for the view from above, says so).</summary>
+        /// <summary>The HD files by path, repeating.</summary>
         readonly Dictionary<string, Texture2D> tiles = new Dictionary<string, Texture2D>();
+        /// <summary>The files that couldn't be read, left alone until the cache tries its own again (<see cref="LevelTextureCache.OverrideTries"/>).</summary>
+        readonly HashSet<string> unread = new HashSet<string>();
+        (LevelTextureCache Cache, int Tries) unreadOf;
 
         /// <param name="picture">The quad of the picture behind the view (ViewBackdropView.Picture), which fills the eye's view.</param>
         public HdFloorView(Transform picture)
@@ -85,6 +88,11 @@ namespace DreamForge.World
         public void Show(ViewBackdrop.Scene scene, LevelTextureCache cache, int floorKey, int ceilingKey, string floorFile, string ceilingFile)
         {
             if (floor == null) return;
+            if (unreadOf != (cache, cache.OverrideTries))
+            {
+                unreadOf = (cache, cache.OverrideTries);
+                unread.Clear();
+            }
             Show(floor, HdFloor.DrawsFloor(scene) ? Tile(floorFile) : null, scene, cache, floorKey);
             Show(ceiling, HdFloor.DrawsCeiling(scene) ? Tile(ceilingFile) : null, scene, cache, ceilingKey);
         }
@@ -115,19 +123,19 @@ namespace DreamForge.World
 
         Texture2D Tile(string path)
         {
-            if (path == null) return null;
+            if (path == null || unread.Contains(path)) return null;
             if (tiles.TryGetValue(path, out var t)) return t;
             // a copy of its own, which repeats; the texture cache's ends at its edges, as the 3D floor's faces need it
             t = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true, linear: false)
             {
                 name = $"{System.IO.Path.GetFileName(path)} (HD floor)", filterMode = FilterMode.Trilinear, anisoLevel = 8, hideFlags = HideFlags.DontSave,
             };
-            if (!t.LoadImage(System.IO.File.ReadAllBytes(path), markNonReadable: true))
+            if (!HdArt.Load(t, path, markNonReadable: true))
             {
-                Object.Destroy(t);
-                t = null;
+                unread.Add(path);
+                return null;
             }
-            else t.wrapMode = TextureWrapMode.Repeat;
+            t.wrapMode = TextureWrapMode.Repeat;
             return tiles[path] = t;
         }
 

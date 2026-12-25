@@ -71,7 +71,7 @@ namespace DreamForge.Games
             g = state;
             g.PartyHeight = g.Numbers.HeightOnFloor;
             g.BuildAutomapCells = ProphetAutomap.ForWork;
-            g.OwnMenu = ProphetSaveScreens.Menu;
+            g.OwnMenu = _ => g.Style == PlayStyle.Original ? ProphetSaveScreens.Menu(g) : MenuOverlay.Run(g, ProphetRest.Refuses);
             g.OwnOptions = ProphetSaveScreens.RunOptions;
             g.Dialogue.Rules = ProphetConversations.Rules();
             g.Dialogue.ScriptSoundBase = 0;

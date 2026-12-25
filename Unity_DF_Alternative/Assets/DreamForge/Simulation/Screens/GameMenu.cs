@@ -158,6 +158,31 @@ namespace DreamForge.Simulation
             g.HeldBonus = heldBonus;
         }
 
+        /// <summary>
+        /// Runs <paramref name="entry"/> as a menu's that stands apart from S's strip: the game's own refusal to rest
+        /// (<paramref name="refusesRest"/>, null: none), its own options, its question before it quits.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "one way for the panel of the later games and the engine's menu over the play screen; without a map's layout the automap entry does nothing")]
+        public static IEnumerable<Request> RunEntry(GameState g, int entry, Func<GameState, Out<int>, IEnumerable<Request>> refusesRest)
+        {
+            var l = g.Spells.Menu;
+            switch (entry)
+            {
+                case Rest:
+                    var refused = new Out<int>();
+                    if (refusesRest != null) yield return Request.Call(refusesRest(g, refused));
+                    if (refused.Value == 0) yield return Request.Call(Simulation.Rest.Party(g));
+                    break;
+                case Pray:
+                case Memorize: yield return Request.Call(BookEntry(g, entry == Pray, new Out<int>())); break;
+                case Automap: if (g.Automap.Layout != null) yield return Request.Call(AutomapScreen.Screen(g)); break;
+                case Load: yield return Request.Call(SaveScreens.LoadEntry(g)); break;
+                case Save: yield return Request.Call(SaveScreens.SaveEntry(g)); break;
+                case Quit: yield return Request.Call(QuitEntry(g, l != null ? g.Phrase(l.QuitPrompt) : "Leave the game?")); break;
+                case Options: if (g.OwnOptions != null) yield return Request.Call(g.OwnOptions(g)); break;
+            }
+        }
+
         // The automap entry: the automap screen, which draws the view again itself when it is left.
         [PortedFrom("revenloft-re", "src/game/ui/menu.c", "game_menu")]
         static IEnumerable<Request> AutomapEntry(GameState g, GameMenuLayout l)

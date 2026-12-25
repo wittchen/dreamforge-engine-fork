@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game list's page "What's new": what each release brought, the newest first, from Resources/News.md, which goes out
-// with the app, so the page needs no network. A release starts with its entry there (docs/distribution.md).
+// with the app, so the page needs no network; Resources/News.de.md is the same in German, point by point (NewsTests).
+// A release starts with its entry in both (docs/distribution.md).
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using DreamForge.Settings;
 using UnityEngine;
 
 namespace DreamForge.Launcher
@@ -23,10 +25,10 @@ namespace DreamForge.Launcher
         readonly List<Release> releases = new List<Release>();
         float scroll;
 
-        /// <summary>News.md: "## version, date" starts a release, "- text" is one of its points, with **bold** and *slanted* words.</summary>
+        /// <summary>News.md: in the program's language as it is now: "## version, date" starts a release, "- text" is one of its points, with **bold** and *slanted* words.</summary>
         public NewsPage()
         {
-            foreach (string raw in Resources.Load<TextAsset>("News").text.Split('\n'))
+            foreach (string raw in Resources.Load<TextAsset>(ProgramText.In("News", "News.de")).text.Split('\n'))
             {
                 string line = raw.Trim();
                 if (line.StartsWith("## "))
@@ -78,7 +80,7 @@ namespace DreamForge.Launcher
                         GUI.Label(new Rect(0, y, w, HeadingHeight), r.Version, heading);
                         GUI.Label(new Rect(x, y + 3, w - x, HeadingHeight), r.Date, date);
                         if (r.Version == running)
-                            GUI.Label(new Rect(x + date.CalcSize(new GUIContent(r.Date)).x + 24, y + 3, 400, HeadingHeight), "this version", current);
+                            GUI.Label(new Rect(x + date.CalcSize(new GUIContent(r.Date)).x + 24, y + 3, 400, HeadingHeight), ProgramText.In("this version", "diese Fassung"), current);
                     }
                     y += HeadingHeight;
                     foreach (string line in r.Lines)

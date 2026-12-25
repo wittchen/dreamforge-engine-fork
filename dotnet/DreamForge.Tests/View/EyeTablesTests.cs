@@ -26,6 +26,14 @@ namespace DreamForge.Tests.View
             Assert.That(() => ViewTables.ParseAngles(new byte[ViewTables.AnglesBytes - 1]), Throws.InstanceOf<InvalidDataException>());
         }
 
+        [Test]
+        public void RowTablesOfAPartyOnItsFeet()
+        {
+            var t = Tables();
+            var rows = new[] { 0, 2, 40, 127 }.SelectMany(row => new[] { t.CeilingDl[row], t.CeilingHm[row], t.FloorDl[row], t.FloorHm[row] }.Select(v => (int)v));
+            Assert.That(rows, Is.EqualTo(new[] { 242, 220, 270, 246, 246, 224, 275, 250, 348, 317, 390, 355, 6553, 5963, 6553, 5963 }));
+        }
+
         static readonly int[] Heights = { 0, 20, 45, 70, 100, 139, 300, 508 };
 
         // light level, light spell, wall textures; the shades of Heights; the shades of the rows -100, -60, -20, 5, 20, 60, 100 above the horizon

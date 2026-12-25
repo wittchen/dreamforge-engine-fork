@@ -35,7 +35,7 @@ namespace DreamForge.Simulation
         /// <summary>The games in the folder that start already: they are left as they are.</summary>
         public readonly List<SetupGame> Ready = new List<SetupGame>();
         /// <summary>The games in the folder whose copy can't be set up (files missing, an unreadable CD image), with why.</summary>
-        public readonly List<(SetupGame Game, string Problem)> Broken = new List<(SetupGame, string)>();
+        public readonly List<(SetupGame Game, BothLanguages Problem)> Broken = new List<(SetupGame, BothLanguages)>();
         /// <summary>The games not in the folder, each with why it wasn't found, for the log.</summary>
         public readonly List<(SetupGame Game, string Detail)> Missing = new List<(SetupGame, string)>();
 
@@ -43,18 +43,26 @@ namespace DreamForge.Simulation
         /// The sentences for the screen about the games that aren't set up from the folder, or null when there is nothing
         /// to say. When <see cref="Found"/> is empty this is never null: it says why nothing is set up.
         /// </summary>
-        public string Message
+        public BothLanguages Message
         {
             get
             {
-                var said = new List<string>();
-                foreach (var (game, problem) in Broken) said.Add($"\u201c{Name}\u201d holds {game.Title}, but {problem}.");
+                List<string> english = new List<string>(), german = new List<string>();
+                foreach (var (game, problem) in Broken) Say($"\u201c{Name}\u201d holds {game.Title}, but {problem.English}.", $"„{Name}“ enthält {game.Title}, aber {problem.German}.");
                 if (Ready.Count > 0)
-                    said.Add($"\u201c{Name}\u201d holds {FirstTimeSetup.Titles(Ready)}, which {(Ready.Count == 1 ? "is" : "are")} set up already.");
-                if (Found.Count == 0 && said.Count == 0)
-                    said.Add($"No game in \u201c{Name}\u201d. Choose the folder that holds a game's files ({GameSetup.InstallMarker}) or its CD image (game.iso, game.gog).");
-                else if (Found.Count == 0) said.Add("Nothing was changed.");
-                return said.Count == 0 ? null : string.Join(" ", said);
+                    Say($"\u201c{Name}\u201d holds {FirstTimeSetup.Titles(Ready, "and")}, which {(Ready.Count == 1 ? "is" : "are")} set up already.",
+                        $"„{Name}“ enthält {FirstTimeSetup.Titles(Ready, "und")}; {(Ready.Count == 1 ? "das Spiel ist" : "die Spiele sind")} schon eingerichtet.");
+                if (Found.Count == 0 && english.Count == 0)
+                    Say($"No game in \u201c{Name}\u201d. Choose the folder that holds a game's files ({GameSetup.InstallMarker}) or its CD image (game.iso, game.gog).",
+                        $"Kein Spiel in „{Name}“. Wähle den Ordner mit den Dateien eines Spiels ({GameSetup.InstallMarker}) oder mit seinem CD-Abbild (game.iso, game.gog).");
+                else if (Found.Count == 0) Say("Nothing was changed.", "Es wurde nichts geändert.");
+                return english.Count == 0 ? null : new BothLanguages(string.Join(" ", english), string.Join(" ", german));
+
+                void Say(string inEnglish, string inGerman)
+                {
+                    english.Add(inEnglish);
+                    german.Add(inGerman);
+                }
             }
         }
     }
@@ -68,7 +76,7 @@ namespace DreamForge.Simulation
         /// The games not found, each with the reason for the log and, when Steam has the game but it can't be set up from
         /// there, the reason for the screen (<see cref="GameSource.OnSteamBut"/>; null: the screen says <see cref="FirstTimeSetup.NotOnSteam"/>).
         /// </summary>
-        public readonly List<(SetupGame Game, string Detail, string OnSteamBut)> NotFound = new List<(SetupGame, string, string)>();
+        public readonly List<(SetupGame Game, string Detail, BothLanguages OnSteamBut)> NotFound = new List<(SetupGame, string, BothLanguages)>();
     }
 
     /// <summary>How far <see cref="FirstTimeSetup.Run"/> is: the game it is on (from 1, of all), and that game's own progress.</summary>
@@ -90,10 +98,13 @@ namespace DreamForge.Simulation
         public bool Ok => Stop == null;
     }
 
+    /// <summary>How the edition a game is to be played in stands: set up; found, but not set up yet; or not found, and the game's other edition is played.</summary>
+    public enum EditionState { SetUp, Found, Missing }
+
     [NotOriginal(NotOriginalKind.Addition, "the first-time setup; the original is installed from its disc by its own installer")]
     public static class FirstTimeSetup
     {
-        public const string NotOnSteam = "Not found on Steam";
+        public static readonly BothLanguages NotOnSteam = new BothLanguages("Not found on Steam", "Auf Steam nicht gefunden");
 
         /// <summary>
         /// The games the setup looks for: those that can't start, that Steam sells, and that the data-path.txt read now
@@ -106,6 +117,14 @@ namespace DreamForge.Simulation
 
         /// <summary>True when <paramref name="dataPath"/> has a line for game <paramref name="key"/> or for another edition of it.</summary>
         public static bool Named(IReadOnlyDictionary<string, string> dataPath, string key) => DataPaths.IsNamed(dataPath, DataPaths.EditionKey(dataPath, key));
+
+        /// <summary>
+        /// How the edition <paramref name="wanted"/> (its key) of game <paramref name="key"/> stands;
+        /// <paramref name="beside"/> is the edition found beside the one that is set up (GameSetup.Beside), or null. A game
+        /// that isn't set up at all has no edition to miss.
+        /// </summary>
+        public static EditionState Edition(IReadOnlyDictionary<string, string> dataPath, string key, string wanted, GameSource beside) =>
+            !Named(dataPath, key) || DataPaths.IsNamed(dataPath, wanted) ? EditionState.SetUp : beside?.Key == wanted ? EditionState.Found : EditionState.Missing;
 
         /// <summary>
         /// Looks for each of <paramref name="games"/> with <paramref name="find"/> (the game list: SteamCollections.Find over
@@ -122,7 +141,7 @@ namespace DreamForge.Simulation
                 try { source = game.SteamAppId == null ? null : find(game); }
                 catch (Exception e) { scan.NotFound.Add((game, $"Steam can't be looked through: {e.GetType().Name}: {e.Message}", null)); continue; }
                 if (source == null) scan.NotFound.Add((game, "Steam doesn't sell it", null));
-                else if (!source.CanSetUp) scan.NotFound.Add((game, source.Problem, source.OnSteamBut));
+                else if (!source.CanSetUp) scan.NotFound.Add((game, source.Problem.English, source.OnSteamBut));
                 else scan.Found.Add((game, source));
             }
             return scan;
@@ -148,7 +167,7 @@ namespace DreamForge.Simulation
                 GameSource source;
                 try { source = fromFolder(game, folder); }
                 catch (Exception e) { scan.Missing.Add((game, $"{e.GetType().Name}: {e.Message}")); continue; }
-                if (source?.InstallFolder == null) scan.Missing.Add((game, source?.Problem ?? "not there"));
+                if (source?.InstallFolder == null) scan.Missing.Add((game, source?.Problem.English ?? "not there"));
                 else there.Add((game, canStart, source));
             }
             foreach (var (game, canStart, source) in there)
@@ -156,7 +175,9 @@ namespace DreamForge.Simulation
                 var other = source.Image == null ? null
                     : there.Where(t => t.Game != game && string.Equals(t.Source.Image, source.Image, StringComparison.OrdinalIgnoreCase)).Select(t => t.Game).FirstOrDefault();
                 if (canStart) scan.Ready.Add(game);
-                else if (other != null) scan.Broken.Add((game, $"the CD image {Path.GetFileName(source.Image)} lies beside {other.Title} too; put it into the folder of the game it belongs to"));
+                else if (other != null)
+                    scan.Broken.Add((game, new BothLanguages($"the CD image {Path.GetFileName(source.Image)} lies beside {other.Title} too; put it into the folder of the game it belongs to",
+                                                             $"das CD-Abbild {Path.GetFileName(source.Image)} liegt auch neben {other.Title}; lege es in den Ordner des Spiels, zu dem es gehört")));
                 else if (source.CanSetUp) scan.Found.Add((game, source));
                 else scan.Broken.Add((game, source.Problem));
             }
@@ -172,11 +193,11 @@ namespace DreamForge.Simulation
             return string.IsNullOrEmpty(name) ? folder : name;
         }
 
-        /// <summary>Titles for a sentence: "A", "A and B", "A, B and C".</summary>
-        public static string Titles(IEnumerable<SetupGame> games)
+        /// <summary>Titles for a sentence: "A", "A and B", "A, B and C", with the language's word for <paramref name="and"/>.</summary>
+        public static string Titles(IEnumerable<SetupGame> games, string and)
         {
             var t = games.Select(g => g.Title).ToList();
-            return t.Count <= 1 ? string.Concat(t) : string.Join(", ", t.Take(t.Count - 1)) + " and " + t[t.Count - 1];
+            return t.Count <= 1 ? string.Concat(t) : string.Join(", ", t.Take(t.Count - 1)) + $" {and} " + t[t.Count - 1];
         }
 
         /// <summary>
@@ -195,15 +216,15 @@ namespace DreamForge.Simulation
                 var (game, source) = found[i];
                 int number = i + 1;
                 SetupResult result;
-                if (cancel.IsCancellationRequested) result = new SetupResult { Outcome = SetupOutcome.Cancelled, Message = "the setup was stopped" };
+                if (cancel.IsCancellationRequested) result = new SetupResult { Outcome = SetupOutcome.Cancelled, Message = BothLanguages.Same("the setup was stopped") };
                 else
                 {
                     try
                     {
                         result = install(source, file => progress?.Invoke(new SetupRunProgress { Game = game, GameNumber = number, GameCount = found.Count, File = file }), cancel)
-                                 ?? new SetupResult { Outcome = SetupOutcome.Failed, Message = "the setup gave no result" };
+                                 ?? new SetupResult { Outcome = SetupOutcome.Failed, Message = BothLanguages.Same("the setup gave no result") };
                     }
-                    catch (Exception e) { result = new SetupResult { Outcome = SetupOutcome.Failed, Message = $"the setup failed: {e.GetType().Name}: {e.Message}" }; }
+                    catch (Exception e) { result = new SetupResult { Outcome = SetupOutcome.Failed, Message = GameSetup.Broke(e) }; }
                 }
                 if (!result.Ok)
                 {

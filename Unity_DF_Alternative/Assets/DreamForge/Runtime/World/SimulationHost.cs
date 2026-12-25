@@ -25,8 +25,9 @@ namespace DreamForge.World
     /// door leaves; a new level, wall or figure version rebuilds that part
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
     /// through ScreenOverlay; events go to the on-screen log, the sound commands also to the sound output (SoundOutput). A click on a portrait goes to the game, whose rules open its
-    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
-    /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
+    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The menu that Escape opens is
+    /// the simulation's (Simulation.MenuOverlay), drawn by MenuOverlayView. The game's own menu
+    /// and its spell book screens are the simulation's too (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
     /// (GameState.SaveStore); the title's continue shows the same load screen (Simulation.GameLoad). While the view from
     /// above is open nothing is pumped. A level shown is built anew when the state's level is another one, also of the
@@ -56,8 +57,11 @@ namespace DreamForge.World
         bool pumping;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
         LevelState shownState;
-        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without.</summary>
-        SceneInBetween between;
+        /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without and while the art of PlayStyle.Original is on show.</summary>
+        SceneInBetween between => shownStyle == PlayStyle.Original ? null : inBetween;
+        SceneInBetween inBetween;
+        PlayStyle shownStyle;   // the loader's (LevelLoader.UseStyle)
+        bool artChanged;        // since the last frame's ticks
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
         int lookSent;
         /// <summary>A key's click on a portrait for the next collection (<see cref="OpenInventory"/>); null for none.</summary>
@@ -184,6 +188,13 @@ namespace DreamForge.World
         /// <summary>Mouse look's key for the next hand was pressed (set by MouseControls, taken with the next frame).</summary>
         public bool NextHand { get; set; }
 
+        /// <summary>Something was chosen in the menu over the play screen (InputEvent.Overlay, set by MenuOverlayView); it goes to the game with the next frame's input.</summary>
+        public void Choose(int choice, int x = 0, int y = 0) => chosen.Add(InputEvent.Overlay(choice, x, y));
+        readonly List<InputEvent> chosen = new List<InputEvent>();
+
+        /// <summary>How the game plays and looks: settings.json's when the scene starts, then O (MouseControls); the game's state gets it with the next input.</summary>
+        public PlayStyle Style { get; set; }
+
         void Awake()
         {
             loader = GetComponent<LevelLoader>();
@@ -192,8 +203,11 @@ namespace DreamForge.World
             if (screens == null) screens = gameObject.AddComponent<ScreenOverlay>();
             rolled = GetComponent<RolledView>();
             if (rolled == null) rolled = gameObject.AddComponent<RolledView>();
+            if (GetComponent<MenuOverlayView>() == null) gameObject.AddComponent<MenuOverlayView>();
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[SIM] " + line));
-            if (settings.Presentation.InBetweenFrames) between = new SceneInBetween();
+            if (settings.Presentation.InBetweenFrames) inBetween = new SceneInBetween();
+            Style = shownStyle = settings.Presentation.Style;
+            loader.UseStyle(Style);
         }
 
         /// <summary>Why the last <see cref="Begin"/> returned false, for the player; null when it didn't.</summary>
@@ -216,6 +230,7 @@ namespace DreamForge.World
             {
                 var next = GameWorld.Create(profile, levels, read);
                 next.SaveStore = saves;
+                next.UseStyle(Style);
                 if (quickSave && g != null) next.StepMovement = g.StepMovement;     // no save holds it, and a load leaves it as it is
                 // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
                 next.Automap.FileFolder = UnityDataPaths.GameFolder(profile.Key);
@@ -299,7 +314,8 @@ namespace DreamForge.World
             }
             if (!on) return;
             ran += Time.unscaledDeltaTime;
-            tickRest += Time.unscaledDeltaTime * TicksPerSecond;
+            if (artChanged) artChanged = false;     // the time the new art took to build is not the game's: the party would leap on
+            else tickRest += Time.unscaledDeltaTime * TicksPerSecond;
             int ticks = (int)tickRest;
             tickRest -= ticks;
             if (ticks > MaxTicksPerFrame) ticks = MaxTicksPerFrame;
@@ -310,8 +326,12 @@ namespace DreamForge.World
             var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
                                        g.Input.TextEntry, g.Input.Key != 0);
             if (g.Input.MouseLook != MouseLook || g.Input.Looking != Looking) events.Insert(0, InputEvent.Look(MouseLook, Looking));   // before the clicks it is about; a new game's state gets it anew
+            if (g.Style != Style) events.Insert(0, InputEvent.Style(Style));
+            g.ProgramGerman = ProgramText.German;
             if (NextHand) events.Add(InputEvent.NextHand());
             NextHand = false;
+            events.AddRange(chosen);
+            chosen.Clear();
             clickNext = null;
             Taps = 0;
             Repressed = 0;
@@ -351,7 +371,18 @@ namespace DreamForge.World
         void Present()
         {
             var s = g.Scene;
-            if (g.Options.Version != optionsVersion && !g.Screen.FullOpen)
+            // Another level is entered but its first picture is still to come (the music fades, a message on arrival): the
+            // art on show stays until then, as the level on show can't be built anew (LevelLoader.ArtCanChange).
+            bool artCanChange = loader.ArtCanChange || s.Version != sceneVersion && g.Levels.TryGetValue(s.Level, out var next) && next != shownState;
+            if (g.Style != shownStyle && artCanChange)
+            {
+                shownStyle = g.Style;
+                loader.UseStyle(g.Style);
+                artChanged = true;
+                inBetween?.Reset();
+                sceneVersion = -1;     // the scene shown is taken anew, by the camera and the figures
+            }
+            if (g.Options.Version != optionsVersion && !g.Screen.FullOpen && artCanChange)
             {
                 // The palette's intensity on the 3D art, the frame and the party panel, taken over once the whole-screen
                 // layer is closed: while it stands (the options screen, whose slider changes the intensity step by step) it
@@ -483,11 +514,14 @@ namespace DreamForge.World
                 runner = null;
                 SimulationKeys.TextEntry = false;
                 Log($"{why}, again right after a new start: the game stops");
-                OnScreenLog.Announce("The game ran into an error again and can't go on." + file, "to leave the game", () => GameStart.Leave(1));
+                OnScreenLog.Announce(ProgramText.In("The game ran into an error again and can't go on.", "Im Spiel ist wieder ein Fehler aufgetreten, es kann nicht weitergehen.") + file,
+                                     ProgramText.In("to leave the game", "um das Spiel zu verlassen"), () => GameStart.Leave(1));
                 return;
             }
             program.IntroDone = true;   // an intro that broke off is not tried again
-            OnScreenLog.Announce("The game ran into an error and starts again with the title. Anything not saved is lost." + file, "to go on");
+            OnScreenLog.Announce(ProgramText.In("The game ran into an error and starts again with the title. Anything not saved is lost.",
+                                                "Im Spiel ist ein Fehler aufgetreten, es beginnt neu mit dem Titel. Was nicht gespeichert ist, ist verloren.") + file,
+                                 ProgramText.In("to go on", "um weiterzuspielen"));
             BackToTitle(why);
             startedAgain = true;
         }

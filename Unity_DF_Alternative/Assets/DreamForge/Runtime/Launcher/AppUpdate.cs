@@ -29,7 +29,7 @@ namespace DreamForge.Launcher
         /// <summary>Downloading: 0 to 100.</summary>
         public int Percent;
         /// <summary>Failed: why, short.</summary>
-        public string Problem;
+        public BothLanguages Problem;
 
         public static readonly UpdateStatus Nothing = new UpdateStatus { Stage = UpdateStage.None };
     }

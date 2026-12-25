@@ -15,20 +15,24 @@ using DreamForge.Simulation;
 
 namespace DreamForge.Launcher
 {
-    /// <summary>The package couldn't be loaded; the message is the sentence for the player.</summary>
+    /// <summary>The package couldn't be loaded; <see cref="Problem"/> is the sentence for the player.</summary>
     public sealed class HdDownloadFailed : Exception
     {
-        public HdDownloadFailed(string message, Exception inner = null) : base(message, inner) { }
+        public readonly BothLanguages Problem;
+
+        public HdDownloadFailed(BothLanguages problem, Exception inner = null) : base(problem.English, inner) => Problem = problem;
     }
 
     [NotOriginal(NotOriginalKind.Addition, "HD pictures the player can load; the original has only its own art")]
     public sealed class HdDownload
     {
         const string Releases = "https://github.com/wittchen/dreamforge-engine-fork/releases/download/";
-        public const string NoConnection = "no connection to GitHub. What is there already is kept.";
-        public const string NotThePackage = "what came back isn't the package. Try again later.";
-        const string NoFolder = "the HD folder can't be made or reached.";
-        const string Damaged = "the package arrived damaged and was thrown away.";
+        public static readonly BothLanguages NoConnection = new BothLanguages("no connection to GitHub. What is there already is kept.",
+                                                                              "keine Verbindung zu GitHub. Was schon da ist, bleibt.");
+        public static readonly BothLanguages NotThePackage = new BothLanguages("what came back isn't the package. Try again later.",
+                                                                               "zurück kam etwas anderes als das Paket. Versuch es später noch einmal.");
+        static readonly BothLanguages NoFolder = new BothLanguages("the HD folder can't be made or reached.", "der HD-Ordner lässt sich nicht anlegen oder erreichen.");
+        static readonly BothLanguages Damaged = new BothLanguages("the package arrived damaged and was thrown away.", "das Paket kam beschädigt an und wurde verworfen.");
 
         readonly string releases;
         readonly TimeSpan patience;
@@ -74,7 +78,7 @@ namespace DreamForge.Launcher
             request.Headers.UserAgent.ParseAdd("DreamForge");
             if (file.Length > 0) request.Headers.Range = new RangeHeaderValue(file.Length, null);
             using var answer = await FromNet(http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel), cancel).ConfigureAwait(false);
-            if (answer.StatusCode == HttpStatusCode.NotFound) throw new HdDownloadFailed("the package isn't on GitHub (any more).");
+            if (answer.StatusCode == HttpStatusCode.NotFound) throw new HdDownloadFailed(new BothLanguages("the package isn't on GitHub (any more).", "das Paket liegt nicht (mehr) auf GitHub."));
             // Asked to go on, a server may still send everything: then from the start.
             var range = answer.Content.Headers.ContentRange;
             bool goesOn = answer.StatusCode == HttpStatusCode.PartialContent && range?.From == file.Length;
@@ -85,9 +89,12 @@ namespace DreamForge.Launcher
                     file.SetLength(0);   // what is here doesn't belong to what is there
                     throw new HdDownloadFailed(Damaged);
                 }
-                if (answer.StatusCode != HttpStatusCode.OK) throw new HdDownloadFailed($"GitHub answered with error {(int)answer.StatusCode}. Try again later.");
-                // A page of some computer in between (a login, a proxy) must not cost the part that is here.
-                if (answer.Content.Headers.ContentLength is long length && length != package.Size) throw new HdDownloadFailed(NotThePackage);
+                if (answer.StatusCode != HttpStatusCode.OK)
+                    throw new HdDownloadFailed(new BothLanguages($"GitHub answered with error {(int)answer.StatusCode}. Try again later.",
+                                                                 $"GitHub antwortet mit Fehler {(int)answer.StatusCode}. Versuch es später noch einmal."));
+                // A page of some computer in between (a login, a proxy) must not cost the part that is here. A page may name no length, and a proxy may drop the package's.
+                var head = answer.Content.Headers;
+                if (head.ContentLength is long length ? length != package.Size : head.ContentType?.MediaType?.StartsWith("text/", StringComparison.Ordinal) == true) throw new HdDownloadFailed(NotThePackage);
                 file.SetLength(0);
             }
             using var body = await FromNet(answer.Content.ReadAsStreamAsync(), cancel).ConfigureAwait(false);

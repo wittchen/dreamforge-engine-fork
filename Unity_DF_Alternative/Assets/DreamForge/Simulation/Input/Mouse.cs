@@ -212,6 +212,7 @@ namespace DreamForge.Simulation
             s.PolledSinceWait = s.PeekedSinceWait = false;
             s.PressedBetweenPolls = 0;
             s.KeyBetweenPolls = 0;
+            s.EscapeInWait = false;
         }
 
         /// <summary>The captured mouse's motion since the last read, rows and columns; the counters start again.</summary>

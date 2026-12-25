@@ -10,6 +10,9 @@ namespace DreamForge.Games
 {
     public static class StrahdAutomap
     {
+        /// <summary>The notice that the map's file is written; the German edition's is in StrahdGerman.</summary>
+        internal const string MapSaved = "MAP SAVED";
+
         /// <summary>The layout. Rectangles as the original keeps them: first row, first column, last row, last column.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/amtables.c", "g_automap_tables")]
         [PortedFrom("revenloft-re", "src/game/ui/automap_data.c", "g_automap_legend_tiles, g_automap_file_name")]
@@ -40,7 +43,7 @@ namespace DreamForge.Games
             // automap_draw_cell_objects and automap_print: trees 0x3C-0x43 (printed '*' to 0x41), the exit 0xAD, the secret door 0x54
             TreeFirst = 0x3C, TreeLast = 0x43, StarLast = 0x41, Teleporter = 0xAD, TrapDoor = 0x54,
             FileName = "AUTOMAPS\\AUTO???.MAP",
-            SavedNotice = "MAP SAVED",      // the owner's decision, 20.12.2026 (AutomapScreen.Click)
+            SavedNotice = MapSaved,      // the owner's decision, 20.12.2026 (AutomapScreen.Click)
             PressedTint = 4,
         };
 

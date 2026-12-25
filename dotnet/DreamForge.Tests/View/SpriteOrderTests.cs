@@ -63,6 +63,23 @@ namespace DreamForge.Tests.View
             Assert.That((samePoint > 100, wrongByDepth > 100), Is.EqualTo((true, true)), $"both cases met: {samePoint} pairs on one point, {wrongByDepth} whose depth alone says otherwise");
         }
 
+        /// <summary>
+        /// Far away one size spans more than a third of a cell. A thing just before a crowd of the next smaller size is
+        /// before all of it, also when the last of the crowd stands well behind the others.
+        /// </summary>
+        [Test]
+        public void AThingBeforeAFarCrowdIsBeforeAllOfIt()
+        {
+            double at = 16;
+            while (SpriteOrder.Size(at + 0.001, WallScale) == SpriteOrder.Size(16, WallScale)) at += 0.001;
+            var order = new SpriteOrder();
+            var depths = new[] { at + 0.001, at + 0.001, at + 0.3, at };
+            for (int i = 0; i < 4; i++) order.Add(SpriteKind.Monster, i, depths[i], 0, WallScale, null);
+            order.Sort();
+            double Card(int i) => depths[i] - order.NearerOf(SpriteKind.Monster, i);
+            Assert.That(Enumerable.Range(0, 3).Select(i => Card(i) - Card(3)), Is.All.GreaterThan(SpriteOrder.Step * 0.99));
+        }
+
         /// <summary>A row of things beside each other, as deep as each other, stays where it is: a card set nearer could show before a wall.</summary>
         [Test]
         public void ThingsNotInEachOthersWayStay()

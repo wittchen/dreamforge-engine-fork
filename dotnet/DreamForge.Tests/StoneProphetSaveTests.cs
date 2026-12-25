@@ -335,6 +335,7 @@ namespace DreamForge.Tests
         public void TheOptionsAreTheGamesOwn()
         {
             var g = Started();
+            g.UseStyle(PlayStyle.Original);             // the game's own menu
             var p = new Player(g);
             p.Click(160, 373);
             p.Entry(GameMenu.Options);
@@ -346,6 +347,7 @@ namespace DreamForge.Tests
         public void SavingAndLoadingThroughTheScreens()
         {
             var g = Started();
+            g.UseStyle(PlayStyle.Original);             // the game's own menu
             var store = new MemorySaveStore();
             g.SaveStore = store;
             var p = new Player(g);

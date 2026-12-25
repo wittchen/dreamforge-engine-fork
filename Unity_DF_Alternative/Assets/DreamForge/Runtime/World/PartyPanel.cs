@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Settings;
 using UnityEngine;
 
 namespace DreamForge.World
@@ -35,7 +36,7 @@ namespace DreamForge.World
         /// <summary>The palette set the portraits are in (docs/formats/images.md).</summary>
         int shownPalette;
         /// <summary>The option "Palette Intensity" the portraits were made with (LevelLoader.ArtIntensity).</summary>
-        int pictureIntensity;
+        int pictureIntensity, pictureVersion;   // LevelLoader.ArtIntensity, ArtVersion
         readonly Texture2D[] portraits = new Texture2D[SaveGame.PartySize];
         GUIStyle label, small, shadow;
         Texture2D white;
@@ -71,6 +72,7 @@ namespace DreamForge.World
                 colors = colorsPath != null ? ColorsFile.Open(colorsPath) : null;
                 shownPalette = loader.PaletteSet;
                 pictureIntensity = loader.ArtIntensity;
+                pictureVersion = loader.ArtVersion;
                 palette = colors != null ? ScreenPalettes.Brightened(colors.Get(shownPalette), pictureIntensity) : null;
                 if (text == null || res1 == null || palette == null)
                     Debug.LogWarning($"[PARTY] no names or portraits: {e1 ?? e2 ?? e3}");
@@ -138,12 +140,13 @@ namespace DreamForge.World
 
         Texture2D MakePortrait(Character c) => MakePicture(CharacterText.PortraitResEntry(c, TextLayout), $"portrait {c.Portrait} of {c.Name}");
 
-        /// <summary>A level with another palette set, or another palette intensity, redraws the portraits in its palette.</summary>
+        /// <summary>A level with another palette set, another palette intensity or other art (LevelLoader.ArtVersion) redraws the portraits in its palette.</summary>
         void FollowPaletteSet()
         {
             if (save == null || colors == null) return;
             int set = loader.PaletteSet, intensity = loader.ArtIntensity;
-            if (set == shownPalette && intensity == pictureIntensity) return;
+            if (set == shownPalette && intensity == pictureIntensity && loader.ArtVersion == pictureVersion) return;
+            pictureVersion = loader.ArtVersion;
             shownPalette = set;
             pictureIntensity = intensity;
             palette = ScreenPalettes.Brightened(colors.Get(set), intensity);
@@ -192,7 +195,7 @@ namespace DreamForge.World
             .Where(i => c.ClassIds[i] >= 0)
             .Select(i => $"{Title(CharacterText.Name(text, TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
 
-        static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
+        internal static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
 
         string Summary(Character c) => $"{c.Name} ({RaceName(c)} {ClassLine(c)}, HP {c.HitPoints}/{c.MaxHitPoints})";
 
@@ -277,7 +280,7 @@ namespace DreamForge.World
                 if (c != portraitOf[i]) MakePortraitFor(i, c);   // a companion joined or replaced a member
                 float x = x0 + i * (slotW + 8);
                 Box(new Rect(x - 3, y - 3, slotW + 6, ph + 6 + rowH + 6), new Color(0, 0, 0, 0.55f));
-                if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  (empty)", Color.gray, small); continue; }
+                if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  {ProgramText.In("(empty)", "(leer)")}", Color.gray, small); continue; }
                 if (portraits[i] != null) HdArt.Draw(new Rect(x, y, pw, ph), portraits[i]);
                 float tx = x + pw + 8, tw = slotW - pw - 8;
                 Draw(new Rect(tx, y, tw, label.fontSize + 6), $"{i + 1} {Title(c.Name)}", new Color(1, 0.88f, 0.6f), label);
@@ -289,7 +292,7 @@ namespace DreamForge.World
                 Box(new Rect(bar.x, bar.y, bar.width * frac, bar.height), Color.Lerp(new Color(0.8f, 0.15f, 0.1f), new Color(0.2f, 0.75f, 0.25f), frac));
                 Draw(new Rect(bar.x + 4, bar.y, bar.width, rowH), $"{HpLabel} {c.HitPoints}/{c.MaxHitPoints}", Color.white, small);
             }
-            Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), "1-4 character   C sheet   P party", Color.gray, small);
+            Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), ProgramText.In("1-4 character   C sheet   P party", "1-4 Figur   C Charakterbogen   P Gruppe"), Color.gray, small);
         }
 
         string HpLabel => text?[TextLayout.HitPointsLabel] ?? "H.P.";

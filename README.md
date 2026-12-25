@@ -52,7 +52,7 @@ All pictures below are taken in the engine with [HD pictures](#hd-pictures).
 
 1. Start **DreamForge**. The game list looks for the games in Steam; **Set up** unpacks what it needs ([how it works](docs/first-time-setup.md)).
 2. A copy from elsewhere, or a Mac, where the Steam client presumably doesn't install these Windows games: **Choose folder** and pick the game's folder.
-3. **Play**. *Strahd's Possession* also plays in German: **English | Deutsch** on its picture, when your copy has both, as the one from Steam does.
+3. **Play**. **English | Deutsch** in the settings is the language of DreamForge itself, and of *Strahd's Possession* when your copy has its German edition, as the one from Steam does; the other two games are English.
 
 At every start DreamForge looks for a new version and updates itself on a click; saves and settings stay. More on the warnings, updates and what goes over the network: [docs/distribution.md](docs/distribution.md).
 
@@ -63,7 +63,9 @@ The games play with the original's mouse and keyboard. What this engine adds:
 | Key | What it does |
 |---|---|
 | **W A S D** or arrows | walk and step sideways; two together walk at a slant |
+| **Esc** | the menu: rest, pray, memorize spells, map, save, load, options, quit; on the game's own screens, back |
 | **M** | mouse look on or off (off by default; the game list has the same switch) |
+| **O** | original mode on or off, at any time in play (off by default; the game list has the same switch) |
 | **H** | the original's frame away, the view in the whole window with a party strip |
 | **P** | the party strip away or back |
 
@@ -78,6 +80,9 @@ The pointer is always free. With **mouse look** on, the right button looks aroun
 
 Over something you can take or use, the pointer is a hand; over someone you can talk to, a speech bubble.
 
+**Original mode** plays and looks as the games did in 1994 and 1995: their walking with its slow start and long run-out, one key at a time, the pace of their fights, their pointer, floor, ceiling and pictures, things as high above the floor as they were drawn, the games' own menus instead of the one on Esc, and no mouse look, HD pictures or in-between frames. Switched off, all of it is back as you had it. Bugs of the originals that DreamForge fixes stay fixed.
+
+- **The menu** is the same in all three games; the clock stands while it is open. Mouse look, original mode and the language switch there too. Each save shows a picture, its name and its date; one made before this version, or in the original, has no picture.
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.
 - **What's new** in the list shows what each release brought; it opens by itself once after an update.

@@ -40,13 +40,13 @@ namespace DreamForge.World
         /// <summary>
         /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), L (log),
         /// H (frame), C and 1 to 4 (a click on the portrait of the first member or of member 1 to 4: <see cref="PortraitPoint"/>,
-        /// PartyPanel), - and = (texel aspect), left Alt (mouse look's pointer free or locked), X (mouse look's next hand),
-        /// P (party strip). Tab, L, - and = are the developer's
+        /// PartyPanel), - and = (texel aspect), left Alt (no function), X (mouse look's next hand),
+        /// P (party strip), O (as the original or modern: PlayStyle, MouseControls). Tab, L, - and = are the developer's
         /// and do nothing in a player build (SystemKeys.DeveloperKeyboard); no game uses them.
         /// </summary>
         public static readonly string[] EngineKeys =
         {
-            "Tab", "M", "L", "H", "C", "Digit1", "Digit2", "Digit3", "Digit4", "Minus", "Equals", "LeftAlt", "X", "P",
+            "Tab", "M", "L", "H", "C", "Digit1", "Digit2", "Digit3", "Digit4", "Minus", "Equals", "LeftAlt", "X", "P", "O",
         };
 
         /// <summary>

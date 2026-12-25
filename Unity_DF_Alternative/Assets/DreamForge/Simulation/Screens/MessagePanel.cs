@@ -31,7 +31,7 @@ namespace DreamForge.Simulation
             if (font != null) TextWrap.Draw(canvas, font, false, l.TextRow, TextCol, LineStep, TextWidth, text);
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             if (onPage) g.Screen.ClosePage();
             WorldClicks.Flush(g);

@@ -119,7 +119,7 @@ namespace DreamForge.Simulation
             }
             delay += type.Wait;
             if ((m.Flags & PlacedObject.SlowBit) != 0) delay *= 3;
-            if (g.FigurePace > 0 && g.FigurePace < 100) delay = (delay * 100 + g.FigurePace / 2) / g.FigurePace;
+            if (g.FigurePaceNow > 0 && g.FigurePaceNow < 100) delay = (delay * 100 + g.FigurePaceNow / 2) / g.FigurePaceNow;
             w.ActsAt = g.Clock.Ticks + (uint)delay;
             return changed;
         }

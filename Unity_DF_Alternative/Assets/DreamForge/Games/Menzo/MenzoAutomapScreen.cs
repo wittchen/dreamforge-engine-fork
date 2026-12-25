@@ -244,7 +244,7 @@ namespace DreamForge.Games
             DrawAreas(g, EveryArea);
             Turn(g);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)) yield return Request.Frame(1);
             DrawAreas(g, -1);
             Turn(g);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);

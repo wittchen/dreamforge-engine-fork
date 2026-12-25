@@ -381,8 +381,9 @@ namespace DreamForge.Simulation
             {
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
                 int pressed;
-                while ((pressed = Mouse.PollButtons(g)) == 0) yield return Request.Frame(1);
-                if ((pressed & Mouse.ButtonRight) != 0)
+                bool back = false;
+                while ((pressed = Mouse.PollButtons(g)) == 0 && !(back = Keyboard.Back(g))) yield return Request.Frame(1);
+                if (back || (pressed & Mouse.ButtonRight) != 0)
                 {
                     slot.Value = -1;
                     yield break;

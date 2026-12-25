@@ -25,7 +25,7 @@ namespace DreamForge.Simulation
             var shown = ScreenLayers.BlockPicture((short[])page.Px.Clone(), page.Width, page.Height);
             g.MenuRequest = 0;
             int row = g.Input.PointerRow, col = g.Input.PointerCol;
-            while (Mouse.PollButtons(g) == 0)
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g))
             {
                 int lensRow = row, lensCol = LensCol(l, col);
                 page.Fill(IndexedCanvas.Clear);
@@ -37,7 +37,7 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(1);
                     row = g.Input.PointerRow;
                     col = g.Input.PointerCol;
-                    if (Mouse.PollButtons(g) != 0) break;
+                    if (Mouse.PollButtons(g) != 0 || g.Input.EscapeInWait) break;
                 } while (row == lensRow && LensCol(l, col) == lensCol);
             }
             g.MenuRequest = 0;

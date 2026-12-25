@@ -180,7 +180,9 @@ namespace DreamForge.Games
                 yield return Request.Frame(FrameTicks);
                 PollQuit(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(DispatchStoryEvent(g));
+                if (g.Style != PlayStyle.Original) g.MenuRequest = 0;       // the pointer at the edge opens the strip, which is the original's
                 if (g.MenuRequest != 0) yield return Request.Call(GameMenu(g));
+                yield return Request.Call(MenuOverlay.OnEscape(g));
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);     // ui_click_dispatch with no click waiting: only its sys_poll_quit
                 if (g.DropToCheck != -1) yield return Request.Call(FloorItems.CheckDropped(g));

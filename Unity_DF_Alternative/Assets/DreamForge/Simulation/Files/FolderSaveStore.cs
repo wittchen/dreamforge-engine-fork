@@ -30,6 +30,12 @@ namespace DreamForge.Simulation
 
         public bool Exists(int slot) => FindFile(SlotFolder(slot), SaveGames.SaveFile) != null;
 
+        public DateTime? SavedAt(int slot)
+        {
+            string file = FindFile(SlotFolder(slot), SaveGames.SaveFile);
+            return file != null ? File.GetLastWriteTime(file) : (DateTime?)null;
+        }
+
         public byte[] ReadFile(int slot, string name)
         {
             string file = FindFile(SlotFolder(slot), name);

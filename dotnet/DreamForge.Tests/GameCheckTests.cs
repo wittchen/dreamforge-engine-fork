@@ -38,7 +38,7 @@ namespace DreamForge.Tests
             Files("levels.dat", "COLORS");   // any case counts; RES4 is missing
             var result = GameCheck.Check(Map(), Key, 32, Count32);
             Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Missing));
-            Assert.That(result.Message, Does.StartWith("RES4 not found"));
+            Assert.That(result.Message.English, Does.StartWith("RES4 not found"));
         }
 
         /// <summary>
@@ -52,9 +52,9 @@ namespace DreamForge.Tests
             var result = GameCheck.Check(Map(), Key, 32, Count32, skyPictures: "RES8");
             Assert.That(result.Readiness, Is.EqualTo(GameReadiness.Warning));
             Assert.That(result.CanStart, Is.True);
-            Assert.That(result.Message, Is.EqualTo("RES8 not found: the sky has no clouds, sun, moon or mountains"));
+            Assert.That(result.Message.English, Is.EqualTo("RES8 not found: the sky has no clouds, sun, moon or mountains"));
             Assert.That(GameCheck.Check(Map(), Key, 32, Count32).Readiness, Is.EqualTo(GameReadiness.Ready), "no sky file named");
-            Assert.That(GameCheck.Check(Map(), Key, 32, path => 31, skyPictures: "RES8").Message,
+            Assert.That(GameCheck.Check(Map(), Key, 32, path => 31, skyPictures: "RES8").Message.English,
                         Is.EqualTo("LEVELS.DAT has 31 levels, 32 expected; RES8 not found: the sky has no clouds, sun, moon or mountains"),
                         "both warnings");
 
@@ -73,18 +73,18 @@ namespace DreamForge.Tests
             Action<string> reads = path => { };
             Assert.That(GameCheck.Check(Map(), Key, 32, Count32).Readiness, Is.EqualTo(GameReadiness.Ready), "no save asked for");
             var result = GameCheck.Check(Map(), Key, 32, Count32, readSave: reads);
-            Assert.That((result.Readiness, result.Message), Is.EqualTo((GameReadiness.Missing, $"INIT not found in: {folder}")));
+            Assert.That((result.Readiness, result.Message.English), Is.EqualTo((GameReadiness.Missing, $"INIT not found in: {folder}")));
 
             Files("init");   // any case counts
             Directory.CreateDirectory(Path.Combine(folder, "SAVE01"));
             result = GameCheck.Check(Map(), Key, 32, Count32, readSave: reads);
-            Assert.That((result.Readiness, result.Message),
+            Assert.That((result.Readiness, result.Message.English),
                         Is.EqualTo((GameReadiness.Missing, "no SAVEnn folder with a SAVE.DAT beside INIT: the game takes its party from a save")),
                         "a SAVEnn folder without a SAVE.DAT gives none");
 
             File.WriteAllBytes(Path.Combine(folder, "SAVE01", "save.dat"), Array.Empty<byte>());
             result = GameCheck.Check(Map(), Key, 32, Count32, readSave: path => throw new InvalidDataException("too short"));
-            Assert.That((result.Readiness, result.Message),
+            Assert.That((result.Readiness, result.Message.English),
                         Is.EqualTo((GameReadiness.Missing, "no SAVE.DAT can be read (1 found; the last: InvalidDataException: too short)")));
 
             var read = new List<string>();

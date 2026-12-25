@@ -68,11 +68,12 @@ namespace DreamForge.Tests.Screens
             Assert.That((g.MenuOpen, g.MenuRequest, g.Clock.Running, g.Screen.PageOpen, g.UiScreen), Is.EqualTo((false, 0, 1, false, 0)), "the menu ended");
         }
 
-        /// <summary>The main loop runs the menu when the pointer reached the top row: the strip stands and the clock stops until the pointer leaves it.</summary>
+        /// <summary>In the original's style the main loop runs the menu when the pointer reached the top row: the strip stands and the clock stops until the pointer leaves it.</summary>
         [Test]
         public void TheMainLoopOpensTheMenu()
         {
             var g = World(GameMenu.Rest);
+            g.UseStyle(PlayStyle.Original);
             g.MenuRequest = 1;
             var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
             var r = runner.Advance(0, null);

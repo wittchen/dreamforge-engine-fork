@@ -66,6 +66,12 @@ namespace DreamForge.Simulation
         [PortedFrom("revenloft-re", "src/engine/input/queue.c", "input_post_esc")]
         [NotOriginal(NotOriginalKind.Addition, "CODE.1's Esc bit beside CODE.2's keyboard: the creation runs in the game's program, whose keyboard handler is CODE.2's and posts no Esc")]
         public bool EscapePressed;
+        /// <summary>
+        /// Escape was pressed in the wait that has just ended (<see cref="Keyboard.TakeEscape"/>): a new wait forgets it
+        /// (<see cref="Mouse.WaitStarts"/>), so an Escape that did something else, or nothing, never opens or leaves anything later.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "Escape opens the menu and leads back from the screens; in CODE.2's game it does neither")]
+        public bool EscapeInWait;
 
         // mouse
         /// <summary>1: the pointer is shown and clicks; 0: the mouse is captured for looking (g_mouse_pointer_mode).</summary>
