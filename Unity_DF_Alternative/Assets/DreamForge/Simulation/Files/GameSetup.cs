@@ -55,15 +55,15 @@ namespace DreamForge.Simulation
         /// <summary>Where it was found, for the screen.</summary>
         public string Origin;
         /// <summary>Why the game can't be set up from here, or null when it can.</summary>
-        public string Problem;
+        public BothLanguages Problem;
         /// <summary>Something the player should know that doesn't stop the setup (another language than English, no CD image), or null.</summary>
-        public string Warning;
+        public BothLanguages Warning;
         /// <summary>
         /// Set by <see cref="GameSetup.FindOnSteam"/> when the game's own collection is installed and lists it, but the
         /// game can't be set up from it: why (the folder isn't there, no CD image readable, ...). Null when Steam simply
         /// doesn't have the game on this computer; the screen then says "not found" instead of this.
         /// </summary>
-        public string OnSteamBut;
+        public BothLanguages OnSteamBut;
 
         public bool CanSetUp => Problem == null;
     }
@@ -86,9 +86,9 @@ namespace DreamForge.Simulation
     {
         public SetupOutcome Outcome;
         /// <summary>One or two sentences for the screen.</summary>
-        public string Message;
+        public BothLanguages Message;
         /// <summary>Something the player should know although the setup went through, or null.</summary>
-        public string Warning;
+        public BothLanguages Warning;
         /// <summary>The folder the CD's parts went to (data-path.txt's "key.cd"), or null when the game has no CD image.</summary>
         public string CdFolder;
         /// <summary>Files unpacked now, and files that were already there whole from an earlier run from the same image.</summary>
@@ -134,7 +134,7 @@ namespace DreamForge.Simulation
                 var libraries = SteamLibraries.Libraries(steamPlaces ?? SteamLibraries.Candidates());
                 if (libraries.Count == 0) return Fail(key, "no Steam library found on this computer");
                 var problems = new List<string>();
-                string onSteamBut = null;
+                BothLanguages onSteamBut = null;
                 foreach (uint collection in collectionAppIds ?? Array.Empty<uint>())
                 {
                     string folder = SteamLibraries.AppFolder(libraries, collection, out string problem);
@@ -190,7 +190,8 @@ namespace DreamForge.Simulation
                 if (collection != null) source.ProtectedFolder = collection;
                 if (edition != null && edition.IsIn(source.InstallFolder)) As(source, edition);
                 else if (source.Language != null && !string.Equals(source.Language, SteamLauncherCatalog.English, StringComparison.OrdinalIgnoreCase))
-                    source.Warning = Join(source.Warning, $"this is the {source.Language} version; the engine is written for the English one");
+                    source.Warning = Join(source.Warning, new BothLanguages($"this is the {source.Language} version; the engine is written for the English one",
+                                                                            $"das ist die Fassung „{source.Language}“; die Engine ist für die englische geschrieben"));
                 return Whole(source, requiredFiles);
             }
             catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
@@ -246,7 +247,7 @@ namespace DreamForge.Simulation
                         var data = DataFolder(image);
                         if (data == null)
                         {
-                            source.Problem = $"the CD image {source.Image} has no {CdMarker}";
+                            source.Problem = NoMarker(source.Image);
                             return source;
                         }
                         foreach (var c in data.Children)
@@ -255,7 +256,7 @@ namespace DreamForge.Simulation
                 }
                 catch (Exception e)
                 {
-                    source.Problem = $"the CD image {source.Image} can't be read: {e.GetType().Name}: {e.Message}";
+                    source.Problem = Unreadable(source.Image, e);
                     return source;
                 }
             }
@@ -263,9 +264,10 @@ namespace DreamForge.Simulation
             foreach (string name in requiredFiles)
                 if (!names.Contains(name)) missing.Add(name);
             if (missing.Count == 0) return source;
-            string list = missing.Count == 1 ? missing[0] : string.Join(", ", missing.GetRange(0, missing.Count - 1)) + " and " + missing[missing.Count - 1];
-            source.Problem = $"{list} {(missing.Count == 1 ? "is" : "are")} missing" +
-                             (source.Image == null ? ", and there is no CD image beside it" : " in the folder and in its CD image");
+            string List(string and) => missing.Count == 1 ? missing[0] : string.Join(", ", missing.GetRange(0, missing.Count - 1)) + $" {and} " + missing[missing.Count - 1];
+            source.Problem = new BothLanguages(
+                $"{List("and")} {(missing.Count == 1 ? "is" : "are")} missing" + (source.Image == null ? ", and there is no CD image beside it" : " in the folder and in its CD image"),
+                $"{List("und")} {(missing.Count == 1 ? "fehlt" : "fehlen")}" + (source.Image == null ? ", und daneben liegt kein CD-Abbild" : " im Ordner und in seinem CD-Abbild"));
             return source;
         }
 
@@ -283,21 +285,21 @@ namespace DreamForge.Simulation
         public static SetupResult Install(GameSource source, string cdFolders, string dataPathFile, Action<SetupProgress> progress = null, CancellationToken cancel = default)
         {
             try { return InstallUnchecked(source, cdFolders, dataPathFile, progress, cancel); }
-            catch (ProgressFailed e) { return Result(SetupOutcome.Failed, e.Message); }
-            catch (Exception e) { return Result(SetupOutcome.Failed, $"the setup failed: {e.GetType().Name}: {e.Message}"); }
+            catch (ProgressFailed e) { return Result(SetupOutcome.Failed, BothLanguages.Same(e.Message)); }
+            catch (Exception e) { return Result(SetupOutcome.Failed, Broke(e)); }
         }
 
         static SetupResult InstallUnchecked(GameSource source, string cdFolders, string dataPathFile, Action<SetupProgress> progress, CancellationToken cancel)
         {
-            if (source == null) return Result(SetupOutcome.Failed, "nothing to set up");
+            if (source == null) return Result(SetupOutcome.Failed, BothLanguages.Same("nothing to set up"));
             if (!source.CanSetUp) return Result(SetupOutcome.Failed, source.Problem);
-            if (!IsPlainName(source.Key)) return Result(SetupOutcome.Failed, $"'{source.Key}' can't be a game's key");
-            if (string.IsNullOrWhiteSpace(cdFolders) || !Path.IsPathFullyQualified(cdFolders)) return Result(SetupOutcome.Failed, $"the folder '{cdFolders}' is no full path");
-            if (string.IsNullOrWhiteSpace(dataPathFile) || !Path.IsPathFullyQualified(dataPathFile)) return Result(SetupOutcome.Failed, $"'{dataPathFile}' is no full path for {DataPaths.FileName}");
+            if (!IsPlainName(source.Key)) return Result(SetupOutcome.Failed, BothLanguages.Same($"'{source.Key}' can't be a game's key"));
+            if (string.IsNullOrWhiteSpace(cdFolders) || !Path.IsPathFullyQualified(cdFolders)) return Result(SetupOutcome.Failed, BothLanguages.Same($"the folder '{cdFolders}' is no full path"));
+            if (string.IsNullOrWhiteSpace(dataPathFile) || !Path.IsPathFullyQualified(dataPathFile)) return Result(SetupOutcome.Failed, BothLanguages.Same($"'{dataPathFile}' is no full path for {DataPaths.FileName}"));
             string install = Path.GetFullPath(source.InstallFolder);
             string cdFolder = Path.GetFullPath(Path.Combine(cdFolders, source.Key));
             string dataPath = Path.GetFullPath(dataPathFile);
-            string overlap = Overlap(source, cdFolder, dataPath);
+            var overlap = Overlap(source, cdFolder, dataPath);
             if (overlap != null) return Result(SetupOutcome.Failed, overlap);
 
             var report = new Reporter(progress);
@@ -316,15 +318,20 @@ namespace DreamForge.Simulation
             try { DataPaths.Load(out inUse); }
             catch (Exception) { }
             if (!DataPaths.Save(dataPath, entries, out string error, inUse))
-                return Result(SetupOutcome.Failed, result.FilesWritten + result.FilesKept > 0 ? $"{error} (the unpacked files stay in {cdFolder})" : error);
+            {
+                bool unpacked = result.FilesWritten + result.FilesKept > 0;
+                return Result(SetupOutcome.Failed, new BothLanguages(error + (unpacked ? $" (the unpacked files stay in {cdFolder})" : ""),
+                                                                     $"die Einrichtung lässt sich nicht speichern: {error}" + (unpacked ? $" (die entpackten Dateien bleiben in {cdFolder})" : "")));
+            }
             string readNow = null;
             try { DataPaths.Load(out readNow); }
             catch (Exception) { }
             if (readNow != null && !SamePath(readNow, dataPath))
-                result.Warning = $"the engine reads {readNow} before {dataPath}, so it doesn't see this setup; remove or change that file";
-            result.Message = source.Image == null
+                result.Warning = new BothLanguages($"the engine reads {readNow} before {dataPath}, so it doesn't see this setup; remove or change that file",
+                                                   $"DreamForge liest {readNow} vor {dataPath} und sieht diese Einrichtung deshalb nicht; entferne oder ändere diese Datei");
+            result.Message = BothLanguages.Same(source.Image == null
                 ? $"Set up from {source.Origin}; no CD image, so only the installed folder is used."
-                : $"Set up from {source.Origin}: {result.FilesWritten} files unpacked ({result.BytesWritten / (1024 * 1024)} MB), {result.FilesKept} already there.";
+                : $"Set up from {source.Origin}: {result.FilesWritten} files unpacked ({result.BytesWritten / (1024 * 1024)} MB), {result.FilesKept} already there.");
             return result;
         }
 
@@ -333,7 +340,7 @@ namespace DreamForge.Simulation
         /// game's own CD folder) and <paramref name="dataPath"/>: one of them lies in or around the game's folders. Null when
         /// neither does. Full paths.
         /// </summary>
-        public static string Overlap(GameSource source, string cdFolder, string dataPath)
+        public static BothLanguages Overlap(GameSource source, string cdFolder, string dataPath)
         {
             var guarded = new List<string> { Path.GetFullPath(source.InstallFolder) };
             if (source.Image != null) guarded.Add(Path.GetDirectoryName(Path.GetFullPath(source.Image)));
@@ -341,9 +348,11 @@ namespace DreamForge.Simulation
             foreach (string game in guarded)
             {
                 if (IsInside(cdFolder, game) || IsInside(game, cdFolder))
-                    return $"{cdFolder} and the game's folder {game} overlap; the setup never writes to the game's folders";
+                    return new BothLanguages($"{cdFolder} and the game's folder {game} overlap; the setup never writes to the game's folders",
+                                             $"{cdFolder} und der Ordner des Spiels {game} überschneiden sich; die Einrichtung schreibt nie in die Ordner des Spiels");
                 if (IsInside(dataPath, game))
-                    return $"{dataPath} is in the game's folder {game}; the setup never writes to the game's folders";
+                    return new BothLanguages($"{dataPath} is in the game's folder {game}; the setup never writes to the game's folders",
+                                             $"{dataPath} liegt im Ordner des Spiels {game}; die Einrichtung schreibt nie in die Ordner des Spiels");
             }
             return null;
         }
@@ -353,22 +362,25 @@ namespace DreamForge.Simulation
         {
             IsoImage image;
             try { image = IsoImage.Open(imagePath); }
-            catch (Exception e) { return Result(SetupOutcome.Failed, $"the CD image {imagePath} can't be read: {e.GetType().Name}: {e.Message}"); }
+            catch (Exception e) { return Result(SetupOutcome.Failed, Unreadable(imagePath, e)); }
             using (image)
             {
                 var data = DataFolder(image);
-                if (data == null) return Result(SetupOutcome.Failed, $"the CD image {imagePath} has no {CdMarker}");
+                if (data == null) return Result(SetupOutcome.Failed, NoMarker(imagePath));
                 var installed = Names(install);
                 if (!data.Children.Exists(c => !c.IsDirectory && installed.Contains(c.Name)))
-                    return Result(SetupOutcome.Failed, $"the CD image {imagePath} shares no file with {install}: it doesn't look like this game's disc");
+                    return Result(SetupOutcome.Failed, new BothLanguages($"the CD image {imagePath} shares no file with {install}: it doesn't look like this game's disc",
+                                                                         $"das CD-Abbild {imagePath} hat keine Datei mit {install} gemeinsam: Es scheint nicht zu diesem Spiel zu gehören"));
 
                 var plan = Plan(image, data, installed, cdFolder);
                 var targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var p in plan)
                 {
-                    if (!targets.Add(p.Relative)) return Result(SetupOutcome.Failed, $"the CD image {imagePath} holds {p.Relative} twice");
+                    if (!targets.Add(p.Relative)) return Result(SetupOutcome.Failed, new BothLanguages($"the CD image {imagePath} holds {p.Relative} twice",
+                                                                                                   $"das CD-Abbild {imagePath} enthält {p.Relative} doppelt"));
                     if (!IsInside(Path.GetFullPath(p.Target), cdFolder) || SamePath(p.Target, cdFolder))
-                        return Result(SetupOutcome.Failed, $"{p.Entry.Path} would land outside {cdFolder}");
+                        return Result(SetupOutcome.Failed, new BothLanguages($"{p.Entry.Path} would land outside {cdFolder}",
+                                                                         $"{p.Entry.Path} würde außerhalb von {cdFolder} landen"));
                 }
 
                 // What is there already: only the setup's own files from this very image may be kept.
@@ -377,13 +389,15 @@ namespace DreamForge.Simulation
                 bool sameImage = before != null && before.SameImage(stamp);
                 if (Directory.Exists(cdFolder))
                 {
-                    if (HasLink(cdFolder)) return Result(SetupOutcome.Failed, $"{cdFolder} holds a link to another folder; the setup writes only into a plain folder");
+                    if (HasLink(cdFolder)) return Result(SetupOutcome.Failed, new BothLanguages($"{cdFolder} holds a link to another folder; the setup writes only into a plain folder",
+                                                                                              $"{cdFolder} enthält eine Verknüpfung zu einem anderen Ordner; die Einrichtung schreibt nur in einen gewöhnlichen Ordner"));
                     foreach (string f in Directory.EnumerateFiles(cdFolder, "*", SearchOption.AllDirectories))
                     {
                         string relative = Relative(cdFolder, f);
                         if (relative == InventoryName || relative.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) continue;
                         if (before != null && before.Files.Contains(relative)) continue;
-                        return Result(SetupOutcome.Failed, $"{cdFolder} holds {relative}, which the setup didn't put there; give the discs' parts a folder of their own");
+                        return Result(SetupOutcome.Failed, new BothLanguages($"{cdFolder} holds {relative}, which the setup didn't put there; give the discs' parts a folder of their own",
+                                                                         $"in {cdFolder} liegt {relative}, das nicht von der Einrichtung stammt; gib den Teilen der CDs einen eigenen Ordner"));
                     }
                     if (before != null && !sameImage)
                         foreach (string own in before.Files)
@@ -399,7 +413,8 @@ namespace DreamForge.Simulation
                 }
                 long? free = FreeBytes(Path.GetDirectoryName(cdFolder));
                 if (free != null && free.Value < total - present)
-                    return Result(SetupOutcome.Failed, $"{(total - present) / (1024 * 1024)} MB are needed in {cdFolder}, {free.Value / (1024 * 1024)} MB are free");
+                    return Result(SetupOutcome.Failed, new BothLanguages($"{(total - present) / (1024 * 1024)} MB are needed in {cdFolder}, {free.Value / (1024 * 1024)} MB are free",
+                                                                         $"in {cdFolder} werden {(total - present) / (1024 * 1024)} MB gebraucht, frei sind {free.Value / (1024 * 1024)} MB"));
                 Directory.CreateDirectory(cdFolder);
                 stamp.Write(Path.Combine(cdFolder, InventoryName));
 
@@ -442,7 +457,8 @@ namespace DreamForge.Simulation
                     catch (Exception e)
                     {
                         TryDelete(part);
-                        return Result(SetupOutcome.Failed, $"{entry.Path} can't be unpacked to {target}: {e.GetType().Name}: {e.Message}");
+                        return Result(SetupOutcome.Failed, new BothLanguages($"{entry.Path} can't be unpacked to {target}: {e.GetType().Name}: {e.Message}",
+                                                                             $"{entry.Path} lässt sich nicht nach {target} entpacken: {e.GetType().Name}: {e.Message}"));
                     }
                     result.FilesWritten++;
                     result.BytesWritten += entry.Size;
@@ -504,9 +520,11 @@ namespace DreamForge.Simulation
             if (!game.Folders.TryGetValue(SteamLauncherCatalog.English, out string folder))
             {
                 var languages = new List<string>(game.Folders.Keys);
-                return Fail(key, $"the Steam catalog lists no English version of {game.Title} (only: {string.Join(", ", languages)}); the engine is written for the English one");
+                return Fail(key, new BothLanguages($"the Steam catalog lists no English version of {game.Title} (only: {string.Join(", ", languages)}); the engine is written for the English one",
+                                                   $"der Steam-Katalog nennt keine englische Fassung von {game.Title} (nur: {string.Join(", ", languages)}); die Engine ist für die englische geschrieben"));
             }
-            if (folder == null) return Fail(key, $"the Steam catalog's folder of the English {game.Title} isn't there");
+            if (folder == null) return Fail(key, new BothLanguages($"the Steam catalog's folder of the English {game.Title} isn't there",
+                                                                     $"der Ordner, den der Steam-Katalog für {game.Title} auf Englisch nennt, ist nicht da"));
             var source = FromGameFolder(key, folder, origin, collection, programFile);
             if (source.CanSetUp) source.Language = SteamLauncherCatalog.English;
             return source;
@@ -516,14 +534,18 @@ namespace DreamForge.Simulation
         static GameSource FromGameFolder(string key, string folder, string origin, string protectedFolder, string programFile = null)
         {
             try { return FromGameFolderUnchecked(key, folder, origin, protectedFolder, programFile); }
-            catch (Exception e) { return Fail(key, $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}"); }
+            catch (Exception e)
+            {
+                return Fail(key, new BothLanguages($"{folder} can't be looked through: {e.GetType().Name}: {e.Message}", $"{folder} lässt sich nicht durchsuchen: {e.GetType().Name}: {e.Message}"));
+            }
         }
 
         static GameSource FromGameFolderUnchecked(string key, string folder, string origin, string protectedFolder, string programFile)
         {
             string install = FindInstall(folder, programFile);
             if (install == null)
-                return Fail(key, $"no {InstallMarker}{(programFile != null ? " with " + programFile : "")} in {folder}, its {GameFolderName} folder or the folders in them: choose the game's folder");
+                return Fail(key, new BothLanguages($"no {InstallMarker}{(programFile != null ? " with " + programFile : "")} in {folder}, its {GameFolderName} folder or the folders in them: choose the game's folder",
+                                                   $"weder {folder} noch sein Ordner {GameFolderName} noch die Ordner darin enthalten {InstallMarker}{(programFile != null ? " mit " + programFile : "")}: Wähle den Ordner des Spiels"));
             var source = new GameSource { Key = key, InstallFolder = install, Origin = origin, ProtectedFolder = protectedFolder };
             // From the installed folder up to the chosen one, and at least two folders up (Steam: <game>/GAME/<name>, the
             // image in <game>). Only there a folder's single *.iso counts; above the chosen folder only the known names.
@@ -533,7 +555,7 @@ namespace DreamForge.Simulation
                 source.Image = FindImage(at, IsInside(at, folder));
                 if (source.Image != null) break;
             }
-            if (source.Image == null) source.Warning = $"no CD image found in {folder}: only the installed files are used";
+            if (source.Image == null) source.Warning = new BothLanguages($"no CD image found in {folder}: only the installed files are used", $"kein CD-Abbild in {folder} gefunden: Nur die installierten Dateien werden benutzt");
             return source;
         }
 
@@ -694,16 +716,27 @@ namespace DreamForge.Simulation
             catch (Exception) { }
         }
 
-        static string Join(string a, string b) => a == null ? b : a + "; " + b;
+        static BothLanguages Join(BothLanguages a, BothLanguages b) => a == null ? b : new BothLanguages(a.English + "; " + b.English, a.German + "; " + b.German);
 
-        static GameSource Fail(string key, string problem) => new GameSource { Key = key, Problem = problem };
+        static BothLanguages NoMarker(string image) => new BothLanguages($"the CD image {image} has no {CdMarker}", $"im CD-Abbild {image} fehlt {CdMarker}");
 
-        static SetupResult Result(SetupOutcome outcome, string message) => new SetupResult { Outcome = outcome, Message = message };
+        static BothLanguages Unreadable(string image, Exception e) =>
+            new BothLanguages($"the CD image {image} can't be read: {e.GetType().Name}: {e.Message}", $"das CD-Abbild {image} lässt sich nicht lesen: {e.GetType().Name}: {e.Message}");
+
+        internal static BothLanguages Broke(Exception e) =>
+            new BothLanguages($"the setup failed: {e.GetType().Name}: {e.Message}", $"die Einrichtung ist fehlgeschlagen: {e.GetType().Name}: {e.Message}");
+
+        static GameSource Fail(string key, BothLanguages problem) => new GameSource { Key = key, Problem = problem };
+
+        // A game that isn't there: only the log gets the reason.
+        static GameSource Fail(string key, string problem) => Fail(key, BothLanguages.Same(problem));
+
+        static SetupResult Result(SetupOutcome outcome, BothLanguages message) => new SetupResult { Outcome = outcome, Message = message };
 
         static SetupResult Stopped(SetupResult so, string cdFolder) => new SetupResult
         {
             Outcome = SetupOutcome.Cancelled, FilesWritten = so.FilesWritten, FilesKept = so.FilesKept, BytesWritten = so.BytesWritten, CdFolder = cdFolder,
-            Message = $"Stopped; the {so.FilesWritten + so.FilesKept} whole files in {cdFolder} stay, and the next run goes on from there.",
+            Message = BothLanguages.Same($"Stopped; the {so.FilesWritten + so.FilesKept} whole files in {cdFolder} stay, and the next run goes on from there."),
         };
 
         // The host's progress handler; an exception from it ends the setup as a failure, not as an exception.

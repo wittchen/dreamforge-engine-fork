@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using DreamForge.Core;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using DreamForge.Formats;
 using DreamForge.Games;
@@ -487,7 +488,7 @@ namespace DreamForge.World
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                Fail($"{ex.GetType().Name}: {ex.Message}");
+                Fail(BothLanguages.Same($"{ex.GetType().Name}: {ex.Message}"));
             }
         }
 
@@ -497,19 +498,19 @@ namespace DreamForge.World
             try
             {
                 string path = DataPaths.Resolve(game, "LEVELS.DAT", localFolderOverride, out string error);
-                if (path == null) { Fail(error); return; }
+                if (path == null) { Fail(new BothLanguages(error, $"Die Dateien des Spiels wurden nicht gefunden ({error}).")); return; }
                 levelsFile = LevelsFile.Open(path);
             }
             catch (Exception ex)
             {
-                Fail($"Failed to open LEVELS.DAT: {ex.GetType().Name}: {ex.Message}");
+                Fail(new BothLanguages($"Failed to open LEVELS.DAT: {ex.GetType().Name}: {ex.Message}", $"LEVELS.DAT lässt sich nicht öffnen: {ex.GetType().Name}: {ex.Message}"));
                 return;
             }
 
             if (material == null)
             {
                 var shader = Shader.Find("DreamForge/LevelUnlit");
-                if (shader == null) { Fail("No material set and shader DreamForge/LevelUnlit not found."); return; }
+                if (shader == null) { Fail(BothLanguages.Same("No material set and shader DreamForge/LevelUnlit not found.")); return; }
                 material = new Material(shader) { hideFlags = HideFlags.DontSave };
                 ownMaterial = material;
             }
@@ -563,7 +564,7 @@ namespace DreamForge.World
             if (filmError != null) Debug.LogWarning($"[SIM] {filmError}");
             SimulationHost.ShowFilms(films);
             save ??= StartSave(party);
-            if (save == null) { Fail("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT."); return; }
+            if (save == null) { Fail(new BothLanguages("No save to take the party from: the game folder needs a SAVEnn folder with a SAVE.DAT.", "Es gibt keinen Spielstand, aus dem die Gruppe kommt: Im Ordner des Spiels fehlt ein Ordner SAVEnn mit einer SAVE.DAT.")); return; }
             // ==== Stage "title, menus and character creation", area 1: the title (begin) ====
             // The game's title, with its quick start save for a new game, unless the start is a developer's: a level and
             // cell given (-level, -cell, or this component's start without the save) or a save chosen in the editor
@@ -583,7 +584,8 @@ namespace DreamForge.World
                 catch (Exception ex) { Debug.LogWarning($"[SIM] the start save is not readable ({ex.GetType().Name}); a new game takes the first save folder's"); }
             }
             // ==== Stage "title, menus and character creation", area 1: the title (end) ====
-            if (!StartSimulation(save, atSave, title)) Fail(host.StartProblem ?? $"Level {levelNumber} can't be read.");
+            if (!StartSimulation(save, atSave, title))
+                Fail(host.StartProblem != null ? BothLanguages.Same(host.StartProblem) : new BothLanguages($"Level {levelNumber} can't be read.", $"Level {levelNumber} lässt sich nicht lesen."));
         }
 
         /// <summary>
@@ -641,9 +643,9 @@ namespace DreamForge.World
         /// <summary>
         /// The game's slots: written in the player's folder (UnityDataPaths.SavesFolder), read from the game's folder (the
         /// one with the game's own SAVEnn: the one with INIT, or Stone Prophet's installed folder beside its disc) where the player's lacks a slot, so the start save shows in slot 1
-        /// until the player saves there.
+        /// until the player saves there. Each save written gets a picture of the view (<see cref="SavePictures"/>).
         /// </summary>
-        ISaveStore Saves() => SavesOf(game, localFolderOverride);
+        ISaveStore Saves() => SavesOf(game, localFolderOverride) is { } store ? new SavePictures(store, () => player != null ? player.Eye : null) : null;
 
         /// <summary>The slots of game <paramref name="game"/> as its own load screen shows them.</summary>
         internal static ISaveStore SavesOf(string game, string localFolderOverride)
@@ -2113,7 +2115,7 @@ namespace DreamForge.World
         /// Logs the error and tells the player, whose key or click then leaves the game (back to the game list, GameStart.Leave);
         /// a plain camera, so a failed load never leaves the Game view camera-less.
         /// </summary>
-        void Fail(string message)
+        void Fail(BothLanguages message)
         {
             Debug.LogError($"[WALK] {message}");
             var cam = new GameObject("FallbackCamera").AddComponent<Camera>();
@@ -2121,7 +2123,8 @@ namespace DreamForge.World
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = DebugPalette.Background;
             if (GetComponent<OnScreenLog>() == null) gameObject.AddComponent<OnScreenLog>();   // it draws the notice
-            OnScreenLog.Announce($"{Profile.Title} can't start.\n{message}", "to leave the game", () => GameStart.Leave(1));
+            OnScreenLog.Announce(ProgramText.In($"{Profile.Title} can't start.", $"{Profile.Title} startet nicht.") + "\n" + ProgramText.In(message),
+                                 ProgramText.In("to leave the game", "um das Spiel zu verlassen"), () => GameStart.Leave(1));
         }
 
         /// <summary>

@@ -58,7 +58,9 @@ namespace DreamForge.Simulation
                     g.Screen.Version++;
                 }
                 yield return Request.Call(WorldClicks.Dispatch(g));
-                if (g.UiScreen == WorldClicks.ScreenInventory) yield return Pass(g);
+                if (g.UiScreen != WorldClicks.ScreenInventory) break;
+                yield return Pass(g);
+                if (Keyboard.Back(g)) yield return Request.Call(Leave(g));
             }
             Ticks.Pop(g);
             if (quieter && g.Music.Group == group && g.Music.Song == l.SongOver) MusicPlayer.SendVolume(g);     // left before the fade was over: at its volume again
@@ -482,8 +484,9 @@ namespace DreamForge.Simulation
             if (l.BarOverColumn) Describe(g, g.HeldItem, g.HeldFlag);
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Pass(g);
-            while (Mouse.PollButtons(g) == 0) yield return Pass(g);
-            int other = Math.Max(0, Math.Min(GameState.PartySize - 1, g.Input.PointerCol / l.MemberWidth));
+            bool back = false;
+            while (Mouse.PollButtons(g) == 0 && !(back = Keyboard.Back(g))) yield return Pass(g);
+            int other = back ? member : Math.Max(0, Math.Min(GameState.PartySize - 1, g.Input.PointerCol / l.MemberWidth));
             g.PanelSelected = -1;
             if (other == member) RedrawMember(g, member);
             else
@@ -645,7 +648,7 @@ namespace DreamForge.Simulation
             Describe(g, g.HeldItem, g.HeldFlag);
             ShowCursor(g, g.HeldItem, g.HeldFlag);
             while (Mouse.PollButtons(g) != 0) yield return Pass(g);
-            while (Mouse.PollButtons(g) == 0) yield return Pass(g);
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)) yield return Pass(g);
             RedrawMember(g, member);
             Describe(g, g.HeldItem, g.HeldFlag);
             ShowCursor(g, g.HeldItem, g.HeldFlag);

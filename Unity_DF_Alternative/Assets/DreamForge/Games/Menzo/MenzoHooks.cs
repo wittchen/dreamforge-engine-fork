@@ -80,7 +80,7 @@ namespace DreamForge.Games
             g = state;
             g.PartyHeight = g.Numbers.HeightOnFloor;
             g.BuildAutomapCells = MenzoAutomap.ForWork;
-            g.OwnMenu = MenzoMenu.Run;
+            g.OwnMenu = _ => g.Style == PlayStyle.Original ? MenzoMenu.Run(g) : MenuOverlay.Run(g, MenzoEvents.Rest);
             g.OwnOptions = MenzoMenu.RunOptions;
             g.Dialogue.Rules = MenzoConversations.Rules();
         }

@@ -19,6 +19,9 @@ namespace DreamForge.Simulation
         public const int QuickSlot = 0, FirstSlot = 1, LastSlot = 10;
         /// <summary>The save image's file in a slot.</summary>
         public const string SaveFile = "SAVE.DAT";
+        /// <summary>The picture of the view the presentation puts beside a slot's files (PNG); no part of the game, a load passes it over, and older saves have none.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "shown in the menu over the play screen; the original's lists hold names only")]
+        public const string PictureFile = "VIEW.PNG";
 
         /// <summary>The folder name of slot <paramref name="slot"/>: SAVE00 to SAVE10 (g_save_dir_template).</summary>
         public static string SlotFolder(int slot) => $"SAVE{slot:D2}";

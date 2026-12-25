@@ -87,13 +87,14 @@ namespace DreamForge.Games
             for (;;)
             {
                 int buttons;
+                bool back = false;
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-                while ((buttons = Mouse.PollButtons(g)) == 0)
+                while ((buttons = Mouse.PollButtons(g)) == 0 && !(back = Keyboard.Back(g)))
                 {
                     yield return Request.Frame(1);
                     EndBusy(g, member);
                 }
-                if ((buttons & Mouse.ButtonRight) != 0) break;
+                if (back || (buttons & Mouse.ButtonRight) != 0) break;
                 int row = g.Input.PointerRow, col = g.Input.PointerCol;
                 var who = g.Party[member];
                 var lines = g.SpellPanelLines[member];

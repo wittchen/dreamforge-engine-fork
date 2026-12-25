@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Settings;
 using UnityEngine;
 
 namespace DreamForge.World
@@ -194,7 +195,7 @@ namespace DreamForge.World
             .Where(i => c.ClassIds[i] >= 0)
             .Select(i => $"{Title(CharacterText.Name(text, TextLayout.Class, TextLayout.ClassCount, c.ClassIds[i]))} {c.Levels[i]}"));
 
-        static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
+        internal static string Title(string s) => string.IsNullOrEmpty(s) ? s : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(GameFont.Unicode(s).ToLowerInvariant());
 
         string Summary(Character c) => $"{c.Name} ({RaceName(c)} {ClassLine(c)}, HP {c.HitPoints}/{c.MaxHitPoints})";
 
@@ -279,7 +280,7 @@ namespace DreamForge.World
                 if (c != portraitOf[i]) MakePortraitFor(i, c);   // a companion joined or replaced a member
                 float x = x0 + i * (slotW + 8);
                 Box(new Rect(x - 3, y - 3, slotW + 6, ph + 6 + rowH + 6), new Color(0, 0, 0, 0.55f));
-                if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  (empty)", Color.gray, small); continue; }
+                if (c.IsEmpty) { Draw(new Rect(x, y, slotW, rowH), $"{i + 1}  {ProgramText.In("(empty)", "(leer)")}", Color.gray, small); continue; }
                 if (portraits[i] != null) HdArt.Draw(new Rect(x, y, pw, ph), portraits[i]);
                 float tx = x + pw + 8, tw = slotW - pw - 8;
                 Draw(new Rect(tx, y, tw, label.fontSize + 6), $"{i + 1} {Title(c.Name)}", new Color(1, 0.88f, 0.6f), label);
@@ -291,7 +292,7 @@ namespace DreamForge.World
                 Box(new Rect(bar.x, bar.y, bar.width * frac, bar.height), Color.Lerp(new Color(0.8f, 0.15f, 0.1f), new Color(0.2f, 0.75f, 0.25f), frac));
                 Draw(new Rect(bar.x + 4, bar.y, bar.width, rowH), $"{HpLabel} {c.HitPoints}/{c.MaxHitPoints}", Color.white, small);
             }
-            Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), "1-4 character   C sheet   P party", Color.gray, small);
+            Draw(new Rect(x0, Screen.height - rowH, Screen.width, rowH), ProgramText.In("1-4 character   C sheet   P party", "1-4 Figur   C Charakterbogen   P Gruppe"), Color.gray, small);
         }
 
         string HpLabel => text?[TextLayout.HitPointsLabel] ?? "H.P.";

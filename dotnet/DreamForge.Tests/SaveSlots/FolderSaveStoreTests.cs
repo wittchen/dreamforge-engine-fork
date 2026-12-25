@@ -42,6 +42,18 @@ namespace DreamForge.Tests.SaveSlots
             Assert.That(Directory.GetDirectories(game).Length, Is.EqualTo(1));
         }
 
+        /// <summary>A slot's time is its SAVE.DAT's, from the folder the slot is read from; an empty slot has none.</summary>
+        [Test]
+        public void ASlotTellsWhenItWasSaved()
+        {
+            var old = new DateTime(1995, 4, 3, 2, 1, 0);
+            File.SetLastWriteTime(Path.Combine(game, "save01", "save.dat"), old);
+            var store = new FolderSaveStore(root, game);
+            Assert.That((store.SavedAt(1), store.SavedAt(2)), Is.EqualTo(((DateTime?)old, (DateTime?)null)));
+            store.ReplaceSlot(1, Files(("SAVE.DAT", 9)));
+            Assert.That(store.SavedAt(1), Is.GreaterThan(old), "the player's own save");
+        }
+
         /// <summary>DF-E64: a slot that cannot be written whole keeps what it held, and no half-written folder stays.</summary>
         [Test]
         public void AFailedSaveKeepsTheSlot()

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using DreamForge.Settings;
 using UnityEngine;
 
 namespace DreamForge.Launcher
@@ -22,17 +23,12 @@ namespace DreamForge.Launcher
         }
 
         readonly List<Release> releases = new List<Release>();
-        /// <summary>The page is in German, else in English.</summary>
-        public readonly bool German;
-
         float scroll;
 
-        /// <summary>News.md: "## version, date" starts a release, "- text" is one of its points, with **bold** and *slanted* words.</summary>
-        /// <param name="language">"de" for the German text, else the English one.</param>
-        public NewsPage(string language)
+        /// <summary>News.md: in the program's language as it is now: "## version, date" starts a release, "- text" is one of its points, with **bold** and *slanted* words.</summary>
+        public NewsPage()
         {
-            German = language == "de";
-            foreach (string raw in Resources.Load<TextAsset>(German ? "News.de" : "News").text.Split('\n'))
+            foreach (string raw in Resources.Load<TextAsset>(ProgramText.In("News", "News.de")).text.Split('\n'))
             {
                 string line = raw.Trim();
                 if (line.StartsWith("## "))
@@ -84,7 +80,7 @@ namespace DreamForge.Launcher
                         GUI.Label(new Rect(0, y, w, HeadingHeight), r.Version, heading);
                         GUI.Label(new Rect(x, y + 3, w - x, HeadingHeight), r.Date, date);
                         if (r.Version == running)
-                            GUI.Label(new Rect(x + date.CalcSize(new GUIContent(r.Date)).x + 24, y + 3, 400, HeadingHeight), German ? "diese Fassung" : "this version", current);
+                            GUI.Label(new Rect(x + date.CalcSize(new GUIContent(r.Date)).x + 24, y + 3, 400, HeadingHeight), ProgramText.In("this version", "diese Fassung"), current);
                     }
                     y += HeadingHeight;
                     foreach (string line in r.Lines)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Tells DataPaths (Unity-free) where Unity keeps data-path.txt and in which language each game is played, and says where settings.json lives.
+// Tells DataPaths (Unity-free) where Unity keeps data-path.txt and in which language the program speaks and each game is played, and says where settings.json lives.
 using System.IO;
 using DreamForge.Settings;
 using DreamForge.Simulation;
@@ -45,7 +45,9 @@ namespace DreamForge.Data
                 Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", DataPaths.FileName)),
 #endif
             };
-            DataPaths.Languages = EngineSettings.Load(SettingsFile, line => Debug.Log("[Data] " + line)).Languages;
+            var settings = EngineSettings.Load(SettingsFile, line => Debug.Log("[Data] " + line));
+            ProgramText.Use(settings);
+            DataPaths.Languages = settings.GameLanguages();
         }
     }
 }

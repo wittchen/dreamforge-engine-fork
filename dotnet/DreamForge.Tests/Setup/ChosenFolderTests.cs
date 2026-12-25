@@ -73,13 +73,13 @@ namespace DreamForge.Tests.Setup
             var inB = FirstTimeSetup.InFolder(new[] { (a, false), (b, true) }, folderB, From);
             Assert.That(inB.Found, Is.Empty, "b's folder is no copy of a");
             Assert.That(inB.Ready.Select(g => g.Key), Is.EqualTo(new[] { "b" }));
-            Assert.That(inB.Message, Is.EqualTo("\u201cbeta\u201d holds B Game, which is set up already. Nothing was changed."));
+            Assert.That(inB.Message.English, Is.EqualTo("\u201cbeta\u201d holds B Game, which is set up already. Nothing was changed."));
 
             string empty = Path.Combine(root, "Downloads");
             Directory.CreateDirectory(empty);
             var none = FirstTimeSetup.InFolder(new[] { (a, false), (b, false) }, empty, From);
             Assert.That(none.Found, Is.Empty);
-            Assert.That(none.Message, Does.StartWith("No game in \u201cDownloads\u201d."));
+            Assert.That(none.Message.English, Does.StartWith("No game in \u201cDownloads\u201d."));
         }
 
         /// <summary>
@@ -94,12 +94,12 @@ namespace DreamForge.Tests.Setup
 
             var scan = FirstTimeSetup.InFolder(new[] { (a, false) }, folder, From);
             Assert.That(scan.Found, Is.Empty);
-            Assert.That(scan.Broken.Single().Problem, Is.EqualTo("COLORS and RES4 are missing, and there is no CD image beside it"));
-            Assert.That(scan.Message, Does.EndWith("Nothing was changed."));
+            Assert.That(scan.Broken.Single().Problem.English, Is.EqualTo("COLORS and RES4 are missing, and there is no CD image beside it"));
+            Assert.That(scan.Message.English, Does.EndWith("Nothing was changed."));
 
             File.WriteAllBytes(Path.Combine(folder, "game.iso"),
                 Make(IsoDir("", IsoDir("ALPHA", IsoFile("LEVELS.DAT", "disc"), IsoFile("RES9", "nine"), IsoFile("RES4", "walls")))).Bytes);
-            Assert.That(FirstTimeSetup.InFolder(new[] { (a, false) }, folder, From).Broken.Single().Problem,
+            Assert.That(FirstTimeSetup.InFolder(new[] { (a, false) }, folder, From).Broken.Single().Problem.English,
                         Is.EqualTo("COLORS is missing in the folder and in its CD image"));
 
             File.WriteAllBytes(Path.Combine(folder, "game.iso"),
@@ -123,7 +123,7 @@ namespace DreamForge.Tests.Setup
 
             var scan = FirstTimeSetup.InFolder(new[] { (a, false), (b, false) }, Path.Combine(root, "DOS"), From);
             Assert.That(scan.Found, Is.Empty);
-            Assert.That(scan.Broken.Select(p => p.Problem), Has.All.Contains("game.iso lies beside").And.Exactly(2).Items);
+            Assert.That(scan.Broken.Select(p => p.Problem.English), Has.All.Contains("game.iso lies beside").And.Exactly(2).Items);
 
             Directory.Delete(Path.Combine(root, "DOS", "BETA"), true);
             Assert.That(FirstTimeSetup.InFolder(new[] { (a, false), (b, false) }, Path.Combine(root, "DOS"), From).Found.Select(f => f.Game.Key), Is.EqualTo(new[] { "a" }));

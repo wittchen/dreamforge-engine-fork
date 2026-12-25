@@ -69,6 +69,7 @@ namespace DreamForge.Games
                 yield return Request.Frame(FrameTicks);
                 Keyboard.Drain(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(g.Story.DispatchEvent());
+                yield return Request.Call(MenuOverlay.OnEscape(g));
                 MenzoHeight.TakeBar(g);
                 if (WorldClicks.Pending(g)) yield return Request.Call(WorldClicks.Dispatch(g));
                 else Keyboard.Drain(g);

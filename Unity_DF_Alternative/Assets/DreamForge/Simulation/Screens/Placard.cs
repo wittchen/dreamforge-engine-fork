@@ -32,7 +32,7 @@ namespace DreamForge.Simulation
             }
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             g.Screen.ClosePage();
             WorldClicks.Flush(g);

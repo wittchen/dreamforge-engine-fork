@@ -15,14 +15,14 @@ namespace DreamForge.Tests
         {
             // Steam on Linux appends the original's start command after "%command%"; only "-game" counts.
             string[] args = { Player, "-GAME", " Strahd ", "/steam/proton", "waitforexitandrun", "/games/rloft/DOSBOX/DOSBox.exe", "-conf", "x.conf" };
-            Assert.That(GameProfile.KeyFromArguments(args, out string error), Is.EqualTo("strahd"));
+            Assert.That(GameProfile.KeyFromArguments(args, out var error), Is.EqualTo("strahd"));
             Assert.That(error, Is.Null);
         }
 
         [Test]
         public void WithoutTheOptionTheSceneDecides()
         {
-            Assert.That(GameProfile.KeyFromArguments(new[] { Player, "-screen-fullscreen", "0" }, out string error), Is.Null);
+            Assert.That(GameProfile.KeyFromArguments(new[] { Player, "-screen-fullscreen", "0" }, out var error), Is.Null);
             Assert.That(error, Is.Null);
         }
 
@@ -34,8 +34,8 @@ namespace DreamForge.Tests
             var args = new string[tail.Length + 1];
             args[0] = Player;
             tail.CopyTo(args, 1);
-            Assert.That(GameProfile.KeyFromArguments(args, out string error), Is.Null);
-            Assert.That(error, Does.Contain("-game"));
+            Assert.That(GameProfile.KeyFromArguments(args, out var error), Is.Null);
+            Assert.That(error.English, Does.Contain("-game"));
         }
     }
 }

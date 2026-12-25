@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using DreamForge.Core;
 using DreamForge.Simulation;
 using NUnit.Framework;
 using static DreamForge.Tests.Setup.TinyIso;
@@ -103,11 +104,11 @@ namespace DreamForge.Tests.Setup
             Assert.That(chosen.InstallFolder, Is.EqualTo(Path.Combine(german, "GAME", "X")));
             Assert.That(chosen.Image, Is.EqualTo(Path.Combine(german, "GAME.ISO")), "the image's name in any case");
             Assert.That(chosen.Language, Is.EqualTo("Deutsch"));
-            Assert.That(chosen.Warning, Does.Contain("English"));
+            Assert.That(chosen.Warning.English, Does.Contain("English"));
             Assert.That(GameSetup.FromFolder(Key, collection, GameApp).InstallFolder, Is.EqualTo(source.InstallFolder), "a collection's folder chosen by hand");
             Assert.That(GameSetup.FromFolder(Key, source.InstallFolder).Image, Is.EqualTo(source.Image), "the installed folder chosen by hand: the image two folders up");
 
-            Assert.That(GameSetup.FindOnSteam(Key, 201, new uint[] { Collection }, new[] { steam }).Problem, Does.Contain("doesn't list app 201"));
+            Assert.That(GameSetup.FindOnSteam(Key, 201, new uint[] { Collection }, new[] { steam }).Problem.English, Does.Contain("doesn't list app 201"));
         }
 
         /// <summary>
@@ -121,7 +122,7 @@ namespace DreamForge.Tests.Setup
             Directory.Delete(english, true);
             var own = GameSetup.FindOnSteam(Key, GameApp, new uint[] { OtherCollection, Collection }, new[] { steam });
             Assert.That(own.CanSetUp, Is.False);
-            Assert.That(own.OnSteamBut, Is.Not.Null.And.Contain("isn't there"), "the reason for the tile");
+            Assert.That(own.OnSteamBut?.English, Is.Not.Null.And.Contain("isn't there"), "the reason for the tile");
             var other = GameSetup.FindOnSteam(Key, GameApp, new uint[] { OtherCollection }, new[] { steam });
             Assert.That(other.CanSetUp, Is.False);
             Assert.That(other.OnSteamBut, Is.Null, "only the game's own collection counts");
@@ -148,7 +149,7 @@ namespace DreamForge.Tests.Setup
             Assert.That(GameSetup.Install(first, target, dataPath).Ok, Is.True);
             string before = File.ReadAllText(dataPath);
             var other = GameSetup.Beside(Key, first.InstallFolder, GameApp, edition, false);
-            Assert.That((other.Key, other.Language, other.Warning), Is.EqualTo(("game-de", "Deutsch", (string)null)));
+            Assert.That((other.Key, other.Language, other.Warning), Is.EqualTo(("game-de", "Deutsch", (BothLanguages)null)));
             Assert.That(GameSetup.Install(other, target, dataPath).Ok, Is.True);
 
             string written = File.ReadAllText(dataPath), install = Path.Combine(german, "GAME", "X"), cd = Path.Combine(target, "game-de");
@@ -178,7 +179,7 @@ namespace DreamForge.Tests.Setup
             var edition = Edition();
             Directory.Delete(english, true);
             var source = GameSetup.FindOnSteam(Key, GameApp, new uint[] { Collection }, new[] { steam }, edition);
-            Assert.That((source.Problem, source.Key), Is.EqualTo(((string)null, "game-de")));
+            Assert.That((source.Problem, source.Key), Is.EqualTo(((BothLanguages)null, "game-de")));
             Assert.That(GameSetup.Beside(Key, source.InstallFolder, GameApp, edition, true), Is.Null, "no English one to offer");
             Assert.That(GameSetup.Install(source, target, dataPath).Ok, Is.True);
             var map = DataPaths.Parse(File.ReadAllText(dataPath));
@@ -193,7 +194,7 @@ namespace DreamForge.Tests.Setup
             var edition = Edition();
             Directory.Delete(Path.Combine(collection, "Launcher"), true);
             var source = GameSetup.FromFolder(Key, german, edition: edition);
-            Assert.That((source.Key, source.Language, source.Warning), Is.EqualTo(("game-de", "Deutsch", (string)null)));
+            Assert.That((source.Key, source.Language, source.Warning), Is.EqualTo(("game-de", "Deutsch", (BothLanguages)null)));
             Assert.That(GameSetup.FromFolder(Key, english, edition: edition).Key, Is.EqualTo(Key));
         }
 
@@ -209,7 +210,7 @@ namespace DreamForge.Tests.Setup
             var reports = new List<SetupProgress>();
             var result = GameSetup.Install(Find(), target, dataPath, reports.Add);
 
-            Assert.That(result.Outcome, Is.EqualTo(SetupOutcome.Done), result.Message);
+            Assert.That(result.Outcome, Is.EqualTo(SetupOutcome.Done), result.Message?.English);
             string cd = Path.Combine(target, Key);
             Assert.That(FilesIn(cd), Is.EqualTo(new[] { "CINE/FILM.DFA", "CINE00.ANM", "RES9", Inventory }), "not CODE.2, RES0 or SAVE01, which are installed; not STATUS.ME, outside the data folder");
             Assert.That(File.ReadAllText(Path.Combine(cd, "RES9")), Is.EqualTo("nine english"));
@@ -224,7 +225,7 @@ namespace DreamForge.Tests.Setup
 
             File.WriteAllText(Path.Combine(cd, "RES9"), "cut");   // a file that isn't whole is written again
             var again = GameSetup.Install(Find(), target, dataPath);
-            Assert.That((again.Outcome, again.FilesWritten, again.FilesKept), Is.EqualTo((SetupOutcome.Done, 1, 2)), again.Message);
+            Assert.That((again.Outcome, again.FilesWritten, again.FilesKept), Is.EqualTo((SetupOutcome.Done, 1, 2)), again.Message?.English);
             Assert.That(File.ReadAllText(Path.Combine(cd, "RES9")), Is.EqualTo("nine english"));
             Assert.That(File.ReadAllText(dataPath), Is.EqualTo(written));
         }
@@ -242,7 +243,7 @@ namespace DreamForge.Tests.Setup
             {
                 var result = GameSetup.Install(source, t, dataPath, null);
                 Assert.That(result.Outcome, Is.EqualTo(SetupOutcome.Failed), t);
-                Assert.That(result.Message, Does.Contain("never writes"));
+                Assert.That(result.Message.English, Does.Contain("never writes"));
             }
             Assert.That(GameSetup.Install(source, target, Path.Combine(english, "data-path.txt"), null).Outcome, Is.EqualTo(SetupOutcome.Failed));
             Assert.That(EntriesIn(collection), Is.EqualTo(before));
@@ -255,7 +256,7 @@ namespace DreamForge.Tests.Setup
         {
             using var stop = new CancellationTokenSource();
             var result = GameSetup.Install(Find(), target, dataPath, p => { if (p.File == "X/CINE00.ANM") stop.Cancel(); }, stop.Token);
-            Assert.That(result.Outcome, Is.EqualTo(SetupOutcome.Cancelled), result.Message);
+            Assert.That(result.Outcome, Is.EqualTo(SetupOutcome.Cancelled), result.Message?.English);
             Assert.That(FilesIn(Path.Combine(target, Key)), Is.EqualTo(new[] { "RES9", Inventory }), "the film's first piece was written, but neither it nor its .part stays");
             Assert.That(File.Exists(dataPath), Is.False);
             Assert.That(GameSetup.Install(Find(), target, dataPath).Outcome, Is.EqualTo(SetupOutcome.Done));
@@ -263,7 +264,7 @@ namespace DreamForge.Tests.Setup
 
             var thrown = GameSetup.Install(Find(), target, dataPath, p => throw new InvalidOperationException("main thread only"));
             Assert.That(thrown.Outcome, Is.EqualTo(SetupOutcome.Failed), "a progress handler that throws ends the setup as a value, also for files kept");
-            Assert.That(thrown.Message, Does.Contain("main thread only"));
+            Assert.That(thrown.Message.English, Does.Contain("main thread only"));
         }
 
         /// <summary>
@@ -279,14 +280,14 @@ namespace DreamForge.Tests.Setup
             Assert.That(File.ReadAllText(Path.Combine(cd, "RES9")), Is.EqualTo("nine deutsch"));
 
             var second = GameSetup.Install(Find(), target, dataPath);
-            Assert.That((second.Outcome, second.FilesWritten, second.FilesKept), Is.EqualTo((SetupOutcome.Done, 3, 0)), second.Message);
+            Assert.That((second.Outcome, second.FilesWritten, second.FilesKept), Is.EqualTo((SetupOutcome.Done, 3, 0)), second.Message?.English);
             Assert.That(File.ReadAllText(Path.Combine(cd, "RES9")), Is.EqualTo("nine english"));
             Assert.That(File.ReadAllText(Path.Combine(cd, "CINE", "FILM.DFA")), Is.EqualTo("film english"));
 
             File.WriteAllText(Path.Combine(cd, "GAME.OPT"), "the player's");
             var foreign = GameSetup.Install(Find(), target, dataPath);
             Assert.That(foreign.Outcome, Is.EqualTo(SetupOutcome.Failed));
-            Assert.That(foreign.Message, Does.Contain("GAME.OPT"));
+            Assert.That(foreign.Message.English, Does.Contain("GAME.OPT"));
             Assert.That(File.ReadAllText(Path.Combine(cd, "GAME.OPT")), Is.EqualTo("the player's"));
 
             File.Delete(Path.Combine(english, "game.iso"));

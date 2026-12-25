@@ -564,6 +564,7 @@ namespace DreamForge.Tests.World
         public void Boxes()
         {
             var g = World();
+            g.UseStyle(PlayStyle.Original);                 // else a click in the top rows opens the engine's menu
             Click(g, 0, 0, 1);
             Click(g, 0x190, 0x150, 1);
             Assert.That(Events(g), Is.Empty, "click.none");

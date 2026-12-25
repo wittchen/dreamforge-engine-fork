@@ -123,7 +123,7 @@ namespace DreamForge.Simulation
         {
             SoundQueue.PlayVoice(g, voice);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             SoundQueue.Stop(g);
         }

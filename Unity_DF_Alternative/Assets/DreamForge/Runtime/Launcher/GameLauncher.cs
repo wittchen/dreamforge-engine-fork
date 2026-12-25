@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game list, the first picture of a player build (issue #2, docs/data-setup.md, "Player builds"): a tile per game
-// with its title picture from its own files, its state, Play and, with two editions, the language; settings below; at the bottom the first-time setup
+// with its title picture from its own files, its state and Play; settings and the language below; at the bottom the first-time setup
 // (docs/first-time-setup.md), top right the update line (AppUpdate). "What's new" shows the releases in its place
 // (NewsPage). "-game <key>" skips the list, and with it all of them.
 using System;
@@ -16,20 +16,16 @@ using DreamForge.Games;
 using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
+using static DreamForge.Launcher.ProgramLook;
+using static DreamForge.Settings.ProgramText;
 
 namespace DreamForge.Launcher
 {
     [NotOriginal(NotOriginalKind.Addition, "one engine program with a game list; the original starts each game with its own program")]
     public sealed class GameLauncher : MonoBehaviour
     {
-        // Laid out on a 2560 x 1440 canvas and scaled to the window, as in the approved picture (launcher-b-grafik.png).
-        const float CanvasWidth = 2560, CanvasHeight = 1440;
         const float Left = 160, ListWidth = 1640, TileGap = 40, TileTop = 260, PictureHeight = 390, InfoHeight = 300;
 
-        static readonly Color Background = new Color(0.08f, 0.09f, 0.11f), Panel = new Color(0.14f, 0.15f, 0.19f);
-        static readonly Color TextColour = new Color(0.92f, 0.92f, 0.92f), Dim = new Color(0.55f, 0.57f, 0.62f);
-        static readonly Color ReadyColour = new Color(0.45f, 0.80f, 0.45f), WarningColour = new Color(0.95f, 0.75f, 0.30f);
-        static readonly Color ButtonColour = new Color(0.30f, 0.42f, 0.70f), ButtonOff = new Color(0.22f, 0.23f, 0.27f);
         static readonly Color NoPicture = new Color(0.25f, 0.26f, 0.30f);
 
         sealed class Game
@@ -40,25 +36,26 @@ namespace DreamForge.Launcher
             /// <summary>The game's HD folder and what it holds, for "Get HD pictures"; null when the game can't start, has no package or no HD folder can be named.</summary>
             public string HdFolder;
             public HdPicturesStatus Hd;
-            /// <summary>data-path.txt names the game's English files and those of its other edition (GameProfile.Edition): the tile has the language switch.</summary>
-            public bool BothEditions;
-            /// <summary>The edition the switch can set up: it lies in the launcher's catalog beside the one data-path.txt names; else null.</summary>
+            /// <summary>The edition the language switch can set up (GameProfile.Edition): it lies in the launcher's catalog beside the one data-path.txt names; else null.</summary>
             public GameSource OtherEdition;
+            /// <summary>How the edition in the chosen language stands.</summary>
+            public EditionState Edition;
         }
 
         readonly List<Game> games = new List<Game>();
-        readonly List<UnityEngine.Object> made = new List<UnityEngine.Object>();
+        /// <summary>The title pictures.</summary>
+        readonly List<Texture2D> made = new List<Texture2D>();
         /// <summary>"-game" with a bad value: shown above the list.</summary>
-        string argumentError;
+        BothLanguages argumentError;
         /// <summary>Set when a data-path.txt was found but couldn't be read: why. The setup then stays off, so it can't write over that file.</summary>
-        string dataPathError;
+        BothLanguages dataPathError;
         /// <summary>The data-path.txt read at the last check, or null: a game it names keeps the check's own message on its tile.</summary>
         Dictionary<string, string> dataPathMap;
         /// <summary>settings.json; the settings row changes it and writes it at once.</summary>
         EngineSettings engineSettings;
         /// <summary>Set when settings.json couldn't be read or written: shown in the settings row.</summary>
-        string settingsError;
-        GUIStyle heading, subheading, title, status, button, buttonOff, small, version, news, newsBar, newsThumb;
+        BothLanguages settingsError;
+        ProgramLook look;
         /// <summary>The page "What's new"; it is shown in the list's place while <see cref="newsOpen"/>.</summary>
         NewsPage newsPage;
         bool newsOpen;
@@ -86,11 +83,15 @@ namespace DreamForge.Launcher
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             AddCamera();
-            CheckGames();
-            LookOnSteam();
-            AppUpdate.Updater?.Check();
             engineSettings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[Launcher] " + line));
             settingsError = engineSettings.Problem;
+            // Again, beside UnityDataPaths at the program's start: the language may have been chosen in the game this list comes back from.
+            Use(engineSettings);
+            DataPaths.Languages = engineSettings.GameLanguages();
+            CheckGames();
+            LookOnSteam();
+            OfferEditions();
+            AppUpdate.Updater?.Check();
             if (!Application.isEditor) NewsAfterUpdate();
         }
 
@@ -100,7 +101,7 @@ namespace DreamForge.Launcher
         /// </summary>
         void NewsAfterUpdate()
         {
-            newsPage = OpenNews();
+            newsPage = new NewsPage();
             string version = Application.version;
             if (version != newsPage.Newest || engineSettings.NewsShown == version) return;
             try
@@ -136,7 +137,8 @@ namespace DreamForge.Launcher
             }
             catch (Exception e)
             {
-                dataPathError = $"{DataPaths.FileName} can't be read: {e.GetType().Name}: {e.Message}";
+                dataPathError = new BothLanguages($"{DataPaths.FileName} can't be read: {e.GetType().Name}: {e.Message}",
+                                                  $"{DataPaths.FileName} lässt sich nicht lesen: {e.GetType().Name}: {e.Message}");
                 Debug.LogError($"[Launcher] {dataPathError}");
             }
             dataPathMap = map;
@@ -158,7 +160,7 @@ namespace DreamForge.Launcher
                 }
                 LookForEditions(game);
                 Debug.Log($"[Launcher] {profile.Key}: {game.Check.Readiness}" + (game.Picture != null ? ", title picture" : "")
-                          + (game.BothEditions || game.OtherEdition != null ? $", played as {DataPaths.EditionKey(map, profile.Key)}" : ""));
+                          + (profile.Edition != null ? $", played as {DataPaths.EditionKey(map, profile.Key)}" : ""));
                 games.Add(game);
             }
         }
@@ -192,6 +194,7 @@ namespace DreamForge.Launcher
             foreach (var job in hdJobs.Values) job.Cancel();   // and so do HD pictures being loaded; the next click goes on
             FolderDialog.Close();    // and a folder dialog of another program still open closes
             FreeMade();
+            look?.Free();
         }
 
         void FreeMade()
@@ -202,76 +205,82 @@ namespace DreamForge.Launcher
         }
 
         // ---- languages ----
-        // The switch on the tile of a game that has two editions (GameProfile.Edition). It chooses whose files are played
-        // (DataPaths.EditionKey, settings.json "languages"); an edition not set up yet is set up by the first click on it.
+        // The switch English | Deutsch: the program's own texts (ProgramText) and the edition a game is played in, where it has
+        // one in that language (DataPaths.EditionKey). An edition not set up yet is set up when its language is chosen here, and
+        // offered while it is the chosen one: after a stop, or a choice made in a game's menu.
 
-        /// <summary>The setup's line before a click on the switch set an edition up; it comes back when the edition is there. Else null.</summary>
+        /// <summary>The setup's line before an edition took it; it comes back when the edition is there. Else null.</summary>
         SetupView lineBeforeEdition;
 
         void LookForEditions(Game game)
+        {
+            LookForOtherEdition(game);
+            game.Edition = FirstTimeSetup.Edition(dataPathMap, game.Profile.Key, engineSettings.EditionWanted(game.Profile), game.OtherEdition);
+        }
+
+        void LookForOtherEdition(Game game)
         {
             var edition = game.Profile.Edition;
             string key = game.Profile.Key;
             if (edition == null || !FirstTimeSetup.Named(dataPathMap, key)) return;
             bool english = DataPaths.IsNamed(dataPathMap, key), other = DataPaths.IsNamed(dataPathMap, edition.Key(key));
-            game.BothEditions = english && other;
-            if (!game.BothEditions && game.Profile.SteamAppId != null && dataPathMap.TryGetValue((english ? key : edition.Key(key)) + ".install", out string install))
+            if (english != other && game.Profile.SteamAppId != null && dataPathMap.TryGetValue((english ? key : edition.Key(key)) + ".install", out string install))
                 game.OtherEdition = GameSetup.Beside(key, install, game.Profile.SteamAppId.Value, edition, !english, game.Profile.ProgramFile, GameCheck.RequiredFiles);
         }
 
-        /// <summary>The switch in the corner of the title picture; off (<paramref name="idle"/> false) while something runs, as Play is.</summary>
-        void DrawLanguages(Game game, Rect picture, bool idle)
+        /// <summary>The switch; off (<paramref name="idle"/> false) while something runs, as Play is.</summary>
+        void DrawLanguage(Rect r, bool idle)
         {
-            var edition = game.Profile.Edition;
-            if (!game.BothEditions && (game.OtherEdition == null || setupDataPathFile == null)) return;
             // The look on Steam hands its own line over when it ends: no setup starts meanwhile.
-            if (!game.BothEditions && setup.Stage == SetupStage.Looking) idle = false;
-            bool english = DataPaths.EditionKey(dataPathMap, game.Profile.Key) == game.Profile.Key;
-            const float width = 150, height = 56, margin = 16;
-            var at = new Rect(picture.xMax - margin - 2 * width, picture.y + margin, width, height);
-            Side(at, SteamLauncherCatalog.English, english, null);
-            Side(new Rect(at.x + width, at.y, width, height), edition.Name, !english, edition.Language);
-
-            void Side(Rect r, string name, bool on, string language)
-            {
-                if (!idle && !on) GUI.Label(r, name, Colour(buttonOff, Dim));
-                else if (GUI.Button(r, name, on ? button : buttonOff) && !on) mainThread.Enqueue(() => ChooseEdition(game, language));   // not while the tiles are drawn
-            }
+            if (setup.Stage == SetupStage.Looking && games.Any(g => g.OtherEdition != null)) idle = false;
+            string chosen = look.LanguageSwitch(r, idle);
+            if (chosen != null) mainThread.Enqueue(() => ChooseLanguage(chosen));   // not while the tiles are drawn
         }
 
-        /// <summary>Plays the game in <paramref name="language"/> (null: English) from now on, or sets that edition up first.</summary>
-        void ChooseEdition(Game game, string language)
+        /// <summary>Speaks <paramref name="language"/> from now on and plays the editions in it; one that is there but not set up is set up first.</summary>
+        void ChooseLanguage(string language)
         {
-            if (game.BothEditions)
+            if (!Write(() => Choose(engineSettings, language, UnityDataPaths.SettingsFile), () => $"language {language}")) return;
+            DataPaths.Languages = engineSettings.GameLanguages();
+            if (newsPage != null) newsPage = new NewsPage();
+            if (lineBeforeEdition != null)
             {
-                SetLanguage(game.Profile.Key, language);
-                CheckAgain();
-                return;
+                setup = lineBeforeEdition;   // an edition that was stopped or failed is offered again only by its own language
+                lineBeforeEdition = null;
             }
+            CheckAgain();
+            if (SetUpEditions()) newsOpen = false;      // its progress and Cancel are on the list
+        }
+
+        /// <summary>Sets up the editions in the chosen language that lie beside the ones set up; false when there are none.</summary>
+        bool SetUpEditions()
+        {
+            if (!ShowEditions()) return false;
+            StartSetup();
+            return true;
+        }
+
+        /// <summary>Offers those editions with Set up, when the line has no games of Steam's to set up: after those they follow by themselves.</summary>
+        void OfferEditions()
+        {
+            if (setup.Stage == SetupStage.None || setup.Stage == SetupStage.NothingFound) ShowEditions();
+        }
+
+        bool ShowEditions()
+        {
+            if (setupDataPathFile == null) return false;
             var scan = new SetupScan();
-            var forSetup = ForSetup(game);
-            forSetup.Title += $" ({game.OtherEdition.Language})";
-            scan.Found.Add((forSetup, game.OtherEdition));
+            foreach (var game in games.Where(g => g.Edition == EditionState.Found))
+            {
+                var forSetup = ForSetup(game);
+                forSetup.Title += $" ({game.OtherEdition.Language})";
+                scan.Found.Add((forSetup, game.OtherEdition));
+            }
+            if (scan.Found.Count == 0) return false;
+            if (setup.Scan != null) scan.NotFound.AddRange(setup.Scan.NotFound);      // they stay named on the line and their tiles
             lineBeforeEdition ??= setup;
             setup = new SetupView { Stage = SetupStage.Found, Scan = scan };
-            StartSetup();
-        }
-
-        /// <summary>Writes the language a game is played in, or the news are read in (<see cref="NewsKey"/>), to settings.json; null: English.</summary>
-        void SetLanguage(string key, string language)
-        {
-            var languages = engineSettings.Languages;
-            languages.TryGetValue(key, out string now);
-            if (now == language) return;
-            string next = language;
-            Toggle(() =>
-            {
-                languages.TryGetValue(key, out string was);
-                if (next == null) languages.Remove(key);
-                else languages[key] = next;
-                next = was;
-            }, () => $"{key} in {language ?? "English"}");
-            DataPaths.Languages = new Dictionary<string, string>(languages);
+            return true;
         }
 
         /// <summary>Checks every game again, with its title picture.</summary>
@@ -279,8 +288,6 @@ namespace DreamForge.Launcher
         {
             FreeMade();
             games.Clear();
-            tinted.Clear();
-            heading = null;
             foreach (var ended in hdJobs.Where(j => !j.Value.Running).ToList()) hdJobs.Remove(ended.Key);     // what it left may be another folder's now
             CheckGames();
         }
@@ -318,18 +325,18 @@ namespace DreamForge.Launcher
             var there = view?.Status ?? game.Hd;
             bool running = view != null && (view.Stage == HdStage.Loading || view.Stage == HdStage.Writing), failed = view?.Stage == HdStage.Failed;
             var colour = running ? TextColour : failed ? WarningColour : !there.InPlace ? Dim : there.NotMatching == 0 ? ReadyColour : WarningColour;
-            GUI.Label(new Rect(info.x + 24, top, info.width - 48, info.y + 200 - top), HdPicturesJob.Line(view, there, package), Colour(status, colour));
+            GUI.Label(new Rect(info.x + 24, top, info.width - 48, info.y + 200 - top), HdPicturesJob.Line(view, there, package), look.Colour(look.Status, colour));
             var get = new Rect(info.x + 224, info.y + 200, info.width - 248, 76);
             if (running)
             {
                 Bar(new Rect(info.x + 24, top + 40, info.width - 48, 12), view.Total > 0 ? (float)view.Done / view.Total : 0);
-                if (GUI.Button(get, "Cancel", buttonOff)) job.Cancel();
+                if (GUI.Button(get, In("Cancel", "Abbrechen"), look.ButtonOff)) job.Cancel();
             }
             else if (failed || !there.InPlace)
             {
-                string text = failed ? "Try again" : "Get HD pictures";
-                if (!canStart) GUI.Label(get, text, Colour(buttonOff, Dim));
-                else if (GUI.Button(get, text, buttonOff))
+                string text = failed ? In("Try again", "Noch einmal") : In("Get HD pictures", "HD-Bilder laden");
+                if (!canStart) GUI.Label(get, text, look.Colour(look.ButtonOff, Dim));
+                else if (GUI.Button(get, text, look.ButtonOff))
                     hdJobs[key] = HdPicturesJob.Start(key, package, game.HdFolder, new HdDownload(), line => Debug.Log("[HD] " + line));
             }
         }
@@ -349,7 +356,7 @@ namespace DreamForge.Launcher
             /// Failed: the sentence for the line. Done: a warning (another data-path.txt is read first), or null.
             /// FolderProblem: why nothing could be set up from the chosen folder.
             /// </summary>
-            public string Message;
+            public BothLanguages Message;
             /// <summary>The folder the player chose, when the games of <see cref="Scan"/> come from there; null: from Steam.</summary>
             public FolderScan Folder;
         }
@@ -395,6 +402,7 @@ namespace DreamForge.Launcher
                     Debug.LogException(e);
                     setup = new SetupView { Stage = SetupStage.None };
                 }
+                mainThread.Enqueue(OfferEditions);
             });
         }
 
@@ -415,7 +423,8 @@ namespace DreamForge.Launcher
                 catch (Exception e)
                 {
                     Debug.LogException(e);
-                    setup = new SetupView { Stage = SetupStage.Failed, Scan = scan, Folder = folder, Message = $"The setup failed: {e.GetType().Name}: {e.Message}" };
+                    setup = new SetupView { Stage = SetupStage.Failed, Scan = scan, Folder = folder,
+                                             Message = new BothLanguages($"The setup failed: {e.GetType().Name}: {e.Message}", $"Die Einrichtung ist fehlgeschlagen: {e.GetType().Name}: {e.Message}") };
                 }
                 finally { setupEnded = true; }
             });
@@ -433,11 +442,13 @@ namespace DreamForge.Launcher
                 Debug.Log($"[Setup] {run.StoppedAt.Key}: {run.Stop.Outcome}: {run.Stop.Message}");
                 setup = run.Stop.Outcome == SetupOutcome.Cancelled
                     ? new SetupView { Stage = SetupStage.Cancelled, Scan = scan, Folder = folder }
-                    : new SetupView { Stage = SetupStage.Failed, Scan = scan, Folder = folder, Message = $"{run.StoppedAt.Title} couldn't be set up: {run.Stop.Message}" };
+                    : new SetupView { Stage = SetupStage.Failed, Scan = scan, Folder = folder,
+                                       Message = new BothLanguages($"{run.StoppedAt.Title} couldn't be set up: {run.Stop.Message.English}",
+                                                                   $"{run.StoppedAt.Title} ließ sich nicht einrichten: {run.Stop.Message.German}") };
             }
         }
 
-        const string FolderTitle = "Choose the folder of a game: the one with its files or its CD image";
+        static string FolderTitle => In("Choose the folder of a game: the one with its files or its CD image", "Ordner eines Spiels: der mit seinen Dateien oder seinem CD-Abbild");
 
         /// <summary>
         /// Choose folder: offered while a game can't start and Steam has nothing (more) to set up (owner's choice,
@@ -459,12 +470,14 @@ namespace DreamForge.Launcher
             setup = new SetupView { Stage = SetupStage.Choosing, Scan = before.Scan, Folder = before.Folder };
             Task.Run(() =>
             {
-                string folder = FolderDialog.Choose(FolderTitle, owner, out string error);
+                string folder = FolderDialog.Choose(FolderTitle, owner, out var error);
                 if (folder != null) UseFolder(folder, forSetup, before);
                 else if (error != null)
                 {
                     Debug.LogWarning($"[Setup] {error}");
-                    setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = before.Scan, Message = $"No folder dialog: {error}. Name the game's folders in {DataPaths.FileName} by hand." };
+                    setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = before.Scan,
+                                             Message = new BothLanguages($"No folder dialog: {error.English}. Name the game's folders in {DataPaths.FileName} by hand.",
+                                                                         $"Keine Ordnerwahl: {error.German}. Trag die Ordner des Spiels von Hand in {DataPaths.FileName} ein.") };
                 }
                 else setup = before;
             });
@@ -482,11 +495,11 @@ namespace DreamForge.Launcher
                 {
                     var source = GameSetup.FromFolder(g.Key, f, g.SteamAppId, g.ProgramFile, GameCheck.RequiredFiles, g.Edition);
                     // What Install would refuse is said before anything starts (a folder around the engine's own, such as the home folder).
-                    string overlap = source.CanSetUp ? GameSetup.Overlap(source, Path.Combine(setupCdFolders, source.Key), setupDataPathFile) : null;
+                    var overlap = source.CanSetUp ? GameSetup.Overlap(source, Path.Combine(setupCdFolders, source.Key), setupDataPathFile) : null;
                     if (overlap != null)
                     {
                         Debug.Log($"[Setup] {g.Key}: {overlap}");
-                        source.Problem = "DreamForge's own folder lies in there too; choose the game's own folder";
+                        source.Problem = new BothLanguages("DreamForge's own folder lies in there too; choose the game's own folder", "auch der eigene Ordner von DreamForge liegt darin; wähle den Ordner des Spiels selbst");
                     }
                     return source;
                 });
@@ -515,7 +528,8 @@ namespace DreamForge.Launcher
             catch (Exception e)
             {
                 Debug.LogException(e);
-                setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = before.Scan, Message = $"{folder} can't be looked through: {e.GetType().Name}: {e.Message}" };
+                setup = new SetupView { Stage = SetupStage.FolderProblem, Scan = before.Scan,
+                                         Message = new BothLanguages($"{folder} can't be looked through: {e.GetType().Name}: {e.Message}", $"{folder} lässt sich nicht durchsuchen: {e.GetType().Name}: {e.Message}") };
             }
         }
 
@@ -530,16 +544,12 @@ namespace DreamForge.Launcher
                 // Games set up so far start now: check every game again, with its title picture.
                 setupEnded = false;
                 var view = setup;
-                // An edition set up is the one played: the player clicked its side of the switch or chose its folder.
-                if (view.Stage == SetupStage.Done)
-                    foreach (var (g, source) in view.Scan.Found.Where(f => f.Game.Edition != null))
-                        SetLanguage(g.Key, source.Key == g.Key ? null : g.Edition.Language);
                 CheckAgain();
                 // The line names only what still can't start: a game set up before a stop or a failure is left out, and
                 // Set up or Try again doesn't set it up once more.
-                if (lineBeforeEdition != null && view.Stage != SetupStage.Failed && view.Message == null)
+                if (lineBeforeEdition != null && view.Stage == SetupStage.Done && view.Message == null)
                 {
-                    setup = lineBeforeEdition;   // stopped: the switch goes on with it
+                    setup = lineBeforeEdition;
                     lineBeforeEdition = null;
                 }
                 else if (view.Scan != null)
@@ -554,6 +564,9 @@ namespace DreamForge.Launcher
                     setup = new SetupView { Stage = open && left.Found.Count == 0 ? SetupStage.Done : view.Stage, Scan = left, Folder = view.Folder,
                                             Message = open && left.Found.Count == 0 ? null : view.Message };
                 }
+                // Steam's games are set up in English first: the edition in the chosen language follows. Not after a warning:
+                // another data-path.txt is read first, so what is set up never shows and would be set up again and again.
+                if (view.Stage == SetupStage.Done && view.Message == null) SetUpEditions();
             }
             var updater = AppUpdate.Updater;
             // Not while a setup runs or HD pictures are loaded: quitting would stop them without a word (it waits for their end).
@@ -576,25 +589,25 @@ namespace DreamForge.Launcher
             var found = scan?.Found.FirstOrDefault(f => f.Game.Key == key) ?? default;
             // A game data-path.txt names shows its check's message, except while the folder chosen for it is being set up.
             if (FirstTimeSetup.Named(dataPathMap, key) && (found.Game == null || view.Folder == null || view.Stage == SetupStage.Done))
-                return "Not set up: " + game.Check.Message;
+                return In("Not set up: ", "Nicht eingerichtet: ") + In(game.Check.Message);
             if (found.Game != null)
-                return (view.Folder == null ? "Found on Steam, " : $"Found in \u201c{view.Folder.Name}\u201d, ")
-                       + (view.Folder != null && view.Stage == SetupStage.Running ? "setting up \u2026" : "not set up yet")
+                return (view.Folder == null ? In("Found on Steam, ", "Auf Steam gefunden, ") : In($"Found in \u201c{view.Folder.Name}\u201d, ", $"In „{view.Folder.Name}“ gefunden, "))
+                       + (view.Folder != null && view.Stage == SetupStage.Running ? In("setting up \u2026", "wird eingerichtet …") : In("not set up yet", "noch nicht eingerichtet"))
                        + (Note(found.Source) is string note ? "\n" + note : "");
             var missing = scan?.NotFound.FirstOrDefault(n => n.Game.Key == key) ?? default;
-            if (missing.Game != null) return missing.OnSteamBut != null ? "On Steam, but " + missing.OnSteamBut : FirstTimeSetup.NotOnSteam;
-            return "Not set up";
+            if (missing.Game != null) return missing.OnSteamBut != null ? In("On Steam, but ", "Auf Steam, aber ") + In(missing.OnSteamBut) : In(FirstTimeSetup.NotOnSteam);
+            return In("Not set up", "Nicht eingerichtet");
         }
 
         /// <summary>What a player should know of a source that can be set up (GameSource.Warning), short; null when nothing.</summary>
         static string Note(GameSource source) =>
-            source.Warning == null ? null : source.Image == null ? "No CD image: only the installed files are used" : source.Warning;
+            source.Warning == null ? null : source.Image == null ? In("No CD image: only the installed files are used", "Kein CD-Abbild: Nur die installierten Dateien werden benutzt") : In(source.Warning);
 
-        static string Titles(IEnumerable<SetupGame> games) => FirstTimeSetup.Titles(games);
+        static string Titles(IEnumerable<SetupGame> games) => FirstTimeSetup.Titles(games, In("and", "und"));
 
         static string Titles(IEnumerable<Game> games) => Titles(games.Select(g => new SetupGame { Title = g.Profile.Title }));
 
-        const string SetupHint = "Set up unpacks the files they need from their CD images.";
+        static string SetupHint => In("Set up unpacks the files they need from their CD images.", "Einrichten entpackt die nötigen Dateien aus ihren CD-Abbildern.");
 
         void DrawSetup()
         {
@@ -602,7 +615,7 @@ namespace DreamForge.Launcher
             var buttonRect = new Rect(Left + 1100, 1240, 220, 76);
             if (dataPathError != null)
             {
-                GUI.Label(text, dataPathError, Colour(small, WarningColour));
+                GUI.Label(text, In(dataPathError), look.Colour(look.Small, WarningColour));
                 return;
             }
             var view = setup;
@@ -611,64 +624,76 @@ namespace DreamForge.Launcher
             if (choose)
             {
                 text = new Rect(Left, 1240, 800, 170);
-                if (GUI.Button(new Rect(Left + 830, 1240, 250, 76), "Choose folder", button)) ChooseFolder();
+                if (GUI.Button(new Rect(Left + 830, 1240, 250, 76), In("Choose folder", "Ordner wählen"), look.Button)) ChooseFolder();
             }
             var scan = view.Scan;
             // Games Steam doesn't have, and games Steam has but that can't be set up from there (their tiles say why).
             var absent = scan?.NotFound.Where(n => n.OnSteamBut == null).Select(n => n.Game).ToList() ?? new List<SetupGame>();
             var broken = scan?.NotFound.Where(n => n.OnSteamBut != null).Select(n => n.Game).ToList() ?? new List<SetupGame>();
-            string missing = (absent.Count == 0 ? "" : $" {Titles(absent)} {(absent.Count == 1 ? "isn't" : "aren't")} installed in Steam.")
-                           + (broken.Count == 0 ? "" : $" {Titles(broken)} can't be set up from Steam; {(broken.Count == 1 ? "its tile says" : "their tiles say")} why.");
+            string missing = (absent.Count == 0 ? "" : " " + In($"{Titles(absent)} {(absent.Count == 1 ? "isn't" : "aren't")} installed in Steam.",
+                                                                $"{Titles(absent)} {(absent.Count == 1 ? "ist" : "sind")} in Steam nicht installiert."))
+                           + (broken.Count == 0 ? "" : " " + In($"{Titles(broken)} can't be set up from Steam; {(broken.Count == 1 ? "its tile says" : "their tiles say")} why.",
+                                                                $"{Titles(broken)} {(broken.Count == 1 ? "lässt" : "lassen")} sich nicht aus Steam einrichten; warum, steht {(broken.Count == 1 ? "auf der Kachel" : "auf den Kacheln")}."));
             switch (view.Stage)
             {
                 case SetupStage.Looking:
-                    GUI.Label(text, "Looking for the games on Steam …", Colour(small, Dim));
+                    GUI.Label(text, In("Looking for the games on Steam …", "Suche die Spiele auf Steam …"), look.Colour(look.Small, Dim));
                     break;
                 case SetupStage.Found:
                 case SetupStage.Cancelled:
+                    string found = Titles(scan.Found.Select(f => f.Game));
                     string what = view.Stage == SetupStage.Cancelled
-                        ? $"Stopped; what was unpacked is kept. Set up goes on with {Titles(scan.Found.Select(f => f.Game))}."
-                        : view.Folder != null ? $"Found in \u201c{view.Folder.Name}\u201d: {Titles(scan.Found.Select(f => f.Game))}."
-                        : $"Found on Steam: {Titles(scan.Found.Select(f => f.Game))}. {SetupHint}";
-                    GUI.Label(text, what + missing, small);
-                    if (GUI.Button(buttonRect, "Set up", button)) StartSetup();
+                        ? In($"Stopped; what was unpacked is kept. Set up goes on with {found}.", $"Angehalten; was entpackt ist, bleibt. Einrichten macht weiter mit {found}.")
+                        : view.Folder != null ? In($"Found in \u201c{view.Folder.Name}\u201d: {found}.", $"In „{view.Folder.Name}“ gefunden: {found}.")
+                        : lineBeforeEdition != null ? In($"Not set up yet: {found}. ", $"Noch nicht eingerichtet: {found}. ") + SetupHint
+                        : In($"Found on Steam: {found}. ", $"Auf Steam gefunden: {found}. ") + SetupHint;
+                    GUI.Label(text, what + missing, look.Small);
+                    if (GUI.Button(buttonRect, In("Set up", "Einrichten"), look.Button)) StartSetup();
                     break;
                 case SetupStage.Running:
                     var p = view.Progress;
-                    string where = p == null ? "Setting up …"
-                                 : $"Setting up {p.Game.Title} ({p.GameNumber} of {p.GameCount})"
-                                   + (p.File?.File != null ? $": {Path.GetFileName(p.File.File)}, {p.File.Bytes / Mb} of {p.File.TotalBytes / Mb} MB" : "");
-                    GUI.Label(text, where, small);
+                    string where = p == null ? In("Setting up …", "Wird eingerichtet …")
+                                 : In($"Setting up {p.Game.Title} ({p.GameNumber} of {p.GameCount})", $"{p.Game.Title} wird eingerichtet ({p.GameNumber} von {p.GameCount})")
+                                   + (p.File?.File != null ? $": {Path.GetFileName(p.File.File)}, {p.File.Bytes / Mb} {In("of", "von")} {p.File.TotalBytes / Mb} MB" : "");
+                    GUI.Label(text, where, look.Small);
                     float part = p?.File == null || p.File.TotalBytes == 0 ? 0 : (float)p.File.Bytes / p.File.TotalBytes;
                     Bar(new Rect(Left, 1310, 1060, 12), part);
-                    if (GUI.Button(buttonRect, "Cancel", buttonOff)) setupCancel?.Cancel();
+                    if (GUI.Button(buttonRect, In("Cancel", "Abbrechen"), look.ButtonOff)) setupCancel?.Cancel();
                     break;
                 case SetupStage.NothingFound:
-                    GUI.Label(text, $"{(games.Any(g => g.Check.CanStart) ? Titles(scan.NotFound.Select(n => n.Game)) + " not found" : "No game found")} in Steam on this computer. " +
-                                    $"They come with {string.Join(" and ", SteamCollections.Names.Select(n => "\u201c" + n + "\u201d"))}. " +
-                                    (choose ? "Install them in Steam and look again, or choose the folder of a copy you have." : "Install them in Steam, then look again."),
-                              Colour(small, WarningColour));
-                    if (GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
+                    bool some = games.Any(g => g.Check.CanStart);
+                    string titles = Titles(scan.NotFound.Select(n => n.Game));
+                    GUI.Label(text, In($"{(some ? titles + " not found" : "No game found")} in Steam on this computer. " +
+                                       $"They come with {string.Join(" and ", SteamCollections.Names.Select(n => "\u201c" + n + "\u201d"))}. " +
+                                       (choose ? "Install them in Steam and look again, or choose the folder of a copy you have." : "Install them in Steam, then look again."),
+                                       $"{(some ? titles + " nicht" : "Kein Spiel")} in Steam auf diesem Rechner gefunden. " +
+                                       $"Enthalten sind sie in {string.Join(" und ", SteamCollections.Names.Select(n => "„" + n + "“"))}. " +
+                                       (choose ? "Installiere sie in Steam und such neu, oder wähle den Ordner einer Kopie, die du hast." : "Installiere sie in Steam und such dann neu.")),
+                              look.Colour(look.Small, WarningColour));
+                    if (GUI.Button(buttonRect, In("Look again", "Neu suchen"), look.Button)) LookOnSteam();
                     break;
                 case SetupStage.Choosing:
-                    GUI.Label(text, "Choosing a folder \u2026", Colour(small, Dim));
+                    GUI.Label(text, In("Choosing a folder \u2026", "Ordner wird gewählt …"), look.Colour(look.Small, Dim));
                     break;
                 case SetupStage.FolderProblem:
-                    GUI.Label(text, view.Message, Colour(small, WarningColour));
-                    if (NotReady().Count > 0 && GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
+                    GUI.Label(text, In(view.Message), look.Colour(look.Small, WarningColour));
+                    if (NotReady().Count > 0 && GUI.Button(buttonRect, In("Look again", "Neu suchen"), look.Button)) LookOnSteam();
                     break;
                 case SetupStage.None:
                     // No look on Steam: every game that can't start is named in data-path.txt, or Steam doesn't sell it.
                     if (choose)
                     {
                         var stuck = games.Where(g => !g.Check.CanStart).ToList();
-                        GUI.Label(text, $"{Titles(stuck)} can't start yet; {(stuck.Count == 1 ? "its tile says" : "their tiles say")} why. " +
-                                        $"To set {(stuck.Count == 1 ? "it" : "them")} up, choose the folder of a copy you have.", Colour(small, Dim));
+                        bool one = stuck.Count == 1;
+                        GUI.Label(text, In($"{Titles(stuck)} can't start yet; {(one ? "its tile says" : "their tiles say")} why. " +
+                                           $"To set {(one ? "it" : "them")} up, choose the folder of a copy you have.",
+                                           $"{Titles(stuck)} {(one ? "startet" : "starten")} noch nicht; warum, steht {(one ? "auf der Kachel" : "auf den Kacheln")}. " +
+                                           "Zum Einrichten wähle den Ordner einer Kopie, die du hast."), look.Colour(look.Small, Dim));
                     }
                     break;
                 case SetupStage.Failed:
-                    GUI.Label(text, view.Message, Colour(small, WarningColour));
-                    if (GUI.Button(buttonRect, "Try again", button)) StartSetup();
+                    GUI.Label(text, In(view.Message), look.Colour(look.Small, WarningColour));
+                    if (GUI.Button(buttonRect, In("Try again", "Noch einmal"), look.Button)) StartSetup();
                     break;
                 case SetupStage.Done:
                     // What the setup or the sources want the player to know, then the games still missing, with Look again.
@@ -676,21 +701,24 @@ namespace DreamForge.Launcher
                     if (view.Folder != null)
                     {
                         var set = games.Where(g => g.Check.CanStart && view.Folder.Found.Any(f => f.Game.Key == g.Profile.Key)).ToList();
-                        if (set.Count > 0) notes.Add($"{Titles(set)} {(set.Count == 1 ? "is" : "are")} set up from \u201c{view.Folder.Name}\u201d.");
+                        if (set.Count > 0)
+                            notes.Add(In($"{Titles(set)} {(set.Count == 1 ? "is" : "are")} set up from \u201c{view.Folder.Name}\u201d.",
+                                         $"{Titles(set)} {(set.Count == 1 ? "ist" : "sind")} aus „{view.Folder.Name}“ eingerichtet."));
                     }
                     var stopped = view.Folder == null ? new List<Game>()
                         : games.Where(g => !g.Check.CanStart && view.Folder.Found.Any(f => f.Game.Key == g.Profile.Key)).ToList();
                     if (stopped.Count > 0)
-                        notes.Add($"{Titles(stopped)} can't start from \u201c{view.Folder.Name}\u201d; {(stopped.Count == 1 ? "its tile says" : "their tiles say")} why.");
+                        notes.Add(In($"{Titles(stopped)} can't start from \u201c{view.Folder.Name}\u201d; {(stopped.Count == 1 ? "its tile says" : "their tiles say")} why.",
+                                     $"{Titles(stopped)} {(stopped.Count == 1 ? "startet" : "starten")} nicht aus „{view.Folder.Name}“; warum, steht {(stopped.Count == 1 ? "auf der Kachel" : "auf den Kacheln")}."));
                     bool warn = view.Message != null || view.Folder?.Message != null || stopped.Count > 0;
-                    if (view.Folder?.Message != null) notes.Add(view.Folder.Message);
-                    if (view.Message != null) notes.Add("Set up, but " + view.Message + ".");
+                    if (view.Folder?.Message != null) notes.Add(In(view.Folder.Message));
+                    if (view.Message != null) notes.Add(In("Set up, but ", "Eingerichtet, aber ") + In(view.Message) + ".");
                     if (scan != null)
                         notes.AddRange(scan.Found.Where(f => Note(f.Source) != null).Select(f => $"{f.Game.Title}: {Note(f.Source)}."));
                     if (scan != null && scan.Found.Any(f => Note(f.Source) != null)) warn = true;
                     string done = string.Join(" ", notes) + missing;
-                    if (done.Length > 0) GUI.Label(text, done.Trim(), Colour(small, warn ? WarningColour : Dim));
-                    if (scan != null && scan.NotFound.Count > 0 && GUI.Button(buttonRect, "Look again", button)) LookOnSteam();
+                    if (done.Length > 0) GUI.Label(text, done.Trim(), look.Colour(look.Small, warn ? WarningColour : Dim));
+                    if (scan != null && scan.NotFound.Count > 0 && GUI.Button(buttonRect, In("Look again", "Neu suchen"), look.Button)) LookOnSteam();
                     break;
             }
         }
@@ -705,37 +733,31 @@ namespace DreamForge.Launcher
             if (updater == null) return;
             var status = updater.Status;
             var line = new Rect(Left + 600, 150, ListWidth - 600, 40);
-            var dim = Colour(version, Dim);
+            var dim = look.Colour(look.Version, Dim);
             switch (status.Stage)
             {
                 case UpdateStage.Checking:
-                    GUI.Label(line, "Looking for a new version …", dim);
+                    GUI.Label(line, In("Looking for a new version …", "Suche nach einer neuen Fassung …"), dim);
                     break;
                 case UpdateStage.Available:
-                    GUI.Label(new Rect(line.x, line.y, line.width - 220, line.height), $"Version {status.Version} is out", Colour(version, ReadyColour));
-                    if (GUI.Button(new Rect(Left + ListWidth - 200, 140, 200, 64), "Update", button)) updater.Download();
+                    GUI.Label(new Rect(line.x, line.y, line.width - 220, line.height), In($"Version {status.Version} is out", $"Fassung {status.Version} ist da"), look.Colour(look.Version, ReadyColour));
+                    if (GUI.Button(new Rect(Left + ListWidth - 200, 140, 200, 64), "Update", look.Button)) updater.Download();
                     break;
                 case UpdateStage.Downloading:
-                    GUI.Label(line, $"Downloading {status.Version}: {status.Percent} %, then DreamForge starts again", dim);
+                    GUI.Label(line, In($"Downloading {status.Version}: {status.Percent} %, then DreamForge starts again", $"{status.Version} wird geladen: {status.Percent} %, dann startet DreamForge neu"), dim);
                     Bar(new Rect(Left + ListWidth - 700, 200, 700, 12), status.Percent / 100f);
                     break;
                 case UpdateStage.Restarting:
-                    GUI.Label(line, $"Version {status.Version} is downloaded, DreamForge starts again …", dim);
+                    GUI.Label(line, In($"Version {status.Version} is downloaded, DreamForge starts again …", $"Fassung {status.Version} ist geladen, DreamForge startet neu …"), dim);
                     break;
                 case UpdateStage.Failed when status.Version == null:
-                    GUI.Label(line, $"Couldn't look for a new version: {status.Problem}", dim);
+                    GUI.Label(line, In("Couldn't look for a new version: ", "Keine Suche nach einer neuen Fassung möglich: ") + In(status.Problem), dim);
                     break;
                 case UpdateStage.Failed:
-                    GUI.Label(new Rect(line.x, line.y, line.width - 220, line.height), $"Couldn't update to {status.Version}: {status.Problem}", dim);
-                    if (GUI.Button(new Rect(Left + ListWidth - 200, 140, 200, 64), "Update", button)) updater.Download();
+                    GUI.Label(new Rect(line.x, line.y, line.width - 220, line.height), In($"Couldn't update to {status.Version}: ", $"Update auf {status.Version} nicht möglich: ") + In(status.Problem), dim);
+                    if (GUI.Button(new Rect(Left + ListWidth - 200, 140, 200, 64), "Update", look.Button)) updater.Download();
                     break;
             }
-        }
-
-        void Bar(Rect r, float part)
-        {
-            Fill(r, ButtonOff);
-            Fill(new Rect(r.x, r.y, r.width * Mathf.Clamp01(part), r.height), ButtonColour);
         }
 
         // ---- drawing ----
@@ -743,15 +765,13 @@ namespace DreamForge.Launcher
         void OnGUI()
         {
             if (games.Count == 0) return;   // starting a game from the command line
-            if (heading == null) MakeStyles();
-            float scale = Mathf.Min(Screen.width / CanvasWidth, Screen.height / CanvasHeight);
+            look ??= new ProgramLook();
             var before = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - CanvasWidth * scale) / 2, (Screen.height - CanvasHeight * scale) / 2, 0),
-                                       Quaternion.identity, new Vector3(scale, scale, 1));
+            GUI.matrix = Canvas();
 
-            GUI.Label(new Rect(Left, 70, 1200, 100), "DreamForge", heading);
+            GUI.Label(new Rect(Left, 70, 1200, 100), "DreamForge", look.Heading);
             // The player's version is the project's bundleVersion (PlayerSettings, set by the build: Editor/BuildVersion.cs).
-            GUI.Label(new Rect(Left, 100, ListWidth, 40), "Version " + Application.version, version);
+            GUI.Label(new Rect(Left, 100, ListWidth, 40), In("Version ", "Fassung ") + Application.version, look.Version);
             DrawUpdate();
             if (newsOpen)
             {
@@ -759,22 +779,23 @@ namespace DreamForge.Launcher
                 GUI.matrix = before;
                 return;
             }
-            GUI.Label(new Rect(Left, 175, 1200, 50), "Choose a game", subheading);
-            if (argumentError != null) GUI.Label(new Rect(Left, 220, ListWidth, 36), argumentError, Colour(small, WarningColour));
+            GUI.Label(new Rect(Left, 175, 1200, 50), In("Choose a game", "Wähle ein Spiel"), look.Subheading);
+            if (argumentError != null) GUI.Label(new Rect(Left, 220, ListWidth, 36), In(argumentError), look.Colour(look.Small, WarningColour));
 
             float tileWidth = (ListWidth - TileGap * (games.Count - 1)) / games.Count;
             for (int i = 0; i < games.Count; i++) DrawTile(games[i], new Rect(Left + i * (tileWidth + TileGap), TileTop, tileWidth, PictureHeight + InfoHeight));
 
             var settings = new Rect(Left, 966, ListWidth, 262);
             Fill(settings, Panel);
-            GUI.Label(new Rect(settings.x + 40, settings.y + 8, 600, 40), "Settings", Colour(small, Dim));
+            GUI.Label(new Rect(settings.x + 40, settings.y + 8, 600, 40), In("Settings", "Einstellungen"), look.Colour(look.Small, Dim));
+            DrawLanguage(new Rect(settings.xMax - 340, settings.y + 10, 300, 48), Idle);
             DrawSettings(new Rect(settings.x + 40, settings.y + 50, settings.width - 80, 202));
 
             DrawSetup();
-            if (GUI.Button(new Rect(Left + ListWidth - 300, 1240, 300, 76), "Saves folder", buttonOff)) OpenSavesFolder();
-            if (GUI.Button(new Rect(Left + ListWidth - 300, 1336, 300, 76), "What's new", buttonOff))
+            if (GUI.Button(new Rect(Left + ListWidth - 300, 1240, 300, 76), In("Saves folder", "Spielstände"), look.ButtonOff)) OpenSavesFolder();
+            if (GUI.Button(new Rect(Left + ListWidth - 300, 1336, 300, 76), In("What's new", "Neuigkeiten"), look.ButtonOff))
             {
-                newsPage ??= OpenNews();
+                newsPage ??= new NewsPage();
                 newsPage.ToTop();
                 newsOpen = true;
             }
@@ -782,35 +803,30 @@ namespace DreamForge.Launcher
             GUI.matrix = before;
         }
 
-        /// <summary>The page's key in settings.json "languages", beside those of the games.</summary>
-        const string NewsKey = "news";
-
-        /// <summary>The page in the language it was read in last, at first in English.</summary>
-        NewsPage OpenNews()
-        {
-            engineSettings.Languages.TryGetValue(NewsKey, out string language);
-            return new NewsPage(language);
-        }
-
-        /// <summary>The page "What's new" under the list's heading, in English or German; Back or Escape leads to the list.</summary>
+        /// <summary>The page "What's new" under the list's heading; Back or Escape leads to the list.</summary>
         void DrawNews()
         {
-            GUI.Label(new Rect(Left, 175, 1200, 50), "What's new", subheading);
+            GUI.Label(new Rect(Left, 175, 1200, 50), In("What's new", "Neuigkeiten"), look.Subheading);
             Fill(new Rect(Left, TileTop, ListWidth, 950), Panel);
-            newsPage.Draw(new Rect(Left + 40, TileTop + 36, ListWidth - 60, 950 - 72), Application.version, title, Colour(small, Dim), Colour(small, ReadyColour), news, newsBar, newsThumb);
+            newsPage.Draw(new Rect(Left + 40, TileTop + 36, ListWidth - 60, 950 - 72), Application.version, look.Title, look.Colour(look.Small, Dim), look.Colour(look.Small, ReadyColour), look.Page, look.PageBar, look.PageThumb);
             var e = Event.current;
             bool escape = e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape;
             if (escape) e.Use();
-            if (GUI.Button(new Rect(Left, 1240, 220, 76), "Back", button) || escape) newsOpen = false;
-            bool german = newsPage.German;
-            Side(Left + ListWidth - 300, SteamLauncherCatalog.English, !german, null);
-            Side(Left + ListWidth - 150, "Deutsch", german, "de");
+            if (GUI.Button(new Rect(Left, 1240, 220, 76), In("Back", "Zurück"), look.Button) || escape) newsOpen = false;
+            DrawLanguage(new Rect(Left + ListWidth - 300, 1240, 300, 76), Idle);
+        }
 
-            void Side(float x, string name, bool on, string language)
+        /// <summary>
+        /// Not while a setup runs, a folder is being chosen, HD pictures are loaded or an update downloads: a game started
+        /// then would stop the setup or the pictures, or keep the update from being applied.
+        /// </summary>
+        bool Idle
+        {
+            get
             {
-                if (!GUI.Button(new Rect(x, 1240, 150, 76), name, on ? button : buttonOff) || on) return;
-                newsPage = new NewsPage(language);
-                SetLanguage(NewsKey, language);   // kept for the next time, if settings.json can be written
+                var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
+                return setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing && !HdRunning
+                       && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
             }
         }
 
@@ -828,18 +844,15 @@ namespace DreamForge.Launcher
 
             var info = new Rect(r.x, r.y + PictureHeight, r.width, InfoHeight);
             Fill(info, Panel);
-            // Not while a setup runs, a folder is being chosen, HD pictures are loaded or an update downloads: a game started then would stop the setup or the pictures, or keep the update from being applied.
-            var updateStage = AppUpdate.Updater?.Status.Stage ?? UpdateStage.None;
-            bool idle = setup.Stage != SetupStage.Running && setup.Stage != SetupStage.Choosing && !HdRunning
-                        && updateStage != UpdateStage.Downloading && updateStage != UpdateStage.Restarting;
-            bool canStart = game.Check.CanStart && idle;
-            DrawLanguages(game, picture, idle);
-            GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, Colour(title, canStart ? TextColour : Dim));
-            string state = game.Check.Readiness == GameReadiness.Ready ? "Ready"
-                         : game.Check.Readiness == GameReadiness.Warning ? game.Check.Message
+            bool canStart = game.Check.CanStart && Idle;
+            GUI.Label(new Rect(info.x + 24, info.y + 14, info.width - 48, 44), game.Profile.Title, look.Colour(look.Title, canStart ? TextColour : Dim));
+            string state = game.Check.Readiness == GameReadiness.Ready ? In("Ready", "Bereit")
+                         : game.Check.Readiness == GameReadiness.Warning ? In(game.Check.Message)
                          : NotReadyText(game);
+            // Only the two languages' own editions can miss, so each text names the one it is written in.
+            if (game.Check.CanStart && game.Edition == EditionState.Missing) state += In(". Starts in German: no English edition found", ". Startet auf Englisch: keine deutsche Ausgabe gefunden");
             var colour = game.Check.Readiness == GameReadiness.Ready ? ReadyColour : game.Check.Readiness == GameReadiness.Warning ? WarningColour : Dim;
-            var stateStyle = Colour(status, colour);
+            var stateStyle = look.Colour(look.Status, colour);
             // The HD line follows the state: at its place under "Ready", further down under a warning of several lines.
             float hdTop = game.HdFolder == null ? info.y + 190 : Mathf.Clamp(info.y + 76 + stateStyle.CalcHeight(new GUIContent(state), info.width - 48), info.y + 112, info.y + 148);
             GUI.Label(new Rect(info.x + 24, info.y + 70, info.width - 48, hdTop - info.y - 70), state, stateStyle);
@@ -847,9 +860,9 @@ namespace DreamForge.Launcher
             var play = new Rect(info.x + 24, info.y + 200, 180, 76);
             if (canStart)
             {
-                if (GUI.Button(play, "Play", button)) GameStart.BeginFromList(game.Profile.Key);
+                if (GUI.Button(play, In("Play", "Spielen"), look.Button)) GameStart.BeginFromList(game.Profile.Key);
             }
-            else GUI.Label(play, "Play", Colour(buttonOff, Dim));
+            else GUI.Label(play, In("Play", "Spielen"), look.Colour(look.ButtonOff, Dim));
         }
 
         /// <summary>
@@ -860,20 +873,20 @@ namespace DreamForge.Launcher
         {
             var p = engineSettings.Presentation;
             bool original = p.Style == PlayStyle.Original;
-            Row(0, "Original mode", original, "Its walking, fights, pointer and pictures, without the two below; O in play",
+            Row(0, "Original mode", original, In("Its walking, fights, pointer and pictures, without the two below; O in play", "Laufen, Kampf, Zeiger und Bilder wie damals, ohne die zwei unten; Taste O"),
                 () => p.Style = p.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original, () => $"style {p.Style}");
-            Row(1, "Mouse look", p.MouseLook == MouseLook.Look, "In play: hold the right button to look around, M on or off, X next hand",
+            Row(1, "Mouse look", p.MouseLook == MouseLook.Look, In("In play: hold the right button to look around, M on or off, X next hand", "Im Spiel: rechte Maustaste zum Umsehen halten, M an/aus, X nächste Hand"),
                 () => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
-            Row(2, "In-between frames", p.InBetweenFrames, "The camera glides between the original's pictures",
+            Row(2, In("In-between frames", "Zwischenbilder"), p.InBetweenFrames, In("The camera glides between the original's pictures", "Die Kamera gleitet zwischen den Bildern des Originals"),
                 () => p.InBetweenFrames = !p.InBetweenFrames, () => $"in-between frames {(p.InBetweenFrames ? "on" : "off")}");
 
             void Row(int n, string name, bool on, string hint, Action flip, Func<string> what)
             {
                 float y = area.y + n * 70;
-                GUI.Label(new Rect(area.x, y + 7, 340, 52), name, title);
-                if (GUI.Button(new Rect(area.x + 360, y, 140, 60), on ? "On" : "Off", on ? button : buttonOff)) Toggle(flip, what);
+                GUI.Label(new Rect(area.x, y + 7, 340, 52), name, look.Title);
+                if (GUI.Button(new Rect(area.x + 360, y, 140, 60), on ? In("On", "An") : In("Off", "Aus"), on ? look.Button : look.ButtonOff)) Toggle(flip, what);
                 bool problem = n == 0 && settingsError != null;
-                GUI.Label(new Rect(area.x + 560, y + 12, area.width - 560, 52), problem ? settingsError : hint, Colour(small, problem ? WarningColour : Dim));
+                GUI.Label(new Rect(area.x + 560, y + 12, area.width - 560, 52), problem ? In(settingsError) : hint, look.Colour(look.Small, problem ? WarningColour : Dim));
             }
         }
 
@@ -881,17 +894,24 @@ namespace DreamForge.Launcher
         void Toggle(Action flip, Func<string> what)
         {
             flip();
+            if (!Write(() => engineSettings.Save(UnityDataPaths.SettingsFile), what)) flip();   // the button shows what the game will start with: the file's value
+        }
+
+        /// <summary>Writes settings.json with <paramref name="save"/>; when it can't, false, and the settings say why.</summary>
+        bool Write(Action save, Func<string> what)
+        {
             try
             {
-                engineSettings.Save(UnityDataPaths.SettingsFile);
+                save();
                 settingsError = null;
                 Debug.Log($"[Launcher] {what()}, written to {UnityDataPaths.SettingsFile}");
+                return true;
             }
             catch (Exception e)
             {
-                flip();   // the button shows what the game will start with: the file's value
-                settingsError = $"can't write {EngineSettings.FileName}: {e.Message}";
+                settingsError = engineSettings.Problem ?? new BothLanguages($"can't write {EngineSettings.FileName}: {e.Message}", $"{EngineSettings.FileName} lässt sich nicht schreiben: {e.Message}");
                 Debug.LogWarning("[Launcher] " + settingsError);
+                return false;
             }
         }
 
@@ -908,61 +928,6 @@ namespace DreamForge.Launcher
             {
                 Debug.LogWarning($"[Launcher] can't open the folder: {e.GetType().Name}: {e.Message}");
             }
-        }
-
-        static void Fill(Rect r, Color colour) => GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, false, 0, colour, 0, 0);
-
-        readonly Dictionary<(GUIStyle, Color), GUIStyle> tinted = new Dictionary<(GUIStyle, Color), GUIStyle>();
-
-        GUIStyle Colour(GUIStyle style, Color colour)
-        {
-            if (!tinted.TryGetValue((style, colour), out var s))
-            {
-                s = new GUIStyle(style);
-                s.normal.textColor = s.hover.textColor = s.active.textColor = colour;
-                tinted[(style, colour)] = s;
-            }
-            return s;
-        }
-
-        void MakeStyles()
-        {
-            GUIStyle Text(int size) => new GUIStyle(GUI.skin.label)
-            {
-                fontSize = size, wordWrap = true, clipping = TextClipping.Clip, alignment = TextAnchor.UpperLeft,
-                normal = { textColor = TextColour },
-            };
-            heading = Text(72);
-            subheading = Colour(Text(34), Dim);
-            title = Text(30);
-            status = Text(24);
-            small = Text(26);
-            version = Colour(Text(26), Dim);
-            version.alignment = TextAnchor.UpperRight;
-            button = Button(ButtonColour, 34);
-            buttonOff = Button(ButtonOff, 30);
-            news = new GUIStyle(small) { richText = true };
-            newsBar = new GUIStyle { normal = { background = Solid(ButtonOff) } };
-            newsThumb = new GUIStyle { normal = { background = Solid(Dim) }, fixedWidth = 20 };
-        }
-
-        GUIStyle Button(Color colour, int size)
-        {
-            var style = new GUIStyle(GUI.skin.button) { fontSize = size, alignment = TextAnchor.MiddleCenter, border = new RectOffset() };
-            style.normal.background = Solid(colour);
-            style.hover.background = Solid(Color.Lerp(colour, Color.white, 0.12f));
-            style.active.background = Solid(Color.Lerp(colour, Color.black, 0.15f));
-            style.normal.textColor = style.hover.textColor = style.active.textColor = TextColour;
-            return style;
-        }
-
-        Texture2D Solid(Color colour)
-        {
-            var t = new Texture2D(1, 1) { hideFlags = HideFlags.DontSave };
-            t.SetPixel(0, 0, colour);
-            t.Apply();
-            made.Add(t);
-            return t;
         }
     }
 }

@@ -35,7 +35,7 @@ namespace DreamForge.Launcher
         /// (<paramref name="error"/> says why). On Windows it stays in front of <paramref name="owner"/> (<see cref="Owner"/>),
         /// which takes no clicks meanwhile. Blocks until the dialog closes: call it off the main thread. Never throws.
         /// </summary>
-        public static string Choose(string title, IntPtr owner, out string error)
+        public static string Choose(string title, IntPtr owner, out BothLanguages error)
         {
             error = null;
             try
@@ -50,15 +50,15 @@ namespace DreamForge.Launcher
                     string chosen = Run("zenity", $"--file-selection --directory --title=\"{Plain(title)}\"", out error);
                     if (error != Missing) return chosen;
                     chosen = Run("kdialog", $"--getexistingdirectory \"{Plain(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))}\" --title \"{Plain(title)}\"", out error);
-                    if (error == Missing) error = "this computer has no folder dialog (zenity or kdialog)";
+                    if (error == Missing) error = new BothLanguages("this computer has no folder dialog (zenity or kdialog)", "dieser Rechner hat keinen Dialog zur Ordnerwahl (zenity oder kdialog)");
                     return chosen;
                 }
-                error = "this system has no folder dialog here";
+                error = new BothLanguages("this system has no folder dialog here", "auf diesem System gibt es hier keinen Dialog zur Ordnerwahl");
                 return null;
             }
             catch (Exception e)
             {
-                error = $"the folder dialog failed: {e.GetType().Name}: {e.Message}";
+                error = Failed(e);
                 return null;
             }
         }
@@ -73,13 +73,17 @@ namespace DreamForge.Launcher
             }
         }
 
-        const string Missing = "no such program", OsaScript = "/usr/bin/osascript";
+        static readonly BothLanguages Missing = BothLanguages.Same("no such program");
+        const string OsaScript = "/usr/bin/osascript";
+
+        static BothLanguages Failed(Exception e) =>
+            new BothLanguages($"the folder dialog failed: {e.GetType().Name}: {e.Message}", $"der Dialog zur Ordnerwahl ist fehlgeschlagen: {e.GetType().Name}: {e.Message}");
 
         static string Plain(string text) => text.Replace("\\", "").Replace("\"", "");
 
         // Runs a dialog program and reads the folder from its first line. Exit code 1 is a cancel for zenity and kdialog;
         // osascript ends with 1 for every error, and names a cancel by its number, -128.
-        static string Run(string program, string arguments, out string error)
+        static string Run(string program, string arguments, out BothLanguages error)
         {
             error = null;
             var start = new ProcessStartInfo(program, arguments)
@@ -101,7 +105,7 @@ namespace DreamForge.Launcher
                 if (p.ExitCode == 1 && (program != OsaScript || stderr.Result.Contains("(-128)"))) return null;
                 if (p.ExitCode != 0)
                 {
-                    error = $"the folder dialog ended with {p.ExitCode}: {stderr.Result.Trim()}";
+                    error = new BothLanguages($"the folder dialog ended with {p.ExitCode}: {stderr.Result.Trim()}", $"der Dialog zur Ordnerwahl endete mit {p.ExitCode}: {stderr.Result.Trim()}");
                     return null;
                 }
                 string line = output.Split('\n')[0].Trim();
@@ -121,15 +125,16 @@ namespace DreamForge.Launcher
         // want a thread of their own in a single-threaded COM apartment.
         static class Windows
         {
-            public static string Choose(string title, IntPtr owner, out string error)
+            public static string Choose(string title, IntPtr owner, out BothLanguages error)
             {
-                string chosen = null, problem = null;
+                string chosen = null;
+                BothLanguages problem = null;
                 var thread = new Thread(() =>
                 {
                     int com = CoInitializeEx(IntPtr.Zero, CoInitApartmentThreaded);
                     if (com < 0)
                     {
-                        problem = $"the folder dialog can't be shown (COM: 0x{com:X8})";
+                        problem = new BothLanguages($"the folder dialog can't be shown (COM: 0x{com:X8})", $"der Dialog zur Ordnerwahl lässt sich nicht zeigen (COM: 0x{com:X8})");
                         return;
                     }
                     try
@@ -142,7 +147,7 @@ namespace DreamForge.Launcher
                         }
                     }
                     catch (OperationCanceledException) { chosen = null; }
-                    catch (Exception e) { problem = $"the folder dialog failed: {e.GetType().Name}: {e.Message}"; }
+                    catch (Exception e) { problem = Failed(e); }
                     finally { CoUninitialize(); }
                 });
                 try { thread.SetApartmentState(ApartmentState.STA); }

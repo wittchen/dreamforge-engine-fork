@@ -147,6 +147,12 @@ namespace DreamForge.Simulation
         NextHand,
         /// <summary>The game plays in another <see cref="PlayStyle"/>, <see cref="InputEvent.Code"/>, from now on.</summary>
         Style,
+        /// <summary>
+        /// Something was chosen in the menu over the play screen (<see cref="MenuOverlay"/>): <see cref="InputEvent.Code"/> an entry of
+        /// <see cref="GameMenu"/> or what the overlay adds to them, <see cref="InputEvent.X"/> the option or the slot,
+        /// <see cref="InputEvent.Y"/> the option's value.
+        /// </summary>
+        Overlay,
     }
 
     /// <summary>Raw input the host passes to <see cref="SequenceRunner.Advance"/>.</summary>
@@ -190,6 +196,8 @@ namespace DreamForge.Simulation
         public static InputEvent NextHand() => new InputEvent(InputKind.NextHand, 0);
         [NotOriginal(NotOriginalKind.Addition, "the switch between the original's handling and the fork's (PlayStyle)")]
         public static InputEvent Style(PlayStyle style) => new InputEvent(InputKind.Style, (int)style);
+        [NotOriginal(NotOriginalKind.Addition, "the presentation draws the menu over the play screen and tells what was chosen in it")]
+        public static InputEvent Overlay(int choice, int x = 0, int y = 0) => new InputEvent(InputKind.Overlay, choice, x, y);
 
         public override string ToString() => X == 0 && Y == 0 ? $"{Kind}({Code})" : $"{Kind}({Code}, {X}, {Y})";
     }

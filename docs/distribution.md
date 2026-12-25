@@ -100,7 +100,7 @@ of the list, no switch to turn it off, downloading only on a click).
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
 - **What's new:** the game list's page of that name shows what each release brought, from
   `Runtime/Launcher/Resources/News.md`, which goes out with the app, and in German from `News.de.md` beside it, the same releases and points
-  (`NewsTests`); *English | Deutsch* on the page switches. A release starts with its entry in both, `## <version>, <date>` and
+  (`NewsTests`); the page shows the one in the program's language. A release starts with its entry in both, `## <version>, <date>` and
   its points, before the build (until then new points gather under `## Next version, not out yet`, in German `## Nächste Fassung, noch nicht erschienen`); the release's own text on GitHub takes its *New* part from it. An installed copy shows only its own version's news and older ones.
   At the first start of a new version the page opens by itself, once (owner's choice, 25 December 2026): `settings.json` keeps the version shown (`newsShown`);
   after the first installation, with neither `settings.json` nor `data-path.txt` there, it stays closed.
@@ -175,7 +175,8 @@ Careful in step 1: the other button throws the installer away. Installing from t
 the app into `~/Applications`, owned by the user (21.12.2026). The installed app
 carries no quarantine and starts without another question. The app needs macOS 12 or later
 (`macOSTargetOSVersion`). Removing it: drag `DreamForge.app` to the Bin; saves, `settings.json` and `data-path.txt`
-stay in `~/Library/Application Support/wittchen/DreamForge/`, Velopack's files in `~/Library/Caches/velopack/DreamForge/`
+stay in `~/Library/Application Support/com.github.wittchen.dreamforge/`, or in `wittchen/DreamForge/` beside it where that
+folder was there first (data-setup.md, section 2), Velopack's files in `~/Library/Caches/velopack/DreamForge/`
 and its log in `~/Library/Logs/velopack_DreamForge.log`, and the installer's receipt (`pkgutil --pkgs`, removed with
 `pkgutil --forget com.github.wittchen.dreamforge`, for an install *for me only* with `--volume ~`). The app's ad hoc
 signature changes with each update, so a permission macOS asked for (a folder the game data lie in, for example) may be

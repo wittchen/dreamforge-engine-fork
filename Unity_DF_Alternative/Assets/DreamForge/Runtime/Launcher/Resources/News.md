@@ -4,6 +4,9 @@
 - **Clicking:** a thing in a doorway can be taken while the door is closed, and in *Menzoberranzan* a click goes through a web to what is behind it. The same goes for walls with holes, such as arches and vines, and for barred gates, there and in *Stone Prophet*. A click no longer reaches what is hidden behind the top of a tree or lies past the edge of the view.
 - **Walking with the mouse:** the party is no faster at the edge of the view than with the keys, and an exit taken at a slant ends in the middle of the new place.
 - **Files:** an HD picture that another program holds no longer ends the game; the original one is shown. A full disk no longer costs your settings.
+- **Language:** **English | Deutsch** in the game list is now one switch for the whole program. *Strahd's Possession* plays in that language when your copy has it.
+- **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. Saves show a picture and their date; older ones have no picture.
+- **Esc leads back:** also from the map, the inventory, the spell book, conversations and the games' other screens.
 
 ## 0.6.0, 25 December 2026
 

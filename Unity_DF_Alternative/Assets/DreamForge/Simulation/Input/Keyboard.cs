@@ -160,6 +160,22 @@ namespace DreamForge.Simulation
             return code;
         }
 
+        /// <summary>Whether Escape was pressed in the wait that has just ended; it counts once.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Escape opens the menu and leads back from the screens; in CODE.2's game it does neither")]
+        public static bool TakeEscape(GameState g)
+        {
+            bool pressed = g.Input.EscapeInWait;
+            g.Input.EscapeInWait = false;
+            return pressed;
+        }
+
+        /// <summary>
+        /// Escape as the way back out of a screen, for its loop to ask right after each wait, beside the right button or the
+        /// click that leaves it. Never in <see cref="PlayStyle.Original"/>.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: Escape leads back from every screen of the original; there only the mouse does")]
+        public static bool Back(GameState g) => g.Style != PlayStyle.Original && TakeEscape(g);
+
         /// <summary>Forgets the held keys and the last move key; then the handler's requests are applied.</summary>
         [PortedFrom("revenloft-re", "src/engine/input/keyread.c", "pf_key_clear_held")]
         public static void ClearHeld(GameState g)
@@ -191,7 +207,8 @@ namespace DreamForge.Simulation
         /// cursor-pad key from the held keys, or makes the last move key current again; a press sets a shift bit or becomes
         /// the current key (a cursor-pad key is also held, requests its movement intent and becomes the last move key).
         /// Then the hot keys: Alt+Q requests quitting and drops the key, F9 is dropped, Space requests the Space latch,
-        /// P requests the pause; Escape is kept for the character creation (<see cref="InputState.EscapePressed"/>, CODE.1's hot key).
+        /// P requests the pause; Escape is kept for the character creation (<see cref="InputState.EscapePressed"/>, CODE.1's hot key)
+        /// and for whoever waits (<see cref="TakeEscape"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/engine/input/hwevent.c", "kbd_on_key")]
         public static void OnKey(GameState g, int scan)
@@ -226,7 +243,7 @@ namespace DreamForge.Simulation
                     keySet = true;
                 }
                 // stage "title, menus and character creation", area 4: CODE.1's hot key, Escape kept at the press for the creation
-                if (scan == ScanEsc) s.EscapePressed = true;           // kbd_hot_key: input_post_esc
+                if (scan == ScanEsc) s.EscapePressed = s.EscapeInWait = true;           // kbd_hot_key: input_post_esc
             }
             if (s.Key == ScanQ && (s.Shift & ShiftAlt) != 0)
             {

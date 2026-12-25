@@ -287,7 +287,7 @@ namespace DreamForge.Tests.HdPackages
             Assert.That((view.Stage, view.Problem), Is.EqualTo((HdStage.Failed, HdDownload.NoConnection)));
             Assert.That(File.ReadAllBytes(HdDownload.PartFile(info, hd)), Is.EqualTo(package[..100]));
             view = Run(server);
-            Assert.That(view.Stage, Is.EqualTo(HdStage.Done), view.Problem);
+            Assert.That(view.Stage, Is.EqualTo(HdStage.Done), view.Problem?.English);
             Assert.That(server.Requests, Is.EqualTo(new[] { "/hd-1/game.dfhd -1", "/hd-1/game.dfhd 100" }));
             Assert.That(FilesInHd(), Is.EqualTo(new[] { "RES4/1.png", "RES4/2_0.png", "RES4/2_1.png", "RES4/3_p15.png", HdInstall.NoteName }), "the package itself is gone");
         }
@@ -299,7 +299,7 @@ namespace DreamForge.Tests.HdPackages
             File.WriteAllBytes(HdDownload.PartFile(info, hd), package[..100]);
             using var server = new Server(_ => namesTheLength ? Whole(-1) : ("200 OK\r\nContent-Type: application/octet-stream", package));
             var view = Run(server);
-            Assert.That(view.Stage, Is.EqualTo(HdStage.Done), view.Problem);
+            Assert.That(view.Stage, Is.EqualTo(HdStage.Done), view.Problem?.English);
         }
 
         [TestCase("\r\nContent-Length: 7")]
@@ -321,7 +321,7 @@ namespace DreamForge.Tests.HdPackages
             using var server = new Server(_ => (Whole(-1).Item1, damaged));
             var view = Run(server);
             Assert.That(view.Stage, Is.EqualTo(HdStage.Failed));
-            Assert.That(view.Problem, Does.Contain("damaged"));
+            Assert.That(view.Problem.English, Does.Contain("damaged"));
             Assert.That(FilesInHd(), Is.Empty, "neither pictures nor the damaged file, which the next try would go on from");
         }
 
@@ -329,7 +329,7 @@ namespace DreamForge.Tests.HdPackages
         public void WhatWentWrongIsSaid()
         {
             using (var gone = new Server(_ => ("404 Not Found\r\nContent-Length: 0", Array.Empty<byte>())))
-                Assert.That(Run(gone).Problem, Does.Contain("isn't on GitHub"));
+                Assert.That(Run(gone).Problem.English, Does.Contain("isn't on GitHub"));
             using (var silent = new Server(_ => (null, null)))
                 Assert.That(Run(silent, 0.3).Problem, Is.EqualTo(HdDownload.NoConnection));
         }

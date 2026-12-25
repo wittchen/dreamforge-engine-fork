@@ -25,8 +25,9 @@ namespace DreamForge.World
     /// door leaves; a new level, wall or figure version rebuilds that part
     /// from the state. The screens the simulation draws (message line, sentences, pages, placards, the inventory) show
     /// through ScreenOverlay; events go to the on-screen log, the sound commands also to the sound output (SoundOutput). A click on a portrait goes to the game, whose rules open its
-    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The game's menu strip
-    /// and its spell book screens are the simulation's own (Simulation.GameMenu, ScreenOverlay shows them), its save and
+    /// inventory; the engine's keys C and 1 to 4 send such a click (<see cref="OpenInventory"/>). The menu that Escape opens is
+    /// the simulation's (Simulation.MenuOverlay), drawn by MenuOverlayView. The game's own menu
+    /// and its spell book screens are the simulation's too (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
     /// (GameState.SaveStore); the title's continue shows the same load screen (Simulation.GameLoad). While the view from
     /// above is open nothing is pumped. A level shown is built anew when the state's level is another one, also of the
@@ -187,6 +188,10 @@ namespace DreamForge.World
         /// <summary>Mouse look's key for the next hand was pressed (set by MouseControls, taken with the next frame).</summary>
         public bool NextHand { get; set; }
 
+        /// <summary>Something was chosen in the menu over the play screen (InputEvent.Overlay, set by MenuOverlayView); it goes to the game with the next frame's input.</summary>
+        public void Choose(int choice, int x = 0, int y = 0) => chosen.Add(InputEvent.Overlay(choice, x, y));
+        readonly List<InputEvent> chosen = new List<InputEvent>();
+
         /// <summary>How the game plays and looks: settings.json's when the scene starts, then O (MouseControls); the game's state gets it with the next input.</summary>
         public PlayStyle Style { get; set; }
 
@@ -198,6 +203,7 @@ namespace DreamForge.World
             if (screens == null) screens = gameObject.AddComponent<ScreenOverlay>();
             rolled = GetComponent<RolledView>();
             if (rolled == null) rolled = gameObject.AddComponent<RolledView>();
+            if (GetComponent<MenuOverlayView>() == null) gameObject.AddComponent<MenuOverlayView>();
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[SIM] " + line));
             if (settings.Presentation.InBetweenFrames) inBetween = new SceneInBetween();
             Style = shownStyle = settings.Presentation.Style;
@@ -321,8 +327,11 @@ namespace DreamForge.World
                                        g.Input.TextEntry, g.Input.Key != 0);
             if (g.Input.MouseLook != MouseLook || g.Input.Looking != Looking) events.Insert(0, InputEvent.Look(MouseLook, Looking));   // before the clicks it is about; a new game's state gets it anew
             if (g.Style != Style) events.Insert(0, InputEvent.Style(Style));
+            g.ProgramGerman = ProgramText.German;
             if (NextHand) events.Add(InputEvent.NextHand());
             NextHand = false;
+            events.AddRange(chosen);
+            chosen.Clear();
             clickNext = null;
             Taps = 0;
             Repressed = 0;
@@ -505,11 +514,14 @@ namespace DreamForge.World
                 runner = null;
                 SimulationKeys.TextEntry = false;
                 Log($"{why}, again right after a new start: the game stops");
-                OnScreenLog.Announce("The game ran into an error again and can't go on." + file, "to leave the game", () => GameStart.Leave(1));
+                OnScreenLog.Announce(ProgramText.In("The game ran into an error again and can't go on.", "Im Spiel ist wieder ein Fehler aufgetreten, es kann nicht weitergehen.") + file,
+                                     ProgramText.In("to leave the game", "um das Spiel zu verlassen"), () => GameStart.Leave(1));
                 return;
             }
             program.IntroDone = true;   // an intro that broke off is not tried again
-            OnScreenLog.Announce("The game ran into an error and starts again with the title. Anything not saved is lost." + file, "to go on");
+            OnScreenLog.Announce(ProgramText.In("The game ran into an error and starts again with the title. Anything not saved is lost.",
+                                                "Im Spiel ist ein Fehler aufgetreten, es beginnt neu mit dem Titel. Was nicht gespeichert ist, ist verloren.") + file,
+                                 ProgramText.In("to go on", "um weiterzuspielen"));
             BackToTitle(why);
             startedAgain = true;
         }

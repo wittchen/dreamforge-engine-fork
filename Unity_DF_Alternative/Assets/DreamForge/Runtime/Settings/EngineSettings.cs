@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using DreamForge.Core;
+using DreamForge.Games;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -42,7 +43,7 @@ namespace DreamForge.Settings
 
     /// <summary>
     /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false, "style": "Modern" },
-    /// "languages": { "strahd": "de" }, "newsShown": "0.6.0" }</c>. A missing or
+    /// "language": "de", "newsShown": "0.6.0" }</c>. A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
     /// behaviour (of the style the fork's). Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
     /// be read is never written over (<see cref="Problem"/>).
@@ -53,12 +54,28 @@ namespace DreamForge.Settings
         public const string FileName = "settings.json";
 
         const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity",
-                     InBetweenKey = "inBetweenFrames", StyleKey = "style", LanguagesKey = "languages", NewsKey = "newsShown";
+                     InBetweenKey = "inBetweenFrames", StyleKey = "style", LanguageKey = "language", OldLanguagesKey = "languages", NewsKey = "newsShown";
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
 
-        /// <summary>The language of each game played in another than English, by the game's key (<see cref="DreamForge.Simulation.DataPaths.Languages"/>); "news": the game list's page "What's new".</summary>
-        public readonly Dictionary<string, string> Languages = new Dictionary<string, string>();
+        /// <summary>
+        /// The language of the program and of every game that has an edition in it: <see cref="ProgramText.EnglishCode"/> or
+        /// <see cref="ProgramText.GermanCode"/>. A file of 0.6.0 or before has none, but the language each game was played in
+        /// ("languages"): then that of the game with another edition counts, else English.
+        /// </summary>
+        public string Language = ProgramText.EnglishCode;
+
+        /// <summary>The games to play in another language than English, for <see cref="DreamForge.Simulation.DataPaths.Languages"/>: those with an edition in <see cref="Language"/>. One that isn't set up is passed over there.</summary>
+        public Dictionary<string, string> GameLanguages()
+        {
+            var games = new Dictionary<string, string>();
+            foreach (var game in GameProfile.All)
+                if (game.Edition?.Language == Language) games[game.Key] = Language;
+            return games;
+        }
+
+        /// <summary>The key in data-path.txt of the edition of <paramref name="game"/> in <see cref="Language"/>; the game's own when it has none in it.</summary>
+        public string EditionWanted(GameProfile game) => game.Edition?.Language == Language ? game.Edition.Key(game.Key) : game.Key;
 
         /// <summary>The version whose news the game list has shown by itself, or that was installed first; null: none yet, as before 0.6.0.</summary>
         public string NewsShown { get; private set; }
@@ -89,7 +106,7 @@ namespace DreamForge.Settings
         /// Why the file couldn't be read (broken JSON, no object, no access), or null. Then the defaults hold and
         /// <see cref="Save"/> refuses: writing would lose what the player wrote into it.
         /// </summary>
-        public string Problem { get; private set; }
+        public BothLanguages Problem { get; private set; }
 
         /// <summary>Reads <paramref name="path"/>; every value that can't be used is reported to <paramref name="log"/> and left at its default.</summary>
         public static EngineSettings Load(string path, Action<string> log)
@@ -107,11 +124,21 @@ namespace DreamForge.Settings
             catch (Exception e)   // anything: the list and the game start with the defaults rather than not at all
             {
                 log?.Invoke($"{path} can't be read, defaults: {e.GetType().Name}: {e.Message}");
-                return new EngineSettings { Problem = $"{FileName} can't be read ({e.Message}); fix or remove it and start again" };
+                return new EngineSettings {
+                    Problem = new BothLanguages($"{FileName} can't be read ({e.Message}); fix or remove it and start again",
+                                                $"{FileName} lässt sich nicht lesen ({e.Message}); berichtige oder entferne sie und starte neu") };
             }
-            if (settings.file[LanguagesKey] is JObject languages)
-                foreach (var entry in languages)
-                    if (entry.Value.Type == JTokenType.String) settings.Languages[entry.Key] = (string)entry.Value;
+            var language = settings.file[LanguageKey];
+            if (language != null)
+            {
+                string code = language.Type == JTokenType.String ? ((string)language).ToLowerInvariant() : null;
+                if (code == ProgramText.EnglishCode || code == ProgramText.GermanCode) settings.Language = code;
+                else log?.Invoke($"{FileName}: {LanguageKey} '{language}' is unknown, {ProgramText.EnglishCode} instead");
+            }
+            else if (settings.file[OldLanguagesKey] is JObject old)
+                foreach (var game in GameProfile.All)
+                    if (game.Edition != null && old[game.Key]?.Type == JTokenType.String && (string)old[game.Key] == game.Edition.Language)
+                        settings.Language = game.Edition.Language;
             if (settings.file[NewsKey]?.Type == JTokenType.String) settings.NewsShown = (string)settings.file[NewsKey];
             if (!(settings.file[PresentationKey] is JObject section)) return settings;
 
@@ -177,8 +204,7 @@ namespace DreamForge.Settings
             section[SensitivityKey] = Presentation.LookSensitivity;
             section[InBetweenKey] = Presentation.InBetweenFrames;
             section[StyleKey] = Presentation.Style.ToString();
-            if (Languages.Count > 0) file[LanguagesKey] = JObject.FromObject(Languages);
-            else file.Remove(LanguagesKey);
+            file[LanguageKey] = Language;
             if (NewsShown != null) file[NewsKey] = NewsShown;
             else file.Remove(NewsKey);      // a save that failed may have set it
             Simulation.DataPaths.WriteWhole(path, file.ToString(Formatting.Indented) + "\n");

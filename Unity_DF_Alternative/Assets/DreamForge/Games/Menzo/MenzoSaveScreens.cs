@@ -72,7 +72,7 @@ namespace DreamForge.Games
     {
         /// <summary>The panel's first row and column, an entry's rows and columns, the word's row in it.</summary>
         public const int Row = 4, Col = 0x78, EntryRows = 0x20, Cols = 0x50;
-        const int WordRow = 9, Rest = 0;
+        const int WordRow = 9;
         /// <summary>An entry's picture in RES2, and its colours: 17 from the first on are shown as those of the entry's state.</summary>
         const int Group = 2, Entry = 0x43, FirstColour = 0x68, Colours = 0x11;
 
@@ -124,7 +124,7 @@ namespace DreamForge.Games
                      "Thomas, 23.12.2026: the menu is the screen that shows until it is left", "0x00018bc4, 0x00032a30")]
         public static IEnumerable<Request> Run(GameState g) => Run(g, Remaps, MenzoEvents.Rest);
 
-        /// <summary>The same menu in the colours <paramref name="remaps"/> (<see cref="GameMenu"/>'s states) of a game; <paramref name="refusesRest"/> says whether the place forbids to rest; null: a game without its rest and its books yet. Without options of its own (<see cref="GameState.OwnOptions"/>) a game leaves the menu there and asks for the engine's.</summary>
+        /// <summary>The same menu in the colours <paramref name="remaps"/> (<see cref="GameMenu"/>'s states) of a game; <paramref name="refusesRest"/> says whether the place forbids to rest. Without options of its own (<see cref="GameState.OwnOptions"/>) a game leaves the menu there and asks for the engine's.</summary>
         internal static IEnumerable<Request> Run(GameState g, byte[][] remaps, System.Func<GameState, Out<int>, IEnumerable<Request>> refusesRest)
         {
             Ticks.Push(g, 0);
@@ -158,31 +158,8 @@ namespace DreamForge.Games
                 }
                 Draw(g, remaps, at, GameMenu.Pressed);
                 yield return Request.Frame(1);
-                switch (at)
-                {
-                    case GameMenu.Load: yield return Request.Call(SaveScreens.LoadEntry(g)); break;
-                    case GameMenu.Save: yield return Request.Call(SaveScreens.SaveEntry(g)); break;
-                    case GameMenu.Automap when g.Automap.Layout != null: yield return Request.Call(AutomapScreen.Screen(g)); break;
-                    case GameMenu.Quit: yield return Request.Call(GameMenu.QuitEntry(g, "Leave the game?")); break;
-                    case GameMenu.Options when g.OwnOptions != null: yield return Request.Call(g.OwnOptions(g)); break;
-                    case GameMenu.Options: engines = true; break;
-                    default:
-                        if (at == Rest && refusesRest != null)
-                        {
-                            var refused = new Out<int>();
-                            yield return Request.Call(refusesRest(g, refused));
-                            if (refused.Value == 0) yield return Request.Call(Simulation.Rest.Party(g));
-                            break;
-                        }
-                        if ((at == GameMenu.Pray || at == GameMenu.Memorize) && refusesRest != null)
-                        {
-                            yield return Request.Call(GameMenu.BookEntry(g, at == GameMenu.Pray, new Out<int>()));
-                            break;
-                        }
-                        g.PostMessage(Words[at] + ": not there yet");
-                        MessageLine.Draw(g);
-                        break;
-                }
+                if (at == GameMenu.Options && g.OwnOptions == null) engines = true;
+                else yield return Request.Call(GameMenu.RunEntry(g, at, refusesRest));
                 g.UiScreen = GameMenu.Screen;
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
                 redraw = true;

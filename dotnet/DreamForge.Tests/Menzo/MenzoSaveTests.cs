@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
@@ -367,6 +368,7 @@ namespace DreamForge.Tests.Menzo
         public void SavingAndLoadingThroughTheScreens()
         {
             var g = Started();
+            g.UseStyle(PlayStyle.Original);             // the game's own menu
             var store = new MemorySaveStore();
             g.SaveStore = store;
             var p = new Player(g);
@@ -424,6 +426,7 @@ namespace DreamForge.Tests.Menzo
         public void TheOptionsAndTheirFile()
         {
             var g = Started();
+            g.UseStyle(PlayStyle.Original);             // the game's own menu
             var store = new Screens.OptionsScreenTests.MemoryStore();
             g.Options.Store = store;
             var p = new Player(g);
@@ -470,6 +473,7 @@ namespace DreamForge.Tests.Menzo
         public void TheTitleLoadsASavedGame()
         {
             var g = Started();
+            g.UseStyle(PlayStyle.Original);             // the game's own menu
             var store = new MemorySaveStore();
             g.SaveStore = store;
             var l = g.SaveScreen;

@@ -303,7 +303,7 @@ namespace DreamForge.Simulation
                     foreach (var r in Timers(g, calls)) yield return r;
                     yield return Request.Frame(1);
                 }
-                while (Mouse.PollButtons(g) == 0)
+                while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g))
                 {
                     foreach (var r in Timers(g, calls)) yield return r;
                     yield return Request.Frame(1);
@@ -323,7 +323,7 @@ namespace DreamForge.Simulation
                 foreach (var r in Timers(g, calls)) yield return r;
                 yield return Request.Frame(1);
             }
-            while (Mouse.PollButtons(g) == 0 && SoundQueue.IsPlaying(g))
+            while (Mouse.PollButtons(g) == 0 && SoundQueue.IsPlaying(g) && !Keyboard.Back(g))
             {
                 foreach (var r in Timers(g, calls)) yield return r;
                 yield return Request.Frame(1);
@@ -366,7 +366,8 @@ namespace DreamForge.Simulation
                     yield return Request.Frame(1);
                 }
                 int buttons;
-                while ((buttons = Mouse.PollButtons(g)) == 0)
+                bool back = false;
+                while ((buttons = Mouse.PollButtons(g)) == 0 && !(back = d.Rules.RightClickLeaves(d.Id) && Keyboard.Back(g)))
                 {
                     foreach (var r in Timers(g, calls)) yield return r;
                     int slot = SlotAt(g, g.Input.PointerRow, g.Input.PointerCol);
@@ -378,7 +379,7 @@ namespace DreamForge.Simulation
                     }
                     yield return Request.Frame(1);
                 }
-                if ((buttons & 2) != 0 && d.Rules.RightClickLeaves(d.Id)) break;
+                if (back || (buttons & 2) != 0 && d.Rules.RightClickLeaves(d.Id)) break;
                 var print = d.Rules.Print;
                 if (print != null && l.PrintPicture >= 0 && l.PrintBox.Contains(g.Input.PressCol, g.Input.PressRow))
                 {

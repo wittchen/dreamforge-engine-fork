@@ -14,6 +14,7 @@ namespace DreamForge.Games
     {
         /// <summary>The German edition, known by its program files.</summary>
         public static readonly LanguageEdition Edition = new LanguageEdition { Programs = new[] { Game(), Creation() }, Inventory = Inventory(), Dialogue = Dialogue(), Pictures = Pictures(),
+                                                                               OwnWords = new Dictionary<string, string> { [StrahdAutomap.MapSaved] = "KARTE GESPEICHERT" },
                                                                                CutFilm = "CINE11.ANM", CutFilmLength = 14778367 };
 
         /// <summary>Compared entry by entry, RES0 to RES9: the fonts and the pictures with writing; every other entry is the same byte for byte.</summary>

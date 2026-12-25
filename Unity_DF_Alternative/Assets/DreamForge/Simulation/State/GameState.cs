@@ -127,6 +127,8 @@ namespace DreamForge.Simulation
         public readonly SpellBookState SpellBook = new SpellBookState();
         /// <summary>The game menu runs (<see cref="GameMenu.Run"/>): its strip stands on the page. Only for the presentation.</summary>
         public bool MenuOpen;
+        /// <summary>The menu over the play screen while it is open (<see cref="MenuOverlay"/>): what it shows and what was chosen in it.</summary>
+        public readonly MenuOverlayState Overlay = new MenuOverlayState();
         // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
         // ==== Stage "automap", area 1: the automap's state (begin) ====
         /// <summary>The automap while its screen runs: the level shown, the scroll origin, the class bytes, the title, the frame's seeds, the notes switch; its layout from the game.</summary>
@@ -265,12 +267,14 @@ namespace DreamForge.Simulation
         public SaveLayout SaveLayout;
         /// <summary>The game's level layout, which the work files of a save are read with (the profile's); null: no work file is read.</summary>
         public LevelLayout LevelLayout;
-        /// <summary>The menu a click area opens (<see cref="ScreenAction.GameMenu"/>), in a game whose menu is not S's strip; null: none.</summary>
+        /// <summary>The menu a click area (<see cref="ScreenAction.GameMenu"/>) and Escape open: <see cref="MenuOverlay"/>, in <see cref="PlayStyle.Original"/> the game's own where that is not S's strip; null: none.</summary>
         public Func<GameState, IEnumerable<Request>> OwnMenu;
         /// <summary>Counts how often the game asked for the engine's own menu (a game without <see cref="OwnOptions"/>; all three have it, so nothing reads the count).</summary>
         public int EngineMenuRequests;
         /// <summary>The options a click area opens (<see cref="ScreenAction.Options"/>); the step switch there writes them too. Null: none.</summary>
         public Func<GameState, IEnumerable<Request>> OwnOptions;
+        /// <summary>The largest values of the options and what a new volume plays, for <see cref="OptionsScreen.Set"/> outside the options screen; null: a game without options.</summary>
+        public OptionsLayout OptionsLayout;
         /// <summary>
         /// Builds a level's automap cells when it is written (automap_build_cells, <see cref="AutomapCells.ForWork"/>): the
         /// state, the level, the cells. Null: a level keeps the cells it was read with.
@@ -372,6 +376,10 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "each language of the original has a program of its own with its sentences in it")]
         public string Phrase(string english) => Art == null ? english : Art.Phrase(english);
+
+        /// <summary>The program speaks German (ProgramText), whatever the edition played: for the engine's own messages in play. The English editions' fonts have no umlauts (<see cref="ScreenArt.HasUmlauts"/>).</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the program's own texts in two languages; the original's are in the language of its edition")]
+        public bool ProgramGerman;
 
         /// <summary>Shows <paramref name="text"/> in the message line from the next frame for <see cref="MessageTicks"/> ticks.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_msg_post")]
@@ -630,7 +638,12 @@ namespace DreamForge.Simulation
                     break;
                 case InputKind.Style:
                     UseStyle((PlayStyle)e.Code);
-                    if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen) PostMessage(Style == PlayStyle.Original ? "Original mode on" : "Original mode off");
+                    if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen)
+                        PostMessage(Style == PlayStyle.Original ? (ProgramGerman ? "Original mode an" : "Original mode on")
+                                                                : (ProgramGerman ? "Original mode aus" : "Original mode off"));
+                    break;
+                case InputKind.Overlay:
+                    if (Overlay.Page != OverlayPage.None) Overlay.Choices.Enqueue(e);
                     break;
                 case InputKind.NextHand:
                     if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen && !MenuOpen) Mouse.ClickPush(this, 0, 0, Mouse.ClickNextHand);

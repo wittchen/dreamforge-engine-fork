@@ -3,8 +3,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using DreamForge.Core;
+using DreamForge.Games;
 using DreamForge.Settings;
+using DreamForge.Simulation;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
@@ -38,7 +41,7 @@ namespace DreamForge.Tests
             const string text = "{ \"presentation\": { \"lookSensitivity\": 0,2 }, \"simulation\": { } }";
             string path = FileWith(text);
             var s = EngineSettings.Load(path, null);
-            Assert.That(s.Problem, Does.Contain(EngineSettings.FileName), "the list shows why");
+            Assert.That(s.Problem.English, Does.Contain(EngineSettings.FileName), "the list shows why");
             s.Presentation.MouseLook = MouseLook.Look;
             Assert.Throws<InvalidOperationException>(() => s.Save(path));
             Assert.That(File.ReadAllText(path), Is.EqualTo(text), "the file stays as the player wrote it");
@@ -94,6 +97,56 @@ namespace DreamForge.Tests
             Assert.That(EngineSettings.Load(path, null).NewsDue("0.6.0", true, path), Is.True);
         }
 
+        /// <summary>
+        /// The language is the one chosen; a file from before the common switch gives the one Strahd's Possession was played
+        /// in, not the one the news were read in, and else it is English.
+        /// </summary>
+        [TestCase("{ \"languages\": { \"news\": \"en\", \"strahd\": \"de\" } }", "de", TestName = "Language: taken over from the game")]
+        [TestCase("{ \"languages\": { \"news\": \"de\" } }", "en", TestName = "Language: the news alone don't count")]
+        [TestCase("{ \"language\": \"en\", \"languages\": { \"strahd\": \"de\" } }", "en", TestName = "Language: the choice goes before the old one")]
+        [TestCase("{ \"language\": \"fr\", \"languages\": { \"strahd\": \"de\" } }", "en", TestName = "Language: unknown")]
+        public void TheLanguageIsTheChosenOneOrTheOldOne(string text, string language) =>
+            Assert.That(EngineSettings.Load(FileWith(text), null).Language, Is.EqualTo(language));
+
+        /// <summary>The old choice, once taken over, holds over the next save, and the old keys stay in the file for a version that reads them.</summary>
+        [Test]
+        public void TheOldLanguagesStayInTheFile()
+        {
+            string path = FileWith("{ \"languages\": { \"news\": \"de\", \"strahd\": \"de\" } }");
+            EngineSettings.Load(path, null).Save(path);
+            var json = JObject.Parse(File.ReadAllText(path));
+            Assert.That((string)json["language"], Is.EqualTo("de"));
+            Assert.That(json["languages"]?.ToString(Newtonsoft.Json.Formatting.None), Is.EqualTo("{\"news\":\"de\",\"strahd\":\"de\"}"));
+        }
+
+        /// <summary>German plays Strahd's Possession in its German edition where data-path.txt names it, and the other games as they are.</summary>
+        [TestCase("de", "strahd-de")]
+        [TestCase("en", "strahd")]
+        public void TheLanguageChoosesTheEdition(string language, string strahd)
+        {
+            var before = DataPaths.Languages;
+            try
+            {
+                var s = new EngineSettings { Language = language };
+                DataPaths.Languages = s.GameLanguages();
+                var map = DataPaths.Parse("strahd.install = /a\nstrahd-de.install = /b\nmenzo.install = /c\nprophet.install = /d\n");
+                Assert.That(GameProfile.All.Select(p => DataPaths.EditionKey(map, p.Key)), Is.EquivalentTo(new[] { strahd, "menzo", "prophet" }));
+                Assert.That(GameProfile.All.Select(s.EditionWanted), Is.EquivalentTo(new[] { strahd, "menzo", "prophet" }), "the one the list sets up");
+            }
+            finally { DataPaths.Languages = before; }
+        }
+
+        /// <summary>A language that can't be written is not chosen, or the next switch saved would write it without a word.</summary>
+        [Test]
+        public void AChoiceThatCantBeWrittenChangesNothing()
+        {
+            string path = FileWith(null);
+            var s = EngineSettings.Load(path, null);
+            Directory.CreateDirectory(path + ".part");
+            Assert.That(() => ProgramText.Choose(s, ProgramText.GermanCode, path), Throws.Exception);
+            Assert.That((s.Language, ProgramText.German), Is.EqualTo(("en", false)));
+        }
+
         /// <summary>Smoke test: the list's switch saves, the game reads it back, and whatever else the file holds stays.</summary>
         [Test]
         public void SaveThenLoadKeepsTheValuesAndTheRest()
@@ -103,14 +156,14 @@ namespace DreamForge.Tests
             s.Presentation.MouseLook = MouseLook.Look;
             s.Presentation.LookSensitivity = 0.2;
             s.Presentation.Style = PlayStyle.Original;
-            s.Languages["strahd"] = "de";
+            s.Language = "de";
             s.Save(path);
 
             var again = EngineSettings.Load(path, null);
             Assert.That(again.Presentation.MouseLook, Is.EqualTo(MouseLook.Look));
             Assert.That(again.Presentation.LookSensitivity, Is.EqualTo(0.2));
             Assert.That(again.Presentation.Style, Is.EqualTo(PlayStyle.Original));
-            Assert.That(again.Languages, Is.EqualTo(new Dictionary<string, string> { ["strahd"] = "de" }));
+            Assert.That(again.Language, Is.EqualTo("de"));
             var json = JObject.Parse(File.ReadAllText(path));
             Assert.That((string)json["simulation"]["pathfinder"], Is.EqualTo("Original"));
             Assert.That((bool)json["presentation"]["later"], Is.True);

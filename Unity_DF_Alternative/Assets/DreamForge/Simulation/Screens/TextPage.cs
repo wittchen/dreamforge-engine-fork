@@ -24,7 +24,7 @@ namespace DreamForge.Simulation
             TextWrap.Draw(page, art?.Font(Font), false, Row, Col, LineStep, Cols, art?.Text(line) ?? "");
             g.Screen.Version++;
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
-            while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+            while (Mouse.PollButtons(g) == 0 && !Keyboard.Back(g)) yield return Request.Frame(1);
             while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
             g.Screen.ClosePage();
         }

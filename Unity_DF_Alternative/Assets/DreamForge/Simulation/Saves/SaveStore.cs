@@ -18,6 +18,10 @@ namespace DreamForge.Simulation
         /// <summary>Whether slot <paramref name="slot"/> holds a SAVE.DAT (save_list_slots: else the slot shows "EMPTY").</summary>
         bool Exists(int slot);
 
+        /// <summary>When slot <paramref name="slot"/>'s SAVE.DAT was written, in local time; null when the slot holds none.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "the menu over the play screen shows it beside the name; the save itself holds only the game's time")]
+        DateTime? SavedAt(int slot);
+
         /// <summary>The bytes of file <paramref name="name"/> in slot <paramref name="slot"/>, null when there is no such file.</summary>
         byte[] ReadFile(int slot, string name);
 
@@ -42,6 +46,8 @@ namespace DreamForge.Simulation
         public bool Full;
 
         public bool Exists(int slot) => ReadFile(slot, SaveGames.SaveFile) != null;
+
+        public DateTime? SavedAt(int slot) => Exists(slot) ? DateTime.UnixEpoch : (DateTime?)null;
 
         public byte[] ReadFile(int slot, string name)
         {
