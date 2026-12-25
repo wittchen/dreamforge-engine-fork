@@ -55,6 +55,19 @@ namespace DreamForge.Tests
             Assert.That(log, Has.Count.EqualTo(2), "each unusable value is reported");
         }
 
+        /// <summary>The news open by themselves once after an update, also from a version that noted none, and not after the first installation.</summary>
+        [TestCase(null, false, false, TestName = "News: installed for the first time")]
+        [TestCase("{ }", true, true, TestName = "News: updated from a version that noted none")]
+        [TestCase("{ \"newsShown\": \"0.5.9\" }", true, true, TestName = "News: updated")]
+        public void TheNewsOpenOnceAfterAnUpdate(string text, bool usedBefore, bool due)
+        {
+            string path = FileWith(text);
+            var s = EngineSettings.Load(path, null);
+            Assert.That(s.NewsDue("0.6.0", usedBefore), Is.EqualTo(due));
+            s.Save(path);
+            Assert.That(EngineSettings.Load(path, null).NewsDue("0.6.0", true), Is.False, "the second start");
+        }
+
         /// <summary>Smoke test: the list's switch saves, the game reads it back, and whatever else the file holds stays.</summary>
         [Test]
         public void SaveThenLoadKeepsTheValuesAndTheRest()
