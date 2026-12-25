@@ -1,0 +1,46 @@
+## 0.6.0, 25 December 2026
+
+- **Walking:** the party is at its full pace at once and stops when you let go of the key. Ahead it walks more slowly than before at full speed, back and to the side almost as fast as ahead.
+- **Mouse look:** the pointer is always free, so pages and questions are a click away. Hold the right mouse button to look around; a short right click puts down or throws what you hold. The crosshair and the Alt key's switch are gone.
+- **The hand:** in *Strahd's Possession* a hand shows what you can take or use, and the speech bubble only who you can talk to.
+- **Things on the floor:** chests, barrels, tables and items stand on the ground instead of floating just above it; flat things have a faint shadow.
+- **What's new:** this page, in the game list. It opens by itself once after an update.
+
+## 0.5.0, 25 December 2026
+
+- **The German edition of *Strahd's Possession*:** texts, voices, films and pictures with writing from your own German files, umlauts to read and to type. *English | Deutsch* on its picture switches; both languages share the saves.
+- **Stone Prophet:** a dazed member casts nothing until the daze ends, and dispelling magic leaves the plus your own spell gave a weapon.
+- **Menzoberranzan and Stone Prophet:** a film file held by another program is skipped, and the game goes on.
+
+## 0.4.0, 24 December 2026
+
+- **HD pictures:** walls, floors, sky, figures, items and the play screen at two to three times the original's detail, in the original's own colours and light. *Get HD pictures* on a game's tile loads them.
+- **Floor and ceiling** move with the walls now, so nothing slides over the ground while you walk and turn, and things that stand on the floor have a soft shadow at their foot.
+- **Walking at a slant:** a key for forward or back and one for a sidestep held together.
+- **Mouse look:** the left button takes and uses, the right one puts down or throws, X chooses the next hand, and a near miss counts.
+- **Stone Prophet:** things on one spot cover each other in the right order, so a key on a table can be seen; the obelisks stand on the sand; the pointers have the right colours.
+- **Menzoberranzan:** the level's song starts again under an open inventory after a fight, and loading during a drag at the height bar no longer lets it go on.
+- **Loading:** sounds that waited are dropped, and a night in a save has its picture in the sky again.
+
+## 0.3.0, 23 December 2026
+
+- **Menzoberranzan** from the title to the ending: fights, conversations and companions, spells and rest, the world map, saving and loading, the automap, films, music, sounds and voices, the title with the character creation.
+- **Ravenloft: Stone Prophet:** the same, and the desert with water and thirst. A new game can start with the party of one of your own saves of *Strahd's Possession* made here.
+- **Quit** in a game goes back to the game list.
+- **Strahd's Possession:** door leaves and frames show their picture the right way round, a damaged film file no longer stops the game, and a few slips of the original's rules are put right.
+- **Mouse look:** sun and moon go on above the edge of the original's window.
+
+## 0.2.0, 22 December 2026
+
+- **macOS 12 or later:** an installer, with the same updates as on Windows.
+- **Copies outside Steam:** *Choose folder* in the game list sets a game up from the folder you pick.
+- **Window:** it can be resized.
+- **Strahd's Possession:** lights brighten the walls around them, wall textures that move do so, the automap's cells are written into the saves as the original does, and two slips of the original are put right.
+
+## 0.1.1, 21 December 2026
+
+- The same app as 0.1.0: it shows that an installed copy finds a newer release and updates itself.
+
+## 0.1.0, 21 December 2026
+
+- The first release, for Windows and Linux: the game list finds your copies of the games on Steam and sets them up on a click.

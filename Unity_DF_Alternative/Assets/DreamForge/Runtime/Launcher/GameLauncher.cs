@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The game list, the first picture of a player build (issue #2, docs/data-setup.md, "Player builds"): a tile per game
 // with its title picture from its own files, its state, Play and, with two editions, the language; settings below; at the bottom the first-time setup
-// (docs/first-time-setup.md), top right the update line (AppUpdate). "-game <key>" skips the list, and with it both.
+// (docs/first-time-setup.md), top right the update line (AppUpdate). "What's new" shows the releases in its place
+// (NewsPage). "-game <key>" skips the list, and with it all of them.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -57,7 +58,10 @@ namespace DreamForge.Launcher
         EngineSettings engineSettings;
         /// <summary>Set when settings.json couldn't be read or written: shown in the settings row.</summary>
         string settingsError;
-        GUIStyle heading, subheading, title, status, button, buttonOff, small, version;
+        GUIStyle heading, subheading, title, status, button, buttonOff, small, version, news, newsBar, newsThumb;
+        /// <summary>The page "What's new"; it is shown in the list's place while <see cref="newsOpen"/>.</summary>
+        NewsPage newsPage;
+        bool newsOpen;
 
         void Awake()
         {
@@ -87,6 +91,26 @@ namespace DreamForge.Launcher
             AppUpdate.Updater?.Check();
             engineSettings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[Launcher] " + line));
             settingsError = engineSettings.Problem;
+            if (!Application.isEditor) NewsAfterUpdate();
+        }
+
+        /// <summary>
+        /// Opens "What's new" once after an update (owner's choice, 25.12.2026). Only in a release build, whose version is
+        /// the newest on the page, and only when settings.json could be written, or it would open at every start.
+        /// </summary>
+        void NewsAfterUpdate()
+        {
+            newsPage = new NewsPage();
+            string version = Application.version;
+            if (version != newsPage.Newest || engineSettings.NewsShown == version) return;
+            bool due = engineSettings.NewsDue(version, File.Exists(UnityDataPaths.SettingsFile) || dataPathMap != null);
+            try
+            {
+                engineSettings.Save(UnityDataPaths.SettingsFile);
+                newsOpen = due;
+                Debug.Log($"[Launcher] news of {version}: {(due ? "shown after the update" : "not shown, installed for the first time")}");
+            }
+            catch (Exception e) { Debug.LogWarning($"[Launcher] news of {version} not shown, {EngineSettings.FileName} can't be written: {e.Message}"); }
         }
 
         /// <summary>The list draws with IMGUI only; a camera clears the window (and keeps the editor's "No cameras rendering" away).</summary>
@@ -730,6 +754,12 @@ namespace DreamForge.Launcher
             // The player's version is the project's bundleVersion (PlayerSettings, set by the build: Editor/BuildVersion.cs).
             GUI.Label(new Rect(Left, 100, ListWidth, 40), "Version " + Application.version, version);
             DrawUpdate();
+            if (newsOpen)
+            {
+                DrawNews();
+                GUI.matrix = before;
+                return;
+            }
             GUI.Label(new Rect(Left, 175, 1200, 50), "Choose a game", subheading);
             if (argumentError != null) GUI.Label(new Rect(Left, 220, ListWidth, 36), argumentError, Colour(small, WarningColour));
 
@@ -743,8 +773,26 @@ namespace DreamForge.Launcher
 
             DrawSetup();
             if (GUI.Button(new Rect(Left + ListWidth - 300, 1240, 300, 76), "Saves folder", buttonOff)) OpenSavesFolder();
+            if (GUI.Button(new Rect(Left + ListWidth - 300, 1336, 300, 76), "What's new", buttonOff))
+            {
+                newsPage ??= new NewsPage();
+                newsPage.ToTop();
+                newsOpen = true;
+            }
 
             GUI.matrix = before;
+        }
+
+        /// <summary>The page "What's new" under the list's heading; Back or Escape leads to the list.</summary>
+        void DrawNews()
+        {
+            GUI.Label(new Rect(Left, 175, 1200, 50), "What's new", subheading);
+            Fill(new Rect(Left, TileTop, ListWidth, 950), Panel);
+            newsPage.Draw(new Rect(Left + 40, TileTop + 36, ListWidth - 60, 950 - 72), Application.version, title, Colour(small, Dim), Colour(small, ReadyColour), news, newsBar, newsThumb);
+            var e = Event.current;
+            bool escape = e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape;
+            if (escape) e.Use();
+            if (GUI.Button(new Rect(Left, 1240, 220, 76), "Back", button) || escape) newsOpen = false;
         }
 
         void DrawTile(Game game, Rect r)
@@ -870,6 +918,9 @@ namespace DreamForge.Launcher
             version.alignment = TextAnchor.UpperRight;
             button = Button(ButtonColour, 34);
             buttonOff = Button(ButtonOff, 30);
+            news = new GUIStyle(small) { richText = true };
+            newsBar = new GUIStyle { normal = { background = Solid(ButtonOff) } };
+            newsThumb = new GUIStyle { normal = { background = Solid(Dim) }, fixedWidth = 20 };
         }
 
         GUIStyle Button(Color colour, int size)

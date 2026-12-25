@@ -16,8 +16,8 @@ namespace DreamForge.Settings
         /// <summary>As the original: the game's cursor is free; turning is done with keys, the movement panel and the view's zones.</summary>
         Original,
         /// <summary>
-        /// The pointer is locked: the mouse turns the party and shifts the picture up and down, and the clicks of the
-        /// original act at the centre of the 3D view.
+        /// The pointer stays free; while the right button is held over the 3D view, the mouse turns the party and shifts
+        /// the picture up and down.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "mouse look: the original turns only with keys, the movement panel and the view's zones")]
         Look,
@@ -40,7 +40,7 @@ namespace DreamForge.Settings
 
     /// <summary>
     /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false },
-    /// "languages": { "strahd": "de" } }</c>. A missing or
+    /// "languages": { "strahd": "de" }, "newsShown": "0.6.0" }</c>. A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
     /// behaviour. Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
     /// be read is never written over (<see cref="Problem"/>).
@@ -51,12 +51,27 @@ namespace DreamForge.Settings
         public const string FileName = "settings.json";
 
         const string PresentationKey = "presentation", MouseLookKey = "mouseLook", SensitivityKey = "lookSensitivity",
-                     InBetweenKey = "inBetweenFrames", LanguagesKey = "languages";
+                     InBetweenKey = "inBetweenFrames", LanguagesKey = "languages", NewsKey = "newsShown";
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
 
         /// <summary>The language of each game played in another than English, by the game's key (<see cref="DreamForge.Simulation.DataPaths.Languages"/>).</summary>
         public readonly Dictionary<string, string> Languages = new Dictionary<string, string>();
+
+        /// <summary>The version whose news the game list has shown by itself, or that was installed first; null: none yet, as before 0.6.0.</summary>
+        public string NewsShown { get; private set; }
+
+        /// <summary>
+        /// Whether the game list opens the news of <paramref name="version"/> by itself: once after an update, never after
+        /// the first installation (nothing shown yet and not <paramref name="usedBefore"/>). Notes the version; <see cref="Save"/> keeps it.
+        /// </summary>
+        public bool NewsDue(string version, bool usedBefore)
+        {
+            if (NewsShown == version) return false;
+            bool due = NewsShown != null || usedBefore;
+            NewsShown = version;
+            return due;
+        }
 
         /// <summary>The file as read, so that saving keeps what this engine doesn't know.</summary>
         JObject file = new JObject();
@@ -88,6 +103,7 @@ namespace DreamForge.Settings
             if (settings.file[LanguagesKey] is JObject languages)
                 foreach (var entry in languages)
                     if (entry.Value.Type == JTokenType.String) settings.Languages[entry.Key] = (string)entry.Value;
+            if (settings.file[NewsKey]?.Type == JTokenType.String) settings.NewsShown = (string)settings.file[NewsKey];
             if (!(settings.file[PresentationKey] is JObject section)) return settings;
 
             var look = section[MouseLookKey];
@@ -146,6 +162,7 @@ namespace DreamForge.Settings
             section[InBetweenKey] = Presentation.InBetweenFrames;
             if (Languages.Count > 0) file[LanguagesKey] = JObject.FromObject(Languages);
             else file.Remove(LanguagesKey);
+            if (NewsShown != null) file[NewsKey] = NewsShown;
             string folder = Path.GetDirectoryName(Path.GetFullPath(path));
             if (!string.IsNullOrEmpty(folder)) Directory.CreateDirectory(folder);
             File.WriteAllText(path, file.ToString(Formatting.Indented) + "\n");

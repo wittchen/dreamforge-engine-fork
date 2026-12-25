@@ -98,6 +98,11 @@ of the list, no switch to turn it off, downloading only on a click).
   (`tools/README.md`).
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
+- **What's new:** the game list's page of that name shows what each release brought, from
+  `Runtime/Launcher/Resources/News.md`, which goes out with the app. A release starts with its entry there, `## <version>, <date>` and
+  its points, before the build; the release's own text on GitHub takes its *New* part from it. An installed copy shows only its own version's news and older ones.
+  At the first start of a new version the page opens by itself, once (owner's choice, 25 December 2026): `settings.json` keeps the version shown (`newsShown`);
+  after the first installation, with neither `settings.json` nor `data-path.txt` there, it stays closed.
 - **What a release needs:** one GitHub release per version, not marked as pre-release (`GithubSource` is made with
   `prerelease: false` and skips those) whose assets are the output of `pack.sh` for each system: `releases.win.json`, `releases.linux.json`,
   `releases.osx.json`, the full and delta packages, `DreamForge-win-Setup.exe`, `DreamForge.AppImage` and
