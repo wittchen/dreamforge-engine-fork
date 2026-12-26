@@ -305,8 +305,8 @@ namespace DreamForge.Simulation
                                 "nothing, so a bow never hurt anybody and the arrow of slay undead slew nobody",
                      "Thomas, 25.12.2026: fixed, but not in PlayStyle.Original: 1d6 and the arrow's enchantment, as the arrows of the other two games; the arrow of slay undead slays the undead",
                      "OBJECTS.DAT; src/game/combat/missile.c, missile_hit_monsters")]
-        [OriginalBug("DF-E745", "the fork's find: the item file of Menzoberranzan gives its crossbow bolt (23), its sling stone (92) and its magical stone (93) no damage dice, so they did a figure nothing",
-                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: 1d6, 1d4 and 1d4+1, after the like items of the three games", "OBJECTS.DAT; 0x00019d70")]
+        [OriginalBug("DF-E745", "the fork's find: the item file of Menzoberranzan gives its crossbow bolt (23), its sling stone (92) and its magical stone (93) no damage dice, nor Stone Prophet's its crossbow bolt (10), so they did a figure nothing",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: 1d6 for the bolts, 1d4 and 1d4+1 for the stones, after the like items of the three games", "OBJECTS.DAT; 0x00019d70")]
         static MissileDie ItemDice(GameState g, int type, ItemType item)
         {
             if (item.DamageDice != 0 || g.Style == PlayStyle.Original) return new MissileDie(item.DamageDice, item.DamageSides, item.DamageAdd, false);

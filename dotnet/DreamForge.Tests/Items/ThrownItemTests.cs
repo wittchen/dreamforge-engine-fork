@@ -3,6 +3,7 @@
 // floor loop of world_step) in the open 12 x 12 test level; the expected values are worked out from the original's code.
 using System.Linq;
 using DreamForge.Core;
+using DreamForge.Games;
 using DreamForge.Simulation;
 using DreamForge.Tests.World;
 using NUnit.Framework;
@@ -191,25 +192,29 @@ namespace DreamForge.Tests.Items
             Assert.That(figure.Hp, Is.InRange(least, most));
         }
 
+        const string Menzo = "menzo", Prophet = "prophet";
+
         /// <summary>
-        /// DF-E745: Menzoberranzan's bolt, stone and magical stone have no dice of their own either. Each does its game's, and
-        /// its enchantment once; in the original's style they do nothing, nor does another thing without dice anywhere.
+        /// DF-E745: Menzoberranzan's bolt, stone and magical stone and Stone Prophet's bolt have no dice of their own either. Each
+        /// does its game's, and its enchantment once; in the original's style they do nothing, nor does another thing without dice anywhere.
         /// </summary>
-        [TestCase(0x17, 0, PlayStyle.Modern, 1, 6)]
-        [TestCase(0x5c, 0, PlayStyle.Modern, 1, 4)]
-        [TestCase(0x5d, 0, PlayStyle.Modern, 2, 5)]
-        [TestCase(0x5d, 2, PlayStyle.Modern, 4, 7)]
-        [TestCase(0x5e, 0, PlayStyle.Modern, 0, 0)]
-        [TestCase(0x17, 0, PlayStyle.Original, 0, 0)]
-        [TestCase(0x5c, 0, PlayStyle.Original, 0, 0)]
-        [TestCase(0x5d, 0, PlayStyle.Original, 0, 0)]
-        public void MenzoberranzansMissilesWithoutDiceHurtButInTheOriginalsStyle(int item, int plus, PlayStyle style, int least, int most)
+        [TestCase(Menzo, 0x17, 0, PlayStyle.Modern, 1, 6)]
+        [TestCase(Menzo, 0x5c, 0, PlayStyle.Modern, 1, 4)]
+        [TestCase(Menzo, 0x5d, 0, PlayStyle.Modern, 2, 5)]
+        [TestCase(Menzo, 0x5d, 2, PlayStyle.Modern, 4, 7)]
+        [TestCase(Menzo, 0x5e, 0, PlayStyle.Modern, 0, 0)]
+        [TestCase(Menzo, 0x17, 0, PlayStyle.Original, 0, 0)]
+        [TestCase(Menzo, 0x5c, 0, PlayStyle.Original, 0, 0)]
+        [TestCase(Menzo, 0x5d, 0, PlayStyle.Original, 0, 0)]
+        [TestCase(Prophet, 0xa, 0, PlayStyle.Modern, 1, 6)]
+        [TestCase(Prophet, 0xa, 0, PlayStyle.Original, 0, 0)]
+        public void MissilesWithoutDiceHurtButInTheOriginalsStyle(string game, int item, int plus, PlayStyle style, int least, int most)
         {
             var harm = new System.Collections.Generic.HashSet<int>();
             var g = KnifeAndFigure(5, out var figure);
             g.UseStyle(style);
-            g.Combat = DreamForge.Games.MenzoCombat.Tables;
-            g.ItemTypes = Types(new Def(item, item == 0x17 ? ItemClass.Arrow : ItemClass.Bullet, ench: plus));
+            g.Combat = GameProfile.ForKey(game).World.Combat;
+            g.ItemTypes = Types(new Def(item, item == 0x17 || item == 0xa ? ItemClass.Arrow : ItemClass.Bullet, ench: plus));
             for (int k = 0; k < 100; k++)
             {
                 figure.Hp = 50;

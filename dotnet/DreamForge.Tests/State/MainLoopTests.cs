@@ -173,6 +173,34 @@ namespace DreamForge.Tests.State
             Assert.That(g.Facing, Is.EqualTo(30), "a quarter turn in step movement");
         }
 
+        /// <summary>
+        /// A picture that took long: in step movement a key held at its end and let go by the next one turns or steps once,
+        /// however long it took. Walking freely, and on a whole screen (a film), the time is made up for.
+        /// </summary>
+        [TestCase(0x49, 0, -90)]
+        [TestCase(0x48, 1, 0)]
+        public void InStepMovementATapAfterALongPictureCountsOnce(int key, int cells, int degrees)
+        {
+            for (int passed = 2; passed <= 40; passed++)
+                for (int before = 0; before < 2; before++)
+                {
+                    var g = TestWorld.New();
+                    (g.Facing, g.StepMovement, g.FrameTicks) = (180, true, StrahdMainLoop.FrameTicks);
+                    int from = g.PartyY;
+                    var runner = new SequenceRunner(StrahdMainLoop.Loop(g), g);
+                    runner.Advance(before, null);
+                    runner.Advance(Ticks.AtOnce(g, passed), new[] { InputEvent.KeyDown(key) });
+                    runner.Advance(0, new[] { InputEvent.KeyUp(key) });
+                    for (int k = 0; k < 10; k++) runner.Advance(1, null);
+                    Assert.That((g.Facing, from - g.PartyY), Is.EqualTo((180 + degrees, TestWorld.Fx(cells, 0))), $"{passed} ticks, {before} before");
+                }
+            var other = new GameState { FrameTicks = StrahdMainLoop.FrameTicks };
+            Assert.That((Ticks.AtOnce(other, 7), Ticks.AtOnce(other, 40)), Is.EqualTo((7, 18)), "walking freely");
+            other.StepMovement = true;
+            other.Screen.OpenFull();
+            Assert.That(Ticks.AtOnce(other, 7), Is.EqualTo(7), "a whole screen");
+        }
+
         /// <summary>Mouse look's turn is taken over in whole degrees in the next frame, the rest waits.</summary>
         [Test]
         public void TheMouseLookTurnIsTakenOverInWholeDegrees()
