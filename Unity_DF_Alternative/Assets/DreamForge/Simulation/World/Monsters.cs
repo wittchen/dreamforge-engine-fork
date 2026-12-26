@@ -376,6 +376,10 @@ namespace DreamForge.Simulation
         [OriginalBugKept("B074", "Thomas, 17.12.2026: kept - the walker walks along its row to the end cell and never asks the map; its step changed, see the walker's step", "src/game/monster/monster.c:362-366")]
         [NotOriginal(NotOriginalKind.Addition, "the walker's step, Thomas, 17.12.2026 ('die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'): its type's step of its frame as a plain figure walks, up to the end cell's middle, and the next frame; the original stepped a whole cell, stopped anywhere in the end cell and kept its frame")]
         [NotOriginal(NotOriginalKind.Addition, "a type without frames keeps its frame (the original divides by 0), as in WorldStep.Step")]
+        [OriginalBug("DF-E741", "the fork's find, from players' reports: a Living Wall's steps are 0 long, but a step in step movement is a whole cell; so it left its place " +
+                                "(11 of the 16 did), and its death opened a wall elsewhere instead of the passage behind its place",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: it stays, also when it does not fit as step movement begins (SnapToGrid); one that an older save has moved opens the wall behind its place (OpenWallBehind)",
+                     "src/game/monster/monster.c, mon_move; src/game/world/interact.c:74-98")]
         public static void Move(GameState g, PlacedObject m, MonsterType type, int index)
         {
             var role = Role(g, m.Type);
@@ -411,7 +415,7 @@ namespace DreamForge.Simulation
                 else
                 {
                     int newCol, newRow;
-                    if (!g.StepMovement || (m.Frame & 1) == 0)
+                    if (!Stays(g, role) && (!g.StepMovement || (m.Frame & 1) == 0))
                     {
                         int angle = (8 - m.Face) * 45;
                         if (angle >= 360) angle -= 360;
@@ -449,6 +453,9 @@ namespace DreamForge.Simulation
                 m.MovePending = false;
             }
         }
+
+        // DF-E741: the Living Wall never leaves its place.
+        static bool Stays(GameState g, FigureRole role) => role == FigureRole.Wall && g.Style != PlayStyle.Original;
 
         /// <summary>
         /// Moves a fluttering figure: asleep (no move pending) it wakes when its cell is in view and the party is within 4
@@ -549,7 +556,7 @@ namespace DreamForge.Simulation
             for (int i = 0; i < monsters.Count; i++)
             {
                 var m = monsters[i];
-                if (m.Absent || m.Walk != null && m.Dead || !Snaps(g, m) || Role(g, m.Type) == FigureRole.Rooted) continue;
+                if (m.Absent || m.Walk != null && m.Dead || !Snaps(g, m) || Role(g, m.Type) == FigureRole.Rooted || Stays(g, Role(g, m.Type))) continue;
                 int row = m.Row, col = m.Col;
                 if (!FigureFits(g, row, col, i))
                 {

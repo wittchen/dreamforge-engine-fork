@@ -329,6 +329,49 @@ namespace DreamForge.Tests.World
             Assert.That((m.Row >> 16, m.Col > TestWorld.Fx(3, 0x8000), m.Frame, (int)m.Timer), Is.EqualTo((5, true, 1, 4)));
         }
 
+        /// <summary>
+        /// DF-E741: the Living Wall, whose steps are 0 long, never leaves its cell in step movement, neither as it moves nor
+        /// as it snaps to the grid with the party too near for it to fit; in the original's style it walks cells and steps aside.
+        /// </summary>
+        [TestCase(PlayStyle.Modern)]
+        [TestCase(PlayStyle.Original)]
+        public void TheLivingWallStaysInStepMovement(PlayStyle style)
+        {
+            var (g, m) = Hunter(partyRow: 6, partyCol: 4);
+            g.UseStyle(style);
+            g.StepMovement = true;
+            m.Type = StrahdCombat.LivingWall;
+            g.MonsterTypes[m.Type].Steps = new int[4];
+            for (int k = 0; k < 8; k++)
+            {
+                m.State = 0;
+                Monsters.Move(g, m, g.TypeNumbered(m.Type), 0);
+            }
+            Assert.That((m.Col >> 16 == 3, m.Cell == 5 * 16 + 3), style == PlayStyle.Modern ? Is.EqualTo((true, true)) : Is.EqualTo((false, false)), "as it moves");
+
+            (g, m) = Hunter(partyCol: 3);
+            g.UseStyle(style);
+            g.StepMovement = true;
+            m.Type = StrahdCombat.LivingWall;
+            Monsters.SnapToGrid(g);
+            Assert.That((m.Row >> 16, m.Col >> 16), style == PlayStyle.Modern ? Is.EqualTo((5, 3)) : Is.Not.EqualTo((5, 3)), "as it snaps");
+        }
+
+        /// <summary>DF-E741: a Living Wall that an older save has moved opens the wall behind its place in the game's level, in the original's style the one behind where it stands.</summary>
+        [TestCase(PlayStyle.Modern, 5, 2)]
+        [TestCase(PlayStyle.Original, 5, 5)]
+        public void AMovedLivingWallOpensTheWallBehindItsPlace(PlayStyle style, int row, int col)
+        {
+            var (g, m) = Hunter();
+            g.UseStyle(style);
+            m.Type = StrahdCombat.LivingWall;
+            m.Col = TestWorld.Fx(6, 0x8000);
+            g.LevelSource = _ => new Level { NpcSpawns = new[] { new Spawn { Type = StrahdCombat.LivingWall, X = 3, Y = 5, Facing = 2 } } };
+            for (int k = 1; k < 8; k++) Wall(g, 5, k);
+            StrahdCombat.OpenWallBehind(g, m);
+            Assert.That(Enumerable.Range(0, 16 * 16).Where(c => g.Here.Data.WordAt(c) == 0 && c / 16 == 5 && c % 16 >= 1 && c % 16 < 8), Is.EqualTo(new[] { row * 16 + col }));
+        }
+
         [Test]
         public void SmokeAFigureHuntsThePartyDownAndAttacks()
         {

@@ -68,6 +68,12 @@ namespace DreamForge.Games
             CannotCast = CombatRules.StatusCannotAct | StatusPetrified,
             TrapMultiplier = 1, NobodyMultiplier = 3, TrapMultiplierOnFigures = 2, NobodyMultiplierOnFigures = 1,
             BurstingItem = 0x1b, BurstingDamage = 0x14, BurstingImmunity = 3, OilMissile = Oil,
+            MissingDice = new[]         // DF-E745
+            {
+                (0x17, new MissileDie(1, 6, 0, false)),     // crossbow bolt: no bolt of the three games has dice; as the arrows, its class (0x39 here, 0x2b in P)
+                (0x5c, new MissileDie(1, 4, 0, false)),     // stone: as 0xa4 in S and 0x47 in P
+                (0x5d, new MissileDie(1, 4, 1, false)),     // magical stone: 1d4+1 as 0x48 in P (1d4 and its enchantment 1, which it lacks here) and in the AD&D rules; S has 2d4+2 (0xa5)
+            },
         };
 
         const int Oil = 8;

@@ -113,18 +113,18 @@ namespace DreamForge.Simulation
         /// Whether a fixture of the current level blocks the point for <paramref name="who"/>: a fixture whose type has a
         /// block radius above 1 and whose square holds the point. <paramref name="result"/> gets 0 free, 1 blocked, 2 when
         /// the game moved the party (the game's own fixtures, <see cref="IStoryHooks.FixtureTouched"/>). For a figure a
-        /// ghost type passes the first fixture it touches.
+        /// ghost type passes the first fixture it touches. <paramref name="onto"/> does not block (<see cref="OntoABar"/>).
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/party/move.c", "move_fixture_blocks")]
         [NotOriginal(NotOriginalKind.Addition, "the special fixture types of the party (0x54 moving it to another level, 0x7a the finale) are the game's, asked through IStoryHooks.FixtureTouched; without story rules every solid fixture blocks the party")]
-        public static IEnumerable<Request> FixtureBlocks(GameState g, int row, int col, int who, Out<int> result)
+        public static IEnumerable<Request> FixtureBlocks(GameState g, int row, int col, int who, Out<int> result, PlacedObject onto = null)
         {
             var fixtures = g.Here.Fixtures;
             for (int i = 0; i < fixtures.Count; i++)
             {
                 var f = fixtures[i];
                 int radius = f.Type < g.FixtureRadius.Length ? g.FixtureRadius[f.Type] & 0xFFFF : 0;
-                if (radius <= 1) continue;
+                if (radius <= 1 || f == onto) continue;
                 if (!InSquare(row, col, f.Row, f.Col, radius)) continue;
                 if (who == MoverParty)
                 {
@@ -163,7 +163,7 @@ namespace DreamForge.Simulation
         [OriginalBug("DF-E260", "Menzoberranzan tested only the cell's index, so past the map's sides the neighbouring row counted and past its first and last row nothing did: " +
                                 "over a passable cell at the edge (level 4) the party walked out of the map",
                      "the end of the map stops everyone", "0x00043664")]
-        public static IEnumerable<Request> CanStandAt(GameState g, int row, int col, int who, Out<int> result)
+        public static IEnumerable<Request> CanStandAt(GameState g, int row, int col, int who, Out<int> result, PlacedObject onto = null)
         {
             var here = g.Here;
             var lv = here.Data;
@@ -301,7 +301,7 @@ namespace DreamForge.Simulation
                 if (who != MoverMissile)
                 {
                     var fixture = new Out<int>();
-                    yield return Request.Call(FixtureBlocks(g, row, col, who, fixture));
+                    yield return Request.Call(FixtureBlocks(g, row, col, who, fixture, onto));
                     if (fixture.Value == 2)
                     {
                         result.Value = -1;
@@ -451,7 +451,7 @@ namespace DreamForge.Simulation
         [OriginalBug("B105", "the secret door search started from the cell the party left", "it starts from the cell the party enters", "src/game/party/move.c:564")]
         [NotOriginal(NotOriginalKind.Addition, "when the step changed the level, the left cell is reckoned with the new level's width as in the original, but a cell past the new map " +
                                                "is not touched (the original read and wrote its 128 x 128 map buffer there, which no level shows); with no level after the step it ends")]
-        public static IEnumerable<Request> Move(GameState g, int dRow, int dCol)
+        public static IEnumerable<Request> Move(GameState g, int dRow, int dCol, PlacedObject onto = null)
         {
             var m = g.Motion;
             m.PreviousY = g.PartyY;
@@ -462,17 +462,17 @@ namespace DreamForge.Simulation
             g.PartyTeleported = false;
             int oldLevel = g.Level;
             var ok = new Out<int>();
-            yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok));
+            yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok, onto));
             if (ok.Value == 0 && !g.PartyTeleported)
             {
                 g.PartyY = oldRow + dRow;
                 g.PartyX = oldCol;
-                yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok));
+                yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok, onto));
                 if (ok.Value == 0 && !g.PartyTeleported)
                 {
                     g.PartyY = oldRow;
                     g.PartyX = oldCol + dCol;
-                    yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok));
+                    yield return Request.Call(CanStandAt(g, g.PartyY, g.PartyX, MoverParty, ok, onto));
                     if (ok.Value == 0 && !g.PartyTeleported)
                     {
                         g.PartyY = oldRow;
@@ -682,11 +682,11 @@ namespace DreamForge.Simulation
             }
             if (m.Forward < 0)
             {
-                bool full = g.Style != PlayStyle.Original && m.Forward == -PartyDrive.AtPace(g, PartyDrive.FullForward) && !g.StepMovement;
+                bool over = g.Style != PlayStyle.Original && (g.StepMovement || m.Forward == -PartyDrive.AtPace(g, PartyDrive.FullForward));
                 var from = (g.Level, g.PartyY, g.PartyX);
                 yield return Request.Call(MoveDir(g, ang, 0x96 * -m.Forward));      // B108: the original took (short)-forward
-                if (full && g.Here != null && !g.WorldMapPending && from == (g.Level, g.PartyY, g.PartyX))
-                    yield return Request.Call(OverABar(g, ang));
+                if (over && g.Here != null && !g.WorldMapPending && from == (g.Level, g.PartyY, g.PartyX))
+                    yield return Request.Call(g.StepMovement ? OntoABar(g, ang) : OverABar(g, ang));
             }
             else if (m.Forward > 0)
             {
@@ -703,22 +703,65 @@ namespace DreamForge.Simulation
         /// a running party alone. The slower walk's own step is too short for them.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the owner's slower walk (25.12.2026) must reach what the original's reaches; where there is a way round the fixture the party walks it")]
+        [OriginalBug("DF-E744", "the fork's find: in Menzoberranzan's level 0xd the party did not get back south over the one thing at (45, 7). The original stops a party there whose steps end badly; the slower walk stopped each one, " +
+                                "for the slit of 0.013 cells between the two things behind it counted as a way round them, and the two before it, which overlap, were taken for one",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: a slit narrower than LeastWay is no way, and a fixture that overlaps the first is stepped over with it", "0x00043664; src/game/party/move.c, move_fixture_blocks")]
         static IEnumerable<Request> OverABar(GameState g, int ang)
         {
             StepVector(g, 0x96 * PartyDrive.AtPace(g, PartyDrive.FullForward), ang, out int col, out int row);
             bool rows = Math.Abs(row) >= Math.Abs(col);
-            var bar = SolidAt(g, g.PartyY + (rows ? row : 0), g.PartyX + (rows ? 0 : col));
+            int sense = Math.Sign(rows ? row : col);
+            var bar = Ahead(Math.Abs(rows ? row : col));
             if (bar == null) yield break;
-            int radius = g.FixtureRadius[bar.Type] & 0xFFFF, beside = radius + 1, sense = Math.Sign(rows ? row : col);
-            int middle = sense * (rows ? bar.Row - g.PartyY : bar.Col - g.PartyX), step = middle + beside;     // ends just behind it
-            if (2 * beside > LongestStep || SolidAt(g, g.PartyY + (rows ? sense * step : 0), g.PartyX + (rows ? 0 : sense * step)) != null) yield break;
-            if (WayPast(beside) || WayPast(-beside)) yield break;
-            if (step > LongestStep) step = middle - beside;     // just before it
+            int before = MiddleOf(bar) - Beside(bar), behind = MiddleOf(bar) + Beside(bar);
+            var other = Ahead(behind);      // it overlaps the first and ends a little farther
+            if (other != null) behind = MiddleOf(other) + Beside(other);
+            if (behind - before > LongestStep || Ahead(behind) != null) yield break;
+            if (WayPast(bar, 1) || WayPast(bar, -1) || other != null && (WayPast(other, 1) || WayPast(other, -1))) yield break;
+            int step = behind <= LongestStep ? behind : before;
+            if (HitsMonster(g, g.PartyY + (rows ? sense * step / 2 : 0), g.PartyX + (rows ? 0 : sense * step / 2), MoverParty)) yield break;     // the step tests its end alone
             yield return Request.Call(Move(g, rows ? sense * step : 0, rows ? 0 : sense * step));
 
-            // Room on that side of the fixture where the party stands, beside the fixture and behind it.
-            bool WayPast(int side) => RoomBeside(side, 0) && RoomBeside(side, middle) && RoomBeside(side, middle + beside);
-            bool RoomBeside(int side, int ahead) => rows ? RoomAt(g, g.PartyY + sense * ahead, bar.Col + side) : RoomAt(g, bar.Row + side, g.PartyX + sense * ahead);
+            // Just past its edge, from its middle; and how far ahead of the party that is.
+            int Beside(PlacedObject f) => (g.FixtureRadius[f.Type] & 0xFFFF) + 1;
+            int MiddleOf(PlacedObject f) => sense * (rows ? f.Row - g.PartyY : f.Col - g.PartyX);
+            PlacedObject Ahead(int far) => SolidAt(g, g.PartyY + (rows ? sense * far : 0), g.PartyX + (rows ? 0 : sense * far));
+            // Room on that side of the fixture, LeastWay wide, where the party stands, beside the fixture and behind it.
+            bool WayPast(PlacedObject f, int side) => LaneAt(f, side * Beside(f)) && LaneAt(f, side * (Beside(f) + LeastWay));
+            bool LaneAt(PlacedObject f, int side) => RoomBeside(f, side, 0) && RoomBeside(f, side, MiddleOf(f)) && RoomBeside(f, side, MiddleOf(f) + Beside(f));
+            bool RoomBeside(PlacedObject f, int side, int ahead) => rows ? RoomAt(g, g.PartyY + sense * ahead, f.Col + side) : RoomAt(g, f.Row + side, g.PartyX + sense * ahead);
+        }
+
+        /// <summary>
+        /// <see cref="OverABar"/> in step movement: the party steps onto the fixture on the cell ahead, no wider than there, and with its next step off it again,
+        /// when no row of cells leads past it. Each step is one cell and asks everything else as ever: walls, doors, figures, the cell's record.
+        /// </summary>
+        [OriginalBug("DF-E740", "the fork's find, from players' reports: in step movement a fixture on the middle of a passage's cell stopped the party for good, for it never stands beside it; " +
+                                "so the chest in Stone Prophet's level 0x17 (29, 1) and the one thing in Menzoberranzan's level 0xd (45, 7) barred the way of the story",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: the party steps onto it and on", "0x0004f038, 0x00043664; src/game/party/move.c, move_fixture_blocks")]
+        static IEnumerable<Request> OntoABar(GameState g, int ang)
+        {
+            StepVector(g, 0, ang, out int col, out int row);
+            int y = g.PartyY, x = g.PartyX;
+            var bar = SolidAt(g, y + row, x + col);
+            if (bar == null || row != 0 && col != 0 || 2 * ((g.FixtureRadius[bar.Type] & 0xFFFF) + 1) > LongestStep) yield break;
+            if (Walled(1) || Walled(2) || SolidAt(g, y + 2 * row, x + 2 * col) != null || WayPast(1) || WayPast(-1)) yield break;
+            yield return Request.Call(Move(g, row, col, bar));
+
+            // A wall nobody walks through, or the end of the map, so many cells ahead.
+            bool Walled(int ahead)
+            {
+                var lv = g.Here.Data;
+                int cx = (x + ahead * col) >> 16, cy = (y + ahead * row) >> 16;
+                return cx < 0 || cy < 0 || cx >= lv.Width || cy >= lv.Height || !lv.At(cx, cy).IsOpen && !lv.At(cx, cy).Passable && !lv.At(cx, cy).Illusion;
+            }
+            // Room on the three cells of the row beside the party's, the fixture's and the one behind it.
+            bool WayPast(int side)
+            {
+                for (int k = 0; k <= 2; k++)
+                    if (!RoomAt(g, y + k * row + side * col, x + k * col + side * row)) return false;
+                return true;
+            }
         }
 
         // The fixture whose square holds the point at the party's height, without asking the game (FixtureBlocks); null for none.
@@ -744,6 +787,9 @@ namespace DreamForge.Simulation
 
         /// <summary>The longest step of a walk without step movement, just below 0.69 cells (<see cref="StepVector"/>).</summary>
         const int LongestStep = 0xAFFF;
+
+        /// <summary>The least width of a way round a fixture, 1/64 cell: nobody steers into less (<see cref="OverABar"/>).</summary>
+        const int LeastWay = 0x400;
 
         /// <summary>The most the sidestep's addition (<see cref="MotionState.Slant"/>) changes in a frame, an eighth of a cell: a slant comes and goes about as fast as the step forward brakes; at the player's walking pace as that is.</summary>
         const int SlantRate = 0x2000;

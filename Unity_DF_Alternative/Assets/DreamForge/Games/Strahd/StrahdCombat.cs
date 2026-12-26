@@ -89,6 +89,7 @@ namespace DreamForge.Games
             WalkerEndRow = 7, WalkerEndCol = 0x18,                                               // monster.c:313, 363
             BurstingItem = 0x5A, BurstingDamage = 0x14, BurstingImmunity = 3, UndeadBaneItem = 0x58,   // missile.c:158-168
             ArrowDice = new MissileDie(1, 6, 0, false),                                          // DF-E739: the arrows' dice in M and P
+            PlusInDice = new[] { (RodOfSmiting, 3), (0x57, 1), (0x59, 2), (0x68, 2), (0x69, 1) },   // DF-E743: OBJECTS.DAT gives them 1d8+3, 1d3+1, 1d3+2, 1d4+2, 1d8+1
             HarmlessMissileItems = new[] { 0x57, 0x59 },                                         // missile.c:204
             OilMissile = 8,                                                                      // spellpanel.c:317
             // (end of the figures' and missiles' values)
@@ -207,8 +208,11 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "level_open_wall_by_monster")]
         public static void OpenWallBehind(GameState g, PlacedObject m)
         {
-            int row = m.Row >> 16, col = m.Col >> 16;
-            int dir = (8 - m.Face + 4) % 8;
+            int row = m.Row >> 16, col = m.Col >> 16, face = m.Face, index = g.Here.Monsters.IndexOf(m);
+            var spawns = g.Style == PlayStyle.Original ? null : g.LevelSource?.Invoke(g.Level)?.NpcSpawns;
+            if (spawns != null && index >= 0 && index < spawns.Length && spawns[index].Type == m.Type)     // DF-E741: an older save may have moved it
+                (row, col, face) = (spawns[index].Y, spawns[index].X, spawns[index].Facing & 7);
+            int dir = (8 - face + 4) % 8;
             g.SetQuestFlag(0xb0);
             switch (dir)
             {

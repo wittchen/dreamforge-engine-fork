@@ -740,6 +740,98 @@ namespace DreamForge.Tests.World
             }
         }
 
+        /// <summary>
+        /// DF-E744: two fixtures that fill a passage side by side let a walking party over them too, from every start: a slit
+        /// between them is no way round, a lane is one; and where they overlap and one stands a little farther, both are
+        /// stepped over at once, but not when a figure stands on them. In the original's style some starts stay stopped.
+        /// </summary>
+        [TestCase("slit", 50, true)]
+        [TestCase("slit", 100, true)]
+        [TestCase("slit", 120, true)]
+        [TestCase("lane", 100, false)]
+        [TestCase("staggered", 50, true)]
+        [TestCase("staggered", 100, true)]
+        [TestCase("staggered", 120, true)]
+        [TestCase("original", 100, false)]
+        [TestCase("figure on them", 100, false)]
+        public void TwoFixturesThatFillAPassageLetAWalkingPartyThrough(string what, int pace, bool through)
+        {
+            int stopped = 0, starts = 0;
+            for (int start = 0; start < 0xF800; start += 0x380, starts++)
+            {
+                var g = New(lv => { for (int row = 1; row < H - 1; row++) { SetWord(lv, row, 4, 5); SetWord(lv, row, 6, 5); } });
+                g.UseRules(pace, EnemyPace.Normal, false, false);
+                if (what == "original") g.UseStyle(PlayStyle.Original);
+                g.FixtureRadius[62] = 0x4240;
+                bool beside = what == "slit" || what == "lane";
+                var one = Fixture(Fx(5, 0x8000), Fx(5, 0x4000), 62, 0);
+                var two = Fixture(Fx(5, beside ? 0x8000 : 0x8800), Fx(5, 0x4000) + 2 * 0x4240 + (what == "lane" ? 0x1000 : beside ? 0x350 : -0x1400), 62, 0);
+                g.Here.Fixtures.Add(one);
+                g.Here.Fixtures.Add(two);
+                if (what == "figure on them") g.Here.Monsters[0] = Figure(Fx(5, 0x8000), Fx(5, 0x8000), 0);
+                (g.PartyY, g.PartyX, g.Facing) = (Fx(4, 0x4000) + start, Fx(5, 0x7800), 0);
+                PartyMotion.ForgetCell(g);
+                for (int frame = 0; frame < 24 && g.PartyY < Fx(6, 0x8000); frame++)
+                {
+                    g.Motion.Forward = -PartyDrive.FullForward * pace / 100;
+                    Run(PartyMotion.MotionUpdate(g));
+                }
+                if (g.PartyY < Fx(5, 0xC000)) stopped++;
+            }
+            if (through) Assert.That(stopped, Is.Zero, $"of {starts} starts");
+            else Assert.That(stopped, Is.Positive, $"of {starts} starts");
+        }
+
+        /// <summary>
+        /// DF-E740: in step movement the party steps onto a fixture on the middle of a passage's cell and off it behind, a cell
+        /// a step, but not in the original's style, not backwards, not onto one too wide or with a way round it, and
+        /// what else is on the way counts as ever: a figure, a door, a trigger, a wall behind it.
+        /// </summary>
+        [TestCase("chest", 6, 7)]
+        [TestCase("mark", 6, 7, Description = "both cells are marks to walk through, as in Stone Prophet's level 0x17")]
+        [TestCase("original", 5, 5)]
+        [TestCase("backwards", 5, 5)]
+        [TestCase("wide", 5, 5)]
+        [TestCase("no passage", 5, 5)]
+        [TestCase("figure on it", 5, 5)]
+        [TestCase("figure behind", 6, 6, Description = "near enough to fight it")]
+        [TestCase("wall behind", 5, 5)]
+        [TestCase("fixture behind", 5, 5)]
+        [TestCase("closed door", 5, 5)]
+        [TestCase("closed door behind", 6, 6)]
+        [TestCase("teleporter", 8, 9)]
+        [TestCase("map's edge", 10, 10)]
+        public void InStepMovementThePartyStepsOntoAFixtureInAPassage(string what, int first, int second)
+        {
+            int start = what == "map's edge" ? H - 2 : 5, bar = start + 1, behind = start + 2;
+            var g = At55(lv =>
+            {
+                for (int row = 1; row < H; row++)
+                    if (what != "no passage") { SetWord(lv, row, 4, 5); SetWord(lv, row, 6, 5); }
+                switch (what)
+                {
+                    case "mark": SetWord(lv, bar, 5, 0xa16); SetWord(lv, behind, 5, 0xa16); break;
+                    case "wall behind": SetWord(lv, behind, 5, 5); break;
+                    case "closed door": SetWord(lv, bar, 5, 0x80); Record(lv, bar, 5, 1, 4, arg6: 8); break;
+                    case "closed door behind": SetWord(lv, behind, 5, 0x80); Record(lv, behind, 5, 1, 4, arg6: 8); break;
+                    case "teleporter": Record(lv, bar, 5, 8, 4, arg6: 3, arg7: 5, extra0: 8); break;
+                }
+            });
+            if (what == "original") g.UseStyle(PlayStyle.Original);
+            (g.StepMovement, g.Facing, g.PartyY) = (true, what == "backwards" ? 180 : 0, Fx(start, 0x8000));
+            PartyMotion.ForgetCell(g);
+            g.FixtureRadius[62] = what == "wide" ? 0x5800 : 0x4e20;
+            g.Here.Fixtures.Add(Fixture(Fx(bar, 0x7000), Fx(5, 0x7000), 62, 0));
+            if (what == "fixture behind") g.Here.Fixtures.Add(Fixture(Fx(behind, 0x8000), Fx(5, 0x8000), 62, 0));
+            if (what.StartsWith("figure")) g.Here.Monsters[0] = Figure(Fx(what == "figure on it" ? bar : behind, 0x8000), Fx(5, 0x8000), 0);
+            foreach (int rowAfter in new[] { first, second })
+            {
+                g.Motion.Forward = what == "backwards" ? PartyDrive.FullForward : -PartyDrive.FullForward;
+                Run(PartyMotion.MotionUpdate(g));
+                Assert.That((g.PartyY, g.PartyX), Is.EqualTo((Fx(rowAfter, 0x8000), Fx(5, 0x8000))));
+            }
+        }
+
         [Test]
         public void TheFacingWrapsFullyAndTheWholeSpeedCounts()   // B108 fixed
         {

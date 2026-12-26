@@ -338,7 +338,7 @@ namespace DreamForge.Simulation
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/combat/combat.c", "combat_member_attack_roll")]
         [OriginalBug("DF-E9", "the weapon's enchantment was added to the number to beat, so an enchanted weapon hit worse",
-                     "the enchantment lowers the number to beat; melee damage still has no enchantment", "src/game/combat/combat.c:85")]
+                     "the enchantment lowers the number to beat; the damage: DF-E743", "src/game/combat/combat.c:85")]
         public static bool MemberAttackRoll(GameState g, int member, PlacedObject monster, MonsterType type, int item, bool useStrength, out int roll, int handBonus = 0)
         {
             roll = 0;
@@ -416,6 +416,20 @@ namespace DreamForge.Simulation
             return 6;
         }
 
+        /// <summary>What a weapon's enchantment adds to its damage: all of it, in S less what the weapon's dice hold of it (<see cref="CombatTables.PlusInDice"/>).</summary>
+        [OriginalBug("DF-E743", "the fork's find, from players' reports: in Strahd's Possession a weapon's enchantment adds nothing to the damage of its blow, so a long sword +2 strikes as a plain one; " +
+                                "only the dice of the Rod of Smiting, the axe of hurling, the dagger of throwing, the Ba'al Verzi dagger and, by half, the ancient elven sword hold it",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: it adds to the damage as in the other two games, for those five only what their dice lack", "src/game/combat/combrule.c, party_attack_resolve; OBJECTS.DAT")]
+        static int PlusDamage(GameState g, int weapon)
+        {
+            int plus = g.ItemTypes[weapon].Enchantment;
+            if (g.Combat.PlusAddsDamage) return plus;
+            if (g.Combat.PlusInDice == null || g.Style == PlayStyle.Original) return 0;
+            foreach (var (item, part) in g.Combat.PlusInDice)
+                if (item == weapon) return plus - part;
+            return plus;
+        }
+
         /// <summary>
         /// The first part of member <paramref name="member"/>'s attack with <paramref name="weapon"/> (-1 bare-handed) on
         /// figure <paramref name="target"/> (-1: <paramref name="pickTarget"/> picks one, -1 none): the attack breaks
@@ -453,7 +467,7 @@ namespace DreamForge.Simulation
             else
             {
                 var it = g.ItemTypes[weapon];
-                if (g.Combat.PlusAddsDamage) strengthDamage += it.Enchantment;
+                strengthDamage += PlusDamage(g, weapon);
                 damage = Array.IndexOf(g.Combat.LargeTypes, monster.Type) >= 0
                     ? Roll(g, it.LargeDice, it.LargeSides, it.LargeAdd, strengthDamage)
                     : Roll(g, it.DamageDice, it.DamageSides, it.DamageAdd, strengthDamage);

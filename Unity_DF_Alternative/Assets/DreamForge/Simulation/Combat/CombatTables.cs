@@ -37,6 +37,8 @@ namespace DreamForge.Simulation
         public int FigureHitBonus;
         /// <summary>The enchantment of a weapon counts as damage too.</summary>
         public bool PlusAddsDamage;
+        /// <summary>The same where the original left it out (S): the weapons whose dice hold their enchantment, or that part of it, already (<see cref="CombatRules.PlusDamage"/>); null: none is added.</summary>
+        public (int Item, int Part)[] PlusInDice;
         /// <summary>The figure types a weapon's second dice, for the large ones, are rolled against.</summary>
         public int[] LargeTypes = Array.Empty<int>();
         /// <summary>The least a weapon that hits does, also to a figure immune to it.</summary>
@@ -209,6 +211,8 @@ namespace DreamForge.Simulation
         public int BurstingItem = -1, BurstingDamage, BurstingImmunity;
         /// <summary>The dice of the arrows that have none in the game's item file (<see cref="Missiles"/>, DF-E739); none set: they do no damage.</summary>
         public MissileDie ArrowDice;
+        /// <summary>The dice of single missiles that have none in the game's item file (<see cref="Missiles"/>, DF-E745).</summary>
+        public (int Item, MissileDie Dice)[] MissingDice = Array.Empty<(int, MissileDie)>();
         /// <summary>The thrown item that slays an undead figure; -1 none.</summary>
         public int UndeadBaneItem = -1;
         /// <summary>The thrown items that end their flight at the party without harm (missile_hit_party).</summary>
