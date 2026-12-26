@@ -4,13 +4,14 @@
 //   game_text read GAME              lays the texts out: begriffe.txt (the names) and blatt-NN.txt (all else, scene by scene)
 //   game_text check GAME [SHEET...]  measures and checks what is filled in, all of it or the sheets named; pruefung.txt says what
 //   game_text build GAME             checks all and writes what is right to texte.txt, the file the game reads
+//   game_text package GAME [FOLDER]  packs texte.txt for the players into FOLDER (default: where texte.txt lies), and checks it (Packing.cs)
 //
 // GAME: menzo or prophet. The game's files are found as the engine finds them (DREAMFORGE_DATA_PATH or data-path.txt at the
-// repository's root) and only read. Everything written lies in the folder beside the game's, named after it with "_de":
+// repository's root) and only read. Everything else written lies in the folder beside the game's, named after it with "_de":
 // the sheets in its folder arbeit, texte.txt in it. read never touches a file in which something was filled in. A nummern.txt
 // beside begriffe.txt gives names by their number (Glossary.cs); all three commands read it, and it goes before begriffe.txt.
 //
-// The sheets hold the game's texts and the file their translation: neither goes into the repository. The output here is
+// The sheets hold the game's texts, the file and the package their translation: none goes into the repository. The output here is
 // numbers only.
 using System;
 using System.Collections.Generic;
@@ -22,9 +23,9 @@ using DreamForge.Games;
 using DreamForge.Simulation;
 
 string[] games = { Menzoberranzan.Profile.Key, StoneProphet.Profile.Key };
-if (args.Length < 2 || !games.Contains(args[1]) || args[0] != "check" && args.Length > 2)
+if (args.Length < 2 || !games.Contains(args[1]) || args[0] != "check" && args.Length > (args[0] == "package" ? 3 : 2))
 {
-    Console.Error.WriteLine($"usage: game_text read|check|build {string.Join("|", games)}, check also with the sheets to check (blatt-03)");
+    Console.Error.WriteLine($"usage: game_text read|check|build|package {string.Join("|", games)}, check also with the sheets to check (blatt-03), package with the folder to write to");
     return 2;
 }
 string key = args[1];
@@ -33,6 +34,7 @@ for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Paren
         DataPaths.HostCandidates = new[] { Path.Combine(d.FullName, DataPaths.FileName) };
 string folder = DataPaths.GermanFolder(key, null);
 if (folder == null) return Fail($"no folder of {key} in {DataPaths.FileName}");
+if (args[0] == "package") return Packing.Run(key, folder, Path.GetFullPath(args.Length > 2 ? args[2] : folder)) is string problem ? Fail(problem) : 0;
 string work = Path.Combine(folder, "arbeit"), list = Path.Combine(work, Glossary.FileName);
 var catalog = new Catalog(key);
 var sheets = Sheets.Split(catalog);

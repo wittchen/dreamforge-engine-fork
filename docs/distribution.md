@@ -148,6 +148,8 @@ pictures* in the game list ([hd-textures.md](hd-textures.md#ready-made-pictures)
 
   The notes name the models, their authors and CC BY-NC-SA 4.0, as the notice at the start of each package does. Set the
   SHA-256 GitHub shows for each file against the table before the program that names it goes out.
+- **German texts** of *Menzoberranzan* and *Stone Prophet* are loaded the same way, from a release of their own, `texts-1`;
+  it isn't out yet, and until then the game list doesn't offer them ([translation.md](translation.md#the-package)).
 - **It doesn't disturb the self-update**, by the source of the Velopack version in use
   ([`GithubSource.cs`](https://github.com/velopack/velopack/blob/1.2.161/src/lib-csharp/Sources/GithubSource.cs),
   [`GitBase.cs`](https://github.com/velopack/velopack/blob/1.2.161/src/lib-csharp/Sources/GitBase.cs)): the check reads the newest

@@ -2144,9 +2144,11 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Formats.HdPackage` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Formats.HdPicture` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Formats.IsoImage` | Addition | reads the game's CD image; the original reads its disc through DOS |
+| `DreamForge.Formats.PackageLock` | Addition | HD pictures and German texts the player can load; the original has only its own |
 | `DreamForge.Formats.SaveGame.ReadContainers` | Inferred | the block is found between the game clock and the ambient light read from the end of the file; capacities that don't fill it exactly mean another layout, so nothing is taken |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Inferred | ambient light and boost are read from the end of the file, behind the built-in characters; a save without the optional charges, templates and open containers would give other bytes |
 | `DreamForge.Formats.SaveGame.ReadGameState` | Addition | a missile count whose missiles, spell panel members and game clock reach into the block found from the file's end rejects the file with a message (review finding N24, 18.12.2026); the original reads the file in order and would take those bytes as its missiles |
+| `DreamForge.Formats.TextPackage` | Addition | German texts the player can load; the original has them in English only |
 | `DreamForge.Formats.UmlautGlyphs` | Addition | Thomas, 25.12.2026: Menzoberranzan and Stone Prophet in German; the originals' fonts have no German letters |
 | `DreamForge.Formats.ViewTables.ParseAngles` | Placeholder | only the largest of the original's three window sizes, its default |
 | `DreamForge.Formats.XmidiFile.Intervals` | Addition | the driver learns a song's end by playing it (its status DONE, pfa_seq.c end_sequence); the simulation, which plays no sequence, counts it ahead from the events |
@@ -2400,6 +2402,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.OptionsScreen.Run` | Addition | the original polls the buttons without pause; here once a tick |
 | `DreamForge.Simulation.OptionsScreen.Run` | Addition | a level's music fades in only when there is a level |
 | `DreamForge.Simulation.OptionsScreen.Set` | Addition | a level's music fades in and the fog limit follows only when there is a level |
+| `DreamForge.Simulation.PackageInfo` | Addition | HD pictures and German texts the player can load; the original has only its own |
 | `DreamForge.Simulation.PaintedWord` | Addition | Thomas, 25.12.2026: Menzoberranzan and Stone Prophet in German; the originals' pictures have English words |
 | `DreamForge.Simulation.PartyDrive.Accelerate` | Addition | the owner, 24.12.2026: a key for forward or back and one for a sidestep held together walk at a slant of 45 degrees; in the original the key pressed last walks alone. One key alone walks as in the original |
 | `DreamForge.Simulation.PartyDrive.FullBack` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
@@ -2549,6 +2552,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.TextEntry.IsSpace` | Inferred | codes from 0x80 up are none, as for IsAlnum |
 | `DreamForge.Simulation.TextEntry.Typed` | Addition | the presentation sends a typed character, not the key's press and release; the press goes in and the release is left out, so a key typed while the game draws is still there at its next read |
 | `DreamForge.Simulation.TextEntry.WaitKey` | Addition | a key without a code (0) is waited over; the original returns 0 for it, which the save's name takes as its first key. In text entry no such key comes: the presentation sends only keys with a code |
+| `DreamForge.Simulation.TextInstall` | Addition | German texts the player can load; the original has them in English only |
 | `DreamForge.Simulation.TextWrap.Draw` | Addition | a word wider than the line is printed with the rest of the text and ends the wrapping; the original prints it again on every next line without end (no text of the game has such a word) |
 | `DreamForge.Simulation.ThrownItems.Launch` | Addition | the presentation redraws the floor items (FiguresChanged) |
 | `DreamForge.Simulation.ThrownItems.Step` | Placeholder | the thrower's portrait marked for redrawing (portrait_dirty) is the presentation's: the presentation draws the party strip from the state (PlayScreen.Compose with the game state) and decides when |
@@ -2589,6 +2593,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Games.GameProfile.Default` | Addition | one engine program with a game list; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.FacingFromArguments` | Addition | the facing of the player build's start at a level and cell, for the owner's checks (the lead, 18.12.2026: Thomas had to turn to face the figure); the original starts from a save |
 | `DreamForge.Games.GameProfile.FilmsFromArguments` | Addition | any film and the credits by a start option (Thomas, 22 December 2026) |
+| `DreamForge.Games.GameProfile.GermanTexts` | Addition | German texts the player can load; the original has them in English only |
 | `DreamForge.Games.GameProfile.HdPictures` | Addition | HD pictures the player can load; the original has only its own art |
 | `DreamForge.Games.GameProfile.KeyFromArguments` | Addition | one engine program for all games; the original starts each game with its own program |
 | `DreamForge.Games.GameProfile.MusicFadeFromArguments` | Addition | the fades' time given on the command line (Thomas, 20.12.2026: the waits for the fades as the original's, their time settable); the original's is fixed |

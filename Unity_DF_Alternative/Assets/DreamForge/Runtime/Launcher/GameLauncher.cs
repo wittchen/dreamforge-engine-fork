@@ -36,6 +36,8 @@ namespace DreamForge.Launcher
             /// <summary>The game's HD folder and what it holds, for "Get HD pictures"; null when the game can't start, has no package or no HD folder can be named.</summary>
             public string HdFolder;
             public HdPicturesStatus Hd;
+            /// <summary>The folder of the game's German texts, for "Get German texts"; null when there is no package for it or nothing in it for this folder (TextInstall.Due).</summary>
+            public string TextsFolder;
             /// <summary>The edition the language switch can set up (GameProfile.Edition): it lies in the launcher's catalog beside the one data-path.txt names; else null.</summary>
             public GameSource OtherEdition;
             /// <summary>How the edition in the chosen language stands.</summary>
@@ -157,6 +159,8 @@ namespace DreamForge.Launcher
                     catch (Exception e) { Debug.LogWarning($"[Launcher] {profile.Key}: no title picture: {e.GetType().Name}: {e.Message}"); }
                     try { LookForHdPictures(game); }
                     catch (Exception e) { Debug.LogWarning($"[HD] {profile.Key}: the HD folder can't be looked at: {e.GetType().Name}: {e.Message}"); }
+                    try { LookForTexts(game); }
+                    catch (Exception e) { Debug.LogWarning($"[Texts] {profile.Key}: the folder of the German texts can't be looked at: {e.GetType().Name}: {e.Message}"); }
                 }
                 LookForEditions(game);
                 Debug.Log($"[Launcher] {profile.Key}: {game.Check.Readiness}" + (game.Picture != null ? ", title picture" : "")
@@ -292,12 +296,16 @@ namespace DreamForge.Launcher
             CheckGames();
         }
 
-        // ---- HD pictures ----
+        // ---- HD pictures and German texts ----
         // "Get HD pictures" on a tile loads the game's package and makes the pictures from it and the player's original
-        // (HdPicturesJob, docs/hd-textures.md). Only a click goes on the network; one game at a time.
+        // (HdPicturesJob, docs/hd-textures.md); "Get German texts" does the same with texte.txt while the program speaks
+        // German (docs/translation.md). Only a click goes on the network; one of them at a time.
 
-        /// <summary>The last run of each game since the list opened, by the game's key.</summary>
+        /// <summary>The last run of each game since the list opened, by the game's key; of its German texts by <see cref="TextsKey"/>.</summary>
         readonly Dictionary<string, HdPicturesJob> hdJobs = new Dictionary<string, HdPicturesJob>();
+        HdDownload download = new HdDownload();
+
+        static string TextsKey(Game game) => game.Profile.Key + "-texts";
 
         bool HdRunning => hdJobs.Values.Any(j => j.Running);
 
@@ -311,13 +319,60 @@ namespace DreamForge.Launcher
             Debug.Log($"[HD] {game.Profile.Key}: {HdPicturesJob.Line(null, game.Hd, package)}; {folder}");
         }
 
+        static void LookForTexts(Game game)
+        {
+            var package = game.Profile.GermanTexts;
+            string folder = package?.Release != null ? DataPaths.GermanFolder(game.Profile.Key, null) : null;
+            if (folder != null && TextInstall.Due(folder, package)) game.TextsFolder = folder;
+        }
+
         /// <summary>
-        /// The tile's line on the HD pictures from <paramref name="top"/> down, its bar and its button right of Play. Without
+        /// The tile's lines on the HD pictures and the German texts from <paramref name="top"/> down, and their buttons right of
+        /// Play, one above the other when both have one. A run, and why it failed, has the room of both lines. Without
         /// <paramref name="canStart"/> (another run, a setup, an update) the button of a game that isn't loading is off, as Play is.
         /// </summary>
-        void DrawHdPictures(Game game, Rect info, float top, bool canStart)
+        void DrawPackages(Game game, Rect info, float top, bool canStart)
         {
-            if (game.HdFolder == null) return;
+            hdJobs.TryGetValue(game.Profile.Key, out var hdJob);
+            hdJobs.TryGetValue(TextsKey(game), out var textsJob);
+            var get = new Rect(info.x + 224, info.y + 200, info.width - 248, 76);
+            bool texts = game.TextsFolder != null && German, textsButton = texts && textsJob?.Now.Stage != HdStage.Done;
+            bool hd = game.HdFolder != null, hdButton = hd && !(hdJob?.Now.Status ?? game.Hd).InPlace;
+            bool textsAlone = texts && textsJob != null && (textsJob.Running || textsJob.Now.Stage == HdStage.Failed && hdJob?.Running != true);
+            bool hdAlone = !textsAlone && hdJob != null && (hdJob.Running || hdJob.Now.Stage == HdStage.Failed);
+            var upper = hdButton && textsButton ? new Rect(get.x, get.y, get.width, 36) : get;
+            var lower = hdButton && textsButton ? new Rect(get.x, get.y + 40, get.width, 36) : get;
+            if (hd) DrawHdPictures(game, info, textsAlone ? (float?)null : top, upper, canStart);
+            if (!texts) return;
+            if (hd && !textsAlone) top += look.Status.CalcHeight(new GUIContent(HdPicturesJob.Line(hdJob?.Now, hdJob?.Now.Status ?? game.Hd, game.Profile.HdPictures)), info.width - 48);
+            bool room = top <= info.y + 170;      // for a line at least; none under a long warning
+            DrawTexts(game, info, hdAlone || !room ? (float?)null : top, lower, canStart);
+        }
+
+        /// <summary>The line and the button of the German texts; <paramref name="top"/> null: no line.</summary>
+        void DrawTexts(Game game, Rect info, float? top, Rect get, bool canStart)
+        {
+            hdJobs.TryGetValue(TextsKey(game), out var job);
+            var view = job?.Now;
+            bool failed = view?.Stage == HdStage.Failed, done = view?.Stage == HdStage.Done, running = view != null && job.Running;
+            var colour = running ? TextColour : failed ? WarningColour : done ? ReadyColour : Dim;
+            if (top is float y) GUI.Label(new Rect(info.x + 24, y, info.width - 48, info.y + 200 - y), HdPicturesJob.TextsLine(view), look.Colour(look.Status, colour));
+            if (done) return;
+            string text = running ? In("Cancel", "Abbrechen") : failed ? In("Try again", "Noch einmal") : In("Get German texts", "Deutsche Texte laden");
+            if (!running && !canStart) GUI.Label(get, text, look.Colour(PackageButton(get), Dim));
+            else if (GUI.Button(get, text, PackageButton(get)))
+            {
+                if (running) job.Cancel();
+                else hdJobs[TextsKey(game)] = HdPicturesJob.StartTexts(game.Profile.Key, game.Profile.GermanTexts, game.TextsFolder, download, line => Debug.Log("[Texts] " + line));
+            }
+        }
+
+        /// <summary>A button's style, with smaller letters where two share the room of one.</summary>
+        GUIStyle PackageButton(Rect r) => r.height < 76 ? look.ButtonLow : look.ButtonOff;
+
+        /// <summary>The line on the HD pictures, its bar and its button; <paramref name="top"/> null: neither line nor bar.</summary>
+        void DrawHdPictures(Game game, Rect info, float? top, Rect get, bool canStart)
+        {
             string key = game.Profile.Key;
             var package = game.Profile.HdPictures;
             hdJobs.TryGetValue(key, out var job);
@@ -325,19 +380,18 @@ namespace DreamForge.Launcher
             var there = view?.Status ?? game.Hd;
             bool running = view != null && (view.Stage == HdStage.Loading || view.Stage == HdStage.Writing), failed = view?.Stage == HdStage.Failed;
             var colour = running ? TextColour : failed ? WarningColour : !there.InPlace ? Dim : there.NotMatching == 0 ? ReadyColour : WarningColour;
-            GUI.Label(new Rect(info.x + 24, top, info.width - 48, info.y + 200 - top), HdPicturesJob.Line(view, there, package), look.Colour(look.Status, colour));
-            var get = new Rect(info.x + 224, info.y + 200, info.width - 248, 76);
+            if (top is float y) GUI.Label(new Rect(info.x + 24, y, info.width - 48, info.y + 200 - y), HdPicturesJob.Line(view, there, package), look.Colour(look.Status, colour));
             if (running)
             {
-                Bar(new Rect(info.x + 24, top + 40, info.width - 48, 12), view.Total > 0 ? (float)view.Done / view.Total : 0);
-                if (GUI.Button(get, In("Cancel", "Abbrechen"), look.ButtonOff)) job.Cancel();
+                if (top is float line) Bar(new Rect(info.x + 24, line + 40, info.width - 48, 12), view.Total > 0 ? (float)view.Done / view.Total : 0);
+                if (GUI.Button(get, In("Cancel", "Abbrechen"), PackageButton(get))) job.Cancel();
             }
             else if (failed || !there.InPlace)
             {
                 string text = failed ? In("Try again", "Noch einmal") : In("Get HD pictures", "HD-Bilder laden");
-                if (!canStart) GUI.Label(get, text, look.Colour(look.ButtonOff, Dim));
-                else if (GUI.Button(get, text, look.ButtonOff))
-                    hdJobs[key] = HdPicturesJob.Start(key, package, game.HdFolder, new HdDownload(), line => Debug.Log("[HD] " + line));
+                if (!canStart) GUI.Label(get, text, look.Colour(PackageButton(get), Dim));
+                else if (GUI.Button(get, text, PackageButton(get)))
+                    hdJobs[key] = HdPicturesJob.Start(key, package, game.HdFolder, download, line => Debug.Log("[HD] " + line));
             }
         }
 
@@ -863,10 +917,11 @@ namespace DreamForge.Launcher
             if (game.Check.CanStart && game.Edition == EditionState.Missing) state += In(". Starts in German: no English edition found", ". Startet auf Englisch: keine deutsche Ausgabe gefunden");
             var colour = game.Check.Readiness == GameReadiness.Ready ? ReadyColour : game.Check.Readiness == GameReadiness.Warning ? WarningColour : Dim;
             var stateStyle = look.Colour(look.Status, colour);
-            // The HD line follows the state: at its place under "Ready", further down under a warning of several lines.
-            float hdTop = game.HdFolder == null ? info.y + 190 : Mathf.Clamp(info.y + 76 + stateStyle.CalcHeight(new GUIContent(state), info.width - 48), info.y + 112, info.y + 148);
+            // The packages' lines follow the state: at its place under "Ready", further down under a warning of several lines.
+            bool texts = game.TextsFolder != null && German;      // its two lines need the room the HD line keeps below the state
+            float hdTop = game.HdFolder == null && !texts ? info.y + 190 : Mathf.Clamp(info.y + 76 + stateStyle.CalcHeight(new GUIContent(state), info.width - 48), info.y + (texts ? 102 : 112), info.y + 148);
             GUI.Label(new Rect(info.x + 24, info.y + 70, info.width - 48, hdTop - info.y - 70), state, stateStyle);
-            DrawHdPictures(game, info, hdTop, canStart);
+            DrawPackages(game, info, hdTop, canStart);
             var play = new Rect(info.x + 24, info.y + 200, 180, 76);
             if (canStart)
             {

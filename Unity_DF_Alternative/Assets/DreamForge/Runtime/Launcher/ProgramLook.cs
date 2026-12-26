@@ -24,6 +24,8 @@ namespace DreamForge.Launcher
         public readonly GUIStyle Heading, Subheading, Title, Small, Status, Version;
         /// <summary>A button to press or a switch that is on, and one in the background or a switch that is off.</summary>
         public readonly GUIStyle Button, ButtonOff;
+        /// <summary><see cref="ButtonOff"/> with half its height: two over each other in its place.</summary>
+        public readonly GUIStyle ButtonLow;
         /// <summary>A page that scrolls: its text, with bold and slanted words, and its bar.</summary>
         public readonly GUIStyle Page, PageBar, PageThumb;
 
@@ -41,6 +43,7 @@ namespace DreamForge.Launcher
             Version.alignment = TextAnchor.UpperRight;
             Button = MakeButton(ButtonColour, 34);
             ButtonOff = MakeButton(ButtonOffColour, 30);
+            ButtonLow = MakeButton(ButtonOffColour, 24);
             Page = new GUIStyle(Small) { richText = true };
             PageBar = new GUIStyle { normal = { background = Solid(ButtonOffColour) } };
             PageThumb = new GUIStyle { normal = { background = Solid(Dim) }, fixedWidth = 20 };

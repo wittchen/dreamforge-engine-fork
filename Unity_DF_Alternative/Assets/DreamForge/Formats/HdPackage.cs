@@ -6,7 +6,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using DreamForge.Core;
@@ -36,7 +35,7 @@ namespace DreamForge.Formats
         const int Version = 1;
         /// <summary>Mixed into every key, so that keys made here fit nothing else. No secret: what keeps a picture locked is the original's entry.</summary>
         const string KeyText = "DreamForge HD picture 1";
-        const int IvSize = 16, CheckSize = 32, MaxNotice = 1 << 16, MaxPictures = 1 << 16, MaxLocked = 1 << 26;
+        const int MaxNotice = 1 << 16, MaxPictures = 1 << 16, MaxLocked = 1 << 26;
 
         // The RES number and nothing but digits, so that a name can't lead out of the folder. \z, not $: that would allow a line break.
         static readonly Regex NameForm = new Regex(@"\A(0|[1-9][0-9]{0,4})(_p?(0|[1-9][0-9]{0,4}))?\.png\z", RegexOptions.CultureInvariant);
@@ -73,18 +72,18 @@ namespace DreamForge.Formats
                 if (Encoding.ASCII.GetString(r.ReadBytes(Magic.Length)) != Magic) throw new InvalidDataException("no HD package");
                 int version = r.ReadUInt16();
                 if (version != Version) throw new InvalidDataException($"an HD package of version {version}; this program reads version {Version}");
-                package.Notice = Text(r, MaxNotice);
-                package.Game = Text(r, 64);
+                package.Notice = PackageLock.Text(r, MaxNotice);
+                package.Game = PackageLock.Text(r, 64);
                 int count = r.ReadInt32();
                 if (count < 0 || count > MaxPictures) throw new InvalidDataException($"{count} pictures");
                 var entries = new List<HdPackageEntry>(count);
                 var names = new HashSet<string>(StringComparer.Ordinal);
                 for (int i = 0; i < count; i++)
                 {
-                    var e = new HdPackageEntry { Res = r.ReadByte(), Name = Text(r, 32), Offset = r.ReadInt64(), Length = r.ReadInt32() };
+                    var e = new HdPackageEntry { Res = r.ReadByte(), Name = PackageLock.Text(r, 32), Offset = r.ReadInt64(), Length = r.ReadInt32() };
                     if (e.Res > 9 || !IsPictureName(e.Name, out e.Entry)) throw new InvalidDataException($"picture {i} has a name that isn't allowed");
                     if (!names.Add(e.ResName + "/" + e.Name)) throw new InvalidDataException($"{e.ResName}/{e.Name} is there twice");
-                    if (e.Length < IvSize + CheckSize || e.Length > MaxLocked || e.Offset < 0 || e.Offset > from.Length - e.Length)
+                    if (e.Length < PackageLock.Extra || e.Length > MaxLocked || e.Offset < 0 || e.Offset > from.Length - e.Length)
                         throw new InvalidDataException($"{e.ResName}/{e.Name} lies outside the package");
                     entries.Add(e);
                 }
@@ -93,15 +92,6 @@ namespace DreamForge.Formats
             catch (EndOfStreamException) { throw new InvalidDataException("the package ends inside its directory"); }
             catch (ArgumentException e) { throw new InvalidDataException("the package's directory holds broken text", e); }
             return package;
-        }
-
-        static string Text(BinaryReader r, int most)
-        {
-            int n = r.ReadInt32();
-            if (n < 0 || n > most) throw new InvalidDataException($"a text of {n} bytes");
-            var bytes = r.ReadBytes(n);
-            if (bytes.Length != n) throw new EndOfStreamException();
-            return new UTF8Encoding(false, true).GetString(bytes);
         }
 
         /// <summary>
@@ -118,7 +108,7 @@ namespace DreamForge.Formats
                 if (n <= 0) throw new EndOfStreamException();
                 got += n;
             }
-            byte[] packed = Unlock(locked, Key(Game, e, original));
+            byte[] packed = PackageLock.Unlock(locked, Key(Game, e, original));
             return packed == null ? null : Unpack(packed);
         }
 
@@ -137,7 +127,7 @@ namespace DreamForge.Formats
             if (res < 0 || res > 9 || !IsPictureName(name, out int entry)) throw new ArgumentException($"RES{res}/{name} is no picture's name");
             if (original == null || original.Length == 0) throw new ArgumentException($"RES{res}/{name}: its entry in the original is empty, so nothing could lock it");
             var e = new HdPackageEntry { Res = res, Entry = entry, Name = name };
-            byte[] bytes = Lock(Pack(picture), Key(game, e, original));
+            byte[] bytes = PackageLock.Lock(Pack(picture), Key(game, e, original));
             e.Length = bytes.Length;
             return new Locked { Entry = e, Bytes = bytes };
         }
@@ -212,61 +202,9 @@ namespace DreamForge.Formats
             return b;
         }
 
-        // ---- the lock ----
-        // AES-256-CBC, then HMAC-SHA256 over the start value and the encrypted bytes (Unity's runtime has no AES-GCM). The start
-        // value comes from the picture itself, so the same input gives the same bytes and two pictures under one key still differ.
-        // AesManaged and SHA256Managed by name, not through their Create(): that finds the class by reflection, where the build's stripping can have removed it.
+        // ---- the lock (PackageLock) ----
 
-        static byte[] Key(string game, HdPackageEntry e, byte[] original)
-        {
-            using var h = new HMACSHA256(Encoding.ASCII.GetBytes(KeyText));
-            byte[] about = Encoding.UTF8.GetBytes($"{game}\0{e.ResName}\0{e.Entry}\0{e.Name}\0");
-            h.TransformBlock(about, 0, about.Length, null, 0);
-            h.TransformFinalBlock(original, 0, original.Length);
-            return h.Hash;
-        }
-
-        static byte[] Derive(byte[] key, string use)
-        {
-            using var h = new HMACSHA256(key);
-            return h.ComputeHash(Encoding.ASCII.GetBytes(use));
-        }
-
-        static byte[] Lock(byte[] plain, byte[] key)
-        {
-            byte[] checkKey = Derive(key, "check"), iv = new byte[IvSize];
-            using (var h = new HMACSHA256(Derive(key, "start"))) Array.Copy(h.ComputeHash(plain), iv, IvSize);
-            using var aes = new AesManaged { Key = Derive(key, "encrypt"), IV = iv, Mode = CipherMode.CBC, Padding = PaddingMode.PKCS7 };
-            using var lockIt = aes.CreateEncryptor();
-            byte[] body = lockIt.TransformFinalBlock(plain, 0, plain.Length);
-            var all = new byte[IvSize + CheckSize + body.Length];
-            iv.CopyTo(all, 0);
-            Check(checkKey, iv, 0, body, 0, body.Length).CopyTo(all, IvSize);
-            body.CopyTo(all, IvSize + CheckSize);
-            return all;
-        }
-
-        /// <summary>The packed picture, or null when the key or the bytes are wrong; nothing is decrypted before the check has passed.</summary>
-        static byte[] Unlock(byte[] all, byte[] key)
-        {
-            int start = IvSize + CheckSize;
-            byte[] check = Check(Derive(key, "check"), all, 0, all, start, all.Length - start);
-            int differs = 0;
-            for (int i = 0; i < CheckSize; i++) differs |= check[i] ^ all[IvSize + i];
-            if (differs != 0) return null;
-            var iv = new byte[IvSize];
-            Array.Copy(all, iv, IvSize);
-            using var aes = new AesManaged { Key = Derive(key, "encrypt"), IV = iv, Mode = CipherMode.CBC, Padding = PaddingMode.PKCS7 };
-            using var unlock = aes.CreateDecryptor();
-            return unlock.TransformFinalBlock(all, start, all.Length - start);
-        }
-
-        static byte[] Check(byte[] key, byte[] iv, int ivAt, byte[] body, int bodyAt, int bodyLength)
-        {
-            using var h = new HMACSHA256(key);
-            h.TransformBlock(iv, ivAt, IvSize, null, 0);
-            h.TransformFinalBlock(body, bodyAt, bodyLength);
-            return h.Hash;
-        }
+        static byte[] Key(string game, HdPackageEntry e, byte[] original) =>
+            PackageLock.Key(KeyText, $"{game}\0{e.ResName}\0{e.Entry}\0{e.Name}\0", original);
     }
 }

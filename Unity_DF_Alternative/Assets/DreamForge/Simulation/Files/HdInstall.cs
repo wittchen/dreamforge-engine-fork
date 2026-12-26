@@ -12,9 +12,9 @@ using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
-    /// <summary>Which HD package belongs to a game; the values come from tools/hd_package.</summary>
-    [NotOriginal(NotOriginalKind.Addition, "HD pictures the player can load; the original has only its own art")]
-    public sealed class HdPackageInfo
+    /// <summary>A package a player can load for a game, on the fork's GitHub.</summary>
+    [NotOriginal(NotOriginalKind.Addition, "HD pictures and German texts the player can load; the original has only its own")]
+    public class PackageInfo
     {
         /// <summary>The tag of the GitHub release that holds the package, apart from the program's own releases.</summary>
         public string Release;
@@ -24,6 +24,12 @@ namespace DreamForge.Simulation
         public long Size;
         /// <summary>Its SHA-256 in small hex digits; a file with another one is never unpacked.</summary>
         public string Sha256;
+    }
+
+    /// <summary>Which HD package belongs to a game; the values come from tools/hd_package.</summary>
+    [NotOriginal(NotOriginalKind.Addition, "HD pictures the player can load; the original has only its own art")]
+    public sealed class HdPackageInfo : PackageInfo
+    {
         /// <summary>How many pictures it holds.</summary>
         public int Pictures;
     }
@@ -91,7 +97,7 @@ namespace DreamForge.Simulation
         static string Edition(string game) => DataPaths.OwnKey(DataPaths.Load(out _), game);
 
         /// <summary>An empty file is what a power cut can leave of a picture, so it counts as missing; a link has no size of its own on Windows and counts.</summary>
-        static bool IsThere(FileInfo f) => f.Exists && (f.Length > 0 || (f.Attributes & FileAttributes.ReparsePoint) != 0);
+        internal static bool IsThere(FileInfo f) => f.Exists && (f.Length > 0 || (f.Attributes & FileAttributes.ReparsePoint) != 0);
 
         /// <summary>
         /// Unpacks <paramref name="packageFile"/> into <paramref name="hdFolder"/> with the originals of <paramref name="game"/>.
@@ -145,10 +151,17 @@ namespace DreamForge.Simulation
             return result;
         }
 
-        static void WriteNote(string hdFolder, HdPackageInfo info, HdPackage package, string edition, HdUnpackResult result)
+        /// <summary>A package's notice as comment lines of a note that <see cref="DataPaths.Parse"/> reads.</summary>
+        internal static string Commented(string notice)
         {
             var text = new StringBuilder();
-            foreach (string line in package.Notice.Replace("\r", "").TrimEnd('\n').Split('\n')) text.Append(("# " + line).TrimEnd()).Append('\n');
+            foreach (string line in notice.Replace("\r", "").TrimEnd('\n').Split('\n')) text.Append(("# " + line).TrimEnd()).Append('\n');
+            return text.ToString();
+        }
+
+        static void WriteNote(string hdFolder, HdPackageInfo info, HdPackage package, string edition, HdUnpackResult result)
+        {
+            var text = new StringBuilder(Commented(package.Notice));
             text.Append($"#\n# Written by DreamForge, which reads the lines below to know that these pictures are in place.\n");
             text.Append($"release = {info.Release}\n{PackageKey} = {info.Sha256}\n{EditionKey} = {edition}\npictures = {package.Entries.Count}\n{NotMatchingKey} = {result.NotMatching}\n");
             Directory.CreateDirectory(hdFolder);

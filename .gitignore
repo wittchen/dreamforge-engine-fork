@@ -444,6 +444,8 @@ gog.game
 /tools/game_text/obj/
 *.dfhd
 *.dfhd.part
+*.dfde
+*.dfde.part
 
 # --- Reference hashes of the OPL core from ymfm itself (tools/ymfm_ref/): the ymfm copy and binaries stay local ---
 !/tools/ymfm_ref/dump/*.csproj

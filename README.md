@@ -52,7 +52,7 @@ All pictures below are taken in the engine with [HD pictures](#hd-pictures).
 
 1. Start **DreamForge**. The game list looks for the games in Steam; **Set up** unpacks what it needs ([how it works](docs/first-time-setup.md)).
 2. A copy from elsewhere, such as GOG, or a Mac, where the Steam client presumably doesn't install these Windows games: **Choose folder** and pick the game's folder. GOG's games hold the same files as Steam's ([compared](docs/data-setup.md#steam-and-gog)).
-3. **Play**. **English | Deutsch** in the settings is the language of DreamForge itself, and of *Strahd's Possession* when your copy has its German edition, as the one from Steam does. The screens and messages of the other two games are in German as well; their stories, conversations and items need a German text file beside the game and are English without it. That translation is being finished and can't be downloaded yet ([details](docs/translation.md)).
+3. **Play**. **English | Deutsch** in the settings is the language of DreamForge itself, and of *Strahd's Possession* when your copy has its German edition, as the one from Steam does. The screens and messages of the other two games are in German as well; their stories, conversations and items need a German text file beside the game and are English without it. That file is an unofficial translation which will open only beside your own copy of the original; it can't be downloaded yet ([details](docs/translation.md#the-package)).
 
 At every start DreamForge looks for a new version and updates itself on a click; saves and settings stay. More on the warnings, updates and what goes over the network: [docs/distribution.md](docs/distribution.md).
 

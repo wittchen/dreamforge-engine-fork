@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Loads a game's HD package from the fork's GitHub release, only on the player's click (docs/distribution.md, "HD pictures").
+// Loads a game's HD package or its German texts from the fork's GitHub release, only on the player's click (docs/distribution.md, "HD pictures").
 // Unity-free: the tests compile it against a server of their own.
 using System;
 using System.IO;
@@ -31,7 +31,7 @@ namespace DreamForge.Launcher
                                                                               "keine Verbindung zu GitHub. Was schon da ist, bleibt.");
         public static readonly BothLanguages NotThePackage = new BothLanguages("what came back isn't the package. Try again later.",
                                                                                "zurück kam etwas anderes als das Paket. Versuch es später noch einmal.");
-        static readonly BothLanguages NoFolder = new BothLanguages("the HD folder can't be made or reached.", "der HD-Ordner lässt sich nicht anlegen oder erreichen.");
+        static readonly BothLanguages NoFolder = new BothLanguages("the folder for it can't be made or reached.", "der Ordner dafür lässt sich nicht anlegen oder erreichen.");
         static readonly BothLanguages Damaged = new BothLanguages("the package arrived damaged and was thrown away.", "das Paket kam beschädigt an und wurde verworfen.");
 
         readonly string releases;
@@ -45,14 +45,14 @@ namespace DreamForge.Launcher
         }
 
         /// <summary>Where <see cref="Get"/> keeps the package, also a part of it after a stop.</summary>
-        public static string PartFile(HdPackageInfo package, string folder) => Path.Combine(folder, package.File + ".part");
+        public static string PartFile(PackageInfo package, string folder) => Path.Combine(folder, package.File + ".part");
 
         /// <summary>
         /// Loads the package into <paramref name="folder"/>, going on where an earlier try stopped, and checks it. Gives the
         /// path of the whole, right file, which the caller deletes once it is unpacked. Throws <see cref="HdDownloadFailed"/>,
         /// OperationCanceledException, and what the disk throws.
         /// </summary>
-        public async Task<string> Get(HdPackageInfo package, string folder, Action<long> progress, CancellationToken cancel)
+        public async Task<string> Get(PackageInfo package, string folder, Action<long> progress, CancellationToken cancel)
         {
             try { Directory.CreateDirectory(folder); }
             catch (IOException e) { throw new HdDownloadFailed(NoFolder, e); }   // a link to a drive that isn't plugged in, for one
@@ -71,7 +71,7 @@ namespace DreamForge.Launcher
             throw new HdDownloadFailed(Damaged);
         }
 
-        async Task Load(HdPackageInfo package, FileStream file, Action<long> progress, CancellationToken cancel)
+        async Task Load(PackageInfo package, FileStream file, Action<long> progress, CancellationToken cancel)
         {
             using var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };   // a slow line may take long; silence is timed below
             using var request = new HttpRequestMessage(HttpMethod.Get, releases + package.Release + "/" + package.File);

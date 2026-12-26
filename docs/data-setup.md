@@ -68,7 +68,7 @@ prophet.cd      = /games/data/prophet_cd
 
 `install` is the folder that holds `CODE.2`; `cd` is the one that holds `RES9`.
 
-German texts for *Menzoberranzan* and *Stone Prophet* need no line of their own: the engine looks for `texte.txt` in the folder named after `install` with `_de` (`/games/Menzoberranzan_de`) when the program's language is German. Without it the game is in English ([translation.md](translation.md)).
+German texts for *Menzoberranzan* and *Stone Prophet* need no line of their own: the engine looks for `texte.txt` in the folder named after `install` with `_de` (`/games/Menzoberranzan_de`) when the program's language is German. Without it the game is in English ([translation.md](translation.md)). The game list can fetch the file on a click once its package is out ([translation.md](translation.md#the-package)); one of your own stays as it is.
 
 Where the engine looks, in this order:
 
