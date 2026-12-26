@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -12,7 +14,7 @@ namespace DreamForge.World
 {
     /// <summary>
     /// Unity's input as the simulation's raw events (docs/architecture.md, "Control flow"): the keys of
-    /// <see cref="SimulationKeys.Table"/> going down and up (never repeats, so a held key stays held across frames), the
+    /// <see cref="SimulationKeys.Table"/> with the player's own (<see cref="Use"/>) going down and up (never repeats, so a held key stays held across frames), the
     /// pointer in the play screen's pixels with its buttons, a key or button pressed and let go within the frame as a press
     /// and its release, a held one let go and pressed again within it as its release and a press
     /// (<see cref="SimulationFrameInput"/>), Unity's hit on a floor item under a click in the view, the
@@ -27,7 +29,7 @@ namespace DreamForge.World
     /// </summary>
     public sealed class SimulationInput : IDisposable
     {
-        readonly Key[] keys;
+        Key[] keys;
         readonly int[] scans;
         readonly HashSet<int> down = new HashSet<int>();
         readonly HashSet<int> swallowed = new HashSet<int>();
@@ -44,23 +46,21 @@ namespace DreamForge.World
         (int Col, int Row, int Buttons) pointer = (-1, -1, -1);
         Vector2 capturedRest;
 
-        public SimulationInput()
+        public SimulationInput(KeyBindings bindings)
         {
-            keys = new Key[SimulationKeys.Table.Length];
-            scans = new int[keys.Length];
-            for (int i = 0; i < keys.Length; i++)
-            {
-                keys[i] = (Key)Enum.Parse(typeof(Key), SimulationKeys.Table[i].Key);
-                scans[i] = SimulationKeys.Table[i].Scan;
-            }
+            scans = SimulationKeys.Table(bindings).Select(e => e.Scan).ToArray();
+            Use(bindings);
             textKeys = new Key[SimulationKeys.TextKeys.Length];
             textCodes = new int[textKeys.Length];
             for (int i = 0; i < textKeys.Length; i++)
             {
-                textKeys[i] = (Key)Enum.Parse(typeof(Key), SimulationKeys.TextKeys[i].Key);
+                textKeys[i] = SystemKeys.Named(SimulationKeys.TextKeys[i].Key);
                 textCodes[i] = SimulationKeys.TextKeys[i].Code;
             }
         }
+
+        /// <summary>From now on these are the keys. One still held goes up by itself, as the game knows it by its scan code.</summary>
+        public void Use(KeyBindings bindings) => keys = SimulationKeys.Table(bindings).Select(e => SystemKeys.Named(e.Key)).ToArray();
 
         /// <summary>Stops listening to the keyboard's text input.</summary>
         public void Dispose()
@@ -86,7 +86,7 @@ namespace DreamForge.World
             var pressed = new List<int>();
             if (kb != null)
                 for (int i = 0; i < keys.Length; i++)
-                    if (kb[keys[i]].isPressed || kb[keys[i]].wasPressedThisFrame) pressed.Add(scans[i]);
+                    if (keys[i] != Key.None && (kb[keys[i]].isPressed || kb[keys[i]].wasPressedThisFrame)) pressed.Add(scans[i]);
             SimulationFrameInput.Swallow(swallowed, down, pressed, typed);
         }
 
@@ -133,6 +133,7 @@ namespace DreamForge.World
                 if (kb != null)
                     for (int i = 0; i < keys.Length; i++)
                     {
+                        if (keys[i] == Key.None) continue;
                         var key = kb[keys[i]];
                         if (key.isPressed)
                         {
@@ -178,8 +179,34 @@ namespace DreamForge.World
         /// <summary>On macOS, a command key of <paramref name="kb"/> is held.</summary>
         public static bool CommandHeld(Keyboard kb) => Mac && kb != null && (kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed);
 
-        /// <summary>The keyboard for the engine's keys (M, H, C and the like): none while the command key is held.</summary>
-        public static Keyboard EngineKeyboard => CommandHeld(Keyboard.current) ? null : Keyboard.current;
+        /// <summary>The keyboard for the engine's keys (M, H, C and the like): none while the command key is held, or while the menu waits for a key to give an action.</summary>
+        public static Keyboard EngineKeyboard => SimulationKeys.Choosing || CommandHeld(Keyboard.current) ? null : Keyboard.current;
+
+        /// <summary>The Input System's key of that name; None for null.</summary>
+        public static Key Named(string key) => key == null ? Key.None : (Key)Enum.Parse(typeof(Key), key);
+
+        // What stands on the keys that give no letter.
+        static readonly Dictionary<string, (string English, string German)> Names = new Dictionary<string, (string, string)>
+        {
+            ["UpArrow"] = ("\u2191", "\u2191"), ["DownArrow"] = ("\u2193", "\u2193"), ["LeftArrow"] = ("\u2190", "\u2190"), ["RightArrow"] = ("\u2192", "\u2192"),
+            ["Space"] = ("Space", "Leertaste"), ["Tab"] = ("Tab", "Tab"), ["Delete"] = ("Del", "Entf"), ["Insert"] = ("Ins", "Einfg"), ["Home"] = ("Home", "Pos1"), ["End"] = ("End", "Ende"),
+            ["PageUp"] = ("Page up", "Bild auf"), ["PageDown"] = ("Page down", "Bild ab"), ["ContextMenu"] = ("Menu", "Menü"),
+            ["LeftAlt"] = ("Left Alt", "Alt links"), ["RightAlt"] = ("Right Alt", "Alt rechts"), ["LeftCtrl"] = ("Left Ctrl", "Strg links"), ["RightCtrl"] = ("Right Ctrl", "Strg rechts"),
+            ["Numpad0"] = ("Num 0", "Num 0"), ["NumpadDivide"] = ("Num /", "Num /"), ["NumpadMultiply"] = ("Num *", "Num *"), ["NumpadPeriod"] = ("Num .", "Num ,"), ["NumpadEquals"] = ("Num =", "Num ="),
+        };
+
+        /// <summary>What stands on a key, for the player: the letter the keyboard's language gives it, which changes with that language while the key keeps its place; a dash for none.</summary>
+        public static string Label(string key)
+        {
+            if (key == null) return "\u2013";
+            if (Names.TryGetValue(key, out var name)) return ProgramText.In(name.English, name.German);
+            string shown = key[0] == 'F' && key.Length > 1 ? null : Keyboard.current?[Named(key)].displayName;
+            return string.IsNullOrWhiteSpace(shown) || char.IsControl(shown[0]) ? key : shown.ToUpperInvariant();
+        }
+
+        /// <summary>The key of an action, for the player; quick load's with the Shift it needs.</summary>
+        public static string Label(KeyBindings bindings, GameKey what, int slot = 0) =>
+            (what == GameKey.QuickLoad && bindings.Key(what, slot) != null ? ProgramText.In("Shift + ", "Umschalt + ") : "") + Label(bindings.Key(what, slot));
 
         /// <summary>
         /// The developer's helps are on: in the editor only. Off, the lines of the on-screen log don't show (OnScreenLog; its

@@ -2268,13 +2268,14 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.GameMenu.Run` | Addition | the menu is open for the presentation (GameState.MenuOpen) while it runs |
 | `DreamForge.Simulation.GameMenu.Run` | Addition | without the game's menu layout (SpellTables.Menu) there is no menu: only the request is cleared |
 | `DreamForge.Simulation.GameMenu.RunEntry` | Addition | one way for the panel of the later games and the engine's menu over the play screen; without a map's layout the automap entry does nothing |
-| `DreamForge.Simulation.GamePause.Message` | Addition | Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel; the original says: Game is paused...Press 'P' to continue |
+| `DreamForge.Simulation.GamePause.Message` | Addition | Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel, and 25.12.2026: every key can be changed; the original says: Game is paused...Press 'P' to continue |
 | `DreamForge.Simulation.GamePause.Run` | Addition | a P pressed and let go between two ticks also ends the pause (the request its press posts is read); the original reads the key without pause, the simulation once a tick; so a P held at the start, let go and pressed again within one tick is missed, and P must be pressed once more |
 | `DreamForge.Simulation.GameSetup` | Addition | the first-time setup; the original is installed from its disc by its own installer |
 | `DreamForge.Simulation.GameState.EnemyKnownFor` | Addition | Thomas, 25.12.2026: the pause when an enemy comes into view |
 | `DreamForge.Simulation.GameState.FigurePace` | Addition | the figures' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100 |
 | `DreamForge.Simulation.GameState.FigurePaceRest` | Addition | what is left of a figure turn at the figures' pace (FigurePace) |
 | `DreamForge.Simulation.GameState.HandPace` | Addition | the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100 |
+| `DreamForge.Simulation.GameState.PauseKey` | Addition | Thomas, 25.12.2026: every key can be changed; the original's are fixed |
 | `DreamForge.Simulation.GameState.Phrase` | Addition | each language of the original has a program of its own with its sentences in it |
 | `DreamForge.Simulation.GameState.ProgramGerman` | Addition | the program's own texts in two languages; the original's are in the language of its edition |
 | `DreamForge.Simulation.GameState.ReadSave` | Placeholder | a save without the block of templates is not supported (the original keeps the program's start values when a template is not read whole): the templates are the records the layout finds from the end of the file; the portraits redrawn are the presentation's; the party's records are the save's own objects, their caster bits recomputed |

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Audio;
 using DreamForge.Core;
 using DreamForge.Data;
@@ -54,7 +55,7 @@ namespace DreamForge.World
         SequenceRunner runner;
         SimulationInput input;
         double tickRest;
-        bool pumping;
+        bool pumping, keysRested;
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
         LevelState shownState;
         /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without and while the art of PlayStyle.Original is on show.</summary>
@@ -213,6 +214,34 @@ namespace DreamForge.World
             }
         }
         PlaySettings rules;
+        /// <summary>Which key does what.</summary>
+        public KeyBindings Keys
+        {
+            get => keys;
+            set
+            {
+                keys = value;
+                input?.Use(keys);
+            }
+        }
+        KeyBindings keys;
+
+        /// <summary>A key of the engine's own went down in this frame. None does while the game takes text or the menu waits for a key.</summary>
+        public bool Pressed(GameKey what)
+        {
+            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;
+            for (int slot = 0; kb != null && slot < KeyBindings.Slots; slot++)
+                if (keys.Key(what, slot) is { } key && kb[SystemKeys.Named(key)].wasPressedThisFrame) return true;
+            return false;
+        }
+
+        // The pause key for the pause's message, in the letters of the game's font; the name of its place when the font lacks one of them.
+        string PauseLabel()
+        {
+            string label = GameFont.Coded(SystemKeys.Label(keys, GameKey.Pause));
+            var font = g.Art?.Font(g.Art.Layout?.Message?.Font ?? MessageLine.Font);
+            return font == null || label.All(c => font.Advance(c) > 0) ? label : keys.Key(GameKey.Pause) ?? "-";
+        }
 
         void Awake()
         {
@@ -227,6 +256,7 @@ namespace DreamForge.World
             HdPictures = shownHd = settings.Presentation.HdPictures;
             SmoothCamera = settings.Presentation.InBetweenFrames;
             rules = settings.Play;
+            keys = settings.Keys;
             var party = GetComponent<PartyPanel>();
             if (party != null) party.DisplaySize = settings.Presentation.DisplaySize;
             Style = shownStyle = settings.Presentation.Style;
@@ -281,7 +311,7 @@ namespace DreamForge.World
                 runner = nextRunner;
                 screens.Layers = g.Screen;
                 input?.Dispose();
-                input = new SimulationInput();
+                input = new SimulationInput(keys);
                 SimulationKeys.TextEntry = false;
                 sceneVersion = -1;
                 shownLevel = -1;
@@ -356,11 +386,14 @@ namespace DreamForge.World
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
             float lookTurn = Captured ? 0 : player.TakeLookTurn();   // the captured motion turns the party already; mouse look would turn it twice
-            var events = input.Collect(Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
+            if (keysRested && !SimulationKeys.Choosing) input.Swallow(Keyboard.current);     // the key chosen in the menu stays there
+            keysRested = SimulationKeys.Choosing;
+            var events = input.Collect(keysRested ? null : Keyboard.current, Pointer, Buttons, Taps, Repressed, SightKind, SightIndex, captured, lookTurn, clockwise, clickNext,
                                        g.Input.TextEntry, g.Input.Key != 0);
             if (g.Input.MouseLook != MouseLook || g.Input.Looking != Looking) events.Insert(0, InputEvent.Look(MouseLook, Looking));   // before the clicks it is about; a new game's state gets it anew
             if (g.Style != Style) events.Insert(0, InputEvent.Style(Style));
             g.ProgramGerman = ProgramText.German;
+            g.PauseKey = PauseLabel();
             if (NextHand) events.Add(InputEvent.NextHand());
             NextHand = false;
             events.AddRange(chosen);
@@ -396,7 +429,7 @@ namespace DreamForge.World
 
         void OnDestroy()
         {
-            SimulationKeys.TextEntry = false;   // the next scene's engine keys work again
+            SimulationKeys.TextEntry = SimulationKeys.Choosing = false;   // the next scene's engine keys work again
             input?.Dispose();
         }
 

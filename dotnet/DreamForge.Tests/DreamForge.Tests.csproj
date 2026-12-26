@@ -32,6 +32,7 @@
     <Compile Include="$(EngineSrc)Runtime/Update/MacUpdateLock.cs" Link="Update/MacUpdateLock.cs" />
     <!-- The settings file's reader and writer; the game list and the game read it through Unity's persistentDataPath. -->
     <Compile Include="$(EngineSrc)Runtime/Settings/EngineSettings.cs" Link="Settings/EngineSettings.cs" />
+    <Compile Include="$(EngineSrc)Runtime/Settings/KeyBindings.cs" Link="Settings/KeyBindings.cs" />
     <Compile Include="$(EngineSrc)Runtime/Settings/ProgramText.cs" Link="Settings/ProgramText.cs" />
     <!-- The key table and mouse look's turn for the simulation; the Unity half (SimulationInput) reads the keys. -->
     <Compile Include="$(EngineSrc)Runtime/World/SimulationKeys.cs" Link="World/SimulationKeys.cs" />

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The presentation's input to the simulation that needs no Unity (Runtime/World/SimulationKeys.cs): the key table with
-// the original's scan codes (revenloft-re src/engine/input/keystate_data.c, src/app/code2/main.c), the engine's keys kept
-// out, the point a key's click on a portrait goes to, mouse look's turn in hundredths of a degree and the camera's yaw
+// the original's scan codes (revenloft-re src/engine/input/keystate_data.c, src/app/code2/main.c), the point a key's click on a portrait goes to, mouse look's turn in hundredths of a degree and the camera's yaw
 // while the rules haven't taken the turn yet.
 using System.Linq;
 using DreamForge.Games;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 using DreamForge.World;
 using NUnit.Framework;
@@ -13,13 +13,40 @@ namespace DreamForge.Tests.World
 {
     public class SimulationKeysTests
     {
-        static int Scan(string key) => SimulationKeys.Table.Single(e => e.Key == key).Scan;
+        static (string Key, int Scan)[] Table => SimulationKeys.Table(new KeyBindings());
+        static int Scan(string key) => Table.Single(e => e.Key == key).Scan;
 
+        /// <summary>The keys and codes as they were before the player could change them; the engine's own keys never go in.</summary>
         [Test]
-        public void EngineKeysNeverGoToTheSimulation()
+        public void TheDefaultsAreTheOldKeys()
         {
-            Assert.That(SimulationKeys.Table.Select(e => e.Key), Is.Unique, "each key once");
-            Assert.That(SimulationKeys.Table.Select(e => e.Key).Intersect(SimulationKeys.EngineKeys), Is.Empty);
+            var old = new (string, int)[]
+            {
+                ("UpArrow", 0x48), ("DownArrow", 0x50), ("LeftArrow", 0x4B), ("RightArrow", 0x4D),
+                ("Numpad7", 0x47), ("Numpad8", 0x48), ("Numpad9", 0x49), ("Numpad4", 0x4B), ("Numpad5", 0x4C), ("Numpad6", 0x4D),
+                ("Numpad1", 0x4F), ("Numpad2", 0x50), ("Numpad3", 0x51),
+                ("T", 0x14), ("R", 0x13), ("Escape", 0x01), ("Space", 0x39), ("LeftShift", 0x2A), ("RightShift", 0x36),
+                ("W", 0x48), ("S", 0x50), ("A", 0x4B), ("D", 0x4D), ("B", 0x19), ("Q", 0x1F), ("Delete", 0x20),
+                ("F1", 0x3B), ("F2", 0x3C), ("F3", 0x3D), ("F4", 0x3E), ("NumpadPlus", 0x4E), ("NumpadMinus", 0x4A),
+            };
+            Assert.That(Table.Where(e => e.Key != null), Is.EquivalentTo(old));
+            var k = new KeyBindings();
+            string Engine(params GameKey[] of) => string.Join(" ", of.Select(what => $"{k.Key(what)}{KeyBindings.Scan(what)}"));
+            Assert.That(Engine(GameKey.MouseLook, GameKey.NextHand, GameKey.Inventory, GameKey.Inventory1, GameKey.Inventory2, GameKey.Inventory3, GameKey.Inventory4, GameKey.Frame, GameKey.PartyStrip, GameKey.OriginalMode),
+                        Is.EqualTo("M0 X0 C0 Digit10 Digit20 Digit30 Digit40 H0 P0 O0"));
+        }
+
+        /// <summary>A key changed goes in as the code of its action, and every code keeps its place, so a key held meanwhile goes up.</summary>
+        [Test]
+        public void AChangedKeyGoesInAsItsAction()
+        {
+            var k = new KeyBindings();
+            k.Set(GameKey.Pause, 0, "T");
+            k.Set(GameKey.TurnLeft, 0, "Comma");
+            var table = SimulationKeys.Table(k);
+            int Of(string key) => table.Single(e => e.Key == key).Scan;
+            Assert.That((Of("T"), Of("B"), Of("Comma")), Is.EqualTo((0x19, 0x14, 0x47)));
+            Assert.That(table.Select(e => e.Scan), Is.EqualTo(Table.Select(e => e.Scan)));
         }
 
         /// <summary>Delete goes in as the original's D, whose code the inventory screen takes as its drop key (S).</summary>
@@ -97,7 +124,7 @@ namespace DreamForge.Tests.World
         public void AKeyHeldWhenTextEntryEndsStaysOutUntilLetGo()
         {
             int esc = Scan("Escape");
-            var scans = SimulationKeys.Table.Select(e => e.Scan).ToArray();
+            var scans = Table.Select(e => e.Scan).ToArray();
             var down = new System.Collections.Generic.HashSet<int>();
             var swallowed = new System.Collections.Generic.HashSet<int>();
             var typed = new System.Collections.Generic.Queue<int>(new[] { (int)'X' });
@@ -125,7 +152,7 @@ namespace DreamForge.Tests.World
         public void AKeyPressedWithTheCommandKeyNeverReachesTheGame()
         {
             int q = Scan("Q"), w = Scan("W");
-            var scans = SimulationKeys.Table.Select(e => e.Scan).ToArray();
+            var scans = Table.Select(e => e.Scan).ToArray();
             var down = new System.Collections.Generic.HashSet<int> { w };
             var swallowed = new System.Collections.Generic.HashSet<int>();
             var events = new System.Collections.Generic.List<InputEvent>();

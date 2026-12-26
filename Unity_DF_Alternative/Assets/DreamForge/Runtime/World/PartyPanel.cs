@@ -212,21 +212,18 @@ namespace DreamForge.World
         void Update()
         {
             FollowPaletteSet();
-            var kb = SystemKeys.EngineKeyboard;   // none while Cmd is held: Cmd and a key is the system's
             var host = loader.Host;
-            if (SimulationKeys.TextEntry) return;   // the keys are the game's text
-            if (kb == null) return;
-            if (host != null && host.State != null)
+            if (host == null) return;
+            if (host.State != null)
             {
                 // The engine's shortcut: C (the first member there) and 1-4 click a portrait; the game decides what it opens.
                 int member = -1;
-                if (kb.cKey.wasPressedThisFrame) member = Array.FindIndex(host.State.Party, c => c != null && !c.IsEmpty);
-                var keys = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key };
-                for (int i = 0; i < keys.Length; i++)
-                    if (keys[i].wasPressedThisFrame) member = i;
+                if (host.Pressed(GameKey.Inventory)) member = Array.FindIndex(host.State.Party, c => c != null && !c.IsEmpty);
+                for (int i = 0; i < GameState.PartySize; i++)
+                    if (host.Pressed(GameKey.Inventory1 + i)) member = i;
                 if (member >= 0) host.OpenInventory(member);
             }
-            if (kb.pKey.wasPressedThisFrame) panelVisible = !panelVisible;
+            if (host.Pressed(GameKey.PartyStrip)) panelVisible = !panelVisible;
         }
 
         void OnGUI()

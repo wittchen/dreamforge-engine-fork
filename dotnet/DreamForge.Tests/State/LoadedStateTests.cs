@@ -115,6 +115,7 @@ namespace DreamForge.Tests.State
             ("DescMessage, DescMessageText, DescMessageUntil, PanelSelected, PanelY, SpellSlots, SpellBook, SpellPanelLines, SpellPanelMember", "set when the inventory, the book or the panel opens"),
             ("MessageText", "read only while a message is pending, and none is"),
             ("ProgramGerman", "the program's language, which the presentation sets with each frame's input"),
+            ("PauseKey", "the player's key for the pause, which the presentation sets with each frame's input"),
             ("WalkingPace, Enemies, PauseOnSight, Autosaves", "the player's settings of the rules, which no save holds and the presentation sets (ALoadLeavesThePlayersSettings)"),
             ("ActiveHand", "the hand last used, which no save holds, moved on where it can do nothing"),
             ("Random, FigurePaceRest, prophet: Story.desertSong", "counts that go on: the random numbers, the part of a figures' step, the desert's two songs in turn"),

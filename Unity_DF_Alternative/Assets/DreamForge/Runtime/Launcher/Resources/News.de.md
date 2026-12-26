@@ -8,6 +8,7 @@
 - **Menzoberranzan und Stone Prophet auf Deutsch, der erste Teil:** Menüs, Knöpfe, Titelmenüs, Kompass, Charakterbogen, Erschaffung der Figuren, Fragen und Meldungen. Filme haben Untertitel. Geschichten, Gespräche, Gegenstände und Zauber sind noch englisch. Namen können Ä, Ö, Ü und ß enthalten.
 - **Ein Menü für alle drei Spiele:** Esc öffnet es, mit Rasten, Zaubern, Karte, Optionen, Speichern und Laden, Mouse look, Original mode und der Sprache. Spielstände zeigen ein Bild und ihr Datum; ältere haben kein Bild.
 - **Einstellungen im Menü:** vier Seiten, Bild, Ton, Steuerung und Spiel, für alle drei Spiele: HD-Bilder, weiche Kamera, Bildrate, Größe der Anzeige, Tempo der Maus beim Umsehen, Lauftempo. Änderungen gelten sofort.
+- **Eigene Tasten:** Esc, *Optionen*, *Steuerung*, *Tasten*: Dort lässt sich jede Taste ändern, zwei je Handlung, für alle drei Spiele. Ist eine Taste vergeben, kannst du tauschen. Drehen geht auch ohne Ziffernblock, sobald du ihm eine Taste gibst.
 - **Leichtere Kämpfe:** Gegner können langsamer oder sehr langsam sein, und das Spiel kann anhalten, sobald einer auftaucht. Beides ist aus, bis du es wählst.
 - **Pfeil und Bogen:** Pfeile richten in *Strahd's Possession* jetzt Schaden an, wie in den anderen beiden Spielen, und der Pfeil gegen Untote tötet Untote. Im Original mode bleiben sie wirkungslos.
 - **Automatisch speichern:** Das Spiel speichert von selbst in jedem neuen Gebiet und alle 10 Minuten, auf drei eigenen Plätzen; nicht, solange Gegner in der Nähe sind, und nie im Original mode. Im Menü lässt es sich abschalten.

@@ -938,9 +938,10 @@ namespace DreamForge.Launcher
         {
             var p = engineSettings.Presentation;
             bool original = p.Style == PlayStyle.Original;
-            Row(0, "Original mode", original, In("Its walking, fights, pointer and pictures, without the two below; O in play", "Laufen, Kampf, Zeiger und Bilder wie damals, ohne die zwei unten; Taste O"),
+            string Key(GameKey what) => World.SystemKeys.Label(engineSettings.Keys, what);
+            Row(0, "Original mode", original, In($"Its walking, fights, pointer and pictures, without the two below; {Key(GameKey.OriginalMode)} in play", $"Laufen, Kampf, Zeiger und Bilder wie damals, ohne die zwei unten; Taste {Key(GameKey.OriginalMode)}"),
                 () => p.Style = p.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original, () => $"style {p.Style}");
-            Row(1, "Mouse look", p.MouseLook == MouseLook.Look, In("In play: hold the right button to look around, M on or off, X next hand", "Im Spiel: rechte Maustaste zum Umsehen halten, M an/aus, X nächste Hand"),
+            Row(1, "Mouse look", p.MouseLook == MouseLook.Look, In($"In play: hold the right button to look around, {Key(GameKey.MouseLook)} on or off, {Key(GameKey.NextHand)} next hand", $"Im Spiel: rechte Maustaste zum Umsehen halten, {Key(GameKey.MouseLook)} an/aus, {Key(GameKey.NextHand)} nächste Hand"),
                 () => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
             Row(2, In("Smooth camera", "Weiche Kamera"), p.InBetweenFrames, In("The camera glides between the original's pictures", "Die Kamera gleitet zwischen den Bildern des Originals"),
                 () => p.InBetweenFrames = !p.InBetweenFrames, () => $"in-between frames {(p.InBetweenFrames ? "on" : "off")}");

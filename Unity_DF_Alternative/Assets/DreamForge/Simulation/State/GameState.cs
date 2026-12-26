@@ -412,6 +412,10 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the program's own texts in two languages; the original's are in the language of its edition")]
         public bool ProgramGerman;
 
+        /// <summary>What stands on the player's pause key, for the pause's message (<see cref="GamePause.Message"/>); the presentation sets it with each frame's input.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: every key can be changed; the original's are fixed")]
+        public string PauseKey = "B";
+
         /// <summary>Shows <paramref name="text"/> in the message line from the next frame for <see cref="MessageTicks"/> ticks.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_msg_post")]
         public void PostMessage(string text)

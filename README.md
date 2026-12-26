@@ -58,18 +58,28 @@ At every start DreamForge looks for a new version and updates itself on a click;
 
 ## Controls
 
-The games play with the original's mouse and keyboard. What this engine adds:
+The games play with the original's mouse and keyboard. These are the keys until you change them (**Esc**, *Options*, *Controls*, *Keys*):
 
 | Key | What it does |
 |---|---|
 | **W A S D** or arrows | walk and step sideways; two together walk at a slant |
-| **Esc** | the menu: rest, pray, memorize spells, map, save, load, options, quit; on the game's own screens, back |
+| **7** and **9** on the number pad | turn; for a keyboard without one, *Turn left* and *Turn right* take any free key |
+| **Esc** | the menu: rest, pray, memorize spells, map, save, load, options, quit; on the game's own screens, back. Always Esc |
+| **B** | pause, and on again |
+| **Q**, **Shift + R** | quick save, quick load |
+| **T** | the time of day |
+| **C**, **1** to **4** | the inventory of the first member, or of member 1 to 4 |
+| **Del** | in the inventory, drops what you hold |
+| **F1** to **F4** | gives what you hold to member 1 to 4 (*Stone Prophet*) |
+| **Space** | the mouse walks and turns, as in the original; again, and it is free |
 | **M** | mouse look on or off (off by default; the game list has the same switch) |
 | **O** | original mode on or off, at any time in play (off by default; the game list has the same switch) |
 | **H** | the original's frame away, the view in the whole window with a party strip |
 | **P** | the party strip away or back |
 
-The pointer is always free. With **mouse look** on, the right button looks around as well:
+An action can have two keys, and the keys hold for all three games. If a key is another action's already, the page says so and offers to swap the two. Esc, Enter, Backspace, Shift, Cmd and what the number pad does stay as they are. On another keyboard layout the page shows the letters of that keyboard.
+
+Unless Space has captured it, the pointer is free. With **mouse look** on, the right button looks around as well:
 
 | Input | What it does |
 |---|---|
@@ -85,8 +95,8 @@ Over something you can take or use, the pointer is a hand; over someone you can 
 - **The menu** is the same in all three games; the clock stands while it is open. Mouse look, original mode and the language switch there too. Each save shows a picture, its name and its date; one made before this version, or in the original, has no picture. The same page loads a game from the title, and after a defeat in *Stone Prophet*.
 - **Options** in the menu are on four tabs. Changes hold at once. Beside the games' own options stand these, which hold for all three games:
   - *Picture:* **HD pictures** on or off, **Smooth camera** (the camera glides instead of moving in steps; the game list has the same switch; off by default), **Frame rate** (30, 60 or the display's; 60 by default) and **Display size**, the size of the menu and of the party strip without the frame (75 to 120 %).
-  - *Controls:* **Mouse sensitivity** for mouse look (25 to 300 %).
-  - *Game:* **Walking pace** (50 to 150 %, not in step movement); **Enemies**, who can walk and strike slower or much slower while your own blows stay as fast; **Pause on sight**, which stops the game when an enemy comes into view (**B** goes on); and **Autosave**. Slower enemies and the pause are off until you choose them.
+  - *Controls:* **Mouse sensitivity** for mouse look (25 to 300 %) and **Keys**, the page where every key can be changed.
+  - *Game:* **Walking pace** (50 to 150 %, not in step movement); **Enemies**, who can walk and strike slower or much slower while your own blows stay as fast; **Pause on sight**, which stops the game when an enemy comes into view (the pause key, **B**, goes on); and **Autosave**. Slower enemies and the pause are off until you choose them.
 - **Autosave** is on by default: the game saves by itself in every new area and every 10 minutes of play, into three slots of its own by turns, and never over your own saves. While enemies are near it waits.
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.

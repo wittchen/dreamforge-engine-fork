@@ -2246,9 +2246,8 @@ namespace DreamForge.World
                 sb.Append($"  debug colours; ceiling: {(LevelTextures.HasSky(h) ? "sky (grey)" : "tile " + h.CeilingTile)}\n");
             sb.Append($"  spawn cell ({spawn.x}, {spawn.y}); doors {meshes.DoorCells}; items lying {items.Count}\n  {SpriteStats}\n");
             sb.Append("  controls: the original's clicks: hold the left button in the view to move or turn (zones), click an item to take it and the view to throw it, " +
-                          "a portrait for the inventory (a right click leaves it, Delete drops the held item); the top right button for the menu; " +
-                          "arrow keys, W/A/S/D and the keypad move, T, R, B, Q, Space and Shift go to the game as its keys; C and 1-4 click a portrait; " +
-                          "M mouse look, X its next hand, O as the original, P party panel, H game screen frame, Esc release" +
+                          "a portrait for the inventory (a right click leaves it); the top right button for the menu; the keypad moves; keys: " +
+                          string.Join(", ", Enumerable.Range(0, KeyBindings.Count).Select(i => (GameKey)i).Where(k => host.Keys.Key(k) != null).Select(k => $"{k} {host.Keys.Key(k)}")) +
                           (SystemKeys.DeveloperHelps ? "; in the editor only: L on-screen log, - = texel aspect, Tab top-down view\n" : "\n"));
             sb.Append("  wall-type legend (map char, index, debug RGB, cells):");
             foreach (var kv in meshes.WallTypeCells)

@@ -84,7 +84,8 @@ namespace DreamForge.Settings
     /// <summary>
     /// The settings file: <c>{ "presentation": { "mouseLook": "Look", "lookSensitivity": 0.12, "inBetweenFrames": false, "style": "Modern",
     /// "hdPictures": true, "frameRate": "Sixty", "displaySize": 100 }, "play": { "walkingPace": 100, "enemies": "Normal", "pauseOnSight": false,
-    /// "autosave": true }, "language": "de", "newsShown": "0.6.0" }</c>. A missing or
+    /// "autosave": true }, "keys": { "pause": ["T"] }, "language": "de", "newsShown": "0.6.0" }</c>, in "keys" only what differs
+    /// from the defaults (<see cref="KeyBindings"/>). A missing or
     /// broken file, a missing value or one the engine doesn't know means the default, which is the original's
     /// behaviour (of the style the fork's, of autosave on). Saving keeps everything else in the file (sections and values of later versions); a file that couldn't
     /// be read is never written over (<see cref="Problem"/>).
@@ -98,10 +99,11 @@ namespace DreamForge.Settings
                      InBetweenKey = "inBetweenFrames", StyleKey = "style",
                      HdPicturesKey = "hdPictures", FrameRateKey = "frameRate", DisplaySizeKey = "displaySize",
                      PlayKey = "play", WalkingPaceKey = "walkingPace", EnemiesKey = "enemies", PauseOnSightKey = "pauseOnSight", AutosaveKey = "autosave",
-                     LanguageKey = "language", OldLanguagesKey = "languages", NewsKey = "newsShown";
+                     KeysKey = "keys", LanguageKey = "language", OldLanguagesKey = "languages", NewsKey = "newsShown";
 
         public readonly PresentationSettings Presentation = new PresentationSettings();
         public readonly PlaySettings Play = new PlaySettings();
+        public readonly KeyBindings Keys = new KeyBindings();
 
         /// <summary>
         /// The language of the program and of every game that has an edition in it: <see cref="ProgramText.EnglishCode"/> or
@@ -208,6 +210,7 @@ namespace DreamForge.Settings
             Name(section?[EnemiesKey], ref play.Enemies, log);
             Flag(section?[PauseOnSightKey], ref play.PauseOnSight, log);
             Flag(section?[AutosaveKey], ref play.Autosave, log);
+            settings.Keys.Read(settings.file[KeysKey], log);
             return settings;
         }
 
@@ -275,6 +278,9 @@ namespace DreamForge.Settings
             section[EnemiesKey] = Play.Enemies.ToString();
             section[PauseOnSightKey] = Play.PauseOnSight;
             section[AutosaveKey] = Play.Autosave;
+            section = Section(KeysKey);
+            Keys.Write(section);
+            if (section.Count == 0) file.Remove(KeysKey);
             file[LanguageKey] = Language;
             if (NewsShown != null) file[NewsKey] = NewsShown;
             else file.Remove(NewsKey);      // a save that failed may have set it

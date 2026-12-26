@@ -10,7 +10,7 @@ using DreamForge.Core;
 namespace DreamForge.Simulation
 {
     /// <summary>What the menu shows; none while it is closed and while an entry of it runs.</summary>
-    public enum OverlayPage { None, Main, Options, Load, Save }
+    public enum OverlayPage { None, Main, Options, Load, Save, Keys }
 
     /// <summary>A slot of the saves as the menu shows it: its name and when it was written, null for an empty one.</summary>
     public readonly struct OverlaySlot
@@ -45,6 +45,8 @@ namespace DreamForge.Simulation
         public const int Resume = 8, Back = 9, Option = 10, Slot = 11;
         // The first page's keys, the quick save's and the quick load's as in the game.
         const int QuickSave = 12, QuickLoad = 13;
+        /// <summary>On the page of the options: the page of the keys, which is the presentation's; back leads to the options.</summary>
+        public const int Keys = 14;
 
         /// <summary>For the main loops, right after their frame: Escape opens the game's menu, except in <see cref="PlayStyle.Original"/>.</summary>
         public static IEnumerable<Request> OnEscape(GameState g)
@@ -146,6 +148,7 @@ namespace DreamForge.Simulation
                                 back = Keyboard.TakeEscape(g);
                             }
                         }
+                        else if (e.Code == Keys && o.Page == OverlayPage.Options) o.Page = OverlayPage.Keys;
                         else if (e.Code == Slot && o.Page == OverlayPage.Load && !o.Slots[e.X].Empty)
                         {
                             o.Naming = e.X;
@@ -174,6 +177,12 @@ namespace DreamForge.Simulation
                     {
                         chosen.Value = Resume;
                         yield break;
+                    }
+                    if (o.Page == OverlayPage.Keys)
+                    {
+                        o.Choices.Clear();
+                        o.Page = OverlayPage.Options;
+                        continue;
                     }
                     editor = StopNaming(g);
                     if (changed) SaveOptions(g);

@@ -9,6 +9,9 @@ using DreamForge.Launcher;
 using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
+using UnityEngine.InputSystem;
+// DreamForge.Simulation has its own Keyboard (the original's input); here it is the Input System's.
+using Keyboard = UnityEngine.InputSystem.Keyboard;
 using static DreamForge.Settings.ProgramText;
 
 namespace DreamForge.World
@@ -18,7 +21,8 @@ namespace DreamForge.World
     /// (<see cref="SimulationHost.Choose"/>), by the mouse or by the arrows and Enter; Escape is the game's. The world stays
     /// visible, darkened but for the options, which show in it. The switches on the right are the presentation's own: mouse
     /// look and the original's mode for the running game, as M and O, the language as in the game list. The options stand on
-    /// tabs; those from HdPictures on are settings.json's, for all three games, and not there in the original's mode. IMGUI, in the look of
+    /// tabs; those from HdPictures on are settings.json's, for all three games, and not there in the original's mode. One of them opens the
+    /// page of the keys (KeyBindings), which is settings.json's too. IMGUI, in the look of
     /// the program's screens (ProgramLook), laid out from the window's left edge at 1440 rows.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: one menu for the three games, in the program's language")]
@@ -40,9 +44,9 @@ namespace DreamForge.World
 
         // The options that settings.json holds, beside OptionsScreen's.
         const int HdPictures = 100, SmoothCamera = 101, Rate = 102, DisplaySize = 103, MouseSensitivity = 104,
-                  WalkingPace = 105, Enemies = 106, PauseOnSight = 107, Autosaves = 108;
+                  WalkingPace = 105, Enemies = 106, PauseOnSight = 107, Autosaves = 108, Keys = 109;
 
-        // The options by tab, with the note below a line.
+        // The options by tab, with the note below a line; {0} is the pause key.
         static readonly (BothLanguages Name, (int Option, string English, string German, BothLanguages Note)[] Lines)[] AllTabs =
         {
             (new BothLanguages("Picture", "Bild"), new (int, string, string, BothLanguages)[]
@@ -61,13 +65,13 @@ namespace DreamForge.World
             (new BothLanguages("Controls", "Steuerung"), new (int, string, string, BothLanguages)[]
             {
                 (MouseSensitivity, "Mouse sensitivity", "Mausempfindlichkeit", null), (OptionsScreen.ClickSpeed, "Double click", "Doppelklick", null),
-                (OptionsScreen.StepMovement, "Step movement", "Schrittweise gehen", null),
+                (OptionsScreen.StepMovement, "Step movement", "Schrittweise gehen", null), (Keys, "Keys", "Tasten", null),
             }),
             (new BothLanguages("Game", "Spiel"), new (int, string, string, BothLanguages)[]
             {
                 (WalkingPace, "Walking pace", "Lauftempo", null),
                 (Enemies, "Enemies", "Gegner", new BothLanguages("How fast they walk and strike.", "Wie schnell sie gehen und zuschlagen.")),
-                (PauseOnSight, "Pause on sight", "Pause bei Gegnern", new BothLanguages("Stops when an enemy appears; B goes on.", "Hält an, wenn ein Gegner auftaucht; weiter mit B.")),
+                (PauseOnSight, "Pause on sight", "Pause bei Gegnern", new BothLanguages("Stops when an enemy appears; {0} goes on.", "Hält an, wenn ein Gegner auftaucht; weiter mit {0}.")),
                 (Autosaves, "Autosave", "Automatisch speichern", new BothLanguages("In every new area and every 10 minutes.", "In jedem neuen Gebiet und alle 10 Minuten.")),
             }),
         };
@@ -88,7 +92,7 @@ namespace DreamForge.World
         (BothLanguages Name, (int Option, string English, string German, BothLanguages Note)[] Lines)[] tabs = AllTabs;
         int tab;
         OverlayPage shown;                          // as of the last Update
-        readonly int[] selected = new int[5];       // by page: the line the arrows and the pointer moved to
+        readonly int[] selected = new int[6];       // by page: the line the arrows and the pointer moved to
         Vector2 pointerAt;                          // where the pointer was last drawn; the line under it is taken only once it moves
         int sliding = -1, slidTo;                   // the option whose slider is held, and where; the game gets it when it is let go
         bool held;
@@ -109,7 +113,10 @@ namespace DreamForge.World
         {
             FreePictures();
             look?.Free();
+            SimulationKeys.Choosing = false;
         }
+
+        string KeyOf(GameKey what) => SystemKeys.Label(settings.Keys, what);
 
         int Count(OverlayPage page) =>
             page == OverlayPage.Main ? Entries.Length : page == OverlayPage.Options ? tabs[tab].Lines.Length : State.Overlay.Lines.Length;
@@ -133,6 +140,7 @@ namespace DreamForge.World
         void Pick(OverlayPage page, int line)
         {
             if (page == OverlayPage.Main) loader.Host.Choose(Entries[line].Choice);
+            else if (page == OverlayPage.Options && tabs[tab].Lines[line].Option == Keys) loader.Host.Choose(MenuOverlay.Keys);
             else if (page != OverlayPage.Options) loader.Host.Choose(MenuOverlay.Slot, State.Overlay.Lines[line]);
             else
             {
@@ -158,6 +166,7 @@ namespace DreamForge.World
                 case Enemies: return (int)settings.Play.Enemies;
                 case PauseOnSight: return settings.Play.PauseOnSight ? 1 : 0;
                 case Autosaves: return settings.Play.Autosave ? 1 : 0;
+                case Keys: return 0;     // a page of its own
                 default: return OptionsScreen.ValueOf(State, option);
             }
         }
@@ -278,6 +287,7 @@ namespace DreamForge.World
                 }
                 shown = page;
                 LetGo();
+                NoChoice();
                 if (page == OverlayPage.Options)
                 {
                     settings = ReadSettings();
@@ -292,6 +302,11 @@ namespace DreamForge.World
             }
             if (page != OverlayPage.Load && page != OverlayPage.Save) FreePictures();
             else if (picturesOf != State.Overlay.Slots) ReadPictures();
+            if (page == OverlayPage.Keys)
+            {
+                UpdateKeys();
+                return;
+            }
             var kb = SystemKeys.EngineKeyboard;
             if (page == OverlayPage.None || kb == null || State.Overlay.Naming != 0) return;     // while a name is typed the keys are its text
             if (page == OverlayPage.Options && kb.tabKey.wasPressedThisFrame) Turn((tab + 1) % tabs.Length);
@@ -333,6 +348,7 @@ namespace DreamForge.World
 
         void Change(int option, int step)
         {
+            if (option == Keys) return;
             int slider = SliderOf(option);
             if (ChoicesOf(option) is { } choices) Set(option, Mathf.Clamp(ValueOf(option) + step, 0, choices.Length - 1));
             else if (slider < 0) Set(option, step > 0 ? 1 : 0);
@@ -372,12 +388,12 @@ namespace DreamForge.World
                 cap = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
             }
             var before = GUI.matrix;
-            // The saves fill the window's height at 100 %, so they grow no further.
-            float size = shown == OverlayPage.Load || shown == OverlayPage.Save ? Mathf.Min(100, settings.Presentation.DisplaySize) : settings.Presentation.DisplaySize;
+            // The saves and the keys fill the window's height at 100 %, so they grow no further.
+            float size = shown == OverlayPage.Load || shown == OverlayPage.Save || shown == OverlayPage.Keys ? Mathf.Min(100, settings.Presentation.DisplaySize) : settings.Presentation.DisplaySize;
             float scale = Mathf.Min(Screen.height / Rows * size / 100, Screen.width / Widest);
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             var window = new Rect(0, 0, Screen.width / scale, Screen.height / scale);
-            if (shown != OverlayPage.Options) ProgramLook.Fill(window, Veil);      // what an option changes is judged in the world beside it
+            if (shown != OverlayPage.Options && shown != OverlayPage.Keys) ProgramLook.Fill(window, Veil);      // what an option changes is judged in the world beside it
             switch (shown)
             {
                 case OverlayPage.Main:
@@ -385,6 +401,7 @@ namespace DreamForge.World
                     DrawSwitches(window);
                     break;
                 case OverlayPage.Options: DrawOptions(window); break;
+                case OverlayPage.Keys: DrawKeyPage(window); break;
                 default: DrawSlots(window); break;
             }
             if (Event.current.type == EventType.Repaint) pointerAt = Event.current.mousePosition;
@@ -409,7 +426,7 @@ namespace DreamForge.World
             var at = Event.current.mousePosition;
             if (usable && State.Overlay.Naming == 0 && at != pointerAt && r.Contains(at)) selected[(int)shown] = i;
             if (selected[(int)shown] != i || !usable) return ProgramLook.Dim;
-            ProgramLook.Fill(r, shown == OverlayPage.Options ? OptionLine : ProgramLook.ButtonColour);
+            ProgramLook.Fill(r, shown == OverlayPage.Options || shown == OverlayPage.Keys ? OptionLine : ProgramLook.ButtonColour);
             ProgramLook.Fill(new Rect(r.x, r.y, 6, r.height), Edge);
             return ProgramLook.TextColour;
         }
@@ -436,8 +453,8 @@ namespace DreamForge.World
                 float end = width - Margin;
                 if (!usable) GUI.Label(new Rect(end - 420, y, 420, height), WhyNot(choice), look.Colour(right, ProgramLook.Dim));
                 else if (choice == MenuOverlay.Resume) KeyCap(end, y + height / 2, "Esc");
-                else if (choice == GameMenu.Save) WithKey(end, y, height, In("quick save", "Schnellspeichern"), "Q", beside);
-                else if (choice == GameMenu.Load) WithKey(end, y, height, In("quick load", "Schnellladen"), In("Shift R", "Umschalt R"), beside);
+                else if (choice == GameMenu.Save) WithKey(end, y, height, In("quick save", "Schnellspeichern"), KeyOf(GameKey.QuickSave), beside);
+                else if (choice == GameMenu.Load) WithKey(end, y, height, In("quick load", "Schnellladen"), KeyOf(GameKey.QuickLoad), beside);
                 if (usable && GUI.Button(r, GUIContent.none, GUIStyle.none)) Pick(OverlayPage.Main, i);
                 y += height;
             }
@@ -484,7 +501,7 @@ namespace DreamForge.World
 
         // ---- the switches ----
 
-        // Mouse look and the original's mode hold for the running game, as with M and O; the language is written to settings.json.
+        // Mouse look and the original's mode hold for the running game, as with their keys; the language is written to settings.json.
         void DrawSwitches(Rect window)
         {
             const float width = 640, inner = 44, button = 150;
@@ -497,7 +514,7 @@ namespace DreamForge.World
 
             y += 60;
             GUI.Label(new Rect(x, y, 330, 66), "Mouse look", look.Colour(entry, original ? ProgramLook.Dim : ProgramLook.TextColour));
-            KeyCap(end - button - 20, y + 33, "M");
+            KeyCap(end - button - 20, y + 33, KeyOf(GameKey.MouseLook));
             bool on = mouse.MouseLookOn;
             var at = new Rect(end - button, y, button, 66);
             if (original) GUI.Label(at, In("Off", "Aus"), look.Colour(look.ButtonOff, ProgramLook.Dim));
@@ -506,10 +523,10 @@ namespace DreamForge.World
 
             y += 170;
             GUI.Label(new Rect(x, y, 330, 66), "Original mode", look.Colour(entry, ProgramLook.TextColour));
-            KeyCap(end - button - 20, y + 33, "O");
+            KeyCap(end - button - 20, y + 33, KeyOf(GameKey.OriginalMode));
             if (GUI.Button(new Rect(end - button, y, button, 66), OnOff(original), original ? look.Button : look.ButtonOff))
                 loader.Host.Style = original ? PlayStyle.Modern : PlayStyle.Original;
-            Note(In("The original's look, controls and menu. O in the game leads back.", "Aussehen, Bedienung und Menü wie früher. Im Spiel führt O zurück."), ProgramLook.Dim);
+            Note(In($"The original's look, controls and menu. {KeyOf(GameKey.OriginalMode)} in the game leads back.", $"Aussehen, Bedienung und Menü wie früher. Im Spiel führt {KeyOf(GameKey.OriginalMode)} zurück."), ProgramLook.Dim);
 
             y += 190;
             if (look.LanguageSwitch(new Rect(x, y, end - x, 66)) is { } language) ChooseLanguage(language);
@@ -542,6 +559,10 @@ namespace DreamForge.World
                 int slider = SliderOf(option), value = ValueOf(option);
                 float x = control;
                 if (whyNot != null) GUI.Label(new Rect(x, y, width - Margin - x, height), whyNot, look.Colour(small, ProgramLook.Dim));
+                else if (option == Keys)
+                {
+                    if (GUI.Button(new Rect(x, y + 8, 240, height - 16), In("Change \u2026", "Ändern \u2026"), look.ButtonOff)) Pick(OverlayPage.Options, i);
+                }
                 else if (ChoicesOf(option) is { } choices) DrawChoices(new Rect(x, y + 8, width - Margin - x, height - 16), option, choices, value, gap);
                 else
                 {
@@ -554,7 +575,7 @@ namespace DreamForge.World
                 }
                 y += height;
                 if (note == null) continue;
-                GUI.Label(new Rect(control, y - 6, width - control, 40), In(note), look.Colour(small, ProgramLook.Dim));
+                GUI.Label(new Rect(control, y - 6, width - control, 40), string.Format(In(note), KeyOf(GameKey.Pause)), look.Colour(small, ProgramLook.Dim));
                 y += 40;
             }
             if (settingsProblem != null) DrawProblem(new Rect(width + 40, Margin, window.width - width - 40 - Margin, 0));
@@ -617,6 +638,280 @@ namespace DreamForge.World
             ProgramLook.Fill(new Rect(r.x, r.center.y - 5, at, 10), Edge);
             ProgramLook.Fill(new Rect(r.x + at - 12, r.center.y - 20, 24, 40), ProgramLook.TextColour);
             GUI.Label(number, value.ToString(CultureInfo.InvariantCulture) + (option >= HdPictures ? " %" : ""), look.Colour(right, ProgramLook.TextColour));
+        }
+
+        // ---- the keys ----
+
+        // The page's groups; their lines are the actions in the order of GameKey, each with its key on the keypad, which stays. The first groups stand on the left.
+        const int LeftGroups = 3, LeftLines = (int)GameKey.Inventory;
+        static readonly (string English, string German, (string English, string German, string Keypad)[] Lines)[] KeyGroups =
+        {
+            ("Moving", "Bewegen", new[]
+            {
+                ("Forward", "Vorwärts", "Num 8"), ("Back", "Rückwärts", "Num 2"), ("Step left", "Schritt links", "Num 4"), ("Step right", "Schritt rechts", "Num 6"),
+                ("Turn left", "Links drehen", "Num 7"), ("Turn right", "Rechts drehen", "Num 9"),
+            }),
+            ("Mouse", "Maus", new[] { ("Mouse look", "Mouse look", ""), ("Next hand", "Nächste Hand", ""), ("Capture the mouse", "Maus fangen", "") }),
+            ("Game", "Spiel", new[]
+            {
+                ("Pause", "Pause", ""), ("Quick save", "Schnellspeichern", ""), ("Quick load", "Schnellladen", ""), ("Time of day", "Uhrzeit", ""), ("Drop (inventory)", "Ablegen (Inventar)", ""),
+            }),
+            ("Inventory", "Inventar öffnen", new[]
+            {
+                ("First member", "Erste Figur", ""), ("Member 1", "Figur 1", ""), ("Member 2", "Figur 2", ""), ("Member 3", "Figur 3", ""), ("Member 4", "Figur 4", ""),
+            }),
+            ("Give what you hold (not in every game)", "Gehaltenes geben (nicht in jedem Spiel)", new[]
+            {
+                ("To member 1", "An Figur 1", ""), ("To member 2", "An Figur 2", ""), ("To member 3", "An Figur 3", ""), ("To member 4", "An Figur 4", ""),
+            }),
+            ("Display", "Anzeige", new[] { ("The game's frame", "Spielrahmen", ""), ("Party strip", "Gruppenleiste", ""), ("Original mode", "Original mode", "") }),
+            ("Creating a character", "Figur erschaffen", new[] { ("Raise a value", "Wert erhöhen", "Num +"), ("Lower a value", "Wert senken", "Num \u2212") }),
+        };
+        static readonly (string English, string German, string Keypad)[] KeyLines = KeyGroups.SelectMany(g => g.Lines).ToArray();
+
+        // An action as a sentence names it: the inventory's lines say what they are only under their heading.
+        static string NameOf(GameKey what)
+        {
+            string name = In(KeyLines[(int)what].English, KeyLines[(int)what].German);
+            return what >= GameKey.Inventory && what <= GameKey.Inventory4 ? In("Inventory, ", "Inventar, ") + name : name;
+        }
+
+        enum Choice { None, Press, Answer, Reset }
+
+        Choice choice;              // what the page waits for: a key for the selected place, or an answer about `asked` or about the defaults
+        int place;                  // the selected line's first or second key
+        string asked;               // the key pressed for it, which is another action's
+        BothLanguages keyNote;      // why the last key pressed did nothing
+        Key letGo;                  // pressed for the page: until it is let go no key does anything (SimulationKeys.Choosing)
+
+        GameKey Chosen => (GameKey)selected[(int)OverlayPage.Keys];
+        bool ResetSelected => selected[(int)OverlayPage.Keys] == KeyBindings.Count;      // the button, one past the lines
+
+        void NoChoice()
+        {
+            choice = Choice.None;
+            asked = null;
+            keyNote = null;
+            letGo = Key.None;
+            SimulationKeys.Choosing = false;
+        }
+
+        void Begin(Choice what)
+        {
+            choice = what;
+            asked = null;
+            keyNote = null;
+            SimulationKeys.Choosing = true;
+        }
+
+        void UpdateKeys()
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            if (letGo != Key.None && !kb[letGo].isPressed) letGo = Key.None;
+            if (letGo == Key.None && !SystemKeys.CommandHeld(kb))
+            {
+                bool enter = kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame, escape = kb.escapeKey.wasPressedThisFrame;
+                if (choice == Choice.None) Navigate(kb, enter);
+                else if (escape || enter && choice != Choice.Press)
+                {
+                    letGo = escape ? Key.Escape : kb.enterKey.isPressed ? Key.Enter : Key.NumpadEnter;
+                    Answer(enter);
+                }
+                else if (choice == Choice.Press) TakeKey(kb);
+            }
+            SimulationKeys.Choosing = choice != Choice.None || letGo != Key.None;
+        }
+
+        // The arrows over the lines, the two places of each and the two columns.
+        void Navigate(Keyboard kb, bool enter)
+        {
+            ref int line = ref selected[(int)OverlayPage.Keys];
+            int count = KeyBindings.Count + 1, was = line * KeyBindings.Slots + place;
+            if (kb.downArrowKey.wasPressedThisFrame) line = (line + 1) % count;
+            if (kb.upArrowKey.wasPressedThisFrame) line = (line + count - 1) % count;
+            int across = ResetSelected ? 0 : (kb.rightArrowKey.wasPressedThisFrame ? 1 : 0) - (kb.leftArrowKey.wasPressedThisFrame ? 1 : 0);
+            int column = (line >= LeftLines ? KeyBindings.Slots : 0) + place + across;
+            if (across != 0 && column >= 0 && column < 2 * KeyBindings.Slots)
+            {
+                line = line % LeftLines + column / KeyBindings.Slots * LeftLines;
+                place = column % KeyBindings.Slots;
+            }
+            if (line * KeyBindings.Slots + place != was) keyNote = null;
+            if (enter) Begin(ResetSelected ? Choice.Reset : Choice.Press);
+            else if (kb.backspaceKey.wasPressedThisFrame && !ResetSelected && settings.Keys.Key(Chosen, place) != null
+                     && !ChangeKeys(keys => keys.Clear(Chosen, place)) && settingsProblem == null)
+                keyNote = new BothLanguages("The last key stays. Enter puts another in its place.", "Die letzte Taste bleibt. Enter setzt eine andere an ihre Stelle.");
+        }
+
+        void TakeKey(Keyboard kb)
+        {
+            string key = KeyBindings.Choosable.FirstOrDefault(k => kb[SystemKeys.Named(k)].wasPressedThisFrame);
+            if (key == null)
+            {
+                if (kb.anyKey.wasPressedThisFrame && !kb.shiftKey.isPressed)     // Shift: held for quick load, whose Shift is not asked for
+                    keyNote = new BothLanguages("This key stays as it is. Press another one, or Esc.", "Diese Taste bleibt, wie sie ist. Drück eine andere oder Esc.");
+                return;
+            }
+            var (answer, _) = settings.Keys.Ask(Chosen, place, key);
+            if (answer == KeyAnswer.OnlyMoves)
+            {
+                keyNote = new BothLanguages("The arrows are for moving only. Press another key, or Esc.", "Die Pfeile sind nur zum Bewegen da. Drück eine andere Taste oder Esc.");
+                return;
+            }
+            letGo = SystemKeys.Named(key);
+            Begin(answer == KeyAnswer.Free ? Choice.None : Choice.Answer);
+            if (answer == KeyAnswer.Free) ChangeKeys(keys => keys.Set(Chosen, place, key));
+            else asked = key;
+        }
+
+        // The answer to what the page waits for; the key asked about may be one that can't be had.
+        void Answer(bool yes)
+        {
+            var (what, key) = (choice, asked);
+            Begin(Choice.None);
+            if (!yes) return;
+            if (what == Choice.Reset) ChangeKeys(keys => { keys.Reset(); return true; });
+            else if (what == Choice.Answer) ChangeKeys(keys => keys.Set(Chosen, place, key));
+        }
+
+        // Changes the keys, writes them and gives them to the game; false: nothing has changed.
+        bool ChangeKeys(System.Func<KeyBindings, bool> change)
+        {
+            bool changed = false;
+            if (!Write(s => { if (changed = change(s.Keys)) s.Save(UnityDataPaths.SettingsFile); })) return false;
+            loader.Host.Keys = settings.Keys;
+            return changed;
+        }
+
+        GUIStyle keyName, keyCell, keyQuestion;
+
+        void DrawKeyPage(Rect window)
+        {
+            const float width = Widest, columnAt = 808, column = 680, head = 54, height = 60, cell = 172, cellsAt = 328, top = 184, foot = 1264;
+            if (keyName == null)
+            {
+                keyName = new GUIStyle(entry) { fontSize = 28 };
+                keyQuestion = new GUIStyle(keyName) { fontSize = 26, wordWrap = true, clipping = TextClipping.Overflow };     // two lines at most
+                keyCell = new GUIStyle(look.ButtonOff) { fontSize = 26, clipping = TextClipping.Clip, padding = new RectOffset() };
+            }
+            DrawSheet(window, width, In("Keys", "Tasten"), In("For all three games", "Für alle drei Spiele"));
+            var bindings = settings.Keys;
+            var (answer, owner) = choice == Choice.Answer ? bindings.Ask(Chosen, place, asked) : (KeyAnswer.Free, Chosen);
+            var button = new Rect(1158, 84, 330, 66);
+            bool moved = Event.current.mousePosition != pointerAt && choice == Choice.None;
+            if (moved && button.Contains(Event.current.mousePosition)) selected[(int)OverlayPage.Keys] = KeyBindings.Count;
+            if (GUI.Button(button, In("Reset all keys", "Alle zurücksetzen"), look.ButtonOff))
+            {
+                selected[(int)OverlayPage.Keys] = KeyBindings.Count;
+                Begin(Choice.Reset);
+            }
+            if (ResetSelected) Frame(button, Edge);
+
+            float x = Margin, y = top;
+            int i = 0;
+            for (int group = 0; group < KeyGroups.Length; group++)
+            {
+                if (group == LeftGroups) (x, y) = (columnAt, top);
+                GUI.Label(new Rect(x, y + 4, column, head - 8), In(KeyGroups[group].English, KeyGroups[group].German), look.Colour(small, ProgramLook.Dim));
+                ProgramLook.Fill(new Rect(x, y + head - 3, column, 2), Rule);
+                y += head;
+                foreach (var (english, german, keypad) in KeyGroups[group].Lines)
+                {
+                    var what = (GameKey)i;
+                    bool warned = bindings.Lacks(what) || choice == Choice.Answer && what == owner;
+                    DrawLine(new Rect(x - 20, y, column + 28, height), i, choice == Choice.None || what == Chosen);
+                    GUI.Label(new Rect(x, y, cellsAt, height), In(english, german), look.Colour(keyName, warned ? ProgramLook.WarningColour : ProgramLook.TextColour));
+                    GUI.Label(new Rect(x, y, cellsAt - 14, height), keypad, look.Colour(right, ProgramLook.Dim));
+                    for (int slot = 0; slot < KeyBindings.Slots; slot++)
+                    {
+                        var r = new Rect(x + cellsAt + slot * 180, y + 4, cell, height - 8);
+                        bool here = what == Chosen && slot == place && !ResetSelected, waits = here && choice == Choice.Press;
+                        if (moved && r.Contains(Event.current.mousePosition)) place = slot;
+                        string key = bindings.Key(what, slot), text = waits ? In("press \u2026", "drücken \u2026") : SystemKeys.Label(here && choice == Choice.Answer ? asked : key);
+                        if (!waits && what == GameKey.QuickLoad && (key != null || here && choice == Choice.Answer)) text = In("Shift + ", "Umschalt + ") + text;
+                        if (KeyCell(r, text, key == null && !waits && !(here && choice == Choice.Answer)))
+                        {
+                            (selected[(int)OverlayPage.Keys], place) = (i, slot);
+                            Begin(Choice.Press);
+                        }
+                        if (waits) ProgramLook.Fill(r, ProgramLook.ButtonColour);
+                        if (waits) GUI.Label(r, text, look.Colour(cap, ProgramLook.TextColour));
+                        if (choice == Choice.Answer && (here || key == asked)) Frame(r, ProgramLook.WarningColour);
+                        else if (here) Frame(r, Edge);
+                    }
+                    y += height;
+                    i++;
+                }
+            }
+            DrawKeyFoot(window, new Rect(Margin - 20, foot, width - 2 * (Margin - 20), 78), answer, owner);
+        }
+
+        // A place for a key; a long name is written smaller.
+        bool KeyCell(Rect r, string text, bool empty)
+        {
+            var style = look.Colour(keyCell, empty ? ProgramLook.Dim : ProgramLook.TextColour);
+            var content = new GUIContent(text);
+            float wide = style.CalcSize(content).x;
+            int size = style.fontSize;
+            if (wide > r.width - 8) style.fontSize = Mathf.FloorToInt(size * (r.width - 8) / wide);
+            bool clicked = GUI.Button(r, content, style);
+            style.fontSize = size;
+            return clicked;
+        }
+
+        static void Frame(Rect r, Color colour)
+        {
+            const float line = 3;
+            ProgramLook.Fill(new Rect(r.x - line, r.y - line, r.width + 2 * line, line), colour);
+            ProgramLook.Fill(new Rect(r.x - line, r.yMax, r.width + 2 * line, line), colour);
+            ProgramLook.Fill(new Rect(r.x - line, r.y, line, r.height), colour);
+            ProgramLook.Fill(new Rect(r.xMax, r.y, line, r.height), colour);
+        }
+
+        // Below the lines: the question about a key or the defaults with its buttons, else what to do or why nothing was done; then the keys of the page.
+        void DrawKeyFoot(Rect window, Rect bar, KeyAnswer answer, GameKey owner)
+        {
+            var text = new Rect(Margin, bar.y, bar.width - 40, bar.height);
+            if (choice == Choice.Answer || choice == Choice.Reset)
+            {
+                bool only = answer == KeyAnswer.OnlyKey;
+                string yes = choice == Choice.Reset ? In("Reset", "Zurücksetzen") : answer == KeyAnswer.Swap ? In("Swap", "Tauschen") : In("Take it", "Übernehmen"), no = only ? "OK" : In("Leave it", "Lassen");
+                ProgramLook.Fill(bar, ProgramLook.ButtonOffColour);
+                ProgramLook.Fill(new Rect(bar.x, bar.y, 6, bar.height), ProgramLook.WarningColour);
+                text.width -= only ? 220 : 450;
+                GUI.Label(text, choice == Choice.Reset ? In("Give every key its default again?", "Alle Tasten wieder auf die Vorgabe setzen?") : Question(answer, owner), look.Colour(keyQuestion, ProgramLook.WarningColour));
+                bool said = !only && GUI.Button(new Rect(bar.xMax - 460, bar.y + 6, 230, bar.height - 12), yes, look.Button);
+                if (GUI.Button(new Rect(bar.xMax - 220, bar.y + 6, 190, bar.height - 12), no, look.ButtonOff) || said) Answer(said);
+                else if (only ? DrawKeys(window, ("Esc", no)) : DrawKeys(window, ("Enter", yes), ("Esc", no))) Answer(false);
+                return;
+            }
+            bool press = choice == Choice.Press, warns = settingsProblem != null || keyNote != null;
+            GUI.Label(text, settingsProblem != null ? In(settingsProblem) : keyNote != null ? In(keyNote)
+                            : press ? In($"Press the new key for {NameOf(Chosen)}. Esc leaves everything as it is.", $"Drück die neue Taste für {NameOf(Chosen)}. Esc lässt alles, wie es ist.")
+                            : In("Esc, Enter, Backspace, Shift, Cmd and the number pad's keys stay as they are.", "Esc, Enter, Rücktaste, Umschalt, Cmd und die Tasten des Ziffernblocks bleiben, wie sie sind."),
+                      look.Colour(small, warns ? ProgramLook.WarningColour : press ? ProgramLook.TextColour : ProgramLook.Dim));
+            if (press)
+            {
+                if (DrawKeys(window, ("Esc", In("Cancel", "Abbrechen")))) Answer(false);
+            }
+            else if (DrawKeys(window, ("\u2191 \u2193 \u2190 \u2192", In("Select", "Auswählen")), ("Enter", In("Change", "Ändern")), (In("Backspace", "Rücktaste"), In("Clear second key", "Zweite Taste leeren")), ("Esc", In("Back", "Zurück"))))
+                loader.Host.Choose(MenuOverlay.Back);
+        }
+
+        // What becomes of the other action whose key was pressed.
+        string Question(KeyAnswer answer, GameKey owner)
+        {
+            string key = SystemKeys.Label(asked), name = NameOf(owner);
+            if (answer == KeyAnswer.OnlyKey) return In($"{key} is the only key for {name}. Give that another one first.", $"{key} ist die einzige Taste für {name}. Gib dem erst eine andere.");
+            if (answer == KeyAnswer.Swap)
+            {
+                string mine = SystemKeys.Label(settings.Keys.Key(Chosen, place));
+                return In($"{key} is already {name}. Swapped, {name} gets {mine}.", $"{key} ist schon {name}. Beim Tauschen bekommt {name} {(mine.Length == 1 ? "das" : "die Taste")} {mine}.");
+            }
+            string left = settings.Keys.Key(owner, settings.Keys.Key(owner) == asked ? 1 : 0);
+            return left == null ? In($"{key} is already {name}, which then has no key.", $"{key} ist schon {name}. Dort bleibt dann keine Taste.")
+                                : In($"{key} is already {name}, which keeps {SystemKeys.Label(left)}.", $"{key} ist schon {name}. Dort bleibt {SystemKeys.Label(left)}.");
         }
 
         // ---- the saves ----

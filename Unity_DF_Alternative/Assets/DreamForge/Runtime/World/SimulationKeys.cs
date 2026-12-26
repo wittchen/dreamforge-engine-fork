@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The presentation's half of the input that goes to the simulation and needs no Unity (docs/architecture.md, "Control
-// flow"): the one table that says which Unity key goes in as which of the original's scan codes (to be set anew later),
+// flow"): which Unity key goes in as which of the original's scan codes (the player's, KeyBindings, and the fixed ones),
 // the keys and characters that go in as codes while text entry is on, the point a key's click on a portrait goes to,
 // mouse look's turn as the hundredths of a degree the rules take over, and a frame's keys, typed keys and pointer as raw
 // events. dotnet/DreamForge.Tests checks them.
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Settings;
 using DreamForge.Simulation;
 
 namespace DreamForge.World
@@ -15,22 +16,14 @@ namespace DreamForge.World
     {
         /// <summary>
         /// Unity Input System key names and the scan code each goes in as, while the key is held (the original's keyboard
-        /// byte; arrows and keypad share theirs, revenloft-re src/engine/input/keystate_data.c, src/app/code2/main.c).
-        /// The arrows walk and strafe and keypad 7 and 9 turn, as in the original. W, S, A, D walk as the arrows do, and
-        /// two held together at a slant (PartyDrive.Accelerate). T
-        /// (the time of day), R (quick load with Shift), Esc, Space and both Shifts are the original's own; B pauses and Q
-        /// quick saves, going in as the original's P and S, which the engine keeps (P the party strip) or walks with (S).
-        /// Delete drops the held item in the inventory, going in as the original's D (scan 0x20, code 0x44, the
-        /// inventory's drop key), which the engine walks with. F1 to F4 give the held item to a member (P; S and M don't ask for them).
+        /// byte; arrows and keypad share theirs, revenloft-re src/engine/input/keystate_data.c, src/app/code2/main.c), of
+        /// the keys the player can't change: the keypad's, Esc and both Shifts. Keypad 7 and 9 turn, as in the original.
         /// </summary>
-        public static readonly (string Key, int Scan)[] Table =
+        public static readonly (string Key, int Scan)[] Fixed =
         {
-            ("UpArrow", 0x48), ("DownArrow", 0x50), ("LeftArrow", 0x4B), ("RightArrow", 0x4D),
             ("Numpad7", 0x47), ("Numpad8", 0x48), ("Numpad9", 0x49), ("Numpad4", 0x4B), ("Numpad5", 0x4C), ("Numpad6", 0x4D),
             ("Numpad1", 0x4F), ("Numpad2", 0x50), ("Numpad3", 0x51),
-            ("T", 0x14), ("R", 0x13), ("Escape", 0x01), ("Space", 0x39), ("LeftShift", 0x2A), ("RightShift", 0x36),
-            ("W", 0x48), ("S", 0x50), ("A", 0x4B), ("D", 0x4D), ("B", 0x19), ("Q", 0x1F), ("Delete", 0x20),
-            ("F1", 0x3B), ("F2", 0x3C), ("F3", 0x3D), ("F4", 0x3E),
+            ("Escape", 0x01), ("LeftShift", 0x2A), ("RightShift", 0x36),
             // ==== Stage "title, menus and character creation", area 4: the keypad's + and - (begin) ====
             // the character creation's review screen and attribute editor raise and lower with them (codes 0x14E, 0x14A)
             ("NumpadPlus", 0x4E), ("NumpadMinus", 0x4A),
@@ -38,22 +31,28 @@ namespace DreamForge.World
         };
 
         /// <summary>
-        /// Keys with an engine function that never go to the simulation: Tab (view from above), M (mouse look), L (log),
-        /// H (frame), C and 1 to 4 (a click on the portrait of the first member or of member 1 to 4: <see cref="PortraitPoint"/>,
-        /// PartyPanel), - and = (texel aspect), left Alt (no function), X (mouse look's next hand),
-        /// P (party strip), O (as the original or modern: PlayStyle, MouseControls). Tab, L, - and = are the developer's
-        /// and do nothing in a player build (SystemKeys.DeveloperKeyboard); no game uses them.
+        /// Every key that goes to the simulation, with its scan code: two places for each action the game takes
+        /// (<see cref="KeyBindings"/>; a null key for an empty one), then <see cref="Fixed"/>. The codes and their order
+        /// are the same whatever the player has chosen. The engine's own keys (scan code 0) never go in, nor the developer's
+        /// in the editor, Tab, L, - and = (SystemKeys.DeveloperKeyboard).
         /// </summary>
-        public static readonly string[] EngineKeys =
+        public static (string Key, int Scan)[] Table(KeyBindings bindings)
         {
-            "Tab", "M", "L", "H", "C", "Digit1", "Digit2", "Digit3", "Digit4", "Minus", "Equals", "LeftAlt", "X", "P", "O",
-        };
+            var table = new List<(string, int)>();
+            for (var what = (GameKey)0; (int)what < KeyBindings.Count; what++)
+                for (int slot = 0; KeyBindings.Scan(what) != 0 && slot < KeyBindings.Slots; slot++) table.Add((bindings.Key(what, slot), KeyBindings.Scan(what)));
+            table.AddRange(Fixed);
+            return table.ToArray();
+        }
 
         /// <summary>
         /// The game has text entry on (InputState.TextEntry, set by SimulationHost each frame): the engine's keys
-        /// (<see cref="EngineKeys"/>) do nothing, so that letters, digits and Esc go to the game as text.
+        /// do nothing, so that letters, digits and Esc go to the game as text.
         /// </summary>
         public static bool TextEntry;
+
+        /// <summary>The menu waits for the key to give an action, or for that key to be let go (set by MenuOverlayView): no key does anything else, neither in the game nor in the engine.</summary>
+        public static bool Choosing;
 
         /// <summary>
         /// The keys that go in as their codes while text entry is on (InputState.TextEntry), when pressed: Backspace,
