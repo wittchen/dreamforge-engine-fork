@@ -355,7 +355,9 @@ v0.7.0 (26 December 2026; the macOS app out of the installer of v0.6.0, brought 
 - **Window values:** macOS keeps the app's window size and session counter in the real account even with a home folder of one's own (`com.github.wittchen.dreamforge.plist`): export them before a trial and import them after it.
 - **After it was out:** the app of 0.6.0 finds 0.7.0 on GitHub, and the engine's loading code puts both packages in place from the release `texts-1`.
 - **The click on *Update*:** the owner updated his installed macOS app from 0.5.0 to 0.7.0 with it. By the log it took the deltas of 0.6.0 and 0.7.0, started again as 0.7.0 and opened *What's new* by itself; the signature is valid.
-- **Not tried:** Windows itself, the sound, and the button for the German texts in the built app.
+- **The button for the German texts:** in the built app, in a home folder of its own, *Deutsche Texte laden* loaded both packages from GitHub, *Deutsche Texte sind da* showed and the button was gone. By the log *Menzoberranzan* then had 1,540 texts in place and *Stone Prophet* 2,026, none left in English.
+- **Clicks from outside:** Unity takes them only while its window is in front, and with two copies of the app running, macOS's window control reaches the one started first.
+- **Not tried:** Windows itself and the sound.
 
 ## Open
 
