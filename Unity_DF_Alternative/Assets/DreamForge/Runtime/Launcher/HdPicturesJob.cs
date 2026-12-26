@@ -136,7 +136,7 @@ namespace DreamForge.Launcher
                 case HdStage.Failed: return ProgramText.In("German texts: ", "Deutsche Texte: ") + ProgramText.In(view.Problem);
                 case HdStage.Done: return ProgramText.In("German texts are in place", "Deutsche Texte sind da");
             }
-            return ProgramText.In("German texts: an unofficial translation, only for your own copy of the original", "Deutsche Texte: inoffizielle Übersetzung, nur mit deinem eigenen Original");
+            return ProgramText.In("German texts: an unofficial translation", "Deutsche Texte: inoffizielle Übersetzung");      // one line: under that of the HD pictures there is no room for two
         }
 
         const long Mb = 1024 * 1024;
