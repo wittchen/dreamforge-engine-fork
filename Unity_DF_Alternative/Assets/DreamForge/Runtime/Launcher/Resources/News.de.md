@@ -9,6 +9,7 @@
 - **Ein Menü für alle drei Spiele:** Esc öffnet es, mit Rasten, Zaubern, Karte, Optionen, Speichern und Laden, Mouse look, Original mode und der Sprache. Spielstände zeigen ein Bild und ihr Datum; ältere haben kein Bild.
 - **Einstellungen im Menü:** vier Seiten, Bild, Ton, Steuerung und Spiel, für alle drei Spiele: HD-Bilder, weiche Kamera, Bildrate, Größe der Anzeige, Tempo der Maus beim Umsehen, Lauftempo. Änderungen gelten sofort.
 - **Leichtere Kämpfe:** Gegner können langsamer oder sehr langsam sein, und das Spiel kann anhalten, sobald einer auftaucht. Beides ist aus, bis du es wählst.
+- **Pfeil und Bogen:** Pfeile richten in *Strahd's Possession* jetzt Schaden an, wie in den anderen beiden Spielen, und der Pfeil gegen Untote tötet Untote. Im Original mode bleiben sie wirkungslos.
 - **Automatisch speichern:** Das Spiel speichert von selbst in jedem neuen Gebiet und alle 10 Minuten, auf drei eigenen Plätzen; nicht, solange Gegner in der Nähe sind, und nie im Original mode. Im Menü lässt es sich abschalten.
 - **Laden vom Titelbild:** die Seite des Menüs mit Bildern, Schnellspeicher und automatischen Ständen; in *Stone Prophet* auch nach einer Niederlage.
 - **Gespräche mit HD-Bildern** ruckeln nicht mehr, während eine Figur spricht.

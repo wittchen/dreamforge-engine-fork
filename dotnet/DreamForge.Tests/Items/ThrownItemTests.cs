@@ -2,6 +2,7 @@
 // Thrown items (revenloft-re src/game/ui/spellpanel.c thrown_item_throw, thrown_item_launch, thrown_item_step and the
 // floor loop of world_step) in the open 12 x 12 test level; the expected values are worked out from the original's code.
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Simulation;
 using DreamForge.Tests.World;
 using NUnit.Framework;
@@ -166,6 +167,28 @@ namespace DreamForge.Tests.Items
             TestWorld.Run(ThrownItems.Throw(g, Knife, 1, g.Numbers.AheadColumn, -1));
             var it = g.Here.FloorItems.Single();
             Assert.That((figure.Hp, it.Flying, g.Party[2].Effects, (it.Row, it.Col)), Is.EqualTo((46, false, 0, After(g, 1))));
+        }
+
+        const int Arrow = 57, SlayUndead = 88;
+
+        /// <summary>
+        /// DF-E739: Strahd's arrows have no dice of their own. An arrow does 1d6 and its enchantment, the arrow of slay undead
+        /// slays an undead figure and hurts any other; in the original's style both do nothing.
+        /// </summary>
+        [TestCase(Arrow, 0, false, PlayStyle.Modern, 44, 49)]
+        [TestCase(SlayUndead, 3, false, PlayStyle.Modern, 41, 46)]
+        [TestCase(SlayUndead, 3, true, PlayStyle.Modern, 0, 0)]
+        [TestCase(Arrow, 0, false, PlayStyle.Original, 50, 50)]
+        [TestCase(SlayUndead, 3, true, PlayStyle.Original, 50, 50)]
+        public void AnArrowWithoutDiceHurtsButInTheOriginalsStyle(int arrow, int plus, bool undead, PlayStyle style, int least, int most)
+        {
+            var g = KnifeAndFigure(5, out var figure);
+            g.UseStyle(style);
+            g.ItemTypes = Types(new Def(arrow, ItemClass.Arrow, ench: plus));
+            if (undead) g.MonsterTypes[figure.Type].KindFlags |= MonsterType.Undead;
+            TestWorld.Run(ThrownItems.Throw(g, arrow, 1, g.Numbers.AheadColumn, 0));
+            Fly(g);
+            Assert.That(figure.Hp, Is.InRange(least, most));
         }
     }
 }

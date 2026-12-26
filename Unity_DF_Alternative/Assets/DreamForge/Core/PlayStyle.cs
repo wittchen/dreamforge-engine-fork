@@ -3,7 +3,7 @@ namespace DreamForge.Core
 {
     /// <summary>
     /// How the games play and look (docs/architecture.md, "Switches"): settings.json, presentation.style, for the start and
-    /// O for the running game. It changes handling and looks only; the bugs of the original that are fixed stay fixed.
+    /// O for the running game. It changes handling and looks only; the bugs of the original that are fixed stay fixed, but for the arrows without damage (DF-E739).
     /// </summary>
     public enum PlayStyle
     {

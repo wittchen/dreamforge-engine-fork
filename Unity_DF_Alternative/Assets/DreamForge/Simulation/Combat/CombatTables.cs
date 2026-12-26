@@ -207,6 +207,8 @@ namespace DreamForge.Simulation
         public int WalkerEndRow = -1, WalkerEndCol = -1;
         /// <summary>The thrown item that bursts on a figure: its dice and, unless the figure has <see cref="BurstingImmunity"/>, <see cref="BurstingDamage"/> more; -1 none.</summary>
         public int BurstingItem = -1, BurstingDamage, BurstingImmunity;
+        /// <summary>The dice of the arrows that have none in the game's item file (<see cref="Missiles"/>, DF-E739); none set: they do no damage.</summary>
+        public MissileDie ArrowDice;
         /// <summary>The thrown item that slays an undead figure; -1 none.</summary>
         public int UndeadBaneItem = -1;
         /// <summary>The thrown items that end their flight at the party without harm (missile_hit_party).</summary>

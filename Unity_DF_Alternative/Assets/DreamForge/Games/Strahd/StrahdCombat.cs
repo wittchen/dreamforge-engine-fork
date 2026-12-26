@@ -88,6 +88,7 @@ namespace DreamForge.Games
             WanderRow = 0x2D, WanderRows = 14, WanderCol = 0x42, WanderCols = 12,                // monster.c:98-101
             WalkerEndRow = 7, WalkerEndCol = 0x18,                                               // monster.c:313, 363
             BurstingItem = 0x5A, BurstingDamage = 0x14, BurstingImmunity = 3, UndeadBaneItem = 0x58,   // missile.c:158-168
+            ArrowDice = new MissileDie(1, 6, 0, false),                                          // DF-E739: the arrows' dice in M and P
             HarmlessMissileItems = new[] { 0x57, 0x59 },                                         // missile.c:204
             OilMissile = 8,                                                                      // spellpanel.c:317
             // (end of the figures' and missiles' values)

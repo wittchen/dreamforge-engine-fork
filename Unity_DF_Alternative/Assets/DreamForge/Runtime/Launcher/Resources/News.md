@@ -9,6 +9,7 @@
 - **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. Saves show a picture and their date; older ones have no picture.
 - **Settings in the menu:** four pages, picture, sound, controls and game, for all three games: HD pictures, smooth camera, frame rate, size of the display, how fast the mouse looks around, walking pace. Changes hold at once.
 - **Easier fights:** enemies can be slower or much slower, and the game can pause when one comes into view. Both are off until you choose them.
+- **Bow and arrow:** arrows in *Strahd's Possession* do damage now, as in the other two games, and the arrow of slay undead slays the undead. In original mode they stay without effect.
 - **Autosave:** the game saves by itself in every new area and every 10 minutes, in three slots of its own; not while enemies are near, and never in original mode. The menu switches it off.
 - **Loading from the title:** the menu's page with pictures, the quick save and the autosaves; in *Stone Prophet* also after a defeat.
 - **Conversations with HD pictures** no longer stutter while a figure speaks.
