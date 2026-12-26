@@ -15,8 +15,8 @@ namespace DreamForge.Simulation
     [NotOriginal(NotOriginalKind.Addition, "German texts the player can load; the original has them in English only")]
     public static class TextInstall
     {
-        /// <summary>The tag of the GitHub release that holds the text packages. Null while none is out: the game list then offers nothing. "texts-1" once it is.</summary>
-        public static readonly string Release = null;
+        /// <summary>The tag of the GitHub release that holds the text packages (the owner, 26 December 2026: they go out with 0.7.0). Null: the game list offers nothing.</summary>
+        public static readonly string Release = "texts-1";
 
         /// <summary>The note left beside texte.txt: what the translation is, and which file was written.</summary>
         public const string NoteName = "texte-hinweis.txt";

@@ -9,7 +9,7 @@ unsigned programs altogether until it is turned off), and macOS opens the instal
 settings (section *macOS: installing and the first start*); the macOS app is signed ad hoc, which costs nothing.
 
 State of December 2026: the releases v0.1.0 and v0.1.1 (21 December 2026, Windows and Linux), v0.2.0 (22 December
-2026), v0.3.0 (23 December 2026), v0.4.0 (24 December 2026), v0.5.0 and v0.6.0 (both 25 December 2026; all five Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
+2026), v0.3.0 (23 December 2026), v0.4.0 (24 December 2026), v0.5.0 and v0.6.0 (both 25 December 2026) and v0.7.0 (26 December 2026; all six Windows and macOS, no Linux package by the owner's choice) are published on the fork's GitHub; an installed
 release build looks for a newer version each time its game list opens (section
 *Updates in the engine*), and updating from the published releases was tried and accepted by the owner (section
 *Tried*). Windows is what matters most (owner, 21 December 2026); Linux gets no work of its own without his word. The
@@ -67,7 +67,7 @@ of the list, no switch to turn it off, downloading only on a click).
 - **What the line shows:** *Looking for a new version …*; *Version x is out* with the button *Update*; *Downloading x:
   n %, then DreamForge starts again* with a bar; *Couldn't look for a new version: no connection* (or the reason); after a failed download or hand-over *Couldn't update
   to x: …* with *Update* again. Up to date: nothing. While it downloads, *Play* is off, and the list hands the update
-  over only when no first-time setup is running and no HD pictures are being loaded. The download shows percent, not megabytes as the accepted picture did: Velopack picks the delta or the
+  over only when no first-time setup is running and neither HD pictures nor German texts are being loaded. The download shows percent, not megabytes as the accepted picture did: Velopack picks the delta or the
   full package itself, and only reports percent.
 - **Update:** Velopack downloads the delta packages from the installed version on, or the full package, then
   `WaitExitThenApplyUpdates` starts Velopack's updater, which waits for the program to end; the game list quits, the
@@ -93,7 +93,7 @@ of the list, no switch to turn it off, downloading only on a click).
 - **Network:** the check reads the release list from `api.github.com` (60 requests an hour per address without a token;
   no token in the engine, none needed for a public repository) and, for each of the newest ten releases, its file
   `releases.<win|linux|osx>.json`; the download comes from `github.com`, which redirects to GitHub's download hosts. Velopack keeps an id of its
-  own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. Besides these the engine only loads HD pictures, and only on a click (section *HD pictures*): `tools/net_probe_linux.py
+  own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. Besides these the engine only loads HD pictures and German texts, and only on a click (sections *HD pictures* and *German texts*): `tools/net_probe_linux.py
   --allow-github` checks that a Linux build opens no other, `tools/net_probe.sh --allow-github` a macOS app
   (`tools/README.md`).
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
@@ -114,7 +114,7 @@ of the list, no switch to turn it off, downloading only on a click).
   published with `gh release create` (not `vpk upload github`), now with these files: for v0.1.0 six (both full
   packages, both `releases` files, Setup, AppImage), for v0.1.1 eight (the two delta packages added); the portable zip
   that was in them at first is deleted. v0.2.0 has seven: both installers, the full packages for Windows and macOS, the
-  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so have v0.4.0 to v0.6.0.
+  Windows delta and both `releases` files. v0.3.0 has eight, the macOS delta added; so have v0.4.0 to v0.7.0.
   Velopack's bookkeeping beside them (`RELEASES`, `RELEASES-linux`, `RELEASES-osx`, `assets.*.json`) is not needed by
   the engine and not uploaded.
 - **The next version, when the previous full package lies only in the release:** fetch it and the `releases` files into
@@ -148,15 +148,32 @@ pictures* in the game list ([hd-textures.md](hd-textures.md#ready-made-pictures)
 
   The notes name the models, their authors and CC BY-NC-SA 4.0, as the notice at the start of each package does. Set the
   SHA-256 GitHub shows for each file against the table before the program that names it goes out.
-- **German texts** of *Menzoberranzan* and *Stone Prophet* are loaded the same way, from a release of their own, `texts-1`;
-  it isn't out yet, and until then the game list doesn't offer them ([translation.md](translation.md#the-package)).
 - **It doesn't disturb the self-update**, by the source of the Velopack version in use
   ([`GithubSource.cs`](https://github.com/velopack/velopack/blob/1.2.161/src/lib-csharp/Sources/GithubSource.cs),
   [`GitBase.cs`](https://github.com/velopack/velopack/blob/1.2.161/src/lib-csharp/Sources/GitBase.cs)): the check reads the newest
   ten releases, drops pre-releases (`prerelease: false`), and passes over a release without a `releases.<os>.json`. So
   even a release `hd-1` without the mark would only be skipped. The mark also keeps GitHub from showing it as *Latest*,
-  where people look for the installers. It takes one of the ten places while it is among the newest, which leaves nine.
+  where people look for the installers. It takes one of the ten places while it is among the newest; so does `texts-1`.
 - Release packages carry none of the pictures.
+
+## German texts
+
+The German texts of *Menzoberranzan* and *Stone Prophet* ([translation.md](translation.md#the-package)) are loaded as the HD
+pictures are, from a release of their own: a click on *Deutsche Texte laden* in the game list, which offers it while the
+program's language is German; the same download host, the same check of size and SHA-256 (`GameProfile.GermanTexts`).
+
+- **Its release:** the tag `texts-1`, only with the two packages of `tools/game_text`, **marked as a pre-release** for the same
+  reasons, and published before v0.7.0, the first version that asks for it:
+
+  ```bash
+  gh release create texts-1 --repo wittchen/dreamforge-engine-fork --prerelease --title "German texts 1" --notes-file <notes> <folder>/menzo-de-1.dfde <folder>/prophet-de-1.dfde
+  ```
+
+  The notes say what the notice at the start of each package says: an unofficial translation, free of charge and not for
+  commercial use, that opens only beside a copy of the original. Set the SHA-256 GitHub shows for each file against the
+  profiles before the program goes out.
+- The owner decided on 26 December 2026 to put them out with 0.7.0.
+- Release packages of the program carry none of the texts.
 
 ## macOS: installing and the first start
 
