@@ -73,6 +73,7 @@ namespace DreamForge.Games
             // thrown things
             BurstingItem = 0xd, BurstingDamage = 0x14, BurstingImmunity = 3, UndeadBaneItem = 0x1d1, ThrownMeetsImmunity = true, MissileImmunityInResistance = true,
             HarmlessMissileItems = new[] { 0xe, 0xf }, ItemOnFigure = WaterOnFigure, ThrowersBonus = ThrowersBonus,
+            MissingDice = new[] { (0xa, new MissileDie(1, 6, 0, false)) },      // DF-E745: crossbow bolt, as M's (0x17)
 
             // death, experience and levels
             DeathKeeps = 0xE3E7, XpFactor = 3, LastLevel = 19, FixedGainWithCon = false, ConUndivided = true,

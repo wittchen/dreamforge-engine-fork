@@ -2,12 +2,25 @@
 // The raw timer: one tick 18.2 times a second runs the tick hook (a deferred right click falls due, the game clock
 // counts while it runs); the frame mark the main loop waits from; the stack of the clock's running flag.
 // revenloft-re src/engine/core/clock.c, src/engine/core/sys.c.
+using System;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
 {
     public static class Ticks
     {
+        const int MostAtOnce = 18;
+
+        /// <summary>
+        /// How many of the <paramref name="passed"/> ticks the host passes on with one picture: at most a second's, after a long
+        /// pause (editor halted, window in the background). In step movement one frame of the main loop, as a key counts as held
+        /// for all of them: after a picture that took long a tap walked or turned two or three times. A whole screen (a film, the
+        /// inventory) moves no party and goes on with its sound.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "the original's clock runs on through such pauses, but its loop never makes up for them")]
+        public static int AtOnce(GameState g, int passed) =>
+            Math.Min(passed, g.StepMovement && !g.Screen.FullOpen ? Math.Max(1, g.FrameTicks) : MostAtOnce);
+
         /// <summary>One raw tick: the counter goes up and the tick hook runs, as the timer interrupt does.</summary>
         public static void Tick(GameState g)
         {

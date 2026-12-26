@@ -135,7 +135,7 @@ Other types (none is in the files) are read and passed over. The words of types 
 | 10 | 257.4 s | 262.4 s | 262.2 s |
 | 11 | 260.7 s | 265.7 s | 265.4 s |
 
-Measured on macOS from the log (the start of the film to the start of the next one), the film in the place of the title's film 0, `-mute -batchmode`, at lowered priority, load average 5 to 12. Every music, voice and sound command came within 0.3 s of its tick, and from the first voice to the end the gap changed by at most 0.13 s. Not measured: with a window, and at the load of 17 at which the film had felt slow; ticks are lost only when a single frame takes longer than 18 ticks (0.99 s, `SimulationHost.MaxTicksPerFrame`). The voice lines leave little room for a faster pace: above about 1.07 times, one line would run into the next.
+Measured on macOS from the log (the start of the film to the start of the next one), the film in the place of the title's film 0, `-mute -batchmode`, at lowered priority, load average 5 to 12. Every music, voice and sound command came within 0.3 s of its tick, and from the first voice to the end the gap changed by at most 0.13 s. Not measured: with a window, and at the load of 17 at which the film had felt slow; ticks are lost only when a single frame takes longer than 18 ticks (0.99 s, `Ticks.AtOnce`). The voice lines leave little room for a faster pace: above about 1.07 times, one line would run into the next.
 
 ### Sound in S's films
 

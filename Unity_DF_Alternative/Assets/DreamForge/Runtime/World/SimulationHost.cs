@@ -43,9 +43,6 @@ namespace DreamForge.World
     public sealed class SimulationHost : MonoBehaviour
     {
         const double TicksPerSecond = 1193182.0 / 65536;
-        /// <summary>The most ticks one Unity frame passes on, after a long pause (editor halted, window in the background).</summary>
-        [NotOriginal(NotOriginalKind.Addition, "the original's clock runs on through such pauses")]
-        const int MaxTicksPerFrame = 18;
 
         LevelLoader loader;
         OnScreenLog screenLog;
@@ -381,7 +378,7 @@ namespace DreamForge.World
             else tickRest += Time.unscaledDeltaTime * TicksPerSecond;
             int ticks = (int)tickRest;
             tickRest -= ticks;
-            if (ticks > MaxTicksPerFrame) ticks = MaxTicksPerFrame;
+            ticks = Ticks.AtOnce(g, ticks);
             between?.Pass(ticks, tickRest);
             bool clockwise = loader.Profile.AnglesClockwise;
             var captured = Captured && Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
