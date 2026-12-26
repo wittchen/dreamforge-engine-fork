@@ -682,7 +682,7 @@ namespace DreamForge.Simulation
             }
             if (m.Forward < 0)
             {
-                bool full = g.Style != PlayStyle.Original && m.Forward == -PartyDrive.FullForward && !g.StepMovement;
+                bool full = g.Style != PlayStyle.Original && m.Forward == -PartyDrive.AtPace(g, PartyDrive.FullForward) && !g.StepMovement;
                 var from = (g.Level, g.PartyY, g.PartyX);
                 yield return Request.Call(MoveDir(g, ang, 0x96 * -m.Forward));      // B108: the original took (short)-forward
                 if (full && g.Here != null && !g.WorldMapPending && from == (g.Level, g.PartyY, g.PartyX))
@@ -705,7 +705,7 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the owner's slower walk (25.12.2026) must reach what the original's reaches; where there is a way round the fixture the party walks it")]
         static IEnumerable<Request> OverABar(GameState g, int ang)
         {
-            StepVector(g, 0x96 * PartyDrive.FullForward, ang, out int col, out int row);
+            StepVector(g, 0x96 * PartyDrive.AtPace(g, PartyDrive.FullForward), ang, out int col, out int row);
             bool rows = Math.Abs(row) >= Math.Abs(col);
             var bar = SolidAt(g, g.PartyY + (rows ? row : 0), g.PartyX + (rows ? 0 : col));
             if (bar == null) yield break;
@@ -745,7 +745,7 @@ namespace DreamForge.Simulation
         /// <summary>The longest step of a walk without step movement, just below 0.69 cells (<see cref="StepVector"/>).</summary>
         const int LongestStep = 0xAFFF;
 
-        /// <summary>The most the sidestep's addition (<see cref="MotionState.Slant"/>) changes in a frame, an eighth of a cell: a slant comes and goes about as fast as the step forward brakes.</summary>
+        /// <summary>The most the sidestep's addition (<see cref="MotionState.Slant"/>) changes in a frame, an eighth of a cell: a slant comes and goes about as fast as the step forward brakes; at the player's walking pace as that is.</summary>
         const int SlantRate = 0x2000;
 
         /// <summary>
@@ -754,11 +754,13 @@ namespace DreamForge.Simulation
         /// as long as the step forward or back, so the party walks at 45 degrees; with <paramref name="side"/> 0 it goes back to nothing.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the owner, 24.12.2026: walking at a slant leads exactly between ahead and aside; the original's sidestep has little more than a third of the speed forward")]
-        public static void SteerSlant(MotionState m, int side)
+        public static void SteerSlant(GameState g, int side)
         {
+            var m = g.Motion;
+            int rate = PartyDrive.AtPace(g, SlantRate);
             int along = Math.Abs(StepAlong(m)), own = 0x64 * m.Strafe;
             int wanted = side == 0 ? 0 : side * Math.Max(along, Math.Abs(own)) - own;
-            m.Slant += Math.Max(-SlantRate, Math.Min(SlantRate, wanted - m.Slant));
+            m.Slant += Math.Max(-rate, Math.Min(rate, wanted - m.Slant));
         }
 
         /// <summary>

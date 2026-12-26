@@ -29,7 +29,7 @@ namespace DreamForge.World
     /// the simulation's (Simulation.MenuOverlay), drawn by MenuOverlayView. The game's own menu
     /// and its spell book screens are the simulation's too (Simulation.GameMenu, ScreenOverlay shows them), its save and
     /// load screens too (Simulation.SaveScreens), with the slots the host hands the state at the start
-    /// (GameState.SaveStore); the title's continue shows the same load screen (Simulation.GameLoad). While the view from
+    /// (GameState.SaveStore); the title's continue shows the menu's page for loading, in the original's mode the game's load screen (Simulation.GameLoad). While the view from
     /// above is open nothing is pumped. A level shown is built anew when the state's level is another one, also of the
     /// same number (a game loaded into the running one). The presentation never writes the state beyond its raw input and
     /// the slots at the start.
@@ -61,6 +61,7 @@ namespace DreamForge.World
         SceneInBetween between => shownStyle == PlayStyle.Original ? null : inBetween;
         SceneInBetween inBetween;
         PlayStyle shownStyle;   // the loader's (LevelLoader.UseStyle)
+        bool shownHd;           // the same
         bool artChanged;        // since the last frame's ticks
         /// <summary>Mouse look's turn sent to the state this frame, in hundredths of a degree of the facing (InputEvent.Turn).</summary>
         int lookSent;
@@ -195,6 +196,24 @@ namespace DreamForge.World
         /// <summary>How the game plays and looks: settings.json's when the scene starts, then O (MouseControls); the game's state gets it with the next input.</summary>
         public PlayStyle Style { get; set; }
 
+        // The settings the menu changes in play (MenuOverlayView); settings.json's when the scene starts.
+
+        /// <summary>HD pictures show where there are any; taken over with the next picture, as the style is.</summary>
+        public bool HdPictures { get; set; }
+        /// <summary>The camera glides between two scenes; taken over with the next picture.</summary>
+        public bool SmoothCamera { get; set; }
+        /// <summary>The settings of the rules; the game's state gets them with the next input (GameState.UseRules).</summary>
+        public PlaySettings Rules
+        {
+            get => rules;
+            set
+            {
+                rules = value;
+                chosen.Add(InputEvent.Rules(rules.WalkingPace, rules.Enemies, rules.PauseOnSight, rules.Autosave));
+            }
+        }
+        PlaySettings rules;
+
         void Awake()
         {
             loader = GetComponent<LevelLoader>();
@@ -205,9 +224,13 @@ namespace DreamForge.World
             if (rolled == null) rolled = gameObject.AddComponent<RolledView>();
             if (GetComponent<MenuOverlayView>() == null) gameObject.AddComponent<MenuOverlayView>();
             var settings = EngineSettings.Load(UnityDataPaths.SettingsFile, line => Debug.Log("[SIM] " + line));
-            if (settings.Presentation.InBetweenFrames) inBetween = new SceneInBetween();
+            HdPictures = shownHd = settings.Presentation.HdPictures;
+            SmoothCamera = settings.Presentation.InBetweenFrames;
+            rules = settings.Play;
+            var party = GetComponent<PartyPanel>();
+            if (party != null) party.DisplaySize = settings.Presentation.DisplaySize;
             Style = shownStyle = settings.Presentation.Style;
-            loader.UseStyle(Style);
+            loader.UseStyle(Style, HdPictures);
         }
 
         /// <summary>Why the last <see cref="Begin"/> returned false, for the player; null when it didn't.</summary>
@@ -217,7 +240,7 @@ namespace DreamForge.World
         /// Starts the game anew: the state from the game's files, then <paramref name="save"/> or, for a developer's start
         /// (<paramref name="level"/> 0 or more), the party in that level's cell <paramref name="cell"/> facing <paramref name="facing"/>;
         /// with <paramref name="title"/> the game's program entry instead (intro, title, then a new game from
-        /// <paramref name="save"/> or a load), or with <paramref name="quickSave"/> the quick save of <paramref name="saves"/>. False when the files can't be read
+        /// <paramref name="save"/> or a load), or with <paramref name="quickSave"/> the one of <paramref name="saves"/> chosen after a defeat. False when the files can't be read
         /// (the old state stays) or the start throws; <see cref="StartProblem"/> says why.
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "a start without the title (a developer's start, a save chosen in the editor) builds a new state, which reads the options file (GAME.OPT) again; the original kept the options in memory over a load")]
@@ -239,6 +262,7 @@ namespace DreamForge.World
                 }
                 next.SaveStore = saves;
                 next.UseStyle(Style);
+                next.UseRules(rules.WalkingPace, rules.Enemies, rules.PauseOnSight, rules.Autosave);
                 if (quickSave && g != null) next.StepMovement = g.StepMovement;     // no save holds it, and a load leaves it as it is
                 // Stage automap, area 2: the automap's text files (AUTOMAPS\AUTOnnn.MAP) go into the game's own folder, next to its saves and GAME.OPT.
                 next.Automap.FileFolder = UnityDataPaths.GameFolder(profile.Key);
@@ -251,7 +275,7 @@ namespace DreamForge.World
                     OptionsFile.Load(next);
                 }
                 program.PartySaves = profile.PartyFrom == null ? null : LevelLoader.SavesOf(profile.PartyFrom, null);
-                var nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title, quickSave), next);
+                var nextRunner = new SequenceRunner(StartThenLoop(next, profile, save, level, cell, facing, title, quickSave ? slotAfterDefeat : -1), next);
                 nextRunner.Advance(0, Array.Empty<InputEvent>());   // the start, to the first frame
                 g = next;
                 runner = nextRunner;
@@ -280,33 +304,34 @@ namespace DreamForge.World
 
         // With the title: the game's program entry (intro, title, a new game from the save or a load, the main loop). Else
         // the game taken over from the save or the developer's start (entering the level may say something), then its main loop.
-        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing, bool title, bool quickSave)
+        static IEnumerable<Request> StartThenLoop(GameState g, GameProfile profile, SaveGame save, int level, Vector2Int cell, int facing, bool title, int slot)
         {
             if (title && profile.World.Main != null)
             {
                 yield return Request.Call(profile.World.Main(g, save, program));
                 yield break;
             }
-            if (quickSave)
+            if (slot >= 0)
             {
                 var loaded = new Out<bool>();
-                yield return Request.Call(SaveGames.Load(g, g.SaveStore, SaveGames.QuickSlot, loaded));
-                if (!loaded.Value) throw new System.IO.InvalidDataException("no quick save that loads");
+                yield return Request.Call(SaveGames.Load(g, g.SaveStore, slot, loaded));
+                if (!loaded.Value) throw new System.IO.InvalidDataException($"no save that loads in slot {slot}");
             }
             else yield return Request.Call(GameWorld.Start(g, save, level, cell.x, cell.y, facing));
             yield return Request.Call(profile.World.Loop(g));
         }
 
-        // The player goes on from the quick save after a defeat: the game starts anew from it with the next frame.
+        // The player goes on from a save after a defeat: the game starts anew from it with the next frame.
         bool fromQuickSave;
+        int slotAfterDefeat;
 
         void Update()
         {
             if (fromQuickSave)
             {
                 fromQuickSave = false;
-                Log("defeated: on from the quick save");
-                if (!loader.StartFromQuickSave()) BrokeOff("the quick save does not load");
+                Log($"defeated: on from {SaveGames.SlotFolder(slotAfterDefeat)}");
+                if (!loader.StartFromQuickSave()) BrokeOff("the save does not load");
                 return;
             }
             var player = loader.Player;
@@ -382,10 +407,16 @@ namespace DreamForge.World
             // Another level is entered but its first picture is still to come (the music fades, a message on arrival): the
             // art on show stays until then, as the level on show can't be built anew (LevelLoader.ArtCanChange).
             bool artCanChange = loader.ArtCanChange || s.Version != sceneVersion && g.Levels.TryGetValue(s.Level, out var next) && next != shownState;
-            if (g.Style != shownStyle && artCanChange)
+            if (SmoothCamera != (inBetween != null) && artCanChange)
+            {
+                inBetween = SmoothCamera ? new SceneInBetween() : null;
+                sceneVersion = -1;     // the scene shown is taken anew, so that the camera knows where it stands
+            }
+            if ((g.Style != shownStyle || HdPictures != shownHd) && artCanChange)
             {
                 shownStyle = g.Style;
-                loader.UseStyle(g.Style);
+                shownHd = HdPictures;
+                loader.UseStyle(g.Style, HdPictures);
                 artChanged = true;
                 inBetween?.Reset();
                 sceneVersion = -1;     // the scene shown is taken anew, by the camera and the figures
@@ -475,6 +506,7 @@ namespace DreamForge.World
                 case GameEventKind.DefeatUndone:
                     runner = null;                  // the defeat's sequence stands for good
                     fromQuickSave = true;
+                    slotAfterDefeat = e.Value;
                     break;
                 case GameEventKind.Exit:
                     EndProgram(e.Value);

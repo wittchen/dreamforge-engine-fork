@@ -80,9 +80,14 @@ The pointer is always free. With **mouse look** on, the right button looks aroun
 
 Over something you can take or use, the pointer is a hand; over someone you can talk to, a speech bubble.
 
-**Original mode** plays and looks as the games did in 1994 and 1995: their walking with its slow start and long run-out, one key at a time, the pace of their fights, their pointer, floor, ceiling and pictures, things as high above the floor as they were drawn, the games' own menus instead of the one on Esc, and no mouse look, HD pictures or in-between frames. Switched off, all of it is back as you had it. Bugs of the originals that DreamForge fixes stay fixed.
+**Original mode** plays and looks as the games did in 1994 and 1995: their walking with its slow start and long run-out, one key at a time, the pace of their fights, their pointer, floor, ceiling and pictures, things as high above the floor as they were drawn, the games' own menus and load screens instead of the one on Esc, and no mouse look, HD pictures or smooth camera. Of the menu's settings below only the frame rate still counts there. Switched off, all of it is back as you had it. Bugs of the originals that DreamForge fixes stay fixed.
 
-- **The menu** is the same in all three games; the clock stands while it is open. Mouse look, original mode and the language switch there too. Each save shows a picture, its name and its date; one made before this version, or in the original, has no picture.
+- **The menu** is the same in all three games; the clock stands while it is open. Mouse look, original mode and the language switch there too. Each save shows a picture, its name and its date; one made before this version, or in the original, has no picture. The same page loads a game from the title, and after a defeat in *Stone Prophet*.
+- **Options** in the menu are on four tabs. Changes hold at once. Beside the games' own options stand these, which hold for all three games:
+  - *Picture:* **HD pictures** on or off, **Smooth camera** (the camera glides instead of moving in steps; the game list has the same switch; off by default), **Frame rate** (30, 60 or the display's; 60 by default) and **Display size**, the size of the menu and of the party strip without the frame (75 to 120 %).
+  - *Controls:* **Mouse sensitivity** for mouse look (25 to 300 %).
+  - *Game:* **Walking pace** (50 to 150 %, not in step movement); **Enemies**, who can walk and strike slower or much slower while your own blows stay as fast; **Pause on sight**, which stops the game when an enemy comes into view (**B** goes on); and **Autosave**. Slower enemies and the pause are off until you choose them.
+- **Autosave** is on by default: the game saves by itself in every new area and every 10 minutes of play, into three slots of its own by turns, and never over your own saves. While enemies are near it waits.
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.
 - **What's new** in the list shows what each release brought; it opens by itself once after an update.

@@ -115,6 +115,7 @@ namespace DreamForge.Tests.State
             ("DescMessage, DescMessageText, DescMessageUntil, PanelSelected, PanelY, SpellSlots, SpellBook, SpellPanelLines, SpellPanelMember", "set when the inventory, the book or the panel opens"),
             ("MessageText", "read only while a message is pending, and none is"),
             ("ProgramGerman", "the program's language, which the presentation sets with each frame's input"),
+            ("WalkingPace, Enemies, PauseOnSight, Autosaves", "the player's settings of the rules, which no save holds and the presentation sets (ALoadLeavesThePlayersSettings)"),
             ("ActiveHand", "the hand last used, which no save holds, moved on where it can do nothing"),
             ("Random, FigurePaceRest, prophet: Story.desertSong", "counts that go on: the random numbers, the part of a figures' step, the desert's two songs in turn"),
             ("prophet: Story.FlashPicture, prophet: Story.FlashAngle", "set when the next lightning begins"),
@@ -217,6 +218,26 @@ namespace DreamForge.Tests.State
                 Load(g, slot);
                 Assert.That((Shown(0), g.SkyNightPicture, g.SkyNextNightPicture), Is.EqualTo((0, 0, 1)), $"load {load}");
             }
+        }
+
+        /// <summary>The player's settings of the rules come in by their event, a load leaves them, and in the original's style they are as without them.</summary>
+        [Test]
+        public void ALoadLeavesThePlayersSettings()
+        {
+            var game = GameProfile.All.First();
+            var g = MadeUp(game);
+            (int, EnemyPace, bool, bool) Now() => (g.WalkingPaceNow, g.EnemiesNow, g.PauseOnSightNow, g.AutosaveNow);
+            var without = (100, EnemyPace.Normal, false, false);
+            Assert.That(Now(), Is.EqualTo(without));
+            ((IRunnerHooks)g).Input(InputEvent.Rules(150, EnemyPace.VerySlow, false, true));
+            Assert.That(Now(), Is.EqualTo((150, EnemyPace.VerySlow, false, true)));
+            ((IRunnerHooks)g).Input(InputEvent.Rules(70, EnemyPace.Slow, true, true));
+            Load(g, Slot(game, () => MadeUp(game), false, true));
+            Assert.That(Now(), Is.EqualTo((70, EnemyPace.Slow, true, true)), "loaded");
+            g.UseStyle(PlayStyle.Original);
+            Assert.That(Now(), Is.EqualTo(without), "the original's style");
+            g.UseStyle(PlayStyle.Modern);
+            Assert.That(Now(), Is.EqualTo((70, EnemyPace.Slow, true, true)), "and back");
         }
 
         // The paths of a list entry that hold for a game: "a, b" for all, "menzo: a" for one.

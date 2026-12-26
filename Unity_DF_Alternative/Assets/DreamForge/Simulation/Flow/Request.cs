@@ -148,6 +148,11 @@ namespace DreamForge.Simulation
         /// <summary>The game plays in another <see cref="PlayStyle"/>, <see cref="InputEvent.Code"/>, from now on.</summary>
         Style,
         /// <summary>
+        /// The player's settings of the rules, from now on: <see cref="InputEvent.Code"/> the walking pace in percent,
+        /// <see cref="InputEvent.X"/> the <see cref="EnemyPace"/>, <see cref="InputEvent.Y"/> 1 with the pause on sight, 2 more with autosave.
+        /// </summary>
+        Rules,
+        /// <summary>
         /// Something was chosen in the menu over the play screen (<see cref="MenuOverlay"/>): <see cref="InputEvent.Code"/> an entry of
         /// <see cref="GameMenu"/> or what the overlay adds to them, <see cref="InputEvent.X"/> the option or the slot,
         /// <see cref="InputEvent.Y"/> the option's value.
@@ -196,6 +201,9 @@ namespace DreamForge.Simulation
         public static InputEvent NextHand() => new InputEvent(InputKind.NextHand, 0);
         [NotOriginal(NotOriginalKind.Addition, "the switch between the original's handling and the fork's (PlayStyle)")]
         public static InputEvent Style(PlayStyle style) => new InputEvent(InputKind.Style, (int)style);
+        [NotOriginal(NotOriginalKind.Addition, "the player's settings of the rules (GameState.UseRules)")]
+        public static InputEvent Rules(int walkingPace, EnemyPace enemies, bool pauseOnSight, bool autosave) =>
+            new InputEvent(InputKind.Rules, walkingPace, (int)enemies, (pauseOnSight ? 1 : 0) | (autosave ? 2 : 0));
         [NotOriginal(NotOriginalKind.Addition, "the presentation draws the menu over the play screen and tells what was chosen in it")]
         public static InputEvent Overlay(int choice, int x = 0, int y = 0) => new InputEvent(InputKind.Overlay, choice, x, y);
 

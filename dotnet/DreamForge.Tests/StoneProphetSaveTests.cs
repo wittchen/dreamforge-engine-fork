@@ -307,8 +307,9 @@ namespace DreamForge.Tests
             readonly GameState g;
             readonly SequenceRunner runner;
             public readonly List<GameEventKind> Seen = new List<GameEventKind>();
+            public readonly List<(GameEventKind, int)> Ended = new List<(GameEventKind, int)>();
             public Player(GameState g) { this.g = g; runner = new SequenceRunner(Prophet.World.Loop(g), g); runner.Advance(0, null); }
-            void Advance(int ticks, params InputEvent[] input) { runner.Advance(ticks, input); while (g.Events.TryTake(out var e)) Seen.Add(e.Kind); }
+            void Advance(int ticks, params InputEvent[] input) { runner.Advance(ticks, input); while (g.Events.TryTake(out var e)) { Seen.Add(e.Kind); if (e.Kind == GameEventKind.Defeat || e.Kind == GameEventKind.DefeatUndone) Ended.Add((e.Kind, e.Value)); } }
             public void Frames(int n) { for (int i = 0; i < n; i++) Advance(ProphetMainLoop.FrameTicks); }
             public void Click(int col, int row, int button = Mouse.ButtonLeft)
             {
@@ -326,6 +327,7 @@ namespace DreamForge.Tests
                 Frames(2);
             }
             public void Entry(int entry) => Click(MenzoMenu.Col + 10, MenzoMenu.Row + entry * MenzoMenu.EntryRows + 8);
+            public void Choose(int choice, int x) { Advance(1, InputEvent.Overlay(choice, x, 0)); Frames(3); }
             public void Hold(int scan) => Advance(1, InputEvent.KeyDown(scan));
             public void Answer(bool yes) => Click((yes ? ConfirmDialog.YesCol : ConfirmDialog.NoCol) + 8, ConfirmDialog.ButtonRow + 8);
         }
@@ -389,17 +391,46 @@ namespace DreamForge.Tests
             Assert.That(g.PartyX, Is.EqualTo(x + 0x1000), "Shift and R bring back what the key S saved");
         }
 
-        /// <summary>After a defeat the game goes on from a quick save that reads when the player wants it, and starts anew otherwise; a broken one is not offered.</summary>
+        /// <summary>In the original's style, after a defeat the game goes on from a quick save that reads when the player wants it, and starts anew otherwise; a broken one is not offered.</summary>
         [TestCase(true, true, GameEventKind.DefeatUndone)]
         [TestCase(true, false, GameEventKind.Defeat)]
         [TestCase(false, true, GameEventKind.Defeat)]
         public void TheDefeatOffersTheQuickSave(bool readable, bool yes, GameEventKind ends)
         {
             var g = Started();
+            g.UseStyle(PlayStyle.Original);
             var store = new MemorySaveStore();
             g.SaveStore = store;
             SaveGames.Save(g, store, SaveGames.QuickSlot, "quick");
             if (!readable) store.ReplaceSlot(SaveGames.QuickSlot, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = new byte[100] });
+            var p = Defeated(g);
+            if (readable) p.Answer(yes); else p.Click(160, 100);
+            Assert.That(p.Seen.Where(e => e == GameEventKind.Defeat || e == GameEventKind.DefeatUndone), Is.EqualTo(new[] { ends }));
+        }
+
+        /// <summary>After a defeat the menu's page for loading: a save that does not read leads back to it, the one chosen is named, Escape goes to the title.</summary>
+        [TestCase(true, GameEventKind.DefeatUndone, 12)]
+        [TestCase(false, GameEventKind.Defeat, 0)]
+        public void TheDefeatOffersEverySave(bool goesOn, GameEventKind ends, int value)
+        {
+            var g = Started();
+            var store = new MemorySaveStore();
+            g.SaveStore = store;
+            SaveGames.Save(g, store, 12, Autosave.Name);
+            store.ReplaceSlot(3, new Dictionary<string, byte[]> { [SaveGames.SaveFile] = new byte[100] });
+            var p = Defeated(g);
+            Assert.That((g.Overlay.Page, g.MenuOpen, g.Input.PointerMode), Is.EqualTo((OverlayPage.Load, true, 1)), "the page, with a pointer");
+            p.Choose(MenuOverlay.Slot, 3);
+            Assert.That(g.Overlay.Page, Is.EqualTo(OverlayPage.None), "the word that it does not read");
+            p.Click(160, 100);
+            Assert.That(g.Overlay.Page, Is.EqualTo(OverlayPage.Load), "the page again");
+            if (goesOn) p.Choose(MenuOverlay.Slot, 12); else p.Key(Keyboard.ScanEsc);
+            Assert.That(p.Ended, Is.EqualTo(new[] { (ends, value) }));
+        }
+
+        // The party walks into the desert's edge and falls, up to what waits for the player after the film.
+        static Player Defeated(GameState g)
+        {
             foreach (int said in new[] { 0x99, 0x9a }) g.SetQuestFlag(said);        // what is said of the desert on the way, which waits for a click
             g.PartyY = (7 << 16) + 0x8000;      // the desert's outer edge
             g.SetFacing(180);
@@ -409,8 +440,7 @@ namespace DreamForge.Tests
             p.Hold(0x148);
             p.Frames(300);
             Assert.That(p.Seen, Does.Not.Contain(GameEventKind.Defeat).And.Not.Contain(GameEventKind.DefeatUndone), "it waits");
-            if (readable) p.Answer(yes); else p.Click(160, 100);
-            Assert.That(p.Seen.Where(e => e == GameEventKind.Defeat || e == GameEventKind.DefeatUndone), Is.EqualTo(new[] { ends }));
+            return p;
         }
     }
 }

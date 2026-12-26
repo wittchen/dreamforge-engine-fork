@@ -16,6 +16,14 @@ namespace DreamForge.Simulation
                                                "the original walked 6.3 ahead, 5.6 back and 2.2 aside")]
         public const int FullForward = 192, FullBack = 230, FullStrafe = 230;
 
+        /// <summary>The player's walking pace in percent (<see cref="GameState.WalkingPaceNow"/>); step movement goes whole cells and has none.
+        /// On a field that pushes it is no less than the engine's: below 57 % the party came to no way against one, and Stone Prophet has some it must cross.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: the player sets how fast the party walks, 50 to 150 % of the engine's pace")]
+        public static int Pace(GameState g) => g.StepMovement ? 100 : g.Story is { PartyPushed: true } ? Math.Max(100, g.WalkingPaceNow) : g.WalkingPaceNow;
+
+        /// <summary><paramref name="full"/>, a value of the full pace, at the player's walking pace.</summary>
+        public static int AtPace(GameState g, int full) => full * Pace(g) / 100;
+
         /// <summary>This frame's key: the axis <paramref name="a"/> it drives (0 forward and back, 1 turn, 2 sidestep, 4 and 5 forward and back while turning) and its sense.</summary>
         public static void Intent(MotionState m, int a, int b)
         {
@@ -83,13 +91,14 @@ namespace DreamForge.Simulation
                     if (v[i] > 0) v[i] = 0;
                 }
             }
+            int forward = AtPace(g, FullForward), back = AtPace(g, FullBack);
             bool keys = m.Forward == 0 && m.Turn == 0 && m.Strafe == 0;     // not the captured mouse
             unchecked
             {
                 if (m.Forward != 0 || m.Turn != 0 || m.Strafe != 0)
                 {
                     m.Turn = (short)((uint)(m.Turn * 10) >> 3);
-                    m.Forward = (short)((uint)(m.Forward * 20) >> 3);
+                    m.Forward = AtPace(g, (short)((uint)(m.Forward * 20) >> 3));
                 }
                 else if (original)
                 {
@@ -100,15 +109,15 @@ namespace DreamForge.Simulation
                 else
                 {
                     int ahead = Math.Clamp(v[3] + v[0], -MotionState.FullVelocity, MotionState.FullVelocity);
-                    m.Strafe = v[2] * FullStrafe / MotionState.FullVelocity;
+                    m.Strafe = v[2] * AtPace(g, FullStrafe) / MotionState.FullVelocity;
                     m.Turn = (short)((uint)(v[1] * 20) >> 3);
-                    m.Forward = ahead * (ahead < 0 ? FullForward : FullBack) / MotionState.FullVelocity;
+                    m.Forward = ahead * (ahead < 0 ? forward : back) / MotionState.FullVelocity;
                 }
                 if (original) return;
-                m.Forward = Math.Clamp(m.Forward, -FullForward, FullBack);     // the captured mouse walks no faster
+                m.Forward = Math.Clamp(m.Forward, -forward, back);     // the captured mouse walks no faster
             }
             // let go of one of the two keys, the party still runs out on its axis: both steps until one axis stands
-            PartyMotion.SteerSlant(m, second < 0 ? 0 : a == 2 ? b : sense);
+            PartyMotion.SteerSlant(g, second < 0 ? 0 : a == 2 ? b : sense);
             m.BothAxes = keys && (second > -1 || m.BothAxes && !g.StepMovement && m.Forward != 0 && (m.Strafe != 0 || m.Slant != 0));
         }
 

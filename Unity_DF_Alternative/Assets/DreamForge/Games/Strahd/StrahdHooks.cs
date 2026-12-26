@@ -24,6 +24,7 @@ namespace DreamForge.Games
         [PortedFrom("revenloft-re", "src/game/monster/kinds.c", "mon_type_is_hostile")]
         public static bool IsHostileType(int type) => type < 0x22 || type == 0x50;
 
+        public bool PartyPushed => false;
         public void Leaving(int level, int newLevel) { }     // the original asks nothing before a level is read
         public void Saving(DreamForge.Formats.SaveGame save) { }     // the common state is all this game saves
         public void Loading(DreamForge.Formats.SaveGame save) { }

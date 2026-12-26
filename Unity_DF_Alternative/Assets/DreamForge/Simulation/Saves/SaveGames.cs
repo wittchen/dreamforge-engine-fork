@@ -17,13 +17,15 @@ namespace DreamForge.Simulation
     {
         /// <summary>The quick save's slot (SAVE00) and the save screen's ten slots (SAVE01 to SAVE10).</summary>
         public const int QuickSlot = 0, FirstSlot = 1, LastSlot = 10;
+        /// <summary>The slots of the saves the game makes by itself (SAVE11 to SAVE13, <see cref="Autosave"/>), which the original's screens do not list.</summary>
+        public const int FirstAuto = 11, LastAuto = 13;
         /// <summary>The save image's file in a slot.</summary>
         public const string SaveFile = "SAVE.DAT";
         /// <summary>The picture of the view the presentation puts beside a slot's files (PNG); no part of the game, a load passes it over, and older saves have none.</summary>
         [NotOriginal(NotOriginalKind.Addition, "shown in the menu over the play screen; the original's lists hold names only")]
         public const string PictureFile = "VIEW.PNG";
 
-        /// <summary>The folder name of slot <paramref name="slot"/>: SAVE00 to SAVE10 (g_save_dir_template).</summary>
+        /// <summary>The folder name of slot <paramref name="slot"/>: SAVE00 to SAVE13 (g_save_dir_template).</summary>
         public static string SlotFolder(int slot) => $"SAVE{slot:D2}";
 
         /// <summary>The file a visited level is kept in within a slot: LEV000.DAT to LEV031.DAT ("work\lev???.dat").</summary>
@@ -215,6 +217,7 @@ namespace DreamForge.Simulation
             yield return Request.Call(g.ReadSave(save));
             StandInLoadedCell(g, !save.CellPending && levels.Exists(l => l.Number == save.Level));
             if (!save.CellPending) StandInMarkedCell(g);
+            g.Autosaving.Restart(g.Level);      // the area is not new: a load makes no save, which would take the place of an older one
             loaded.Value = true;
         }
 

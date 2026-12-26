@@ -61,6 +61,24 @@ namespace DreamForge.Tests.World
             Assert.That(TenSteps(), Is.EqualTo((5, 36)));
         }
 
+        // The player's slower enemies: fewer turns, the party's hands as fast as before; the original's style knows none of it.
+        [TestCase(EnemyPace.Normal, 75)]
+        [TestCase(EnemyPace.Slow, 50)]
+        [TestCase(EnemyPace.VerySlow, 35)]
+        public void SlowerEnemiesTakeFewerTurnsThePartyKeepsItsPace(EnemyPace enemies, int turns)
+        {
+            var g = MonsterTests.World(16, 16);
+            g.FigurePace = g.HandPace = 75;
+            g.UseRules(100, enemies, false, false);
+            var m = TestWorld.Figure(TestWorld.Fx(5, 0x8000), TestWorld.Fx(5, 0x8000), 1);
+            m.Timer = 1000;
+            g.Here.Monsters.Add(m);
+            for (int step = 0; step < 100; step++) TestWorld.Run(WorldStep.Step(g));
+            Assert.That((1000 - m.Timer, g.HandPaceNow), Is.EqualTo((turns, 75)));
+            g.UseStyle(PlayStyle.Original);
+            Assert.That(g.FigurePaceNow, Is.EqualTo(100));
+        }
+
         // A bare-handed blow's 18 ticks (0x12) at the hand pace: times 100 / pace, rounded up; 0 and 100 the original's.
         [TestCase(0, 18)]
         [TestCase(70, 26)]

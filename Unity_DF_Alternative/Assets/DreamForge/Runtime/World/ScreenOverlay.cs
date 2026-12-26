@@ -124,7 +124,12 @@ namespace DreamForge.World
                 if (path == null) { Debug.LogWarning($"[SCREENS] {error}"); Layers = null; return; }
                 colors = ColorsFile.Open(path);
             }
-            if (loader.ArtVersion != artVersion) fullHd = null;     // composed from the start, when it shows HD pictures again
+            if (loader.ArtVersion != artVersion)        // composed from the start, when it shows HD pictures again
+            {
+                fullHd = null;
+                if (full != null) Destroy(full);        // made anew below, or with the next whole screen
+                full = null;
+            }
             artVersion = loader.ArtVersion;
             var palette = ScreenPalettes.Brightened(colors.Get(Mathf.Max(0, PaletteSet)), PaletteIntensity);
             if (changed || fullGrew)   // a film's new picture or palette alone redraws only the whole-screen layer

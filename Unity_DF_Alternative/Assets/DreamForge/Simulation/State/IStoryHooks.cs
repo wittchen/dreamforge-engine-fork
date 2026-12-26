@@ -17,6 +17,9 @@ namespace DreamForge.Simulation
         /// </summary>
         IEnumerable<Request> TouchWall(int slot, Out<int> result);
 
+        /// <summary>A field pushes the party just now: it walks against it at the engine's pace or faster (<see cref="PartyDrive.Pace"/>).</summary>
+        bool PartyPushed { get; }
+
         /// <summary>
         /// The party's box touches fixture <paramref name="fixture"/> of the current level (the special cases of
         /// move_fixture_blocks, src/game/party/move.c:164): <paramref name="result"/> gets -1 when the general rule holds

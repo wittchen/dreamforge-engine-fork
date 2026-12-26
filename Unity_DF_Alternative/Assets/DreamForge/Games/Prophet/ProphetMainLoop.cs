@@ -37,6 +37,7 @@ namespace DreamForge.Games
                 m.Strafe = 0;
                 MovePanel.PollMoveInput(g);
                 yield return Request.Call(Keys(g));
+                yield return Request.Call(Autosave.EachRound(g));
                 Keyboard.Drain(g);
                 PartyDrive.Accelerate(g);
                 m.IntentA = -1;
@@ -63,6 +64,7 @@ namespace DreamForge.Games
                 SoundQueue.Flush(g);
                 ProphetMusic.Follow(g, hooks);
                 yield return Request.Frame(FrameTicks);
+                EnemySight.AfterFrame(g);
                 Keyboard.Drain(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(g.Story.DispatchEvent());
                 yield return Request.Call(MenuOverlay.OnEscape(g));

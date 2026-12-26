@@ -76,6 +76,7 @@ namespace DreamForge.Tests.World
         {
             var (g, save) = Fresh();
             g.SaveStore = StrahdSaveWriteTests.QuickStartStore();
+            g.UseStyle(PlayStyle.Original);             // the game's own load screen
             var l = StrahdSaves.Layout;
             var runner = new SequenceRunner(StrahdMainLoop.Main(g, save, new ProgramConfig { IntroDone = true }), g);
             (g.Input.PointerRow, g.Input.PointerCol, g.Input.Buttons) = (293, 100, 1);           // continue, pressed

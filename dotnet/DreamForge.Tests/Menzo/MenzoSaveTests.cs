@@ -489,6 +489,7 @@ namespace DreamForge.Tests.Menzo
             Assert.That(store.Exists(3), Is.True);
 
             var next = Game();
+            next.UseStyle(PlayStyle.Original);
             next.SaveStore = store;
             p = new Player(next, MenzoStory.Main(next, SaveGame.Open(GameData.RequireSave(Menzo.Key), Menzo.Saves), new ProgramConfig { IntroDone = true }));
             p.Frames(20);

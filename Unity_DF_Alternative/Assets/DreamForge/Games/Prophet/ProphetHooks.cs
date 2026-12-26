@@ -2,6 +2,7 @@
 // Stone Prophet: its own rules where the mechanics ask the game. The addresses are the original program's (prophet-code2).
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Simulation;
@@ -16,6 +17,7 @@ namespace DreamForge.Games
         public bool HeightBarHeld;
         /// <summary>The cells the party is still pushed on, and the way (<see cref="ProphetCells.Push"/>).</summary>
         public int PushLeft, PushAngle;
+        public override bool PartyPushed => PushLeft > 0;
         /// <summary>The party is in the desert's edge, and where it harms, since when (<see cref="ProphetDesert"/>); it stands in foul air.</summary>
         public bool OnEdge, EdgeHarms, OnHazard;
         public int EdgeMark;
@@ -345,7 +347,7 @@ namespace DreamForge.Games
 
         const int DefeatLineTicks = 0x36;
 
-        /// <summary>The defeat (<see cref="CombatTables.OwnDefeat"/>): its line, <see cref="DefeatLineTicks"/> ticks, its film; then the quick save, when there is one and the player wants it, or the program starts anew.</summary>
+        /// <summary>The defeat (<see cref="CombatTables.OwnDefeat"/>): its line, <see cref="DefeatLineTicks"/> ticks, its film; then the save the player chooses (<see cref="SaveAfterDefeat"/>), or the program starts anew.</summary>
         [PortedFrom("prophet-code2", "0x0002182c, 0x000218b8")]
         [OriginalBug("DF-E505", "the quick save was loaded in the middle of what had defeated the party, which then went on in the loaded game (its blow, its scene, the way through an exit); " +
                                 "and only its folder was looked for, so that yes without a save in it went on with the dead party",
@@ -358,19 +360,39 @@ namespace DreamForge.Games
             MessageLine.Draw(g);
             yield return Request.Frame(DefeatLineTicks);
             yield return Request.Call(ProphetFilmsRun.Play(g, ProphetFilms.Defeat));
-            var quickSave = new Out<bool>();
-            if (g.SaveStore != null && SaveGames.Readable(g, g.SaveStore, SaveGames.QuickSlot))
-            {
-                if (g.Input.PointerMode == 0) Mouse.ToggleCapture(g);       // the captured mouse has no pointer to answer with, and the main loop that frees it runs no more
-                yield return Request.Call(SaveScreens.AskStanding(g, "Go on from the quick save?", quickSave));
-            }
-            else
+            var slot = new Out<int>();
+            yield return Request.Call(SaveAfterDefeat(g, slot));
+            if (slot.Value < 0) g.Events.Post(GameEventKind.Defeat);
+            else g.Events.Post(GameEventKind.DefeatUndone, slot.Value);
+            for (;;) yield return Request.Frame(CombatFlow.DefeatStepTicks);
+        }
+
+        // The save to go on from, -1 for none: any one on the menu's page for loading, in PlayStyle.Original the quick save when the player wants it.
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: the menu's page for loading with every save; the original asked for the quick save alone")]
+        static IEnumerable<Request> SaveAfterDefeat(GameState g, Out<int> slot)
+        {
+            slot.Value = -1;
+            bool page = g.Style != PlayStyle.Original && g.SaveStore != null && Enumerable.Range(0, SaveGames.LastAuto + 1).Any(g.SaveStore.Exists);
+            if (!page && (g.SaveStore == null || !SaveGames.Readable(g, g.SaveStore, SaveGames.QuickSlot)))
             {
                 while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);
                 while (Mouse.PollButtons(g) == 0) yield return Request.Frame(1);
+                yield break;
             }
-            g.Events.Post(quickSave.Value ? GameEventKind.DefeatUndone : GameEventKind.Defeat);
-            for (;;) yield return Request.Frame(CombatFlow.DefeatStepTicks);
+            if (g.Input.PointerMode == 0) Mouse.ToggleCapture(g);       // the captured mouse has no pointer to answer with, and the main loop that frees it runs no more
+            if (!page)
+            {
+                var quickSave = new Out<bool>();
+                yield return Request.Call(SaveScreens.AskStanding(g, "Go on from the quick save?", quickSave));
+                if (quickSave.Value) slot.Value = SaveGames.QuickSlot;
+                yield break;
+            }
+            for (;;)
+            {
+                yield return Request.Call(MenuOverlay.PickSave(g, slot));
+                if (slot.Value < 0 || SaveGames.Readable(g, g.SaveStore, slot.Value)) yield break;
+                yield return Request.Call(MessagePanel.Show(g, g.Phrase(g.SaveScreen.RestoreFailed)));
+            }
         }
 
         // ------------------------------------------------------------------ fixtures and figures

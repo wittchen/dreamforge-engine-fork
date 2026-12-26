@@ -64,6 +64,8 @@ namespace DreamForge.World
 
         /// <summary>Mouse look for the running game (M switches it); settings.json sets it when the scene starts.</summary>
         public bool MouseLookOn { get => mouseLook && loader.Host?.Style != PlayStyle.Original; set => mouseLook = value; }
+        /// <summary>Degrees per pixel of mouse movement; settings.json sets it when the scene starts, then the menu.</summary>
+        public float LookSensitivity { get => lookSensitivity; set => lookSensitivity = value; }
         /// <summary>The mouse ray through GUI point <paramref name="p"/>, from the player's eye.</summary>
         public Ray RayAt(Vector2 p) => loader.Player.Eye.ScreenPointToRay(new Vector3(p.x, Screen.height - p.y, 0));
 

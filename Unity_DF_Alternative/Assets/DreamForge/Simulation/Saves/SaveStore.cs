@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Where the saves of a game lie (docs/architecture.md, "Files"): the slots SAVE00 to SAVE10 as sets of files, each a
+// Where the saves of a game lie (docs/architecture.md, "Files"): the slots SAVE00 to SAVE13 as sets of files, each a
 // SAVE.DAT and one LEVnnn.DAT per level visited (revenloft-re src/res/slotdir.c, the folders of the original). The
 // simulation reads and writes them only through ISaveStore; one implementation in memory for tests, one with System.IO
 // for the game.
@@ -10,7 +10,7 @@ using DreamForge.Core;
 namespace DreamForge.Simulation
 {
     /// <summary>
-    /// The slots of a game's saves: slot 0 the quick save, 1 to 10 the ten slots of the save screen. A slot is a set of
+    /// The slots of a game's saves: slot 0 the quick save, 1 to 10 the ten slots of the save screen, 11 to 13 the saves the game makes by itself. A slot is a set of
     /// files by name (upper case as DOS writes them; looked up regardless of case).
     /// </summary>
     public interface ISaveStore
@@ -47,7 +47,11 @@ namespace DreamForge.Simulation
 
         public bool Exists(int slot) => ReadFile(slot, SaveGames.SaveFile) != null;
 
-        public DateTime? SavedAt(int slot) => Exists(slot) ? DateTime.UnixEpoch : (DateTime?)null;
+        /// <summary>The time a save gets: a minute after the one before, unless a test sets it.</summary>
+        public DateTime Now = DateTime.UnixEpoch;
+        readonly Dictionary<int, DateTime> times = new Dictionary<int, DateTime>();
+
+        public DateTime? SavedAt(int slot) => Exists(slot) ? times[slot] : (DateTime?)null;
 
         public byte[] ReadFile(int slot, string name)
         {
@@ -71,6 +75,8 @@ namespace DreamForge.Simulation
             var copy = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             foreach (var f in files) copy[f.Key] = (byte[])f.Value.Clone();
             slots[slot] = copy;
+            times[slot] = Now;
+            Now = Now.AddMinutes(1);
             return true;
         }
     }

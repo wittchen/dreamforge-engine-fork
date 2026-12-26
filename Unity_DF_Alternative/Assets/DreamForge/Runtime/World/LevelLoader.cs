@@ -96,12 +96,16 @@ namespace DreamForge.World
         /// <summary>The HD folder (data-path.txt "game.hd", or the game folder + "_hd"), or null.</summary>
         public string HdFolder => hdFolder ?? DataPaths.HdFolder(game, localFolderOverride);
 
+        /// <summary>Whether the HD folder holds any picture, also while none is shown.</summary>
+        public bool HasHdPictures => hdOverrides && System.IO.Directory.Exists(HdFolder)
+                                     && System.IO.Directory.EnumerateDirectories(HdFolder, "RES*").Any(d => System.IO.Directory.EnumerateFiles(d, "*.png").Any());
+
         /// <summary>HD overrides of the 2D art (RES0, RES1, RES2, ...): screens, portraits, icons, cursors.</summary>
         public HdArt HdArt
         {
             get
             {
-                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile), Off = originalArt };
+                if (hdArt == null) hdArt = new HdArt(hdOverrides ? HdFolder : null) { OverrideFonts = hdFonts, Originals = Profile.World?.Edition?.OwnPictures(ReadGameFile), Off = NoHd };
                 return hdArt;
             }
         }
@@ -597,7 +601,7 @@ namespace DreamForge.World
         /// </summary>
         public bool StartSimulation(SaveGame save, bool atSave, bool title = false) => StartSimulation(save, atSave, title, false);
 
-        /// <summary>Starts the game anew from its quick save, without the title; false when it does not load.</summary>
+        /// <summary>Starts the game anew from the save chosen after a defeat (SimulationHost), without the title; false when it does not load.</summary>
         public bool StartFromQuickSave() => StartSimulation(null, true, false, true);
 
         bool StartSimulation(SaveGame save, bool atSave, bool title, bool quickSave)
@@ -1001,7 +1005,7 @@ namespace DreamForge.World
             textureCache?.Dispose();
             spriteCache?.Dispose();
             textureCache = new LevelTextureCache(res4, Profile.Textures, palette, material) { WallShading = WallShadeMode, WallsByIndex = shadeTables != null };
-            bool hd = hdOverrides && hdFolder != null && !originalArt;
+            bool hd = hdOverrides && hdFolder != null && !NoHd;
             if (hd) textureCache.OverrideFolder = System.IO.Path.Combine(hdFolder, "RES4");
             spriteCache = res3 != null ? new LevelTextureCache(res3, Profile.Textures, palette, material, spriteCanvas: true,
                                                                spriteCanvasHeight: Sprites.CanvasHeight) { WallShading = SpriteShadeMode } : null;
@@ -1112,22 +1116,32 @@ namespace DreamForge.World
 
         /// <summary>The art is the original's alone (<see cref="UseStyle"/>).</summary>
         [NonSerialized] bool originalArt;
+        /// <summary>The player has switched the HD pictures off (SimulationHost.HdPictures); all else stays as the style has it.</summary>
+        [NonSerialized] bool hdOff;
+        bool NoHd => originalArt || hdOff;
 
         /// <summary>Counts the changes between the original's art and the HD pictures: what keeps pictures it made makes them anew with another number.</summary>
         public int ArtVersion { get; private set; }
 
         /// <summary>
         /// Shows the game in <paramref name="style"/> from now on (SimulationHost, with every picture it takes over). In
-        /// PlayStyle.Original no HD picture is shown and nothing is set down on the floor, so the texture caches and
-        /// the level shown are made anew, as with <see cref="UsePaletteIntensity"/>.
+        /// PlayStyle.Original no HD picture is shown and nothing is set down on the floor, without <paramref name="hdPictures"/>
+        /// only the first; so the texture caches and the level shown are made anew, as with <see cref="UsePaletteIntensity"/>.
         /// </summary>
-        public void UseStyle(PlayStyle style)
+        public void UseStyle(PlayStyle style, bool hdPictures)
         {
-            bool original = style == PlayStyle.Original;
-            if (original == originalArt) return;
+            bool original = style == PlayStyle.Original, noHd = NoHd, same = original == originalArt;
             originalArt = original;
+            hdOff = !hdPictures;
+            if (same && NoHd == noHd) return;
             ArtVersion++;
-            if (hdArt != null) hdArt.Off = original;
+            if (hdArt != null) hdArt.Off = NoHd;
+            if (hdOff)      // what was read from the HD files goes; with the style alone it stays, as O soon brings it back
+            {
+                hdArt?.Dispose();
+                hdFloor?.Destroy();
+                hdFloor = null;
+            }
             backdropChanged = true;     // the sky
             if (colors == null) return;
             CreateTextureCaches();
@@ -1207,9 +1221,9 @@ namespace DreamForge.World
                 tintVanishingWalls != builtTint || textured != builtTextured || originalProjection != builtProjection)
                 Rebuild();
 
-            // the view from above; not while the game shows a whole screen, which would hide it and stand still
+            // the view from above; not while the game shows a whole screen, which would hide it and stand still, nor in the menu, where Tab turns the options' pages
             var dev = SimulationKeys.TextEntry ? null : SystemKeys.DeveloperKeyboard;
-            if (dev != null && dev.tabKey.wasPressedThisFrame && (topDown.enabled || !(Simulated && host.State.Screen.FullOpen)))
+            if (dev != null && dev.tabKey.wasPressedThisFrame && (topDown.enabled || !(Simulated && (host.State.Screen.FullOpen || host.State.Overlay.Page != OverlayPage.None))))
                 SetTopDown(!topDown.enabled);
             StepSpriteAnimation();
         }

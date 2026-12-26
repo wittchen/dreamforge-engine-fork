@@ -4,6 +4,7 @@
 // In PlayStyle.Original the game's own menu (GameMenu, or GameState.OwnMenu's panel) is there instead.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DreamForge.Core;
 
 namespace DreamForge.Simulation
@@ -26,8 +27,10 @@ namespace DreamForge.Simulation
         public OverlayPage Page;
         /// <summary>Which entries do something now: a member who prays or memorizes, a map, a save to load. Found when the menu opens.</summary>
         public bool CanPray, CanMemorize, CanMap, CanLoad;
-        /// <summary>The slots by number, 0 the quick save; read when the page for loading or saving opens.</summary>
+        /// <summary>The slots by number, 0 the quick save, 11 to 13 the saves the game made by itself; read when the page for loading or saving opens.</summary>
         public OverlaySlot[] Slots = Array.Empty<OverlaySlot>();
+        /// <summary>The slot on each line of the page: for loading the quick save, the saves the game made by itself, newest first, and the player's ten; for saving the ten.</summary>
+        public int[] Lines = Array.Empty<int>();
         /// <summary>The slot whose name is being typed, 0 for none, and the name so far.</summary>
         public int Naming;
         public string Name = "";
@@ -149,7 +152,7 @@ namespace DreamForge.Simulation
                             chosen.Value = GameMenu.Load;
                             yield break;
                         }
-                        else if (e.Code == Slot && o.Page == OverlayPage.Save && e.X >= SaveGames.FirstSlot)
+                        else if (e.Code == Slot && o.Page == OverlayPage.Save && e.X >= SaveGames.FirstSlot && e.X <= SaveGames.LastSlot)
                         {
                             o.Naming = e.X;
                             o.Name = o.Slots[e.X].Name;
@@ -197,16 +200,56 @@ namespace DreamForge.Simulation
                 o.CanMemorize |= SpellBooks.CasterSlot(g, SpellBooks.Mage, m) >= 0;
             }
             o.CanMap = g.Automap.Layout != null;
-            for (int slot = SaveGames.QuickSlot; g.SaveStore != null && slot <= SaveGames.LastSlot; slot++) o.CanLoad |= g.SaveStore.Exists(slot);
+            for (int slot = SaveGames.QuickSlot; g.SaveStore != null && slot <= SaveGames.LastAuto; slot++) o.CanLoad |= g.SaveStore.Exists(slot);
         }
 
         static void OpenSlots(GameState g, OverlayPage page)
         {
             var o = g.Overlay;
-            o.Slots = new OverlaySlot[SaveGames.LastSlot + 1];
+            o.Slots = new OverlaySlot[SaveGames.LastAuto + 1];
             for (int slot = 0; slot < o.Slots.Length; slot++) o.Slots[slot] = new OverlaySlot(SaveGames.SlotName(g.SaveStore, slot), g.SaveStore.SavedAt(slot));
+            o.Lines = page == OverlayPage.Load ? LoadLines(o.Slots) : Enumerable.Range(SaveGames.FirstSlot, SaveGames.LastSlot).ToArray();
             o.Naming = 0;
             o.Page = page;
+        }
+
+        static int[] LoadLines(OverlaySlot[] slots)
+        {
+            var own = Enumerable.Range(SaveGames.FirstSlot, SaveGames.LastSlot);
+            var autosaves = Enumerable.Range(SaveGames.FirstAuto, SaveGames.LastAuto - SaveGames.FirstAuto + 1).Where(slot => !slots[slot].Empty)
+                                      .OrderByDescending(slot => slots[slot].SavedAt.Value.ToUniversalTime());
+            return new[] { SaveGames.QuickSlot }.Concat(autosaves).Concat(own).ToArray();
+        }
+
+        /// <summary>
+        /// The page for loading where no game runs, on the title and after a defeat: <paramref name="slot"/> gets the save chosen,
+        /// -1 when the player goes back. The caller loads it.
+        /// </summary>
+        public static IEnumerable<Request> PickSave(GameState g, Out<int> slot)
+        {
+            var o = g.Overlay;
+            bool menu = g.MenuOpen;
+            g.MenuOpen = true;              // the pointer is free
+            slot.Value = -1;
+            o.Choices.Clear();
+            OpenSlots(g, OverlayPage.Load);
+            Keyboard.TakeEscape(g);         // pressed before the page
+            for (bool back = false; !back && slot.Value < 0;)
+            {
+                yield return Request.Frame(1);
+                Keyboard.Drain(g);
+                back = Keyboard.TakeEscape(g);
+                while (!back && slot.Value < 0 && o.Choices.Count > 0)
+                {
+                    var e = o.Choices.Dequeue();
+                    if (e.Code == Back) back = true;
+                    else if (e.Code == Slot && !o.Slots[e.X].Empty) slot.Value = e.X;
+                }
+            }
+            o.Page = OverlayPage.None;
+            while (Mouse.PollButtons(g) != 0) yield return Request.Frame(1);        // the click that chose it
+            Keyboard.Take(g);
+            g.MenuOpen = menu;
         }
 
         static NameEditor Editor(GameState g, string name)

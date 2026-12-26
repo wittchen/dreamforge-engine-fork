@@ -887,7 +887,7 @@ namespace DreamForge.Launcher
                 () => p.Style = p.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original, () => $"style {p.Style}");
             Row(1, "Mouse look", p.MouseLook == MouseLook.Look, In("In play: hold the right button to look around, M on or off, X next hand", "Im Spiel: rechte Maustaste zum Umsehen halten, M an/aus, X nächste Hand"),
                 () => p.MouseLook = p.MouseLook == MouseLook.Look ? MouseLook.Original : MouseLook.Look, () => $"mouse look {p.MouseLook}");
-            Row(2, In("In-between frames", "Zwischenbilder"), p.InBetweenFrames, In("The camera glides between the original's pictures", "Die Kamera gleitet zwischen den Bildern des Originals"),
+            Row(2, In("Smooth camera", "Weiche Kamera"), p.InBetweenFrames, In("The camera glides between the original's pictures", "Die Kamera gleitet zwischen den Bildern des Originals"),
                 () => p.InBetweenFrames = !p.InBetweenFrames, () => $"in-between frames {(p.InBetweenFrames ? "on" : "off")}");
 
             void Row(int n, string name, bool on, string hint, Action flip, Func<string> what)
