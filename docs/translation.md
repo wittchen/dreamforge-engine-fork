@@ -70,10 +70,10 @@ What the check can't see: whether a sentence is right, whether the figure's mann
 
 **In the game list:** while the program speaks German, the tile of a game that is set up and has no `texte.txt` offers **Deutsche Texte laden** (*Get German texts*). A click loads the package and writes `texte.txt` and `texte-hinweis.txt` into the `_de` folder, both or neither; the game reads them at its next start. *Cancel*, no connection, a damaged package, a full disk and a copy of the game that doesn't fit leave the folder without `texte.txt`, and the tile says why. A `texte.txt` that is there is never overwritten, with one exception: one that an earlier package wrote and nobody has changed since (`texte-hinweis.txt` holds its SHA-256) is offered the newer package.
 
-**Not out yet:** no package is on GitHub, so `TextInstall.Release` is null and the game list offers nothing. To put them out:
+**Its release:** both packages, `menzo-de-1.dfde` and `prophet-de-1.dfde`, are in the GitHub release `texts-1`, out with 0.7.0 ([distribution.md](distribution.md#german-texts)); 0.7.0 is the first version that offers them. `TextInstall.Release` names the tag. New texts take a new tag and new file names:
 
-1. `game_text package menzo FOLDER` and `game_text package prophet FOLDER`; the last line of each is the entry `GermanTexts` of the game's profile. Compare it with what stands there, and replace it when the texts have changed since.
-2. A release of their own with the tag `texts-1`, marked as a pre-release as `hd-1` is ([distribution.md](distribution.md#hd-pictures)), with `menzo-de-1.dfde` and `prophet-de-1.dfde`. Set the SHA-256 GitHub shows against the profiles.
-3. `TextInstall.Release = "texts-1"`, and build. New texts later: a new tag and new file names.
+1. The new file names into `GermanTexts` of the games' profiles, the new tag into `TextInstall.Release`.
+2. `game_text package menzo FOLDER` and `game_text package prophet FOLDER`; the last line of each is the entry `GermanTexts` with the new size and SHA-256, for the profile. The packages of unchanged texts come out byte for byte the same.
+3. Put the packages out before the version of the program that names them.
 
 **The format** (`Formats/TextPackage`, numbers little-endian, a text is its length in bytes, i32, and UTF-8): `DFTEXTPK`, u16 version (1), the notice, the game's key, i32 number of locks, per lock u8 RES file and i32 entry, then i32 length and the locked bytes: `texte.txt` as it is, deflated and locked as a picture is (`Formats/PackageLock`). The key is HMAC-SHA256, with a fixed text as its key, over the game, the number and length of each lock's entry, and the raw bytes of all of them. The tool takes 24, the largest of each RES file in the installed folder by turns, so all of the game's RES files are needed; Steam and GOG sell the same ones ([data-setup.md](data-setup.md#steam-and-gog)). The same texts give the same package, byte for byte.

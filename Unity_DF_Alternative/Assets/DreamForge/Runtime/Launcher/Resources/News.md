@@ -1,25 +1,21 @@
-## Next version, not out yet
+## 0.7.0, 26 December 2026
 
-- **Original mode:** plays and looks as the games did in the nineties: their walking, the pace of their fights, their pointer, floor and pictures, without mouse look, HD pictures and in-between frames. O switches it at any time in play; the switch in the game list decides how a game starts.
-- **Clicking:** a thing in a doorway can be taken while the door is closed, and in *Menzoberranzan* a click goes through a web to what is behind it. The same goes for walls with holes, such as arches and vines, and for barred gates, there and in *Stone Prophet*. A click no longer reaches what is hidden behind the top of a tree or lies past the edge of the view.
-- **Walking with the mouse:** the party is no faster at the edge of the view than with the keys, and an exit taken at a slant ends in the middle of the new place.
-- **Files:** an HD picture that another program holds no longer ends the game; the original one is shown. A full disk no longer costs your settings.
-- **Language:** **English | Deutsch** in the game list is now one switch for the whole program. *Strahd's Possession* plays in that language when your copy has it.
-- **Menzoberranzan and Stone Prophet in German, the first part:** menus, buttons, title menus, the compass, character sheet, character creation, questions and messages. Films have captions. Stories, conversations, items and spells are still English. Names can hold Ä, Ö, Ü and ß.
-- **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. Saves show a picture and their date; older ones have no picture.
+- **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. It says who is dead or paralysed. Esc also leads back from the map, the inventory, the spell book, conversations and the games' other screens.
 - **Settings in the menu:** four pages, picture, sound, controls and game, for all three games: HD pictures, smooth camera, frame rate, size of the display, how fast the mouse looks around, walking pace. Changes hold at once.
 - **Your own keys:** Esc, *Options*, *Controls*, *Keys*: every key can be changed there, two for each action, for all three games. If a key is taken, you can swap. Turning works without a number pad too, once you give it a key.
-- **Easier fights:** enemies can be slower or much slower, and the game can pause when one comes into view. Both are off until you choose them.
-- **Bow and arrow:** arrows in *Strahd's Possession* do damage now, as in the other two games, and the arrow of slay undead slays the undead. In original mode they stay without effect.
-- **Six old faults, four of them from players' reports:** in *Menzoberranzan* and *Stone Prophet* step movement no longer ends at a chest or another thing that fills a passage. In *Strahd's Possession* a Living Wall stays where it is, so its passage opens when it falls, and a magic weapon does more damage by its plus. The jump potions of *Menzoberranzan* lie in their cave again when you come back with them. Two we found ourselves, in *Menzoberranzan*: its crossbow bolts and sling stones do damage, as the bolt of *Stone Prophet* does now, and a narrow passage with several things in it can be walked in both directions. In original mode all six are as they were.
-- **Step movement:** a quick tap turns or steps once, also when the picture has just stuttered. It could count twice before.
 - **Autosave:** the game saves by itself in every new area and every 10 minutes, in three slots of its own; not while enemies are near, and never in original mode. The menu switches it off.
-- **Loading from the title:** the menu's page with pictures, the quick save and the autosaves; in *Stone Prophet* also after a defeat.
-- **Conversations with HD pictures** no longer stutter while a figure speaks.
-- **Resting:** the questions in *Menzoberranzan* and *Stone Prophet* are in light letters now, easy to read; in the original mode they stay black.
-- **Esc leads back:** also from the map, the inventory, the spell book, conversations and the games' other screens.
-- **The party:** the menu says who is dead or paralysed, and without the game's frame names and classes are no longer cut off in a narrow window.
-- **Game list:** *Look again* and *Choose folder* stay there while the German edition of *Strahd's Possession* is offered.
+- **Saving and loading:** saves show a picture and their date; older ones have no picture. The same page loads from the title, with the quick save and the autosaves; in *Stone Prophet* also after a defeat.
+- **Language:** **English | Deutsch** in the game list is now one switch for the whole program. *Strahd's Possession* plays in that language when your copy has it.
+- **Menzoberranzan and Stone Prophet in German:** menus, buttons, title menus, the compass, character sheet, character creation, questions and messages. Films have captions, and names can hold Ä, Ö, Ü and ß. Stories, conversations, items and spells come with a package of their own: with the switch on *Deutsch*, the game list offers *Deutsche Texte laden*. It is an unofficial translation and opens only beside your own copy of the original.
+- **Original mode:** plays and looks as the games did in the nineties: their walking, the pace of their fights, their pointer, floor and pictures, without mouse look, HD pictures and smooth camera. O switches it at any time in play; the switch in the game list decides how a game starts.
+- **Easier fights:** enemies can be slower or much slower, and the game can pause when one comes into view. Both are off until you choose them.
+- **Weapons that did too little:** in *Strahd's Possession* arrows do damage now, as in the other two games, the arrow of slay undead slays the undead, and a magic weapon does more damage by its plus. The crossbow bolts of *Menzoberranzan* and *Stone Prophet* and the sling stones of *Menzoberranzan* do damage too. In original mode all of them are as they were.
+- **Ways that were blocked:** in *Menzoberranzan* and *Stone Prophet* step movement no longer ends at a chest or another thing that fills a passage. In *Strahd's Possession* a Living Wall stays where it is, so its passage opens when it falls. In *Menzoberranzan* a narrow passage with several things in it can be walked in both directions, and the jump potions lie in their cave again when you come back with them. In original mode this too is as it was. Of the seven old faults in these two points, players had reported five.
+- **Clicking:** a thing in a doorway can be taken while the door is closed, and in *Menzoberranzan* a click goes through a web to what is behind it. The same goes for walls with holes, such as arches and vines, and for barred gates, there and in *Stone Prophet*. A click no longer reaches what is hidden behind the top of a tree or lies past the edge of the view.
+- **Walking:** in step movement a quick tap turns or steps once, also when the picture has just stuttered; it could count twice before. With the mouse the party is no faster at the edge of the view than with the keys, and an exit taken at a slant ends in the middle of the new place.
+- **HD pictures:** conversations no longer stutter while a figure speaks, and a picture that another program holds no longer ends the game; the original one is shown.
+- **Resting:** the questions in *Menzoberranzan* and *Stone Prophet* are in light letters now, easy to read; in original mode they stay black.
+- **Also:** without the game's frame, names and classes are no longer cut off in a narrow window. *Look again* and *Choose folder* stay in the game list while the German edition of *Strahd's Possession* is offered. A full disk no longer costs your settings.
 
 ## 0.6.0, 25 December 2026
 

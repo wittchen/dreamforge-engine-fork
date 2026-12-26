@@ -96,6 +96,15 @@ HD pictures (packages of the GitHub release hd-1)
     and its licence. The art itself belongs to the games' rights holders; a
     package opens only beside a copy of its game.
 
+German texts (packages of the GitHub release texts-1)
+    Not in this repository and not in any build: the game list loads them on
+    a click (docs/translation.md, "The package"). They are an unofficial
+    translation of the texts of Menzoberranzan and Ravenloft: Stone Prophet,
+    neither made nor checked by the games' rights holders, to whom the games
+    and their texts belong. The translation is passed on free of charge, not
+    for commercial use, and apart from this program and its licence; a
+    package opens only beside a copy of its game.
+
 Unity .gitignore template -- https://github.com/github/gitignore
     Part of .gitignore is based on Unity.gitignore (CC0-1.0).
 
