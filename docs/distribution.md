@@ -346,6 +346,16 @@ v0.6.0 (25 December 2026; the macOS app out of its installer, without a window a
 - **The release:** its eight files, loaded from GitHub, are the packed ones byte for byte.
 - **Not tried:** Windows itself, the sound, and the update from the published release.
 
+v0.7.0 (26 December 2026; the macOS app out of the installer of v0.6.0, brought to 0.7.0, without a window and without sound; the Windows build was not started):
+
+- **The update:** 0.6.0 finds 0.7.0 through `DREAMFORGE_UPDATE_FEED`. `UpdateMac`, called by hand and without the restart, makes the full package's content out of the delta and swaps the app; the signature is valid after it.
+- **What's new:** by the log it opens once after the update, not at the second start, and not after a first installation.
+- **The games:** the game list and all three games ran without an error in the log. Settings from 0.6.0 stay, and a save of each game written by the code of v0.6.0 soon after the start loads.
+- **The German texts:** the engine's loading code, outside the app, says so when the release is missing, and puts both packages in place from a server of one's own.
+- **Window values:** macOS keeps the app's window size and session counter in the real account even with a home folder of one's own (`com.github.wittchen.dreamforge.plist`): export them before a trial and import them after it.
+- **After it was out:** the app of 0.6.0 finds 0.7.0 on GitHub, and the engine's loading code puts both packages in place from the release `texts-1`.
+- **Not tried:** Windows itself, the sound, the click on *Update* with the restart, and the button for the German texts in the built app.
+
 ## Open
 
 - macOS: the app's `CFBundleShortVersionString` takes `bundleVersion`; a pre-release such as `1.0.0-beta.1` is no valid value there (Apple wants up to three numbers), so `pack.sh osx` refuses one, and a pre-release could only go out for Windows and Linux.
