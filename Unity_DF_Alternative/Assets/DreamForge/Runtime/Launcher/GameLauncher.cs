@@ -918,7 +918,7 @@ namespace DreamForge.Launcher
             var colour = game.Check.Readiness == GameReadiness.Ready ? ReadyColour : game.Check.Readiness == GameReadiness.Warning ? WarningColour : Dim;
             var stateStyle = look.Colour(look.Status, colour);
             // The packages' lines follow the state: at its place under "Ready", further down under a warning of several lines.
-            bool texts = game.TextsFolder != null && German;      // its two lines need the room the HD line keeps below the state
+            bool texts = game.TextsFolder != null && German;      // their line under that of the HD pictures needs the room it keeps below the state
             float hdTop = game.HdFolder == null && !texts ? info.y + 190 : Mathf.Clamp(info.y + 76 + stateStyle.CalcHeight(new GUIContent(state), info.width - 48), info.y + (texts ? 102 : 112), info.y + 148);
             GUI.Label(new Rect(info.x + 24, info.y + 70, info.width - 48, hdTop - info.y - 70), state, stateStyle);
             DrawPackages(game, info, hdTop, canStart);
