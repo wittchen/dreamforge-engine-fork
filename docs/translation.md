@@ -30,7 +30,7 @@ Saves hold no text of the game, so a save goes from one language to the other. T
 
 ## The tool
 
-`tools/game_text` makes the file, in three steps (build and call: [tools/README.md](../tools/README.md#german-texts)). All it writes lies in the `_de` folder; its sheets are in the folder `arbeit` there. The game's files are only read.
+`tools/game_text` makes the file, in three steps, and then [the package](#the-package) (build and call: [tools/README.md](../tools/README.md#german-texts)). All it writes lies in the `_de` folder; its sheets are in the folder `arbeit` there. The game's files are only read.
 
 1. **`read`** lays the texts out. `begriffe.txt` has every name once, as `<points>/<most points> | ENGLISH = `, and the words and names the conversations use often. Where a name stands the same in *Strahd's Possession* and the player has its German edition, the German one is filled in, marked `# S`. The `blatt-NN.txt` have all else, by conversation, those of a figure together, at most about 15,000 characters each. `read` again writes only what is missing, and those sheets anew in which nothing has been filled in and only the terms changed; so fill in the names first, then call `read` again. A name can also be given by its number, in `nummern.txt` beside the list: `OBJECTS | 3 | Messinglampe`, for a spell `T | <number> | <name> | <short form>`. All three steps read it, it goes before `begriffe.txt`, and `check` refuses a name given twice.
 2. **`check`** looks at all of it, or at the sheets named, and writes `pruefung.txt`: mistakes, what is missing, and what is worth a look.
@@ -64,6 +64,16 @@ While a font has no umlaut, the check takes the letter under it for its width; a
 
 What the check can't see: whether a sentence is right, whether the figure's manner fits, and how a page looks. The bubble's limit is the end of the screen; a text should stay near the original's length.
 
-## Later
+## The package
 
-A package a player can load, locked with the original's own entries like the HD pictures ([hd-textures.md](hd-textures.md#package-format)), can hold `texte.txt` as it is. It isn't built.
+`game_text package` locks `texte.txt` into a package a player can load, as the HD pictures are locked ([hd-textures.md](hd-textures.md#package-format)): it opens only beside a copy of the original. It is an unofficial translation, free of charge and not for commercial use; the notice at its start says so, and the engine leaves it beside the texts. The package holds the translation, though locked: it never goes into this repository.
+
+**In the game list:** while the program speaks German, the tile of a game that is set up and has no `texte.txt` offers **Deutsche Texte laden** (*Get German texts*). A click loads the package and writes `texte.txt` and `texte-hinweis.txt` into the `_de` folder, both or neither; the game reads them at its next start. *Cancel*, no connection, a damaged package, a full disk and a copy of the game that doesn't fit leave the folder without `texte.txt`, and the tile says why. A `texte.txt` that is there is never overwritten, with one exception: one that an earlier package wrote and nobody has changed since (`texte-hinweis.txt` holds its SHA-256) is offered the newer package.
+
+**Not out yet:** no package is on GitHub, so `TextInstall.Release` is null and the game list offers nothing. To put them out:
+
+1. `game_text package menzo FOLDER` and `game_text package prophet FOLDER`; the last line of each is the entry `GermanTexts` of the game's profile. Compare it with what stands there, and replace it when the texts have changed since.
+2. A release of their own with the tag `texts-1`, marked as a pre-release as `hd-1` is ([distribution.md](distribution.md#hd-pictures)), with `menzo-de-1.dfde` and `prophet-de-1.dfde`. Set the SHA-256 GitHub shows against the profiles.
+3. `TextInstall.Release = "texts-1"`, and build. New texts later: a new tag and new file names.
+
+**The format** (`Formats/TextPackage`, numbers little-endian, a text is its length in bytes, i32, and UTF-8): `DFTEXTPK`, u16 version (1), the notice, the game's key, i32 number of locks, per lock u8 RES file and i32 entry, then i32 length and the locked bytes: `texte.txt` as it is, deflated and locked as a picture is (`Formats/PackageLock`). The key is HMAC-SHA256, with a fixed text as its key, over the game, the number and length of each lock's entry, and the raw bytes of all of them. The tool takes 24, the largest of each RES file in the installed folder by turns, so all of the game's RES files are needed; Steam and GOG sell the same ones ([data-setup.md](data-setup.md#steam-and-gog)). The same texts give the same package, byte for byte.

@@ -38,6 +38,16 @@ namespace DreamForge.Tests.State
             Assert.That(g.MessageExpires, Is.EqualTo(uint.MaxValue), "the message expired at once (Ticks - 1, then hud_msg_expire: -1)");
         }
 
+        /// <summary>The message names the key the player has chosen, in a German game too.</summary>
+        [Test]
+        public void ThePauseNamesThePlayersKey()
+        {
+            var g = new GameState { PauseKey = "Space" };
+            Assert.That(GamePause.Message(g), Does.Contain("'Space'").And.Not.Contain("'P'").And.Not.Contain("'B'"));
+            g.Art = new ScreenArt(_ => null) { Phrases = MenzoGerman.Text.Sentences };
+            Assert.That(GamePause.Message(g), Is.EqualTo("Das Spiel ist angehalten. Weiter mit 'Space'."));
+        }
+
         /// <summary>A P pressed and let go within one tick also ends the pause (the request its press posted).</summary>
         [Test]
         public void ATapWithinATickEndsThePause()

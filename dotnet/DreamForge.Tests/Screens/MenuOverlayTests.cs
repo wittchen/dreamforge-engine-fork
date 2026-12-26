@@ -99,6 +99,26 @@ namespace DreamForge.Tests.Screens
             Assert.That(p.G.Input.PointerMode, Is.Zero, "captured again");
         }
 
+        /// <summary>The page of the keys is opened from the options and leads back there; the world stands meanwhile.</summary>
+        [Test]
+        public void TheKeysLeadBackToTheOptions()
+        {
+            var p = new Player("strahd");
+            p.Escape();
+            p.Choose(MenuOverlay.Keys);
+            Assert.That(p.Page, Is.EqualTo(OverlayPage.Main), "only from the options");
+            p.Choose(GameMenu.Options);
+            p.Choose(MenuOverlay.Keys);
+            Assert.That((p.Page, p.G.MenuOpen), Is.EqualTo((OverlayPage.Keys, true)));
+            p.Choose(MenuOverlay.Back);
+            Assert.That(p.Page, Is.EqualTo(OverlayPage.Options));
+            p.Choose(MenuOverlay.Keys);
+            p.Escape();
+            Assert.That(p.Page, Is.EqualTo(OverlayPage.Options), "Escape too");
+            p.Escape();
+            Assert.That(p.Page, Is.EqualTo(OverlayPage.Main));
+        }
+
         /// <summary>The old ways lead to it too: a click on the row above the view in one game (the pointer there alone opens it only in the original's style), the boxes in the view in the others.</summary>
         [TestCase("strahd", 160, 1)]
         [TestCase("strahd", 319, 3)]

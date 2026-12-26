@@ -52,24 +52,34 @@ All pictures below are taken in the engine with [HD pictures](#hd-pictures).
 
 1. Start **DreamForge**. The game list looks for the games in Steam; **Set up** unpacks what it needs ([how it works](docs/first-time-setup.md)).
 2. A copy from elsewhere, such as GOG, or a Mac, where the Steam client presumably doesn't install these Windows games: **Choose folder** and pick the game's folder. GOG's games hold the same files as Steam's ([compared](docs/data-setup.md#steam-and-gog)).
-3. **Play**. **English | Deutsch** in the settings is the language of DreamForge itself, and of *Strahd's Possession* when your copy has its German edition, as the one from Steam does. The screens and messages of the other two games are in German as well; their stories, conversations and items need a German text file beside the game and are English without it. That translation is being finished and can't be downloaded yet ([details](docs/translation.md)).
+3. **Play**. **English | Deutsch** in the settings is the language of DreamForge itself, and of *Strahd's Possession* when your copy has its German edition, as the one from Steam does. The screens and messages of the other two games are in German as well; their stories, conversations and items need a German text file beside the game and are English without it. That file is an unofficial translation which will open only beside your own copy of the original; it can't be downloaded yet ([details](docs/translation.md#the-package)).
 
 At every start DreamForge looks for a new version and updates itself on a click; saves and settings stay. More on the warnings, updates and what goes over the network: [docs/distribution.md](docs/distribution.md).
 
 ## Controls
 
-The games play with the original's mouse and keyboard. What this engine adds:
+The games play with the original's mouse and keyboard. These are the keys until you change them (**Esc**, *Options*, *Controls*, *Keys*):
 
 | Key | What it does |
 |---|---|
 | **W A S D** or arrows | walk and step sideways; two together walk at a slant |
-| **Esc** | the menu: rest, pray, memorize spells, map, save, load, options, quit; on the game's own screens, back |
+| **7** and **9** on the number pad | turn; for a keyboard without one, *Turn left* and *Turn right* take any free key |
+| **Esc** | the menu: rest, pray, memorize spells, map, save, load, options, quit; on the game's own screens, back. Always Esc |
+| **B** | pause, and on again |
+| **Q**, **Shift + R** | quick save, quick load |
+| **T** | the time of day |
+| **C**, **1** to **4** | the inventory of the first member, or of member 1 to 4 |
+| **Del** | in the inventory, drops what you hold |
+| **F1** to **F4** | gives what you hold to member 1 to 4 (*Stone Prophet*) |
+| **Space** | the mouse walks and turns, as in the original; again, and it is free |
 | **M** | mouse look on or off (off by default; the game list has the same switch) |
 | **O** | original mode on or off, at any time in play (off by default; the game list has the same switch) |
 | **H** | the original's frame away, the view in the whole window with a party strip |
 | **P** | the party strip away or back |
 
-The pointer is always free. With **mouse look** on, the right button looks around as well:
+An action can have two keys, and the keys hold for all three games. If a key is another action's already, the page says so and offers to swap the two. Esc, Enter, Backspace, Shift, Cmd and what the number pad does stay as they are. On another keyboard layout the page shows the letters of that keyboard.
+
+Unless Space has captured it, the pointer is free. With **mouse look** on, the right button looks around as well:
 
 | Input | What it does |
 |---|---|
@@ -80,9 +90,14 @@ The pointer is always free. With **mouse look** on, the right button looks aroun
 
 Over something you can take or use, the pointer is a hand; over someone you can talk to, a speech bubble.
 
-**Original mode** plays and looks as the games did in 1994 and 1995: their walking with its slow start and long run-out, one key at a time, the pace of their fights, their pointer, floor, ceiling and pictures, things as high above the floor as they were drawn, the games' own menus instead of the one on Esc, and no mouse look, HD pictures or in-between frames. Switched off, all of it is back as you had it. Bugs of the originals that DreamForge fixes stay fixed.
+**Original mode** plays and looks as the games did in 1994 and 1995: their walking with its slow start and long run-out, one key at a time, the pace of their fights, their pointer, floor, ceiling and pictures, things as high above the floor as they were drawn, the games' own menus and load screens instead of the one on Esc, and no mouse look, HD pictures or smooth camera. Of the menu's settings below only the frame rate still counts there. Switched off, all of it is back as you had it. Bugs of the originals that DreamForge fixes stay fixed, but for seven that are there as in 1994 and 1995: in *Strahd's Possession* arrows do no damage, the magic of a weapon adds none, and a Living Wall can walk off in step movement; in *Menzoberranzan* the jump potions do not come back to their cave, crossbow bolts and sling stones do no damage, and things that stand close behind one another in a passage can stop the party; and in *Menzoberranzan* and *Stone Prophet* step movement ends at a thing that fills a passage.
 
-- **The menu** is the same in all three games; the clock stands while it is open. Mouse look, original mode and the language switch there too. Each save shows a picture, its name and its date; one made before this version, or in the original, has no picture.
+- **The menu** is the same in all three games; the clock stands while it is open. Mouse look, original mode and the language switch there too. Each save shows a picture, its name and its date; one made before this version, or in the original, has no picture. The same page loads a game from the title, and after a defeat in *Stone Prophet*.
+- **Options** in the menu are on four tabs. Changes hold at once. Beside the games' own options stand these, which hold for all three games:
+  - *Picture:* **HD pictures** on or off, **Smooth camera** (the camera glides instead of moving in steps; the game list has the same switch; off by default), **Frame rate** (30, 60 or the display's; 60 by default) and **Display size**, the size of the menu and of the party strip without the frame (75 to 120 %).
+  - *Controls:* **Mouse sensitivity** for mouse look (25 to 300 %) and **Keys**, the page where every key can be changed.
+  - *Game:* **Walking pace** (50 to 150 %, not in step movement); **Enemies**, who can walk and strike slower or much slower while your own blows stay as fast; **Pause on sight**, which stops the game when an enemy comes into view (the pause key, **B**, goes on); and **Autosave**. Slower enemies and the pause are off until you choose them.
+- **Autosave** is on by default: the game saves by itself in every new area and every 10 minutes of play, into three slots of its own by turns, and never over your own saves. While enemies are near it waits.
 - **Quit** in a game goes back to the game list; what you haven't saved is lost. Close the list's window to end the program.
 - **Saves folder** in the list opens the folder of the saves and settings.
 - **What's new** in the list shows what each release brought; it opens by itself once after an update.

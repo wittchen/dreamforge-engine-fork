@@ -240,7 +240,7 @@ namespace DreamForge.Simulation
         /// <summary>
         /// The title menu: the title drawn, then the entry whose rows the pointer is in is lit (picked by the row alone,
         /// <see cref="TitleLayout.Items"/>), and a press runs the entry lit: the intro film again and the title anew;
-        /// a game loaded through <paramref name="load"/> (<paramref name="choice"/> gets <see cref="Load"/>), else the title
+        /// a game loaded through <see cref="GameLoad.FromTitle"/> (<paramref name="choice"/> gets <see cref="Load"/>), else the title
         /// anew; the creation (<see cref="Create"/>) or the end (<see cref="Quit"/>), each after the screen faded out.
         /// </summary>
         [PortedFrom("revenloft-re", "src/game/ui/frontend.c", "front_title_menu")]
@@ -270,12 +270,9 @@ namespace DreamForge.Simulation
                             break;
                         case Load:
                         {
-                            yield return Request.Call(FadeOut(g));
-                            g.Screen.Full.Fill(IndexedCanvas.Clear);         // gfx_clear_both_pages
-                            g.Screen.Version++;
-                            ShowPalette(g, l.FilmPalette);                      // pal_load(0), gfx_set_palette
                             var loaded = new Out<int>();
-                            yield return Request.Call(load(g, loaded));
+                            yield return Request.Call(GameLoad.FromTitle(g, load, ToSaves(g, l), loaded));
+                            if (loaded.Value == GameLoad.WentBack) break;
                             if (loaded.Value != 0)
                             {
                                 g.Screen.CloseFull();
@@ -347,6 +344,15 @@ namespace DreamForge.Simulation
 
         /// <summary>The fades' length (<see cref="SpellBookScreen.FadeTicks"/>).</summary>
         public const int FadeTicks = SpellBookScreen.FadeTicks;
+
+        // The title goes dark, and the saves' screen has its palette.
+        static IEnumerable<Request> ToSaves(GameState g, TitleLayout l)
+        {
+            yield return Request.Call(FadeOut(g));
+            g.Screen.Full.Fill(IndexedCanvas.Clear);         // gfx_clear_both_pages
+            g.Screen.Version++;
+            ShowPalette(g, l.FilmPalette);                      // pal_load(0), gfx_set_palette
+        }
 
         // pal_fade_out: the screen goes dark over the fade's ticks.
         static IEnumerable<Request> FadeOut(GameState g)

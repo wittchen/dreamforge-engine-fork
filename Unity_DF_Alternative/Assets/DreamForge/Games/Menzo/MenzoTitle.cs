@@ -71,7 +71,7 @@ namespace DreamForge.Games
                 g.FilmPaletteVersion++;
                 TitleScreen.ShowPalette(g, Layout.TitlePalette);
                 var choice = new Out<int>();
-                yield return Request.Call(Menu(g, load ?? GameLoad.Run, choice));
+                yield return Request.Call(Menu(g, load, choice));
                 if (choice.Value == Load) yield break;
                 if (choice.Value == Quit) yield return Request.Call(GameExit.Run(g, 0));
                 var party = new Out<Character[]>();
@@ -153,12 +153,9 @@ namespace DreamForge.Games
                             break;
                         case Load:
                         {
-                            yield return Request.Call(MenzoStory.FadeOut(g));
-                            g.Screen.Full.Fill(IndexedCanvas.Clear);
-                            g.Screen.Version++;
-                            TitleScreen.ShowPalette(g, Layout.FilmPalette);
                             var loaded = new Out<int>();
-                            yield return Request.Call(load(g, loaded));
+                            yield return Request.Call(GameLoad.FromTitle(g, load, ToSaves(g), loaded));
+                            if (loaded.Value == GameLoad.WentBack) break;
                             if (loaded.Value != 0)
                             {
                                 g.Screen.CloseFull();
@@ -200,6 +197,15 @@ namespace DreamForge.Games
                 }
                 yield return Request.Frame(1);
             }
+        }
+
+        // The title goes dark, and the saves' screen has its palette.
+        static IEnumerable<Request> ToSaves(GameState g)
+        {
+            yield return Request.Call(MenzoStory.FadeOut(g));
+            g.Screen.Full.Fill(IndexedCanvas.Clear);
+            g.Screen.Version++;
+            TitleScreen.ShowPalette(g, Layout.FilmPalette);
         }
 
         // The title fades in again.

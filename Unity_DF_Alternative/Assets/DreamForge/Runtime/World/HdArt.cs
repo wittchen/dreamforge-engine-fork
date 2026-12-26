@@ -59,7 +59,7 @@ namespace DreamForge.World
 
         public HdArt(string hdFolder) { folder = hdFolder; }
 
-        /// <summary>No picture is overridden (PlayStyle.Original); the files loaded so far stay for when it is modern again.</summary>
+        /// <summary>No picture is overridden (PlayStyle.Original, or the player's setting); the files loaded so far stay until <see cref="Dispose"/>.</summary>
         public bool Off { get; set; }
 
         /// <summary>Whether a texture is a shared HD override (owned by <see cref="HdArt"/>: callers must not destroy it).</summary>
@@ -195,7 +195,7 @@ namespace DreamForge.World
 
         /// <summary>
         /// Destroys the override textures loaded so far (made with HideFlags.DontSave, so no scene change unloads them)
-        /// and forgets them; the owner calls it when it goes.
+        /// and forgets them, to read them again when asked; the owner calls it when it goes or the player wants no HD pictures.
         /// </summary>
         public void Dispose()
         {

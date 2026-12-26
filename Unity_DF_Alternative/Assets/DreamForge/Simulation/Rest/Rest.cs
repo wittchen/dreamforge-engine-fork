@@ -85,8 +85,14 @@ namespace DreamForge.Simulation
             int col = g.PartyX >> 16, row = g.PartyY >> 16;
             foreach (var p in g.Spells.RestPlaces)
                 if (p.Holds(g.Level, col, row)) return !p.Allowed;
-            if (AreaEnclosed(g)) return false;
-            var lv = g.Here.Data;
+            return !AreaEnclosed(g) && EnemyNear(g);
+        }
+
+        /// <summary>Whether a hostile figure stands in a cell in view, very near, or within 14 cells on a cell that has been seen (<see cref="Blocked"/>).</summary>
+        [PortedFrom("revenloft-re", "src/game/party/rest.c", "rest_blocked")]
+        public static bool EnemyNear(GameState g)
+        {
+            int col = g.PartyX >> 16, row = g.PartyY >> 16;
             foreach (var m in g.Here.Monsters)
             {
                 if (g.Spells.RestFears != null)

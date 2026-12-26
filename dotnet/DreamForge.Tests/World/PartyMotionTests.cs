@@ -467,6 +467,112 @@ namespace DreamForge.Tests.World
             }
         }
 
+        // One frame with the captured mouse pushed as far as it goes.
+        static int MouseStep(GameState g, int forward)
+        {
+            int start = g.PartyY;
+            (g.Motion.IntentA, g.Motion.Forward, g.Motion.Turn, g.Motion.Strafe) = (-1, forward, 0, 0);
+            PartyDrive.Accelerate(g);
+            Run(PartyMotion.MotionUpdate(g));
+            int step = System.Math.Abs(g.PartyY - start);
+            g.PartyY = start;
+            return step;
+        }
+
+        /// <summary>
+        /// The player's walking pace: at 100 % the engine's own steps, at any other that share of them ahead, back, aside, at a
+        /// slant and by the captured mouse, so back and aside stay 80 % of ahead. The slant is there and gone as fast.
+        /// </summary>
+        [TestCase(100, 28800, 23000)]
+        [TestCase(50, 14400, 11500)]
+        [TestCase(150, 43200, 34500)]
+        public void TheWalkingPaceIsAShareOfEveryStep(int pace, int ahead, int other)
+        {
+            var g = Slanting(true);
+            g.UseRules(pace, EnemyPace.Normal, false, false);
+            (int Along, int Across) Third(int along, int across, params int[] keys)
+            {
+                for (int i = 0; i < 2; i++) SlantStep(g, along, across, keys);
+                return SlantStep(g, along, across, keys);
+            }
+            Assert.That(Third(Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp), Is.EqualTo((ahead, 0)).Using<(int, int)>(Near), "ahead");
+            Assert.That(SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp, Keyboard.ScanLeft).Across, Is.GreaterThan(0), "a slant");
+            var slant = SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp, Keyboard.ScanLeft);
+            Assert.That(slant.Along, Is.EqualTo(slant.Across).Within(4), "45 degrees");
+            Assert.That(System.Math.Sqrt(2) * slant.Along, Is.EqualTo(ahead).Within(6), "as fast as straight on");
+            Assert.That(SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Across, Is.Zero, "gone with the key");
+            Assert.That(Third(Keyboard.ScanDown, Keyboard.ScanLeft, Keyboard.ScanDown), Is.EqualTo((other, 0)).Using<(int, int)>(Near), "back");
+            Assert.That(Third(Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanLeft), Is.EqualTo((0, other)).Using<(int, int)>(Near), "aside");
+            g = Slanting(true);
+            g.UseRules(pace, EnemyPace.Normal, false, false);
+            Assert.That((MouseStep(g, -0xA0), MouseStep(g, 0xA0)), Is.EqualTo((ahead, other)).Using<(int, int)>(Near), "the mouse at its most");
+            Assert.That(MouseStep(g, -0x10), Is.EqualTo(0x96 * 40 * pace / 100).Within(2), "the mouse a little");
+
+            static bool Near((int, int) a, (int, int) b) => System.Math.Abs(a.Item1 - b.Item1) <= 2 && System.Math.Abs(a.Item2 - b.Item2) <= 2;
+        }
+
+        /// <summary>Step movement goes its whole cells and the original's style its own steps, whatever pace the player has set.</summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void StepMovementAndTheOriginalKnowNoWalkingPace(bool stepMovement)
+        {
+            string Walk(int pace)
+            {
+                var g = Slanting(true);
+                g.StepMovement = stepMovement;
+                if (!stepMovement) g.UseStyle(PlayStyle.Original);
+                g.UseRules(pace, EnemyPace.Normal, false, false);
+                return string.Join(" ", Enumerable.Range(0, 24).Select(i => SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, i < 12 ? Keyboard.ScanUp : Keyboard.ScanLeft) + $":{g.Motion.Forward}")) + $" mouse {MouseStep(g, -0x20)}";
+            }
+            Assert.That(Walk(50), Is.EqualTo(Walk(100)));
+        }
+
+        sealed class PushedParty : PlainStoryHooks
+        {
+            public override bool PartyPushed => true;
+        }
+
+        /// <summary>On a field that pushes a slower pace counts for nothing, else the party could not go against it; a faster one stays.</summary>
+        [TestCase(50, 28800)]
+        [TestCase(150, 43200)]
+        public void AFieldThatPushesIsWalkedAtFullPaceAtLeast(int pace, int ahead)
+        {
+            var g = Slanting(true);
+            g.Story = new PushedParty();
+            g.UseRules(pace, EnemyPace.Normal, false, false);
+            for (int i = 0; i < 2; i++) SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp);
+            Assert.That(SlantStep(g, Keyboard.ScanUp, Keyboard.ScanLeft, Keyboard.ScanUp).Along, Is.EqualTo(ahead).Within(2));
+        }
+
+        /// <summary>At the fastest pace the party sets foot on every cell of its way, wherever in the first one it starts: no trap is stepped over.</summary>
+        [Test]
+        public void TheFastestPaceStepsOnEveryCell()
+        {
+            const int first = 2, last = 9;
+            for (int start = 0; start < 0x10000; start += 0x700)
+            {
+                var g = At55(lv =>
+                {
+                    for (int row = first; row <= last; row++)
+                    {
+                        Record(lv, row, 5, 3, 4, trigger: (sbyte)row);
+                        lv.TriggerLists[row].Actions = new[] { new TriggerAction { Operation = 8, Argument = (byte)(0x40 + row) } };
+                    }
+                });
+                (g.PartyY, g.Facing) = (Fx(1, start), 0);
+                PartyMotion.ForgetCell(g);
+                g.UseRules(150, EnemyPace.Normal, false, false);
+                for (int frame = 0; frame < 40 && g.PartyY < Fx(last, 0x4000); frame++)
+                {
+                    (g.Motion.IntentA, g.Motion.IntentB) = (0, -1);
+                    g.Motion.Forward = 0;
+                    PartyDrive.Accelerate(g);
+                    Run(PartyMotion.MotionUpdate(g));
+                }
+                Assert.That(Enumerable.Range(first, last - first + 1).Where(row => g.TestQuestFlag(0x40 + row) == 0), Is.Empty, $"cells passed over, from {start:x}");
+            }
+        }
+
         /// <summary>
         /// The switch while the party walks: the original's key starts slowly and gets faster than the fork's pace, and switched back
         /// the party walks at the fork's again, each from standing, not with the speed of the other.
@@ -602,13 +708,19 @@ namespace DreamForge.Tests.World
         /// <summary>
         /// A fixture in the middle of a passage one cell wide, or right behind a doorway: the original's party ran through
         /// it, for its step at full speed (0.69 cells) ended behind it. The slower walk still gets there, from wherever it
-        /// starts, but neither through a fixture too wide for that step nor through one with a way round it.
+        /// starts, but neither through a fixture too wide for that step nor through one with a way round it; at the player's
+        /// slowest and fastest pace as well, through a thin fixture too, which a short step meets late and a long one early.
         /// </summary>
         [TestCase(0x4000, 1, H - 2, true)]
         [TestCase(0x4000, 4, 4, true)]
         [TestCase(0x6000, 1, H - 2, false)]
         [TestCase(0x4000, 1, 0, false)]
-        public void AFixtureThatFillsAPassageLetsAWalkingPartyThroughAsTheOriginalDid(int radius, int firstWall, int lastWall, bool through)
+        [TestCase(0x4000, 1, H - 2, true, 50)]
+        [TestCase(0x2800, 1, H - 2, true, 50)]
+        [TestCase(0x6000, 1, H - 2, false, 50)]
+        [TestCase(0x5000, 1, H - 2, true, 150)]
+        [TestCase(0x6000, 1, H - 2, false, 150)]
+        public void AFixtureThatFillsAPassageLetsAWalkingPartyThroughAsTheOriginalDid(int radius, int firstWall, int lastWall, bool through, int pace = 100)
         {
             for (int start = 0; start < 0x7000; start += 0x380)
             {
@@ -617,13 +729,106 @@ namespace DreamForge.Tests.World
                 g.Here.Fixtures.Add(Fixture(Fx(5, 0x6800), Fx(5, 0x8000), 62, 0));
                 (g.PartyY, g.PartyX, g.Facing) = (Fx(3, 0x8000) + start, Fx(5, 0x8000), 0);
                 PartyMotion.ForgetCell(g);
-                for (int frame = 0; frame < 12 && g.PartyY < Fx(6, 0x8000); frame++)
+                g.UseRules(pace, EnemyPace.Normal, false, false);
+                for (int frame = 0; frame < 24 && g.PartyY < Fx(6, 0x8000); frame++)
                 {
-                    g.Motion.Forward = -PartyDrive.FullForward;
+                    g.Motion.Forward = -PartyDrive.FullForward * pace / 100;
                     Run(PartyMotion.MotionUpdate(g));
                 }
                 Assert.That(g.PartyY > Fx(5, 0x8000), Is.EqualTo(through), $"behind it, from {start:x}");
                 if (!through) Assert.That(g.PartyY, Is.Not.EqualTo(Fx(5, 0x6800) - radius - 1), $"not drawn up to it either, from {start:x}");
+            }
+        }
+
+        /// <summary>
+        /// DF-E744: two fixtures that fill a passage side by side let a walking party over them too, from every start: a slit
+        /// between them is no way round, a lane is one; and where they overlap and one stands a little farther, both are
+        /// stepped over at once, but not when a figure stands on them. In the original's style some starts stay stopped.
+        /// </summary>
+        [TestCase("slit", 50, true)]
+        [TestCase("slit", 100, true)]
+        [TestCase("slit", 120, true)]
+        [TestCase("lane", 100, false)]
+        [TestCase("staggered", 50, true)]
+        [TestCase("staggered", 100, true)]
+        [TestCase("staggered", 120, true)]
+        [TestCase("original", 100, false)]
+        [TestCase("figure on them", 100, false)]
+        public void TwoFixturesThatFillAPassageLetAWalkingPartyThrough(string what, int pace, bool through)
+        {
+            int stopped = 0, starts = 0;
+            for (int start = 0; start < 0xF800; start += 0x380, starts++)
+            {
+                var g = New(lv => { for (int row = 1; row < H - 1; row++) { SetWord(lv, row, 4, 5); SetWord(lv, row, 6, 5); } });
+                g.UseRules(pace, EnemyPace.Normal, false, false);
+                if (what == "original") g.UseStyle(PlayStyle.Original);
+                g.FixtureRadius[62] = 0x4240;
+                bool beside = what == "slit" || what == "lane";
+                var one = Fixture(Fx(5, 0x8000), Fx(5, 0x4000), 62, 0);
+                var two = Fixture(Fx(5, beside ? 0x8000 : 0x8800), Fx(5, 0x4000) + 2 * 0x4240 + (what == "lane" ? 0x1000 : beside ? 0x350 : -0x1400), 62, 0);
+                g.Here.Fixtures.Add(one);
+                g.Here.Fixtures.Add(two);
+                if (what == "figure on them") g.Here.Monsters[0] = Figure(Fx(5, 0x8000), Fx(5, 0x8000), 0);
+                (g.PartyY, g.PartyX, g.Facing) = (Fx(4, 0x4000) + start, Fx(5, 0x7800), 0);
+                PartyMotion.ForgetCell(g);
+                for (int frame = 0; frame < 24 && g.PartyY < Fx(6, 0x8000); frame++)
+                {
+                    g.Motion.Forward = -PartyDrive.FullForward * pace / 100;
+                    Run(PartyMotion.MotionUpdate(g));
+                }
+                if (g.PartyY < Fx(5, 0xC000)) stopped++;
+            }
+            if (through) Assert.That(stopped, Is.Zero, $"of {starts} starts");
+            else Assert.That(stopped, Is.Positive, $"of {starts} starts");
+        }
+
+        /// <summary>
+        /// DF-E740: in step movement the party steps onto a fixture on the middle of a passage's cell and off it behind, a cell
+        /// a step, but not in the original's style, not backwards, not onto one too wide or with a way round it, and
+        /// what else is on the way counts as ever: a figure, a door, a trigger, a wall behind it.
+        /// </summary>
+        [TestCase("chest", 6, 7)]
+        [TestCase("mark", 6, 7, Description = "both cells are marks to walk through, as in Stone Prophet's level 0x17")]
+        [TestCase("original", 5, 5)]
+        [TestCase("backwards", 5, 5)]
+        [TestCase("wide", 5, 5)]
+        [TestCase("no passage", 5, 5)]
+        [TestCase("figure on it", 5, 5)]
+        [TestCase("figure behind", 6, 6, Description = "near enough to fight it")]
+        [TestCase("wall behind", 5, 5)]
+        [TestCase("fixture behind", 5, 5)]
+        [TestCase("closed door", 5, 5)]
+        [TestCase("closed door behind", 6, 6)]
+        [TestCase("teleporter", 8, 9)]
+        [TestCase("map's edge", 10, 10)]
+        public void InStepMovementThePartyStepsOntoAFixtureInAPassage(string what, int first, int second)
+        {
+            int start = what == "map's edge" ? H - 2 : 5, bar = start + 1, behind = start + 2;
+            var g = At55(lv =>
+            {
+                for (int row = 1; row < H; row++)
+                    if (what != "no passage") { SetWord(lv, row, 4, 5); SetWord(lv, row, 6, 5); }
+                switch (what)
+                {
+                    case "mark": SetWord(lv, bar, 5, 0xa16); SetWord(lv, behind, 5, 0xa16); break;
+                    case "wall behind": SetWord(lv, behind, 5, 5); break;
+                    case "closed door": SetWord(lv, bar, 5, 0x80); Record(lv, bar, 5, 1, 4, arg6: 8); break;
+                    case "closed door behind": SetWord(lv, behind, 5, 0x80); Record(lv, behind, 5, 1, 4, arg6: 8); break;
+                    case "teleporter": Record(lv, bar, 5, 8, 4, arg6: 3, arg7: 5, extra0: 8); break;
+                }
+            });
+            if (what == "original") g.UseStyle(PlayStyle.Original);
+            (g.StepMovement, g.Facing, g.PartyY) = (true, what == "backwards" ? 180 : 0, Fx(start, 0x8000));
+            PartyMotion.ForgetCell(g);
+            g.FixtureRadius[62] = what == "wide" ? 0x5800 : 0x4e20;
+            g.Here.Fixtures.Add(Fixture(Fx(bar, 0x7000), Fx(5, 0x7000), 62, 0));
+            if (what == "fixture behind") g.Here.Fixtures.Add(Fixture(Fx(behind, 0x8000), Fx(5, 0x8000), 62, 0));
+            if (what.StartsWith("figure")) g.Here.Monsters[0] = Figure(Fx(what == "figure on it" ? bar : behind, 0x8000), Fx(5, 0x8000), 0);
+            foreach (int rowAfter in new[] { first, second })
+            {
+                g.Motion.Forward = what == "backwards" ? PartyDrive.FullForward : -PartyDrive.FullForward;
+                Run(PartyMotion.MotionUpdate(g));
+                Assert.That((g.PartyY, g.PartyX), Is.EqualTo((Fx(rowAfter, 0x8000), Fx(5, 0x8000))));
             }
         }
 

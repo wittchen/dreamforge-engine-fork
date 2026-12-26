@@ -270,7 +270,7 @@ With `--smooth` neither applies.
 
 ### Package format
 
-`tools/hd_package` packs a finished HD folder into the package the game list loads, and checks it: it unpacks the package with the engine's own code and compares every picture point by point ([tools/README.md](../tools/README.md)). Reader and writer are `Formats/HdPackage.cs`, the picture and its PNG file `Formats/HdPicture.cs`, the unpacking `Simulation/Files/HdInstall.cs`. Numbers are little-endian, a text is its length in bytes (i32) and UTF-8:
+`tools/hd_package` packs a finished HD folder into the package the game list loads, and checks it: it unpacks the package with the engine's own code and compares every picture point by point ([tools/README.md](../tools/README.md)). Reader and writer are `Formats/HdPackage.cs`, the lock, which the German texts' package shares ([translation.md](translation.md#the-package)), `Formats/PackageLock.cs`, the picture and its PNG file `Formats/HdPicture.cs`, the unpacking `Simulation/Files/HdInstall.cs`. Numbers are little-endian, a text is its length in bytes (i32) and UTF-8:
 
 | Part | Holds |
 |---|---|

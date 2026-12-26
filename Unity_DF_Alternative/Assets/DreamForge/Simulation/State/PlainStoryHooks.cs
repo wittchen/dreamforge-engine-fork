@@ -9,6 +9,7 @@ namespace DreamForge.Simulation
     public class PlainStoryHooks : IStoryHooks
     {
         public virtual IEnumerable<Request> TouchWall(int slot, Out<int> result) { yield break; }
+        public virtual bool PartyPushed => false;
         public virtual void Leaving(int level, int newLevel) { }
         public virtual void Saving(DreamForge.Formats.SaveGame save) { }
         public virtual void Loading(DreamForge.Formats.SaveGame save) { }

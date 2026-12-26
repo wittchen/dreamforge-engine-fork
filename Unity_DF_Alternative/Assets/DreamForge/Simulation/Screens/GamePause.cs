@@ -12,12 +12,11 @@ namespace DreamForge.Simulation
         /// <summary>The message as the original's program has it.</summary>
         public const string Sentence = "Game is paused...Press 'P' to continue";
         /// <summary>
-        /// The pause's message (g_msg_game_paused). The pause key is the presentation's (Runtime/World/SimulationKeys.cs: B
-        /// goes in as the original's P); when that table changes, change the key named here too.
+        /// The pause's message (g_msg_game_paused), with the key the player has chosen for it, which goes in as the original's P (GameState.PauseKey).
         /// </summary>
-        [NotOriginal(NotOriginalKind.Addition, "Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel; " +
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 15.12.2026: the rebuild pauses on B, P toggles the party panel, and 25.12.2026: every key can be changed; " +
                                                "the original says: Game is paused...Press 'P' to continue")]
-        public static string Message(GameState g) => g.Phrase(Sentence).Replace("'P'", "'B'");
+        public static string Message(GameState g) => g.Phrase(Sentence).Replace("'P'", $"'{g.PauseKey}'");
 
         /// <summary>
         /// The pause: the world and the game clock stand and the message line says so; it waits until P, held when the

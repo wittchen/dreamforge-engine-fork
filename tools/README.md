@@ -43,13 +43,14 @@ taskpolicy -b nice -n 15 dotnet tools/hd_package/bin/Debug/net11.0/HdPackageTool
 
 ## German texts
 
-`game_text/` takes the texts of *Menzoberranzan* and *Stone Prophet* through their translation: `read` lays them out as sheets, `check` measures what was filled in with the game's fonts, `build` writes the file the game reads ([../docs/translation.md](../docs/translation.md)). C#, with the engine's own word wrap, layouts and file classes; the game files come from `data-path.txt` as for the engine and are only read. It writes into the folder beside the game's named after it with `_de` and nowhere else, never over something filled in, and prints numbers only. The sheets hold game text: never copy them here. Exit code of `check` and `build` 0 only when nothing is wrong or missing; `build` writes the file all the same, with what is right.
+`game_text/` takes the texts of *Menzoberranzan* and *Stone Prophet* through their translation: `read` lays them out as sheets, `check` measures what was filled in with the game's fonts, `build` writes the file the game reads, `package` locks it into the package the game list offers and opens that again as a check ([../docs/translation.md](../docs/translation.md)). C#, with the engine's own word wrap, layouts and file classes; the game files come from `data-path.txt` as for the engine and are only read. It writes into the folder beside the game's named after it with `_de` and nowhere else (`package`: into the folder you name), never over something filled in, and prints numbers only. The sheets hold game text and the package the translation: never copy them here. Exit code of `check` and `build` 0 only when nothing is wrong or missing; `build` writes the file all the same, with what is right.
 
 ```bash
 tools/dotnet_lock.sh dotnet build tools/game_text -m:1
 dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll read menzo
 dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll check menzo blatt-03
 dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll build menzo
+dotnet tools/game_text/bin/Debug/net11.0/GameTextTool.dll package menzo OUT_FOLDER
 ```
 
 ## Save probe

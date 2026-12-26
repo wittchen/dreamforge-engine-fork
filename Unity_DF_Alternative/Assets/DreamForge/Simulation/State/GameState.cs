@@ -96,7 +96,7 @@ namespace DreamForge.Simulation
         public SpellTables Spells = new SpellTables();
 
         // ==== Stage "saves", area 2: the slots and the save screens (begin) ====
-        /// <summary>The game's saves (SAVE00 to SAVE10): the presentation puts them here, tests a store in memory; null: no saving and loading.</summary>
+        /// <summary>The game's saves (SAVE00 to SAVE13): the presentation puts them here, tests a store in memory; null: no saving and loading.</summary>
         public ISaveStore SaveStore;
         /// <summary>The game's save and load screens (<see cref="SaveScreenLayout"/>, from <c>WorldRules.SaveScreen</c>); null: none.</summary>
         public SaveScreenLayout SaveScreen;
@@ -129,6 +129,8 @@ namespace DreamForge.Simulation
         public bool MenuOpen;
         /// <summary>The menu over the play screen while it is open (<see cref="MenuOverlay"/>): what it shows and what was chosen in it.</summary>
         public readonly MenuOverlayState Overlay = new MenuOverlayState();
+        /// <summary>When the game saves by itself next (<see cref="Autosave"/>).</summary>
+        public readonly AutosaveState Autosaving = new AutosaveState();
         // ==== Stage "spells and rest", area 4: spell book screens, menu (end) ====
         // ==== Stage "automap", area 1: the automap's state (begin) ====
         /// <summary>The automap while its screen runs: the level shown, the scroll origin, the class bytes, the title, the frame's seeds, the notes switch; its layout from the game.</summary>
@@ -177,6 +179,9 @@ namespace DreamForge.Simulation
         public int ViewSpin;
         /// <summary>Requests the main loop answers: the pause screen, the game menu (g_pause_requested, g_menu_request).</summary>
         public int PauseRequested, MenuRequest;
+        /// <summary>For how many frames more an enemy in view is no new one (<see cref="EnemySight"/>); 0 when none has been seen for that long.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: the pause when an enemy comes into view")]
+        public int EnemyKnownFor;
         /// <summary>The screen on show: 0 the 3D view, 1 the inventory, 4 the automap or a spell screen (g_ui_screen).</summary>
         public int UiScreen;
         /// <summary>The world steps (g_world_active); the timed scripts' phase and mark (g_timed_script_phase, _mark).</summary>
@@ -209,8 +214,11 @@ namespace DreamForge.Simulation
         /// </summary>
         [NotOriginal(NotOriginalKind.Addition, "the hands' pace, Thomas, 17.12.2026: 'die geschwindigkeit im spiel eben war viel zu hoch', 'Der ganze Kampf'; the original's pace is 100")]
         public int HandPace = 100;
-        /// <summary>The figures' and the hands' pace the rules go by: the game's own, in <see cref="PlayStyle.Original"/> the original's.</summary>
-        public int FigurePaceNow => Style == PlayStyle.Original ? 100 : FigurePace;
+        /// <summary>
+        /// The figures' and the hands' pace the rules go by: the game's own, in <see cref="PlayStyle.Original"/> the original's.
+        /// The figures' is lower when the player wants slower enemies (<see cref="EnemiesNow"/>); the party's blows stay as fast.
+        /// </summary>
+        public int FigurePaceNow => Style == PlayStyle.Original ? 100 : Enemies == EnemyPace.Slow ? 50 : Enemies == EnemyPace.VerySlow ? 35 : FigurePace;
         public int HandPaceNow => Style == PlayStyle.Original ? 100 : HandPace;
         /// <summary>How the game plays and looks; the presentation sets it for a new state and switches it (<see cref="InputKind.Style"/>). A load leaves it.</summary>
         [NotOriginal(NotOriginalKind.Addition, "the switch between the original's handling and the fork's (PlayStyle)")]
@@ -223,6 +231,29 @@ namespace DreamForge.Simulation
             Style = style;
             Motion.Use(style);
         }
+
+        /// <summary>
+        /// The player's settings of the rules (settings.json, "play"): the walking pace in percent of the engine's, the enemies'
+        /// pace, the pause when an enemy comes into view, the saves the game makes by itself. The presentation sets them for a
+        /// new state and changes them (<see cref="InputKind.Rules"/>); no save holds them and a load leaves them. The rules go by
+        /// the values with "Now", which in <see cref="PlayStyle.Original"/> are those without any of it.
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: settings of the rules in the engine's menu")]
+        public void UseRules(int walkingPace, EnemyPace enemies, bool pauseOnSight, bool autosave)
+        {
+            WalkingPace = walkingPace;
+            Enemies = enemies;
+            PauseOnSight = pauseOnSight;
+            Autosaves = autosave;
+        }
+        public int WalkingPace { get; private set; } = 100;
+        public EnemyPace Enemies { get; private set; }
+        public bool PauseOnSight { get; private set; }
+        public bool Autosaves { get; private set; }
+        public int WalkingPaceNow => Style == PlayStyle.Original ? 100 : WalkingPace;
+        public EnemyPace EnemiesNow => Style == PlayStyle.Original ? EnemyPace.Normal : Enemies;
+        public bool PauseOnSightNow => Style != PlayStyle.Original && PauseOnSight;
+        public bool AutosaveNow => Style != PlayStyle.Original && Autosaves;
         /// <summary>The message line: its text, the tick it expires, and whether it waits to be drawn (gh->msg_text, g_msg_expire_tick, pnl->msg_pending).</summary>
         public string MessageText = "";
         public uint MessageExpires = unchecked((uint)-1);
@@ -381,6 +412,10 @@ namespace DreamForge.Simulation
         [NotOriginal(NotOriginalKind.Addition, "the program's own texts in two languages; the original's are in the language of its edition")]
         public bool ProgramGerman;
 
+        /// <summary>What stands on the player's pause key, for the pause's message (<see cref="GamePause.Message"/>); the presentation sets it with each frame's input.</summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 25.12.2026: every key can be changed; the original's are fixed")]
+        public string PauseKey = "B";
+
         /// <summary>Shows <paramref name="text"/> in the message line from the next frame for <see cref="MessageTicks"/> ticks.</summary>
         [PortedFrom("revenloft-re", "src/game/ui/hud.c", "hud_msg_post")]
         public void PostMessage(string text)
@@ -531,6 +566,7 @@ namespace DreamForge.Simulation
             GameClock.Set(this, save.GameClock);
             Clock.EffectMark = save.GameClock;
             Clock.EffectPhase = 0;                           // DF-E725
+            EnemyKnownFor = 0;
             Array.Clear(Motion.Velocity, 0, MotionState.Axes);      // DF-E726
             Motion.TurnAccum = Motion.MouseTurnAccum = Input.TurnHundredths = 0;
             Motion.BothAxes = false;
@@ -641,6 +677,9 @@ namespace DreamForge.Simulation
                     if (UiScreen == WorldClicks.ScreenView && !Screen.FullOpen)
                         PostMessage(Style == PlayStyle.Original ? (ProgramGerman ? "Original mode an" : "Original mode on")
                                                                 : (ProgramGerman ? "Original mode aus" : "Original mode off"));
+                    break;
+                case InputKind.Rules:
+                    UseRules(e.Code, (EnemyPace)e.X, (e.Y & 1) != 0, (e.Y & 2) != 0);
                     break;
                 case InputKind.Overlay:
                     if (Overlay.Page != OverlayPage.None) Overlay.Choices.Enqueue(e);

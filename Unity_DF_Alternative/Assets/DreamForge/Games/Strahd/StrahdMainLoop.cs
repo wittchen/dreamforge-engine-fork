@@ -40,7 +40,7 @@ namespace DreamForge.Games
 
         /// <summary>
         /// The game's start-up: the title (intro, title menu, creation; StrahdTitle.Run) until a game was loaded through
-        /// <paramref name="load"/> (GameLoad.Run when null: the game's load screen) or a new party made; for a new party the new game from
+        /// <paramref name="load"/> (GameLoad.FromTitle when null) or a new party made; for a new party the new game from
         /// <paramref name="startSave"/> with game_init's time of day and the start level entered (StrahdTitle.NewGame).
         /// </summary>
         [PortedFrom("revenloft-re", "src/app/code2/main.c", "game_init")]
@@ -54,7 +54,7 @@ namespace DreamForge.Games
             MusicPlayer.SetVolume(g, GameInitVolume);                                   // snd_music_set_volume(0x5a)
             var choice = new Out<int>();
             var party = new Out<Character[]>();
-            yield return Request.Call(StrahdTitle.Run(g, config, load ?? GameLoad.Run, choice, party));
+            yield return Request.Call(StrahdTitle.Run(g, config, load, choice, party));
             if (choice.Value == TitleScreen.Load) yield break;                         // DF-E82: the loaded game's time of day stays
             SoundQueue.SetEnabled(g, g.Options.Sound != 0);                             // the creation's end: the next run's options_load sets the effects' switch (main.c:407)
             NextRunMusic(g);                                                            // stage "sound", area "music in the simulation"
@@ -155,6 +155,7 @@ namespace DreamForge.Games
                         ShowTimeOfDay(g);
                         break;
                 }
+                yield return Request.Call(Autosave.EachRound(g));
                 Keyboard.Drain(g);
                 if (g.PauseRequested != 0)
                 {
@@ -178,6 +179,7 @@ namespace DreamForge.Games
                 FlushSounds(g);
                 UpdateAmbient(g);
                 yield return Request.Frame(FrameTicks);
+                EnemySight.AfterFrame(g);
                 PollQuit(g);
                 if (g.PendingStoryEvent != 0) yield return Request.Call(DispatchStoryEvent(g));
                 if (g.Style != PlayStyle.Original) g.MenuRequest = 0;       // the pointer at the edge opens the strip, which is the original's

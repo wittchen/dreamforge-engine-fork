@@ -9,8 +9,7 @@ using DreamForge.Settings;
 using DreamForge.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
-// DreamForge.Simulation has its own Keyboard and Mouse (the original's input); here they are the Input System's.
-using Keyboard = UnityEngine.InputSystem.Keyboard;
+// DreamForge.Simulation has its own Mouse (the original's input); here it is the Input System's.
 using Mouse = UnityEngine.InputSystem.Mouse;
 
 namespace DreamForge.World
@@ -64,6 +63,8 @@ namespace DreamForge.World
 
         /// <summary>Mouse look for the running game (M switches it); settings.json sets it when the scene starts.</summary>
         public bool MouseLookOn { get => mouseLook && loader.Host?.Style != PlayStyle.Original; set => mouseLook = value; }
+        /// <summary>Degrees per pixel of mouse movement; settings.json sets it when the scene starts, then the menu.</summary>
+        public float LookSensitivity { get => lookSensitivity; set => lookSensitivity = value; }
         /// <summary>The mouse ray through GUI point <paramref name="p"/>, from the player's eye.</summary>
         public Ray RayAt(Vector2 p) => loader.Player.Eye.ScreenPointToRay(new Vector3(p.x, Screen.height - p.y, 0));
 
@@ -131,10 +132,9 @@ namespace DreamForge.World
             var player = loader.Player;
             var host = loader.Host;
             if (player == null || host == null) return;
-            var kb = SimulationKeys.TextEntry ? null : SystemKeys.EngineKeyboard;   // text entry: M, X and O are the game's text
             // for this game only; settings.json stays
-            if (kb != null && kb.oKey.wasPressedThisFrame) host.Style = host.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original;
-            if (kb != null && kb.mKey.wasPressedThisFrame && host.Style != PlayStyle.Original) mouseLook = !mouseLook;
+            if (host.Pressed(GameKey.OriginalMode)) host.Style = host.Style == PlayStyle.Original ? PlayStyle.Modern : PlayStyle.Original;
+            if (host.Pressed(GameKey.MouseLook) && host.Style != PlayStyle.Original) mouseLook = !mouseLook;
             bool look = MouseLookOn;
 
             var mouse = Mouse.current;
@@ -152,7 +152,7 @@ namespace DreamForge.World
             if (putBack > 0 && mouse != null) mouse.WarpCursorPosition(new Vector2(kept.x, Screen.height - kept.y));
             host.MouseLook = look;
             host.Looking = pointer.Looking;
-            host.NextHand = look && player.InputEnabled && kb != null && kb.xKey.wasPressedThisFrame;
+            host.NextHand = look && player.InputEnabled && host.Pressed(GameKey.NextHand);
             player.MouseLook = look;
             player.PointerLocked = pointer.Looking || host.Captured && !taken;   // the game's captured mouse has no pointer either
             player.LookSensitivity = lookSensitivity;

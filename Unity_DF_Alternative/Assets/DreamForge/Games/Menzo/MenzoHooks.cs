@@ -190,6 +190,9 @@ namespace DreamForge.Games
 
         /// <summary>The party has arrived in a level: the story's item there, a level that has changed, and the flags that hold for one way only.</summary>
         [PortedFrom("menzo-code2", "0x0002d4c8, 0x0002d3a4")]
+        [OriginalBug("DF-E742", "the fork's find, from players' reports: a jump potion (item 0x147) carried out of its cave (level 9) was taken from the party as it came back, but it did not lie there again, " +
+                                "for nothing sets the flag that asks for it (0x3c); with both carried out none was left",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: each one taken from the party lies at one of the two places again", "0x0002d3a4")]
         public override IEnumerable<Request> Arrive(int level, int oldLevel)
         {
             if (loading) yield break;
@@ -198,8 +201,12 @@ namespace DreamForge.Games
             if (level == 4) g.PendingStoryEvent = 6;
             if (level == ItemLevel)
             {
-                PartyInventory.RemoveItem(g, LevelItem);     // twice, as the original: each takes the first one found
-                PartyInventory.RemoveItem(g, LevelItem);
+                for (int k = 0; k < 2; k++)     // twice, as the original: each takes the first one found
+                {
+                    bool had = PartyInventory.HasItem(g, LevelItem);
+                    PartyInventory.RemoveItem(g, LevelItem);
+                    if (had && g.Style != PlayStyle.Original) PutBack();
+                }
                 if (g.TestQuestFlag(ItemTakenFlag) != 0)
                 {
                     MenzoSpells.JumpEnds(g);
@@ -217,6 +224,19 @@ namespace DreamForge.Games
             g.ClearQuestFlag(ItemTakenFlag);
             g.ClearQuestFlag(ItemStaysFlag);
             g.ClearQuestFlag(0x3e);
+        }
+
+        // DF-E742: a potion taken from the party lies at the first of its places in the level that has none.
+        void PutBack()
+        {
+            var floor = g.Here.FloorItems;
+            foreach (var s in g.LevelSource(g.Level).ItemSpawns)
+            {
+                if (s.Type != LevelItem || floor.Exists(i => i.Type == LevelItem && i.Col >> 16 == s.X && i.Row >> 16 == s.Y)) continue;
+                if (floor.Count >= FloorItems.Max) floor.RemoveAt(0);
+                floor.Add(LevelEntry.PlaceFloorItem(g, g.Here.Data, s));
+                return;
+            }
         }
 
         /// <summary>The items whose taking the story notes, each with its quest flag.</summary>

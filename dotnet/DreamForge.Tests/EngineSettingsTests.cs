@@ -59,6 +59,60 @@ namespace DreamForge.Tests
             Assert.That(log, Has.Count.EqualTo(2), "each unusable value is reported");
         }
 
+        // The menu's settings, one after another, to compare them all at once.
+        static string Menu(EngineSettings s) =>
+            $"{s.Presentation.HdPictures} {s.Presentation.InBetweenFrames} {s.Presentation.FrameRate} {s.Presentation.DisplaySize} {s.Presentation.LookPercent} " +
+            $"{s.Play.WalkingPace} {s.Play.Enemies} {s.Play.PauseOnSight} {s.Play.Autosave}";
+        const string MenuDefaults = "True False Sixty 100 100 100 Normal False True";
+
+        /// <summary>A value of the menu's settings that is wrong or out of its range means the default, alone and reported, whatever the others are.</summary>
+        [TestCase("presentation", "\"hdPictures\": 0")]
+        [TestCase("presentation", "\"frameRate\": 60")]
+        [TestCase("presentation", "\"frameRate\": \"Ninety\"")]
+        [TestCase("presentation", "\"displaySize\": 125")]
+        [TestCase("presentation", "\"displaySize\": 74")]
+        [TestCase("presentation", "\"displaySize\": \"110\"")]
+        [TestCase("presentation", "\"lookSensitivity\": 0.029")]
+        [TestCase("presentation", "\"lookSensitivity\": 0.37")]
+        [TestCase("play", "\"walkingPace\": 49")]
+        [TestCase("play", "\"walkingPace\": 99999999999999999999")]
+        [TestCase("play", "\"enemies\": 1")]
+        [TestCase("play", "\"pauseOnSight\": \"true\"")]
+        [TestCase("play", "\"autosave\": null")]
+        public void AnUnusableValueMeansTheDefault(string section, string value)
+        {
+            var log = new List<string>();
+            Assert.That(Menu(EngineSettings.Load(FileWith("{ \"" + section + "\": { " + value + " } }"), log.Add)), Is.EqualTo(MenuDefaults));
+            Assert.That(log, Has.Count.EqualTo(1));
+        }
+
+        /// <summary>The menu reads the file, changes one value and writes it: the value is there with the next start, at the ends of its range too, and all else stays.</summary>
+        [Test]
+        public void TheMenusSettingsAreKept()
+        {
+            string path = FileWith("{ \"play\": { \"later\": 7 } }");
+            void Change(Action<EngineSettings> change)
+            {
+                var s = EngineSettings.Load(path, null);
+                change(s);
+                s.Save(path);
+            }
+            Assert.That(Menu(EngineSettings.Load(path, null)), Is.EqualTo(MenuDefaults));
+            Change(s => s.Presentation.HdPictures = false);
+            Change(s => s.Presentation.InBetweenFrames = true);
+            Change(s => s.Presentation.FrameRate = FrameRate.Display);
+            Change(s => s.Presentation.DisplaySize = 120);
+            Change(s => s.Presentation.LookPercent = 300);
+            Change(s => s.Play.WalkingPace = 50);
+            Change(s => s.Play.Enemies = EnemyPace.VerySlow);
+            Change(s => s.Play.PauseOnSight = true);
+            Change(s => s.Play.Autosave = false);
+            Assert.That(Menu(EngineSettings.Load(path, null)), Is.EqualTo("False True Display 120 300 50 VerySlow True False"));
+            Change(s => { s.Presentation.DisplaySize = 75; s.Presentation.LookPercent = 25; s.Play.WalkingPace = 150; });
+            Assert.That(Menu(EngineSettings.Load(path, null)), Is.EqualTo("False True Display 75 25 150 VerySlow True False"));
+            Assert.That((int)JObject.Parse(File.ReadAllText(path))["play"]["later"], Is.EqualTo(7));
+        }
+
         /// <summary>The news open by themselves once after an update, also from a version that noted none, and not after the first installation.</summary>
         [TestCase(null, false, false, TestName = "News: installed for the first time")]
         [TestCase("{ }", true, true, TestName = "News: updated from a version that noted none")]

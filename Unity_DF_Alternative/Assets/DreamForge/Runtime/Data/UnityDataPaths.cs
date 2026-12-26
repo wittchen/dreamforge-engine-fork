@@ -19,7 +19,7 @@ namespace DreamForge.Data
         /// </summary>
         public static string GameFolder(string gameKey) => Path.Combine(Application.persistentDataPath, gameKey);
 
-        /// <summary>Where the saves of game <paramref name="gameKey"/> are written (SAVE00 to SAVE10): straight in its <see cref="GameFolder"/>, as in the original's game folder.</summary>
+        /// <summary>Where the saves of game <paramref name="gameKey"/> are written (SAVE00 to SAVE13): straight in its <see cref="GameFolder"/>, as in the original's game folder.</summary>
         public static string SavesFolder(string gameKey) => GameFolder(gameKey);
 
         /// <summary>

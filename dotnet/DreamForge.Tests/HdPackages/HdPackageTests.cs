@@ -117,6 +117,14 @@ namespace DreamForge.Tests.HdPackages
         [Test]
         public void TheSamePicturesGiveTheSameBytes() => Assert.That(Package(pictures.Reverse()), Is.EqualTo(package));
 
+        /// <summary>A package as the released ones (hd-1) were locked: a change to the lock would close them all.</summary>
+        [Test]
+        public void AReleasedPackageStillOpens()
+        {
+            var result = Unpack(Convert.FromBase64String("REZIRFBBQ0sBAAMAAABvbGQEAAAAZ2FtZQEAAAAEBQAAADEucG5nMwAAAAAAAABQAAAAqY19OGKGm75kqk+3IannocLzmXLkse6mNC/qXW+UlwYlYhVgj5+NRGZ75zL5WUTzXQEIfaW4lo+e40e1sj9rlif/5rPIqeW+yuIDu5MMw/8="));
+            Assert.That(result.Written, Is.EqualTo(1));
+        }
+
         [Test]
         public void AnotherOriginalOpensNothing()
         {
@@ -230,7 +238,7 @@ namespace DreamForge.Tests.HdPackages
         // ---- the download ----
 
         /// <summary>Answers one request after another with <paramref name="answer"/>(range start or -1): status line and headers, and the bytes, after which it hangs up.</summary>
-        sealed class Server : IDisposable
+        internal sealed class Server : IDisposable
         {
             readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
             public readonly List<string> Requests = new List<string>();

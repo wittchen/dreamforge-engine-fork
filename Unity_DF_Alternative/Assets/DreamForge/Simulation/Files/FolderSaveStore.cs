@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The saves on disk (docs/architecture.md, "Files"): the slots SAVE00 to SAVE10 as folders under one folder of the
+// The saves on disk (docs/architecture.md, "Files"): the slots SAVE00 to SAVE13 as folders under one folder of the
 // player's, as the original keeps them beside its program (revenloft-re src/res/slotdir.c). A second folder, the
 // game's own, is only read: a slot the player's folder does not hold is read from there, so the game's start save
 // shows until the player saves into its slot. Nothing is ever written there.

@@ -76,7 +76,7 @@ namespace DreamForge.Games
                 var choice = new Out<int>();
                 var party = new Out<Character[]>();
                 var strahd = new Out<SaveGame>();
-                yield return Request.Call(Menu(g, load ?? GameLoad.Run, config.PartySaves, choice, strahd));
+                yield return Request.Call(Menu(g, load, config.PartySaves, choice, strahd));
                 if (choice.Value == Load) yield break;
                 if (choice.Value == Quit) yield return Request.Call(GameExit.Run(g, 0));
                 if (choice.Value == FromStrahd)
@@ -184,9 +184,9 @@ namespace DreamForge.Games
                             break;
                         case Load:
                         {
-                            yield return Request.Call(ToSaves(g));
                             var loaded = new Out<int>();
-                            yield return Request.Call(load(g, loaded));
+                            yield return Request.Call(GameLoad.FromTitle(g, load, ToSaves(g), loaded));
+                            if (loaded.Value == GameLoad.WentBack) break;
                             if (loaded.Value != 0)
                             {
                                 g.PendingStoryEvent = 0x4d;

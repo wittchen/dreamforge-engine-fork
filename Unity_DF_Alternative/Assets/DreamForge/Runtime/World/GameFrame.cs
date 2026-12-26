@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using DreamForge.Simulation;
 using DreamForge.Formats;
+using DreamForge.Settings;
 using UnityEngine;
 
 namespace DreamForge.World
@@ -386,8 +387,7 @@ namespace DreamForge.World
 
         void Update()
         {
-            var kb = SystemKeys.EngineKeyboard;
-            if (kb != null && !SimulationKeys.TextEntry && kb.hKey.wasPressedThisFrame) show = !show;
+            if (loader.Host != null && loader.Host.Pressed(GameKey.Frame)) show = !show;
             // The level's palette set picks the frame's pictures and palette; the save gives the party strip.
             if (loader.PictureSet != composedSet || loader.PaletteSet != composedPalette || loader.ArtIntensity != composedIntensity || loader.ArtVersion != composedVersion
                 || (party != null ? party.Save : null) != composedSave)

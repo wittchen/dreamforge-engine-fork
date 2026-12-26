@@ -4,6 +4,7 @@
 // the combat fields of the game's own type and INIT files with game data.
 using System;
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
@@ -88,6 +89,34 @@ namespace DreamForge.Tests.Combat
             g.Random.Seed(seed);
             bool enchanted = CombatRules.MemberAttackRoll(g, 0, monster, g.MonsterTypes[4], Weapon, true, out _);
             Assert.That((plain, enchanted, roll), Is.EqualTo((false, true, die)), "DF-E9 fixed: +2 lowers the number to beat");
+        }
+
+        /// <summary>
+        /// DF-E743: in Strahd's Possession a weapon's enchantment adds to its damage, less what the dice of five weapons hold
+        /// of it, but not in the original's style; the other two games add it in both. 1d1 here, and strength 16's +1.
+        /// </summary>
+        [TestCase(PlayStyle.Modern, Weapon, 2, false, 4)]
+        [TestCase(PlayStyle.Modern, Weapon, 0, false, 2)]
+        [TestCase(PlayStyle.Modern, 74, 3, false, 2)]
+        [TestCase(PlayStyle.Modern, 87, 1, false, 2)]
+        [TestCase(PlayStyle.Modern, 89, 2, false, 2)]
+        [TestCase(PlayStyle.Modern, 104, 2, false, 2)]
+        [TestCase(PlayStyle.Modern, 105, 2, false, 3)]
+        [TestCase(PlayStyle.Original, Weapon, 2, false, 2)]
+        [TestCase(PlayStyle.Original, 105, 2, false, 2)]
+        [TestCase(PlayStyle.Original, Weapon, 2, true, 4)]
+        public void AWeaponsEnchantmentAddsToItsDamage(PlayStyle style, int item, int enchantment, bool otherGame, int damage)
+        {
+            var g = World(false, new ItemWorld.Def(item, 10, ench: enchantment));
+            if (otherGame) g.Combat = new CombatTables { PlusAddsDamage = true, StrengthHit = g.Combat.StrengthHit, StrengthDamage = g.Combat.StrengthDamage };
+            g.UseStyle(style);
+            var type = g.ItemTypes[item];
+            (type.DamageDice, type.DamageSides) = (1, 1);
+            g.Here.Monsters.Clear();
+            Figure(g, 4).Flags = PlacedObject.GlowBit;
+            var blow = new MemberBlow();
+            CombatRules.AttackResolve(g, 0, item, 0, blow);
+            Assert.That((blow.Hit, blow.Damage), Is.EqualTo((true, damage)));
         }
 
         [TestCase(MonsterType.ImmuneMagicLow, 2, 1, Description = "B055 fixed: 0x20000 blocks up to +2")]

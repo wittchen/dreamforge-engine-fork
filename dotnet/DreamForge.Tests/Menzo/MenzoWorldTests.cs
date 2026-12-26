@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using DreamForge.Core;
 using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
@@ -29,6 +30,33 @@ namespace DreamForge.Tests.Menzo
         static (int, int, int, int) Place(GameState g) => (g.Level, g.PartyX, g.PartyY, g.Facing);
 
         static int Middle(int cell) => cell << 16 | 0x8000;
+
+        /// <summary>
+        /// DF-E744: the passage of level 0xd past the one thing at (45, 7) and the pairs before and behind it is walked in both
+        /// directions, with a run-up and from right before them, wherever the party stands across it.
+        /// </summary>
+        [TestCase(180, 9.5, 6.2)]
+        [TestCase(180, 8.36, 6.2)]
+        [TestCase(0, 5.6, 8.4)]
+        [TestCase(0, 6.55, 8.4)]
+        public void ThePassageOfLevel13IsWalkedInBothDirections(int facing, double from, double to)
+        {
+            foreach (int pace in new[] { 50, 100, 120 })
+                for (int across = -0x2000; across <= 0x2000; across += 0x800)
+                {
+                    var g = Start();
+                    TestWorld.RunClicking(g, LevelEntry.Enter(g, 0xd));
+                    g.UseRules(pace, EnemyPace.Normal, false, false);
+                    (g.PartyX, g.PartyY, g.Facing) = (Middle(45) + across, (int)(from * 0x10000), facing);
+                    PartyMotion.ForgetCell(g);
+                    for (int frame = 0; frame < 24; frame++)
+                    {
+                        g.Motion.Forward = -PartyDrive.FullForward * pace / 100;
+                        TestWorld.Run(PartyMotion.MotionUpdate(g));
+                    }
+                    Assert.That(facing == 0 ? g.PartyY / 65536.0 - to : to - g.PartyY / 65536.0, Is.Positive, $"{pace} %, {across:x} across, stands at {g.PartyY / 65536.0:0.000}");
+                }
+        }
 
         /// <summary>The pictures on floors and ceilings: every one is a 64 x 64 texture of RES4, one alone hangs from a ceiling.</summary>
         [Test]
@@ -185,6 +213,43 @@ namespace DreamForge.Tests.Menzo
             var item = g.Here.FloorItems[^1];
             Assert.That((item.Type, item.Col >> 16, item.Row >> 16), Is.EqualTo((0x147, 21, 4)));
             Assert.That(g.TestQuestFlag(0x3c), Is.Zero);
+        }
+
+        /// <summary>
+        /// DF-E742: of the two jump potions of level 9 every one the party carries as it comes back lies at its place again,
+        /// one it has drunk does not, also after a save and coming back once more; in the original's style they are gone.
+        /// </summary>
+        [TestCase(PlayStyle.Modern, 1, 1, 2)]
+        [TestCase(PlayStyle.Modern, 2, 2, 2)]
+        [TestCase(PlayStyle.Modern, 2, 1, 1)]
+        [TestCase(PlayStyle.Modern, 2, 0, 0)]
+        [TestCase(PlayStyle.Original, 1, 1, 1)]
+        [TestCase(PlayStyle.Original, 2, 2, 0)]
+        public void TheJumpPotionsCarriedOutLieAtTheirPlacesAgain(PlayStyle style, int taken, int carried, int after)
+        {
+            const int potion = 0x147, away = 8;
+            var g = Start();
+            g.UseStyle(style);
+            TestWorld.RunClicking(g, LevelEntry.Enter(g, 9));
+            var places = g.Here.Data.ItemSpawns.Where(s => s.Type == potion).Select(s => (s.X << 16 | s.XFraction, s.Y << 16 | s.YFraction)).ToArray();
+            Assert.That(places.Length, Is.EqualTo(2));
+            for (int k = 0; k < taken; k++) g.Here.FloorItems.RemoveAt(g.Here.FloorItems.FindIndex(i => i.Type == potion));
+            if (carried > 0) g.SetHeldItem(potion, 0);
+            if (carried > 1) g.Party[1].Items[PartyInventory.SlotKey] = potion;
+            TestWorld.RunClicking(g, LevelEntry.Enter(g, away));
+            var store = new MemorySaveStore();
+            Assert.That(SaveGames.Save(g, store, 1, "potion"), Is.True);
+            var loaded = new Out<bool>();
+            TestWorld.RunClicking(g, SaveGames.Load(g, store, 1, loaded));
+            Assert.That((loaded.Value, PartyInventory.CountItem(g, potion)), Is.EqualTo((true, carried)));
+            for (int k = 0; k < 2; k++)
+            {
+                TestWorld.RunClicking(g, LevelEntry.Enter(g, 9));
+                var lie = g.Here.FloorItems.Where(i => i.Type == potion).Select(i => (i.Col, i.Row)).ToArray();
+                Assert.That((lie.Length, lie.Distinct().Count(), PartyInventory.CountItem(g, potion)), Is.EqualTo((after, after, 0)));
+                Assert.That(lie, Is.SubsetOf(places));
+                TestWorld.RunClicking(g, LevelEntry.Enter(g, away));
+            }
         }
 
         /// <summary>A click on a place whose flag is not set does nothing; one on a place that is always open takes the party there.</summary>

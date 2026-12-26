@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using DreamForge.Core;
+using DreamForge.Formats;
 
 namespace DreamForge.Simulation
 {
@@ -283,9 +284,9 @@ namespace DreamForge.Simulation
                         if ((Immunity(g, type) & t.BurstingImmunity) == 0) yield return Request.Call(CombatFlow.DamageMonster(g, i, t.BurstingDamage, 0));
                         missile.Top = 1;
                     }
-                    else if (ItemRules.IsThrowable(g, missile.Type) && item != null && item.DamageDice != 0)
+                    else if (ItemRules.IsThrowable(g, missile.Type) && item != null && ItemDice(g, missile.Type, item) is var hit && hit.Count != 0)
                     {
-                        int amount = Dice.Roll(g.Random, item.DamageDice, item.DamageSides, item.DamageAdd, item.Enchantment);
+                        int amount = Dice.Roll(g.Random, hit.Count, hit.Sides, hit.Add, item.Enchantment);
                         if (t.ThrownMeetsImmunity) amount = CombatRules.ApplyResistance(g, amount, type, missile.Type);
                         amount += t.ThrowersBonus?.Invoke(g, missile) ?? 0;
                         if (missile.Type == t.UndeadBaneItem && type.IsUndead)
@@ -297,6 +298,21 @@ namespace DreamForge.Simulation
                     }
                 }
             }
+        }
+
+        /// <summary>The damage dice of <paramref name="item"/> in flight: its own, for one without any the game's <see cref="CombatTables.MissingDice"/> or, an arrow, <see cref="CombatTables.ArrowDice"/>, but not in <see cref="PlayStyle.Original"/>.</summary>
+        [OriginalBug("DF-E739", "the fork's find, from players' reports: the item file of Strahd's Possession gives its three arrows (57, 88, 292) no damage dice, and an item without dice does a figure " +
+                                "nothing, so a bow never hurt anybody and the arrow of slay undead slew nobody",
+                     "Thomas, 25.12.2026: fixed, but not in PlayStyle.Original: 1d6 and the arrow's enchantment, as the arrows of the other two games; the arrow of slay undead slays the undead",
+                     "OBJECTS.DAT; src/game/combat/missile.c, missile_hit_monsters")]
+        [OriginalBug("DF-E745", "the fork's find: the item file of Menzoberranzan gives its crossbow bolt (23), its sling stone (92) and its magical stone (93) no damage dice, so they did a figure nothing",
+                     "Thomas, 26.12.2026: fixed, but not in PlayStyle.Original: 1d6, 1d4 and 1d4+1, after the like items of the three games", "OBJECTS.DAT; 0x00019d70")]
+        static MissileDie ItemDice(GameState g, int type, ItemType item)
+        {
+            if (item.DamageDice != 0 || g.Style == PlayStyle.Original) return new MissileDie(item.DamageDice, item.DamageSides, item.DamageAdd, false);
+            foreach (var (missing, dice) in g.Combat.MissingDice)
+                if (missing == type) return dice;
+            return item.Kind == ItemClass.Arrow ? g.Combat.ArrowDice : default;
         }
 
         /// <summary>
@@ -354,8 +370,9 @@ namespace DreamForge.Simulation
                 else
                 {
                     var item = g.ItemTypes?[missile.Type];
-                    int damage = item != null && item.DamageDice != 0
-                        ? Dice.Roll(g.Random, item.DamageDice, item.DamageSides, item.DamageAdd, 0)
+                    var hit = item != null ? ItemDice(g, missile.Type, item) : default;
+                    int damage = hit.Count != 0
+                        ? Dice.Roll(g.Random, hit.Count, hit.Sides, hit.Add, 0)
                         : Dice.Roll(g.Random, 1, 2, 0, 0);
                     yield return Request.Call(CombatFlow.DamageMember(g, member, damage));
                     missile.Flying = false;
