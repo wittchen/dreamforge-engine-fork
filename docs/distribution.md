@@ -95,10 +95,10 @@ of the list, no switch to turn it off, downloading only on a click).
   `releases.<win|linux|osx>.json`; the download comes from `github.com`, which redirects to GitHub's download hosts. Velopack keeps an id of its
   own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. Besides these the engine only loads HD pictures and German texts, and only on a click (sections *HD pictures* and *German texts*): `tools/net_probe_linux.py
   --allow-github` checks that a Linux build connects to nothing but GitHub (TCP, port 443), `tools/net_probe.sh --allow-github` a macOS app
-  (`tools/README.md`). They see addresses only, so another call to GitHub looks the same as the update check. The runs under
-  [Tried](#tried) are from before both probes got stricter (any port of GitHub's addresses passed, the Linux one passed over
-  what the system refused to show it, the macOS one without `--allow-github` looked only once a second); they have not been
-  repeated yet.
+  (`tools/README.md`). They see addresses only, so another call to GitHub looks the same as the update check. Of the runs under
+  [Tried](#tried) the one of 27 December 2026 on macOS is with the stricter probes of that day; the older ones let any port of
+  GitHub's addresses pass, the Linux one passed over what the system refused to show it, and the macOS one without
+  `--allow-github` looked only once a second. On Linux the stricter probe has not run yet.
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
 - **What's new:** the game list's page of that name shows what each release brought, from
@@ -315,6 +315,9 @@ On a Mac (macOS 27.3, Apple silicon), 21 December 2026, with release builds and 
   screen) followed the new size.
 - **Network** (`tools/net_probe.sh --allow-github`): the installed app, looking at the fork's GitHub releases, opened one
   connection, to GitHub (exit 0), and found nothing newer, since they hold no macOS package; the same build not installed opened none.
+  The installed 0.7.0 again on 27 December 2026 with the stricter probe, 18 to 19 looks a second: with *Strahd's Possession*
+  started (`-game`, 120 s) no socket at all; in the game list (90 s) three connections in the first seconds, all to GitHub on
+  port 443, two to GitHub itself and one to its download host (exit 0 both times).
 
 - **Not tried yet:** on macOS an update from a GitHub release, an
   Intel Mac, other versions of macOS; a real Windows with a graphics card (Direct3D 12, the GPU choice of laptops with two chips, DPI
