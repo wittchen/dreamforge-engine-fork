@@ -141,7 +141,7 @@ Free, not for commercial use. Whose models made them, how to make your own, and 
 - File formats stay documented in [docs/formats/](docs/formats/).
 - Behaviour is ported directly from the original program or from revenloft-re, when describing it first would only cost time.
 - Every ported function says in its doc comment where it comes from (address in `CODE.1` or `CODE.2`, or file and function in revenloft-re) and what it does.
-- The original behaviour is the default; a modern variant comes behind a switch in the settings ([docs/architecture.md](docs/architecture.md)).
+- The rules of the games stay the original's. The look and the handling are the modern ones by default, for all three games; *Original mode* takes them back with one switch ([docs/architecture.md](docs/architecture.md)).
 
 ### What never goes in
 
@@ -151,6 +151,6 @@ Free, not for commercial use. Whose models made them, how to make your own, and 
 
 ## Licence
 
-[GPL-3.0](LICENSE) for the code and documents here; third-party credits in [NOTICE](NOTICE).
+[GPL-3.0](LICENSE) for the code and documents here, with an [additional permission](LICENSES/unity-exception.txt) to combine them with the Unity engine and pass the result on; third-party credits in [NOTICE](NOTICE).
 
 An unofficial project, not affiliated with or endorsed by the games' developers, publishers or rights holders. Product names and trademarks belong to their owners and are used only to say which games the project works with.

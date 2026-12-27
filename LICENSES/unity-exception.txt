@@ -1,0 +1,25 @@
+Additional permission under GNU GPL version 3 section 7
+
+DreamForge engine
+Copyright (C) 2026 Thomas Wittchen
+
+If you modify this Program, or any covered work, by linking or combining it
+with the Unity engine (or a modified version of it), containing parts covered
+by the terms of the Unity Terms of Service, the copyright holder named above
+grants you additional permission to convey the resulting work.
+
+"The Unity engine" means the Unity player and runtime, the UnityEngine
+libraries, the packages Unity Technologies supplies for them, the scripting
+runtimes that come with them (Mono, IL2CPP), and the platform libraries a
+Unity build puts beside them.
+
+Corresponding Source for a non-source form of such a combination does not
+have to include the source code of the Unity engine.
+
+This permission covers the parts of this Program whose copyright is held by
+the person named above, in every version of them, including those published
+before this file was added. It does not change the terms of any other part.
+
+If you modify this Program, you may extend this permission to your version of
+it, but you are not obliged to do so. If you do not wish to do so, remove this
+permission from your version.

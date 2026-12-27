@@ -12,7 +12,8 @@
 // ignored by git).
 // A macOS build gets its app icon from the game data on this machine (MacAppIcon, GameProfile.AppIcon); without them it
 // builds without one.
-// Every build carries NOTICE and LICENSES (BuildLicences): next to the executable, in a macOS app in Contents/Resources.
+// Every build carries LICENSE, NOTICE and LICENSES (BuildLicences): next to the executable, in a macOS app in
+// Contents/Resources.
 // Every build has Unity's online services and engine diagnostics off and no Unity Cloud binding (BuildServices); it fails
 // when one is on or the project is bound.
 // Builds with the Steam module are for your own use only for now (NOTICE); the release builds leave Steam out and fail
@@ -359,7 +360,7 @@ namespace DreamForge.Build
         }
 
         /// <summary>
-        /// Puts NOTICE and LICENSES from the repository root into the build at <paramref name="output"/>
+        /// Puts LICENSE, NOTICE and LICENSES from the repository root into the build at <paramref name="output"/>
         /// (<see cref="BuildLicences"/>); a macOS app that Unity had signed is signed anew ad hoc, as adding files breaks the
         /// seal. Returns the line for the build log; <paramref name="ok"/> is false when a step failed, and the build
         /// then counts as failed: it must not go out without the notices.

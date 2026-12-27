@@ -1,5 +1,8 @@
 DreamForge engine
-Licensed under the GNU General Public License, version 3 (see LICENSE).
+Licensed under the GNU General Public License, version 3 (see LICENSE), with
+an additional permission under its section 7 to combine it with the Unity
+engine and pass the result on (see LICENSES/unity-exception.txt, which also
+says which parts it covers).
 
 Third-party source code used in this repository is listed below.
 

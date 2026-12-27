@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The licence notices a player build carries: NOTICE and the folder LICENSES from the repository root, put where a
-// player finds them in the built app (BSD-3-Clause of ymfm and the MIT licence of revenloft-re ask for the notice with a
-// program passed on in binary form). No Unity in here, so the tests run it.
+// The licence texts a player build carries: LICENSE, NOTICE and the folder LICENSES from the repository root, put where a
+// player finds them in the built app (the GPL asks for its text with every copy passed on, BSD-3-Clause of ymfm and the
+// MIT licence of revenloft-re for their notices with a program in binary form). No Unity in here.
 using System.Collections.Generic;
 using System.IO;
 
 namespace DreamForge.Build
 {
-    /// <summary>Copies NOTICE and LICENSES into a player build (PlayerBuild.Build).</summary>
+    /// <summary>Copies LICENSE, NOTICE and LICENSES into a player build (PlayerBuild.Build).</summary>
     public static class BuildLicences
     {
-        /// <summary>The file and the folder copied, as named at the repository root.</summary>
+        /// <summary>The files and the folder copied, as named at the repository root.</summary>
+        public const string LicenceFile = "LICENSE";
         public const string NoticeFile = "NOTICE";
         public const string LicencesFolder = "LICENSES";
 
@@ -27,23 +28,27 @@ namespace DreamForge.Build
         }
 
         /// <summary>
-        /// Copies NOTICE and every file of LICENSES from <paramref name="repositoryRoot"/> into <paramref name="destination"/>
-        /// (LICENSES as a folder there), overwriting older copies. Returns the copied paths relative to the destination;
-        /// throws when NOTICE or LICENSES is missing, so a build never goes out without them unnoticed.
+        /// Copies LICENSE, NOTICE and every file of LICENSES from <paramref name="repositoryRoot"/> into
+        /// <paramref name="destination"/> (LICENSES as a folder there), overwriting older copies. Returns the
+        /// copied paths relative to the destination; throws when one of the three is missing, so a build never goes out
+        /// without them unnoticed.
         /// </summary>
         public static List<string> Copy(string repositoryRoot, string destination)
         {
-            string notice = Path.Combine(repositoryRoot, NoticeFile);
             string licences = Path.Combine(repositoryRoot, LicencesFolder);
-            if (!File.Exists(notice))
-                throw new FileNotFoundException("the licence notice is missing", notice);
+            foreach (string name in new[] { LicenceFile, NoticeFile })
+                if (!File.Exists(Path.Combine(repositoryRoot, name)))
+                    throw new FileNotFoundException("a licence text is missing", Path.Combine(repositoryRoot, name));
             if (!Directory.Exists(licences))
                 throw new DirectoryNotFoundException($"the licence folder is missing: {licences}");
 
             var copied = new List<string>();
             Directory.CreateDirectory(destination);
-            File.Copy(notice, Path.Combine(destination, NoticeFile), true);
-            copied.Add(NoticeFile);
+            foreach (string name in new[] { LicenceFile, NoticeFile })
+            {
+                File.Copy(Path.Combine(repositoryRoot, name), Path.Combine(destination, name), true);
+                copied.Add(name);
+            }
 
             string target = Path.Combine(destination, LicencesFolder);
             Directory.CreateDirectory(target);
