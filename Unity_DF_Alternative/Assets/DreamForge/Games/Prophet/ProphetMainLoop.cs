@@ -28,7 +28,7 @@ namespace DreamForge.Games
             var hooks = (ProphetHooks)g.Story;
             Keyboard.Drain(g);
             MovePanel.ResetLimits(g);
-            m.IntentA = -1;
+            PartyDrive.LoopBegins(g);
             g.PauseRequested = 0;
             for (;;)
             {

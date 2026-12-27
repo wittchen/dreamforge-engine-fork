@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using DreamForge.Core;
+using DreamForge.Formats;
 using DreamForge.Games;
 using DreamForge.Simulation;
 using DreamForge.Tests.World;
@@ -199,6 +200,55 @@ namespace DreamForge.Tests.State
             other.StepMovement = true;
             other.Screen.OpenFull();
             Assert.That(Ticks.AtOnce(other, 7), Is.EqualTo(7), "a whole screen");
+        }
+
+        static readonly object[] RealGames =
+        {
+            new object[] { StrahdsPossession.Profile, (Func<GameState, IEnumerable<Request>>)StrahdMainLoop.Loop },
+            new object[] { Menzoberranzan.Profile, (Func<GameState, IEnumerable<Request>>)MenzoMainLoop.Loop },
+            new object[] { StoneProphet.Profile, (Func<GameState, IEnumerable<Request>>)ProphetMainLoop.Loop },
+        };
+
+        /// <summary>
+        /// A key tapped while the saved level's first picture is made, before the main loop runs, turns the party once; one
+        /// pressed before, in the title or a menu, does not. In PlayStyle.Original the loop forgets both, as the original's does.
+        /// </summary>
+        [TestCaseSource(nameof(RealGames))]
+        public void ATapWhileAGameLoadsCountsOnce(GameProfile profile, Func<GameState, IEnumerable<Request>> loop)
+        {
+            var saves = DataPaths.SaveFiles(GameData.Require(profile.Key, "INIT"), DataPaths.Folders(profile.Key, null));
+            if (saves.Count == 0) Assert.Ignore("SAVE01/SAVE.DAT not found");
+            var levels = LevelsFile.Open(GameData.Require(profile.Key, "LEVELS.DAT"));
+
+            int Turns(PlayStyle style, bool tap)
+            {
+                var g = GameWorld.Create(profile, levels, name => System.IO.File.ReadAllBytes(GameData.Require(profile.Key, name)));
+                g.UseStyle(style);
+                g.StepMovement = true;
+                (g.Motion.IntentA, g.Motion.IntentB) = (1, 1);      // an arrow key in the title
+                bool loads = true;
+                IEnumerable<Request> Game()
+                {
+                    yield return Request.Call(GameWorld.Start(g, SaveGame.Open(saves[0], profile.Saves)));
+                    loads = false;
+                    g.PendingStoryEvent = 0;        // the arrival's page waits for a click
+                    yield return Request.Call(loop(g));
+                }
+                var runner = new SequenceRunner(Game(), g);
+                runner.Advance(0, null);
+                Assert.That(loads, Is.True, "the level's first picture stands");
+                if (tap) runner.Advance(0, new[] { InputEvent.KeyDown(Keyboard.ScanPageUp), InputEvent.KeyUp(Keyboard.ScanPageUp) });
+                int turns = 0;
+                for (int k = 0, facing = g.Facing; k < 20; k++, facing = g.Facing)
+                {
+                    runner.Advance(1, null);
+                    if (g.Facing != facing) turns++;
+                }
+                Assert.That(loads, Is.False, "the main loop runs");
+                return turns;
+            }
+
+            Assert.That((Turns(PlayStyle.Modern, true), Turns(PlayStyle.Modern, false), Turns(PlayStyle.Original, true)), Is.EqualTo((1, 0, 0)));
         }
 
         /// <summary>Mouse look's turn is taken over in whole degrees in the next frame, the rest waits.</summary>

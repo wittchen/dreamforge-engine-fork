@@ -28,7 +28,7 @@ namespace DreamForge.Games
             var boat = (g.Story as MenzoHooks)?.Boat;
             Keyboard.Drain(g);
             MovePanel.ResetLimits(g);
-            m.IntentA = -1;
+            PartyDrive.LoopBegins(g);
             g.PauseRequested = 0;
             if (g.WorldMapPending) yield return Request.Call(MenzoWorldMap.Run(g));
             for (;;)

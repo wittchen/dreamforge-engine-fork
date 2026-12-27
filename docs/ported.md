@@ -2409,6 +2409,7 @@ Default behaviour that is not ported yet, and engine additions the original neve
 | `DreamForge.Simulation.PartyDrive.FullBack` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
 | `DreamForge.Simulation.PartyDrive.FullForward` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
 | `DreamForge.Simulation.PartyDrive.FullStrafe` | Addition | the owner, 25.12.2026: 4 cells a second ahead and 80 % of it back and aside, in all three games; the original walked 6.3 ahead, 5.6 back and 2.2 aside |
+| `DreamForge.Simulation.PartyDrive.LoopBegins` | Addition | Thomas, 27.12.2026: a key tapped while a game loads counts; the original's loop forgets it as it begins |
 | `DreamForge.Simulation.PartyDrive.Pace` | Addition | Thomas, 25.12.2026: the player sets how fast the party walks, 50 to 150 % of the engine's pace |
 | `DreamForge.Simulation.PartyDrive.SecondAxis` | Addition | the second of two keys held together; the original reads only the key pressed last |
 | `DreamForge.Simulation.PartyInventory.DropAtParty` | Addition | floor_item_drop checks the seed puzzle for the marker item; these callers are no sequences, so of what the game does for an item put down the part that takes no frames runs here and the rest in the main loop (FloorItems.CheckDropped) |

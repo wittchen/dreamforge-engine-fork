@@ -32,6 +32,17 @@ namespace DreamForge.Simulation
         }
 
         /// <summary>
+        /// A main loop begins: in <see cref="PlayStyle.Original"/> a key tapped before is forgotten. Else it counts, for the
+        /// level is entered and drawn before the loop, and a tap while that takes long would be lost; what was pressed
+        /// before the level was entered is forgotten there (GameState.EnterSavedLevel).
+        /// </summary>
+        [NotOriginal(NotOriginalKind.Addition, "Thomas, 27.12.2026: a key tapped while a game loads counts; the original's loop forgets it as it begins")]
+        public static void LoopBegins(GameState g)
+        {
+            if (g.Style == PlayStyle.Original) g.Motion.IntentA = -1;
+        }
+
+        /// <summary>
         /// The loop's velocity part: the intent's axis accelerates (going forward or back while turning drives the forward
         /// and turn axes together), the others brake towards 0 (axis 5 never brakes), then this frame's motion values: the
         /// mouse's when it moved, else the velocities' share of the full pace. A key held down for the other walking axis

@@ -53,6 +53,7 @@ namespace DreamForge.World
         SimulationInput input;
         double tickRest;
         bool pumping, keysRested;
+        bool stood;             // the view from above or a notice has kept the input since it was last pumped
         int sceneVersion = -1, wallsVersion, figuresVersion, shownLevel = -1;
         LevelState shownState;
         /// <summary>With the switch "in-between frames" (settings.json) the camera glides between two scenes; null without and while the art of PlayStyle.Original is on show.</summary>
@@ -370,8 +371,9 @@ namespace DreamForge.World
                 Debug.Log($"[SIM] {(on ? "runs" : "stops")} at raw tick {g.Clock.Ticks}");
                 pumping = on;
                 tickRest = 0;
-                if (on) input.Swallow(Keyboard.current);   // a key that closed the view from above or a notice stays with it
+                if (on && stood) input.Swallow(Keyboard.current);   // a key that closed the view from above or a notice stays with it; one pressed while the game loaded counts
             }
+            stood = !on;
             if (!on) return;
             ran += Time.unscaledDeltaTime;
             if (artChanged) artChanged = false;     // the time the new art took to build is not the game's: the party would leap on

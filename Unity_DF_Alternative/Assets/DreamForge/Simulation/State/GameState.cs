@@ -615,6 +615,8 @@ namespace DreamForge.Simulation
         // The rest of save_read: the saved level entered, then the story event of a loaded game, the missiles and the fixture flag.
         IEnumerable<Request> EnterSavedLevel(SaveGame save)
         {
+            Keyboard.Drain(this);
+            Motion.IntentA = -1;    // a movement key pressed in the title, a menu or a film moves no party (PartyDrive.LoopBegins)
             yield return Request.Call(EnterLevel(save.Level));
             PendingStoryEvent = LoadStoryEvent;
             Missiles.Clear();       // the level entry empties the list (level_settle); the save's missiles follow it, as save_read sets their count after level_enter

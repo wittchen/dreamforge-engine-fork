@@ -97,7 +97,7 @@ namespace DreamForge.Tests.State
             ("Input.KeyPresses, Input.ButtonPresses", "counts that go on: a wait compares them with their own value at its begin"),
             ("Input.ClickRing, Input.ClickHead, Input.ClickTail, Input.ClickDeferRow, Input.ClickDeferCol, Input.ClickDeferDeadline",
              "places in the click ring and of the waiting click; both are empty after a load"),
-            ("Motion.Forward, Motion.Turn, Motion.Strafe, Motion.IntentA, Motion.IntentB, Motion.PreviousX, Motion.PreviousY", "set each frame before they are read"),
+            ("Motion.Forward, Motion.Turn, Motion.Strafe, Motion.IntentB, Motion.PreviousX, Motion.PreviousY", "set each frame before they are read"),
             ("Screen, Scene, DrawList, Rays.Frames, WallSwaps, FiguresChanged, HeldChanged, WallsChanged, EngineMenuRequests, ScreenPalette, ScreenPaletteDimmed, PaletteFadesIn, PaletteFadesOut, " +
              "FilmPalette, FilmPaletteVersion, FilmHidesPointer, Events",
              "what is on the screen or on its way there, drawn anew with the next frame, and the counts that tell the presentation of a change"),

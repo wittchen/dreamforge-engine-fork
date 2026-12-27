@@ -99,7 +99,7 @@ namespace DreamForge.Games
         {
             var m = g.Motion;
             Keyboard.Drain(g);
-            m.IntentA = -1;
+            PartyDrive.LoopBegins(g);
             MovePanel.PollMoveInput(g);
             MovePanel.ResetLimits(g);     // the six limits 0xa0, 0x50, 0xa0, 0xa0, 0x50, 0x50
             Keyboard.Drain(g);

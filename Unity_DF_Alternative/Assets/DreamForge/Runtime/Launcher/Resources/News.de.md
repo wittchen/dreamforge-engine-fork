@@ -1,3 +1,7 @@
+## Nächste Fassung, noch nicht erschienen
+
+- **Laufen:** Eine Bewegungstaste, die du antippst, während ein Spiel noch lädt, zählt jetzt, in allen drei Spielen; bisher ging sie verloren. Im Original mode verfällt sie weiterhin, wie im Original.
+
 ## 0.7.0, 26. Dezember 2026
 
 - **Ein Menü für alle drei Spiele:** Esc öffnet es, mit Rasten, Zaubern, Karte, Optionen, Speichern und Laden, Mouse look, Original mode und der Sprache. Es sagt auch, wer tot oder gelähmt ist. Esc führt außerdem zurück aus Karte, Inventar, Zauberbuch, Gesprächen und den anderen Bildschirmen der Spiele.

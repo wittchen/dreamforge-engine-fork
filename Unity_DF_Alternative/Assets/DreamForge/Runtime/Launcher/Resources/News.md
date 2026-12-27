@@ -1,3 +1,7 @@
+## Next version, not out yet
+
+- **Walking:** a movement key tapped while a game is still loading counts now, in all three games; it was lost before. In original mode it is still forgotten, as in the original.
+
 ## 0.7.0, 26 December 2026
 
 - **One menu for all three games:** Esc opens it, with rest, spells, map, options, saving and loading, mouse look, original mode and the language. It says who is dead or paralysed. Esc also leads back from the map, the inventory, the spell book, conversations and the games' other screens.
