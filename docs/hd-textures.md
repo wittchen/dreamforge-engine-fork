@@ -225,8 +225,8 @@ python tools/hd_upscale.py <HD folder> --models <folder with the model files>
 It enlarges each picture with an AI model and then goes back to a pixel grid finer than the original's, in the original's own colours. The pictures stay pixel art: hard edges, no colour the original doesn't have.
 
 - **What it reads and writes:** every `originals\RES<n>\*.png` in the HD folder, to `RES<n>\` with the same name, so the engine picks them up. `RES4` comes out at exactly 3 × the original (speckled surfaces at 2 ×, see below), everything else at 2 ×. Alpha is 0 or 255.
-- **What is left out:** fonts (every file a `manifest.txt` flags, and entries of `RES0` whose first picture has number 33 or more: letters, not all of them flagged) and pictures with no visible pixel. `upscale_skipped.txt` lists them.
-- **Resumable:** files whose output already exists are skipped; `--force` redoes them. A file that fails is reported at the end and the run goes on.
+- **What is left out:** fonts (every file a `manifest.txt` flags, and entries of `RES0` whose first picture has number 33 or more: letters, not all of them flagged) and pictures with no visible pixel. `upscale_skipped.txt` lists them, written anew by each run.
+- **Resumable:** files whose output already exists are skipped; `--force` redoes them. A file that fails is reported at the end and the run goes on (exit code 1); an interrupted run ends with 130.
 - **The game** is read from the folder's name (`menzo_hd`) or given with `--game`; it only decides which `RES2` entries are paperdolls.
 - **Needs** a GPU with PyTorch, plus `spandrel`, `numpy` and `Pillow`. This is the only tool that is not standard library only.
 - **Models are not included.** Download these three from [OpenModelDB](https://openmodeldb.info/) and check each one's licence: `1x-DitherDeleterV3-Smooth.pth`, `4x-Fatal-Pixels.pth`, `4x-PBRify_UpscalerV4.pth`.

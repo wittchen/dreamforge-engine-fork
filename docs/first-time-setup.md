@@ -8,7 +8,7 @@ The core reads the player's game folders and never writes to them. It writes onl
 
 | Code | Layer | What it does |
 |---|---|---|
-| `Formats/IsoImage.cs` | Formats | Reads an ISO 9660 image (`game.iso`, `GAME.ISO`, GOG's `game.gog`/`gog.game`): the primary volume descriptor's folder tree and each file's bytes, like `tools/iso_extract.py`. Joliet, Rock Ridge and UDF names are not read; the games' images don't need them. The image is untrusted: sectors, sizes, nesting and names are checked, and a broken image throws `InvalidDataException`. |
+| `Formats/IsoImage.cs` | Formats | Reads an ISO 9660 image (`game.iso`, `GAME.ISO`, GOG's `game.gog`/`gog.game`): the primary volume descriptor's folder tree and each file's bytes, like `tools/iso_extract.py`. Joliet, Rock Ridge and UDF names are not read; the games' images don't need them. The image is untrusted: sectors, sizes, nesting and names are checked, and a broken image throws `InvalidDataException`, as does one the reader would read wrongly (blocks of another size than 2048 bytes, extended attribute records, interleaved files). |
 | `Simulation/Files/ValveKeyValues.cs` | Simulation | Reads Valve's KeyValues text (`libraryfolders.vdf`, `appmanifest_<appid>.acf`). |
 | `Simulation/Files/SteamLibraries.cs` | Simulation | Finds Steam's folders, its libraries and an installed app's folder. |
 | `Simulation/Files/SteamLauncherCatalog.cs` | Simulation | Reads the catalog of the launcher in Steam's collections (`Launcher/contents.json`) with a small JSON reader. |

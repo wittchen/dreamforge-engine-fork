@@ -31,7 +31,8 @@ namespace DreamForge.Formats
     /// <summary>
     /// An ISO 9660 image opened for reading: its volume name and its folder tree from the primary volume descriptor
     /// (no Joliet, Rock Ridge or UDF names), and each file's bytes. The image is untrusted: every sector, size and name is
-    /// checked while the tree is read, and a broken one throws <see cref="InvalidDataException"/>.
+    /// checked while the tree is read, and a broken one throws <see cref="InvalidDataException"/>. So does an image this reader
+    /// would read wrongly: other logical blocks than 2048 bytes, extended attribute records, interleaved files, several extents.
     /// </summary>
     [NotOriginal(NotOriginalKind.Addition, "reads the game's CD image; the original reads its disc through DOS")]
     public sealed class IsoImage : IDisposable
@@ -84,6 +85,8 @@ namespace DreamForge.Formats
                 if (d[0] == 255) break;
             }
             if (pvd == null) throw new InvalidDataException("no ISO 9660 primary volume descriptor");
+            int block = BitConverter.ToUInt16(pvd, 128);
+            if (block != SectorSize) throw new InvalidDataException($"logical blocks of {block} bytes, this reader takes {SectorSize}");
             VolumeId = Encoding.ASCII.GetString(pvd, 40, 32).TrimEnd(' ', '\0');
             Root = Record(pvd, 156, 34, "", "root folder") ?? throw new InvalidDataException("the root folder's record is broken");
             if (!Root.IsDirectory) throw new InvalidDataException("the root record is no folder");
@@ -179,6 +182,7 @@ namespace DreamForge.Formats
             }
             foreach (var c in folder.Children)
                 if (c.IsDirectory) ReadFolder(c, depth + 1, seen);
+            seen.Remove(folder.Sector);   // only ancestors count: two folders side by side may share a sector
         }
 
         // One directory record at data[pos..pos+length); null when it is broken. Its Name is null for "." and "..".
@@ -189,6 +193,8 @@ namespace DreamForge.Formats
             if (33 + nameLength > length) return null;
             byte flags = data[pos + 25];
             if ((flags & 0x80) != 0) throw new InvalidDataException($"a file in {where} spans several extents, which this reader doesn't join");
+            if (data[pos + 1] != 0) throw new InvalidDataException($"a record in {where} has an extended attribute record, which this reader doesn't skip");
+            if (data[pos + 26] != 0 || data[pos + 27] != 0) throw new InvalidDataException($"a file in {where} is interleaved, which this reader doesn't join");
             var e = new IsoEntry
             {
                 Sector = BitConverter.ToUInt32(data, pos + 2),

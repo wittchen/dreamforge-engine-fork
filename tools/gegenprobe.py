@@ -19,7 +19,8 @@ nice -n 15, -m:1). A run that takes longer than --timeout seconds is stopped and
 
 Results per probe:
   red          a test failed: the tests hold this piece of code (failed tests listed)
-  GREEN        every test passed: the tests don't hold this piece of code
+  GREEN        every selected test ran and passed: the tests don't hold this piece of code
+  SKIPPED      no test failed, but some did not run (ignored, inconclusive): no evidence, narrow --filter
   NO BUILD     the probe doesn't compile: no evidence, write a probe that does
   HUNG / FAILED  no result: no evidence
 
@@ -29,7 +30,7 @@ copy has been put back by hand.
 
 Exit codes:
   0  every probe red
-  1  at least one probe green, not compiling, hung or failed
+  1  at least one probe green, skipped, not compiling, hung or failed
   2  usage error, OLD not found exactly once, the baseline isn't green, or a copy from an
      earlier run is still there
 """
@@ -90,17 +91,23 @@ def run_tests(args, results):
             return "NO BUILD", errors[:5]
         return "FAILED", ["no test result; last output:"] + out.strip().splitlines()[-8:]
     root = ET.parse(trx).getroot()
-    failed, passed = [], 0
+    failed, passed, skipped = [], 0, []
     for r in root.iter(TRX + "UnitTestResult"):
         outcome = r.get("outcome")
         if outcome == "Passed":
             passed += 1
         elif outcome == "Failed":
             msg = r.find(f"{TRX}Output/{TRX}ErrorInfo/{TRX}Message")
-            first = (msg.text or "").strip().splitlines()[0] if msg is not None and msg.text else ""
+            first = "".join((msg.text or "").strip().splitlines()[:1]) if msg is not None else ""
             failed.append(f"{r.get('testName')}: {first}")
+        else:
+            skipped.append(f"{outcome}: {r.get('testName')}")
     if failed:
         return "red", failed
+    if proc.returncode:   # with no test failed: the run broke off
+        return "FAILED", [f"dotnet test ended with {proc.returncode} after {passed} passed tests; last output:"] + out.strip().splitlines()[-8:]
+    if skipped:
+        return "SKIPPED", [f"{len(skipped)} tests did not run, {passed} passed"] + skipped[:5]
     if passed == 0:
         return "FAILED", ["the filter selects no test that runs"]
     return "GREEN", [f"{passed} tests passed"]

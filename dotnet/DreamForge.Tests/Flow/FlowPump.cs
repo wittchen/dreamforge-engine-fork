@@ -9,25 +9,34 @@ namespace DreamForge.Tests.Flow
     {
         /// <summary>
         /// Advances <paramref name="runner"/> until it is done, first by 0 ticks, then by <paramref name="step"/>(tick) ticks
-        /// (default 1). The events of <paramref name="input"/> go with the advance that reaches their tick. Each new request
-        /// is logged as "t&lt;tick&gt; &lt;request&gt;".
+        /// (default 1). The events of <paramref name="input"/> go with the one tick that reaches theirs, whatever the step. Each
+        /// new request is logged as "t&lt;tick&gt; &lt;request&gt;".
         /// </summary>
         public static void Run(SequenceRunner runner, List<string> log, IDictionary<int, InputEvent[]> input = null, Func<int, int> step = null)
         {
             Request last = null;
-            int elapsed = 0;
-            while (true)
+            bool Done(int elapsed, IReadOnlyList<InputEvent> events)
             {
-                var events = new List<InputEvent>();
-                if (input != null)
-                    for (int t = elapsed == 0 ? runner.Ticks : runner.Ticks + 1; t <= runner.Ticks + elapsed; t++)
-                        if (input.TryGetValue(t, out var at)) events.AddRange(at);
                 var request = runner.Advance(elapsed, events);
                 if (!ReferenceEquals(request, last)) log.Add($"t{runner.Ticks} {request}");
                 last = request;
-                if (request.Kind == RequestKind.Done) return;
+                return request.Kind == RequestKind.Done;
+            }
+            InputEvent[] At(int tick) => input != null && input.TryGetValue(tick, out var events) ? events : null;
+
+            if (Done(0, At(runner.Ticks))) return;
+            while (true)
+            {
+                int end = runner.Ticks + (step?.Invoke(runner.Ticks) ?? 1);
+                for (int t = runner.Ticks + 1; t <= end; t++)
+                {
+                    var events = At(t);
+                    if (events == null) continue;
+                    if (t - 1 > runner.Ticks && Done(t - 1 - runner.Ticks, null)) return;
+                    if (Done(1, events)) return;
+                }
+                if (end > runner.Ticks && Done(end - runner.Ticks, null)) return;
                 if (runner.Ticks > 10000) throw new InvalidOperationException("the sequence does not end");
-                elapsed = step?.Invoke(runner.Ticks) ?? 1;
             }
         }
     }

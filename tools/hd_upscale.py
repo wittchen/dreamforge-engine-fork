@@ -42,9 +42,10 @@ Speckled surfaces (grass, sand: RES4 pictures of dots without lines) skip all of
 of the dots, so EPX draws them, at 2x. A picture that meets one that isn't speckled keeps the model.
 Fonts are left out (the model invents detail and makes small text worse): every file a folder's manifest.txt marks
 FLAGGED, and RES0 entries whose first picture is number 33 or later (letters from "!" on). Pictures with no opaque
-pixel are left out too. Both are listed in HD_FOLDER/upscale_skipped.txt.
+pixel are left out too. Both are listed in HD_FOLDER/upscale_skipped.txt, written anew by each run.
 Outputs are written as NAME.png.part and renamed, so an interrupted run never leaves a half-written file.
-A file that fails is reported at the end and the run goes on; exit code 1 if any failed.
+A file that fails is reported at the end and the run goes on; exit code 1 if any failed, 2 for wrong
+arguments, 130 if the run was interrupted.
 """
 import argparse, collections, concurrent.futures, glob, multiprocessing, os, random, re, sys, time, traceback
 
@@ -195,6 +196,8 @@ def with_head(orig, r, box):
             inside[y:y0, x] = True
     cols = np.pad(d, ((0, 0), (1, 1)))
     cols = (cols[:, :-1] + cols[:, 1:]).T
+    if not inside.any():                                    # a box so low that the cuts crossed: straight ones
+        inside[y0:y1, x0:x1] = True
     rows = np.flatnonzero(inside.any(1))
     a, b = rows[0], rows[-1] + 1
     for x, step in ((x0, -1), (x1, 1)):
@@ -432,14 +435,21 @@ def with_neighbours(src, neighbours):
         left = a[:, ::-1]
     if right is None or right.shape[0] != h:
         right = a[:, ::-1]
-    p = np.concatenate([left[:, -PAD:], a, right[:, :PAD]], 1)
+
+    def full(strip, before, after, axis):
+        """A strip of a picture smaller than PAD, brought to PAD with its outermost pixels."""
+        lacks, wide = PAD - strip.shape[axis], [(0, 0)] * 3
+        wide[axis] = (before * lacks, after * lacks)
+        return np.pad(strip, wide, mode='edge')
+    p = np.concatenate([full(left[:, -PAD:], 1, 0, 1), a, full(right[:, :PAD], 0, 1, 1)], 1)
     if above is None and below is None:
         return p, PAD, 0
 
     def row(b, edge):
         return np.pad(b[edge], ((0, 0), (PAD, PAD), (0, 0)), mode='edge') if b is not None and b.shape[1] == w else None
     top, bottom = row(above, slice(-PAD, None)), row(below, slice(0, PAD))
-    return np.concatenate([p[PAD - 1::-1] if top is None else top, p, p[:-PAD - 1:-1] if bottom is None else bottom], 0), PAD, PAD
+    top, bottom = p[PAD - 1::-1] if top is None else top, p[:-PAD - 1:-1] if bottom is None else bottom
+    return np.concatenate([full(top, 1, 0, 0), p, full(bottom, 0, 1, 0)], 0), PAD, PAD
 
 
 def is_cloud(size):
@@ -475,6 +485,8 @@ def main():
     ap.add_argument('--workers', type=int, default=6)
     ap.add_argument('--force', action='store_true')
     a = ap.parse_args()
+    if a.workers < 1:
+        ap.error('--workers has to be 1 or more')
     root = os.path.abspath(a.hd_folder)
     orig = os.path.join(root, 'originals')
     game = a.game or next((g for g in BODIES if os.path.basename(root).startswith(g)), None)
@@ -510,7 +522,7 @@ def main():
         sizes = {}
         for n in names:
             with Image.open(os.path.join(src_dir, n)) as im:
-                blank = n not in font and im.mode in ('RGBA', 'LA', 'PA') and im.getchannel('A').getextrema()[1] == 0
+                blank = n not in font and im.convert('RGBA').getchannel('A').getextrema()[1] == 0
                 sizes[n] = im.size
             if n in font or blank:
                 skipped.append(f'{s}/{n}\t{"font" if n in font else "blank"}')
@@ -544,12 +556,11 @@ def main():
         st = stats[s]
         print(f'  originals/{s}/ -> {os.path.join(root, s)}/   {st["found"]} found, {st["todo"]} to do, '
               f'{st["exists"]} already done, {st["left out"]} left out')
-    if skipped:
-        with open(os.path.join(root, 'upscale_skipped.txt'), 'w') as f:
-            f.write('# Not enlarged on purpose (fonts and pictures with nothing in them). Written by hd_upscale.py.\n')
-            f.write('\n'.join(skipped) + '\n')
+    with open(os.path.join(root, 'upscale_skipped.txt'), 'w') as f:
+        f.write('# Not enlarged on purpose (fonts and pictures with nothing in them). Written by hd_upscale.py.\n')
+        f.writelines(f'{line}\n' for line in skipped)
 
-    failed, t0 = [], time.time()
+    failed, t0, interrupted = [], time.time(), False
 
     def fail(s, name, e):
         stats[s]['failed'] += 1
@@ -573,7 +584,7 @@ def main():
                         stats[s]['done'] += 1
                     except Exception as e:
                         fail(s, name, e)
-        with concurrent.futures.ProcessPoolExecutor(max(1, a.workers), multiprocessing.get_context('spawn')) as pool:
+        with concurrent.futures.ProcessPoolExecutor(a.workers, multiprocessing.get_context('spawn')) as pool:
             try:
                 for s, kind, group, todo in jobs:
                     model, columns, src_dir = KINDS[kind][0] if kind != 'speckle' else None, None, os.path.join(orig, s)
@@ -610,6 +621,7 @@ def main():
                         print(f'[{i}/{count}] {s}/{todo[-1]} ({kind})   elapsed {fmt(el)}, ETA {fmt(el / max(i, 1) * (count - i))}', flush=True)
                 collect(0)
             except KeyboardInterrupt:
+                interrupted = True
                 print('\nInterrupted. Re-run the same command to resume.')
     else:
         print('Nothing to do.')
@@ -622,7 +634,7 @@ def main():
     print('  (skipped: the output already existed; left out: see upscale_skipped.txt)')
     for n, err in failed:
         print(f'  FAILED {n}: {err}')
-    return 1 if failed else 0
+    return 130 if interrupted else 1 if failed else 0
 
 
 if __name__ == '__main__':

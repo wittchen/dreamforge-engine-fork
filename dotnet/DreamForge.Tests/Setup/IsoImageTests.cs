@@ -54,5 +54,32 @@ namespace DreamForge.Tests.Setup
             foreach (string name in new[] { "..", "A/B", "C:D", "X ", "A?B", "CON.TXT", "TAB\tX" })
                 Assert.Throws<InvalidDataException>(() => Open(Make(IsoDir("", IsoFile(name + ";1", "x"))).Bytes), $"the name {name}");
         }
+
+        /// <summary>What the reader would read wrongly without a word: it takes each file as one run of 2048-byte blocks.</summary>
+        [Test]
+        public void AnImageItWouldReadWronglyIsRefused()
+        {
+            var tree = IsoDir("", IsoFile("B", "b"));
+            byte[] With(Func<TinyIso, long> at, byte value)
+            {
+                var iso = Make(tree);
+                iso.Bytes[at(iso)] = value;
+                return iso.Bytes;
+            }
+            Assert.That(Open(Make(tree).Bytes).Find("B"), Is.Not.Null, "the image before it is changed");
+            Assert.Throws<InvalidDataException>(() => Open(With(_ => 16 * Sector + 129, 2)), "blocks of 512 bytes");
+            foreach (var (offset, what) in new[] { (1, "an extended attribute record"), (26, "interleaved: file units"), (27, "interleaved: gaps") })
+                Assert.Throws<InvalidDataException>(() => Open(With(iso => iso.RecordAt["B"] + offset, 1)), what);
+        }
+
+        /// <summary>Folders side by side may share a sector; only a folder below itself is a circle (<see cref="ABrokenImageIsRefused"/>).</summary>
+        [Test]
+        public void TwoFoldersMayShareASector()
+        {
+            var iso = Make(IsoDir("", IsoDir("A", IsoFile("X", "x")), IsoDir("B", IsoFile("Y", "y"))));
+            BitConverter.GetBytes((uint)iso.SectorOf["A/"]).CopyTo(iso.Bytes, (int)iso.RecordAt["B"] + 2);
+            using var image = Open(iso.Bytes);
+            Assert.That(image.Walk().Select(e => e.Path), Is.EqualTo(new[] { "A", "A/X", "B", "B/X" }));
+        }
     }
 }

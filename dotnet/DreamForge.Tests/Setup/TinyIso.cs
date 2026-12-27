@@ -68,6 +68,7 @@ namespace DreamForge.Tests.Setup
             Encoding.ASCII.GetBytes("CD001").CopyTo(image, pvd + 1);
             image[pvd + 6] = 1;
             Encoding.ASCII.GetBytes(volume.PadRight(32)).CopyTo(image, pvd + 40);
+            BitConverter.GetBytes((ushort)Sector).CopyTo(image, pvd + 128);
             WriteRecord(image, pvd + 156, new byte[] { 0 }, sector[root], size[root], true);
             int term = 17 * Sector;
             image[term] = 255;

@@ -94,8 +94,11 @@ of the list, no switch to turn it off, downloading only on a click).
   no token in the engine, none needed for a public repository) and, for each of the newest ten releases, its file
   `releases.<win|linux|osx>.json`; the download comes from `github.com`, which redirects to GitHub's download hosts. Velopack keeps an id of its
   own for staged rollouts locally; it sends none. Each request of the check gives up after a minute (Velopack's own limit is 30 minutes; owner's choice, 21.12.2026), so a hanging connection ends in *no connection*; the package's download keeps Velopack's limit. Besides these the engine only loads HD pictures and German texts, and only on a click (sections *HD pictures* and *German texts*): `tools/net_probe_linux.py
-  --allow-github` checks that a Linux build opens no other, `tools/net_probe.sh --allow-github` a macOS app
-  (`tools/README.md`).
+  --allow-github` checks that a Linux build connects to nothing but GitHub (TCP, port 443), `tools/net_probe.sh --allow-github` a macOS app
+  (`tools/README.md`). They see addresses only, so another call to GitHub looks the same as the update check. The runs under
+  [Tried](#tried) are from before both probes got stricter (any port of GitHub's addresses passed, the Linux one passed over
+  what the system refused to show it, the macOS one without `--allow-github` looked only once a second); they have not been
+  repeated yet.
 - **Trying without a release:** the environment variable `DREAMFORGE_UPDATE_FEED` names a folder or URL with the
   packages (`releases.<os>.json` and the `.nupkg` files from `pack.sh`'s output folder) instead of GitHub.
 - **What's new:** the game list's page of that name shows what each release brought, from

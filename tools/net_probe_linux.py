@@ -13,19 +13,24 @@ seen too; polling `ss` from a shell missed the update check's short connections 
 display, name lookups through the system's resolver) are not network connections and are left out.
 
 Without --allow-github every TCP or UDP socket counts, as on macOS: a build without the update check (a plain build, a
-release build that Velopack didn't install, or any build started with -game) has to show none. With --allow-github the
-update check's connections are allowed, and only they: to GitHub's address ranges as https://api.github.com/meta lists
-them (api, web, git, pages, packages; GitHub's download hosts lie in pages' range) and to the addresses api.github.com,
-github.com, objects.githubusercontent.com and release-assets.githubusercontent.com resolve to, both looked up at the
-start and at the end; and DNS on a loopback address (port 53). GitHub hands out changing addresses, so a name lookup of
-its own alone gave false alarms.
+release build that Velopack didn't install, or any build started with -game) has to show none. With --allow-github TCP to
+port 443 is allowed: to GitHub's address ranges as https://api.github.com/meta lists them (api, web, git, pages, packages;
+GitHub's download hosts lie in pages' range) and to the addresses api.github.com, github.com,
+objects.githubusercontent.com and release-assets.githubusercontent.com resolve to, both looked up at the start and at the
+end; and DNS on a loopback address (port 53). GitHub hands out changing addresses, so a name lookup of its own alone gave
+false alarms. An address is all the probe sees: another call of the app to GitHub looks the same as the update check, so
+read sockets.txt.
 
 Writes into the log folder: player.log (-logFile), sockets.txt (every socket seen: time, process, protocol, peer),
 allowed.txt (ranges and addresses), summary.txt.
 Exit code: 0 no socket (or, with --allow-github, none outside the allowed ones), 1 a socket outside them, 2 bad
 arguments, 3 the positive probe failed (a socket of this script's own isn't seen), 4 the app was still running 10 s
-after SIGTERM, 5 the app ended before the time was up (that proves nothing).
+after SIGTERM and was killed, 5 the app ended before the time was up, 6 the open files or socket tables of one of its
+processes can't be read (both prove nothing). A socket outside goes before 5 and 6.
+"without entry" in summary.txt counts sockets that were never in the four tables: Unix sockets, unused ones, and any that
+closed between the two looks at /proc.
 """
+import collections
 import ipaddress
 import json
 import os
@@ -39,6 +44,7 @@ import urllib.request
 HOSTS = ["api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
 META_KEYS = ["api", "web", "git", "pages", "packages"]
 TABLES = ["tcp", "tcp6", "udp", "udp6"]
+unreadable = collections.Counter()      # what the system refused to show, how often: then an empty result proves nothing
 
 
 def usage():
@@ -67,6 +73,24 @@ def github_ranges(notes):
         return []
 
 
+def allowed_github(protocol, address, port, ranges, addresses):
+    """Whether a peer can be the update check's: TCP, port 443, one of GitHub's addresses."""
+    return (protocol.lower().startswith("tcp") and port == 443
+            and (str(address) in addresses or any(address in r for r in ranges if r.version == address.version)))
+
+
+def refused(e, pid, what):
+    """Keeps a refusal. A process or a file that is gone (it ended, or there is no IPv6) is none, nor is one that has ended
+    and waits for its parent: the system shows its open files to root only."""
+    if isinstance(e, PermissionError):
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                if f.read().rsplit(")", 1)[1].split()[0] not in "ZX":
+                    unreadable[f"{comm(pid)}[{pid}] {what}"] += 1
+        except (OSError, IndexError):
+            pass
+
+
 def peer(hex_addr):
     """An address:port from /proc/net (little-endian words) as (ip, port)."""
     addr, port = hex_addr.split(":")
@@ -89,23 +113,25 @@ def tables(pid):
                     parts = line.split()
                     ip, port = peer(parts[2])
                     sockets[parts[9]] = (name, ip, port)
-        except (OSError, StopIteration):
-            pass
+        except (OSError, StopIteration) as e:
+            refused(e, pid, f"net/{name}")
     return sockets
 
 
 def socket_inodes(pid):
-    inodes = set()
+    inodes, denied = set(), None
     try:
         for fd in os.listdir(f"/proc/{pid}/fd"):
             try:
                 target = os.readlink(f"/proc/{pid}/fd/{fd}")
-            except OSError:
+            except OSError as e:
+                denied = e if isinstance(e, PermissionError) else denied
                 continue
             if target.startswith("socket:["):
                 inodes.add(target[8:-1])
-    except OSError:
-        pass
+    except OSError as e:
+        denied = e
+    refused(denied, pid, "fd")
     return inodes
 
 
@@ -167,6 +193,7 @@ def main():
         print("positive probe failed: this script's own socket isn't seen in /proc", file=sys.stderr)
         sys.exit(3)
     probe.close()
+    unreadable.clear()
 
     env = dict(os.environ, DREAMFORGE_STEAM="0")
     env.pop("DREAMFORGE_STEAM_APPID", None)
@@ -191,14 +218,16 @@ def main():
             fresh = []
             for pid in pids:
                 for inode in socket_inodes(pid):
-                    if known.get(inode) is None:
+                    # again as long as it has no peer: it may have been caught before its connect()
+                    if known.get(inode) is None or ipaddress.ip_address(known[inode][3]).is_unspecified:
                         fresh.append((inode, pid))
             if fresh:
                 table = tables(app.pid)
                 for inode, pid in fresh:
                     if inode in table:
                         protocol, ip, port = table[inode]
-                        known[inode] = (time.strftime("%H:%M:%S"), f"{comm(pid)}[{pid}]", protocol, ip, port)
+                        first = known.get(inode)
+                        known[inode] = (first[0] if first else time.strftime("%H:%M:%S"), f"{comm(pid)}[{pid}]", protocol, ip, port)
                     else:
                         known.setdefault(inode, None)   # a unix socket, or closed already
             time.sleep(0.005)
@@ -226,7 +255,7 @@ def main():
             verdict = "socket"
         elif address.is_loopback and port == 53:
             verdict = "allowed (DNS)"
-        elif ip in addresses or any(address in r for r in ranges if r.version == address.version):
+        elif allowed_github(protocol, address, port, ranges, addresses):
             verdict = "allowed (GitHub)"
         else:
             verdict = "outside"
@@ -236,11 +265,13 @@ def main():
     with open(os.path.join(logdir, "sockets.txt"), "w") as f:
         f.writelines(lines)
 
+    denied = sorted(what for what, n in unreadable.items() if n > 1)     # once: caught while it ended
     summary = (f"pid {app.pid} start {start} end {time.strftime('%H:%M:%S')} exit {rc if rc is not None else 'running'} "
-               f"polls {polls} sockets {len(lines)} outside {outside}"
+               f"polls {polls} sockets {len(lines)} outside {outside} without entry {sum(e is None for e in known.values())}"
                + (f" gone-early after poll {gone_early}" if gone_early is not None else "")
                + (f" allowed {len(ranges)} ranges {len(addresses)} addresses" if allow_github else "")
-               + "".join(f"; {n}" for n in notes))
+               + "".join(f"; {n}" for n in notes)
+               + (f"; not readable: {', '.join(denied)}" if denied else ""))
     with open(os.path.join(logdir, "summary.txt"), "w") as f:
         f.write(summary + "\n")
     print(summary)
@@ -251,6 +282,8 @@ def main():
         sys.exit(1)
     if gone_early is not None:
         sys.exit(5)
+    if denied:
+        sys.exit(6)
     sys.exit(0)
 
 

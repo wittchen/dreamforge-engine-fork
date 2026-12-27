@@ -1,6 +1,7 @@
 #!/bin/bash
 # Checks whether a macOS player build opens network connections: starts it muted, windowed and throttled,
-# looks at its sockets once a second, records nettop's count, then quits it the regular way.
+# looks at its sockets and its child processes' once a second and, by a helper, about 20 times a second, takes one count
+# from nettop, then quits it the regular way.
 # Usage: tools/net_probe.sh [--allow-github] <DreamForge.app> <seconds> <log folder> [app args...]
 #   e.g. tools/net_probe.sh Unity_DF_Alternative/Builds/macOS/DreamForge.app 60 .arbeit/netprobe
 # The app gets the game data through DREAMFORGE_DATA_PATH, set to the data-path.txt at the root of this checkout
@@ -9,21 +10,23 @@
 # Possession (-game strahd), which plays its intro film. Further app args go through, e.g. -batchmode for a run
 # without a window.
 # Writes into the log folder: player.log (the app's own log, -logFile), lsof.txt (every poll that saw a socket),
-# polls.txt (one line per second, child processes), nettop.txt and summary.txt.
+# polls.txt (one line per second, child processes), connections.txt (each socket the helper saw: time, process, protocol,
+# peer, verdict), watcher.txt (its polls per second), nettop.txt and summary.txt.
 # Exit code: 0 no socket seen, 1 a socket seen, 2 bad arguments, 3 the positive probe failed (lsof sees nothing),
-# 4 the app was still running 10 s after a SIGTERM that follows 30 s after the quit request (a run with -batchmode has
-# no window for the quit request, so the signal ends it), 5 no data-path.txt at the root of this checkout.
-# Read nettop.txt too: lsof only sees sockets open at a poll.
+# 4 the app was still running 10 s after a SIGTERM that follows 30 s after the quit request, and was killed (a run with
+# -batchmode has no window for the quit request, so the signal ends it), 5 no data-path.txt at the root of this checkout,
+# 6 the run proves nothing: the app ended before the time was up, nettop failed or the helper gave no verdict (summary.txt
+# says which; net_probe_linux.py says 5 for the first, which here means no data-path.txt). A socket seen goes before 6.
+# What it can't see: a socket that opened and closed between two looks of the helper, some 50 ms, and what another process
+# sends for the app (name lookups go through the system). nettop counts only sockets still open when it is asked.
+# The helper follows the app's child processes and theirs. It isn't throttled, so it keeps up with the app; netstat is
+# quicker than lsof but cuts IPv6 addresses short. Before it looks it must see a connection of its own (exit 3 otherwise).
 # --allow-github is for an installed release build, whose game list looks for updates on GitHub (docs/distribution.md):
-# no -game is added, so the list opens, and the update check's connections are allowed, and only they. A helper looks at
-# the sockets of the app and its child processes with lsof about 20 times a second (the check's connections last well under a
-# second, and the polls once a second missed them; netstat is quicker but cuts IPv6 addresses short) and allows peers in
-# GitHub's address ranges and the addresses of GitHub's API and download hosts, as tools/net_probe_linux.py does. Before
-# that it must see a connection of its own (exit 3 otherwise). It is not throttled, so it keeps up with the app. It
-# writes connections.txt (each socket seen: time, process, protocol, peer, verdict), allowed.txt and watcher.txt (its
-# polls per second). The exit code is then 1 for any socket other than the update check's (a peer outside them, or a
-# socket with a port but no peer, such as a listener; one without address and port carried nothing and is only listed), and 6 when the app ended before the time was up (that proves
-# nothing; net_probe_linux.py says 5, which here means no data-path.txt).
+# no -game is added, so the list opens, and TCP to port 443 of GitHub's address ranges and of the addresses of GitHub's API
+# and download hosts is allowed, as in tools/net_probe_linux.py; the probe asks GitHub for them and writes them into
+# allowed.txt. An address is all it sees: another call of the app to GitHub looks the same as the update check, so read
+# connections.txt. The exit code is then 1 for any other socket (a peer outside, or a socket with a port but no peer, such
+# as a listener; one without address and port carried nothing and is only listed).
 # The run is muted (-mute) and throttled (taskpolicy -b nice -n 15), with Steam off (DREAMFORGE_STEAM=0; a player build
 # has the Steam module on by default, which talks to the local Steam client) and DREAMFORGE_STEAM_APPID removed.
 set -euo pipefail
@@ -85,20 +88,20 @@ pid=$!
 # Interrupted (Ctrl+C, kill): don't leave the app running.
 trap 'kill "$pid" 2>/dev/null || true; [ -z "${watcher:-}" ] || kill "$watcher" 2>/dev/null || true; exit 130' INT TERM HUP
 
-# --- with --allow-github: the helper that sees the update check's short connections (see the head of this file) ---
-# It runs as long as the app does (the script below ends the app or stops with exit 4), at most twice the probe's time
-# and two minutes, and leaves its verdict in watcher.txt.
-watcher=
-if [ -n "$allow_github" ]; then
-  python3 -I - "$(cd "$(dirname "$0")" && pwd)" "$pid" "$((2 * seconds + 120))" "$logdir" <<'PY' &
+# --- the helper that sees short connections, which the polls once a second miss (see the head of this file) ---
+# It runs as long as the app does (the script below ends the app), at most twice the probe's time and two minutes, and
+# leaves its verdict in watcher.txt.
+python3 -I - "$(cd "$(dirname "$0")" && pwd)" "$pid" "$((2 * seconds + 120))" "$logdir" "$allow_github" <<'PY' &
 import ipaddress, os, socket, subprocess, sys, threading, time
 tools, root, limit, logdir = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), sys.argv[4]
+allow_github = bool(sys.argv[5])
 sys.path.insert(0, tools)
-from net_probe_linux import github_ranges, resolve   # the same allowed peers as on Linux
+from net_probe_linux import allowed_github, github_ranges, resolve   # the same allowed peers as on Linux
 
 started = set()
 lookup = threading.Thread(target=lambda: started.update(resolve()), daemon=True)   # GitHub's addresses at the start
-lookup.start()
+if allow_github:
+    lookup.start()
 
 
 def alive(pid):
@@ -197,21 +200,24 @@ while time.monotonic() < end and alive(root):
     time.sleep(0.02)
 took = max(time.monotonic() - begin, 0.001)
 
-notes = []
-ranges = github_ranges(notes)
-lookup.join(30)
-if lookup.is_alive():
-    notes.append("the name lookup at the start had not finished")
-addresses = set(started) | resolve()   # and at the end: GitHub hands out changing addresses
-with open(os.path.join(logdir, "allowed.txt"), "w") as f:
-    f.writelines(f"{r}\n" for r in ranges)
-    f.writelines(f"{a}\n" for a in sorted(addresses))
+notes, ranges, addresses = [], [], set()
+if allow_github:
+    ranges = github_ranges(notes)
+    lookup.join(30)
+    if lookup.is_alive():
+        notes.append("the name lookup at the start had not finished")
+    addresses = set(started) | resolve()   # and at the end: GitHub hands out changing addresses
+    with open(os.path.join(logdir, "allowed.txt"), "w") as f:
+        f.writelines(f"{r}\n" for r in ranges)
+        f.writelines(f"{a}\n" for a in sorted(addresses))
 unused, lines = 0, []
 for (pid, fd, peer), (when, who, protocol) in connected.items():
     address, port = parse(peer)
-    if address.is_loopback and port == 53:
+    if not allow_github:
+        verdict = "socket"
+    elif address.is_loopback and port == 53:
         verdict = "allowed (DNS)"
-    elif str(address) in addresses or any(address in r for r in ranges if r.version == address.version):
+    elif allowed_github(protocol, address, port, ranges, addresses):
         verdict = "allowed (GitHub)"
     else:
         verdict = "outside"
@@ -219,7 +225,7 @@ for (pid, fd, peer), (when, who, protocol) in connected.items():
 for (pid, fd), (when, who, protocol, name) in waiting.items():
     if any(p == pid and f == fd for (p, f, _) in connected):
         continue   # it connected later: judged by its peer above
-    if name == "*:*":
+    if name == "*:*" and allow_github:
         # Made but never given an address or a port, so nothing went through it (Unity's Mono makes one before the update
         # check's first connection). Listed, not counted: on Linux such a socket isn't even in /proc/net/tcp.
         unused += 1
@@ -235,10 +241,9 @@ with open(os.path.join(logdir, "watcher.txt"), "w") as f:
     f.write(f"watcher positive probe ok, polls {polls} ({polls / took:.0f} a second), sockets {len(lines)} "
             f"outside {outside} unused {unused}, allowed {len(ranges)} ranges {len(addresses)} addresses"
             + "".join(f"; {n}" for n in notes) + "\n")
-sys.exit(1 if outside else 0)
+sys.exit(10 if outside else 0)     # 1 is what Python says when the helper itself fails
 PY
-  watcher=$!
-fi
+watcher=$!
 start=$(date '+%H:%M:%S')
 sleep 0.5
 echo "pid $pid: $(ps -o comm= -p "$pid" 2>/dev/null || echo 'already gone')" >>"$polls"
@@ -267,14 +272,20 @@ while [ "$i" -lt "$seconds" ]; do
   echo "$(date '+%H:%M:%S') poll $i" >>"$polls"
   sleep 1
 done
+[ -n "$gone_early" ] || kill -0 "$pid" 2>/dev/null || gone_early=$i
 
-# --- nettop: bytes per process, catches connections between two polls ---
-# One sample (-L 1, CSV) of the app's totals since its start (-P one line per process, -x exact numbers).
-# A header without a line for the app means it moved no bytes. Not taken after an early exit.
+# --- nettop: a second tool's look, bytes per process ---
+# One sample (-L 1, CSV) of the app's open sockets (-P one line per process, -x exact numbers). A header without a line for
+# the app means it has none open now; one that closed before is not in it (measured on the loopback address).
+# Not taken after an early exit.
+nettop_rc=0 nettop_lines=0
 if [ -z "$gone_early" ]; then
-  nettop_rc=0
   nettop -P -x -L 1 -p "$pid" >"$logdir/nettop.txt" 2>&1 || nettop_rc=$?
-  [ "$nettop_rc" -eq 0 ] || echo "nettop failed with exit code $nettop_rc" >>"$logdir/nettop.txt"
+  if [ "$nettop_rc" -ne 0 ] || ! grep -q '^time,' "$logdir/nettop.txt"; then
+    echo "nettop failed with exit code $nettop_rc" >>"$logdir/nettop.txt"
+    nettop_rc=failed
+  fi
+  nettop_lines=$(grep -c "\.$pid," "$logdir/nettop.txt" || true)
 else
   echo "not taken: the app quit after $gone_early s" >"$logdir/nettop.txt"
 fi
@@ -302,8 +313,9 @@ if kill -0 "$pid" 2>/dev/null; then
   done
 fi
 if kill -0 "$pid" 2>/dev/null; then
-  echo "still running 10 s after the SIGTERM" >>"$polls"
+  echo "still running 10 s after the SIGTERM: killed" >>"$polls"
   rc=running
+  kill -KILL "$pid" 2>/dev/null || true     # it may not stay behind, and the helper waits for its end
 else
   rc=0
   wait "$pid" || rc=$?
@@ -312,20 +324,23 @@ end=$(date '+%H:%M:%S')
 
 # --- summary line and exit code ---
 summary="pid $pid start $start end $end exit $rc polls $asked with-socket $with_socket child-hits $child_hits${gone_early:+ gone-early after $gone_early s}"
+[ "$nettop_rc" = 0 ] || summary="$summary; nettop failed"
+[ "$nettop_lines" -eq 0 ] || summary="$summary; nettop shows sockets"
 watched=0
-if [ -n "$watcher" ]; then
-  wait "$watcher" || watched=$?
-  summary="$summary; $(cat "$logdir/watcher.txt" 2>/dev/null || echo "no verdict from the watcher (exit $watched)")"
+wait "$watcher" || watched=$?
+if [ "$watched" -eq 0 ] || [ "$watched" -eq 10 ] || [ "$watched" -eq 3 ]; then
+  summary="$summary; $(cat "$logdir/watcher.txt")"
+else
+  summary="$summary; no verdict from the helper (exit $watched)"
 fi
 echo "$summary" | tee -a "$polls" >"$logdir/summary.txt"
 cat "$logdir/summary.txt"
 [ "$rc" != running ] || exit 4
-if [ -n "$watcher" ]; then
-  # GitHub's sockets are allowed here, so the polls' count doesn't decide; the watcher's verdict does.
-  [ "$watched" -ne 3 ] || exit 3
-  [ "$watched" -eq 0 ] || exit 1
-  [ -z "$gone_early" ] || exit 6
-  exit 0
+[ "$watched" -ne 3 ] || exit 3
+[ "$watched" -ne 10 ] || exit 1
+if [ -z "$allow_github" ]; then
+  # GitHub's sockets are allowed with --allow-github, so there only the helper decides; here every socket counts.
+  [ "$with_socket" -eq 0 ] && [ "$nettop_lines" -eq 0 ] || exit 1
 fi
-[ "$with_socket" -eq 0 ] || exit 1
+[ -z "$gone_early" ] && [ "$nettop_rc" = 0 ] && [ "$watched" -eq 0 ] || exit 6
 exit 0

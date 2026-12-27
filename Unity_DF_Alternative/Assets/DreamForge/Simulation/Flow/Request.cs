@@ -52,7 +52,8 @@ namespace DreamForge.Simulation
         /// <summary>The finished state <see cref="SequenceRunner.Advance"/> returns at the end.</summary>
         public static readonly Request Done = new Request(RequestKind.Done, 0, InputMask.None, null, null, null);
 
-        /// <summary>Show the picture drawn so far, then wait <paramref name="waitTicks"/> ticks (0: go on at the next advance).</summary>
+        /// <summary>Show the picture drawn so far, then wait <paramref name="waitTicks"/> ticks (0: go on at the
+        /// next advance; on a game state at once, so that the host never sees that picture).</summary>
         public static Request Frame(int waitTicks)
         {
             if (waitTicks < 0) throw new ArgumentOutOfRangeException(nameof(waitTicks));

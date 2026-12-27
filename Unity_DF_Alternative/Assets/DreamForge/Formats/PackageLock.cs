@@ -18,7 +18,7 @@ namespace DreamForge.Formats
 
         // AES-256-CBC, then HMAC-SHA256 over the start value and the encrypted bytes (Unity's runtime has no AES-GCM). The start
         // value comes from the content itself, so the same input gives the same bytes and two contents under one key still differ.
-        // AesManaged and SHA256Managed by name, not through their Create(): that finds the class by reflection, where the build's stripping can have removed it.
+        // AesManaged by name, not through Aes.Create(): that finds the class by reflection, where the build's stripping can have removed it.
 
         /// <summary><paramref name="keyText"/>: the kind of package, no secret; <paramref name="about"/>: what the originals are and what they unlock.</summary>
         public static byte[] Key(string keyText, string about, params byte[][] originals)

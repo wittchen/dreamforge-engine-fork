@@ -46,10 +46,11 @@ def merge_block(ours, base, theirs):
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(encode(text))
             paths.append(path)
-        r = subprocess.run(["git", "merge-file", "-p", *paths], capture_output=True, encoding="utf-8")
+        r = subprocess.run(["git", "merge-file", "-p", *paths], capture_output=True)
+    # Decoded here, not by subprocess: that would turn "\r\n" into "\n".
     if r.returncode < 0 or r.returncode > 127:
-        raise SystemExit("git merge-file failed: " + r.stderr.strip())
-    return None if r.returncode else decode(r.stdout)
+        raise SystemExit("git merge-file failed: " + r.stderr.decode("utf-8", "replace").strip())
+    return None if r.returncode else decode(r.stdout.decode("utf-8"))
 
 
 def parse(lines):

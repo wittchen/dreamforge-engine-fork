@@ -9,7 +9,8 @@
 #   tools/velopack/pack.sh linux <version> <folder of the Linux release build>   <output folder>
 #   tools/velopack/pack.sh osx   <version> <the macOS release build's DreamForge.app> <output folder>
 #
-# <version> is the one the build was made with (bundleVersion or -buildVersion), as the game list shows it.
+# <version> is the one the build was made with (bundleVersion or -buildVersion), as the game list shows it: three numbers,
+# for Windows and Linux also with a pre-release or build part (1.0.0-beta.1).
 set -euo pipefail
 
 if [ $# -ne 4 ]; then
@@ -24,7 +25,12 @@ vpk=${VPK:-vpk}
 # vpk targets .NET 8 to 10; on a machine with only a newer runtime it runs on that one.
 export DOTNET_ROLL_FORWARD=${DOTNET_ROLL_FORWARD:-Major}
 
+# Velopack takes no others, and a short one such as 1.0 stands in every build as another setting's value.
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || { echo "the version has to be three numbers (1.2.3), not $version" >&2; exit 2; }
+
 [ -d "$build" ] || { echo "no build folder: $build" >&2; exit 1; }
+# Its real path: find looks into no link, and cp would copy the link and write into the build itself.
+build=$(cd "$build" && pwd -P)
 
 # Only a release build goes out: nothing of Steam (the names of Editor/BuildRelease.cs) and no folder Unity marks as not
 # to be shipped. A plain build, or a release build whose own check failed, stops here.
@@ -47,11 +53,11 @@ needles = [path.encode(code) for path in own for code in ("utf-8", "utf-16-le")]
 def stop(error):
     raise error
 held, files = [], 0
-for folder, _, names in os.walk(build, onerror=stop):
-    for name in names:
+for folder, dirs, names in os.walk(build, onerror=stop):
+    for name in names + [d for d in dirs if os.path.islink(os.path.join(folder, d))]:
         path = os.path.join(folder, name)
         if os.path.islink(path):
-            data = os.fsencode(os.readlink(path))
+            data = os.fsencode(os.readlink(path)) + b"/"
         else:
             with open(path, "rb") as f:
                 data = f.read()
@@ -68,7 +74,7 @@ PY
 # globalgamemanagers; in a macOS app under Contents/Resources/Data).
 case "$platform" in
     win)
-        [ -f "$build/DreamForge.exe" ] && [ -f "$build/UnityPlayer.dll" ] || { echo "not a Windows build: $build" >&2; exit 1; }
+        [ -f "$build/DreamForge.exe" ] && [ ! -L "$build/DreamForge.exe" ] && [ -f "$build/UnityPlayer.dll" ] || { echo "not a Windows build: $build" >&2; exit 1; }
         data=DreamForge_Data ;;
     linux)
         [ -f "$build/DreamForge.x86_64" ] && [ -f "$build/UnityPlayer.so" ] || { echo "not a Linux build: $build" >&2; exit 1; }
@@ -80,7 +86,15 @@ case "$platform" in
         echo "platform must be win, linux or osx" >&2
         exit 2 ;;
 esac
-if ! LC_ALL=C grep -a -q -F "$version" "$build/$data/globalgamemanagers" 2>/dev/null; then
+# Looked for as Unity writes a text, its length (four bytes) before it and zeros up to the next four bytes after it, so
+# that 1.2.3 isn't found in 1.2.30.
+if ! python3 -I - "$version" "$build/$data/globalgamemanagers" <<'PY'
+import sys
+text = sys.argv[1].encode()
+with open(sys.argv[2], "rb") as f:
+    sys.exit(len(text).to_bytes(4, "little") + text + bytes(-len(text) % 4) not in f.read())
+PY
+then
     echo "the build at $build does not carry version $version ($data/globalgamemanagers)" >&2
     exit 1
 fi
@@ -105,7 +119,7 @@ case "$platform" in
         diff <(tail -n +2 "$work/unity_exports.h") <(tail -n +2 "$work/check/unity_exports.h") >&2 \
             || { echo "the start program's exports differ from Unity's" >&2; exit 1; }
         cp -R "$build" "$work/app"
-        cp "$work/DreamForge.exe" "$work/app/DreamForge.exe"
+        mv -f "$work/DreamForge.exe" "$work/app/DreamForge.exe"
         "$vpk" "[win]" pack --runtime win-x64 --packId DreamForge --packVersion "$version" --packTitle DreamForge \
             --packAuthors wittchen --packDir "$work/app" --mainExe DreamForge.exe --icon "$work/DreamForge.ico" \
             --outputDir "$output"
