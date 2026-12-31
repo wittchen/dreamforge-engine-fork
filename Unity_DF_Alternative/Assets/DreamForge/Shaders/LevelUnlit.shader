@@ -196,7 +196,8 @@ Shader "DreamForge/LevelUnlit"
                 if (_ShadeFixed > 2.5)
                 {
                     // A card stands at the sprite's projected depth (1/8 cell nearer, view_project_point), so its depth
-                    // along the view is the original's for the whole card.
+                    // along the view is the original's for the whole card; one that SpriteOrder moves nearer still can
+                    // be a step lighter (formats/sintab.md, "Sprites").
                     int depth = max((int)along, 0x5800);
                     int height = ((int)_DFWallShadeParams.y / (depth >> 8)) & 0xFFFF;
                     float4 sp = _DFSpriteShade.w > 0.5 ? _DFSpriteShade : float4(0.0, 1.0, 0.0, 1.0);
